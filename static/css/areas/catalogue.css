@@ -187,6 +187,26 @@
   gap: var(--wm-space-2);
   align-items: end;
 }
+.wm-items-filter-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--wm-size-touch);
+  cursor: pointer;
+  list-style: none;
+}
+.wm-items-filter-more > summary::-webkit-details-marker { display: none; }
+.wm-items-filter-more > summary:focus-visible {
+  outline: var(--wm-focus-outline);
+  outline-offset: 2px;
+}
+.wm-items-filter-more[open] { flex-basis: 100%; }
+.wm-items-filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--wm-space-2);
+  margin-top: var(--wm-space-2);
+}
 
 @media (max-width: 575.98px) {
   /* Six tracks: three selects per row, then two wider fields per row. */
@@ -201,8 +221,16 @@
     grid-template-columns: 1fr 1fr;
   }
   .wm-items-filter > div,
+  .wm-items-filter > details,
   .wm-items-filter > .form-check {
     grid-column: 1 / -1;
+  }
+  .wm-items-filter-more > summary {
+    justify-content: center;
+  }
+  .wm-items-filter-panel {
+    display: grid;
+    grid-template-columns: 1fr;
   }
   .wm-items-filter .form-control,
   .wm-items-filter .form-select {

@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import is_htmx
-from character_options import rules, services
+from character_options import feature_numbers, rules, services
 from character_options import views_content as content
 from character_options.forms_features import (
     FeatureForm,
@@ -93,6 +93,12 @@ def _summary(feature, subclasses=None):
             parts.append("Subclasses: " + ", ".join(s.name for s in subclasses))
         else:
             parts.append("No active subclass for this edition yet")
+    for text in (
+        feature_numbers.uses_summary(feature),
+        feature_numbers.table_summary(feature.level_table),
+    ):
+        if text:
+            parts.append(text)
     return parts
 
 
@@ -195,6 +201,11 @@ def feature_restore(request, club, source_kind, source_pk, pk):
         "choice_from": feature.choice_from,
         "grants_skills": feature.grants_skills,
         "grants_saves": feature.grants_saves,
+        "uses_kind": feature.uses_kind,
+        "uses_count": feature.uses_count,
+        "uses_ability": feature.uses_ability,
+        "recharge": feature.recharge,
+        "level_table": feature.level_table,
         "is_active": True,
     }
     errors = rules.validate_feature(club, source, fields, instance=feature)

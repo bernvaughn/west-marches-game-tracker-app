@@ -1,0 +1,3 @@
+summary = "An agent connected with OAuth must connect again after 30 days without use. Stored agent tokens are now kept as hashes."
+audience = "gm"
+stories = ["U484"]
