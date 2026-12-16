@@ -562,6 +562,9 @@ class TestWelcomeShowLinkView:
         self, client_with_admin, test_club, test_user
     ):
         """Admin can show fresh link for failed welcome message."""
+        Membership.objects.create(user=test_user, club=test_club)
+        test_user.must_change_password = True
+        test_user.save()
         # Create a failed welcome message
         message = EmailMessage.objects.create(
             club=test_club,
@@ -625,6 +628,9 @@ class TestWelcomeShowLinkView:
 
     def test_never_cached(self, client_with_admin, test_club, test_user):
         """Response is never cached."""
+        Membership.objects.create(user=test_user, club=test_club)
+        test_user.must_change_password = True
+        test_user.save()
         message = EmailMessage.objects.create(
             club=test_club,
             user=test_user,
@@ -641,6 +647,62 @@ class TestWelcomeShowLinkView:
         assert (
             "no-cache" in response.headers["Cache-Control"]
             or "no-store" in response.headers["Cache-Control"]
+        )
+
+    def _post_and_expect_refusal(self, client, club, user, status):
+        """POST the show-link URL and check that nothing about the account changed."""
+        message = EmailMessage.objects.create(
+            club=club,
+            user=user,
+            kind=EmailMessage.Kind.WELCOME,
+            to_address=user.email,
+            subject=f"You've been added to {club.name}",
+            status=status,
+        )
+        url = reverse("mail:welcome_show_link", args=[club.slug, message.pk])
+        response = client.post(url, follow=True)
+
+        assert response.redirect_chain[-1][0].endswith(
+            reverse("accounts:whitelist", args=[club.slug])
+        )
+        content = response.content.decode()
+        assert "You cannot show a sign-in link for this account." in content
+        assert "mail/welcome/" not in content
+        assert not OneTimeToken.objects.filter(user=user).exists()
+        assert EmailMessage.objects.filter(user=user).count() == 1
+
+    @pytest.mark.story("E3")
+    @pytest.mark.parametrize("status", [EmailMessage.Status.FAILED, EmailMessage.Status.BOUNCED])
+    def test_refused_for_account_with_own_password(
+        self, client_with_admin, test_club_with_user, test_user, status
+    ):
+        """An existing account added to the club keeps control of its password."""
+        assert not test_user.must_change_password
+        self._post_and_expect_refusal(client_with_admin, test_club_with_user, test_user, status)
+
+    @pytest.mark.story("E3")
+    @pytest.mark.parametrize("must_change", [False, True])
+    def test_refused_for_site_admin_account(
+        self, client_with_admin, test_club, site_admin, must_change
+    ):
+        """A club admin never gets a link for a site admin's account."""
+        Membership.objects.create(user=site_admin, club=test_club)
+        site_admin.must_change_password = must_change
+        site_admin.save()
+        self._post_and_expect_refusal(
+            client_with_admin, test_club, site_admin, EmailMessage.Status.FAILED
+        )
+
+    @pytest.mark.story("E3")
+    def test_refused_for_member_of_another_club(
+        self, client_with_admin, test_club_with_user, test_user, other_club
+    ):
+        """The admin must administer every club the account is in, as for a password reset."""
+        Membership.objects.create(user=test_user, club=other_club)
+        test_user.must_change_password = True
+        test_user.save()
+        self._post_and_expect_refusal(
+            client_with_admin, test_club_with_user, test_user, EmailMessage.Status.FAILED
         )
 
 
