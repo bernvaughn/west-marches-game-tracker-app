@@ -90,9 +90,9 @@ def _expected_items_type(schema, defs=None):
 
 def test_describe_mcp_field_types_match_raw_schemas_for_every_tool(gm_connection):
     """Every field of every registered tool reports its real schema type(s)."""
-    from agent_access.mcp.tools_describe import describe_mcp
+    from agent_access.mcp.tools_describe import describe_all
 
-    result = describe_mcp(_make_context(gm_connection))
+    result = describe_all(_make_context(gm_connection))
     described = {t["name"]: t for t in result["tools"]}
     registered = _registered_tools()
     assert set(described) == set(registered), "describe_mcp must list every registered tool"
@@ -129,9 +129,9 @@ def test_describe_mcp_field_types_match_raw_schemas_for_every_tool(gm_connection
 
 def test_describe_mcp_spot_check_field_types(gm_connection):
     """Named fields report integer / boolean / array / union, never "string"."""
-    from agent_access.mcp.tools_describe import describe_mcp
+    from agent_access.mcp.tools_describe import describe_all
 
-    result = describe_mcp(_make_context(gm_connection))
+    result = describe_all(_make_context(gm_connection))
     tools = {t["name"]: {f["name"]: f for f in t["fields"]} for t in result["tools"]}
 
     update = tools["propose_item_update"]
@@ -176,13 +176,16 @@ def test_describe_mcp_spot_check_field_types(gm_connection):
     assert tools["get_item"]["item_id"]["nullable"] is False
 
 
-def test_describe_mcp_types_over_the_wire(call, gm_connection):
+def test_describe_mcp_types_over_the_wire(describe_via_mcp, gm_connection):
     """The MCP wire format carries the new type keys and the rule strings."""
     _, secret = gm_connection
-    err, res = call(secret, "describe_mcp")
+    err, update = describe_via_mcp(secret, tool="propose_item_update")
     assert not err
-    content = res["structuredContent"]
-    tools = {t["name"]: t for t in content["tools"]}
+    err, item = describe_via_mcp(secret, tool="propose_item")
+    assert not err
+    err, content = describe_via_mcp(secret, topic="items")
+    assert not err
+    tools = {"propose_item_update": update["tool"], "propose_item": item["tool"]}
     field = {f["name"]: f for f in tools["propose_item_update"]["fields"]}["value_cp"]
     assert field["type"] == "integer"
     assert field["types"] == ["integer"]
@@ -251,7 +254,7 @@ def test_describe_mcp_returns_price_and_weight_fields_rules(gm_connection):
     """describe_mcp returns price_rule and weight_fields_rule strings."""
     from agent_access.mcp.tools_describe import describe_mcp
 
-    result = describe_mcp(_make_context(gm_connection))
+    result = describe_mcp(_make_context(gm_connection), topic="items")
     for marker in PRICE_RULE_MARKERS:
         assert marker in result["price_rule"]
     for weight_field in WEIGHT_FIELD_NAMES:

@@ -9,7 +9,7 @@ from accounts.models import Membership, User
 from agent_access.change_kinds import _KINDS, ChangeKind, all_kinds
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.mcp.server import server
-from agent_access.mcp.tools_describe import describe_mcp
+from agent_access.mcp.tools_describe import describe_all, describe_mcp
 from agent_access.mcp.tools_validate import validate
 from agent_access.models import ProposedChange
 from character_options.models import (
@@ -734,13 +734,13 @@ def test_validate_club_scoping_shop_stock(
 def test_describe_mcp_structure(gm_connection):
     """describe_mcp returns the expected structure."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_all(ctx)
 
     assert "tools" in result
     assert "kinds" in result
     assert "limits" in result
     assert "allowed_values" in result
-    assert "cost_rule" in result
+    assert "cost_rule" in describe_mcp(ctx, topic="downtime")
 
     assert isinstance(result["tools"], list)
     assert len(result["tools"]) > 0
@@ -792,10 +792,7 @@ def test_describe_mcp_limits_plus_allowed_equals_LIMITS(gm_connection):
 def test_describe_mcp_tools_have_fields_with_limits(gm_connection):
     """Tool fields carry the right limit from FIELD_LIMITS."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
-
-    validate_tool = next((t for t in result["tools"] if t["name"] == "validate"), None)
-    assert validate_tool is not None
+    validate_tool = describe_mcp(ctx, tool="validate")["tool"]
 
     field_names = {f["name"] for f in validate_tool["fields"]}
     assert "kind" in field_names
@@ -813,7 +810,7 @@ def test_describe_mcp_tools_have_fields_with_limits(gm_connection):
 def test_describe_mcp_propose_tools_have_idempotency_key(gm_connection):
     """propose_* and validate tools have accepts_idempotency_key=true."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_all(ctx)
 
     excluded_tools = {"propose_item"}
     for tool in result["tools"]:
@@ -831,7 +828,7 @@ def test_describe_mcp_read_only_flag(gm_connection):
     report_to_site_admins; true for read tools.
     """
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_all(ctx)
 
     for tool in result["tools"]:
         is_write = (
@@ -1436,7 +1433,15 @@ def _kind_for_tool(tool_name: str) -> str:
     "tool_name,field_name,limit_key,valid_factory,invalid_factory", PROPOSE_TOOL_LIMITS
 )
 def test_validate_agrees_with_propose_tool_limits(
-    mcp, gm_connection, club, tool_name, field_name, limit_key, valid_factory, invalid_factory
+    mcp,
+    describe_via_mcp,
+    gm_connection,
+    club,
+    tool_name,
+    field_name,
+    limit_key,
+    valid_factory,
+    invalid_factory,
 ):
     """validate agrees with each propose tool on field limits.
 
@@ -1473,14 +1478,14 @@ def test_validate_agrees_with_propose_tool_limits(
     _, secret = gm_connection
 
     # Get limits from describe_mcp (via mcp fixture, so real endpoint)
-    describe_result = mcp(secret, "describe_mcp")
-    assert describe_result[0] == 200
-    describe = describe_result[1].get("structuredContent", describe_result[1])
+    is_error, describe = describe_via_mcp(secret)
+    assert not is_error
     limit_value = describe["limits"][limit_key]
 
     # Also get limit from the tool's own field entry
-    tool_info = next((t for t in describe["tools"] if t["name"] == tool_name), None)
-    assert tool_info is not None, f"Tool {tool_name} not in describe_mcp"
+    is_error, described_tool = describe_via_mcp(secret, tool=tool_name)
+    assert not is_error, f"Tool {tool_name} not in describe_mcp"
+    tool_info = described_tool["tool"]
     field_info = next((f for f in tool_info["fields"] if f["name"] == field_name), None)
     if field_info and "limit" in field_info:
         field_limit = field_info["limit"]["value"]
@@ -1756,18 +1761,19 @@ def test_validate_via_mcp_fixture(mcp, gm_connection):
     assert structured["errors"] == []
 
 
-def test_describe_mcp_via_mcp_fixture(mcp, gm_connection):
+def test_describe_mcp_via_mcp_fixture(describe_via_mcp, gm_connection):
     """describe_mcp tool works through the mcp fixture."""
     _, secret = gm_connection
 
-    result = mcp(secret, "describe_mcp")
-    assert result[0] == 200
-    structured = result[1].get("structuredContent", result[1])
-    assert "tools" in structured
-    assert "kinds" in structured
-    assert "limits" in structured
-    assert "allowed_values" in structured
-    assert "cost_rule" in structured
+    is_error, index = describe_via_mcp(secret)
+    assert not is_error
+    assert "kinds" in index
+    assert "limits" in index
+    assert "allowed_values" in index
+    is_error, topic = describe_via_mcp(secret, topic="downtime")
+    assert not is_error
+    assert "tools" in topic
+    assert "cost_rule" in topic
 
 
 # --- Test: validate returns cleaned payload and diff ---
