@@ -66,10 +66,9 @@ def find_violations(app, name, migration, grandfathered, old_field_lookup):
             continue
         if isinstance(op, migrations.AlterField):
             old = old_field_lookup(op.model_name, op.name)
-            # A column that was already NOT NULL with data is filled by the old code.
-            if old is not None and not _needs_default(old):
-                if old.db_default is models.NOT_PROVIDED and not old.null:
-                    continue
+            # A column that was already NOT NULL without db_default exists, so old code fills it.
+            if old is not None and not old.null and old.db_default is models.NOT_PROVIDED:
+                continue
         messages.append(
             f"{app}.{name}: {op.model_name}.{op.name} is NOT NULL with no db_default. "
             "Add db_default so that the previous release can still insert rows."
@@ -123,3 +122,28 @@ def test_guard_catches_add_field_without_db_default():
 def test_guard_accepts_add_field_with_db_default():
     fake = _fake(db_default="x")
     assert find_violations("accounts", "0999_fake", fake, GRANDFATHERED, lambda m, f: None) == []
+
+
+def _alter(old_field, new_field):
+    migration = migrations.Migration("0999_fake", "accounts")
+    migration.operations = [migrations.AlterField("user", "nickname", new_field)]
+    return find_violations(
+        "accounts", "0999_fake", migration, GRANDFATHERED, lambda m, f: old_field
+    )
+
+
+def test_guard_ignores_alter_of_old_not_null_column():
+    old = models.CharField(max_length=10, default="x")
+    assert _alter(old, models.CharField(max_length=20, default="x")) == []
+
+
+def test_guard_catches_alter_of_nullable_column_to_not_null():
+    old = models.CharField(max_length=10, null=True)
+    messages = _alter(old, models.CharField(max_length=10, default="x"))
+    assert len(messages) == 1
+    assert "nickname" in messages[0]
+
+
+def test_guard_catches_alter_that_drops_db_default():
+    old = models.CharField(max_length=10, default="x", db_default="x")
+    assert len(_alter(old, models.CharField(max_length=10, default="x"))) == 1
