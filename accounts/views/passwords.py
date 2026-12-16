@@ -4,10 +4,12 @@ from django.contrib.auth.views import PasswordChangeView
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
 
+from mail.sign_in_links import send_password_reset_link
+
 from ..forms.passwords import ClearFlagPasswordChangeForm
 from ..models import Membership
 from ..passwords import save_password_history, set_temporary_password
-from ..permissions import can_reset_password, club_admin_required
+from ..permissions import RESET_EMAIL, club_admin_required, password_reset_mode
 from ..ratelimit import RateLimitMixin, rate_limit
 from ..scoping import club_get_object_or_404
 from ..signals import ADMIN_TEMPORARY, SELF_CHANGE, send_password_set
@@ -59,8 +61,16 @@ def reset_password(request, club_slug, membership_id):
     membership = club_get_object_or_404(
         request, Membership, pk=membership_id, deactivated_at__isnull=True
     )
-    if not can_reset_password(request.user, membership.user):
+    mode = password_reset_mode(request.user, membership.user)
+    if mode is None:
         raise PermissionDenied
+    if request.method == "POST" and mode == RESET_EMAIL:
+        sent = send_password_reset_link(request, membership.user)
+        return render(
+            request,
+            "accounts/passwords/reset_emailed.html",
+            {"target": membership.user, "sent": sent},
+        )
     if request.method == "POST":
         temp = set_temporary_password(membership.user)
         save_password_history(membership.user, temp)
@@ -72,4 +82,8 @@ def reset_password(request, club_slug, membership_id):
         )
         response["Cache-Control"] = "no-store"
         return response
-    return render(request, "accounts/passwords/reset_confirm.html", {"target": membership.user})
+    return render(
+        request,
+        "accounts/passwords/reset_confirm.html",
+        {"target": membership.user, "mode": mode},
+    )

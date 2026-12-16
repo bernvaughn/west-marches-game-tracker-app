@@ -31,6 +31,7 @@ class EmailMessage(models.Model):
         NEWSLETTER = "newsletter", "Newsletter"
         NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
         CLUB_TRANSFER = "club_transfer", "Club transfer"
+        CALENDAR_RESET = "calendar_reset", "Calendar link reset"
 
     club = models.ForeignKey(
         "accounts.Club",
@@ -54,6 +55,7 @@ class EmailMessage(models.Model):
     attempts = models.PositiveSmallIntegerField(default=0)
     last_error = models.CharField(max_length=200, blank=True)
     next_attempt_at = models.DateTimeField(null=True, blank=True)
+    claimed_until = models.DateTimeField(null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     sent_at = models.DateTimeField(null=True, blank=True)
 

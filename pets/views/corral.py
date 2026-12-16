@@ -103,7 +103,7 @@ def _owner_pet_or_error(request, pet_id):
         reason = f"{char.name} is archived, so their pets cannot be changed."
     else:
         reason = "That pet is not yours to change."
-    return HttpResponseForbidden(reason)
+    return HttpResponseForbidden(reason, content_type="text/plain; charset=utf-8")
 
 
 def _corral_redirect(request, club_slug):
@@ -122,7 +122,7 @@ def _refused(request, reason):
     """Return a 403: a toast for HTMX, a plain forbidden page otherwise."""
     if is_htmx(request):
         return hx_response(status=403, trigger={"toast": {"message": reason, "type": "error"}})
-    return HttpResponseForbidden(reason)
+    return HttpResponseForbidden(reason, content_type="text/plain; charset=utf-8")
 
 
 def _reject(request, club_slug, message, status=400):

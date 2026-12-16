@@ -312,6 +312,7 @@ EXCLUDED = {
     "logout": "POST only.",
     "two_factor_setup": "Needs a site admin with no device; capture by hand.",
     "two_factor_verify": "Needs a site admin with a device; capture by hand.",
+    "two_factor_new_codes": "Needs a site admin with a device; capture by hand.",
     "accounts:club_archive": "Confirm page for archiving a club; a reviewer captures it by hand.",
     "accounts:club_restore": "POST only.",
     "accounts:club_transfer": "Offer form for the club owner; a reviewer captures it by hand.",
@@ -456,7 +457,8 @@ EXCLUDED = {
     # P3 calendar URLs: club-scoped calendar page, admin-only feed reset (POST),
     # and the public token feed (needs a real token; not a demo page).
     "play_sessions:calendar": "Club-scoped calendar page; covered by play_sessions tests.",
-    "play_sessions:feed_reset": "POST only; admin resets the feed token.",
+    "play_sessions:feed_reset": "POST only; admin resets the calendar link.",
+    "play_sessions:feed_reset_confirm": "Confirm page; admin only, plain form.",
     "play_sessions_public:feed": "Needs a real feed token; not a demo page.",
     "play_sessions:recap_edit": "Recap and GM notes edit form; not screenshotted separately - the "
     "session page with a seeded recap is captured via play-sessions-detail and "
