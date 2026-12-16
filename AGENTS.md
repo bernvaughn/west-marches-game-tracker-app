@@ -54,6 +54,7 @@ Long tasks stall agents. Keep each task small.
 - Use `settings.AUTH_USER_MODEL`, never the string `"AUTH_USER_MODEL"`.
 - Model index names must match the migration.
 - Check with `uv run python manage.py makemigrations --check --dry-run`.
+- Give every new NOT NULL column a `db_default`, so that the previous release can still insert rows.
 
 ## Scope
 
