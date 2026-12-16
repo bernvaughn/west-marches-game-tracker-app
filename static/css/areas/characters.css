@@ -397,3 +397,24 @@
 .wm-stats-bar::-webkit-progress-bar { background: var(--wm-neutral-bg); }
 .wm-stats-bar::-webkit-progress-value { background: var(--wm-accent); }
 .wm-stats-bar::-moz-progress-bar { background: var(--wm-accent); }
+
+/* U511: ranked stats cards. One row style: rank, name, value. */
+.wm-ranked-row {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr) auto;
+  column-gap: var(--wm-space-3);
+  align-items: baseline;
+  padding-block: var(--wm-space-1);
+}
+.wm-rank {
+  text-align: end;
+  color: var(--wm-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.wm-ranked-name { min-width: 0; overflow-wrap: anywhere; }
+.wm-ranked-value { text-align: end; white-space: nowrap; }
+.wm-ranked-note {
+  display: block;
+  color: var(--wm-text-muted);
+  font-size: var(--wm-text-sm);
+}
