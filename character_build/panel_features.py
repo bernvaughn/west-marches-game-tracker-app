@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from character_build import build
+from character_build import build, feature_numbers
 from character_options import rules
 from items.spell_scrolls import SRD_LICENSE_URL, SRD_SOURCE_URL
 
@@ -37,6 +37,8 @@ class FeatureView:
     category_label: str = ""
     granted_by: str = ""
     level_label: str = ""
+    uses_text: str = ""
+    level_text: str = ""
     subclass_line: str = ""
 
 
@@ -133,6 +135,7 @@ def _view(row, slots_of, state):
             level_label=f"Level {row.level}",
         )
     slots = tuple(_slot_view(s) for s in slots_of.get(row.feature.pk, ()))
+    numbers = feature_numbers.for_row(row, state)
     return FeatureView(
         subclass_line=_subclass_line(row.feature, state),
         name=row.name,
@@ -141,6 +144,8 @@ def _view(row, slots_of, state):
         is_srd=row.feature.is_srd,
         slots=slots,
         level_label=_level_label(row, state),
+        uses_text=numbers.uses_text,
+        level_text=numbers.level_text,
     )
 
 

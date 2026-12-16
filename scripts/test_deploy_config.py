@@ -217,6 +217,13 @@ def test_env_example():
     assert "secrets.token_urlsafe(50)" in content, "Missing commented key generator line"
 
 
+def _blocking_warnings(stderr):
+    """Return the check lines that must fail the test: security and OAuth warnings."""
+    return [
+        line for line in stderr.splitlines() if "security.W" in line or "oauth2_provider.W" in line
+    ]
+
+
 def test_manage_check_deploy():
     """Test that manage.py check --deploy exits 0 with env example values."""
     env_path = DEPLOY_DIR / "downtime.env.example"
@@ -267,17 +274,25 @@ def test_manage_check_deploy():
     )
 
     # No security.* warnings should appear
-    security_warnings = [line for line in result.stderr.splitlines() if "security.W" in line]
+    security_warnings = _blocking_warnings(result.stderr)
     assert not security_warnings, "Security warnings found:\n" + "\n".join(security_warnings)
 
     # Print any other warnings for visibility in test output
     other_warnings = [
-        line for line in result.stderr.splitlines() if "W" in line and "security.W" not in line
+        line for line in result.stderr.splitlines() if "W" in line and line not in security_warnings
     ]
     if other_warnings:
         print("Non-security warnings (listed in PR):")
         for w in other_warnings:
             print(f"  {w}")
+
+
+@pytest.mark.story("U484")
+def test_blocking_warnings_include_oauth_lines():
+    sample = "?: (oauth2_provider.W006) Tokens are stored in plain text.\n?: (urls.W001) other"
+    assert _blocking_warnings(sample) == [
+        "?: (oauth2_provider.W006) Tokens are stored in plain text."
+    ]
 
 
 if __name__ == "__main__":

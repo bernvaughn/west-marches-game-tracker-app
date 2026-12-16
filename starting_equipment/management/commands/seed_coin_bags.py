@@ -28,6 +28,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from items.models import Item
 from starting_equipment.coin_bags import COIN_BAGS, OLD_SEEDED_COINS_CP, bag_for_level
 from starting_equipment.models import StartingEquipmentLevelCoins
@@ -169,7 +170,9 @@ class Command(BaseCommand):
                         f"{old_value} cp -> {bag.name}"
                     )
 
-                if not apply:
+                if apply:
+                    record_catch_up(club, "seed_coin_bags")
+                else:
                     transaction.set_rollback(True)
                     self.stdout.write(self.style.WARNING("Dry run complete - rolled back"))
 

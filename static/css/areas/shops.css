@@ -59,7 +59,7 @@
   background: var(--wm-shop-tint); color: var(--wm-text); border: 2px solid var(--wm-shop-edge);
   border-radius: var(--wm-radius-sm); font-size: var(--wm-text-sm); line-height: 1.1; text-align: center;
 }
-.wm-street-name { overflow-wrap: break-word; hyphens: auto; min-width: 0; max-width: 100%; }
+.wm-street-name { overflow-wrap: normal; hyphens: manual; min-width: 0; max-width: 100%; }
 .wm-building-swatch .wm-building { width: 64px; height: 64px; color: var(--wm-shop-parchment-deep); }
 @media (prefers-reduced-motion: reduce) { .wm-street-link { transition: none; } .wm-street-link:hover { transform: none; } }
 
@@ -90,8 +90,15 @@
   .wm-street-link { padding-left: var(--wm-space-1); padding-right: var(--wm-space-1); }
   .wm-street-sign { font-size: var(--wm-text-xs); }
 }
+/* Phones: 4 lots per row. Less link padding gives whole words room to fit (U514). */
+@media (max-width: 575px) {
+  .wm-street-link { padding-left: calc(var(--wm-space-1) / 2); padding-right: calc(var(--wm-space-1) / 2); }
+}
 /* The narrowest lots: 8 per row at 768-991 px, and 4 per row below 360 px. */
-@media (max-width: 359px), (min-width: 768px) and (max-width: 991px) { .wm-street-sign { font-size: var(--wm-text-xs); } }
+@media (max-width: 359px), (min-width: 768px) and (max-width: 991px) {
+  .wm-street-sign { font-size: var(--wm-text-xs); }
+  .wm-street-name { overflow-wrap: break-word; }
+}
 @media print {
   .wm-street-lot--filler { display: none; }
   .wm-street { display: block; }
