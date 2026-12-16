@@ -7,8 +7,17 @@ ever deleted on apply: an option left out of an update is archived. Only a club
 admin's connection may propose them.
 """
 
+from character_options.editions import BOTH, clash_q, covers, edition_label
+
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .edition_names import (
+    clash_message,
+    clean_edition,
+    hidden_pick_count,
+    pending_payloads,
+    state_matches,
+)
 
 KIND_CREATE = "option_feature_create"
 LABEL_CREATE = "Add feature"
@@ -40,6 +49,7 @@ FEATURE_KEYS = (
     "uses_ability",
     "recharge",
     "level_table",
+    "edition",
     "options",
 )
 _NUMBER_KEYS = ("uses_kind", "uses_count", "uses_ability", "recharge", "level_table")
@@ -109,6 +119,7 @@ def feature_fields(feature) -> dict:
         "uses_ability": feature.uses_ability,
         "recharge": feature.recharge,
         "level_table": dict(feature.level_table or {}),
+        "edition": feature.edition,
         "options": option_rows(feature),
     }
 
@@ -227,6 +238,117 @@ def _rule_errors(club, source, fields, errors, instance=None):
         errors.setdefault(key, msg)
 
 
+def _label_of(source) -> str:
+    for model_name, _field, label in SOURCE_TYPES.values():
+        if type(source).__name__ == model_name:
+            return label.lower()
+    return "source"
+
+
+def _edition_errors(source, source_edition, edition, errors):
+    """Refuse a feature edition that the source does not cover."""
+    if not covers(source_edition, edition):
+        label = edition_label(source_edition)
+        what = _label_of(source) if source is not None else "source"
+        errors["edition"] = f"This {what} is for {label}. Its features must be for {label}."
+
+
+def _name_clash(club, source, name, edition, instance=None):
+    """Return the clash message for a feature name in the same edition, or None."""
+    from character_options.models import OptionFeature
+
+    if not isinstance(name, str) or not name.strip():
+        return None
+    field = next(f for m, f, _l in SOURCE_TYPES.values() if m == type(source).__name__)
+    rows = OptionFeature.objects.for_club(club).filter(**{field: source})
+    if instance is not None and instance.pk:
+        rows = rows.exclude(pk=instance.pk)
+    row = rows.filter(name__iexact=name.strip()).filter(clash_q(edition)).first()
+    if row is None:
+        return None
+    return clash_message("feature", row.name, f"on this {_label_of(source)}", row.edition)
+
+
+def _create_edition(payload, source=None) -> str:
+    """The edition of a stored create: its own value, else the source's."""
+    if "edition" in payload:
+        return payload["edition"]
+    if source is None:
+        source = (
+            _model(payload["source_type"]).objects.filter(pk=payload["source_id"]).first()
+            if payload.get("source_type") in SOURCE_TYPES
+            else None
+        )
+    return source.edition if source is not None else BOTH
+
+
+def _clean_fields(club, source, raw, source_edition, errors, source_type):
+    """Clean the feature fields of a create. Return fields; add every error to `errors`."""
+    _check_extras(raw, errors)
+    fields = {
+        "name": "",
+        "level": 1,
+        "description": "",
+        "is_active": True,
+        "grants_skills": [],
+        "grants_saves": [],
+        "choice_kind": "",
+        "choice_count": 0,
+        "choice_from": [],
+        "class_role": "any",
+        **number_defaults(),
+    }
+    fields.update({k: raw[k] for k in FEATURE_KEYS if k in raw and k not in ("options", "edition")})
+    fields = _normalise(fields)
+    edition = source_edition
+    if "edition" in raw:
+        parsed = clean_edition(raw["edition"], errors)
+        edition = source_edition if parsed is None else parsed
+    fields["edition"] = edition
+    _edition_errors(source, source_edition, edition, errors)
+    clash = None
+    if source is not None and "name" not in errors:
+        clash = _name_clash(club, source, fields["name"], edition)
+    if not any(k in errors for k in ("name", "description", "class_role", *_LIST_KEYS)):
+        _rule_errors(club, source, fields, errors)
+    if clash:
+        errors["name"] = clash
+    if source is None and "class_role" not in errors and source_type != "classes":
+        if fields["class_role"] != "any":
+            errors["class_role"] = "A class role is only on a class feature."
+        if fields["choice_kind"] == "subclass":
+            errors.setdefault("choice_kind", "A subclass choice is only on a class feature.")
+    options = None
+    if "options" in raw:
+        options = clean_options(raw["options"], errors)
+    elif fields["choice_kind"] == "option":
+        errors.setdefault("options", "A choice of kind option needs at least one option.")
+    if options is not None:
+        _check_options_against_choice(
+            {"choice_kind": fields.get("choice_kind"), "options": options}, errors
+        )
+    if options:
+        fields["options"] = options
+    return fields
+
+
+def clean_nested_feature(club, source, raw, edition, *, source_type="subclasses") -> dict:
+    """Clean one feature that a proposal nests under a source.
+
+    `source` may be None when the source does not exist yet. `edition` is the
+    source's edition. Raises ChangeInvalid with every field error. The result
+    holds the feature fields and no source keys.
+    """
+    errors = {}
+    if not isinstance(raw, dict):
+        _fail({"feature": "A feature must be an object."})
+    _unknown(raw, set(FEATURE_KEYS), errors)
+    fields = _clean_fields(club, source, raw, edition, errors, source_type)
+    if errors:
+        _fail(errors)
+    return fields
+
+
 # --- create ---
 
 
@@ -248,41 +370,12 @@ def validate_create(club, raw: dict) -> dict:
                 label = SOURCE_TYPES[source_type][2].lower()
                 errors["source_id"] = f"No {label} with id {source_id} in this club."
 
-    _check_extras(raw, errors)
-    fields = {
-        "name": "",
-        "level": 1,
-        "description": "",
-        "is_active": True,
-        "grants_skills": [],
-        "grants_saves": [],
-        "choice_kind": "",
-        "choice_count": 0,
-        "choice_from": [],
-        "class_role": "any",
-        **number_defaults(),
-    }
-    fields.update({k: raw[k] for k in FEATURE_KEYS if k in raw and k != "options"})
-    fields = _normalise(fields)
-    if not any(k in errors for k in ("name", "description", "class_role", *_LIST_KEYS)):
-        _rule_errors(club, source, fields, errors)
-    options = None
-    if "options" in raw:
-        options = clean_options(raw["options"], errors)
-    elif fields["choice_kind"] == "option":
-        errors.setdefault("options", "A choice of kind option needs at least one option.")
-    if options is not None:
-        _check_options_against_choice(
-            {"choice_kind": fields.get("choice_kind"), "options": options}, errors
-        )
+    fields = _clean_fields(
+        club, source, raw, source.edition if source else BOTH, errors, source_type
+    )
     if errors:
         _fail(errors)
-    cleaned = {"source_type": source_type, "source_id": raw["source_id"], **fields}
-    if "sort_order" in raw:
-        cleaned["sort_order"] = raw["sort_order"]
-    if options:
-        cleaned["options"] = options
-    return cleaned
+    return {"source_type": source_type, "source_id": raw["source_id"], **fields}
 
 
 def snapshot_create(club, cleaned: dict) -> dict:
@@ -301,6 +394,12 @@ def _recheck(change, source, fields, instance=None):
     from character_options import rules
 
     errors = rules.validate_feature(change.club, source, fields, instance=instance)
+    _edition_errors(source, source.edition, fields.get("edition", BOTH), errors)
+    clash = _name_clash(
+        change.club, source, fields.get("name"), fields.get("edition", BOTH), instance
+    )
+    if clash:
+        errors["name"] = clash
     if errors:
         _fail(errors)
 
@@ -318,6 +417,7 @@ def apply_create(change, actor):
         msg = f"No {SOURCE_TYPES[source_type][2].lower()} with id {payload['source_id']}."
         raise ChangeInvalid(msg, errors={"source_id": msg})
     fields = {k: payload[k] for k in _SCALAR_KEYS if k in payload}
+    fields["edition"] = _create_edition(payload, source)
     _recheck(change, source, fields)
     sort_order = payload.get("sort_order")
     if sort_order is None:
@@ -355,7 +455,7 @@ def undo_create(change, actor) -> None:
     feature = find_feature(change.club, (change.applied or {}).get("feature_id"))
     if feature is None:
         raise ChangeNotUndoable("The feature no longer exists")
-    if feature_fields(feature) != _state(change.applied):
+    if not state_matches(feature_fields(feature), _state(change.applied)):
         raise ChangeNotUndoable("The feature was edited after it was added")
     blocked = _pick_message(feature, "The feature")
     if blocked:
@@ -475,6 +575,7 @@ def diff_create(change) -> list[DiffRow]:
         DiffRow("Source", "—", _source_text(p)),
         DiffRow("Name", "—", fmt_value(p.get("name"))),
         DiffRow("Level", "—", str(p.get("level"))),
+        DiffRow("Edition", "—", edition_label(_create_edition(p))),
         DiffRow("Class role", "—", _role_text(p.get("class_role"))),
         DiffRow("Description", "—", fmt_value(p.get("description"))),
         DiffRow("Sort order", "—", "End of list" if sort_order is None else str(sort_order)),
@@ -517,13 +618,24 @@ def validate_update(club, raw: dict) -> dict:
     options = None
     if "options" in raw:
         options = clean_options(raw["options"], errors)
+    edition = None
+    if "edition" in raw:
+        edition = clean_edition(raw["edition"], errors)
     if feature is not None:
         current = feature_fields(feature)
         merged = {k: current[k] for k in _SCALAR_KEYS}
-        merged.update({k: raw[k] for k in _SCALAR_KEYS if k in raw})
+        merged.update({k: raw[k] for k in _SCALAR_KEYS if k in raw and k != "edition"})
+        if edition is not None:
+            merged["edition"] = edition
+            _edition_errors(feature.source, feature.source.edition, edition, errors)
         merged = _normalise(merged)
+        clash = None
+        if ("name" in raw or edition is not None) and "name" not in errors:
+            clash = _name_clash(club, feature.source, merged["name"], merged["edition"], feature)
         if not any(k in errors for k in ("name", "description", "class_role", *_LIST_KEYS)):
             _rule_errors(club, feature.source, merged, errors, instance=feature)
+        if clash:
+            errors["name"] = clash
         final_options = options
         if final_options is None and "options" not in raw:
             final_options = [o for o in current["options"] if o["is_active"]]
@@ -551,6 +663,8 @@ def validate_update(club, raw: dict) -> dict:
             cleaned[k] = options
         elif k == "name":
             cleaned[k] = merged["name"]
+        elif k == "edition":
+            cleaned[k] = merged["edition"]
         else:
             cleaned[k] = raw[k]
     return cleaned
@@ -608,10 +722,10 @@ def apply_update(change, actor):
     feature = find_feature(change.club, payload["feature_id"])
     if feature is None:
         raise ChangeInvalid(f"No feature with id {payload['feature_id']}.")
-    before = _state(change.before)
-    if feature_fields(feature) != before:
+    current = feature_fields(feature)
+    if not state_matches(current, _state(change.before)):
         raise ChangeInvalid(CHANGED_MESSAGE)
-    merged = {k: before[k] for k in _SCALAR_KEYS}
+    merged = {k: current[k] for k in _SCALAR_KEYS}
     merged.update({k: payload[k] for k in _SCALAR_KEYS if k in payload})
     _recheck(change, feature.source, merged, instance=feature)
     with transaction.atomic():
@@ -637,7 +751,7 @@ def undo_update(change, actor) -> None:
     feature = find_feature(change.club, change.effective_payload["feature_id"])
     if feature is None:
         raise ChangeNotUndoable("The feature no longer exists")
-    if feature_fields(feature) != _state(change.applied):
+    if not state_matches(feature_fields(feature), _state(change.applied)):
         raise ChangeNotUndoable("The feature was edited after it was approved")
     before = _state(change.before)
     old_ids = {o["option_id"] for o in before["options"]}
@@ -648,13 +762,19 @@ def undo_update(change, actor) -> None:
             raise ChangeNotUndoable(f"{blocked}, so the change cannot be undone")
     from character_options import rules
 
-    merged = {k: before[k] for k in _SCALAR_KEYS}
+    merged = {k: getattr(feature, k) for k in _SCALAR_KEYS}
+    merged.update({k: before[k] for k in _SCALAR_KEYS if k in before})
     errors = rules.validate_feature(change.club, feature.source, merged, instance=feature)
+    _edition_errors(feature.source, feature.source.edition, merged["edition"], errors)
+    clash = _name_clash(change.club, feature.source, merged["name"], merged["edition"], feature)
+    if clash:
+        errors["name"] = clash
     if errors:
         raise ChangeNotUndoable(f"The earlier state now clashes. {next(iter(errors.values()))}")
     with transaction.atomic():
         for k in _SCALAR_KEYS:
-            setattr(feature, k, before[k])
+            if k in before:
+                setattr(feature, k, before[k])
         feature.save()
         for option in created:
             option.delete()
@@ -676,6 +796,10 @@ def diff_update(change) -> list[DiffRow]:
     ]
     if "level" in p:
         rows.append(DiffRow("Level", str(b.get("level")), str(p["level"])))
+    if "edition" in p:
+        rows.append(
+            DiffRow("Edition", edition_label(b.get("edition", "")), edition_label(p["edition"]))
+        )
     if "class_role" in p:
         rows.append(
             DiffRow("Class role", _role_text(b.get("class_role")), _role_text(p["class_role"]))
@@ -727,6 +851,80 @@ def diff_update(change) -> list[DiffRow]:
     return rows
 
 
+def _source_key(payload) -> tuple | None:
+    if payload.get("source_type") in SOURCE_TYPES and payload.get("source_id") is not None:
+        return payload["source_type"], payload["source_id"]
+    return None
+
+
+def _pending_entry(kind, payload, club):
+    """Return (source_key, lowercase name, edition, feature_id) of a pending change, or None."""
+    if kind == KIND_CREATE:
+        key = _source_key(payload)
+        if key is None or not isinstance(payload.get("name"), str):
+            return None
+        return key, payload["name"].strip().lower(), _create_edition(payload), None
+    if "name" not in payload and "edition" not in payload:
+        return None
+    feature = find_feature(club, payload.get("feature_id"))
+    if feature is None:
+        return None
+    name = payload.get("name", feature.name)
+    edition = payload.get("edition", feature.edition)
+    key = (_source_type_of(feature), feature.source.pk)
+    return key, name.strip().lower(), edition, feature.pk
+
+
+def pending_clash(club, cleaned, exclude_ids) -> dict:
+    """Refuse a feature name that another pending proposal adds in a clashing edition."""
+    kind = KIND_UPDATE if "feature_id" in cleaned else KIND_CREATE
+    ours = _pending_entry(kind, cleaned, club)
+    if ours is None:
+        return {}
+    key, name, edition, feature_id = ours
+    for _pk, other_kind, payload in pending_payloads(club, (KIND_CREATE, KIND_UPDATE), exclude_ids):
+        other = _pending_entry(other_kind, payload, club)
+        if other is None:
+            continue
+        o_key, o_name, o_edition, o_feature = other
+        if feature_id is not None and o_feature == feature_id:
+            continue
+        if o_key != key or o_name != name:
+            continue
+        if BOTH in (edition, o_edition) or edition == o_edition:
+            label = edition_label(o_edition)
+            label = label.lower() if o_edition == BOTH else label
+            return {
+                "name": (
+                    f"A pending proposal already adds a feature named {name} on this "
+                    f"{SOURCE_TYPES[key[0]][2].lower()} for {label}."
+                )
+            }
+    return {}
+
+
+def warnings(change) -> list[str]:
+    """Warn when a pending edition change hides a feature from characters who picked it."""
+    from ..models import ProposedChange
+
+    payload = change.effective_payload or {}
+    if change.status != ProposedChange.Status.PENDING or "edition" not in payload:
+        return []
+    feature = find_feature(change.club, payload.get("feature_id"))
+    new = payload["edition"]
+    if feature is None or new == BOTH:
+        return []
+    count = hidden_pick_count(feature, new)
+    if count <= 0:
+        return []
+    other = "2014" if new == "2024" else "2024"
+    who = "1 character" if count == 1 else f"{count} characters"
+    return [
+        f"{who} on {other} rules picked this. They keep it, "
+        f"but new {other} characters will not see it."
+    ]
+
+
 register(
     ChangeKind(
         key=KIND_CREATE,
@@ -737,6 +935,7 @@ register(
         undo=undo_create,
         diff=diff_create,
         club_admin_only=True,
+        pending_clash=pending_clash,
     )
 )
 
@@ -751,5 +950,7 @@ register(
         undo=undo_update,
         diff=diff_update,
         club_admin_only=True,
+        pending_clash=pending_clash,
+        warnings=warnings,
     )
 )

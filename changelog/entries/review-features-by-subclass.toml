@@ -1,0 +1,3 @@
+summary = "The review page lists a subclass's features under it by level, each with an edition pill. It also warns when an edition change hides a row that characters picked."
+audience = "admin"
+stories = ["A88", "A89"]

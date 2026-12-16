@@ -1,0 +1,25 @@
+{% comment %}Shared ranked list for the stats cards (U511).
+Context: rows (dicts with rank, name, optional url), value_key (row key of the number),
+kind ("coins" or "count"), show_values, optional note_key and note_noun, empty_text, empty_icon.
+{% endcomment %}
+{% load character_tags %}
+{% if rows %}
+<ol class="list-unstyled wm-ranked mb-0">
+  {% for row in rows %}
+  <li class="wm-ranked-row">
+    <span class="wm-rank">{{ row.rank }}</span>
+    <span class="wm-ranked-name">
+      {% if row.url %}<a href="{{ row.url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
+      {% if note_key %}<span class="wm-ranked-note">{{ row|get_item:note_key }} {{ note_noun }}{{ row|get_item:note_key|pluralize }}</span>{% endif %}
+    </span>
+    {% with value=row|get_item:value_key %}
+    {% if show_values and value is not None %}
+    <span class="wm-ranked-value">{% if kind == "coins" %}{% include "components/coins.html" with value=value %}{% else %}{{ value }}{% endif %}</span>
+    {% endif %}
+    {% endwith %}
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+{% include "components/empty_state.html" with text=empty_text icon=empty_icon %}
+{% endif %}

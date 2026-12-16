@@ -88,7 +88,7 @@ def test_create_name_limit_allows_60(club):
 def test_create_duplicate_name_ignores_case(club):
     Species.objects.create(club=club, name="Elf")
     errors = _errors("character_option_create", club, {"option_type": "species", "name": "ELF"})
-    assert errors["name"] == "A species named ELF already exists."
+    assert errors["name"] == "A species named ELF already exists for both editions."
 
 
 def test_create_same_name_in_other_type_or_club_is_fine(club, other_club):

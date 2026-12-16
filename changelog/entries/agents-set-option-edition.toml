@@ -1,0 +1,4 @@
+summary = "An agent can propose a species, class or background for 2014 or 2024 rules, or change the edition of an existing one."
+audience = "admin"
+stories = ["A84", "A89"]
+agent_tools = ["propose_character_option", "propose_character_option_update", "propose_bundle"]

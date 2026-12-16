@@ -87,6 +87,7 @@ def propose_character_option(
     option_type: str = "",
     name: str = "",
     sort_order: int | None = None,
+    edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -97,8 +98,9 @@ def propose_character_option(
 
     `option_type` is species, classes or backgrounds. The name has at most 60
     characters and is unique per club and type, ignoring case. `sort_order`
-    is optional. Every problem is reported at once. At most 20 pending
-    character_option_create proposals per connection.
+    is optional. `edition` is 2014, 2024 or both (empty means both). The name
+    stays unique in the club across editions. Every problem is reported at
+    once. At most 20 pending character_option_create proposals per connection.
 
     Limits: name 60 chars, note 2000 chars, idempotency_key 200 chars.
     """
@@ -106,6 +108,8 @@ def propose_character_option(
     raw: dict[str, Any] = {"option_type": option_type, "name": name}
     if sort_order is not None:
         raw["sort_order"] = sort_order
+    if edition is not None:
+        raw["edition"] = edition
     return submit_proposal(
         ctx,
         mcp_ctx,
@@ -128,6 +132,7 @@ def propose_character_option_update(
     name: str | None = None,
     sort_order: int | None = None,
     is_active: bool | None = None,
+    edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -138,7 +143,10 @@ def propose_character_option_update(
 
     Name the option by `option_type` and `option_id` (from list_character_options).
     Send only what changes: `name` renames, `sort_order` reorders, and
-    `is_active` false deactivates or true reactivates. The name has at most 60
+    `is_active` false deactivates or true reactivates. `edition` is 2014, 2024
+    or both (empty means both); leave it out to keep the row's value. An
+    edition change is refused when a feature or subclass of the option has an
+    edition the new one does not cover. The name has at most 60
     characters and is unique per club and type, ignoring case. Undo restores
     the earlier state. Every problem is reported at once. At most 20 pending
     character_option_update proposals per connection.
@@ -149,7 +157,12 @@ def propose_character_option_update(
     raw: dict[str, Any] = {"option_type": option_type}
     if option_id is not None:
         raw["option_id"] = option_id
-    for key, value in (("name", name), ("sort_order", sort_order), ("is_active", is_active)):
+    for key, value in (
+        ("name", name),
+        ("sort_order", sort_order),
+        ("is_active", is_active),
+        ("edition", edition),
+    ):
         if value is not None:
             raw[key] = value
     return submit_proposal(
