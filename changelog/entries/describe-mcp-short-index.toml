@@ -1,0 +1,5 @@
+summary = "The MCP call describe_mcp without arguments now returns only a short index. An agent asks for one topic or one tool to read the rest, and gets compact JSON text once."
+audience = "everyone"
+stories = ["A85", "A87"]
+agent_tools = ["describe_mcp"]
+agent_fields = ["describe_mcp.topics", "describe_mcp.how_to"]

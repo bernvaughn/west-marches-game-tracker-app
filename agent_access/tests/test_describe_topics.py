@@ -112,3 +112,32 @@ def test_feature_off_hidden(describe_via_mcp, gm_connection, club):
     ctx = type("C", (), {"club": club})()
     names = [t["name"] for t in describe_index(ctx)["topics"]]
     assert "shops" not in names
+
+
+@pytest.mark.story("A85")
+def test_no_argument_call_returns_index(ctx):
+    from agent_access.mcp.tools_describe import describe_mcp
+
+    assert describe_mcp(ctx) == describe_index(ctx)
+    assert _size(describe_mcp(ctx)) < INDEX_LIMIT
+
+
+@pytest.mark.story("A87")
+def test_describe_mcp_sends_one_compact_text_block(call, mcp_raw, gm_connection):
+    from agent_access.tests.conftest import H
+
+    _, secret = gm_connection
+    listing = mcp_raw(
+        secret, {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}, headers=H
+    ).json()["result"]["tools"]
+    entry = next(t for t in listing if t["name"] == "describe_mcp")
+    assert "outputSchema" not in entry
+
+    is_error, result = call(secret, "describe_mcp")
+    assert not is_error
+    assert "structuredContent" not in result
+    assert len(result["content"]) == 1
+    text = result["content"][0]["text"]
+    assert "\n" not in text
+    assert len(text) < INDEX_LIMIT
+    assert text == json.dumps(json.loads(text), separators=(",", ":"), ensure_ascii=False)
