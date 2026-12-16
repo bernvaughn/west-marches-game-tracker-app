@@ -544,3 +544,13 @@ def test_import_tagging_query_count(client, club_admin, club):
     # With bulk_create: ~10-20 queries total
     query_count = len(ctx.captured_queries)
     assert query_count < 50, f"Too many queries ({query_count}) for bulk tagging"
+
+
+@mark.story("U398")
+def test_import_reuses_tag_stored_with_other_case(club):
+    from items.spell_scrolls import import_spell_scrolls
+
+    ItemTag.objects.create(club=club, name="Evocation")
+    added, _skipped, _names = import_spell_scrolls(club, [0], {0: 2500})
+    assert added
+    assert ItemTag.objects.filter(club=club, name__iexact="evocation").count() == 1

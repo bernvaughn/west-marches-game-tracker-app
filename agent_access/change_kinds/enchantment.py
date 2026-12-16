@@ -207,6 +207,15 @@ def comparable_state(state) -> dict:
     return {key: value for key, value in (state or {}).items() if key != "traits"}
 
 
+def stale_key(state) -> dict:
+    """``comparable_state`` with tag names lower-cased, for case-blind stale checks."""
+    key = comparable_state(state)
+    for field in TAG_FIELDS:
+        if field in key:
+            key[field] = sorted(str(n).lower() for n in key[field] or [])
+    return key
+
+
 def convert_legacy_enchantment_traits(club, raw, current=None):
     """Turn a legacy ``traits`` key into tags and description text.
 

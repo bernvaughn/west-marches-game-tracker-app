@@ -357,3 +357,16 @@ def test_build_outcomes_without_javascript(transactional_db, live_server, club_a
         page.get_by_role("link", name="Hidden gem").click()
         expect(page.get_by_label("Show to players")).not_to_be_checked()
         browser.close()
+
+
+@pytest.mark.story("U398")
+@pytest.mark.django_db
+def test_gate_tag_matches_stored_name_ignoring_case(club):
+    from downtime.adventure.builder_forms import ChoiceForm
+
+    ItemTag.objects.create(club=club, name="weapon", retired=True)
+    form = ChoiceForm(
+        None, club=club, may_add_prompt=False, choice={"gate": {"tag": "Weapon"}, "label": "x"}
+    )
+    assert ("weapon", "weapon (retired)") in form.fields["tag"].choices
+    assert form.initial["tag"] == "weapon"
