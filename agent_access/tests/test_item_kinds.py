@@ -2304,14 +2304,12 @@ def test_item_update_refuses_non_stacked_wu_20(call, call_view, gm_connection, c
 # =============================================================================
 
 
-def test_describe_mcp_shows_weight_units(call, gm_connection, club):
+def test_describe_mcp_shows_weight_units(describe_via_mcp, gm_connection, club):
     """describe_mcp includes weight_units in propose_item fields."""
     _, secret = gm_connection
-    err, res = call(secret, "describe_mcp")
+    err, data = describe_via_mcp(secret, tool="propose_item")
     assert not err
-    tools = res["structuredContent"]["tools"]
-    item_tool = next(t for t in tools if t["name"] == "propose_item")
-    item_fields = {f["name"]: f for f in item_tool["fields"]}
+    item_fields = {f["name"]: f for f in data["tool"]["fields"]}
     assert "weight_units" in item_fields
     assert item_fields["weight_units"]["default"] == 1
     assert item_fields["weight_units"]["type"] == "integer"

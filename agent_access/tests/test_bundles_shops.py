@@ -1361,14 +1361,12 @@ def test_mcp_propose_bundle_rejects_missing_temp_id_shop(call, gm_connection):
     assert "temp_id is required" in res["content"][0]["text"]
 
 
-def test_mcp_describe_lists_shops_and_stock(call, gm_connection):
+def test_mcp_describe_lists_shops_and_stock(describe_via_mcp, gm_connection):
     """describe_mcp lists shops and stock on propose_bundle."""
     _, secret = gm_connection
-    err, res = call(secret, "describe_mcp")
+    err, data = describe_via_mcp(secret, tool="propose_bundle")
     assert not err
-    tools = res["structuredContent"]["tools"]
-    propose_bundle_tool = next(t for t in tools if t["name"] == "propose_bundle")
-    fields = {f["name"]: f for f in propose_bundle_tool["fields"]}
+    fields = {f["name"]: f for f in data["tool"]["fields"]}
     assert "shops" in fields
     assert "stock" in fields
     # Schema generation for list[dict] | None may produce "string" type

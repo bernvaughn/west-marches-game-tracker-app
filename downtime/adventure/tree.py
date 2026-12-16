@@ -20,7 +20,7 @@ from downtime.models import (
 )
 
 # Import models that may be referenced via FK
-from items.models import ItemTag
+from items.models import ItemTag, tag_named
 
 
 def validate_tree(context: Club | DowntimeAction, payload: Any) -> list[str]:
@@ -164,9 +164,13 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
                     elif "tag" in gate_data:
                         gate_kind = "tag"
                         # Resolve tag name to ID
-                        tag = ItemTag.objects.using(action._state.db).get(
-                            club_id=action.club_id, name__iexact=gate_data["tag"]
-                        )
+                        tags = tag_named(
+                            ItemTag.objects.using(action._state.db).filter(club_id=action.club_id),
+                            gate_data["tag"],
+                        ).order_by("pk")
+                        tag = tags.first()
+                        if tag is None:
+                            raise ItemTag.DoesNotExist(gate_data["tag"])
                         gate_tag_id = tag.id
                     elif "ability" in gate_data:
                         gate_kind = "ability"

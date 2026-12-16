@@ -4598,6 +4598,14 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A migration lower-cases the tags that exist. Enchantment rules, shop departments and shop buy lists keep using the same tags.
 - Proposals filed before the change still approve, and re-running a seed adds no duplicate tag.
 
+## Round 69: custom values link to new options (2026-12-16)
+
+**U517 Custom species, class and background link to options added later.** As a club admin, I want a custom species, class or background that a player typed to link to the option I add, so that the sheet shows its features without a re-save. *(character_options)*
+- A service lists the custom values on sheets, grouped by spelling, with a suggested match.
+- Adding or matching an option links every pending sheet in the club, sets the name and notifies each player.
+- A class that the character already added is skipped, so the added classes stay valid.
+- Keeping a custom value clears it from the list and leaves the sheet as it was.
+
 ## Round 83: agents propose tags (2026-12-16)
 
 **A90 Agents propose a new tag, retiring a tag and deleting an unused tag.** As a club admin, I want my agent to propose tag changes that I approve, so tags stay tidy without me typing each one. *(agent_access, items)*
@@ -4868,6 +4876,11 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The same checks as the admin form apply. Old proposals without these fields still undo.
 
 ## Round 80: security hardening (2026-12-16)
+
+**U480 OAuth client updates follow the registration rules.** As a game master, I want a change to my agent's OAuth client to face the same checks as a new registration, so a client cannot become a way to guess passwords. *(agent_access, security)*
+- A change that adds a grant other than authorization code and refresh token, or a secret-based sign-in method, is refused. Redirect addresses face the same checks.
+- Only a current game master or club admin of a club that is not archived can register a client. One person gets 10 registrations or changes an hour.
+- The consent page shows the redirect host, says to approve only if you started the connection, and names another person who registered the client.
 
 **U484 OAuth settings follow RFC 9700.** As a club admin, I want agent sign-in to follow the current OAuth security rules, so a stolen token does little harm. *(agent_access)*
 - The password and implicit grants are off, and a token in the query string is refused.
