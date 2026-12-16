@@ -582,3 +582,53 @@ def test_merge_button_disabled_until_two_checked(
     body = c.get(review_url(club)).content.decode()
     # Button should have disabled attribute initially
     assert "disabled" in body
+
+
+def _preview_merge(client, club, names):
+    return client.post(
+        merge_form_url(club),
+        {
+            "name_keys": names,
+            "mode": "merge",
+            "name": "Healing Potion",
+            "quantity_factor": 1,
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+
+@pytest.mark.story("U483")
+def test_merge_confirm_get_changes_nothing(club, club_admin, character, login):
+    make_item(club, character, "Potion")
+    make_item(club, character, "Health Potion")
+    client = login(club_admin)
+    _preview_merge(client, club, ["potion", "health potion"])
+    response = client.get(merge_confirm_url(club))
+    assert response.status_code == 405
+    assert PlayerItem.objects.filter(club=club, review="open").count() == 2
+
+
+@pytest.mark.story("U483")
+def test_merge_preview_cannot_confirm_in_other_club(club, other_club, club_admin, character, login):
+    from accounts.models import Membership
+
+    Membership.objects.create(user=club_admin, club=other_club, is_club_admin=True)
+    other_owner = Membership.objects.create(
+        user=_other_user(), club=other_club, is_club_admin=False
+    )
+    other_char = Character.objects.create(club=other_club, owner=other_owner, name="Zed")
+    make_item(club, character, "Potion")
+    make_item(club, character, "Health Potion")
+    make_item(other_club, other_char, "Potion")
+    make_item(other_club, other_char, "Health Potion")
+    client = login(club_admin)
+    _preview_merge(client, club, ["potion", "health potion"])
+    client.post(merge_confirm_url(other_club), HTTP_HX_REQUEST="true")
+    assert PlayerItem.objects.filter(club=other_club, review="open").count() == 2
+    assert not Item.objects.filter(club=other_club, name="Healing Potion").exists()
+
+
+def _other_user():
+    from accounts.models import User
+
+    return User.objects.create_user("zed@example.com", password="pw", display_name="Zed")

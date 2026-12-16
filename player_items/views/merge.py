@@ -6,6 +6,7 @@ catalogue item or match them to an existing one.
 
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_admin_required
@@ -99,6 +100,7 @@ def merge_form(request, club_slug):
             preview_data = _build_preview_data(entries, form, club)
             # Store form data in session for confirm step
             request.session["merge_form_data"] = {
+                "club_id": club.pk,
                 "name_keys": name_keys,
                 "mode": form.cleaned_data["mode"],
                 "name": form.cleaned_data.get("name", ""),
@@ -130,11 +132,12 @@ def merge_form(request, club_slug):
 
 
 @club_admin_required
+@require_POST
 def merge_confirm(request, club_slug):
     """POST: execute the merge/match from stored form data."""
     club = request.club
     form_data = request.session.pop("merge_form_data", None)
-    if not form_data:
+    if not form_data or form_data.get("club_id") != club.pk:
         return htmx_or_redirect(request, reverse("player_items:review", args=[club.slug]))
 
     name_keys = form_data["name_keys"]

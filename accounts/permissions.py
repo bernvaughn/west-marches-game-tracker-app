@@ -66,9 +66,24 @@ def can_reset_password(actor, target):
     if not target_clubs:
         return False
     admin_clubs = set(
-        Membership.objects.filter(user=actor, is_club_admin=True).values_list("club_id", flat=True)
+        Membership.objects.current()
+        .filter(user=actor, is_club_admin=True)
+        .values_list("club_id", flat=True)
     )
     return target_clubs <= admin_clubs
+
+
+RESET_TEMPORARY = "temporary"
+RESET_EMAIL = "email"
+
+
+def password_reset_mode(actor, target):
+    """How the actor may reset the target: "temporary", "email" or None."""
+    if not can_reset_password(actor, target):
+        return None
+    if actor.is_superuser or target.must_change_password:
+        return RESET_TEMPORARY
+    return RESET_EMAIL
 
 
 def _club_check(predicate):
