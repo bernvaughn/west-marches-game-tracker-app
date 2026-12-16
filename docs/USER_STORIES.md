@@ -4717,44 +4717,75 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Roles are removed, characters leave pickers and attendance lists, and they stop counting toward the plan's player limit.
 - An admin can reactivate, and adding the same email again also reactivates.
 
-## Round 69: reliability (2026-12-16)
+## Round 68: security fixes (2026-12-16)
 
-**U408 A form that moves coins, items or downtime points saves once when it is posted twice.** As a game master or player, I want a form that moves coins, items or downtime points to save once when it is posted twice, so the ledger never pays twice. *(core, player_characters, downtime, accounts)*
+**U398 Temporary password only for a new account.** As a club admin, I want the reset button to set a temporary password only for an account that never set its own, so I cannot take over someone else's account. *(accounts, mail)*
+- For any other account the button emails a reset link that works for 1 hour.
+- A site admin always gets a temporary password.
+
+**U399 Rate limits across all workers.** As a club admin, I want rate limits to count across every server worker, so a limit cannot be dodged by retrying. *(accounts)*
+- Production keeps its counters in a shared file cache.
+
+**U400 Site admin page uses normal sign-in.** As a site admin, I want the site admin page to sign in through the normal sign-in page, so one set of limits and checks applies. *(accounts)*
+- `/admin/login/` redirects to the sign-in page and returns to the admin page after.
+
+**U401 Authenticator app for site admins.** As a site admin, I want to set up an authenticator app and enter a code to sign in, so a stolen password is not enough. *(accounts)*
+- A site admin with no device must set one up before any other page.
+- A wrong code is limited to 5 tries in 15 minutes.
+
+**U402 Recovery codes for site admins.** As a site admin, I want to sign in with a recovery code when I lose my app, so I am not locked out. *(accounts)*
+- There are 10 single-use codes, shown once. New codes replace old ones.
+
+**U403 Typed names show as plain text.** As a player, I want names that people type to show as plain text, so no one can inject HTML into a page. *(items)*
+
+**U404 Password change disconnects agents.** As a player, I want a password reset to disconnect my agents, and a choice to do so when I change my password, so an old agent cannot keep using my account. *(accounts, agent_access)*
+- Self change shows "Also disconnect my agents", unchecked, only when a live connection exists.
+
+**U405 Corral and pet pages stay in the club.** As a player, I want only a game master to open another character's corral, and pet pages to show only pets of the current club, so my club's data stays private. *(pets)*
+- A pet outside the current club gives 404.
+
+**U406 New password ends sign-in links.** As a player, I want a new password to end every unused sign-in link, so an old email cannot get into my account. *(mail)*
+
+**U407 Reset clears failed attempts.** As a player, I want a completed password reset to clear failed sign-in attempts, so I can sign in right after. *(accounts)*
+
+## Round 70: reliability (2026-12-16)
+
+**U415 A form that moves coins, items or downtime points saves once when it is posted twice.** As a game master or player, I want a form that moves coins, items or downtime points to save once when it is posted twice, so the ledger never pays twice. *(core, player_characters, downtime, accounts)*
 - Bulk award, adjust, consume, downtime point awards and inbox grants (single and batch) write once.
 - A repeated post writes nothing and says "This was already saved. It was not saved again."
 - A failed save does not use up the form, so the person can try again.
 
-**U409 The send button turns off while a form is sending.** As a player or game master, I want the send button to turn off while a form is sending, so a second click does not send it again. *(core)*
+**U416 The send button turns off while a form is sending.** As a player or game master, I want the send button to turn off while a form is sending, so a second click does not send it again. *(core)*
 - The button that was clicked still sends its value.
 - The form works again after the Back button or a finished htmx request.
 
-**U410 Session reminders still go out when the mail run is late.** As a player, I want my session reminder to arrive when the mail run is late, so I do not miss a game. *(mail)*
+**U417 Session reminders still go out when the mail run is late.** As a player, I want my session reminder to arrive when the mail run is late, so I do not miss a game. *(mail)*
 - A run 30 minutes late still sends each due reminder once. Only the closest due reminder is sent.
 - A club with no mail settings uses the default reminder days.
 - No reminder goes out for a session that started or was cancelled.
 
-**U411 Each email goes out once and is retried after 1, 5 and 30 minutes.** As a player, I want each email to go out once and be retried when sending fails, so I get it exactly once. *(mail)*
+**U418 Each email goes out once and is retried after 1, 5 and 30 minutes.** As a player, I want each email to go out once and be retried when sending fails, so I get it exactly once. *(mail)*
 - Two mail runs at the same time send one email.
 - A failed send is retried after 1, 5 and 30 minutes, then marked failed.
 
-**U412 Error pages say what went wrong and link home.** As a player or game master, I want error pages that say what went wrong and link home, so I am never stuck on a raw page. *(core)*
+**U419 Error pages say what went wrong and link home.** As a player or game master, I want error pages that say what went wrong and link home, so I am never stuck on a raw page. *(core)*
 - The 400, 403, 404, 500 and expired-form pages use the site's look and have a "Back to home" link.
 - The 500 page shows when the database is down.
 
-**U413 A failed action shows a message, and a signed-out person goes to the sign-in page.** As a player or game master, I want a short message when an action fails, and the sign-in page when I am signed out, so I know what to do next. *(core)*
+**U420 A failed action shows a message, and a signed-out person goes to the sign-in page.** As a player or game master, I want a short message when an action fails, and the sign-in page when I am signed out, so I know what to do next. *(core)*
 - A failed request shows a message that says what to do next.
 - A signed-out person is sent to the sign-in page and comes back to the same page after signing in.
 
-**U414 The owner sees errors in the server log and can turn on error reports and a heartbeat.** As the site owner, I want errors in the server log, and error reports and a mail heartbeat that I can turn on, so I hear about a failure before players do. *(core, mail, deploy)*
+**U421 The owner sees errors in the server log and can turn on error reports and a heartbeat.** As the site owner, I want errors in the server log, and error reports and a mail heartbeat that I can turn on, so I hear about a failure before players do. *(core, mail, deploy)*
 - Warnings and errors go to the server log.
 - Error reports and the heartbeat are off until a setting turns them on.
 - Reports and pings carry no names, email addresses or form contents.
 
-**U415 One mail worker runs all the time and restarts by itself.** As the site owner, I want one mail worker that runs all the time and restarts by itself, so mail keeps going after a crash or a deploy. *(mail, deploy)*
+**U422 One mail worker runs all the time and restarts by itself.** As the site owner, I want one mail worker that runs all the time and restarts by itself, so mail keeps going after a crash or a deploy. *(mail, deploy)*
 - The worker runs the mail jobs once a minute. A failed run is logged and the next run goes on.
 - On stop it finishes the current run. A deploy restarts it with the new code.
 
-**U416 Old sessions, tokens, notices and emails are cleared every day.** As the site owner, I want old sign-in sessions, tokens, notices and emails cleared every day, so the database does not grow forever. *(core, mail, deploy)*
+**U423 Old sessions, tokens, notices and emails are cleared every day.** As the site owner, I want old sign-in sessions, tokens, notices and emails cleared every day, so the database does not grow forever. *(core, mail, deploy)*
 - The job runs daily at 04:15 and catches up after the server was off.
 - It keeps form tokens 7 days, and old notices and sent emails 90 days.
 - One failed step does not stop the others.

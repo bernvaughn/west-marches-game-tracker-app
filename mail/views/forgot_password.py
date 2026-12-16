@@ -11,6 +11,7 @@ from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
 from accounts.passwords import save_password_history
+from accounts.signals import EMAIL_RESET, send_password_set
 from mail.builders import render_email
 from mail.service import queue_email
 from mail.sign_in_links import (
@@ -155,6 +156,8 @@ def reset_password(request, token):
         user._mail_skip_password_notice = True
         user.save(update_fields=["password", "must_change_password"])
         save_password_history(user, password)
+
+    send_password_set(user, EMAIL_RESET)
 
     # Sign out all other sessions for this user
     _sign_out_other_sessions(user)
