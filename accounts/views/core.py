@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, redirect_to_login
 from django.core.cache import cache
-from django.db.models import Count
+from django.db.models import Count, prefetch_related_objects
 from django.shortcuts import redirect, render
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -116,6 +116,7 @@ def home(request):
         return _no_shared_cache(response)
     ctx = clubs_context(request)
     clubs = list(ctx["user_clubs"])
+    prefetch_related_objects(clubs, "owner", "demo_sandbox")  # for the plan badge
     ids = [c.id for c in clubs]
     mine, gms, players, chars = {}, {}, {}, {}
     if ids:

@@ -1,0 +1,1 @@
+{% if club.owner_id and not DEMO_MODE and not club.demo_sandbox %}<span class="wm-plan-badge">{% include "components/badge.html" with status="info" text=club.owner.get_plan_display|add:" plan" %}{% if show_owner %} Owner: {{ club.owner.display_name|default:"Unnamed" }}{% endif %}</span>{% endif %}

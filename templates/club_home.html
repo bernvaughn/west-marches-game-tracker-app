@@ -3,6 +3,7 @@
 {% block title %}Home - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title=club.name subtitle="Pick an area." %}
+{% include "partials/plan_badge.html" with show_owner=True %}
 {% if session_desk %}{% include "accounts/_session_desk.html" %}{% endif %}
 {% nav_entries as nav %}
 {% for key, heading, icon, links in nav|menu_sections %}{% if key != "account" and key != "siteadmin" %}

@@ -368,6 +368,7 @@ EXCLUDED = {
     "oauth2_provider:dcr-register-management": "A JSON API.",
     "accounts:message_status": "POST only.",
     "accounts:message_bulk_status": "POST only.",
+    "site_account_plan": "POST only; site admin sets an account's plan.",
     "site_feedback_status": "POST only; site admin changes a report's status.",
     "characters:open_container": "POST only; opens a container from the character sheet via htmx.",
     "characters:select": "POST only.",
@@ -661,6 +662,7 @@ def _build_pages() -> list[Page]:
         ),
         # site admin
         P("site-clubs", "site_admin", lambda d: reverse("site_clubs")),
+        P("site-accounts", "site_admin", lambda d: reverse("site_accounts")),
         P("site-club-new", "site_admin", lambda d: reverse("site_club_new")),
         P("site-settings", "site_admin", lambda d: reverse("site_settings")),
         P("site-design", "site_admin", lambda d: reverse("site_design")),
