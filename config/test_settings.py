@@ -14,6 +14,9 @@ os.environ.setdefault("DJANGO_CSRF_COOKIE_SECURE", "0")
 
 from .settings import *  # noqa: F403,F401
 
+# Tests that cover two-factor turn this on with override_settings.
+TWO_FACTOR_REQUIRED = False
+
 # Override security settings for test environment
 SECURE_SSL_REDIRECT = False
 SECURE_HSTS_SECONDS = 0
