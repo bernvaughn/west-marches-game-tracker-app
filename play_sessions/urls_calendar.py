@@ -7,13 +7,14 @@ Mounted by `config/urls.py`:
 
 from django.urls import path
 
-from .views.calendar import calendar_page, feed_reset, public_feed
+from .views.calendar import calendar_page, feed_reset, feed_reset_confirm, public_feed
 
 app_name = "play_sessions"
 
 urlpatterns = [
     path("", calendar_page, name="calendar"),
     path("feed/reset/", feed_reset, name="feed_reset"),
+    path("feed/reset/confirm/", feed_reset_confirm, name="feed_reset_confirm"),
 ]
 
 public_urlpatterns = [

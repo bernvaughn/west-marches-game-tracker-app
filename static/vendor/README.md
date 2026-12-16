@@ -3,6 +3,13 @@
 - Bootstrap 5.3.3 (`bootstrap-5.3.3/`), from https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.3.tgz. MIT.
 - Bootswatch Journal 5.3.3 (`bootswatch-5.3.3/journal/`), from https://registry.npmjs.org/bootswatch/-/bootswatch-5.3.3.tgz. MIT.
 
+- htmx 2.0.4 (`../htmx.min.js`), from npm `htmx.org`. BSD 0-Clause.
+- Alpine.js 3.13.3 CSP build (`alpinejs/alpine.min.js`), from npm `@alpinejs/csp`. MIT.
+
+## Manifest
+
+`manifest.toml` lists each vendored package with its npm name, version and paths. `scripts/pip_audit_to_sarif.py` asks OSV about each entry in the weekly dependency scan. When you replace a vendored file, update its entry in the same commit. `scripts/test_pip_audit_to_sarif.py` fails if a version does not match the file.
+
 Changes from upstream:
 
 - The `sourceMappingURL` comments are removed (no `.map` files are vendored).

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{% if codes %}Your recovery codes{% else %}Make new recovery codes{% endif %}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<div class="wm-auth-card">
+  <p class="wm-auth-brand wm-wordmark">{{ APP_NAME }}</p>
+  {% if codes %}
+  {% include "components/page_header.html" with title="Your recovery codes" %}
+  <p>Each code works once. Store them somewhere safe. This page shows them only once.</p>
+  <ol>
+    {% for c in codes %}<li><code>{{ c }}</code></li>{% endfor %}
+  </ol>
+  <a href="{{ next_url }}" class="btn btn-primary">Continue</a>
+  {% else %}
+  {% include "components/page_header.html" with title="Make new recovery codes" %}
+  <p>New codes replace your old codes. Enter the code from your app.</p>
+  <form method="post" class="wm-form">
+    {% csrf_token %}
+    {{ form }}
+    <div class="wm-form-actions">
+      <button type="submit" class="btn btn-primary">Make new codes</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
