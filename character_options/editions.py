@@ -19,6 +19,13 @@ DEFAULT_EDITION = EDITION_2024
 # Editions the SRD seed adds by default.
 SEEDED_EDITIONS = (EDITION_2024, EDITION_2014)
 
+EDITION_INPUTS = (EDITION_2014, EDITION_2024, "both")
+EDITION_LABELS = {
+    BOTH: "Both editions",
+    EDITION_2014: "2014 rules",
+    EDITION_2024: "2024 rules",
+}
+
 BACKFILL_SPECIES = ("orc", "aasimar")
 
 
@@ -67,3 +74,28 @@ def backfill_editions(subclass_model, feat_model, feature_model, species_model):
     )
     for name in BACKFILL_SPECIES:
         species_model.objects.filter(name__iexact=name).update(edition=EDITION_2024)
+
+
+def parse_edition(raw):
+    """Return the model value for an edition input, or None when it is invalid.
+
+    "both" and "" give "". "2014" and "2024" give themselves.
+    """
+    if not isinstance(raw, str):
+        return None
+    value = raw.strip().lower()
+    if value in ("", "both"):
+        return BOTH
+    if value in (EDITION_2014, EDITION_2024):
+        return value
+    return None
+
+
+def edition_label(value):
+    """Return the short label for an edition value."""
+    return EDITION_LABELS.get(value, value)
+
+
+def covers(outer, inner):
+    """Return True when an `outer` edition holds every row of the `inner` edition."""
+    return outer == BOTH or outer == inner

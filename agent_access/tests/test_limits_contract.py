@@ -182,6 +182,8 @@ def test_limits_table_contains_all_keys():
         "shop_buildings",
         "buildings",
         "coin_units",
+        "max_subclass_features",
+        "editions",
     }
     assert set(LIMITS.keys()) == expected
 
@@ -366,6 +368,8 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
         "shop_buildings",
         "buildings",
         "coin_units",
+        "max_subclass_features",
+        "editions",
     }
     assert set(LIMITS.keys()) == expected
     assert "coin_range" not in LIMITS

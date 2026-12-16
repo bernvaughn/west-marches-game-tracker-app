@@ -127,6 +127,10 @@ def validate_proposal(
                 else:
                     # Still merge kind's cleaned data for fields not already validated
                     cleaned = {**kind_cleaned, **cleaned}
+                pending_clash = getattr(kind, "pending_clash", None)
+                if pending_clash is not None:
+                    clashes = pending_clash(connection.club, kind_cleaned, set())
+                    errors.extend(f"{field}: {msg}" for field, msg in clashes.items())
             except ChangeInvalid as exc:
                 kind_errors = getattr(exc, "errors", {})
                 if kind_errors:
