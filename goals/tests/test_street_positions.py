@@ -4,7 +4,7 @@ from goals.models import ClubGoal
 from shops.models import Shop
 from shops.street_positions import first_free_street_position, next_street_position
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U521")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U530")]
 
 
 def test_empty_club_starts_at_zero(club):
