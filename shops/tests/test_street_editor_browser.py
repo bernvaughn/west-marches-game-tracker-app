@@ -27,6 +27,21 @@ def _session_id(user):
     return client.cookies["sessionid"].value
 
 
+def _clear_places(club):
+    """Delete the demo shops, quests and downtime actions so only our shops remain.
+
+    Town fixtures come back on every editor GET, after the last shop.
+    """
+    from downtime.models import DowntimeAction
+    from quests.models import Quest
+    from shops.models import Shop, TownFixture
+
+    Shop.objects.filter(club=club).delete()
+    Quest.objects.filter(club=club).delete()
+    DowntimeAction.objects.filter(club=club).delete()
+    TownFixture.objects.filter(club=club).delete()
+
+
 def _wait_for(page, expression, timeout=5.0):
     # The app CSP has no unsafe-eval, so page.wait_for_function cannot run.
     deadline = time.monotonic() + timeout
@@ -38,6 +53,7 @@ def _wait_for(page, expression, timeout=5.0):
 
 
 @pytest.mark.browser
+@pytest.mark.story("U243")
 @pytest.mark.parametrize("width", [1280, 390])
 def test_street_editor_gap_controls(transactional_db, live_server, width):
     """Plus/minus buttons update the grid, keep focus, show icons, and save."""
@@ -53,7 +69,7 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
     club = user.memberships.filter(is_club_admin=True).first().club
 
     # Remove demo-created shops so we start with exactly 3 shops.
-    Shop.objects.filter(club=club).delete()
+    _clear_places(club)
 
     # Create 3 shops with non-uniform gaps: A=0, B=1, C=1 (positions 0, 2, 4).
     a = Shop.objects.create(club=club, name="Alpha", street_position=0)
@@ -149,7 +165,7 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
                     let count = 0;
                     let inShopRun = false;
                     for (const lot of lots) {
-                        const isShop = lot.dataset.lot === 'shop'
+                        const isShop = lot.dataset.lot === 'place'
                             || lot.querySelector(".wm-street-name");
                         const isFiller = lot.classList.contains("wm-street-lot--filler");
                         const isStall = lot.classList.contains("wm-street-lot--stall");
@@ -195,10 +211,12 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
                 }"""
             )
 
-            # After save: Alpha gap=0, Bravo gap=2, Charlie gap=1.
-            assert blank_counts == [0, 2, 1], f"Editor blanks should be [0, 2, 1]: {blank_counts}"
-            assert player_blanks == [0, 2, 1], (
-                f"Player street blanks should be [0, 2, 1]: {player_blanks}"
+            # After save: Alpha 0, Bravo 2, Charlie 1, then the two fixtures with 0.
+            assert blank_counts == [0, 2, 1, 0, 0], (
+                f"Editor blanks should be [0, 2, 1, 0, 0]: {blank_counts}"
+            )
+            assert player_blanks == [0, 2, 1, 0, 0], (
+                f"Player street blanks should be [0, 2, 1, 0, 0]: {player_blanks}"
             )
         finally:
             browser.close()
@@ -253,6 +271,7 @@ def test_street_editor_apostrophe_name(transactional_db, live_server):
 
 
 @pytest.mark.browser
+@pytest.mark.story("U243")
 @pytest.mark.parametrize("width", [1280, 390])
 def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, width):
     """Drag reorders shops; gap panel rows stay in sync with the grid."""
@@ -268,7 +287,7 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
     club = user.memberships.filter(is_club_admin=True).first().club
 
     # Remove demo-created shops so we start with exactly 3 shops.
-    Shop.objects.filter(club=club).delete()
+    _clear_places(club)
 
     # Create 3 shops with non-uniform gaps.
     a = Shop.objects.create(club=club, name="Alpha", street_position=0)
@@ -288,17 +307,17 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
             page.wait_for_load_state("networkidle")
 
             # Initial state: A has 0 blanks, B has 1 blank, C has 2 blanks
-            gap_rows = page.locator(".wm-gap-row")
+            gap_rows = page.locator('.wm-gap-row[data-place-kind="shop"]')
             assert gap_rows.count() == 3
             counts = gap_rows.locator(".wm-gap-count").all_text_contents()
             assert counts == ["0", "1", "2"], f"Initial counts should be 0,1,2: {counts}"
 
             # Drag Charlie to first position using drag events.
             charlie_selector = (
-                '#street-editor-grid [data-lot="shop"][data-shop-id="' + str(c.pk) + '"]'
+                '#street-editor-grid [data-lot="place"][data-place-key="shop:' + str(c.pk) + '"]'
             )
             alpha_selector = (
-                '#street-editor-grid [data-lot="shop"][data-shop-id="' + str(a.pk) + '"]'
+                '#street-editor-grid [data-lot="place"][data-place-key="shop:' + str(a.pk) + '"]'
             )
 
             # Dispatch drag events via page.evaluate with a DataTransfer.
@@ -307,7 +326,7 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
                     const charlie = document.querySelector(charlieSelector);
                     const alpha = document.querySelector(alphaSelector);
                     const dt = new DataTransfer();
-                    dt.setData('text/plain', charlie.dataset.shopId);
+                    dt.setData('text/plain', charlie.dataset.placeKey);
 
                     charlie.dispatchEvent(new DragEvent('dragstart', {
                         bubbles: true, cancelable: true, dataTransfer: dt
@@ -341,14 +360,14 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
                     const grid = document.querySelector("#street-editor-grid");
                     const lots = Array.from(grid.querySelectorAll(".wm-street-lot"));
                     const cIdx = lots.findIndex(l => {
-                        return l.dataset.lot === 'shop' && l.dataset.shopId === cShopId;
+                        return l.dataset.placeKey === 'shop:' + cShopId;
                     });
                     const aIdx = lots.findIndex(l => {
-                        return l.dataset.lot === 'shop' && l.dataset.shopId === aShopId;
+                        return l.dataset.placeKey === 'shop:' + aShopId;
                     });
                     let blanks = 0;
                     for (let i = cIdx + 1; i < aIdx; i++) {
-                        if (lots[i].dataset.lot !== 'shop') blanks++;
+                        if (lots[i].dataset.lot !== 'place') blanks++;
                     }
                     return { cIdx, aIdx, blanks };
                 }""",
