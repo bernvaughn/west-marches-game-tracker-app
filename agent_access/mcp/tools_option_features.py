@@ -45,6 +45,7 @@ def propose_option_feature(
     uses_ability: str = "",
     recharge: str = "",
     level_table: dict[str, Any] | None = None,
+    edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -75,6 +76,10 @@ def propose_option_feature(
     chars per column.
     character_options.rules.validate_feature is the shared check.
 
+    `edition` is 2014, 2024 or both ("" is both). Names clash only within an
+    edition. The source must cover the edition: a 2024 source takes only 2024
+    features. Left out, the feature takes its source's edition.
+
     Limits: name 80 chars, description 4000 chars, option description 1000
     chars, note 2000 chars, idempotency_key 200 chars.
     """
@@ -103,6 +108,7 @@ def propose_option_feature(
             "uses_ability": uses_ability,
             "recharge": recharge,
             "level_table": level_table,
+            "edition": edition,
         },
         note,
         idempotency_key,
@@ -131,6 +137,7 @@ def propose_option_feature_update(
     uses_ability: str | None = None,
     recharge: str | None = None,
     level_table: dict[str, Any] | None = None,
+    edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -162,6 +169,11 @@ def propose_option_feature_update(
     chars per column. Send {} to clear the table.
     character_options.rules.validate_feature is the shared check.
 
+    `edition` is 2014, 2024 or both ("" is both). Names clash only within an
+    edition. The source must cover the edition: a 2024 source takes only 2024
+    features. Left out, it keeps its edition. A change that hides the
+    feature from characters who picked it is allowed; the review page warns.
+
     Limits: name 80 chars, description 4000 chars, option description 1000
     chars, note 2000 chars, idempotency_key 200 chars.
     """
@@ -189,6 +201,7 @@ def propose_option_feature_update(
             "uses_ability": uses_ability,
             "recharge": recharge,
             "level_table": level_table,
+            "edition": edition,
         },
         note,
         idempotency_key,
