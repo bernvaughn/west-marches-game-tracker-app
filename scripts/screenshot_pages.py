@@ -456,7 +456,8 @@ EXCLUDED = {
     # P3 calendar URLs: club-scoped calendar page, admin-only feed reset (POST),
     # and the public token feed (needs a real token; not a demo page).
     "play_sessions:calendar": "Club-scoped calendar page; covered by play_sessions tests.",
-    "play_sessions:feed_reset": "POST only; admin resets the feed token.",
+    "play_sessions:feed_reset": "POST only; admin resets the calendar link.",
+    "play_sessions:feed_reset_confirm": "Confirm page; admin only, plain form.",
     "play_sessions_public:feed": "Needs a real feed token; not a demo page.",
     "play_sessions:recap_edit": "Recap and GM notes edit form; not screenshotted separately - the "
     "session page with a seeded recap is captured via play-sessions-detail and "
