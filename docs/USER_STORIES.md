@@ -4877,6 +4877,11 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 ## Round 80: security hardening (2026-12-16)
 
+**U520 Club admin mail actions stay inside the club.** As a club admin, I want mail actions to reach only my club's people, so I cannot undo another club's spam complaint or probe addresses. *(mail)*
+- Only a site admin clears a complaint flag. A club admin clears a bounce flag.
+- An admin sends 3 sign-in emails per person per hour, across both welcome actions.
+- The change-email page shows one message for every address.
+
 **U480 OAuth client updates follow the registration rules.** As a game master, I want a change to my agent's OAuth client to face the same checks as a new registration, so a client cannot become a way to guess passwords. *(agent_access, security)*
 - A change that adds a grant other than authorization code and refresh token, or a secret-based sign-in method, is refused. Redirect addresses face the same checks.
 - Only a current game master or club admin of a club that is not archived can register a client. One person gets 10 registrations or changes an hour.
