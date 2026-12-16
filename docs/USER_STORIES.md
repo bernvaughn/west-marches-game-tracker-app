@@ -4847,3 +4847,8 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A change that adds a grant other than authorization code and refresh token, or a secret-based sign-in method, is refused. Redirect addresses face the same checks.
 - Only a current game master or club admin of a club that is not archived can register a client. One person gets 10 registrations or changes an hour.
 - The consent page shows the redirect host, says to approve only if you started the connection, and names another person who registered the client.
+
+**U483 Club actions need a POST, the exact club, and plain text.** As a club admin or game master, I want merges, newsletter changes, pet refusals and exports to act only on my own club and to treat typed text as text, so one club cannot change another. *(player_items, newsletter, pets, play_sessions)*
+- A merge runs only from a POST, and only in the club where it was previewed.
+- A newsletter issue is found only in the exact club, even if another club differs only in case.
+- A pet refusal is plain text, and the attendance CSV guards cells that start with a tab or return.

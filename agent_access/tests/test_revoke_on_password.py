@@ -88,6 +88,8 @@ def _post(kind, club, player, club_admin, login, client):
     if kind == "welcome":
         token = issue("welcome", player, club=club)
         return client.post(f"/mail/welcome/{token}/", {"password": STRONG, "confirm": STRONG})
+    player.must_change_password = True
+    player.save(update_fields=["must_change_password"])
     m = Membership.objects.get(user=player, club=club)
     return login(club_admin).post(reverse("accounts:reset_password", args=[club.slug, m.pk]))
 

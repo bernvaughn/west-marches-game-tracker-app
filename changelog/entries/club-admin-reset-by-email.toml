@@ -1,0 +1,3 @@
+summary = "When a member already chose their own password, the reset button now emails them a reset link instead of setting a temporary password."
+audience = "gm"
+stories = ["U398"]

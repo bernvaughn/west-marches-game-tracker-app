@@ -26,15 +26,7 @@ from play_sessions.models import PlaySession
 def publish(request, pk, club_slug=None):
     """Publish a newsletter issue (freeze it)."""
     # Get the issue with proper club scoping
-    issue = get_object_or_404(
-        NewsletterIssue.objects.filter(club__slug__iexact=request.club.slug), pk=pk
-    )
-
-    # Check if issue belongs to the current club
-    if issue.club.slug != request.club.slug:
-        return HttpResponseRedirect(
-            reverse("newsletter:issue", kwargs={"club_slug": request.club.slug, "pk": pk})
-        )
+    issue = get_object_or_404(NewsletterIssue.objects.for_club(request.club), pk=pk)
 
     # Check if session is cancelled
     session = PlaySession.objects.get(pk=issue.session_id)
@@ -86,9 +78,7 @@ def publish(request, pk, club_slug=None):
 def correct(request, pk, club_slug=None):
     """Correct a published newsletter issue."""
     # Get the published issue
-    issue = get_object_or_404(
-        NewsletterIssue.objects.filter(club__slug__iexact=request.club.slug), pk=pk
-    )
+    issue = get_object_or_404(NewsletterIssue.objects.for_club(request.club), pk=pk)
 
     if issue.status != NewsletterIssue.Status.PUBLISHED:
         messages.error(request, "Cannot correct a draft issue.")

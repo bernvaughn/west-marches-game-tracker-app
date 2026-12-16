@@ -12,6 +12,7 @@ from datetime import timedelta
 import httpx
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from .feature_gate import blocked_feature
@@ -51,7 +52,8 @@ def _drop_if_feature_off(message: EmailMessage) -> bool:
 
 # Backoff schedule in minutes: 1, 5, 30
 BACKOFF_MINUTES = [1, 5, 30]
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 4
+CLAIM_MINUTES = 5
 
 
 @dataclass
@@ -62,18 +64,87 @@ class SendResult:
         ok: True if the send was accepted by Resend.
         provider_id: Resend message ID on success, empty string on failure.
         error: Concrete error message on failure, empty string on success.
+        busy: True if another sender holds the message and nothing was posted.
     """
 
     ok: bool
     provider_id: str
     error: str
+    busy: bool = False
+
+
+def _claimable_q(now) -> Q:
+    """Rows a sender may claim: queued, or sending with an expired or missing claim."""
+    return Q(status=EmailMessage.Status.QUEUED) | (
+        Q(status=EmailMessage.Status.SENDING)
+        & (Q(claimed_until__isnull=True) | Q(claimed_until__lte=now))
+    )
+
+
+def claim_message(message: EmailMessage) -> bool:
+    """Claim a message for sending with one atomic UPDATE.
+
+    Returns True only for the one sender whose UPDATE matched the row. The claim
+    lasts CLAIM_MINUTES; after that another sender may take the row.
+    """
+    now = timezone.now()
+    count = EmailMessage.objects.filter(_claimable_q(now), pk=message.pk).update(
+        status=EmailMessage.Status.SENDING,
+        claimed_until=now + timedelta(minutes=CLAIM_MINUTES),
+        attempts=F("attempts") + 1,
+    )
+    if count != 1:
+        return False
+    message.refresh_from_db(fields=["status", "claimed_until", "attempts"])
+    return True
+
+
+def _post_to_resend(message: EmailMessage, payload: EmailPayload, api_key: str) -> SendResult:
+    """Post one email to Resend with an idempotency key. Never raises."""
+    request_payload = {
+        "from": getattr(settings, "EMAIL_FROM", "noreply@localhost"),
+        "to": [message.to_address],
+        "subject": message.subject,
+    }
+    if payload.reply_to:
+        request_payload["reply_to"] = [payload.reply_to]
+    request_payload["text"] = payload.text
+    if payload.html:
+        request_payload["html"] = payload.html
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Idempotency-Key": f"email-message-{message.pk}",
+    }
+
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            response = client.post(
+                "https://api.resend.com/emails",
+                json=request_payload,
+                headers=headers,
+            )
+            response.raise_for_status()
+            data = response.json()
+            return SendResult(ok=True, provider_id=data.get("id", ""), error="")
+    except httpx.HTTPStatusError as e:
+        error_text = e.response.text[:200]
+        return SendResult(
+            ok=False, provider_id="", error=f"http_{e.response.status_code}: {error_text}"
+        )
+    except httpx.RequestError as e:
+        return SendResult(ok=False, provider_id="", error=f"network: {type(e).__name__}")
+    except Exception as e:
+        return SendResult(ok=False, provider_id="", error=f"error: {type(e).__name__}")
 
 
 def send_now(message: EmailMessage) -> SendResult:
     """Attempt one synchronous Resend send and return a definite result.
 
-    Does NOT modify the message (caller decides status updates — supports
-    "queued fallback for resilience").
+    Claims the message first, so a row that another sender holds is not posted
+    (the result has busy=True). The caller decides the final status: on success
+    the row stays SENDING; on failure the claim is released and the row is QUEUED.
 
     Args:
         message: The EmailMessage to send.
@@ -119,58 +190,29 @@ def send_now(message: EmailMessage) -> SendResult:
             error="no_key: RESEND_API_KEY not configured",
         )
 
-    from_email = getattr(settings, "EMAIL_FROM", "noreply@localhost")
-    to_address = message.to_address
-    subject = message.subject
+    if not claim_message(message):
+        return SendResult(
+            ok=False,
+            provider_id="",
+            error="busy: another sender is sending this email",
+            busy=True,
+        )
 
-    request_payload = {
-        "from": from_email,
-        "to": [to_address],
-        "subject": subject,
-    }
-
-    if payload.reply_to:
-        request_payload["reply_to"] = [payload.reply_to]
-
-    request_payload["text"] = payload.text
-    if payload.html:
-        request_payload["html"] = payload.html
-
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
-
-    try:
-        with httpx.Client(timeout=10.0) as client:
-            response = client.post(
-                "https://api.resend.com/emails",
-                json=request_payload,
-                headers=headers,
-            )
-            response.raise_for_status()
-            data = response.json()
-            provider_id = data.get("id", "")
-
-        return SendResult(ok=True, provider_id=provider_id, error="")
-
-    except httpx.HTTPStatusError as e:
-        error_code = e.response.status_code
-        error_text = e.response.text[:200]
-        return SendResult(ok=False, provider_id="", error=f"http_{error_code}: {error_text}")
-
-    except httpx.RequestError as e:
-        return SendResult(ok=False, provider_id="", error=f"network: {type(e).__name__}")
-
-    except Exception as e:
-        return SendResult(ok=False, provider_id="", error=f"error: {type(e).__name__}")
+    result = _post_to_resend(message, payload, api_key)
+    if not result.ok:
+        # Release the claim so the worker can retry; the attempt stays counted.
+        message.status = EmailMessage.Status.QUEUED
+        message.claimed_until = None
+        message.save(update_fields=["status", "claimed_until"])
+    return result
 
 
 def schedule_send(message: EmailMessage) -> None:
     """Schedule an email to be sent after the current transaction commits.
 
     Uses transaction.on_commit to ensure the message is committed,
-    then spawns a short-lived background thread to send it.
+    then spawns a short-lived background thread. The thread calls send_message,
+    which claims the row before it posts.
     """
 
     def _send_in_background() -> None:
@@ -201,10 +243,8 @@ def send_message(message: EmailMessage) -> None:
         _drop_if_feature_off(message)
         return
 
-    # Mark as sending
-    message.status = EmailMessage.Status.SENDING
-    message.attempts += 1
-    message.save(update_fields=["status", "attempts"])
+    if not claim_message(message):
+        return
 
     # Get the payload
     try:
@@ -212,7 +252,8 @@ def send_message(message: EmailMessage) -> None:
     except EmailPayload.DoesNotExist:
         message.status = EmailMessage.Status.FAILED
         message.last_error = "no_payload: Email payload not found"
-        message.save(update_fields=["status", "last_error"])
+        message.claimed_until = None
+        message.save(update_fields=["status", "last_error", "claimed_until"])
         return
 
     # Build Resend API request
@@ -222,7 +263,8 @@ def send_message(message: EmailMessage) -> None:
         message.status = EmailMessage.Status.FAILED
         message.last_error = "no_key: RESEND_API_KEY not configured"
         message.next_attempt_at = None
-        message.save(update_fields=["status", "last_error", "next_attempt_at"])
+        message.claimed_until = None
+        message.save(update_fields=["status", "last_error", "next_attempt_at", "claimed_until"])
         # Delete payload after permanent failure
         try:
             message.payload.delete()
@@ -230,68 +272,29 @@ def send_message(message: EmailMessage) -> None:
             pass
         return
 
-    from_email = getattr(settings, "EMAIL_FROM", "noreply@localhost")
-    to_address = message.to_address
-    subject = message.subject
+    result = _post_to_resend(message, payload, api_key)
+    if not result.ok:
+        _handle_failure(message, result.error)
+        return
 
-    request_payload = {
-        "from": from_email,
-        "to": [to_address],
-        "subject": subject,
-    }
-
-    if payload.reply_to:
-        request_payload["reply_to"] = [payload.reply_to]
-
-    request_payload["text"] = payload.text
-    if payload.html:
-        request_payload["html"] = payload.html
-
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
-
-    try:
-        with httpx.Client(timeout=10.0) as client:
-            response = client.post(
-                "https://api.resend.com/emails",
-                json=request_payload,
-                headers=headers,
-            )
-            response.raise_for_status()
-            data = response.json()
-            provider_id = data.get("id", "")
-
-        # Success!
-        message.status = EmailMessage.Status.SENT
-        message.provider_id = provider_id
-        message.sent_at = timezone.now()
-        message.last_error = ""
-        message.next_attempt_at = None
-        message.save(
-            update_fields=[
-                "status",
-                "provider_id",
-                "sent_at",
-                "last_error",
-                "next_attempt_at",
-            ]
-        )
-
-        # Delete payload after successful send
-        payload.delete()
-
-    except httpx.HTTPStatusError as e:
-        error_code = e.response.status_code
-        error_text = e.response.text[:200]
-        _handle_failure(message, f"http_{error_code}: {error_text}")
-
-    except httpx.RequestError as e:
-        _handle_failure(message, f"network: {type(e).__name__}")
-
-    except Exception as e:
-        _handle_failure(message, f"error: {type(e).__name__}")
+    message.status = EmailMessage.Status.SENT
+    message.provider_id = result.provider_id
+    message.sent_at = timezone.now()
+    message.last_error = ""
+    message.next_attempt_at = None
+    message.claimed_until = None
+    message.save(
+        update_fields=[
+            "status",
+            "provider_id",
+            "sent_at",
+            "last_error",
+            "next_attempt_at",
+            "claimed_until",
+        ]
+    )
+    # Delete payload after successful send
+    payload.delete()
 
 
 def _handle_failure(message: EmailMessage, error: str) -> None:
@@ -306,7 +309,8 @@ def _handle_failure(message: EmailMessage, error: str) -> None:
         # No more retries
         message.status = EmailMessage.Status.FAILED
         message.next_attempt_at = None
-        message.save(update_fields=["status", "last_error", "next_attempt_at"])
+        message.claimed_until = None
+        message.save(update_fields=["status", "last_error", "next_attempt_at", "claimed_until"])
         # Delete payload after final failure
         try:
             message.payload.delete()
@@ -321,7 +325,8 @@ def _handle_failure(message: EmailMessage, error: str) -> None:
             backoff_minutes = BACKOFF_MINUTES[-1]
         message.next_attempt_at = timezone.now() + timedelta(minutes=backoff_minutes)
         message.status = EmailMessage.Status.QUEUED
-        message.save(update_fields=["status", "last_error", "next_attempt_at"])
+        message.claimed_until = None
+        message.save(update_fields=["status", "last_error", "next_attempt_at", "claimed_until"])
         # Keep payload for retry
 
 
@@ -330,13 +335,9 @@ def send_due_messages() -> tuple[int, int]:
 
     Returns (sent_count, failed_count).
     """
-    from django.db.models import Q
-
     now = timezone.now()
     due_messages = (
-        EmailMessage.objects.filter(
-            status__in=[EmailMessage.Status.QUEUED, EmailMessage.Status.SENDING],
-        )
+        EmailMessage.objects.filter(_claimable_q(now))
         .filter(Q(next_attempt_at__lte=now) | Q(next_attempt_at__isnull=True))
         .select_related("payload")
     )

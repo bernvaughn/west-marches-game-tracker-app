@@ -133,6 +133,9 @@ fi
 # 7. Restart the service.
 step "restart service"
 sudo systemctl restart downtime </dev/null
+if ! sudo -n systemctl restart downtime-mail </dev/null; then
+    echo "warning: could not restart downtime-mail; add its sudoers line (DEPLOY.md section 2)" >&2
+fi
 
 # 8. Poll the health check up to HEALTH_ATTEMPTS times, HEALTH_SLEEP seconds apart.
 # Usage: health_ok <port> <host>. Returns 0 when /healthz answers "ok".
