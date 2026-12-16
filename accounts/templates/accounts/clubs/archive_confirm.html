@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Archive {{ club.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Archive this club" subtitle=club.name %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Before you archive" %}
+<ul>
+  <li>The club is hidden and closed to its members.</li>
+  <li>The club is deleted on {{ delete_date|date:"j F Y" }}.</li>
+  <li>There is no early delete.</li>
+  <li>You can restore the club at any time before that date.</li>
+  <li>Backups still hold the data for a while after the delete date.</li>
+</ul>
+<form method="post" class="wm-form-actions">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-danger">Archive this club</button>
+  <a class="btn btn-outline-secondary" href="{% url 'accounts:club_settings' club.slug %}">Cancel</a>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

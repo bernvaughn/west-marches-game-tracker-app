@@ -83,6 +83,17 @@
 .wm-chalk-button:hover, .wm-chalk-button:focus-visible { background: var(--wm-chalk); color: var(--wm-slate); border-color: var(--wm-chalk); }
 .wm-chalk-button:focus-visible { outline: 3px solid var(--wm-chalk-accent); outline-offset: 2px; }
 .wm-chalk-button:disabled { color: var(--wm-chalk-muted); border-color: var(--wm-chalk-muted); opacity: 1; }
+.wm-chalk-button--primary, .wm-chalkboard a.wm-chalk-button--primary { background: var(--wm-chalk-accent); color: var(--wm-slate); border-color: var(--wm-chalk-accent); }
+.wm-chalk-button--primary:hover, .wm-chalk-button--primary:focus-visible, .wm-chalkboard a.wm-chalk-button--primary:hover, .wm-chalkboard a.wm-chalk-button--primary:focus-visible { background: var(--wm-chalk); color: var(--wm-slate); border-color: var(--wm-chalk); }
+.wm-chalk-rewards { margin: .6rem 0; }
+.wm-chalk-rewards > summary { color: var(--wm-chalk); font-weight: 600; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.wm-chalk-rewards > summary::-webkit-details-marker { display: none; }
+.wm-chalk-rewards > summary::marker { content: ""; }
+.wm-chalk-rewards > summary::before { content: "\25B8"; display: inline-block; width: 1.2em; color: var(--wm-chalk-accent); }
+.wm-chalk-rewards[open] > summary::before { content: "\25BE"; }
+.wm-chalk-rewards > summary:focus-visible { outline: 3px solid var(--wm-chalk-accent); outline-offset: 2px; }
+.wm-chalk-rewards[open] > summary { margin-bottom: .4rem; }
+.wm-adventure-confirm-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .wm-chalkboard .wm-empty-state, .wm-chalkboard .wm-empty-state * { color: var(--wm-chalk-muted); }
 @media (max-width: 575.98px) {
   .wm-chalkboard { padding: .75rem; border-width: 8px; }
@@ -96,6 +107,7 @@
   .wm-chalk-job { border: 1px solid #000; break-inside: avoid; }
   .wm-chalk-list { grid-template-columns: 1fr; }
   .wm-chalk-button, .wm-chalk-hourglass { display: none; }
+  .wm-chalk-rewards > summary { display: none; }
 }
 
 /* Adventure run page (D15, D16) */
@@ -144,8 +156,14 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
 .wm-chalk-job:only-child { grid-column: 1 / -1; }
 .wm-chalk-job form { margin: 0 0 .5rem; }
 
-/* Filter chips on the Downtime chalkboard (D6). */
-.wm-downtime-filters { gap: .6rem; }
+/* Job filters above the Downtime chalkboard (D6). */
+.wm-downtime-filters {
+  gap: .6rem;
+  padding: .75rem 1rem;
+  background: var(--wm-surface);
+  border: 1px solid var(--wm-border);
+  border-radius: .5rem;
+}
 .wm-filter-group { display: flex; flex-direction: column; gap: .35rem; }
 .wm-filter-group > span {
   display: block;

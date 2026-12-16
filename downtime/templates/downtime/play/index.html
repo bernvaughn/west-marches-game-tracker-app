@@ -9,21 +9,7 @@
 {% if not character %}
 {% include "components/alert.html" with text="You need a character to spend downtime points." %}
 {% endif %}
-<div class="wm-chalkboard">
-  <div class="wm-chalk-header">
-    <span class="wm-chalk-hourglass" aria-hidden="true">{% include "components/icon.html" with name="hourglass-split" %}</span>
-    <h2>Jobs on the board</h2>
-    {% if character %}<p id="downtime-balance" class="wm-chalk-balance wm-downtime-balance">{{ character.name }} has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>{% endif %}
-  </div>
-  {% if character %}{% build_choices_count character %}{% endif %}
-  <div id="downtime-balance-trigger"
-       hx-get="{% url 'downtime:play' club.slug %}"
-       hx-trigger="downtimeSpent from:body"
-       hx-include="#downtime-filters"
-       hx-target="#downtime-jobs"
-       hx-swap="outerHTML"
-       hidden></div>
-  <form id="downtime-filters" method="get" action="{% url 'downtime:play' club.slug %}"
+<form id="downtime-filters" method="get" action="{% url 'downtime:play' club.slug %}"
   hx-get="{% url 'downtime:play' club.slug %}"
   hx-trigger="change"
   hx-include="closest form"
@@ -44,16 +30,13 @@
         <input type="checkbox" name="cost" value="3+"{% if cost_3plus %} checked{% endif %}> 3+
       </label>
     </div>
-    <div class="wm-filter-group" role="group" aria-label="Reward type">
-      <span class="d-block fw-bold text-muted small mb-1">Reward type</span>
+    <div class="wm-filter-group" role="group" aria-label="Type">
+      <span class="d-block fw-bold text-muted small mb-1">Type</span>
       <label class="wm-filter-chip">
-        <input type="checkbox" name="reward" value="coins"{% if reward_coins %} checked{% endif %}> Coins
+        <input type="checkbox" name="type" value="adventure"{% if type_adventure %} checked{% endif %}> Adventure
       </label>
       <label class="wm-filter-chip">
-        <input type="checkbox" name="reward" value="items"{% if reward_items %} checked{% endif %}> Items
-      </label>
-      <label class="wm-filter-chip">
-        <input type="checkbox" name="reward" value="mixed"{% if reward_mixed %} checked{% endif %}> Mixed
+        <input type="checkbox" name="type" value="simple"{% if type_simple %} checked{% endif %}> Simple
       </label>
     </div>
     <div class="wm-filter-group" role="group" aria-label="Availability">
@@ -67,6 +50,20 @@
     </div>
   </div>
 </form>
+<div class="wm-chalkboard">
+  <div class="wm-chalk-header">
+    <span class="wm-chalk-hourglass" aria-hidden="true">{% include "components/icon.html" with name="hourglass-split" %}</span>
+    <h2>Jobs on the board</h2>
+    {% if character %}<p id="downtime-balance" class="wm-chalk-balance wm-downtime-balance">{{ character.name }} has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>{% endif %}
+  </div>
+  {% if character %}{% build_choices_count character %}{% endif %}
+  <div id="downtime-balance-trigger"
+       hx-get="{% url 'downtime:play' club.slug %}"
+       hx-trigger="downtimeSpent from:body"
+       hx-include="#downtime-filters"
+       hx-target="#downtime-jobs"
+       hx-swap="outerHTML"
+       hidden></div>
 {% include "downtime/play/_jobs.html" %}
 </div>
 {% endblock %}

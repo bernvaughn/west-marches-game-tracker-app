@@ -29,6 +29,7 @@ from ..change_kinds.bundle import (
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, reject, undo
+from ..services.plan_room import PlanLimitRefused, flash_limit
 from ..similar_names import find_similar_item_names
 
 
@@ -177,6 +178,8 @@ def bundle_approve(request, club_slug, pk):
     except ChangeNotApplicable:
         parent.refresh_from_db()
         messages.info(request, f"This bundle is already {parent.status}.")
+    except PlanLimitRefused as exc:
+        flash_limit(request, exc.message)
     except (ChangeInvalid, ChangeNotUndoable, NotImplementedError) as exc:
         messages.error(request, str(exc))
     return redirect("agent_access:bundle_detail", club_slug=club_slug, pk=pk)
@@ -196,6 +199,8 @@ def bundle_child_approve(request, club_slug, pk, child_pk):
         messages.success(request, f"{kind_label} approved: {name}.")
     except ChangeNotApplicable as exc:
         messages.info(request, str(exc))
+    except PlanLimitRefused as exc:
+        flash_limit(request, exc.message)
     except (ChangeInvalid, ChangeNotUndoable, NotImplementedError) as exc:
         messages.error(request, str(exc))
     return redirect("agent_access:bundle_detail", club_slug=club_slug, pk=pk)

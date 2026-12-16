@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    club_transfer,
     clubs,
     core,
     design,
@@ -35,5 +36,7 @@ urlpatterns = [
     ),
     path("site/settings/", site_settings.site_settings, name="site_settings"),
     path("site/design/", design.design_reference, name="site_design"),
+    path("transfers/<int:pk>/accept/", club_transfer.transfer_accept, name="transfer_accept"),
+    path("transfers/<int:pk>/decline/", club_transfer.transfer_decline, name="transfer_decline"),
     path("donate/", donate, name="donate"),
 ]

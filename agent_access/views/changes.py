@@ -21,6 +21,7 @@ from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.bulk import BULK_APPROVE_LIMIT, SESSION_KEY, BulkResult
 from ..services.changes import approve, edit, reject, undo
+from ..services.plan_room import PlanLimitRefused, flash_limit
 from ..services.site_feedback import (
     AlreadySent,
     NotForwardable,
@@ -518,6 +519,8 @@ def change_approve(request, club_slug, pk):
     except ChangeNotApplicable:
         change.refresh_from_db()
         messages.info(request, f"This proposal is already {change.status}.")
+    except PlanLimitRefused as exc:
+        flash_limit(request, exc.message)
     except (ChangeInvalid, ChangeNotUndoable, NotImplementedError) as exc:
         messages.error(request, str(exc))
         return render(

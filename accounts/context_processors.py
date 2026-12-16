@@ -20,11 +20,13 @@ def clubs(request):
     if user is None or not user.is_authenticated:
         user_clubs = []
     elif user.is_superuser:
-        user_clubs = Club.objects.select_related("owner", "demo_sandbox")
+        user_clubs = Club.objects.filter(archived_at__isnull=True).prefetch_related(
+            "owner", "demo_sandbox"
+        )
     else:
         user_clubs = (
-            Club.objects.filter(memberships__user=user)
-            .select_related("owner", "demo_sandbox")
+            Club.objects.filter(memberships__user=user, archived_at__isnull=True)
+            .prefetch_related("owner", "demo_sandbox")
             .distinct()
         )
     club = getattr(request, "club", None)

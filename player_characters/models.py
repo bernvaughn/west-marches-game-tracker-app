@@ -5,6 +5,7 @@ from django.db import models
 from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
+from character_options.editions import CLUB_EDITION_CHOICES, club_edition
 from ledger.models import AppendOnlyManager, AppendOnlyModel
 
 ABILITIES = [
@@ -80,6 +81,9 @@ class Character(models.Model):
         "accounts.Membership", on_delete=models.PROTECT, related_name="characters"
     )
     name = models.CharField(max_length=200)
+    rules_edition = models.CharField(
+        "Rules edition", max_length=4, choices=CLUB_EDITION_CHOICES, blank=True, default=""
+    )
     level = models.PositiveSmallIntegerField(
         null=True,
         blank=True,
@@ -179,6 +183,11 @@ class Character(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.rules_edition and self.club_id:
+            self.rules_edition = club_edition(self.club)
+        super().save(*args, **kwargs)
 
     def clean(self):
         if self.owner_id and self.owner.club_id != self.club_id:

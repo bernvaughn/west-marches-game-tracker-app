@@ -131,7 +131,7 @@ def test_seed_tags_and_gates_editions(club, fighter, monkeypatch):
     )
     monkeypatch.setattr(srd_seed, "iter_srd_modules", lambda: [fake24, fake14])
 
-    seed_srd_features(club)
+    seed_srd_features(club, editions=("2024",))
     assert not OptionFeature.objects.filter(edition="2014").exists()
     assert not Feat.objects.filter(edition="2014").exists()
     assert OptionFeature.objects.filter(name="Second Wind", edition="2024").count() == 1

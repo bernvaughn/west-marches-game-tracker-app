@@ -299,3 +299,25 @@ def test_history_tests_still_pass(login, player, game_master, club, character, i
 # Actually, the tests above call mark_dead with a Membership, which is correct.
 # The issue was in the first test where I tried to construct a request object.
 # Let me fix that.
+
+
+@pytest.mark.story("U147")
+def test_character_history_no_status_changes(login, club, character, game_master):
+    """Character history page shows Deaths and archives section when there are no status changes."""
+    client = login(game_master)
+    r = client.get(hist(club, character))
+    assert r.status_code == 200
+    t = text(r)
+    assert "Deaths and archives" in t
+    assert "No deaths or archives yet." in t
+
+
+@pytest.mark.story("U147")
+@pytest.mark.story("U147")
+def test_club_ledger_no_status_changes(login, club, game_master):
+    client = login(game_master)
+    r = client.get(index(club))
+    assert r.status_code == 200
+    t = text(r)
+    assert "Deaths and archives" in t
+    assert "No deaths or archives yet." in t

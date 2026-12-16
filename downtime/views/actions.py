@@ -10,7 +10,7 @@ from django.urls import path
 from django.utils import timezone
 
 from accounts.permissions import club_admin_required
-from accounts.plan_limits import LimitReached, can_add, require_room
+from accounts.plan_limits import LimitReached, can_add, plan_allows, require_room
 from accounts.scoping import club_get_object_or_404
 from downtime.forms import BaseEntryFormSet, DowntimeActionForm, EntryFormSet
 from downtime.models import DowntimeAction
@@ -73,6 +73,7 @@ def _form_view(request, action):
             "entries": entries,
             "action": action,
             "is_adventure": is_adventure,
+            "adventures_allowed": plan_allows(club, "adventures"),
             "limit_message": limit_message,
         },
     )

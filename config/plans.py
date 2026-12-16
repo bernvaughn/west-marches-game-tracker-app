@@ -29,7 +29,7 @@ LIMITS = {
 }
 
 PRICES = {FREE: "$0", PLUS: "$3 a month", MAX: "$10 a month"}
-PRICE_NOTE = "Prices and limits are tentative."
+PRICE_NOTE = "Prices are tentative and may change."
 
 PLAN_FEATURES = ("quests", "map", "pets", "newsletter", "adventures", "agent_access")
 FEATURES = {
@@ -49,25 +49,3 @@ ADDS = {
 ARCHIVE_DAYS = 30
 TRANSFER_ACCEPT_DAYS = 7
 TRANSFER_MIN_HOURS = 24
-
-
-def _format(value):
-    return "No limit" if value is None else f"{value:,}"
-
-
-PLANS = [
-    {
-        "key": key,
-        "name": PLAN_NAMES[key],
-        "price": PRICES[key],
-        "summary": ADDS[key],
-        "limits": [
-            ("Clubs", _format(LIMITS[key]["clubs"])),
-            ("Players per club", _format(LIMITS[key]["players"])),
-            ("Characters per club", _format(LIMITS[key]["characters"])),
-            ("Items per club", _format(LIMITS[key]["items"])),
-            ("Town entries per club", _format(LIMITS[key]["town"])),
-        ],
-    }
-    for key in (FREE, PLUS, MAX)
-]

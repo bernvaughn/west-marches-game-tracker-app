@@ -97,7 +97,7 @@ def test_skill_choices():
 
 @pytest.mark.story("U372")
 def test_seed_adds_2014_rows_only_when_open(club):
-    seed_srd_features(club)
+    seed_srd_features(club, editions=("2024",))
     assert _rows(club, "2014").count() == 0
     rows_2024 = {r.pk: (r.name, r.description) for r in _rows(club, "2024")}
     assert len(rows_2024) == 12

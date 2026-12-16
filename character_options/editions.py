@@ -16,8 +16,8 @@ CLUB_EDITION_CHOICES = [
     (EDITION_2014, "2014 rules (SRD 5.1)"),
 ]
 DEFAULT_EDITION = EDITION_2024
-# Editions the SRD seed adds by default. The 2014 set stays closed until it is ready.
-SEEDED_EDITIONS = (EDITION_2024,)
+# Editions the SRD seed adds by default.
+SEEDED_EDITIONS = (EDITION_2024, EDITION_2014)
 
 BACKFILL_SPECIES = ("orc", "aasimar")
 

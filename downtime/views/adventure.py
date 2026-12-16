@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.mixins import CharacterContextMixin, ClubContextMixin
 from accounts.permissions import club_member_required
+from accounts.plan_gate import plan_required
 from downtime import services
 from downtime.adventure.awards import action_awards, choice_awards, loot_hints
 from downtime.adventure.gates import HIDDEN, gate_state
@@ -36,6 +37,7 @@ def _owned_run(request, pk):
     )
 
 
+@method_decorator(plan_required("adventures", "This adventure"), name="dispatch")
 class StartAdventureView(ClubContextMixin, CharacterContextMixin, View):
     """Show the Start confirmation page and start a new adventure run."""
 
@@ -122,6 +124,7 @@ class StartAdventureView(ClubContextMixin, CharacterContextMixin, View):
             return HttpResponseRedirect(reverse("downtime:play", args=[request.club.slug]))
 
 
+@method_decorator(plan_required("adventures", "This adventure"), name="dispatch")
 class ContinueAdventureView(ClubContextMixin, CharacterContextMixin, View):
     """Show the current prompt and allow the player to choose."""
 

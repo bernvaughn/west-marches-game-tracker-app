@@ -3,10 +3,13 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import htmx_or_redirect, is_htmx
 from accounts.permissions import club_member_required
+from accounts.plan_limits import LimitReached
 from accounts.scoping import club_get_object_or_404
 
 from ..character_death_forms import DeathForm
@@ -103,6 +106,12 @@ def death_undo(request, club_slug, pk):
         undo_death(character, by=request.membership)
     except LifeError as exc:
         messages.error(request, str(exc))
+        return htmx_or_redirect(request, sheet_url)
+    except LimitReached as exc:
+        messages.error(
+            request,
+            format_html('{} <a href="{}">See the plans</a>', exc.message, reverse("plans")),
+        )
         return htmx_or_redirect(request, sheet_url)
 
     messages.success(request, f"{character.name} is back in play.")

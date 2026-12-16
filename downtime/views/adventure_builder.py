@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from accounts.permissions import club_admin_required
+from accounts.plan_gate import plan_required
 from accounts.scoping import club_get_object_or_404
 from downtime.adventure.builder_forms import ChoiceForm, PromptForm, RewardForm, RewardItems
 from downtime.adventure.limits import (
@@ -280,6 +281,7 @@ class AdventureDraft:
 
 
 @club_admin_required
+@plan_required("adventures", "The adventure builder")
 @require_http_methods(["GET", "POST"])
 def adventure_builder(request, club_slug, pk):
     action = club_get_object_or_404(request, DowntimeAction, pk=pk)

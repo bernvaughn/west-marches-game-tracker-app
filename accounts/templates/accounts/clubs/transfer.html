@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Transfer {{ club.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'accounts:club_settings' club.slug as settings_url %}
+{% include "components/page_header.html" with title="Transfer this club" subtitle="Offer the club to another account." back_url=settings_url back_label="Back to club settings" %}
+<div class="wm-narrow-block wm-settings-card--primary">
+{% include "components/card_open.html" with title="New owner" %}
+{% if fits_name %}
+<p>This club fits the {{ fits_name }} plan.</p>
+{% else %}
+<p>Only the Unlimited plan fits this club.</p>
+{% endif %}
+{% if pending %}
+<p><strong>Offer pending.</strong> Waiting for {{ pending.to_owner.email }} to answer by {{ pending.expires_at|date:"j M Y" }}.</p>
+{% if pending_over %}{% include "components/alert.html" with level="warning" text="This club is over the receiver's plan limits. It moves whole but cannot grow until it fits." %}{% endif %}
+<form method="post" action="{% url 'accounts:club_transfer_cancel' club.slug pending.pk %}">{% csrf_token %}<button type="submit" class="btn btn-outline-danger">Cancel offer</button></form>
+{% else %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  {{ form }}
+  <p class="form-text">The new owner becomes a club admin. You keep your membership. The offer stays open for 7 days.</p>
+  <div class="wm-form-actions"><button type="submit" class="btn btn-primary">Offer club</button></div>
+</form>
+{% endif %}
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

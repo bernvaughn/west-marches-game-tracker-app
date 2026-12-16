@@ -26,8 +26,10 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` |
 | SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` |
 | Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` |
+| SRD 5.1 (2014) option set, used only under 2014 rules | 2026-12-15 (U372) | `seed_srd_features --all --apply` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` |
 | General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` |
+| Club owner (every real club has one) | 2026-12-15 (U375) | `assign_club_owners --owner <email> --apply` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -60,6 +62,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_enchantments` | Dry run | `--apply` |
 | `seed_srd_features` | Dry run | `--apply` |
 | `seed_shop_departments` | Dry run | `--apply` |
+| `assign_club_owners` | Dry run | `--apply` |
 | `convert_seeded_bundles` | Dry run | `--apply` |
 | `rename_seeded_items` | Dry run | `--apply` |
 | `convert_to_stacked` | **Writes** | Use `--dry-run` to preview |
@@ -179,6 +182,12 @@ Adds ten departments to the General Store: ammunition, packs and kits, spellcast
 - A re-run adds back a seeded department that an admin removed from the store. Keep the tag as a department, or retire the tag, to stop that.
 
 Dry run by default; `--apply` writes. Idempotent: a second run changes nothing.
+
+### `assign_club_owners --owner <email> [--apply]`
+
+Needed for clubs created before 2026-12-15 that have no owner. The plans migration already sets the owner when a superuser exists, so this is a catch-up.
+
+Lists every club with no owner and, with `--apply`, makes the account with that email the owner. It works site-wide and has no `--club`. It skips demo sandbox clubs and never changes a club that has an owner. It ignores plan limits and never changes a plan. Dry run by default. Safe to run twice: a second run finds no clubs.
 
 ## Suggested order for a club that is far behind
 

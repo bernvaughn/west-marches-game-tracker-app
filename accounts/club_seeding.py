@@ -22,7 +22,7 @@ def seed_new_club(club) -> dict:
 
     1. ``copy_default_xp_table`` - the club's XP bands.
     2. ``seed_default_options`` - species, character classes, backgrounds.
-    3. ``seed_srd_features`` - SRD 5.2.1 class, species, background, subclass
+    3. ``seed_srd_features`` - SRD 5.2.1 and SRD 5.1 (2014) class, species, background, subclass
        and feat features.
     4. ``seed_default_starting_equipment`` - the item catalogue and the
        active "2024 D&D Default" starting-equipment template and the inactive
