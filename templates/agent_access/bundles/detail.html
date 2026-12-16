@@ -16,7 +16,7 @@
 {% endif %}
 
 {% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Retires and updates first, then items, then shops, then stock, then the rotation, then the action, then the quest." %}
-{% for card in cards %}
+{% for card in cards %}{% if not card.grouped %}
 {% include "components/card_open.html" with title=card.child.temp_id subtitle=card.kind_label %}
 <p><strong>Name:</strong> {{ card.name }}</p>
 <p>{% include "components/status_badge.html" with value=card.status text=card.status_display %}{% if card.feature_off %} <span class="wm-badge wm-badge--warning">Feature off</span>{% endif %}</p>
@@ -26,6 +26,9 @@
 {% if card.replaced_edits %}
 {% include "components/alert.html" with level="warning" title="Updated by the agent after your edits" text="Your earlier edits were replaced when the agent updated this child." %}
 {% endif %}
+{% for w in card.warnings %}
+{% include "components/alert.html" with level="warning" title="Edition warning" text=w %}
+{% endfor %}
 {% if card.preview and card.preview.0 %}
 {% include card.preview.0 with change=card.child preview=card.preview.1 %}
 {% endif %}
@@ -45,6 +48,7 @@
 <a class="btn btn-outline-primary btn-sm" href="{{ card.created_url }}" role="button">{% if card.starting_template %}View starting equipment template{% else %}View created {{ card.kind_label|lower }}{% endif %}</a>
 {% endif %}
 {% include "components/card_close.html" %}
+{% endif %}
 {% empty %}
 <p class="text-muted">No children.</p>
 {% endfor %}
