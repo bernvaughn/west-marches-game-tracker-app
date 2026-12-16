@@ -8,6 +8,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from core.models import UsedFormToken
+from core.once import DUPLICATE_MESSAGE, ONCE_FIELD, DuplicateSubmit, use_once_token
 from items.models import Item
 from ledger.coins import format_coins
 from ledger.services import LedgerError, Line, record
@@ -196,6 +198,24 @@ def _modal_done():
     return hx_response(trigger=_MODAL_DONE_TRIGGER)
 
 
+def _token_used(request):
+    """True when this POST carries a one-time token that was already used."""
+    token = (request.POST.get(ONCE_FIELD, "") or "").strip()
+    if not token or not request.user.is_authenticated:
+        return False
+    return UsedFormToken.objects.filter(user=request.user, token=token).exists()
+
+
+def _duplicate(request, club_slug, kind, back, msg_pk):
+    """Answer a repeated confirm post: write nothing and say so."""
+    if is_htmx(request):
+        toast = {"message": DUPLICATE_MESSAGE, "type": "info"}
+        return hx_response(trigger={**_MODAL_DONE_TRIGGER, "toast": toast})
+    flash.info(request, DUPLICATE_MESSAGE)
+    url = reverse(f"accounts:message_give_{kind}", args=[club_slug, msg_pk])
+    return redirect(f"{url}?filter={back}")
+
+
 @club_admin_required
 def message_status_confirm(request, club_slug, pk, status):
     msg = club_get_object_or_404(request, Message, pk=pk)
@@ -262,6 +282,7 @@ def _apply_grant(request, msg, kind, data, lines):
     if kind == "coins":
         lines.append(Line(coins=data["coins"]))
     with transaction.atomic():
+        use_once_token(request)
         if lines:
             record(
                 character,
@@ -308,6 +329,7 @@ def _apply_batch_grant(request, msg, batch, club):
     - mark_handled: bool
     """
     with transaction.atomic():
+        use_once_token(request)
         # Group grants by type: coins, items, map
         coins_total = 0
         item_tuples = []  # List of (item_pk, quantity)
@@ -422,7 +444,7 @@ def _summary(kind, data, lines):
     return rows
 
 
-_NOT_CARRIED = {"csrfmiddlewaretoken", "confirmed", "edit", "action"}
+_NOT_CARRIED = {"csrfmiddlewaretoken", "confirmed", "edit", "action", ONCE_FIELD}
 
 
 @club_admin_required
@@ -524,11 +546,15 @@ def message_give(request, club_slug, pk, kind):
 
     # Handle confirm batch (only if batch has items)
     if post and data.get("confirmed"):
+        if _token_used(request):
+            return _duplicate(request, club_slug, kind, back, pk)
         batch = _batch_get(request, pk)
         if batch:
             # Apply batch
             try:
                 _apply_batch_grant(request, msg, batch, request.club)
+            except DuplicateSubmit:
+                return _duplicate(request, club_slug, kind, back, pk)
             except LedgerError as exc:
                 form.add_error(None, str(exc))
                 ctx = _build_context(request, msg, kind, form, formset, back, pk, batch)
@@ -555,6 +581,8 @@ def message_give(request, club_slug, pk, kind):
             elif request.POST.get("confirmed"):
                 try:
                     _apply_grant(request, msg, kind, form.cleaned_data, lines)
+                except DuplicateSubmit:
+                    return _duplicate(request, club_slug, kind, back, pk)
                 except LedgerError as exc:
                     form.add_error(None, str(exc))
                 else:
