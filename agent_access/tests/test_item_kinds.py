@@ -43,7 +43,7 @@ def test_item_create_all_fields_roundtrip(call, call_view, gm_connection, club, 
         name="Test Item",
         symbol="TST",
         description="A test item",
-        tags=["Magical"],
+        tags=["magical"],
         details="Details here",
         gm_details="Secret info",
         rarity="rare",
@@ -72,7 +72,7 @@ def test_item_create_all_fields_roundtrip(call, call_view, gm_connection, club, 
     item = Item.objects.get(name="Test Item")
     assert item.symbol == "TST"
     assert item.description == "A test item"
-    assert list(item.tags.values_list("name", flat=True)) == ["Magical"]
+    assert list(item.tags.values_list("name", flat=True)) == ["magical"]
     assert item.details == "Details here"
     assert item.gm_details == "Secret info"
     assert item.rarity == "rare"

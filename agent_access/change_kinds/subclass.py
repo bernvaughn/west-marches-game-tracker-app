@@ -152,6 +152,7 @@ def snapshot_create(club, cleaned: dict) -> dict:
 
 def apply_create(change, actor):
     from character_options.models import Subclass
+    from character_options.services import ensure_subclass_choice
 
     payload = change.effective_payload
     klass = _find_class(change.club, payload["class_id"])
@@ -174,6 +175,7 @@ def apply_create(change, actor):
         sort_order=sort_order,
         is_srd=False,
     )
+    ensure_subclass_choice(klass)
     change.applied = subclass_fields(sub)
     change.target = sub
     return sub
@@ -202,13 +204,16 @@ def undo_create(change, actor) -> None:
 def diff_create(change) -> list[DiffRow]:
     payload = change.effective_payload or {}
     klass = _find_class(change.club, payload.get("class_id"))
-    return [
+    rows = [
         DiffRow("Class", "—", fmt_value(klass.name if klass else payload.get("class_id"))),
         DiffRow("Name", "—", fmt_value(payload.get("name"))),
         DiffRow("Description", "—", fmt_value(payload.get("description"))),
         DiffRow("Sort order", "—", _sort_text(payload.get("sort_order"))),
         DiffRow("Active", "—", "Yes"),
     ]
+    if klass is not None and not klass.features.filter(choice_kind="subclass").exists():
+        rows.append(DiffRow("Subclass choice", "—", f"{klass.name} Subclass at level 3"))
+    return rows
 
 
 # --- update ---

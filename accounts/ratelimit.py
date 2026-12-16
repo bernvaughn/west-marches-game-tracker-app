@@ -1,5 +1,7 @@
 """Rate limiting utilities using Django's cache framework."""
 
+import hashlib
+import math
 import time
 from collections.abc import Callable
 from functools import wraps
@@ -35,6 +37,59 @@ def get_rate_limit_key(
     return f"ratelimit:{prefix}:{identifier}:{window}"
 
 
+def _read_window(key: str, window: int, now: float) -> tuple[float, int]:
+    """Return (start, count) for a live window, or (now, 0) for a fresh one."""
+    value = cache.get(key)
+    if isinstance(value, (tuple, list)) and len(value) == 2:
+        start, count = value
+        if isinstance(start, (int, float)) and isinstance(count, int) and now - start < window:
+            return start, count
+    return now, 0
+
+
+def count_in_window(
+    key: str, limit: int, window: int, now: float | None = None
+) -> tuple[bool, int, int]:
+    """Count one hit in a window that starts at the first hit.
+
+    The value holds (start, count) and every write passes the time left as an
+    explicit timeout, because BaseCache.incr on file and database caches resets
+    the timeout to 300 s. The get/set pair is not atomic, so two workers can
+    undercount by a few hits. Each file write is atomic.
+
+    Returns:
+        tuple: (allowed, remaining, retry_after)
+    """
+    if now is None:
+        now = time.time()
+    start, count = _read_window(key, window, now)
+    left = max(math.ceil(start + window - now), 1)
+    if count >= limit:
+        return False, 0, left
+    cache.set(key, (start, count + 1), timeout=left)
+    return True, limit - count - 1, left
+
+
+def peek_window(key: str, limit: int, window: int, now: float | None = None) -> tuple[bool, int]:
+    """Return (blocked, retry_after) for a window without counting a hit."""
+    if now is None:
+        now = time.time()
+    start, count = _read_window(key, window, now)
+    return count >= limit, max(math.ceil(start + window - now), 1)
+
+
+def login_account_key(email: str) -> str:
+    """Cache key for an account's failed sign-in counter (no raw email stored)."""
+    digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+    return f"ratelimit:login_account:{digest}"
+
+
+def clear_login_failures(sender, user, **kwargs) -> None:
+    """password_set receiver: a new password clears the failed sign-in counter."""
+    if getattr(user, "email", ""):
+        cache.delete(login_account_key(user.email))
+
+
 def check_rate_limit(
     key: str,
     limit: int,
@@ -46,33 +101,7 @@ def check_rate_limit(
     Returns:
         tuple: (allowed, remaining, retry_after)
     """
-    current = cache.get(key, 0)
-    if current >= limit:
-        # Some cache backends (like DummyCache) don't support ttl
-        try:
-            ttl = cache.ttl(key)
-        except AttributeError:
-            ttl = window
-        retry_after = max(ttl, 1) if ttl > 0 else window
-        return False, 0, retry_after
-
-    # Increment the counter
-    new_count = cache.incr(key) if current > 0 else 1
-    if current == 0:
-        # Some cache backends (like DummyCache) don't support expire
-        try:
-            cache.expire(key, window)
-        except AttributeError:
-            # Fallback: set with timeout
-            cache.set(key, new_count, window)
-
-    remaining = max(limit - new_count, 0)
-    try:
-        ttl = cache.ttl(key)
-    except AttributeError:
-        ttl = window
-    retry_after = max(ttl, 1) if ttl > 0 else window
-    return True, remaining, retry_after
+    return count_in_window(key, limit, window)
 
 
 def add_rate_limit_headers(
