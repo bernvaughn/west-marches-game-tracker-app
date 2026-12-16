@@ -1,0 +1,3 @@
+summary = "Site admins can make a starting equipment template the active one for its club from the Django admin. Saving a template as active there turns off the club's other templates."
+audience = "admin"
+stories = ["U108"]
