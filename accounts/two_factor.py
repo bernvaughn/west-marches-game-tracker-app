@@ -9,17 +9,19 @@ import base64
 import segno
 from django import forms
 from django.conf import settings
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.safestring import mark_safe
-from django_otp import devices_for_user
+from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 VERIFY_LIMIT = 5
 VERIFY_WINDOW = 15 * 60
 RATE_PREFIX = "two_factor"
+RECOVERY_CODE_COUNT = 10
 
 
 def gate_applies(user):
@@ -37,7 +39,28 @@ def confirmed_totp(user):
 
 
 def has_confirmed_device(user):
-    return any(True for _ in devices_for_user(user, confirmed=True))
+    """Only a confirmed app counts. A recovery-code device alone would loop set-up and verify."""
+    return confirmed_totp(user) is not None
+
+
+def make_recovery_codes(user):
+    """Replace the user's recovery codes with new ones. Return the plain codes."""
+    with transaction.atomic():
+        devices = list(StaticDevice.objects.filter(user=user).order_by("pk"))
+        if devices:
+            device = devices[0]
+            for extra in devices[1:]:
+                extra.delete()
+        else:
+            device = StaticDevice.objects.create(user=user, name="Recovery codes", confirmed=True)
+        device.token_set.all().delete()
+        codes = [StaticToken.random_token() for _ in range(RECOVERY_CODE_COUNT)]
+        StaticToken.objects.bulk_create([StaticToken(device=device, token=c) for c in codes])
+    return codes
+
+
+def normalize_recovery_code(value):
+    return "".join(value.split()).replace("-", "").lower()
 
 
 def get_or_create_pending_totp(user):
@@ -84,6 +107,19 @@ class TokenForm(forms.Form):
 
     def clean_token(self):
         return "".join(self.cleaned_data["token"].split())
+
+
+class RecoveryCodeForm(forms.Form):
+    recovery_code = forms.CharField(
+        label="Recovery code",
+        max_length=20,
+        widget=forms.TextInput(
+            attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}
+        ),
+    )
+
+    def clean_recovery_code(self):
+        return normalize_recovery_code(self.cleaned_data["recovery_code"])
 
 
 class TwoFactorMiddleware:
