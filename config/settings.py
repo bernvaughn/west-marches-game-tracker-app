@@ -84,6 +84,9 @@ INSTALLED_APPS = [
     "rest_framework",
     "oauth2_provider",
     "csp",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
+    "django_otp.plugins.otp_static",
     "accounts",
     "character_options",
     "player_characters",
@@ -114,14 +117,20 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "sandbox.middleware_limits.DemoLimitsMiddleware",
     "sandbox.middleware_session.DemoSessionMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "accounts.middleware.ClubMiddleware",
+    "accounts.two_factor.TwoFactorMiddleware",
     "accounts.middleware.FeatureMiddleware",
     "sandbox.middleware_access.DemoAccessMiddleware",
 ]
+
+# Site admins (superusers) must enter an authenticator code once per session.
+TWO_FACTOR_REQUIRED = True
+OTP_TOTP_ISSUER = APP_NAME
 
 ROOT_URLCONF = "config.urls"
 

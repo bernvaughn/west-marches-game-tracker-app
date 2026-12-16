@@ -24,7 +24,7 @@ PAGE_SIZE = 24
 def corral(request, club_slug):
     """List the selected character's owned pets, 24 per page.
 
-    A GM or admin may view another character's corral with ``?character=<id>``;
+    A GM or a site admin may view another character's corral with ``?character=<id>``;
     that view is read-only for owner buttons.
     """
     club = request.club
@@ -35,8 +35,8 @@ def corral(request, club_slug):
     is_gm = is_game_master(user, club)
 
     character = selected_character(request)
-    # Only GMs (not club admins) may override to view another character's corral
-    if character is None or is_gm:
+    # Only a GM or a site admin may view another character's corral
+    if is_gm:
         wanted = request.GET.get("character", "")
         if wanted.isdigit():
             character = get_object_or_404(Character.objects.for_club(club), pk=int(wanted))
