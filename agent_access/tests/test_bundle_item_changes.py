@@ -137,24 +137,23 @@ def test_flat_format_retire_and_rename_via_mcp(call, gm_connection, club, club_a
     assert hempen.name == "Rope"
 
 
-def test_propose_bundle_lists_new_params_in_describe(call, gm_connection):
+def test_propose_bundle_lists_new_params_in_describe(describe_via_mcp, gm_connection):
     """propose_bundle's described fields include item_retires and item_updates."""
     _, secret = gm_connection
-    err, res = call(secret, "describe_mcp")
+    err, data = describe_via_mcp(secret, tool="propose_bundle")
     assert not err
-    tools = {t["name"]: t for t in res["structuredContent"]["tools"]}
-    fields = {f["name"] for f in tools["propose_bundle"]["fields"]}
+    fields = {f["name"] for f in data["tool"]["fields"]}
     assert "item_retires" in fields
     assert "item_updates" in fields
     assert "items" in fields
 
 
-def test_describe_mcp_bundle_rule(call, gm_connection):
+def test_describe_mcp_bundle_rule(describe_via_mcp, gm_connection):
     """describe_mcp returns a bundle_rule naming the new children and rules."""
     _, secret = gm_connection
-    err, res = call(secret, "describe_mcp")
+    err, data = describe_via_mcp(secret, topic="bundles")
     assert not err
-    rule = res["structuredContent"]["bundle_rule"]
+    rule = data["bundle_rule"]
     assert "item_retires" in rule
     assert "item_updates" in rule
     assert "25" in rule

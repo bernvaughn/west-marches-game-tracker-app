@@ -115,7 +115,7 @@ def test_change_email_post_issues_token_and_queues_email(player, login, club, se
     r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
-    assert "confirmation link has been sent" in body.lower()
+    assert "we sent a confirmation link" in body.lower()
 
     # Token should exist
     token = OneTimeToken.objects.filter(user=player.user, purpose="email_change").first()
@@ -141,7 +141,7 @@ def test_change_email_post_user_not_logged_in_uses_neutral_answer(player, login,
     r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
-    assert "not already in use" in body.lower()
+    assert "we sent a confirmation link" in body.lower()
 
     # No token should be created
     token = OneTimeToken.objects.filter(user=player.user, purpose="email_change").first()
@@ -163,7 +163,7 @@ def test_change_email_post_case_insensitive_duplicate_caught(player, login, club
     r = c.post(url, {"new_email": "new@test.com", "current_password": PW})  # lowercase
     assert r.status_code == 200
     body = r.content.decode()
-    assert "not already in use" in body.lower()
+    assert "we sent a confirmation link" in body.lower()
 
     # No token should be created
     token = OneTimeToken.objects.filter(user=player.user, purpose="email_change").first()
@@ -178,7 +178,7 @@ def test_change_email_email_off_neutral_answer(player, login, club, settings):
     r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
-    assert "not already in use" in body.lower()
+    assert "we sent a confirmation link" in body.lower()
 
     # No email queued
     msgs = EmailMessage.objects.filter(kind="email_change", to_address="new@test.com")
@@ -197,7 +197,7 @@ def test_change_email_suppressed_address_neutral_answer(player, login, club, set
     r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
-    assert "not already in use" in body.lower()
+    assert "we sent a confirmation link" in body.lower()
 
     # No email queued
     msgs = EmailMessage.objects.filter(kind="email_change", to_address="new@test.com")
@@ -610,7 +610,7 @@ def test_change_email_post_success_message_shows_once(player, login, club, setti
     body = r.content.decode()
 
     # Success message should appear exactly once
-    count = body.lower().count("confirmation link has been sent")
+    count = body.lower().count("we sent a confirmation link")
     assert count == 1
 
     # Token should exist
@@ -827,3 +827,22 @@ def test_email_change_token_ttl():
     from mail.tokens import TTLS
 
     assert TTLS["email_change"] == timedelta(hours=24)
+
+
+@pytest.mark.story("U520")
+def test_change_email_same_message_for_used_and_free_address(
+    player, login, club, settings, django_user_model
+):
+    """A member cannot tell a registered address from a free one."""
+    from tests.html_utils import visible_text
+
+    settings.MAIL_ENABLED = True
+    django_user_model.objects.create_user("taken@example.com", password="pw")
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    used = c.post(url, {"new_email": "taken@example.com", "current_password": PW})
+    free = c.post(url, {"new_email": "free@example.com", "current_password": PW})
+    msg = "If that address is free, we sent a confirmation link to it."
+    assert msg in visible_text(used.content.decode())
+    assert msg in visible_text(free.content.decode())
+    assert visible_text(used.content.decode()) == visible_text(free.content.decode())

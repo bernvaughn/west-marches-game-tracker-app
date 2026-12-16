@@ -1,11 +1,13 @@
 """Downtime points views."""
 
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import redirect, render
 from django.urls import path
 
 from accounts.permissions import admin_or_gm_required
+from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime import services
 from downtime.forms import PointsForm
 from downtime.models import DowntimePointEntry
@@ -45,15 +47,20 @@ def award_points(request, club_slug):
         if form.is_valid():
             delta = form.signed_delta()
             try:
-                entries = services.award(
-                    list(form.cleaned_data["characters"]),
-                    delta,
-                    form.cleaned_data["note"],
-                    form.cleaned_data["date"],
-                    by=request.user,
-                    kind="award" if delta > 0 else "remove",
-                    club=club,
-                )
+                with transaction.atomic():
+                    use_once_token(request)
+                    entries = services.award(
+                        list(form.cleaned_data["characters"]),
+                        delta,
+                        form.cleaned_data["note"],
+                        form.cleaned_data["date"],
+                        by=request.user,
+                        kind="award" if delta > 0 else "remove",
+                        club=club,
+                    )
+            except DuplicateSubmit:
+                messages.info(request, DUPLICATE_MESSAGE)
+                return redirect(request.get_full_path())
             except services.DowntimeError as exc:
                 form.add_error(None, str(exc))
             else:

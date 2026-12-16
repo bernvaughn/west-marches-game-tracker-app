@@ -138,16 +138,16 @@ class _FakeCtx:
         self.club = club
 
 
-def _describe_mcp(club):
+def _describe_mcp(club, **kwargs):
     from agent_access.mcp.tools_describe import describe_mcp
 
-    return describe_mcp(_FakeCtx(club))
+    return describe_mcp(_FakeCtx(club), **kwargs)
 
 
 def test_describe_mcp_lists_starting_equipment_tables(club):
     """describe_mcp returns starting_equipment_tables with the eight kinds, read tool,
     max_starting_lines 50, level range 2-20, four magic bands, and coin sentence."""
-    result = _describe_mcp(club)
+    result = _describe_mcp(club, topic="starting_equipment")
     tables = result["starting_equipment_tables"]
 
     assert tables["read_tool"] == STARTING_READ_TOOL
@@ -202,10 +202,7 @@ def test_describe_mcp_allowed_values_has_magic_bands(club):
 def test_read_tool_is_registered_and_described(club):
     """list_starting_equipment is required in describe_mcp: read only, its
     description mentions copper, and `template` is an optional string with default ""."""
-    result = _describe_mcp(club)
-    tool_names = {t["name"] for t in result["tools"]}
-    assert STARTING_READ_TOOL in tool_names, f"{STARTING_READ_TOOL!r} is not registered"
-    read_tool = next(t for t in result["tools"] if t["name"] == STARTING_READ_TOOL)
+    read_tool = _describe_mcp(club, tool=STARTING_READ_TOOL)["tool"]
     assert read_tool["description"], "read tool has no description"
     assert read_tool["read_only"] is True
     assert "copper" in read_tool["description"].lower()

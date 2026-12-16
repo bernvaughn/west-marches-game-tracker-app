@@ -10,8 +10,9 @@ The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International
 (CC-BY-4.0), available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 Descriptions are short plain summaries. Subrace traits are plain features with the subrace in
-brackets. Half-Elf and Half-Orc are tagged for both editions (edition ""). The Age, Alignment
-and Size entries are skipped, except Size for the Small species.
+brackets. Half-Elf and Half-Orc are tagged for both editions (edition ""), but their Ability Score
+Increase is 2014 only, because a 2024 character takes ability scores from the background.
+The Age, Alignment and Size entries are skipped, except Size for the Small species.
 """
 
 from character_options.srd import SrdBackground, SrdFeat, SrdFeature, SrdOption, SrdSpecies
@@ -19,13 +20,20 @@ from character_options.srd import SrdBackground, SrdFeat, SrdFeature, SrdOption,
 EDITION = "2014"
 
 
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
+
+
 def _f(name, description, **kwargs):
     return SrdFeature(name=name, level=1, description=description, **kwargs)
 
 
-def _asi(text, subrace=""):
+def _asi(text, subrace="", **kwargs):
     name = f"Ability Score Increase ({subrace})" if subrace else "Ability Score Increase"
-    return _f(name, text)
+    return _f(name, text, **kwargs)
 
 
 def _speed(feet, extra=""):
@@ -185,6 +193,16 @@ SPECIES = (
                 "for your ancestry, DC 8 + Con modifier + proficiency bonus. It takes 2d6 "
                 "damage, or half on a save. Damage is 3d6 at 6th level, 4d6 at 11th and 5d6 "
                 "at 16th. Recharges on a short or long rest.",
+                uses_kind="fixed",
+                uses_count=1,
+                recharge="short_or_long",
+                level_table=_table(
+                    ["Damage"],
+                    (1, "2d6"),
+                    (6, "3d6"),
+                    (11, "4d6"),
+                    (16, "5d6"),
+                ),
             ),
             _f(
                 "Damage Resistance",
@@ -223,7 +241,10 @@ SPECIES = (
     SrdSpecies(
         "Half-Elf",
         (
-            _asi("Your Charisma score increases by 2, and two other scores of your choice by 1."),
+            _asi(
+                "Your Charisma score increases by 2, and two other scores of your choice by 1.",
+                edition="2014",
+            ),
             _speed(30),
             _DARKVISION,
             _FEY_ANCESTRY,
@@ -241,7 +262,10 @@ SPECIES = (
     SrdSpecies(
         "Half-Orc",
         (
-            _asi("Your Strength score increases by 2, and your Constitution score by 1."),
+            _asi(
+                "Your Strength score increases by 2, and your Constitution score by 1.",
+                edition="2014",
+            ),
             _speed(30),
             _DARKVISION,
             _f(
@@ -253,6 +277,9 @@ SPECIES = (
                 "Relentless Endurance",
                 "When you drop to 0 hit points but are not killed outright, you can drop to 1 "
                 "hit point instead. Once per long rest.",
+                uses_kind="fixed",
+                uses_count=1,
+                recharge="long",
             ),
             _f(
                 "Savage Attacks",
@@ -275,6 +302,7 @@ SPECIES = (
                 "You know the thaumaturgy cantrip. At 3rd level you can cast hellish rebuke "
                 "as a 2nd-level spell, and at 5th level darkness, each once per long rest. "
                 "Charisma is your spellcasting ability.",
+                recharge="long",
             ),
             _languages("Common and Infernal"),
         ),

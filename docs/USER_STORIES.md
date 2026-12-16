@@ -4598,6 +4598,32 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A migration lower-cases the tags that exist. Enchantment rules, shop departments and shop buy lists keep using the same tags.
 - Proposals filed before the change still approve, and re-running a seed adds no duplicate tag.
 
+## Round 69: custom values link to new options (2026-12-16)
+
+**U517 Custom species, class and background link to options added later.** As a club admin, I want a custom species, class or background that a player typed to link to the option I add, so that the sheet shows its features without a re-save. *(character_options)*
+- A service lists the custom values on sheets, grouped by spelling, with a suggested match.
+- Adding or matching an option links every pending sheet in the club, sets the name and notifies each player.
+- A class that the character already added is skipped, so the added classes stay valid.
+- Keeping a custom value clears it from the list and leaves the sheet as it was.
+
+## Round 83: agents propose tags (2026-12-16)
+
+**A90 Agents propose a new tag, retiring a tag and deleting an unused tag.** As a club admin, I want my agent to propose tag changes that I approve, so tags stay tidy without me typing each one. *(agent_access, items)*
+- `propose_tag` makes a lower-case tag. A name that exists, ignoring case, is refused when proposed and when approved.
+- `propose_tag_retire` and `propose_tag_delete` work only on a club admin's connection. A game master's connection can propose a new tag only.
+- A delete is refused, when proposed and again when approved, if an item (retired too), an enchantment rule, a shop department, a buy list entry, an adventure choice gate or another pending proposal uses the tag.
+- A refused approval changes nothing and the proposal stays pending. A club admin can still delete a used tag in the app.
+- A bundle can hold `new_tags`. Items and enchantments in the same bundle use them, so one approval creates each tag once and tags the items. Approval, "Waiting for" and undo follow tag name order.
+
+## Round 87: species traits carry the right rules edition (2026-12-16)
+
+**U518 Species traits follow the rules edition.** As a club admin, I want species traits to carry the right rules edition, so that characters don't get bonuses or traits from the wrong rules. *(character_options, character_build)*
+- Half-Elf and Half-Orc stay available in both editions. Only their "Ability Score Increase" is 2014, so a 2024 character does not get ability scores twice.
+- The three Goliath features (Giant Ancestry, Large Form, Powerful Build) are 2024. Goliath stays available in both editions. 2014 clubs add their own Goliath traits.
+- Aasimar is available in both editions. Orc stays 2024.
+- A migration retags existing clubs and changes only rows that still hold the seeded values. An admin-edited row stays as it was. A seed re-run adds no duplicates and undoes nothing.
+- Recorded picks are kept, such as a Giant Ancestry pick.
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
@@ -4851,6 +4877,28 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 ## Round 80: security hardening (2026-12-16)
 
+**U520 Club admin mail actions stay inside the club.** As a club admin, I want mail actions to reach only my club's people, so I cannot undo another club's spam complaint or probe addresses. *(mail)*
+- Only a site admin clears a complaint flag. A club admin clears a bounce flag.
+- An admin sends 3 sign-in emails per person per hour, across both welcome actions.
+- The change-email page shows one message for every address.
+
+**U480 OAuth client updates follow the registration rules.** As a game master, I want a change to my agent's OAuth client to face the same checks as a new registration, so a client cannot become a way to guess passwords. *(agent_access, security)*
+- A change that adds a grant other than authorization code and refresh token, or a secret-based sign-in method, is refused. Redirect addresses face the same checks.
+- Only a current game master or club admin of a club that is not archived can register a client. One person gets 10 registrations or changes an hour.
+- The consent page shows the redirect host, says to approve only if you started the connection, and names another person who registered the client.
+
+**U481 The club owner keeps the club admin role.** As the club owner, I want only myself or a site admin to be able to remove my club admin role, so a co-admin cannot lock me out of the club. *(accounts)*
+- A co-admin who clears the owner's club admin box gets an error, and the role stays.
+- The roles form shows that box as disabled, with the reason, to people who cannot change it.
+- Any club admin can still change the owner's game master role.
+- The owner and site admins can change the owner's roles as before.
+
+**U484 OAuth settings follow RFC 9700.** As a club admin, I want agent sign-in to follow the current OAuth security rules, so a stolen token does little harm. *(agent_access)*
+- The password and implicit grants are off, and a token in the query string is refused.
+- Stored access and refresh tokens are kept as hashes only.
+- A refresh token unused for 30 days is refused, and a replayed refresh token revokes its family.
+- The deploy check fails on any `oauth2_provider` warning.
+
 **U485 Vendored front-end files are checked for advisories.** As a club admin, I want the weekly scan to check the vendored htmx, Alpine, Bootstrap, Bootswatch and Bootstrap Icons files, so a new advisory reaches the Security tab. *(scripts)*
 - `static/vendor/manifest.toml` lists each library with its version and paths, and a test fails if a version does not match its file.
 - A HIGH or CRITICAL npm advisory is written to the SARIF file and fails the run.
@@ -4895,3 +4943,60 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - `catch_up_report` lists the missing commands per club.
 - A writing run records itself. A dry run does not.
 - Each deploy prints the report.
+
+## Round 84: layout fixes (2026-12-16)
+
+**U510 The map legend matches the map.** As a player, I want each legend symbol to look like its map tile, so I can read the map. *(map)*
+- Each legend symbol draws like the hex it explains. An empty hex is not filled black.
+- Labels stay inside the legend box at 1280px and 390px.
+
+**U511 Character stats read cleanly.** As a player, I want the stats page to be easy to read, so I can compare characters. *(player_characters)*
+- The level and the count have a gap between them.
+- Bars use the theme colour.
+- Every ranked card uses one style: rank, character link and amount.
+
+**U512 Dashboard cards fit their content.** As a player, I want dashboard cards to take their own height, so the page has no large empty boxes. *(accounts)*
+- Each card is as tall as its content.
+- A card with nothing to show is hidden.
+
+**U513 Shop shelves look like goods on a shelf.** As a player, I want shop items to look like goods on a shelf, so I can scan them fast. *(shops)*
+- Each item has a larger icon.
+- A magic item shows a rarity colour and the rarity name.
+- Details open from a small button in the item's corner.
+
+**U514 Town signs keep whole words on phones.** As a player on a phone, I want town signs to keep whole words, so I can read each shop name. *(shops)*
+- At 390px no town sign splits a word such as "Cartographer".
+
+**U515 Item filters fold behind one button.** As a player on a phone, I want the item filters behind one button, so I reach the items without scrolling past every tag. *(items)*
+- The search box stays visible.
+- All other filters sit behind one "Filters (N)" button.
+- The button shows the count of active filters.
+
+**U516 One starting gear notice on the sheet.** As a player, I want one clear starting gear notice on my character sheet, so the page does not contradict itself. *(starting_equipment)*
+- When a game master or admin marked the starting items done, "Starting equipment available" is hidden.
+- The claim and the notes section stay.
+
+## Round 85: subclass choice lists the club's subclasses (2026-12-16)
+
+**U455 Subclass choice lists the club's active subclasses.** As a player, I want the subclass choice to name the subclasses my club really has, so the text is never out of date. *(character_build, character_options)*
+- The sheet and the class feature list show the active subclasses of the class for the character's edition, in sort order.
+- With none, the page says so plainly.
+- The seeded text no longer names the SRD subclass. A text a club changed stays as it is.
+
+**A84 Agents read the subclasses of a subclass choice.** As a club admin's agent, I want `list_option_features` to list the active subclasses on a subclass choice, so I do not write them in the description. *(agent_access)*
+
+## Round 86: agents read the MCP description by topic (2026-12-16)
+
+**A85 Agents read a short MCP index.** As an agent, I want a short index of the MCP description, so I can read it in one go and find what I need. *(agent_access)*
+- `describe_mcp` can return the index: topics with their tools, kinds, limits, allowed values, features, units and the app version, under 15,000 characters.
+- Every tool is in exactly one topic. A topic of a turned-off feature is left out.
+- The call without arguments still returns everything for now.
+
+**A86 Agents read one MCP topic or tool.** As an agent, I want to read one topic or one tool of the MCP description, so I get only the part I need. *(agent_access)*
+- `describe_mcp(topic=...)` returns the topic's tool summaries and rules, under 25,000 characters. Names like "starting equipment" work.
+- `describe_mcp(tool=...)` returns the full entry of one tool.
+- An unknown name, both arguments, or a turned-off feature gives an error that lists the valid names.
+
+**A87 Agents get the MCP description once, as compact JSON.** As an agent, I want the description sent once as compact JSON, so it does not cost twice the tokens. *(agent_access)*
+- The result carries the description once, not as text and as structured content.
+- The JSON has no indentation.

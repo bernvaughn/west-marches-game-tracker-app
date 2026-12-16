@@ -4,6 +4,16 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+
+# Playwright test browsers downloaded into the repo. They are hundreds of megabytes,
+# and GitHub rejects files over 100 MB, so a commit that holds one can never be pushed.
+.playwright/
+ms-playwright/
+pw-browsers/
+chromium-[0-9]*/
+chromium_headless_shell-[0-9]*/
+ffmpeg-[0-9]*/
+
 staticfiles/
 /VERSION
 
@@ -33,3 +43,8 @@ staticfiles/
 /review_handoff_comment.md
 /artifact.json
 /changelog/stamped.json
+
+# Files the agent runner writes into the checkout. Left untracked, they stop it
+# from removing a finished task's folder.
+/.codeherder/update-check.json
+/~/.codeherder/

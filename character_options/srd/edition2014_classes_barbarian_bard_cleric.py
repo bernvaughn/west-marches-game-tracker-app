@@ -15,8 +15,8 @@ The text here is a short summary of it.
 
 Naming: a repeated feature name keeps the SRD heading the first time and gets " (level N)"
 after that, because a source may not repeat a name. A table entry that only changes a number
-gets no row of its own; the number stays in the text of the feature it scales. Spells, armor
-training and scaling numbers stay as text.
+gets no row of its own; the number stays in the text of the feature it scales. Spells and armor
+training stay as text. Use counts, rests and class-table columns sit in the number fields.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdSubclass
@@ -24,6 +24,13 @@ from character_options.srd import SrdClass, SrdFeature, SrdSubclass
 EDITION = "2014"
 
 F = SrdFeature
+
+
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
 
 
 def _proficiencies(saves, count, skills, text):
@@ -79,6 +86,18 @@ BARBARIAN = SrdClass(
             "As a bonus action, rage for 1 minute. You gain advantage on Strength checks and "
             "saves, extra melee damage with Strength, and resistance to weapon damage. Not "
             "with heavy armor or spells. Uses per long rest and damage grow with level.",
+            recharge="long",
+            level_table=_table(
+                ["Rages", "Rage Damage"],
+                (1, "2", "+2"),
+                (3, "3", "+2"),
+                (6, "4", "+2"),
+                (9, "4", "+3"),
+                (12, "5", "+3"),
+                (16, "5", "+4"),
+                (17, "6", "+4"),
+                (20, "Unlimited", "+4"),
+            ),
         ),
         F(
             "Unarmored Defense",
@@ -127,12 +146,14 @@ BARBARIAN = SrdClass(
             9,
             "On a melee critical hit, roll one extra weapon damage die. This becomes two "
             "dice at level 13 and three dice at level 17.",
+            level_table=_table(["Brutal Critical"], (9, "1 die"), (13, "2 dice"), (17, "3 dice")),
         ),
         F(
             "Relentless Rage",
             11,
             "If you drop to 0 hit points while raging, make a DC 10 Constitution save to "
             "drop to 1 hit point instead. The DC rises by 5 per use until a rest.",
+            recharge="short_or_long",
         ),
         _asi(12, "Ability Score Improvement (level 12)"),
         F(
@@ -209,6 +230,25 @@ BARD = SrdClass(
             "Cast bard spells using Charisma, with slots from the Bard table. You know a "
             "set number of cantrips and spells and can swap one spell per level. A musical "
             "instrument works as a focus. You can cast known ritual spells as rituals.",
+            level_table=_table(
+                ["Cantrips", "Spells Known"],
+                (1, "2", "4"),
+                (2, "2", "5"),
+                (3, "2", "6"),
+                (4, "3", "7"),
+                (5, "3", "8"),
+                (6, "3", "9"),
+                (7, "3", "10"),
+                (8, "3", "11"),
+                (9, "3", "12"),
+                (10, "4", "14"),
+                (11, "4", "15"),
+                (13, "4", "16"),
+                (14, "4", "18"),
+                (15, "4", "19"),
+                (17, "4", "20"),
+                (18, "4", "22"),
+            ),
         ),
         F(
             "Bardic Inspiration",
@@ -216,6 +256,12 @@ BARD = SrdClass(
             "As a bonus action, give a creature within 60 feet a d6 to add to one check, "
             "attack or save within 10 minutes. Uses equal your Charisma modifier per long "
             "rest. The die becomes d8, d10 and d12 at levels 5, 10 and 15.",
+            uses_kind="ability",
+            uses_ability="charisma",
+            recharge="long",
+            level_table=_table(
+                ["Bardic Inspiration"], (1, "d6"), (5, "d8"), (10, "d10"), (15, "d12")
+            ),
         ),
         F(
             "Jack of All Trades",
@@ -228,6 +274,9 @@ BARD = SrdClass(
             2,
             "During a short rest, allies who spend Hit Dice and hear you regain an extra "
             "1d6 hit points. The die becomes d8, d10 and d12 at levels 9, 13 and 17.",
+            level_table=_table(
+                ["Song of Rest"], (2, "1d6"), (9, "1d8"), (13, "1d10"), (17, "1d12")
+            ),
         ),
         _subclass(
             "Bard College",
@@ -247,6 +296,7 @@ BARD = SrdClass(
             "Font of Inspiration",
             5,
             "You regain all expended Bardic Inspiration uses when you finish a short or long rest.",
+            recharge="short_or_long",
         ),
         F(
             "Countercharm",
@@ -343,6 +393,7 @@ CLERIC = SrdClass(
             "Cast cleric spells using Wisdom, with slots from the Cleric table. After a long "
             "rest, prepare Wisdom modifier plus cleric level spells. A holy symbol works as "
             "a focus. You can cast prepared ritual spells as rituals.",
+            level_table=_table(["Cantrips"], (1, "3"), (4, "4"), (10, "5")),
         ),
         _subclass(
             "Divine Domain",
@@ -355,6 +406,8 @@ CLERIC = SrdClass(
             2,
             "Channel divine energy for an effect, once between rests. You get two uses at "
             "level 6 and three at level 18. Turn Undead and a domain effect come first.",
+            recharge="short_or_long",
+            level_table=_table(["Uses"], (2, "1"), (6, "2"), (18, "3")),
         ),
         F(
             "Channel Divinity: Turn Undead",
@@ -368,6 +421,14 @@ CLERIC = SrdClass(
             5,
             "An undead that fails its save against Turn Undead is destroyed if its CR is "
             "low enough: 1/2 at level 5, 1 at 8, 2 at 11, 3 at 14, 4 at 17.",
+            level_table=_table(
+                ["Destroys Undead of CR"],
+                (5, "1/2 or lower"),
+                (8, "1 or lower"),
+                (11, "2 or lower"),
+                (14, "3 or lower"),
+                (17, "4 or lower"),
+            ),
         ),
         _asi(8, "Ability Score Improvement (level 8)"),
         F(
@@ -375,6 +436,9 @@ CLERIC = SrdClass(
             10,
             "As an action, ask your deity for aid. You succeed if a d100 roll is at most "
             "your cleric level. On success, you cannot use it for 7 days.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         _asi(12, "Ability Score Improvement (level 12)"),
         _asi(16, "Ability Score Improvement (level 16)"),
@@ -430,6 +494,7 @@ CLERIC = SrdClass(
                     8,
                     "Once per turn, when you hit with a weapon attack, deal an extra 1d8 "
                     "radiant damage. This becomes 2d8 at level 14.",
+                    level_table=_table(["Divine Strike"], (8, "1d8"), (14, "2d8")),
                 ),
                 F(
                     "Supreme Healing",

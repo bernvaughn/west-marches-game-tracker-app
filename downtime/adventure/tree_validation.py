@@ -22,7 +22,7 @@ from downtime.models import (
     DowntimeAction,
     DowntimeEntry,
 )
-from items.models import Item, ItemTag
+from items.models import Item, ItemTag, tag_named
 from player_characters.models import ABILITIES
 
 ABILITY_NAMES = {name for name, _, _ in ABILITIES}
@@ -188,9 +188,9 @@ class _TreeValidator:
             tag_path = f"{path}.tag"
             if (
                 self.text(gate["tag"], tag_path)
-                and not ItemTag.objects.using(self.db)
-                .filter(club_id=self.club_id, name__iexact=gate["tag"])
-                .exists()
+                and not tag_named(
+                    ItemTag.objects.using(self.db).filter(club_id=self.club_id), gate["tag"]
+                ).exists()
             ):
                 self.problem(tag_path, "must name a tag in this club.")
         if "ability" in gate or "min" in gate:

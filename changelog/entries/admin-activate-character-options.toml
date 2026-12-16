@@ -1,0 +1,3 @@
+summary = "Site admins can activate or deactivate many species, classes, backgrounds, subclasses, feats, features and feature options at once from the Django admin."
+audience = "admin"
+stories = ["U331"]

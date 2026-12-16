@@ -753,11 +753,11 @@ def test_update_pending_bundle_rotation_add_change_drop(call, gm_connection, clu
 # =============================================================================
 
 
-def test_describe_mcp_mentions_shop_ref_for_rotations(call, gm_connection):
+def test_describe_mcp_mentions_shop_ref_for_rotations(describe_via_mcp, gm_connection):
     _, secret = gm_connection
-    err, res = call(secret, "describe_mcp")
+    err, data = describe_via_mcp(secret, topic="shops")
     assert not err
-    text = res["structuredContent"]["rotation_rule"]
+    text = data["rotation_rule"]
     assert "shop_ref" in text
     assert "bundle" in text.lower()
 

@@ -11,12 +11,14 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import is_htmx
-from character_options import rules
+from character_options import feature_numbers, rules, services
 from character_options import views_content as content
 from character_options.forms_features import (
+    FILL_TABLE_FIELD,
     FeatureForm,
     FeatureOptionForm,
     features_of,
+    form_with_starter,
 )
 from character_options.models import (
     Background,
@@ -78,7 +80,7 @@ def _base_ctx(club, source_kind, source):
     }
 
 
-def _summary(feature):
+def _summary(feature, subclasses=None):
     parts = []
     if feature.grants_skills:
         parts.append("Skills: " + ", ".join(rules.skill_label(k) for k in feature.grants_skills))
@@ -88,6 +90,17 @@ def _summary(feature):
     if feature.choice_kind:
         kind = dict(rules.CHOICE_KINDS)[feature.choice_kind]
         parts.append(f"Choose {feature.choice_count}: {kind}")
+    if subclasses is not None:
+        if subclasses:
+            parts.append("Subclasses: " + ", ".join(s.name for s in subclasses))
+        else:
+            parts.append("No active subclass for this edition yet")
+    for text in (
+        feature_numbers.uses_summary(feature),
+        feature_numbers.table_summary(feature.level_table),
+    ):
+        if text:
+            parts.append(text)
     return parts
 
 
@@ -96,8 +109,14 @@ def feature_list(request, club, source_kind, source_pk):
     """List a source's features, grouped by level."""
     source = _source(club, source_kind, source_pk)
     rows = list(features_of(club, source).order_by("level", "sort_order", "name"))
+    by_class = services.subclass_choices_by_class(club, rows)
     for row in rows:
-        row.summary = _summary(row)
+        subs = (
+            services.subclasses_for_feature(row, by_class)
+            if row.choice_kind == "subclass"
+            else None
+        )
+        row.summary = _summary(row, subs)
     ctx = {**_base_ctx(club, source_kind, source), "rows": rows, **content.srd_context(rows)}
     return render(request, "character_options/feature_list.html", ctx)
 
@@ -117,7 +136,9 @@ def _options_ctx(club, source_kind, source, feature, **extra):
 
 def _feature_form_view(request, club, source_kind, source, instance):
     is_create = instance is None
-    if request.method == "POST":
+    if request.method == "POST" and FILL_TABLE_FIELD in request.POST:
+        form = form_with_starter(request.POST, club=club, source=source, instance=instance)
+    elif request.method == "POST":
         form = FeatureForm(request.POST, club=club, source=source, instance=instance)
         if form.is_valid():
             try:
@@ -184,6 +205,11 @@ def feature_restore(request, club, source_kind, source_pk, pk):
         "choice_from": feature.choice_from,
         "grants_skills": feature.grants_skills,
         "grants_saves": feature.grants_saves,
+        "uses_kind": feature.uses_kind,
+        "uses_count": feature.uses_count,
+        "uses_ability": feature.uses_ability,
+        "recharge": feature.recharge,
+        "level_table": feature.level_table,
         "is_active": True,
     }
     errors = rules.validate_feature(club, source, fields, instance=feature)

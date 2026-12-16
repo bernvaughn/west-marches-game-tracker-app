@@ -59,7 +59,7 @@
   background: var(--wm-shop-tint); color: var(--wm-text); border: 2px solid var(--wm-shop-edge);
   border-radius: var(--wm-radius-sm); font-size: var(--wm-text-sm); line-height: 1.1; text-align: center;
 }
-.wm-street-name { overflow-wrap: break-word; hyphens: auto; min-width: 0; max-width: 100%; }
+.wm-street-name { overflow-wrap: normal; hyphens: manual; min-width: 0; max-width: 100%; }
 .wm-building-swatch .wm-building { width: 64px; height: 64px; color: var(--wm-shop-parchment-deep); }
 @media (prefers-reduced-motion: reduce) { .wm-street-link { transition: none; } .wm-street-link:hover { transform: none; } }
 
@@ -90,8 +90,15 @@
   .wm-street-link { padding-left: var(--wm-space-1); padding-right: var(--wm-space-1); }
   .wm-street-sign { font-size: var(--wm-text-xs); }
 }
+/* Phones: 4 lots per row. Less link padding gives whole words room to fit (U514). */
+@media (max-width: 575px) {
+  .wm-street-link { padding-left: calc(var(--wm-space-1) / 2); padding-right: calc(var(--wm-space-1) / 2); }
+}
 /* The narrowest lots: 8 per row at 768-991 px, and 4 per row below 360 px. */
-@media (max-width: 359px), (min-width: 768px) and (max-width: 991px) { .wm-street-sign { font-size: var(--wm-text-xs); } }
+@media (max-width: 359px), (min-width: 768px) and (max-width: 991px) {
+  .wm-street-sign { font-size: var(--wm-text-xs); }
+  .wm-street-name { overflow-wrap: break-word; }
+}
 @media print {
   .wm-street-lot--filler { display: none; }
   .wm-street { display: block; }
@@ -684,6 +691,11 @@
   max-width: 100%;
 }
 .wm-shelf {
+  --wm-shelf-rarity-common: #6e6a64;
+  --wm-shelf-rarity-uncommon: #1e7a3c;
+  --wm-shelf-rarity-rare: #1f5d8a;
+  --wm-shelf-rarity-very-rare: #6a3f9a;
+  --wm-shelf-rarity-legendary: #b35300;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -692,6 +704,7 @@
   gap: var(--wm-space-2);
 }
 .wm-shelf > li {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: var(--wm-space-1);
@@ -702,8 +715,9 @@
   min-width: 44px;
   min-height: 44px;
   display: flex;
-  align-items: center;
-  gap: var(--wm-space-2);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--wm-space-1);
   padding: var(--wm-space-2);
   overflow-wrap: break-word;
   color: var(--wm-text);
@@ -716,6 +730,11 @@
   border-color: var(--wm-accent);
   color: var(--wm-accent);
 }
+.wm-shelf-rarity--common .wm-shelf-item { border-inline-start: 4px solid var(--wm-shelf-rarity-common); }
+.wm-shelf-rarity--uncommon .wm-shelf-item { border-inline-start: 4px solid var(--wm-shelf-rarity-uncommon); }
+.wm-shelf-rarity--rare .wm-shelf-item { border-inline-start: 4px solid var(--wm-shelf-rarity-rare); }
+.wm-shelf-rarity--very_rare .wm-shelf-item { border-inline-start: 4px solid var(--wm-shelf-rarity-very-rare); }
+.wm-shelf-rarity--legendary .wm-shelf-item { border-inline-start: 4px solid var(--wm-shelf-rarity-legendary); }
 .wm-shelf-item:focus-visible,
 .wm-shelf-info:focus-visible {
   outline: var(--wm-focus-outline);
@@ -723,7 +742,11 @@
 }
 .wm-shelf-item-icon {
   flex: 0 0 auto;
-  font-size: var(--wm-text-lg);
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  font-size: calc(var(--wm-text-lg) * 2);
   line-height: 1;
 }
 .wm-shelf-item-label {
@@ -733,24 +756,46 @@
 }
 .wm-shelf-item-name {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
+.wm-shelf-item-rarity {
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+}
+.wm-shelf-rarity--common .wm-shelf-item-rarity { color: var(--wm-shelf-rarity-common); }
+.wm-shelf-rarity--uncommon .wm-shelf-item-rarity { color: var(--wm-shelf-rarity-uncommon); }
+.wm-shelf-rarity--rare .wm-shelf-item-rarity { color: var(--wm-shelf-rarity-rare); }
+.wm-shelf-rarity--very_rare .wm-shelf-item-rarity { color: var(--wm-shelf-rarity-very-rare); }
+.wm-shelf-rarity--legendary .wm-shelf-item-rarity { color: var(--wm-shelf-rarity-legendary); }
 .wm-shelf-item-meta {
   font-size: var(--wm-text-sm);
   color: var(--wm-text-muted);
 }
 .wm-shelf-info {
-  flex: 0 0 auto;
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
   width: 44px;
-  min-height: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--wm-text-muted);
+}
+.wm-shelf-info-dot {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
   border: 1px solid var(--wm-border);
-  border-radius: var(--wm-radius-md);
+  background: var(--wm-surface-raised);
 }
 .wm-shelf-info:hover {
   color: var(--wm-accent);
+}
+.wm-shelf-info:hover .wm-shelf-info-dot {
   border-color: var(--wm-accent);
 }
 .wm-stock-row--sold-out .wm-shelf-item {

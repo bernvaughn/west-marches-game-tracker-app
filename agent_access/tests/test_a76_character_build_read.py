@@ -158,6 +158,12 @@ def test_features_order_and_fields(call, secret, sources):
         "choice_count",
         "choice_from",
         "class_role",
+        "uses_kind",
+        "uses_count",
+        "uses_ability",
+        "recharge",
+        "level_table",
+        "subclasses",
         "options",
     }
     style = rows[2]
@@ -204,3 +210,55 @@ def test_features_scope_and_active_only(call, secret, other_club, sources):
     assert [o["name"] for o in style["options"]] == ["Archery"]
     err, res = call(secret, "list_option_features")
     assert "Darkvision" in [r["name"] for r in _data(res)["features"]]
+
+
+@pytest.mark.story("A84")
+def test_subclass_choice_lists_subclasses(
+    call, secret, club, fighter, django_assert_max_num_queries
+):
+    OptionFeature.objects.create(
+        club=club, character_class=fighter, name="Archetype", choice_kind="subclass"
+    )
+    OptionFeature.objects.create(club=club, character_class=fighter, name="Second Wind")
+    Subclass.objects.create(club=club, character_class=fighter, name="Champion", sort_order=2)
+    Subclass.objects.create(club=club, character_class=fighter, name="Brute", sort_order=1)
+    Subclass.objects.create(club=club, character_class=fighter, name="Off", is_active=False)
+    err, res = call(secret, "list_option_features")
+    assert not err
+    rows = {r["name"]: r for r in _data(res)["features"]}
+    assert [s["name"] for s in rows["Archetype"]["subclasses"]] == ["Brute", "Champion"]
+    assert set(rows["Archetype"]["subclasses"][0]) == {"subclass_id", "name", "edition"}
+    assert rows["Second Wind"]["subclasses"] == []
+
+
+@pytest.mark.story("A84")
+def test_subclass_choice_edition_rule(call, secret, club, fighter):
+    OptionFeature.objects.create(
+        club=club, character_class=fighter, name="Old", choice_kind="subclass", edition="2014"
+    )
+    Subclass.objects.create(club=club, character_class=fighter, name="A", edition="2014")
+    Subclass.objects.create(club=club, character_class=fighter, name="B", edition="2024")
+    Subclass.objects.create(club=club, character_class=fighter, name="C")
+    err, res = call(secret, "list_option_features")
+    names = [s["name"] for s in _data(res)["features"][0]["subclasses"]]
+    assert names == ["A", "C"]
+
+
+@pytest.mark.story("A84")
+def test_subclass_queries_do_not_grow_per_row(call, secret, club, fighter):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    Subclass.objects.create(club=club, character_class=fighter, name="A")
+    OptionFeature.objects.create(
+        club=club, character_class=fighter, name="F0", choice_kind="subclass"
+    )
+    with CaptureQueriesContext(connection) as one:
+        call(secret, "list_option_features")
+    for i in range(1, 6):
+        OptionFeature.objects.create(
+            club=club, character_class=fighter, name=f"F{i}", level=i, choice_kind="subclass"
+        )
+    with CaptureQueriesContext(connection) as many:
+        call(secret, "list_option_features")
+    assert len(many) == len(one)

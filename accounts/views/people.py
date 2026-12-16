@@ -254,15 +254,40 @@ class _LastAdmin(Exception):
     """Raised inside the atomic block when a change would leave the club with no admin."""
 
 
+_OWNER_ADMIN_TEXT = "The club owner is always a club admin."
+
+
+def _owner_admin_locked(request, membership):
+    """True when this actor may not clear the owner's club admin flag."""
+    return (
+        membership.is_club_admin
+        and membership.user_id == request.club.owner_id
+        and request.user.pk != request.club.owner_id
+        and not request.user.is_superuser
+    )
+
+
+def _lock_admin_field(form):
+    field = form.fields["is_club_admin"]
+    field.disabled = True
+    field.help_text = _OWNER_ADMIN_TEXT
+
+
 @club_admin_required
 @require_http_methods(["GET", "POST"])
 def member_roles(request, club_slug, pk):
     membership = club_get_object_or_404(request, Membership, pk=pk, deactivated_at__isnull=True)
     who = membership.user.display_name or membership.user.email
+    locked = _owner_admin_locked(request, membership)
 
     if request.method == "POST":
-        form = RolesForm(request.POST)
-        if form.is_valid():
+        form = RolesForm(request.POST, initial={"is_club_admin": membership.is_club_admin})
+        owner_error = None
+        if locked:
+            _lock_admin_field(form)
+            if not form.data.get("is_club_admin"):
+                owner_error = _OWNER_ADMIN_TEXT
+        if owner_error is None and form.is_valid():
             try:
                 with transaction.atomic():
                     memberships = list(
@@ -289,6 +314,7 @@ def member_roles(request, club_slug, pk):
                         "membership": membership,
                         "who": who,
                         "error": str(exc),
+                        "locked": locked,
                     },
                 )
             if is_htmx(request):
@@ -304,6 +330,19 @@ def member_roles(request, club_slug, pk):
                 )
             messages.success(request, f"Roles updated for {who}.")
             return redirect("accounts:index", club_slug=request.club.slug)
+        if owner_error:
+            return render_modal_or_page(
+                request,
+                "accounts/people/_roles_modal.html",
+                "accounts/people/roles.html",
+                {
+                    "form": form,
+                    "membership": membership,
+                    "who": who,
+                    "error": owner_error,
+                    "locked": locked,
+                },
+            )
     else:
         form = RolesForm(
             initial={
@@ -311,10 +350,13 @@ def member_roles(request, club_slug, pk):
                 "is_game_master": membership.is_game_master,
             }
         )
+        if locked:
+            _lock_admin_field(form)
     ctx = {
         "form": form,
         "membership": membership,
         "who": who,
+        "locked": locked,
     }
     return render_modal_or_page(
         request,
