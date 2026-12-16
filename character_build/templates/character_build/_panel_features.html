@@ -9,6 +9,8 @@
             <strong>{{ feature.name }}</strong>
             <span class="wm-sheet-note">{{ feature.level_label }}{% if feature.category_label %} · {{ feature.category_label }}{% endif %}{% if feature.granted_by %} · from {{ feature.granted_by }}{% endif %}</span>
           </p>
+          {% if feature.uses_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.uses_text }}</p>{% endif %}
+          {% if feature.level_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.level_text }}</p>{% endif %}
           {% for slot in feature.slots %}
             <p class="wm-build-pick wm-text-sm">
               {% if slot.kind_label %}{{ slot.kind_label }}: {% endif %}{% if slot.value %}{{ slot.value }}{% if slot.note %} — {{ slot.note }}{% endif %}{% else %}<span class="wm-sheet-note">Not chosen yet</span>{% endif %}
