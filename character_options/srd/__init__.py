@@ -30,6 +30,11 @@ class SrdFeature:
     class_role: str = "any"
     options: tuple = ()
     edition: str | None = None
+    uses_kind: str = ""
+    uses_count: int = 0
+    uses_ability: str = ""
+    recharge: str = ""
+    level_table: dict | None = None
 
 
 @dataclass(frozen=True)

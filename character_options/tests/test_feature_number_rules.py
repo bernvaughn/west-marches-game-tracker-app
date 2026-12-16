@@ -1,0 +1,146 @@
+"""Tests for the uses, recharge and level table rules on a feature."""
+
+import copy
+
+import pytest
+from django.core.exceptions import ValidationError
+
+from character_options import rules
+from character_options.models import CharacterClass, OptionFeature
+
+BASE = {"name": "Rage", "level": 1}
+TABLE = {
+    "columns": ["Energy dice", "Die"],
+    "rows": [
+        {"level": 3, "values": ["4d6", "d6"]},
+        {"level": 5, "values": ["6d8", "d8"]},
+    ],
+}
+
+
+def errors(**extra):
+    return rules.feature_field_errors({**BASE, **extra})
+
+
+def with_table(**change):
+    table = copy.deepcopy(TABLE)
+    table.update(change)
+    return errors(level_table=table)
+
+
+@pytest.mark.story("U410")
+def test_blank_fields_are_valid():
+    assert errors() == {}
+    assert errors(uses_kind="", uses_count=0, uses_ability="", recharge="", level_table={}) == {}
+    assert errors(level_table=None) == {}
+
+
+@pytest.mark.story("U410")
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"uses_kind": "fixed", "uses_count": 3},
+        {"uses_kind": "fixed", "uses_count": 20},
+        {"uses_kind": "proficiency"},
+        {"uses_kind": "ability", "uses_ability": "wisdom"},
+        {"recharge": "long"},
+        {"uses_kind": "fixed", "uses_count": 1, "recharge": "dawn"},
+    ],
+)
+def test_good_uses_and_recharge(fields):
+    assert errors(**fields) == {}
+
+
+@pytest.mark.story("U410")
+@pytest.mark.parametrize(
+    ("fields", "key"),
+    [
+        ({"uses_kind": "magic"}, "uses_kind"),
+        ({"uses_kind": "fixed", "uses_count": 0}, "uses_count"),
+        ({"uses_kind": "fixed", "uses_count": 21}, "uses_count"),
+        ({"uses_kind": "fixed", "uses_count": True}, "uses_count"),
+        ({"uses_kind": "fixed", "uses_count": "3"}, "uses_count"),
+        ({"uses_kind": "fixed", "uses_count": 2, "uses_ability": "wisdom"}, "uses_ability"),
+        ({"uses_kind": "", "uses_count": 2}, "uses_count"),
+        ({"uses_kind": "proficiency", "uses_count": 2}, "uses_count"),
+        ({"uses_kind": "proficiency", "uses_ability": "wisdom"}, "uses_ability"),
+        ({"uses_kind": "ability"}, "uses_ability"),
+        ({"uses_kind": "ability", "uses_ability": "luck"}, "uses_ability"),
+        ({"uses_kind": "ability", "uses_ability": "wisdom", "uses_count": 1}, "uses_count"),
+        ({"recharge": "weekly"}, "recharge"),
+    ],
+)
+def test_bad_uses_and_recharge(fields, key):
+    assert key in errors(**fields)
+
+
+@pytest.mark.story("U411")
+def test_good_table():
+    assert errors(level_table=TABLE) == {}
+
+
+@pytest.mark.story("U411")
+@pytest.mark.parametrize(
+    "table",
+    [
+        "text",
+        [],
+        {"columns": ["A"]},
+        {**TABLE, "extra": 1},
+        {"columns": [], "rows": TABLE["rows"]},
+        {"columns": [f"C{i}" for i in range(13)], "rows": [{"level": 1, "values": [""] * 13}]},
+        {"columns": ["x" * 31], "rows": [{"level": 1, "values": ["a"]}]},
+        {"columns": [" "], "rows": [{"level": 1, "values": ["a"]}]},
+        {"columns": ["A", "a"], "rows": [{"level": 1, "values": ["a", "b"]}]},
+        {"columns": ["A"], "rows": []},
+        {"columns": ["A"], "rows": [{"level": n, "values": ["a"]} for n in range(1, 22)]},
+        {"columns": ["A"], "rows": [{"level": 5, "values": ["a"]}, {"level": 3, "values": ["b"]}]},
+        {"columns": ["A"], "rows": [{"level": 3, "values": ["a"]}, {"level": 3, "values": ["b"]}]},
+        {"columns": ["A"], "rows": [{"level": 0, "values": ["a"]}]},
+        {"columns": ["A"], "rows": [{"level": 21, "values": ["a"]}]},
+        {"columns": ["A"], "rows": [{"level": True, "values": ["a"]}]},
+        {"columns": ["A", "B"], "rows": [{"level": 1, "values": ["a"]}]},
+        {"columns": ["A"], "rows": [{"level": 1, "values": ["x" * 21]}]},
+        {"columns": ["A"], "rows": [{"level": 1, "values": [1]}]},
+        {"columns": ["A"], "rows": [{"level": 1, "values": ["a"], "note": "x"}]},
+    ],
+)
+def test_bad_table(table):
+    assert "level_table" in errors(level_table=table)
+
+
+@pytest.mark.story("U411")
+def test_table_limits_are_accepted_at_the_edge():
+    table = {
+        "columns": ["x" * 30] + [f"C{i}" for i in range(11)],
+        "rows": [{"level": n, "values": ["y" * 20] + [""] * 11} for n in range(1, 21)],
+    }
+    assert errors(level_table=table) == {}
+
+
+@pytest.mark.story("U410")
+def test_every_error_comes_back_together():
+    result = errors(
+        choice_kind="skill",
+        choice_count=0,
+        uses_kind="fixed",
+        uses_count=0,
+        recharge="weekly",
+        level_table="bad",
+    )
+    assert {"choice_count", "uses_count", "recharge", "level_table"} <= set(result)
+    assert "choice_kind" not in result
+    result = errors(choice_kind="nope", uses_kind="magic")
+    assert {"choice_kind", "uses_kind"} <= set(result)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U410")
+def test_model_clean_rejects_bad_numbers(club):
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    good = OptionFeature(club=club, character_class=fighter, name="Rage", level_table=TABLE)
+    good.full_clean()
+    bad = OptionFeature(club=club, character_class=fighter, name="Rage", uses_kind="fixed")
+    with pytest.raises(ValidationError) as caught:
+        bad.full_clean()
+    assert "uses_count" in caught.value.message_dict
