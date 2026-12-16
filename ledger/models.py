@@ -48,6 +48,7 @@ class LedgerEntry(AppendOnlyModel):
         OPENED = "opened", "Opened"
         ENCHANTED = "enchanted", "Enchanted"
         DISENCHANTED = "disenchanted", "Enchantment removed"
+        GOAL_GIFT = "goal_gift", "Club goal gift"
 
     club = models.ForeignKey(
         "accounts.Club", on_delete=models.PROTECT, related_name="ledger_entries"
