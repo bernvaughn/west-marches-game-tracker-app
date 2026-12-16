@@ -7,6 +7,7 @@ from django.db.models.functions import Coalesce
 
 from character_build import build as character_build
 from character_build import choices
+from character_build import feature_numbers as build_numbers
 from character_options import rules
 from character_options.models import (
     Background,
@@ -78,8 +79,11 @@ def build_block(character) -> dict[str, Any]:
     ]
     features = []
     for row in character_build.active_features(character, build=state):
+        numbers = build_numbers.for_row(row, state)
         features.append(
             {
+                "uses_text": numbers.uses_text,
+                "level_values": numbers.level_values,
                 "feature_id": row.feature.pk if row.feature else None,
                 "feat_id": row.feat.pk if row.feat else None,
                 "name": row.name,
@@ -235,7 +239,8 @@ def list_option_features(
 
     Each row: feature_id, source_type, source_id, source_name, name, level,
     description, sort_order, is_active, is_srd, edition, grants_skills, grants_saves,
-    choice_kind, choice_count, choice_from, class_role, subclasses and options.
+    choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
+    uses_ability, recharge, level_table, subclasses and options.
     For a class feature with choice_kind "subclass", subclasses lists the active
     subclasses of the class for the feature's edition, as subclass_id, name and
     edition, in sort order. It is empty for other rows. Each option has
@@ -323,6 +328,11 @@ def list_option_features(
                 "choice_count": f.choice_count,
                 "choice_from": list(f.choice_from or []),
                 "class_role": f.class_role,
+                "uses_kind": f.uses_kind,
+                "uses_count": f.uses_count,
+                "uses_ability": f.uses_ability,
+                "recharge": f.recharge,
+                "level_table": dict(f.level_table or {}),
                 "subclasses": [
                     {"subclass_id": s.pk, "name": s.name, "edition": s.edition}
                     for s in subclasses_for_feature(f, by_class)

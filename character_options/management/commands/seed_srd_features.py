@@ -4,8 +4,9 @@ The 2014 rows are used only under 2014 rules.
 
 Dry run by default: nothing is written unless ``--apply`` is given. It matches
 the club's classes, species and backgrounds by name (ignoring case) and only
-adds what is missing. It never changes an existing entry and never creates a
-class or background. It creates a species only from a short catch-up list (Goliath).
+adds what is missing. It never changes an existing entry, except to fill blank uses,
+recharge and level tables on SRD features. It never creates a class or background.
+It creates a species only from a short catch-up list (Goliath).
 Safe to run twice.
 
 Use ``--club <slug>`` for one club or ``--all`` for every club.
@@ -21,7 +22,8 @@ class Command(BaseCommand):
     help = (
         "Add missing SRD 5.2.1 and SRD 5.1 (2014) features, subclasses and feats to a club. "
         "2014 rows are used only under 2014 rules. "
-        "Dry run by default; use --apply to write. Never changes an existing entry. "
+        "Dry run by default; use --apply to write. Never changes an existing entry, "
+        "except to fill blank uses, recharge and level tables on SRD features. "
         "Creates a missing Goliath species."
     )
 
@@ -51,6 +53,7 @@ class Command(BaseCommand):
         totals = {"features": 0, "options": 0, "subclasses": 0, "feats": 0}
         total_created_species = 0
         total_skipped = 0
+        total_filled = 0
         for club in clubs:
             self.stdout.write(f"Seeding SRD features for club '{club.name}' ({club.slug})")
             if not apply:
@@ -62,6 +65,8 @@ class Command(BaseCommand):
             for kind, count in report.added.items():
                 self.stdout.write(f"  Added {kind}: {count}")
                 totals[kind] += count
+            self.stdout.write(f"  Filled numbers: {report.filled}")
+            total_filled += report.filled
             if report.created_species:
                 names = ", ".join(report.created_species)
                 self.stdout.write(f"  Created species: {len(report.created_species)} ({names})")
@@ -81,5 +86,6 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("All clubs done."))
             for kind, count in totals.items():
                 self.stdout.write(f"  Added {kind}: {count}")
+            self.stdout.write(f"  Filled numbers: {total_filled}")
             self.stdout.write(f"  Created species: {total_created_species}")
             self.stdout.write(f"  Skipped (already there): {total_skipped}")

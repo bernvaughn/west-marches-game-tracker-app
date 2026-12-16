@@ -27,6 +27,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` | `srd_multiclass` |
 | Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` | `goliath` |
 | SRD 5.1 (2014) option set, used only under 2014 rules | 2026-12-15 (U372) | `seed_srd_features --all --apply` | `srd_2014` |
+| SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |

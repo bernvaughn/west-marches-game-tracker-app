@@ -20,9 +20,11 @@ def list_item_tags(
     """List this club's item tags, ordered by name.
 
     Each row has `id`, `name`, `retired` and `item_count` (non-retired items
-    that carry the tag). Retired tags are hidden unless `include_retired` is
-    true. Proposals refer to tags by name, case-insensitive. Agents cannot
-    create tags: ask a club admin. `limit` is clamped to 1..100.
+    that carry the tag; retired items are not counted). Retired tags are hidden
+    unless `include_retired` is true. Proposals refer to tags by name,
+    case-insensitive. Use propose_tag to create a tag, propose_tag_retire to
+    retire one and propose_tag_delete to delete one that nothing uses.
+    `limit` is clamped to 1..100.
     The result includes `tags`, `total`, `has_more`, `offset`, `limit` and
     `include_retired`.
     """

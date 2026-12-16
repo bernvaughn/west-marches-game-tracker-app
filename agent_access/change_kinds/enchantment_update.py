@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from django.db import transaction
 
 from items.enchanting import EnchantingError, NameClash, generated_name
-from items.models import Enchantment, Item, ItemTag
+from items.models import Enchantment, Item, ItemTag, normalize_tag_name
 from shops.models import ShopStock
 
 from . import register
@@ -172,9 +172,9 @@ def undo(change, actor) -> None:
         if clash:
             raise ChangeNotUndoable(clash)
     tags = {}
-    club_tags = {t.name.lower(): t for t in ItemTag.objects.filter(club=change.club)}
+    club_tags = {normalize_tag_name(t.name): t for t in ItemTag.objects.filter(club=change.club)}
     for field in TAG_FIELDS:
-        rows = [club_tags.get(name.lower()) for name in old[field]]
+        rows = [club_tags.get(normalize_tag_name(name)) for name in old[field]]
         if None in rows:
             raise ChangeNotUndoable("A tag the enchantment used no longer exists")
         tags[field] = rows

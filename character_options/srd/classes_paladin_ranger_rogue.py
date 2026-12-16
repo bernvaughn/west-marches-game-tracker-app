@@ -8,13 +8,20 @@ Wizards of the Coast LLC owns the SRD. The text here is a short summary of it.
 
 Naming: a repeated feature name keeps the SRD heading the first time and gets " (level N)"
 after that, because a source may not repeat a name. "Subclass feature" rows of a class table
-belong to the subclass, not the class. Weapon training, spellcasting, spell lists and
-scaling numbers stay as text.
+belong to the subclass, not the class. Uses, rests and class-table columns are fields. Weapon
+training, spell lists and other scaling numbers stay as text.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 
 F = SrdFeature
+
+
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
 
 
 def _core(cls, saves, count, skills, text):
@@ -88,12 +95,28 @@ PALADIN = SrdClass(
             1,
             "A healing pool of five times your Paladin level, refilled on a Long Rest. As a "
             "Bonus Action, touch a creature to restore Hit Points, or spend 5 to end Poisoned.",
+            recharge="long",
         ),
         F(
             "Spellcasting",
             1,
             "You prepare Paladin spells and cast them with spell slots. Charisma is your "
             "spellcasting ability, and a Holy Symbol is your focus.",
+            level_table=_table(
+                ("Prepared Spells",),
+                (1, "2"),
+                (2, "3"),
+                (3, "4"),
+                (4, "5"),
+                (5, "6"),
+                (7, "7"),
+                (9, "9"),
+                (11, "10"),
+                (13, "11"),
+                (15, "12"),
+                (17, "14"),
+                (19, "15"),
+            ),
         ),
         F(
             "Weapon Mastery",
@@ -110,12 +133,21 @@ PALADIN = SrdClass(
             2,
             "You always have Divine Smite prepared. You can cast it once per Long Rest "
             "without a spell slot.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         F(
             "Channel Divinity",
             3,
             "Use Channel Divinity twice, regaining one use on a Short Rest and all on a Long "
             "Rest. Divine Sense detects Celestials, Fiends and Undead within 60 feet.",
+            recharge="long",
+            level_table=_table(
+                ("Channel Divinity",),
+                (3, "2"),
+                (11, "3"),
+            ),
         ),
         _subclass("Paladin"),
         _asi(4),
@@ -129,6 +161,9 @@ PALADIN = SrdClass(
             5,
             "You always have Find Steed prepared and can cast it once per Long Rest without a "
             "spell slot.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         F(
             "Aura of Protection",
@@ -206,6 +241,9 @@ PALADIN = SrdClass(
                     "As a Bonus Action, fill your aura with sunlight for 10 minutes. Enemies "
                     "starting there take Radiant damage. You have Advantage on saves forced by "
                     "Fiends and Undead.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
             ),
         ),
@@ -237,12 +275,36 @@ RANGER = SrdClass(
             1,
             "You prepare Ranger spells and cast them with spell slots. Wisdom is your "
             "spellcasting ability, and a Druidic Focus is your focus.",
+            level_table=_table(
+                ("Prepared Spells",),
+                (1, "2"),
+                (2, "3"),
+                (3, "4"),
+                (4, "5"),
+                (5, "6"),
+                (7, "7"),
+                (9, "9"),
+                (11, "10"),
+                (13, "11"),
+                (15, "12"),
+                (17, "14"),
+                (19, "15"),
+            ),
         ),
         F(
             "Favored Enemy",
             1,
             "You always have Hunter's Mark prepared. You can cast it without a spell slot a "
             "number of times that grows with level, regaining uses on a Long Rest.",
+            recharge="long",
+            level_table=_table(
+                ("Favored Enemy",),
+                (1, "2"),
+                (5, "3"),
+                (9, "4"),
+                (13, "5"),
+                (17, "6"),
+            ),
         ),
         F(
             "Weapon Mastery",
@@ -288,6 +350,9 @@ RANGER = SrdClass(
             10,
             "As a Magic action, gain 1d8 plus Wisdom modifier Temporary Hit Points, a Wisdom "
             "modifier number of times per Long Rest. A Short Rest lowers Exhaustion by 1.",
+            uses_kind="ability",
+            uses_ability="wisdom",
+            recharge="long",
         ),
         _asi(12, "Ability Score Improvement (level 12)"),
         F(
@@ -300,6 +365,9 @@ RANGER = SrdClass(
             14,
             "As a Bonus Action, become Invisible until the end of your next turn. Use it a "
             "Wisdom modifier number of times per Long Rest.",
+            uses_kind="ability",
+            uses_ability="wisdom",
+            recharge="long",
         ),
         _asi(16, "Ability Score Improvement (level 16)"),
         F(
@@ -424,6 +492,19 @@ ROGUE = SrdClass(
             1,
             "Once per turn, deal extra damage when you hit with a Finesse or Ranged weapon "
             "with Advantage, or with an ally within 5 feet. The dice grow with level.",
+            level_table=_table(
+                ("Sneak Attack",),
+                (1, "1d6"),
+                (3, "2d6"),
+                (5, "3d6"),
+                (7, "4d6"),
+                (9, "5d6"),
+                (11, "6d6"),
+                (13, "7d6"),
+                (15, "8d6"),
+                (17, "9d6"),
+                (19, "10d6"),
+            ),
         ),
         F(
             "Thieves' Cant",
@@ -509,6 +590,9 @@ ROGUE = SrdClass(
             "Stroke of Luck",
             20,
             "If you fail a D20 Test, turn the roll into a 20. Use it once per Short or Long Rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="short_or_long",
         ),
     ),
     subclasses=(
