@@ -336,7 +336,7 @@ def test_deploy_script_failed_run_writes_no_version(tmp_path):
     assert not (app_dir / "VERSION").exists(), "VERSION should not be created on failure"
 
 
-def _run_deploy_with_python_stub(tmp_path, python_body):
+def _run_deploy_with_python_stub(tmp_path, python_body, sudo_body="exit 0\n"):
     """Run deploy.sh with stubs. ``python_body`` is the bash body of .venv/bin/python."""
     app_dir = tmp_path / "app"
     (app_dir / ".git").mkdir(parents=True)
@@ -345,8 +345,9 @@ def _run_deploy_with_python_stub(tmp_path, python_body):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     logging = '#!/usr/bin/env bash\necho "$(basename "$0") $*" >> "${CALLS_FILE}"\n'
-    for name in ("git", "uv", "sudo", "flock", "systemctl", "journalctl"):
+    for name in ("git", "uv", "flock", "systemctl", "journalctl"):
         (bin_dir / name).write_text(logging + "exit 0\n")
+    (bin_dir / "sudo").write_text(logging + sudo_body)
     (bin_dir / "curl").write_text(logging + "echo ok\nexit 0\n")
     (venv_bin / "python").write_text(logging + python_body)
     for path in [*bin_dir.iterdir(), venv_bin / "python"]:
@@ -384,3 +385,20 @@ def test_deploy_stamp_failure_only_warns(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "warning: changelog stamp failed" in result.stderr
     assert "sudo systemctl restart" in calls
+
+
+@pytest.mark.story("U447")
+def test_deploy_restarts_mail_worker_after_app(tmp_path):
+    result, calls = _run_deploy_with_python_stub(tmp_path, "exit 0\n")
+    assert result.returncode == 0, result.stderr
+    app_idx = calls.index("sudo systemctl restart downtime\n")
+    assert app_idx < calls.index("sudo -n systemctl restart downtime-mail")
+
+
+@pytest.mark.story("U447")
+def test_deploy_mail_restart_failure_only_warns(tmp_path):
+    sudo_body = 'case "$*" in *downtime-mail*) exit 1;; esac\nexit 0\n'
+    result, calls = _run_deploy_with_python_stub(tmp_path, "exit 0\n", sudo_body=sudo_body)
+    assert result.returncode == 0, result.stderr
+    assert "warning: could not restart downtime-mail" in result.stderr
+    assert (tmp_path / "state").read_text().strip() == "v1.2.3"

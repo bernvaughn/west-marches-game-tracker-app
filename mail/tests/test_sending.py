@@ -99,8 +99,8 @@ class TestSendMessage:
         # Payload should still exist for retry
         assert EmailPayload.objects.filter(message=message).exists()
 
-    def test_send_message_three_attempts_then_failed(self, club, settings):
-        """After 3 failed attempts, message is marked FAILED with plain last_error."""
+    def test_send_message_four_attempts_then_failed(self, club, settings):
+        """After 4 failed attempts, message is marked FAILED with plain last_error."""
         settings.RESEND_API_KEY = "test_key"
         settings.EMAIL_FROM = "from@test.com"
 
@@ -110,7 +110,7 @@ class TestSendMessage:
             to_address="to@test.com",
             subject="Test",
             status=EmailMessage.Status.QUEUED,
-            attempts=2,  # Already had 2 attempts
+            attempts=3,  # Already had 3 attempts
         )
         EmailPayload.objects.create(
             message=message,
@@ -128,11 +128,11 @@ class TestSendMessage:
                 "500 Internal Server Error", request=MagicMock(), response=mock_response
             )
 
-            send_message(message)  # 3rd attempt
+            send_message(message)  # 4th attempt
 
         message.refresh_from_db()
         assert message.status == EmailMessage.Status.FAILED
-        assert message.attempts == 3
+        assert message.attempts == 4
         assert message.last_error.startswith("http_500:")
         assert message.next_attempt_at is None
         # Payload should be deleted after final failure
@@ -550,9 +550,9 @@ class TestBackoffSchedule:
         """Backoff schedule is 1, 5, 30 minutes."""
         assert BACKOFF_MINUTES == [1, 5, 30]
 
-    def test_max_attempts_is_three(self):
-        """MAX_ATTEMPTS is 3."""
-        assert MAX_ATTEMPTS == 3
+    def test_max_attempts_is_four(self):
+        """MAX_ATTEMPTS is 4."""
+        assert MAX_ATTEMPTS == 4
 
 
 @pytest.mark.django_db
@@ -609,9 +609,10 @@ class TestSendNow:
         assert result.ok is True
         assert result.provider_id == "msg_abc"
         assert result.error == ""
-        # Message should NOT be modified
+        # The claim marks the row SENDING; the caller sets SENT.
         message.refresh_from_db()
-        assert message.status == EmailMessage.Status.QUEUED
+        assert message.status == EmailMessage.Status.SENDING
+        assert message.attempts == 1
         assert message.provider_id == ""
 
     def test_send_now_no_key(self, club, settings):
