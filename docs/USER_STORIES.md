@@ -4583,6 +4583,14 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Both propose tools, bundle children and `update_pending_proposal` accept `gold_option_cp`. Omitted keeps the amount, null clears it, and a whole number of 1 or more sets it. Other values are refused.
 - The review page shows the gold amount before and after, and undo restores it.
 
+## Round 74: calendar link reset (2026-12-16)
+
+**U482 Reset the calendar link safely.** As a club admin, I want a clear warning and an email to members when I reset the calendar link, so nobody's calendar stops updating without notice. *(play_sessions, mail)*
+- A confirm page says the reset unsubscribes everyone, that each person must subscribe again, and to deactivate a person first.
+- "Email club members about this" is ticked by default. It sends one email to each current member and shows the count.
+- The email says why the calendar stopped and links to the calendar page. It never holds the new link.
+- When email is off or in demo mode, the reset still works and nobody is notified.
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
