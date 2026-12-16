@@ -38,6 +38,8 @@ Each release lives in its own folder. The units and the Caddyfile keep using `/s
   current           -> releases/<tag>-<UTC stamp>  (link, owned by deploy)
 ```
 
+A daily timer (`downtime-cleanup.timer`) clears old rows at 04:15.
+
 Deploy flow:
 1. Publish a GitHub release with a tag such as `v0.1.0`.
 2. The workflow streams `deploy/deploy.sh` from that tag onto the Droplet over SSH.
@@ -203,6 +205,25 @@ sudo systemctl enable --now downtime-mail
 ```
 ```bash
 systemctl status downtime-mail
+```
+
+### Install the daily cleanup timer
+
+The timer runs `manage.py daily_cleanup` at 04:15 and catches up after the server was off. It clears expired sessions and OAuth tokens, then deletes emails, reminder, cancel and change notices, and dismissed player notices older than 90 days, and form tokens older than 7 days.
+```bash
+sudo cp /srv/app/deploy/downtime-cleanup.service /srv/app/deploy/downtime-cleanup.timer /etc/systemd/system/
+```
+```bash
+sudo systemctl daemon-reload
+```
+```bash
+sudo systemctl enable --now downtime-cleanup.timer
+```
+```bash
+sudo systemctl start downtime-cleanup
+```
+```bash
+systemctl list-timers downtime-cleanup.timer
 ```
 
 ## 3. First deploy and first admin
@@ -420,6 +441,9 @@ journalctl -u downtime-mail
 systemctl status downtime-mail
 ```
 ```bash
+journalctl -u downtime-cleanup
+```
+```bash
 systemctl status caddy
 ```
 ```bash
@@ -431,6 +455,7 @@ tail -n 50 /var/log/downtime-backup.log
 
 - 400 Bad Request: `DJANGO_ALLOWED_HOSTS` does not match the host name (check `/etc/downtime.env`).
 - Mail worker stopped: systemd restarts it after 5 seconds. Read `journalctl -u downtime-mail` for the cause.
+- Cleanup failed: `systemctl status downtime-cleanup` shows failed. The journal names the failed step. The other steps still ran. Fix the cause, then `sudo systemctl start downtime-cleanup`.
 - Redirect loop: the proxy header is missing — Caddy must set `X-Forwarded-Proto: https` (Django trusts it and redirects plain HTTP to HTTPS).
 - If gunicorn will not start, check `/etc/downtime.env` and `sudo systemctl status downtime`.
 - 403 from Caddy on the live site: the peer is not a Cloudflare address. Turn the proxy on, or roll back (section 11). 525 or 526: the origin TLS certificate is wrong. A challenge page on MCP, OAuth or a calendar feed: the skip rule is missing.

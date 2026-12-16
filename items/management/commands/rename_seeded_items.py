@@ -24,8 +24,10 @@ Prints a clear report: renames, merges, splits, left alone, refusals.
 """
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from items.services_rename import Refusal, run_rename
 
 
@@ -58,7 +60,10 @@ class Command(BaseCommand):
             self.stdout.write(msg)
 
         try:
-            report = run_rename(club, apply=apply, log=log)
+            with transaction.atomic():
+                report = run_rename(club, apply=apply, log=log)
+                if apply:
+                    record_catch_up(club, "rename_seeded_items")
         except Refusal as err:
             self.stdout.write(self.style.ERROR(f"Refused: {err}"))
             raise CommandError(str(err)) from err

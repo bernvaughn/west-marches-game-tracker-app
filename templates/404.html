@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found - {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  {% include "components/page_header.html" with title="Page not found" %}
+
+  <div class="card wm-card">
+    <div class="card-body">
+      <p>We could not find that page.</p>
+      <p class="mb-0">
+        <a href="/" class="btn btn-primary">{% include "components/icon.html" with name="house" %} Back to home</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

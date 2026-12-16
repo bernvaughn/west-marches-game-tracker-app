@@ -7,6 +7,7 @@ from typing import Any
 
 from asgiref.sync import async_to_sync
 from django.conf import settings
+from mcp.server.mcpserver.exceptions import ToolError
 
 from accounts.features import FEATURES_BY_KEY
 from agent_access.change_kinds import all_kinds, bundle, feature_off_message
@@ -119,12 +120,19 @@ CHARACTER_BUILD_RULE = (
     "subclass. choice_from holds skill keys for skill and expertise, and feat "
     "categories for feat. It is empty for option and subclass. Empty means any. "
     "A subclass choice is only on a class feature, and a class has one active "
-    "subclass choice. options replaces the whole list of a feature. "
+    "subclass choice. list_option_features returns subclasses for it, so a description "
+    "need not name them. options replaces the whole list of a feature. "
     "Each row has an edition: empty means both editions, else 2014 or 2024. A 2014 "
     "and a 2024 row can share a name. A row an agent creates is for both editions. "
     "A first subclass of a class with no subclass choice adds that feature too. A "
     "character sees the choice only when the class has an active subclass for the "
     "character's edition. "
+    f"A feature can have uses: uses_kind is fixed ({rules.USES_MAX} at most), "
+    "proficiency or ability, with an uses_ability, and recharge is short, long, "
+    "short_or_long or dawn. level_table has columns and rows of text values by "
+    f"level: {rules.TABLE_COLUMNS_MAX} columns, {rules.TABLE_ROWS_MAX} rows, a column "
+    f"name of {rules.TABLE_COLUMN_NAME_MAX} characters and a value of "
+    f"{rules.TABLE_VALUE_MAX}. get_character gives uses_text and level_values. "
     "Only a club admin's connection may propose these changes. No tool deletes: "
     "set is_active false to deactivate. Nothing applies until a club admin approves."
 )
@@ -224,47 +232,8 @@ ADVENTURE_RULE = (
 )
 
 
-@agent_tool(read_only=True)
-def describe_mcp(ctx) -> dict[str, Any]:
-    """Describe this MCP server: tools, kinds, limits, and allowed values.
-
-    Returns:
-    - tools: list of {name, description, fields[], accepts_idempotency_key, read_only}
-      Each field has: name, type (real type, "|"-joined for unions, "any" when the
-      schema sets no type), types (list of non-null types), nullable, and for
-      arrays items_type; plus required, default, enum, limit {key, value}
-    - kinds: list of {key, label} from the change kind registry
-    - limits: all integer values from LIMITS (e.g., max_name, min_cost)
-    - allowed_values: all non-integer values from LIMITS (e.g., statuses, magic_types,
-      shop_colors, shop_silhouettes, buildings, shop_buildings, coin_units)
-    - cost_rule: human-readable rule for downtime action cost
-    - coin_rule: human-readable rule for the coin unit (copper pieces)
-    - rotation_rule: human-readable rule for rotation fields (start_date/end_date map
-      to open_date/close_date; no end date means never closes; at least one shop;
-      update replaces the shop list; retire sets the end date and never deletes;
-      stale refusal at approval; past dates allowed)
-    - bundle_rule: human-readable rule for bundles (child kinds, order, name reuse,
-      dependency refusal, 25-child limit)
-    - adventure_rule: the optional nested adventure on propose_downtime_action and
-      propose_downtime_action_update (keys, gates, targets, limits, secret entries,
-      bundle item_ref)
-    - app_version: the running app version, or null
-    - changelog_rule: how to read what is new with list_changelog
-    - character_options_rule: species, classes and backgrounds: the 60-character unique
-      name, sort order, deactivate and reactivate, no delete, club admin only, undo
-    - character_build_rule: subclasses, feats and features: limits, choice kinds, club admin only
-    - paging_rule: how to page through the read lists that support it
-    - routing_rule: when to use report_to_site_admins vs propose_feature_request
-    - price_rule: value_cp is the price of value_units units, with an example
-    - weight_fields_rule: what each weight field returned by the item read tools means
-    - enchantments: the four enchantment kinds with their tools and fields, the read
-      tools, bundle keys and order, the enchantment temp id family, limits, the copper
-      unit sentence, and rules for enchantments, enchanted items, shops, tags and
-      player enchanting (which stays on the site)
-    - starting_equipment_tables: the eight starting equipment kinds, their tools,
-      the read tool name, max_starting_lines, level ranges, magic bands, and the
-      coin unit sentence
-    """
+def describe_all(ctx) -> dict[str, Any]:
+    """Return the whole description. The index, topics and tools slice this."""
     # 1. Tools from the MCP server registry. Tools whose feature is off for
     # this club are hidden here (the call-time gate in agent_tool refuses
     # them too).
@@ -550,14 +519,16 @@ def describe_mcp(ctx) -> dict[str, Any]:
 
     # 16. Bundle rule in words
     bundle_rule = (
-        "propose_bundle takes one child list of at most 25 children: character_options "
+        "propose_bundle takes one child list of at most 25 children: new_tags (new tags that "
+        "items and enchantments in the bundle may use), character_options "
         "(club admin only: new or changed species, classes and backgrounds; a starting "
         "class or background entry in the bundle may name the new option), item_retires, "
         "item_updates, items (new items), enchantment_retires, enchantment_updates, "
         "enchantments, enchanted_items, shops, stock, at most one rotation, at most "
         "one downtime action, at most one quest, and starting_entries. Children apply in order: "
-        "item retires, then item updates, then new items, then enchantment retires, "
-        "enchantment updates, new enchantments and enchanted items, then shops, stock, the "
+        "new tags, character options, item retires, then item updates, then new items, "
+        "then enchantment retires, enchantment updates, new enchantments and enchanted items, "
+        "then shops, stock, the "
         "rotation, the action, the quest, and starting entries. Validation checks that a name "
         "freed by an earlier retire or rename can be reused by a later update or new "
         'item: retiring "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one '
@@ -693,3 +664,315 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "starting_equipment_tables": starting_equipment_tables,
         "enchantments": enchantments,
     }
+
+
+TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
+    "characters": (
+        "Who you are, the club's characters, and awards.",
+        None,
+        ("whoami", "list_characters", "get_character", "propose_awards"),
+        (),
+    ),
+    "items": (
+        "Search, read and propose items and item tags.",
+        None,
+        (
+            "search_items",
+            "get_item",
+            "get_item_usage",
+            "list_item_tags",
+            "list_proposed_items",
+            "propose_item",
+            "propose_item_update",
+            "propose_item_retire",
+        ),
+        (
+            "coin_range_rule",
+            "price_rule",
+            "weight_fields_rule",
+            "leaves_behind_rule",
+            "item_usage_rule",
+        ),
+    ),
+    "shops": (
+        "Shops, their stock and buy lists, and rotations.",
+        "shops",
+        (
+            "list_shops",
+            "get_shop",
+            "list_rotations",
+            "propose_shop",
+            "propose_shop_stock",
+            "propose_rotation",
+            "propose_rotation_update",
+            "propose_rotation_retire",
+        ),
+        ("rotation_rule", "shop_dates_rule", "shop_departments_rule", "shop_buy_list_rule"),
+    ),
+    "bundles": (
+        "Propose many linked changes in one bundle.",
+        None,
+        ("propose_bundle",),
+        ("bundle_rule",),
+    ),
+    "starting_equipment": (
+        "Starting equipment tables, lines and level grants.",
+        None,
+        (
+            "list_starting_equipment",
+            "propose_starting_class_entry",
+            "propose_starting_class_entry_remove",
+            "propose_starting_background_entry",
+            "propose_starting_background_entry_remove",
+            "propose_starting_level_grant",
+            "propose_starting_level_remove",
+            "propose_starting_magic_entitlement",
+        ),
+        ("starting_equipment_rule", "starting_tables_rule", "starting_equipment_tables"),
+    ),
+    "character_options": (
+        "Species, classes and backgrounds.",
+        None,
+        (
+            "list_character_options",
+            "propose_character_option",
+            "propose_character_option_update",
+        ),
+        ("character_options_rule",),
+    ),
+    "character_build": (
+        "Subclasses, feats and option features.",
+        None,
+        (
+            "list_subclasses",
+            "list_feats",
+            "list_option_features",
+            "propose_subclass",
+            "propose_subclass_update",
+            "propose_feat",
+            "propose_feat_update",
+            "propose_option_feature",
+            "propose_option_feature_update",
+        ),
+        ("character_build_rule",),
+    ),
+    "enchantments": (
+        "Enchantments and enchanted items.",
+        None,
+        (
+            "list_enchantments",
+            "propose_enchantment",
+            "propose_enchantment_update",
+            "propose_enchantment_retire",
+            "propose_enchanted_item",
+        ),
+        ("enchantments",),
+    ),
+    "downtime": (
+        "Downtime actions and their adventures.",
+        "downtime",
+        (
+            "list_downtime_actions",
+            "get_downtime_action",
+            "propose_downtime_action",
+            "propose_downtime_action_update",
+            "propose_downtime_action_retire",
+        ),
+        ("cost_rule", "adventure_rule", "weight_rule"),
+    ),
+    "quests": (
+        "Quests and their rewards.",
+        "quests",
+        (
+            "list_quests",
+            "get_quest",
+            "propose_quest",
+            "propose_quest_update",
+            "propose_quest_retire",
+        ),
+        ("weight_rule",),
+    ),
+    "map": (
+        "Maps and map terrain.",
+        "map",
+        ("list_maps", "get_map_terrain", "propose_map_terrain"),
+        (),
+    ),
+    "proposals": (
+        "Validate, edit and read your proposals and batches.",
+        None,
+        ("validate", "update_pending_proposal", "list_proposed_changes", "get_batch"),
+        (),
+    ),
+    "site": (
+        "This server, the changelog, and feedback to site admins.",
+        None,
+        (
+            "describe_mcp",
+            "list_changelog",
+            "report_to_site_admins",
+            "propose_feature_request",
+            "search_site_features",
+        ),
+        ("routing_rule", "changelog_rule"),
+    ),
+}
+
+INDEX_KEYS = (
+    "app_version",
+    "changelog_rule",
+    "kinds",
+    "limits",
+    "allowed_values",
+    "features",
+    "features_off_rule",
+    "units",
+    "coin_rule",
+    "paging_rule",
+)
+
+INDEX_HOW_TO = (
+    "Call describe_mcp with topic=<name> for one topic's tools and rules. "
+    "Call it with tool=<name> for one tool's full description and fields."
+)
+
+
+def _topic_off(ctx, topic: str) -> str | None:
+    """Return the feature-off message for a topic, or None when it is available."""
+    feature = TOPICS[topic][1]
+    return feature_off_message(ctx.club, feature) if feature else None
+
+
+def _tool_off(ctx, name: str) -> str | None:
+    feature = TOOL_FEATURES.get(name)
+    return feature_off_message(ctx.club, feature) if feature else None
+
+
+def _valid_topics(ctx) -> list[str]:
+    return [t for t in TOPICS if _topic_off(ctx, t) is None]
+
+
+def _valid_tools(ctx) -> list[str]:
+    return [n for t in _valid_topics(ctx) for n in TOPICS[t][2] if _tool_off(ctx, n) is None]
+
+
+def _topic_of(tool: str) -> str | None:
+    return next((t for t, spec in TOPICS.items() if tool in spec[2]), None)
+
+
+def _summary(description: str) -> str:
+    """Return the first paragraph of a tool description on one line."""
+    first = description.strip().split("\n\n", 1)[0]
+    return " ".join(first.split())
+
+
+def describe_index(ctx) -> dict[str, Any]:
+    """Return the short index: shared keys plus the topics this club can use."""
+    full = describe_all(ctx)
+    out = {key: full[key] for key in INDEX_KEYS}
+    out["topics"] = [
+        {
+            "name": name,
+            "summary": spec[0],
+            "tools": [n for n in spec[2] if _tool_off(ctx, n) is None],
+        }
+        for name, spec in TOPICS.items()
+        if _topic_off(ctx, name) is None
+    ]
+    out["how_to"] = INDEX_HOW_TO
+    return out
+
+
+def _normalise(name: str) -> str:
+    return name.strip().lower().replace(" ", "_").replace("-", "_")
+
+
+def _describe_topic(ctx, topic: str) -> dict[str, Any]:
+    key = _normalise(topic)
+    if key not in TOPICS:
+        raise ToolError(f"Unknown topic '{topic}'. Valid topics: {', '.join(_valid_topics(ctx))}.")
+    off = _topic_off(ctx, key)
+    if off is not None:
+        raise ToolError(f"{off} Valid topics: {', '.join(_valid_topics(ctx))}.")
+    summary, _feature, tool_names, keys = TOPICS[key]
+    full = describe_all(ctx)
+    by_name = {t["name"]: t for t in full["tools"]}
+    tools = []
+    for name in tool_names:
+        entry = by_name.get(name)
+        if entry is None:
+            continue
+        tools.append({**entry, "description": _summary(entry["description"])})
+    out: dict[str, Any] = {"topic": key, "summary": summary, "tools": tools}
+    for k in keys:
+        out[k] = full[k]
+    return out
+
+
+def _describe_tool(ctx, tool: str) -> dict[str, Any]:
+    name = tool.strip()
+    topic = _topic_of(name)
+    if topic is None:
+        raise ToolError(f"Unknown tool '{tool}'. Valid tools: {', '.join(_valid_tools(ctx))}.")
+    off = _tool_off(ctx, name) or _topic_off(ctx, topic)
+    if off is not None:
+        raise ToolError(f"{off} Valid tools: {', '.join(_valid_tools(ctx))}.")
+    entry = next(t for t in describe_all(ctx)["tools"] if t["name"] == name)
+    return {"topic": topic, "tool": entry}
+
+
+@agent_tool(read_only=True)
+def describe_mcp(ctx, topic: str | None = None, tool: str | None = None) -> dict[str, Any]:
+    """Describe this MCP server: tools, kinds, limits, and allowed values.
+
+    Arguments (give at most one):
+    - topic: one topic name, such as items, shops or starting_equipment. Returns that
+      topic's tool summaries and rules. Spaces and hyphens work in place of underscores.
+    - tool: one tool name. Returns its full entry (description and fields).
+    - neither: today returns everything, which is very large. Call with topic or tool
+      instead. A later release will return a short index with the topic names.
+
+    Returns:
+    - tools: list of {name, description, fields[], accepts_idempotency_key, read_only}
+      Each field has: name, type (real type, "|"-joined for unions, "any" when the
+      schema sets no type), types (list of non-null types), nullable, and for
+      arrays items_type; plus required, default, enum, limit {key, value}
+    - kinds: list of {key, label} from the change kind registry
+    - limits: all integer values from LIMITS (e.g., max_name, min_cost)
+    - allowed_values: all non-integer values from LIMITS (e.g., statuses, magic_types,
+      shop_colors, shop_silhouettes, buildings, shop_buildings, coin_units)
+    - cost_rule: human-readable rule for downtime action cost
+    - coin_rule: human-readable rule for the coin unit (copper pieces)
+    - rotation_rule: human-readable rule for rotation fields (start_date/end_date map
+      to open_date/close_date; no end date means never closes; at least one shop;
+      update replaces the shop list; retire sets the end date and never deletes;
+      stale refusal at approval; past dates allowed)
+    - bundle_rule: human-readable rule for bundles (child kinds, order, name reuse,
+      dependency refusal, 25-child limit)
+    - adventure_rule: the optional nested adventure on propose_downtime_action and
+      propose_downtime_action_update (keys, gates, targets, limits, secret entries,
+      bundle item_ref)
+    - app_version: the running app version, or null
+    - changelog_rule: how to read what is new with list_changelog
+    - character_options_rule: species, classes and backgrounds: the 60-character unique
+      name, sort order, deactivate and reactivate, no delete, club admin only, undo
+    - character_build_rule: subclasses, feats and features: limits, choice kinds, club admin only
+    - paging_rule: how to page through the read lists that support it
+    - routing_rule: when to use report_to_site_admins vs propose_feature_request
+    - price_rule: value_cp is the price of value_units units, with an example
+    - weight_fields_rule: what each weight field returned by the item read tools means
+    - enchantments: the four enchantment kinds with their tools and fields, the read
+      tools, bundle keys and order, the enchantment temp id family, limits, the copper
+      unit sentence, and rules for enchantments, enchanted items, shops, tags and
+      player enchanting (which stays on the site)
+    - starting_equipment_tables: the eight starting equipment kinds, their tools,
+      the read tool name, max_starting_lines, level ranges, magic bands, and the
+      coin unit sentence
+    """
+    if topic is not None and tool is not None:
+        raise ToolError("Give topic or tool, not both.")
+    if topic is not None:
+        return _describe_topic(ctx, topic)
+    if tool is not None:
+        return _describe_tool(ctx, tool)
+    return describe_all(ctx)
