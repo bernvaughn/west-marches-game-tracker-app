@@ -1,0 +1,3 @@
+summary = "Your characters now earn achievements for sessions played. The dashboard tells you when a new one comes in."
+audience = "everyone"
+stories = ["U531", "U532", "U533"]

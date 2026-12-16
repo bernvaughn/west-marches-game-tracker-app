@@ -51,7 +51,7 @@ class DowntimeActionAdmin(admin.ModelAdmin):
 class DowntimeEntryAdmin(admin.ModelAdmin):
     list_display = ["action", "label", "weight", "coins", "outcome", "shown", "order"]
     list_filter = ["action__club", "shown"]
-    search_fields = ["label"]
+    search_fields = ["label", "flavour"]
     autocomplete_fields = ["action", "outcome"]
     ordering = ["action", "order"]
     actions = ["show_to_players", "hide_from_players"]

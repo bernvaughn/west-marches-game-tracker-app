@@ -203,6 +203,8 @@ def test_features_content():
         "wrapup",
         "recap",
         "settings",
+        "rumours",
+        "lineup",
     )
 
 
