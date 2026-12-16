@@ -158,6 +158,11 @@ def test_features_order_and_fields(call, secret, sources):
         "choice_count",
         "choice_from",
         "class_role",
+        "uses_kind",
+        "uses_count",
+        "uses_ability",
+        "recharge",
+        "level_table",
         "subclasses",
         "options",
     }
