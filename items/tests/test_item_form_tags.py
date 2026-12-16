@@ -85,7 +85,7 @@ def test_foreign_club_tag_refused_on_edit(login, club_admin, club, other_club):
 
 def test_tags_show_on_detail_and_modal_sorted(login, club_admin, club):
     apple = ItemTagFactory.create(club, name="apple")
-    banana = ItemTagFactory.create(club, name="Banana")
+    banana = ItemTagFactory.create(club, name="banana")
     cherry = ItemTagFactory.create(club, name="cherry")
     c = login(club_admin)
     c.post(url("create", club), data(club, tags=[banana.pk, apple.pk, cherry.pk]))
@@ -95,7 +95,7 @@ def test_tags_show_on_detail_and_modal_sorted(login, club_admin, club):
     modal = c.get(url("details_modal", club, lantern.pk)).content.decode()
     for body in (detail, modal):
         assert "<dt>Tags</dt>" in body
-        positions = [body.index(f">{name}<") for name in ("apple", "Banana", "cherry")]
+        positions = [body.index(f">{name}<") for name in ("apple", "banana", "cherry")]
         assert positions == sorted(positions), f"tags not sorted: {body}"
 
 
@@ -108,7 +108,7 @@ def test_no_tags_shows_nothing(login, club_admin, club):
 
 
 def test_retired_tag_kept_on_save(login, club_admin, club):
-    tag = ItemTagFactory.create(club, name="Old")
+    tag = ItemTagFactory.create(club, name="old")
     c = login(club_admin)
     c.post(url("create", club), data(club, tags=[tag.pk]))
     lantern = Item.objects.get(club=club, name="Lantern")
@@ -123,7 +123,7 @@ def test_retired_tag_kept_on_save(login, club_admin, club):
 
 
 def test_retired_tag_shown_checked_in_edit_form(login, club_admin, club):
-    tag = ItemTagFactory.create(club, name="Old")
+    tag = ItemTagFactory.create(club, name="old")
     c = login(club_admin)
     c.post(url("create", club), data(club, tags=[tag.pk]))
     lantern = Item.objects.get(club=club, name="Lantern")
@@ -136,7 +136,7 @@ def test_retired_tag_shown_checked_in_edit_form(login, club_admin, club):
 
 def test_retired_tag_not_on_item_is_refused(login, club_admin, club):
     kept = ItemTagFactory.create(club, name="Kept")
-    retired = ItemTagFactory.create(club, name="Old", retired=True)
+    retired = ItemTagFactory.create(club, name="old", retired=True)
     c = login(club_admin)
     c.post(url("create", club), data(club, tags=[kept.pk]))
     lantern = Item.objects.get(club=club, name="Lantern")
@@ -148,14 +148,14 @@ def test_retired_tag_not_on_item_is_refused(login, club_admin, club):
 
 
 def test_retired_tag_still_shows_on_detail(login, club_admin, club):
-    tag = ItemTagFactory.create(club, name="Old")
+    tag = ItemTagFactory.create(club, name="old")
     c = login(club_admin)
     c.post(url("create", club), data(club, tags=[tag.pk]))
     lantern = Item.objects.get(club=club, name="Lantern")
     tag.retired = True
     tag.save()
     body = c.get(url("detail", club, lantern.pk)).content.decode()
-    assert "<dt>Tags</dt>" in body and "Old" in body
+    assert "<dt>Tags</dt>" in body and "old" in body
 
 
 def test_form_offers_only_club_active_tags(login, club_admin, club, other_club):

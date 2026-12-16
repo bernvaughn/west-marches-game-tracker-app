@@ -18,13 +18,13 @@ def url(club, character):
 @pytest.mark.story("U6")
 def test_owner_sees_item_fields(login, club, player, funded, item):
     item.description = "A sturdy rope"
-    item.tags.add(ItemTag.objects.create(club=item.club, name="Flammable"))
+    item.tags.add(ItemTag.objects.create(club=item.club, name="flammable"))
     item.details = "Fifty feet long"
     item.save()
     r = login(player).get(url(club, funded))
     assert r.status_code == 200
     body = r.content.decode()
-    for text in (item.name, "Qty", "A sturdy rope", "Flammable", "Fifty feet long"):
+    for text in (item.name, "Qty", "A sturdy rope", "flammable", "Fifty feet long"):
         assert text in body
     assert "Coins:" in body
 

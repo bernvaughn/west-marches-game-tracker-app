@@ -62,7 +62,7 @@ def test_card_layout(login, club, player, character):
         description="Burns.",
         details="Needs attunement",
     )
-    it.tags.add(ItemTag.objects.create(club=club, name="Fire"))
+    it.tags.add(ItemTag.objects.create(club=club, name="fire"))
     give(character, it, 1)
     _, b = get(login, player, all_url(club, character))
     for s in (
@@ -75,7 +75,7 @@ def test_card_layout(login, club, player, character):
         "Qty",
         "Rare",
         "Weapon",
-        "Fire",
+        "fire",
         "Description",
         "Tags",
         "Details",

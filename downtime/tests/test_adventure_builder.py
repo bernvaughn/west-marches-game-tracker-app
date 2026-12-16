@@ -99,7 +99,7 @@ def test_save_reopen_and_replace_choice(login, club_admin, action, item):
 def test_invalid_save_lists_independent_problems(login, club_admin, action, club):
     client = login(club_admin)
     url = builder_url(action)
-    tag = ItemTag.objects.create(club=club, name="Steel")
+    tag = ItemTag.objects.create(club=club, name="steel")
     selected = change(
         client,
         f"{url}?choice=new",
@@ -120,7 +120,7 @@ def test_invalid_save_lists_independent_problems(login, club_admin, action, club
 
 @pytest.mark.story("D13")
 def test_retired_gate_and_external_edit(login, club_admin, action, club, make_adventure):
-    tag = ItemTag.objects.create(club=club, name="Steel", retired=True)
+    tag = ItemTag.objects.create(club=club, name="steel", retired=True)
     root = make_adventure(
         action,
         {
@@ -141,7 +141,7 @@ def test_retired_gate_and_external_edit(login, club_admin, action, club, make_ad
     client = login(club_admin)
     url = builder_url(action)
     editor = f"{url}?choice=0"
-    assert b"Steel (retired)" in client.get(editor).content
+    assert b"steel (retired)" in client.get(editor).content
     change(
         client, editor, "choice", label="Unlock", gate_kind="tag", tag=tag.name, target="outcome"
     )
@@ -357,3 +357,16 @@ def test_build_outcomes_without_javascript(transactional_db, live_server, club_a
         page.get_by_role("link", name="Hidden gem").click()
         expect(page.get_by_label("Show to players")).not_to_be_checked()
         browser.close()
+
+
+@pytest.mark.story("U398")
+@pytest.mark.django_db
+def test_gate_tag_matches_stored_name_ignoring_case(club):
+    from downtime.adventure.builder_forms import ChoiceForm
+
+    ItemTag.objects.create(club=club, name="weapon", retired=True)
+    form = ChoiceForm(
+        None, club=club, may_add_prompt=False, choice={"gate": {"tag": "Weapon"}, "label": "x"}
+    )
+    assert ("weapon", "weapon (retired)") in form.fields["tag"].choices
+    assert form.initial["tag"] == "weapon"
