@@ -305,7 +305,7 @@ def test_describe_mcp_weight_rule(gm_connection):
     from agent_access.mcp.tools_describe import describe_mcp
 
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_mcp(ctx, topic="downtime")
     rule = result["weight_rule"]
     assert "relative chance" in rule
     assert "not a percent" in rule
@@ -316,7 +316,7 @@ def test_describe_mcp_starting_equipment_rule(gm_connection):
     from agent_access.mcp.tools_describe import describe_mcp
 
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_mcp(ctx, topic="starting_equipment")
     rule = result["starting_equipment_rule"]
     assert "no_starting_equipment" in rule
     assert "starting item" in rule
@@ -324,10 +324,10 @@ def test_describe_mcp_starting_equipment_rule(gm_connection):
 
 def test_describe_mcp_tool_fields_have_units(gm_connection):
     """Each propose tool's fields carry a unit attribute from field_unit()."""
-    from agent_access.mcp.tools_describe import describe_mcp
+    from agent_access.mcp.tools_describe import describe_all
 
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_all(ctx)
     tools = {t["name"]: t for t in result["tools"]}
 
     # propose_item: weight_lb unit=lb, value_cp unit=cp
@@ -347,10 +347,10 @@ def test_describe_mcp_tool_fields_have_units(gm_connection):
 
 def test_describe_mcp_field_names_unchanged(gm_connection):
     """The set of field names in describe_mcp matches the known fields (no renames)."""
-    from agent_access.mcp.tools_describe import describe_mcp
+    from agent_access.mcp.tools_describe import describe_all
 
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_all(ctx)
     tools = {t["name"]: t for t in result["tools"]}
 
     item_fields = {f["name"]: f for f in tools["propose_item"]["fields"]}

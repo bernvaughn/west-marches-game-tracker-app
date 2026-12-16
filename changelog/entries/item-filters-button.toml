@@ -1,0 +1,3 @@
+summary = "On the items page, the type, weight and tag filters now sit behind one Filters button that shows how many are on."
+audience = "everyone"
+stories = ["U515"]

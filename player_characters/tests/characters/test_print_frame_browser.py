@@ -247,6 +247,7 @@ def test_sheet_modal_submit_prints_from_hidden_frame(
 
         try:
             # Click the Print session pack button on the sheet
+            page.get_by_role("button", name="Print", exact=True).click()
             pack_link = page.locator("[data-app-modal]", has_text="Print session pack").first
             assert pack_link.count() == 1, "Print session pack button not found on sheet"
             pack_link.click()

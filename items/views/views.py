@@ -198,6 +198,9 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 "weight_desc_url": weight_desc_url,
                 "weight_off_url": weight_off_url,
                 "no_weight": no_weight,
+                "active_filter_count": (
+                    (1 if magic_type else 0) + (1 if no_weight else 0) + len(valid_tag_ids)
+                ),
                 "q": q,
                 "result_count": result_count,
                 "searching": searching,
