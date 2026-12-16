@@ -7,6 +7,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST, require_safe
 
 from accounts.permissions import club_admin_required, club_member_required
@@ -14,6 +15,7 @@ from accounts.permissions import club_admin_required, club_member_required
 from .. import calendar as calendar_helpers
 from .. import core
 from ..feed import build_ics, get_or_create_token, reset_token
+from ..feed_notice import notice_recipients, notice_unavailable_reason, send_calendar_reset_notices
 from ..models import SessionSettings
 from ..upcoming import upcoming_sessions
 
@@ -75,12 +77,37 @@ def calendar_page(request, club_slug):
 
 
 @club_admin_required
+@require_safe
+def feed_reset_confirm(request, club_slug):
+    """Confirm page for resetting the calendar link, with the email-members checkbox."""
+    club = request.club
+    context = {
+        "club": club,
+        "unavailable_reason": notice_unavailable_reason(),
+        "member_count": notice_recipients(club).count(),
+    }
+    return render(request, "play_sessions/feed_reset_confirm.html", context)
+
+
+@club_admin_required
 @require_POST
 def feed_reset(request, club_slug):
-    """Reset the club's feed token (admin only). Invalidates the old public link."""
+    """Reset the club's calendar link (admin only), and email members if asked."""
     club = request.club
     reset_token(club)
-    messages.success(request, "Feed token reset. The old public calendar link no longer works.")
+    reason = notice_unavailable_reason()
+    if request.POST.get("notify_members") == "on" and not reason:
+        count = send_calendar_reset_notices(club)
+        text = ngettext(
+            "Calendar link reset. %(count)d email queued to club members.",
+            "Calendar link reset. %(count)d emails queued to club members.",
+            count,
+        ) % {"count": count}
+    else:
+        text = "Calendar link reset. Nobody was notified."
+        if reason:
+            text = f"{text} {reason}"
+    messages.success(request, text)
     return redirect("play_sessions:calendar", club_slug=club.slug)
 
 

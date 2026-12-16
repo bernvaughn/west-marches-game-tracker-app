@@ -69,7 +69,8 @@ def test_setup_wrong_then_right_code(admin_client, site_admin):
     assert not d.confirmed
     d.throttle_reset()
     r = admin_client.post(url, {"token": code(d), "next": reverse("site_clubs")})
-    assert r.status_code == 302 and r.url == reverse("site_clubs")
+    assert r.status_code == 200
+    assert r.context["next_url"] == reverse("site_clubs")
     d.refresh_from_db()
     assert d.confirmed
     assert admin_client.get(reverse("site_clubs")).status_code == 200
