@@ -5,6 +5,8 @@ the item count shown; everyone sees amounts; rows link to the public shop;
 held items are excluded as in ``player_shop.listed_rows``.
 """
 
+import re
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -205,9 +207,10 @@ def test_rank_appears_once_per_row(club, player, item, login):
     resp = login(player).get(reverse("characters:stats", args=[club.slug]))
     assert resp.status_code == 200
     html = resp.content.decode()
-    # Each row shows its rank exactly once: "1." then "2."
-    assert html.count(">1.<") == 1
-    assert html.count(">2.<") == 1
+    blocks = re.findall(r"<ol class=\"list-unstyled wm-ranked.*?</ol>", html, re.S)
+    card = next(b for b in blocks if "Borin" in b)
+    assert card.count('<span class="wm-rank">1</span>') == 1
+    assert card.count('<span class="wm-rank">2</span>') == 1
 
 
 def test_rows_link_to_public_shop(club, player, item, login):

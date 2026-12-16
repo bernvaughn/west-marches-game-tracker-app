@@ -1,0 +1,39 @@
+<div class="wm-subclass-group">
+  <p>
+    <strong>{{ preview.name }}</strong>{% if preview.class_name %} ({{ preview.class_name }}){% endif %}
+    {% include "components/badge.html" with status="info" text=preview.edition_label %}
+    <span class="text-muted">{{ preview.feature_count }} feature{{ preview.feature_count|pluralize }}</span>
+  </p>
+  {% if preview.description %}<p>{{ preview.description|linebreaksbr }}</p>{% endif %}
+  {% for level in preview.levels %}
+  <div class="wm-subclass-level" data-level="{{ level.level }}">
+    <h4 class="h6">Level {{ level.level }}</h4>
+    <ul class="list-unstyled">
+      {% for row in level.rows %}
+      <li class="mb-2">
+        <strong>{{ row.name }}</strong>
+        {% include "components/badge.html" with status="info" text=row.edition_label %}
+        {% if row.child %}
+          <span class="text-muted">{{ row.child.child.temp_id }}</span>
+          {% include "components/status_badge.html" with value=row.child.status text=row.child.status_display %}
+          {% for w in row.child.warnings %}
+          {% include "components/alert.html" with level="warning" title="Edition warning" text=w %}
+          {% endfor %}
+        {% endif %}
+        {% if row.description %}<div>{{ row.description|linebreaksbr }}</div>{% endif %}
+        {% if row.child %}
+          {% if row.child.waiting %}
+          {% include "components/alert.html" with level="warning" title="Waiting for" text=row.child.waiting|join:", " %}
+          {% elif row.child.status == "pending" %}
+          <form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_child_approve' club.slug parent.pk row.child.child.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-outline-success btn-sm" type="submit">Approve this feature</button>
+          </form>
+          {% endif %}
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</div>

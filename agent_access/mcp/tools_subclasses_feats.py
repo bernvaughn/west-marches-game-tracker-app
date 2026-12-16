@@ -106,22 +106,25 @@ def propose_feat(
     repeatable: bool = False,
     description: str = "",
     sort_order: int | None = None,
+    edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
     """Propose a new feat.
 
-    Never deletes. Nothing changes until a club admin approves it. Only a club
-    admin's connection may propose; others are refused. Every problem is
-    reported at once.
+        Never deletes. Nothing changes until a club admin approves it. Only a club
+        admin's connection may propose; others are refused. Every problem is
+        reported at once.
 
-    `category` is origin, general, fighting_style, epic_boon or other.
-    `prerequisite` is free text, at most 200 characters. `repeatable` says
-    whether a character may take the feat more than once. The name has at most
-    60 characters and is unique per club, ignoring case. `sort_order` is optional.
+        `category` is origin, general, fighting_style, epic_boon or other.
+        `prerequisite` is free text, at most 200 characters. `repeatable` says
+        whether a character may take the feat more than once. The name has at most
+        60 characters and is unique per club within an edition, ignoring case.
+    `sort_order` is optional. `edition` is 2014, 2024 or both. Left out, the feat
+    is for both editions. A "both" feat clashes with every edition.
 
-    Limits: name 60 chars, description 4000 chars, note 2000 chars,
-    idempotency_key 200 chars.
+        Limits: name 60 chars, description 4000 chars, note 2000 chars,
+        idempotency_key 200 chars.
     """
     return _submit(
         ctx,
@@ -135,6 +138,7 @@ def propose_feat(
             "repeatable": repeatable,
             "description": description,
             "sort_order": sort_order,
+            "edition": edition,
         },
         note,
         idempotency_key,
@@ -153,6 +157,7 @@ def propose_feat_update(
     description: str | None = None,
     sort_order: int | None = None,
     is_active: bool | None = None,
+    edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -164,7 +169,8 @@ def propose_feat_update(
 
     Name the feat by `feat_id` (from list_feats). Send only what changes.
     `is_active` false deactivates, true reactivates. Undo restores the earlier
-    state.
+    state. `edition` is 2014, 2024 or both. Left out, the edition stays. The name
+    is unique within an edition; a "both" feat clashes with every edition.
 
     Limits: name 60 chars, description 4000 chars, note 2000 chars,
     idempotency_key 200 chars.
@@ -183,6 +189,7 @@ def propose_feat_update(
             "description": description,
             "sort_order": sort_order,
             "is_active": is_active,
+            "edition": edition,
         },
         note,
         idempotency_key,

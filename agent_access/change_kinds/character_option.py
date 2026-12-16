@@ -5,8 +5,11 @@ follow the same rules as the club admin pages. Only a club admin's connection
 may propose them.
 """
 
+from character_options.editions import BOTH, covers, edition_label
+
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .edition_names import clash_message, clean_edition, pending_payloads, state_matches
 
 OPTION_TYPES = ("species", "classes", "backgrounds")
 MAX_NAME = 60
@@ -28,6 +31,7 @@ def option_fields(slug, option) -> dict:
         "name": option.name,
         "sort_order": option.sort_order,
         "is_active": option.is_active,
+        "edition": option.edition,
     }
 
 
@@ -40,15 +44,33 @@ def _is_whole(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _name_taken(club, slug, name, exclude_pk=None) -> bool:
+def _name_holder(club, slug, name, exclude_pk=None):
+    """Return the club's row that holds the name in any edition, or None."""
     qs = _kind(slug).model.objects.for_club(club).filter(name__iexact=name)
     if exclude_pk is not None:
         qs = qs.exclude(pk=exclude_pk)
-    return qs.exists()
+    return qs.first()
 
 
-def _taken_message(slug, name) -> str:
-    return f"A {_kind(slug).singular.lower()} named {name} already exists."
+def _taken_message(slug, name, holder) -> str:
+    return clash_message(_kind(slug).singular.lower(), name, "", holder.edition)
+
+
+def _uncovered(option, new_edition) -> list:
+    """Return the features and subclasses that `new_edition` would not cover."""
+    rows = list(option.features.all())
+    if hasattr(option, "subclasses"):
+        rows += list(option.subclasses.all())
+    return [row for row in rows if not covers(new_edition, row.edition)]
+
+
+def _coverage_message(option, new_edition, rows) -> str:
+    names = [f"{row.name} ({edition_label(row.edition).lower()})" for row in rows[:5]]
+    more = f" and {len(rows) - 5} more" if len(rows) > 5 else ""
+    return (
+        f"{option.name} cannot change to {edition_label(new_edition)}. "
+        f"{len(rows)} features or subclasses have another edition: {', '.join(names)}{more}."
+    )
 
 
 def _check_name(raw, errors):
@@ -96,16 +118,20 @@ def _unknown(raw, allowed, errors):
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"option_type", "name", "sort_order"}, errors)
+    _unknown(raw, {"option_type", "name", "sort_order", "edition"}, errors)
     slug = _check_type(raw.get("option_type"), errors)
     name = _check_name(raw.get("name"), errors)
-    if name and slug and _name_taken(club, slug, name):
-        errors["name"] = _taken_message(slug, name)
+    holder = _name_holder(club, slug, name) if name and slug else None
+    if holder is not None:
+        errors["name"] = _taken_message(slug, name, holder)
     if "sort_order" in raw:
         _check_sort(raw["sort_order"], errors)
+    edition = clean_edition(raw["edition"], errors) if "edition" in raw else None
     if errors:
         _fail(errors)
     cleaned = {"option_type": slug, "name": name}
+    if "edition" in raw:
+        cleaned["edition"] = edition
     if "sort_order" in raw:
         cleaned["sort_order"] = raw["sort_order"]
     return cleaned
@@ -119,12 +145,13 @@ def apply_create(change, actor):
     payload = change.effective_payload
     slug = payload["option_type"]
     name = payload["name"]
-    if _name_taken(change.club, slug, name):
-        msg = _taken_message(slug, name)
+    holder = _name_holder(change.club, slug, name)
+    if holder is not None:
+        msg = _taken_message(slug, name, holder)
         raise ChangeInvalid(msg, errors={"name": msg})
     from character_options.services import create_option
 
-    option = create_option(slug, change.club, name)
+    option = create_option(slug, change.club, name, edition=payload.get("edition", BOTH))
     if payload.get("sort_order") is not None:
         option.sort_order = payload["sort_order"]
         option.save(update_fields=["sort_order"])
@@ -145,7 +172,7 @@ def undo_create(change, actor) -> None:
     option = find_option(change.club, slug, option_id)
     if option is None:
         raise ChangeNotUndoable("The option no longer exists")
-    if option_fields(slug, option) != change.applied:
+    if not state_matches(option_fields(slug, option), change.applied):
         raise ChangeNotUndoable("The option was edited after it was added")
     blocked = delete_blockers(slug, option)
     if blocked:
@@ -160,6 +187,7 @@ def diff_create(change) -> list[DiffRow]:
     rows = [
         DiffRow("Type", "—", kind.singular),
         DiffRow("Name", "—", fmt_value(payload.get("name"))),
+        DiffRow("Edition", "—", edition_label(payload.get("edition", BOTH))),
         DiffRow("Sort order", "—", "End of list" if sort_order is None else str(sort_order)),
         DiffRow("Active", "—", "Yes"),
     ]
@@ -174,7 +202,9 @@ def diff_create(change) -> list[DiffRow]:
 def validate_update(club, raw: dict) -> dict:
     """Validate an update payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"option_type", "option_id", "name", "sort_order", "is_active"}, errors)
+    _unknown(
+        raw, {"option_type", "option_id", "name", "sort_order", "is_active", "edition"}, errors
+    )
     slug = _check_type(raw.get("option_type"), errors)
 
     option_id = raw.get("option_id")
@@ -188,17 +218,18 @@ def validate_update(club, raw: dict) -> dict:
                 f"No {_kind(slug).singular.lower()} with id {option_id} in this club."
             )
 
-    fields = [f for f in ("name", "sort_order", "is_active") if f in raw]
+    fields = [f for f in ("name", "sort_order", "is_active", "edition") if f in raw]
     if not fields:
-        errors["fields"] = "Give at least one of name, sort_order or is_active."
+        errors["fields"] = "Give at least one of name, sort_order, is_active or edition."
 
     cleaned_values = {}
     if "name" in raw:
         name = _check_name(raw["name"], errors)
         if name is not None:
             cleaned_values["name"] = name
-            if slug and option is not None and _name_taken(club, slug, name, option.pk):
-                errors["name"] = _taken_message(slug, name)
+            holder = _name_holder(club, slug, name, option.pk) if slug and option else None
+            if holder is not None:
+                errors["name"] = _taken_message(slug, name, holder)
     if "sort_order" in raw and _check_sort(raw["sort_order"], errors):
         cleaned_values["sort_order"] = raw["sort_order"]
     if "is_active" in raw:
@@ -206,6 +237,14 @@ def validate_update(club, raw: dict) -> dict:
             cleaned_values["is_active"] = raw["is_active"]
         else:
             errors["is_active"] = "Active must be true or false."
+    if "edition" in raw:
+        edition = clean_edition(raw["edition"], errors)
+        if edition is not None:
+            cleaned_values["edition"] = edition
+            if option is not None and edition != option.edition:
+                rows = _uncovered(option, edition)
+                if rows:
+                    errors["edition"] = _coverage_message(option, edition, rows)
 
     if not errors and option is not None:
         current = option_fields(slug, option)
@@ -227,12 +266,19 @@ def apply_update(change, actor):
     option = find_option(change.club, slug, payload["option_id"])
     if option is None:
         raise ChangeInvalid(f"No {_kind(slug).singular.lower()} with id {payload['option_id']}.")
-    if option_fields(slug, option) != change.before:
+    if not state_matches(option_fields(slug, option), change.before):
         raise ChangeInvalid(CHANGED_MESSAGE)
+    edition = payload.get("edition")
+    if edition is not None and edition != option.edition:
+        rows = _uncovered(option, edition)
+        if rows:
+            msg = _coverage_message(option, edition, rows)
+            raise ChangeInvalid(msg, errors={"edition": msg})
     name = payload.get("name")
     if name is not None:
-        if _name_taken(change.club, slug, name, option.pk):
-            msg = _taken_message(slug, name)
+        holder = _name_holder(change.club, slug, name, option.pk)
+        if holder is not None:
+            msg = _taken_message(slug, name, holder)
             raise ChangeInvalid(msg, errors={"name": msg})
         from character_options.services import rename_option
 
@@ -245,7 +291,7 @@ def apply_update(change, actor):
 
 def _set_flags(option, values: dict) -> None:
     fields = []
-    for key in ("sort_order", "is_active"):
+    for key in ("sort_order", "is_active", "edition"):
         if values.get(key) is not None:
             setattr(option, key, values[key])
             fields.append(key)
@@ -264,13 +310,19 @@ def undo_update(change, actor) -> None:
     option = find_option(change.club, slug, change.effective_payload["option_id"])
     if option is None:
         raise ChangeNotUndoable("The option no longer exists")
-    if option_fields(slug, option) != change.applied:
+    if not state_matches(option_fields(slug, option), change.applied):
         raise ChangeNotUndoable("The option was edited after it was approved")
     before = change.before
-    if _name_taken(change.club, slug, before["name"], option.pk):
+    holder = _name_holder(change.club, slug, before["name"], option.pk)
+    if holder is not None:
         raise ChangeNotUndoable(
-            f"The old name is now taken. {_taken_message(slug, before['name'])}"
+            f"The old name is now taken. {_taken_message(slug, before['name'], holder)}"
         )
+    old_edition = before.get("edition")
+    if old_edition is not None and old_edition != option.edition:
+        rows = _uncovered(option, old_edition)
+        if rows:
+            raise ChangeNotUndoable(_coverage_message(option, old_edition, rows))
     rename_option(slug, option, before["name"])
     _set_flags(option, before)
 
@@ -296,7 +348,69 @@ def diff_update(change) -> list[DiffRow]:
         rows.append(
             DiffRow("Active", _yes_no(before.get("is_active")), _yes_no(payload["is_active"]))
         )
+    if "edition" in payload:
+        rows.append(
+            DiffRow(
+                "Edition",
+                edition_label(before.get("edition", BOTH)),
+                edition_label(payload["edition"]),
+            )
+        )
     return rows
+
+
+def _pending_clash(club, cleaned, exclude_ids) -> dict:
+    name = cleaned.get("name")
+    if not name:
+        return {}
+    for _pk, _kind_key, payload in pending_payloads(
+        club, ("character_option_create", "character_option_update"), exclude_ids
+    ):
+        other = payload.get("name")
+        if (
+            payload.get("option_type") == cleaned["option_type"]
+            and isinstance(other, str)
+            and other.lower() == name.lower()
+        ):
+            noun = _kind(cleaned["option_type"]).singular.lower()
+            msg = clash_message(noun, name, "in a pending proposal", payload.get("edition", BOTH))
+            return {"name": msg}
+    return {}
+
+
+def _warnings(change) -> list[str]:
+    payload = change.effective_payload or {}
+    new = payload.get("edition")
+    if not new:
+        return []
+    slug = payload.get("option_type")
+    option = find_option(change.club, slug, payload.get("option_id"))
+    if option is None:
+        return []
+    from django.db.models import Q
+
+    from character_build.models import CharacterChoice
+    from character_options.editions import club_edition
+    from character_options.services import pick_filters
+    from player_characters.models import Character
+
+    q = Q(**{_kind(slug).character_fk_field: option})
+    if slug == "classes":
+        q |= Q(added_classes__character_class=option)
+    characters = {c.pk: c for c in Character.objects.filter(club=change.club).filter(q)}
+    pick_q, _ = pick_filters(option)
+    if pick_q is not None:
+        for choice in CharacterChoice.objects.filter(pick_q).select_related("character__club"):
+            characters[choice.character_id] = choice.character
+    count = sum(1 for c in characters.values() if (c.rules_edition or club_edition(c.club)) != new)
+    if not count:
+        return []
+    other = "2014" if new == "2024" else "2024"
+    who = "1 character" if count == 1 else f"{count} characters"
+    return [
+        f"{who} on {other} rules picked this. "
+        f"They keep it, but new {other} characters will not see it."
+    ]
 
 
 character_option_create = ChangeKind(
@@ -308,6 +422,7 @@ character_option_create = ChangeKind(
     undo=undo_create,
     diff=diff_create,
     club_admin_only=True,
+    pending_clash=_pending_clash,
 )
 
 character_option_update = ChangeKind(
@@ -319,6 +434,8 @@ character_option_update = ChangeKind(
     undo=undo_update,
     diff=diff_update,
     club_admin_only=True,
+    pending_clash=_pending_clash,
+    warnings=_warnings,
 )
 
 register(character_option_create)
