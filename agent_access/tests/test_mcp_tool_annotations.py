@@ -4,7 +4,7 @@ import pytest
 from asgiref.sync import async_to_sync
 
 from agent_access.mcp.server import server
-from agent_access.mcp.tools_describe import describe_mcp
+from agent_access.mcp.tools_describe import describe_all, describe_mcp
 from agent_access.models import ProposedChange
 from agent_access.tests.test_mcp_endpoint import rpc
 
@@ -105,7 +105,7 @@ def test_propose_and_update_tools_never_read_only(gm_connection):
 def test_describe_mcp_agrees_with_annotations(gm_connection):
     """describe_mcp reports read_only from annotations, not from tool name."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_all(ctx)
 
     for tool_info in result["tools"]:
         name = tool_info["name"]
@@ -147,27 +147,21 @@ def test_validate_creates_no_proposed_change(gm_connection, club):
 def test_validate_is_read_only_via_describe(gm_connection):
     """validate tool is reported as read_only by describe_mcp."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
-
-    validate_tool = next((t for t in result["tools"] if t["name"] == "validate"), None)
-    assert validate_tool is not None, "validate tool not found in describe_mcp"
+    validate_tool = describe_mcp(ctx, tool="validate")["tool"]
     assert validate_tool["read_only"] is True, "validate should be read_only"
 
 
 def test_describe_mcp_is_read_only_via_describe(gm_connection):
     """describe_mcp tool is reported as read_only by describe_mcp."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
-
-    describe_tool = next((t for t in result["tools"] if t["name"] == "describe_mcp"), None)
-    assert describe_tool is not None, "describe_mcp tool not found in describe_mcp"
+    describe_tool = describe_mcp(ctx, tool="describe_mcp")["tool"]
     assert describe_tool["read_only"] is True, "describe_mcp should be read_only"
 
 
 def test_propose_tools_are_write_via_describe(gm_connection):
     """All propose_* tools are reported as write (read_only=false) by describe_mcp."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_all(ctx)
 
     for tool_info in result["tools"]:
         name = tool_info["name"]
@@ -178,8 +172,5 @@ def test_propose_tools_are_write_via_describe(gm_connection):
 def test_update_pending_proposal_is_write_via_describe(gm_connection):
     """update_pending_proposal is reported as write (read_only=false) by describe_mcp."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
-
-    update_tool = next((t for t in result["tools"] if t["name"] == "update_pending_proposal"), None)
-    assert update_tool is not None, "update_pending_proposal tool not found in describe_mcp"
+    update_tool = describe_mcp(ctx, tool="update_pending_proposal")["tool"]
     assert update_tool["read_only"] is False, "update_pending_proposal should not be read_only"

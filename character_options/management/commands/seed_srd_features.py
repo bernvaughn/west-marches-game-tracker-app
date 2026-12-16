@@ -13,9 +13,11 @@ Use ``--club <slug>`` for one club or ``--all`` for every club.
 """
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from accounts.models import Club
 from character_options.srd_seed import seed_srd_features
+from core.catch_up import record_catch_up
 
 
 class Command(BaseCommand):
@@ -58,7 +60,10 @@ class Command(BaseCommand):
             self.stdout.write(f"Seeding SRD features for club '{club.name}' ({club.slug})")
             if not apply:
                 self.stdout.write(self.style.WARNING("DRY RUN - changes will be rolled back"))
-            report = seed_srd_features(club, apply=apply)
+            with transaction.atomic():
+                report = seed_srd_features(club, apply=apply)
+                if apply:
+                    record_catch_up(club, "seed_srd_features")
             for line in report.lines:
                 self.stdout.write(line)
             self.stdout.write(self.style.SUCCESS("Done." if apply else "Dry run done."))
