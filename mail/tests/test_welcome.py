@@ -899,7 +899,7 @@ def _texts(response):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U482")
+@pytest.mark.story("U517")
 class TestWelcomeSendLimit:
     def test_fourth_send_refused_across_both_views(
         self, client_with_admin, test_club_with_user, test_user, settings_email_on, clean_cache
