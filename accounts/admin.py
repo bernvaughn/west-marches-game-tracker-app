@@ -5,6 +5,7 @@ from core.admin_safety import DeleteBlockedByHistoryMixin
 
 from .models import (
     Club,
+    ClubTransfer,
     Membership,
     Message,
     PasswordHistory,
@@ -116,3 +117,13 @@ class PasswordHistoryAdmin(ReadOnlyAdmin):
     date_hierarchy = "created"
     ordering = ["-created"]
     autocomplete_fields = ["user"]
+
+
+@admin.register(ClubTransfer)
+class ClubTransferAdmin(ReadOnlyAdmin):
+    """The log of club transfers."""
+
+    list_display = ["club_name", "from_owner", "to_owner", "status", "created_at", "decided_at"]
+    list_filter = ["status"]
+    search_fields = ["club_name", "from_owner__email", "to_owner__email"]
+    ordering = ["-created_at"]
