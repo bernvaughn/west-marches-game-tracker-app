@@ -21,8 +21,6 @@ from django.contrib import admin as django_admin
 # Django built-ins and third-party models are already excluded by the
 # first-party derivation above and are deliberately not listed.
 LEFT_OUT_ON_PURPOSE = {
-    # accounts: the transfer slices of the plans epic own its pages and admin
-    "accounts.ClubTransfer",
     # mail: holds message bodies with live tokens, deleted after sending
     "mail.EmailPayload",
     # newsletter: admin registered by a later slice; stubs only

@@ -1,0 +1,3 @@
+summary = "When a club transfer is accepted or declined, both owners now get an email."
+audience = "everyone"
+stories = ["U389"]
