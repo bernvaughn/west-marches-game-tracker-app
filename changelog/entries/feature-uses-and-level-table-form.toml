@@ -1,0 +1,3 @@
+summary = "Club admins can set a feature's uses, recharge and a small table of values by level on the feature form."
+audience = "admin"
+stories = ["U451", "U452"]
