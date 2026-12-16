@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import CheckConstraint, Q
 from django.utils import timezone
@@ -228,3 +229,75 @@ class SessionSettings(models.Model):
 
     def __str__(self):
         return f"Session settings for {self.club}"
+
+
+class Rumour(models.Model):
+    """A one-line hook a GM posts for players between sessions."""
+
+    club_path = "club"
+
+    club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="rumours")
+    text = models.CharField(max_length=140)
+    location = models.ForeignKey(
+        "map.Location",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="rumours",
+    )
+    quest = models.ForeignKey(
+        "quests.Quest",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="rumours",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_rumours",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+    closed = models.BooleanField(default=False, db_default=False)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-created", "-pk"]
+
+    def __str__(self):
+        return self.text
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.club_id and self.location_id and self.location.tile.map.club_id != self.club_id:
+            errors["location"] = "This location is not on one of the club's maps."
+        if self.club_id and self.quest_id and self.quest.club_id != self.club_id:
+            errors["quest"] = "This quest is not in the club."
+        if errors:
+            raise ValidationError(errors)
+
+
+class RumourInterest(models.Model):
+    """A member marks a rumour they want to chase. One row per (rumour, membership)."""
+
+    club_path = "rumour__club"
+
+    rumour = models.ForeignKey(Rumour, on_delete=models.CASCADE, related_name="interests")
+    membership = models.ForeignKey(
+        "accounts.Membership", on_delete=models.CASCADE, related_name="rumour_interests"
+    )
+    created = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["rumour", "membership"], name="unique_rumour_interest"),
+        ]
+
+    def __str__(self):
+        return f"{self.membership} wants {self.rumour}"
