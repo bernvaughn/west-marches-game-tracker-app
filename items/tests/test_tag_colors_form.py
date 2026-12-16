@@ -21,43 +21,43 @@ def _post(client, url, data, user):
 
 def test_create_with_color(client, club, club_admin):
     url = reverse("items:tag_create", args=[club.slug])
-    assert _post(client, url, {"name": "Sword", "color": "red"}, club_admin).status_code == 204
-    assert ItemTag.objects.get(club=club, name="Sword").color == "red"
+    assert _post(client, url, {"name": "sword", "color": "red"}, club_admin).status_code == 204
+    assert ItemTag.objects.get(club=club, name="sword").color == "red"
 
 
 def test_create_without_color_is_default(client, club, club_admin):
     url = reverse("items:tag_create", args=[club.slug])
-    _post(client, url, {"name": "Axe"}, club_admin)
-    assert ItemTag.objects.get(club=club, name="Axe").color == ""
+    _post(client, url, {"name": "axe"}, club_admin)
+    assert ItemTag.objects.get(club=club, name="axe").color == ""
 
 
 def test_edit_then_reset(client, club, club_admin):
-    tag = ItemTagFactory.create(club, name="Bow")
-    _post(client, _edit(club, tag), {"name": "Bow", "color": "blue"}, club_admin)
+    tag = ItemTagFactory.create(club, name="bow")
+    _post(client, _edit(club, tag), {"name": "bow", "color": "blue"}, club_admin)
     tag.refresh_from_db()
     assert tag.color == "blue"
-    _post(client, _edit(club, tag), {"name": "Bow", "color": ""}, club_admin)
+    _post(client, _edit(club, tag), {"name": "bow", "color": ""}, club_admin)
     tag.refresh_from_db()
     assert tag.color == ""
-    assert tag.pill_color == default_color("Bow")
+    assert tag.pill_color == default_color("bow")
 
 
 def test_unknown_color_refused(client, club, club_admin):
-    tag = ItemTagFactory.create(club, name="Bow")
-    resp = _post(client, _edit(club, tag), {"name": "Bow", "color": "black"}, club_admin)
+    tag = ItemTagFactory.create(club, name="bow")
+    resp = _post(client, _edit(club, tag), {"name": "bow", "color": "black"}, club_admin)
     assert resp.status_code == 400
     tag.refresh_from_db()
     assert tag.color == ""
 
 
 def test_edit_modal_shows_choices(client, club, club_admin):
-    tag = ItemTagFactory.create(club, name="Bow", color="teal")
+    tag = ItemTagFactory.create(club, name="bow", color="teal")
     client.force_login(club_admin)
     resp = client.get(_edit(club, tag), HTTP_HX_REQUEST="true")
     html = resp.content.decode()
-    assert "Edit Bow" in html
+    assert "Edit bow" in html
     assert html.count('type="radio"') == len(PALETTE) + 1
-    label = dict(PALETTE)[default_color("Bow")]
+    label = dict(PALETTE)[default_color("bow")]
     assert f"Default ({label})" in html
     assert f"wm-trait--{default_color('Bow')}" in html
     assert 'value="teal" id="id_color_' in html or "checked" in html

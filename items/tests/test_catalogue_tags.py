@@ -20,10 +20,10 @@ def url(name, club, *args):
 @pytest.fixture
 def tags(club):
     """Create tags for the club."""
-    sword = ItemTagFactory.create(club, name="Sword")
-    metal = ItemTagFactory.create(club, name="Metal")
-    shield = ItemTagFactory.create(club, name="Shield")
-    retired = ItemTagFactory.create(club, name="Retired Tag", retired=True)
+    sword = ItemTagFactory.create(club, name="sword")
+    metal = ItemTagFactory.create(club, name="metal")
+    shield = ItemTagFactory.create(club, name="shield")
+    retired = ItemTagFactory.create(club, name="retired tag", retired=True)
     return {"sword": sword, "metal": metal, "shield": shield, "retired": retired}
 
 
@@ -52,7 +52,7 @@ def items_with_tags(club, tags):
 @pytest.fixture
 def other_club_tags(other_club):
     """Create tags in another club."""
-    return ItemTagFactory.create(other_club, name="Foreign Tag")
+    return ItemTagFactory.create(other_club, name="foreign tag")
 
 
 @pytest.fixture
@@ -81,9 +81,9 @@ def test_badges_show_for_each_item(login, club_admin, club, items_with_tags):
     content = r.content.decode()
 
     # Check tags appear for items that have them
-    assert "Metal" in content
-    assert "Shield" in content
-    assert "Sword" in content
+    assert "metal" in content
+    assert "shield" in content
+    assert "sword" in content
 
     # Check alphabetical order: Metal, Shield, Sword (for Shield item)
     # Metal, Sword (for Longsword item)
@@ -113,15 +113,15 @@ def test_badges_show_for_each_item(login, club_admin, club, items_with_tags):
 
     # Check badge order in Longsword row (Metal, Sword)
     longsword_badges = [b.get_text(strip=True) for b in longsword_row.select(".wm-trait")]
-    assert longsword_badges == ["Metal", "Sword"]
+    assert longsword_badges == ["metal", "sword"]
 
     # Check badge order in Shield row (Metal, Shield)
     shield_badges = [b.get_text(strip=True) for b in shield_row.select(".wm-trait")]
-    assert shield_badges == ["Metal", "Shield"]
+    assert shield_badges == ["metal", "shield"]
 
     # Check badge order in Dagger row (Sword)
     dagger_badges = [b.get_text(strip=True) for b in dagger_row.select(".wm-trait")]
-    assert dagger_badges == ["Sword"]
+    assert dagger_badges == ["sword"]
 
 
 def test_no_n1_query_for_tags(login, club_admin, club, items_with_tags):
@@ -482,12 +482,12 @@ def test_tag_options_in_context(login, club_admin, club, items_with_tags, tags):
 
     # Should include active tags
     tag_names = [t.name for t in tag_options]
-    assert "Sword" in tag_names
-    assert "Metal" in tag_names
-    assert "Shield" in tag_names
+    assert "sword" in tag_names
+    assert "metal" in tag_names
+    assert "shield" in tag_names
     # Should include selected retired tag (if any selected)
     # But retired unused tag should not be in options
-    assert "Retired Tag" not in tag_names
+    assert "retired tag" not in tag_names
 
     # Selected should match
     assert set(selected) == {tags["sword"].pk, tags["metal"].pk}
@@ -503,7 +503,7 @@ def test_cross_club_tag_not_in_filter_options(login, club_admin, club, other_clu
     tag_options = r.context["tag_options"]
     tag_names = [t.name for t in tag_options]
 
-    assert "Foreign Tag" not in tag_names
+    assert "foreign tag" not in tag_names
 
 
 def test_picker_results_show_tags(login, club_admin, club, items_with_tags, membership):
@@ -514,8 +514,8 @@ def test_picker_results_show_tags(login, club_admin, club, items_with_tags, memb
     content = r.content.decode()
 
     # Should show Metal and Sword badges
-    assert "Metal" in content
-    assert "Sword" in content
+    assert "metal" in content
+    assert "sword" in content
 
 
 def test_picker_no_n1_for_tags(login, club_admin, club, items_with_tags, membership):
