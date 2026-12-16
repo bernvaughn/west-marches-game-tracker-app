@@ -901,18 +901,20 @@ def _example_bases(club, state):
     Mirrors ``items.enchanting.eligible_bases``, but a proposed enchantment has
     no saved row, so the rules come from tag names.
     """
-    from items.models import Item, ItemTag
+    from items.models import Item, ItemTag, normalize_tag_name
 
     qs = Item.objects.for_club(club).filter(
         retired=False, base_item__isnull=True, rarity="", is_container=False
     )
-    club_tags = {t.name.lower(): t.pk for t in ItemTag.objects.filter(club=club)}
+    club_tags = {}
+    for tag in ItemTag.objects.filter(club=club):
+        club_tags.setdefault(normalize_tag_name(tag.name), []).append(tag.pk)
 
     def tag_ids(names):
-        return [club_tags[n.lower()] for n in names if n.lower() in club_tags]
+        return [pk for n in names for pk in club_tags.get(normalize_tag_name(n), [])]
 
     for name in state.get("require_all") or []:
-        qs = qs.filter(tags__name__iexact=name)
+        qs = qs.filter(tags__in=tag_ids([name]))
     if state.get("require_any"):
         qs = qs.filter(tags__in=tag_ids(state["require_any"]))
     if state.get("require_none"):
