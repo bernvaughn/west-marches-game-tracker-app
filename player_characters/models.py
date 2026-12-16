@@ -86,7 +86,12 @@ class Character(models.Model):
     )
     name = models.CharField(max_length=200)
     rules_edition = models.CharField(
-        "Rules edition", max_length=4, choices=CLUB_EDITION_CHOICES, blank=True, default=""
+        "Rules edition",
+        max_length=4,
+        choices=CLUB_EDITION_CHOICES,
+        blank=True,
+        default="",
+        db_default="",
     )
     level = models.PositiveSmallIntegerField(
         null=True,
