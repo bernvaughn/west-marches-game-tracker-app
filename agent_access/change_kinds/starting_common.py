@@ -11,7 +11,7 @@ from django.db import transaction
 
 from agent_access.change_kinds.base import ChangeInvalid, ChangeNotUndoable
 from agent_access.change_kinds.bundle import TEMP_ID_RE
-from agent_access.mcp.limits import MAX_STARTING_LINES
+from agent_access.mcp.limits import MAX_INT, MAX_STARTING_LINES
 from character_options.models import (
     Background,
     CharacterClass,
@@ -26,6 +26,8 @@ from starting_equipment.models import (
     StartingEquipmentClassLine,
     StartingEquipmentTemplate,
 )
+
+MIN_GOLD_OPTION_CP = 1
 
 # --- Template resolution --------------------------------------------------------
 
@@ -442,6 +444,8 @@ def entries_equal(a: dict, b: dict) -> bool:
         return False
     if a.get("max_level") != b.get("max_level"):
         return False
+    if a.get("gold_option_cp") != b.get("gold_option_cp"):
+        return False
 
     # Compare lines as sorted lists
     a_lines = sorted(
@@ -482,8 +486,8 @@ def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
             entry = spec.entry_model.objects.create(**create_kwargs)
         else:
             # Update existing entry
-            # gold_option_cp is left as it is: an agent change never alters it.
             entry.coins_cp = snap["coins_cp"]
+            entry.gold_option_cp = snap.get("gold_option_cp")
             if spec == CLASS_SPEC:
                 entry.min_level = snap["min_level"]
                 entry.max_level = snap["max_level"]
@@ -513,8 +517,43 @@ def _get_option_id(club, name_field: str, name: str) -> int:
 
 def _entry_update_fields(spec: EntrySpec) -> list[str]:
     if spec == CLASS_SPEC:
-        return ["coins_cp", "min_level", "max_level"]
-    return ["coins_cp"]
+        return ["coins_cp", "gold_option_cp", "min_level", "max_level"]
+    return ["coins_cp", "gold_option_cp"]
+
+
+# --- Gold instead of the kit ----------------------------------------------------
+
+
+def clean_gold_option(raw: dict, cleaned: dict) -> None:
+    """Copy `gold_option_cp` from raw to cleaned when the agent gave the key.
+
+    A missing key means "keep the entry's amount". An explicit null (or a blank
+    string from the admin edit form) clears it. Otherwise it is a whole number
+    of copper from 1 to MAX_INT.
+    """
+    if "gold_option_cp" not in raw:
+        return
+    value = raw["gold_option_cp"]
+    if isinstance(value, str):
+        text = value.strip()
+        value = None if not text else int(text) if text.isdigit() else value
+    if value is not None and (not is_int(value) or value < MIN_GOLD_OPTION_CP or value > MAX_INT):
+        raise ChangeInvalid(
+            "gold_option_cp must be a whole number of copper between "
+            f"{MIN_GOLD_OPTION_CP} and {MAX_INT}, or null to offer only the kit."
+        )
+    cleaned["gold_option_cp"] = value
+
+
+def resolve_gold_option(payload: dict, current: int | None) -> int | None:
+    """The amount after a change: the payload's when the key is present, else current."""
+    if "gold_option_cp" in payload:
+        return payload["gold_option_cp"]
+    return current
+
+
+def gold_text(cp) -> str:
+    return "—" if cp is None else format_cp(cp)
 
 
 # --- Level band grouping --------------------------------------------------------
@@ -613,7 +652,13 @@ def format_cp(cp: int) -> str:
 
 
 def _build_block(
-    template, entries, lines_by_entry, heading: str, coins_text: str, note: str = ""
+    template,
+    entries,
+    lines_by_entry,
+    heading: str,
+    coins_text: str,
+    note: str = "",
+    gold_text: str = "",
 ) -> dict:
     """Build a block dict for the review template."""
     lines_out = []
@@ -632,7 +677,13 @@ def _build_block(
         "coins_text": coins_text,
         "lines": lines_out,
         "note": note,
+        "gold_text": gold_text,
     }
+
+
+def _entry_gold_text(entry) -> str:
+    cp = entry.gold_option_cp
+    return "" if cp is None else format_cp(cp)
 
 
 def review_context(change, before_entries, after_entries) -> dict:
@@ -675,7 +726,9 @@ def review_context(change, before_entries, after_entries) -> dict:
             note = f"Levels {entry.min_level}-{entry.max_level}"
         else:
             note = ""
-        before_blocks.append(_build_block(None, [entry], lines, name, coins_text, note))
+        before_blocks.append(
+            _build_block(None, [entry], lines, name, coins_text, note, _entry_gold_text(entry))
+        )
 
     # Build after blocks
     after_blocks = []
@@ -691,7 +744,9 @@ def review_context(change, before_entries, after_entries) -> dict:
             note = f"Levels {entry.min_level}-{entry.max_level}"
         else:
             note = ""
-        after_blocks.append(_build_block(None, [entry], lines, name, coins_text, note))
+        after_blocks.append(
+            _build_block(None, [entry], lines, name, coins_text, note, _entry_gold_text(entry))
+        )
 
     return {
         "change": change,

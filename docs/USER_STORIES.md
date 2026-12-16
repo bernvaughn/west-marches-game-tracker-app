@@ -4576,6 +4576,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Possible rewards sit in a closed details on the card and on the confirm page. Secret and hidden awards never show.
 - The confirm page is one column: heading, cost, rewards, then Start Adventure and Cancel.
 
+## Round 67: agents set the gold instead of the kit (2026-12-15)
+
+**A82 Agents read and set the gold instead of the kit.** As a club admin's agent, I want to read and set the "gold instead of a kit" amount on class and background entries, so I can set up Option B without typing each amount in site admin. *(agent_access, starting_equipment)*
+- `list_starting_equipment` returns `gold_option_cp` (copper, null when only the kit is offered) on each class and background entry.
+- Both propose tools, bundle children and `update_pending_proposal` accept `gold_option_cp`. Omitted keeps the amount, null clears it, and a whole number of 1 or more sets it. Other values are refused.
+- The review page shows the gold amount before and after, and undo restores it.
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*

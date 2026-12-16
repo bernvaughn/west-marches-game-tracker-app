@@ -69,10 +69,11 @@ def list_starting_equipment(ctx, template: str = "") -> dict[str, Any]:
       `description`.
     - `templates`: all of the club's template names, in name order.
     - `class_entries`: each with `entry_id`, `class`, `min_level`,
-      `max_level`, `coins_cp`, and `lines`. Use `entry_id` to match an entry
+      `max_level`, `coins_cp`, `gold_option_cp`, and `lines`. Use `entry_id` to match an entry
       in a proposal, so the level range can change.
     - `background_entries`: each with `entry_id`, `background`, `coins_cp`,
-      and `lines`.
+      `gold_option_cp`, and `lines`. `gold_option_cp` is the copper offered
+      instead of the kit (Option B); null means only the kit.
     - `level_grants`: level bands (`min_level`, `max_level`, `coins_cp`,
       `coin_bag_id`, `coin_bag_name`; the bag fields are null without a bag).
     - `magic_entitlements`: each stored band (`min_level`, `max_level`,
@@ -159,6 +160,7 @@ def list_starting_equipment(ctx, template: str = "") -> dict[str, Any]:
                 "min_level": entry.min_level,
                 "max_level": entry.max_level,
                 "coins_cp": entry.coins_cp,
+                "gold_option_cp": entry.gold_option_cp,
                 "lines": _line_dicts(entry.lines.all()),
             }
             for entry in class_entries
@@ -168,6 +170,7 @@ def list_starting_equipment(ctx, template: str = "") -> dict[str, Any]:
                 "entry_id": entry.pk,
                 "background": entry.background_option.name,
                 "coins_cp": entry.coins_cp,
+                "gold_option_cp": entry.gold_option_cp,
                 "lines": _line_dicts(entry.lines.all()),
             }
             for entry in background_entries

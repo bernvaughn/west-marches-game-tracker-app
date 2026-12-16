@@ -1,14 +1,24 @@
 """Agent tools: propose or remove a starting equipment class entry (A43, A44)."""
 
 from functools import partial
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Context
+from pydantic import BeforeValidator
 
 from agent_access.mcp._common import check_text_args, serialize_change, submit_proposal
 from agent_access.mcp.server import agent_tool
 
 _serialize_change = partial(serialize_change, before_applied=True, note_created=True)
+
+
+def _reject_bool(v):
+    if isinstance(v, bool):
+        raise ValueError("must be a whole number of copper pieces, not a boolean")
+    return v
+
+
+GoldOption = Annotated[int | Literal["keep"] | None, BeforeValidator(_reject_bool)]
 
 
 @agent_tool
@@ -22,6 +32,7 @@ def propose_starting_class_entry(
     lines: list[dict],
     template: str = "",
     entry_id: int | None = None,
+    gold_option_cp: GoldOption = "keep",
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -44,6 +55,11 @@ def propose_starting_class_entry(
     range can change) or by class and exact level range; no match creates a new
     entry. Overlap with another range of the same class is refused, naming both
     ranges.
+
+    `gold_option_cp` is optional: the copper a character may take instead of
+    the kit (Option B, gold and no kit), 1 or more, so 5000 is 50 gp. Omit it
+    to keep the entry's current amount (a new entry offers only the kit). Pass
+    null to clear it so only the kit is offered.
 
     `template` is optional and names a starting equipment template
     (case-insensitive). Blank uses the club's active template; the template is
@@ -68,6 +84,8 @@ def propose_starting_class_entry(
     }
     if template:
         raw["template"] = template
+    if gold_option_cp != "keep":
+        raw["gold_option_cp"] = gold_option_cp
     if entry_id is not None:
         raw["entry_id"] = entry_id
 

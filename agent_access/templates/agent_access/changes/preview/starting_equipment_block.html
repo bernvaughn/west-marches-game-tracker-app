@@ -2,6 +2,7 @@
 <div class="mb-3">
   <h6>{{ block.heading }}</h6>
   <small class="text-muted">{{ block.coins_text }}</small>
+  {% if block.gold_text %}<small class="text-muted d-block">Gold instead of the kit: {{ block.gold_text }}</small>{% endif %}
   {% if block.note %}<small class="text-muted d-block">{{ block.note }}</small>{% endif %}
   {% if block.lines %}
     <ul class="list-unstyled mb-0">

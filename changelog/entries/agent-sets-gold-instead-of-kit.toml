@@ -1,0 +1,5 @@
+summary = "An agent can now read and propose the gold-instead-of-the-kit amount on class and background starting equipment, and you see it on the review page."
+audience = "admin"
+stories = ["A82"]
+agent_tools = ["list_starting_equipment", "propose_starting_class_entry", "propose_starting_background_entry"]
+agent_fields = ["list_starting_equipment.gold_option_cp"]
