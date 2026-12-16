@@ -200,13 +200,13 @@ def test_migration_proposal_tags():
 def test_edit_stores_tags(login, club, club_admin):
     from items.models import ItemTag
 
-    ItemTag.objects.create(club=club, name="Cold")
+    ItemTag.objects.create(club=club, name="cold")
     p = make(club)
     c = login(club_admin)
-    r = c.post(url(club, "proposed_item_detail", p.pk), edited(tags="Fire, fire, cold"))
+    r = c.post(url(club, "proposed_item_detail", p.pk), edited(tags="fire, Fire, cold"))
     assert r.status_code == 302
     p.refresh_from_db()
-    assert p.tags == ["Fire", "Cold"]
+    assert p.tags == ["fire", "cold"]
 
 
 @pytest.mark.story("A73")
@@ -226,11 +226,11 @@ def test_edit_rejects_retired_and_long_tags(login, club, club_admin):
 def test_detail_marks_new_tags(login, club, club_admin):
     from items.models import ItemTag
 
-    ItemTag.objects.create(club=club, name="Cold")
-    p = make(club, tags=["Cold", "Zzz"])
+    ItemTag.objects.create(club=club, name="cold")
+    p = make(club, tags=["cold", "zzz"])
     r = login(club_admin).get(url(club, "proposed_item_detail", p.pk))
     rows = {row["name"]: row["new"] for row in r.context["tag_rows"]}
-    assert rows == {"Cold": False, "Zzz": True}
+    assert rows == {"cold": False, "zzz": True}
     assert ItemTag.objects.filter(club=club).count() == 1
 
 
@@ -238,15 +238,15 @@ def test_detail_marks_new_tags(login, club, club_admin):
 def test_approve_creates_missing_tags_once(login, club, club_admin):
     from items.models import ItemTag
 
-    ItemTag.objects.create(club=club, name="Cold")
+    ItemTag.objects.create(club=club, name="cold")
     p = make(club)
     c = login(club_admin)
     u = url(club, "proposed_item_approve", p.pk)
-    assert c.post(u, edited(tags="Zzz, cold")).status_code == 302
-    assert c.post(u, edited(tags="Zzz, cold")).status_code == 302
+    assert c.post(u, edited(tags="zzz, COLD")).status_code == 302
+    assert c.post(u, edited(tags="zzz, COLD")).status_code == 302
     assert ItemTag.objects.filter(club=club).count() == 2
     item = Item.objects.get(name="Moon Gem")
-    assert sorted(t.name for t in item.tags.all()) == ["Cold", "Zzz"]
+    assert sorted(t.name for t in item.tags.all()) == ["cold", "zzz"]
 
 
 @pytest.mark.story("A73")

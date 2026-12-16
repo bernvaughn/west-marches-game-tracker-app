@@ -35,7 +35,7 @@ def _tag(club, name, retired=False):
 
 def test_list_item_tags(gm_ctx, club, other_club):
     weapon = _tag(club, "weapon")
-    _tag(club, "Armor")
+    _tag(club, "armor")
     _tag(club, "old", retired=True)
     _tag(other_club, "foreign")
     live = Item.objects.create(club=club, name="Sword", value_cp=1)
@@ -44,19 +44,19 @@ def test_list_item_tags(gm_ctx, club, other_club):
     gone.tags.add(weapon)
 
     out = list_item_tags(gm_ctx)
-    assert [t["name"] for t in out["tags"]] == ["Armor", "weapon"]
-    assert {t["name"]: t["item_count"] for t in out["tags"]} == {"Armor": 0, "weapon": 1}
+    assert [t["name"] for t in out["tags"]] == ["armor", "weapon"]
+    assert {t["name"]: t["item_count"] for t in out["tags"]} == {"armor": 0, "weapon": 1}
 
     out = list_item_tags(gm_ctx, include_retired=True)
     names = {t["name"]: t["retired"] for t in out["tags"]}
-    assert names == {"Armor": False, "old": True, "weapon": False}
+    assert names == {"armor": False, "old": True, "weapon": False}
 
     page = list_item_tags(gm_ctx, limit=1)
     assert page["has_more"] is True and page["total"] == 2
 
 
 def test_list_enchantments_gm_and_player(gm_ctx, player_ctx, club, other_club):
-    tag = _tag(club, "Weapon")
+    tag = _tag(club, "weapon")
     ench = make_enchantment(
         club, flat_cp=1000, gm_details="secret", tags_added=[tag], require_all=[tag]
     )
@@ -68,7 +68,7 @@ def test_list_enchantments_gm_and_player(gm_ctx, player_ctx, club, other_club):
     row = out["enchantments"][0]
     assert row["id"] == ench.pk and row["retired"] is False
     assert row["gm_details"] == "secret"
-    assert row["tags_added"] == ["Weapon"] and row["require_all"] == ["Weapon"]
+    assert row["tags_added"] == ["weapon"] and row["require_all"] == ["weapon"]
     assert row["flat_cp"] == 1000 and row["flat_formatted"]
     from agent_access.change_kinds.enchantment import ENCHANTMENT_FIELDS
 
@@ -84,7 +84,7 @@ def test_list_enchantments_gm_and_player(gm_ctx, player_ctx, club, other_club):
 
 def test_get_item_plain_and_generated(gm_ctx, club):
     sword = Item.objects.create(club=club, name="Longsword", value_cp=1500)
-    sword.tags.add(_tag(club, "weapon"), _tag(club, "Armor"))
+    sword.tags.add(_tag(club, "weapon"), _tag(club, "armor"))
     ench = make_enchantment(club)
     gen = Item.objects.create(
         club=club,
@@ -96,7 +96,7 @@ def test_get_item_plain_and_generated(gm_ctx, club):
     )
 
     plain = get_item(gm_ctx, sword.pk)
-    assert plain["tags"] == ["Armor", "weapon"]
+    assert plain["tags"] == ["armor", "weapon"]
     assert plain["base_item_id"] is None and plain["enchantment_id"] is None
     assert plain["enchantment"] is None and plain["enchantment_choice"] is None
 
