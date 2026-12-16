@@ -19,6 +19,13 @@ from character_options.srd import SrdBackground, SrdFeat, SrdFeature, SrdOption,
 EDITION = "2014"
 
 
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
+
+
 def _f(name, description, **kwargs):
     return SrdFeature(name=name, level=1, description=description, **kwargs)
 
@@ -185,6 +192,16 @@ SPECIES = (
                 "for your ancestry, DC 8 + Con modifier + proficiency bonus. It takes 2d6 "
                 "damage, or half on a save. Damage is 3d6 at 6th level, 4d6 at 11th and 5d6 "
                 "at 16th. Recharges on a short or long rest.",
+                uses_kind="fixed",
+                uses_count=1,
+                recharge="short_or_long",
+                level_table=_table(
+                    ["Damage"],
+                    (1, "2d6"),
+                    (6, "3d6"),
+                    (11, "4d6"),
+                    (16, "5d6"),
+                ),
             ),
             _f(
                 "Damage Resistance",
@@ -253,6 +270,9 @@ SPECIES = (
                 "Relentless Endurance",
                 "When you drop to 0 hit points but are not killed outright, you can drop to 1 "
                 "hit point instead. Once per long rest.",
+                uses_kind="fixed",
+                uses_count=1,
+                recharge="long",
             ),
             _f(
                 "Savage Attacks",
@@ -275,6 +295,7 @@ SPECIES = (
                 "You know the thaumaturgy cantrip. At 3rd level you can cast hellish rebuke "
                 "as a 2nd-level spell, and at 5th level darkness, each once per long rest. "
                 "Charisma is your spellcasting ability.",
+                recharge="long",
             ),
             _languages("Common and Infernal"),
         ),
