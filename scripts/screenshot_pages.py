@@ -792,6 +792,7 @@ def _build_pages() -> list[Page]:
         P("shops-manage-create", "gm", _c("shops:manage_create")),
         P("shops-manage-edit", "gm", _c("shops:manage_edit", "caravan.pk")),
         P("shops-stock-add", "gm", _c("shops:stock_add", "caravan.pk")),
+        P("shops-lines", "gm", _c("shops:shop_lines", "caravan.pk")),
         P("shops-buy-entry-add", "gm", _c("shops:buy_entry_add", "caravan.pk")),
         P("shops-buy-tag-entry-add", "gm", _c("shops:buy_tag_entry_add", "caravan.pk")),
         P("shops-enchantment-line-add", "gm", _c("shops:enchantment_line_add", "caravan.pk")),
