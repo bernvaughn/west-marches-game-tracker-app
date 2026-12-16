@@ -56,3 +56,9 @@ def test_ranked_css_has_gap_and_rank_style():
     assert ".wm-rank {" in css
     assert ".wm-ranked-row {" in css
     assert "column-gap: var(--wm-space-3)" in css
+
+
+def test_ranked_name_never_splits_inside_a_word():
+    css = (settings.BASE_DIR / "static/css/areas/characters.css").read_text()
+    assert "overflow-wrap: anywhere" not in css.split(".wm-ranked-name")[1].split("}")[0]
+    assert "minmax(min-content, 1fr)" in css
