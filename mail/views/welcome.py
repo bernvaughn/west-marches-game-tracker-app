@@ -9,7 +9,7 @@ from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
 from accounts.passwords import save_password_history
-from accounts.permissions import club_admin_required
+from accounts.permissions import can_reset_password, club_admin_required
 from mail.builders import render_email
 from mail.models import EmailMessage
 from mail.service import queue_email
@@ -135,6 +135,12 @@ def welcome_show_link(request, club_slug, message_pk):
     user = message.user
     if user is None:
         messages.error(request, "No user associated with this welcome email.")
+        return redirect("accounts:whitelist", club_slug=request.club.slug)
+
+    # The link sets the account's password, so it follows the password reset rule.
+    # It is only for accounts that never set their own password.
+    if not user.must_change_password or not can_reset_password(request.user, user):
+        messages.error(request, "You cannot show a sign-in link for this account.")
         return redirect("accounts:whitelist", club_slug=request.club.slug)
 
     # Revoke older welcome tokens for this user/club
