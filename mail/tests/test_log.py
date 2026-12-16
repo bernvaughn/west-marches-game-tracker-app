@@ -261,7 +261,7 @@ def _flagged(club, reason):
     return reverse("mail:clear_flag", args=[club.slug])
 
 
-@pytest.mark.story("U517")
+@pytest.mark.story("U520")
 class TestClearFlagScope:
     def test_club_admin_cannot_clear_complaint(self, club_admin, login, club):
         url = _flagged(club, "complaint")

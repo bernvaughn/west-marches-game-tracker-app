@@ -829,7 +829,7 @@ def test_email_change_token_ttl():
     assert TTLS["email_change"] == timedelta(hours=24)
 
 
-@pytest.mark.story("U517")
+@pytest.mark.story("U520")
 def test_change_email_same_message_for_used_and_free_address(
     player, login, club, settings, django_user_model
 ):
