@@ -4860,6 +4860,11 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 ## Round 80: security hardening (2026-12-16)
 
+**U480 OAuth client updates follow the registration rules.** As a game master, I want a change to my agent's OAuth client to face the same checks as a new registration, so a client cannot become a way to guess passwords. *(agent_access, security)*
+- A change that adds a grant other than authorization code and refresh token, or a secret-based sign-in method, is refused. Redirect addresses face the same checks.
+- Only a current game master or club admin of a club that is not archived can register a client. One person gets 10 registrations or changes an hour.
+- The consent page shows the redirect host, says to approve only if you started the connection, and names another person who registered the client.
+
 **U481 The club owner keeps the club admin role.** As the club owner, I want only myself or a site admin to be able to remove my club admin role, so a co-admin cannot lock me out of the club. *(accounts)*
 - A co-admin who clears the owner's club admin box gets an error, and the role stays.
 - The roles form shows that box as disabled, with the reason, to people who cannot change it.

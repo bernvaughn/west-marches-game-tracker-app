@@ -87,10 +87,9 @@ def _loop():
     }
 
 
-def test_describe_lists_adventure_field_and_rule(call, gm_connection):
+def test_describe_lists_adventure_field_and_rule(describe_via_mcp, gm_connection):
     _, secret = gm_connection
-    _, result = call(secret, "describe_mcp")
-    data = result["structuredContent"]
+    _, data = describe_via_mcp(secret, topic="downtime")
     for tool in data["tools"]:
         if tool["name"] in ("propose_downtime_action", "propose_downtime_action_update"):
             assert "adventure" in [f["name"] for f in tool["fields"]]

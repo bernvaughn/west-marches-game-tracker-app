@@ -126,17 +126,16 @@ def test_over_http_read_only_no_feature_no_club_data(
     assert club.name not in text and club.slug not in text
 
 
-def test_whoami_and_describe_name_the_changelog(mcp, mcp_raw, gm_connection):
+def test_whoami_and_describe_name_the_changelog(mcp, mcp_raw, describe_via_mcp, gm_connection):
     _, secret = gm_connection
     with override_settings(APP_VERSION="v2.0.0"):
         _, who = mcp(secret, "whoami")
-        _, described = mcp(secret, "describe_mcp")
+        _, described = describe_via_mcp(secret)
     who = who["structuredContent"]
     assert who["app_version"] == "v2.0.0"
     assert who["changelog_tool"] == "list_changelog"
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     names = {t["name"] for t in mcp_raw(secret, body).json()["result"]["tools"]}
     assert who["changelog_tool"] in names
-    described = described["structuredContent"]
     assert described["app_version"] == "v2.0.0"
     assert "list_changelog" in described["changelog_rule"]

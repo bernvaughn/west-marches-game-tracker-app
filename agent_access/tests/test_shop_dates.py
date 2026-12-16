@@ -668,27 +668,11 @@ def test_mcp_propose_shop_idempotency(gm_connection):
     assert res2["structuredContent"]["created"] is False
 
 
-def test_describe_mcp_shop_dates_rule(gm_connection):
+def test_describe_mcp_shop_dates_rule(describe_via_mcp, gm_connection):
     """describe_mcp includes shop_dates_rule."""
     conn, secret = gm_connection
-    import json
-
-    body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "describe_mcp", "arguments": {}},
-    }
-    headers = {
-        "HTTP_ACCEPT": "application/json, text/event-stream",
-        "HTTP_MCP_PROTOCOL_VERSION": "2025-11-25",
-        "HTTP_AUTHORIZATION": f"Bearer {secret}",
-    }
-    response = Client().post(
-        "/mcp", data=json.dumps(body), content_type="application/json", **headers
-    )
-    data = response.json()
-    result = data.get("result", data)
-    assert "shop_dates_rule" in result["structuredContent"]
-    assert "start_date" in result["structuredContent"]["shop_dates_rule"]
-    assert "end_date" in result["structuredContent"]["shop_dates_rule"]
+    err, data = describe_via_mcp(secret, topic="shops")
+    assert not err
+    assert "shop_dates_rule" in data
+    assert "start_date" in data["shop_dates_rule"]
+    assert "end_date" in data["shop_dates_rule"]

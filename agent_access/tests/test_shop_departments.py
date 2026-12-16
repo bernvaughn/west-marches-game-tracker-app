@@ -409,11 +409,11 @@ def test_bundle_dry_run_keeps_departments_and_writes_nothing(club, potion_tag, w
 # ---------------------------------------------------------------------------
 
 
-def test_describe_mcp_shop_departments_rule(call, gm_connection):
+def test_describe_mcp_shop_departments_rule(describe_via_mcp, gm_connection):
     conn, secret = gm_connection
-    err, res = call(secret, "describe_mcp")
+    err, data = describe_via_mcp(secret, topic="shops")
     assert not err
-    rule = res["structuredContent"]["shop_departments_rule"]
+    rule = data["shop_departments_rule"]
     assert rule
     assert "case-insensitive" in rule
     assert "at most 12" in rule
@@ -421,11 +421,11 @@ def test_describe_mcp_shop_departments_rule(call, gm_connection):
     assert "get_shop" in rule
 
 
-def test_describe_mcp_shop_departments_rule_empty_when_shops_off(
-    call, gm_connection, club, club_features_off
+def test_describe_mcp_shop_departments_rule_refused_when_shops_off(
+    describe_via_mcp, gm_connection, club, club_features_off
 ):
     conn, secret = gm_connection
     club_features_off(club, "shops")
-    err, res = call(secret, "describe_mcp")
-    assert not err
-    assert res["structuredContent"]["shop_departments_rule"] == ""
+    err, res = describe_via_mcp(secret, topic="shops")
+    assert err
+    assert "Shops is turned off" in res["content"][0]["text"]

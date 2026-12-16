@@ -1067,17 +1067,12 @@ def test_mcp_tools_list_includes_rotation_tools(mcp_raw, gm_connection):
 # =============================================================================
 
 
-def test_describe_mcp_lists_rotation_tools_and_rule(mcp_raw, gm_connection):
+def test_describe_mcp_lists_rotation_tools_and_rule(describe_via_mcp, gm_connection):
     _, secret = gm_connection
-    body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "describe_mcp", "arguments": {}},
-    }
-    result = mcp_raw(secret, body).json()["result"]
-    assert not result.get("isError")
-    data = result["structuredContent"]
+    err, index = describe_via_mcp(secret)
+    assert not err
+    err, data = describe_via_mcp(secret, topic="shops")
+    assert not err
     tool_names = [t["name"] for t in data["tools"]]
     for tool in (
         "propose_rotation",
@@ -1086,7 +1081,7 @@ def test_describe_mcp_lists_rotation_tools_and_rule(mcp_raw, gm_connection):
         "list_rotations",
     ):
         assert tool in tool_names
-    kind_keys = [k["key"] for k in data["kinds"]]
+    kind_keys = [k["key"] for k in index["kinds"]]
     for kind in ("rotation_create", "rotation_update", "rotation_retire"):
         assert kind in kind_keys
     assert "rotation_rule" in data

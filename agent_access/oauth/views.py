@@ -9,7 +9,12 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from oauth2_provider.exceptions import OAuthToolkitError
 from oauth2_provider.models import get_application_model
-from oauth2_provider.views import AuthorizationView, DynamicClientRegistrationView, TokenView
+from oauth2_provider.views import (
+    AuthorizationView,
+    DynamicClientRegistrationManagementView,
+    DynamicClientRegistrationView,
+    TokenView,
+)
 from oauth2_provider.www_authenticate import build_bearer_challenge
 
 from accounts.ratelimit import RateLimitMixin, get_client_ip, rate_limit
@@ -152,36 +157,86 @@ def _bad_metadata(description):
     )
 
 
+def _check_client_metadata(request):
+    """Return a 400 response when the body breaks the registration rules, else None."""
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        return _bad_metadata("Body must be JSON.")
+    if not isinstance(data, dict):
+        return _bad_metadata("Body must be a JSON object.")
+    if data.get("token_endpoint_auth_method") != "none":
+        return _bad_metadata(
+            "Only public clients are allowed: token_endpoint_auth_method must be none."
+        )
+    grants = data.get("grant_types", ["authorization_code"])
+    if not isinstance(grants, list) or not set(grants) <= {
+        "authorization_code",
+        "refresh_token",
+    }:
+        return _bad_metadata("grant_types must be authorization_code and refresh_token only.")
+
+    redirect_uris = data.get("redirect_uris", [])
+    if not isinstance(redirect_uris, list):
+        return _bad_metadata("redirect_uris must be an array.")
+    redirect_errors = validate_redirect_uris(redirect_uris)
+    if redirect_errors:
+        return _bad_metadata("; ".join(redirect_errors))
+    return None
+
+
 class PublicClientRegistrationView(DynamicClientRegistrationView):
     """Dynamic client registration for public (no secret) clients only."""
 
     def post(self, request, *args, **kwargs):
-        try:
-            data = json.loads(request.body or b"{}")
-        except ValueError:
-            return _bad_metadata("Body must be JSON.")
-        if not isinstance(data, dict):
-            return _bad_metadata("Body must be a JSON object.")
-        if data.get("token_endpoint_auth_method") != "none":
-            return _bad_metadata(
-                "Only public clients are allowed: token_endpoint_auth_method must be none."
-            )
-        grants = data.get("grant_types", ["authorization_code"])
-        if not isinstance(grants, list) or not set(grants) <= {
-            "authorization_code",
-            "refresh_token",
-        }:
-            return _bad_metadata("grant_types must be authorization_code and refresh_token only.")
-
-        # Validate redirect URIs
-        redirect_uris = data.get("redirect_uris", [])
-        if not isinstance(redirect_uris, list):
-            return _bad_metadata("redirect_uris must be an array.")
-        redirect_errors = validate_redirect_uris(redirect_uris)
-        if redirect_errors:
-            return _bad_metadata("; ".join(redirect_errors))
-
+        error = _check_client_metadata(request)
+        if error is not None:
+            return error
         return super().post(request, *args, **kwargs)
+
+
+class PublicClientManagementView(DynamicClientRegistrationManagementView):
+    """Client updates follow the same rules as registration."""
+
+    def put(self, request, *args, **kwargs):
+        error = _check_client_metadata(request)
+        if error is not None:
+            return error
+        return super().put(request, *args, **kwargs)
+
+
+DCR_RATELIMIT_LIMIT = 10
+DCR_RATELIMIT_WINDOW = 3600
+
+
+def _dcr_key_registration(request, *args, **kwargs):
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated:
+        return f"user:{user.pk}"
+    return f"ip:{get_client_ip(request)}"
+
+
+def _dcr_key_management(request, *args, client_id=None, **kwargs):
+    owner_id = (
+        get_application_model()
+        .objects.filter(client_id=client_id)
+        .values_list("user_id", flat=True)
+        .first()
+    )
+    if owner_id:
+        return f"user:{owner_id}"
+    return f"ip:{get_client_ip(request)}"
+
+
+def dcr_rate_limit(key_func):
+    """10 changes per hour per person, shared by registration and client management."""
+    return rate_limit(
+        prefix="oauth_dcr",
+        limit=DCR_RATELIMIT_LIMIT,
+        window=DCR_RATELIMIT_WINDOW,
+        key_func=key_func,
+        count_methods=("POST", "PUT", "DELETE"),
+    )
 
 
 def _get_form_action_origin(request) -> str | None:
@@ -247,6 +302,18 @@ class ConsentView(AuthorizationView):
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
         return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        application = context.get("application")
+        redirect_uri = context.get("redirect_uri") or self.request.GET.get("redirect_uri")
+        if not redirect_uri and application is not None:
+            redirect_uri = application.default_redirect_uri
+        context["redirect_host"] = urlsplit(redirect_uri or "").hostname or ""
+        registrant = getattr(application, "user", None)
+        if registrant is not None and registrant.pk != self.request.user.pk:
+            context["registered_by"] = registrant.display_name or "another person"
+        return context
 
     def get(self, request, *args, **kwargs):
         # A client must not skip the consent page: approving is what makes the connection.
