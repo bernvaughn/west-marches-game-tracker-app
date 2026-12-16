@@ -39,12 +39,56 @@ def _structured(call, secret, tool, **arguments):
     return err, res.get("structuredContent", res)
 
 
+_TOOL_NAMES = (
+    "whoami",
+    "list_characters",
+    "search_items",
+    "get_item",
+    "propose_item",
+    "list_shops",
+    "get_shop",
+    "propose_shop",
+    "propose_shop_stock",
+    "list_rotations",
+    "propose_rotation",
+    "propose_rotation_update",
+    "propose_rotation_retire",
+    "list_quests",
+    "get_quest",
+    "propose_quest",
+    "propose_quest_update",
+    "propose_quest_retire",
+    "list_downtime_actions",
+    "get_downtime_action",
+    "propose_downtime_action",
+    "list_maps",
+    "get_map_terrain",
+    "propose_bundle",
+    "propose_awards",
+    "validate",
+    "describe_mcp",
+    "list_proposed_changes",
+    "update_pending_proposal",
+)
+
+
+def _visible_tools(describe_via_mcp, secret):
+    """Names from _TOOL_NAMES that describe_mcp answers for with tool=<name>."""
+    return {n for n in _TOOL_NAMES if not describe_via_mcp(secret, tool=n)[0]}
+
+
+def _refused(describe_via_mcp, secret, **arguments):
+    err, res = describe_via_mcp(secret, **arguments)
+    assert err, arguments
+    return res["content"][0]["text"]
+
+
 class TestDescribeMcp:
-    def test_all_on_lists_every_tool_and_kind(self, call, gm_connection, club):
+    def test_all_on_lists_every_tool_and_kind(self, describe_via_mcp, gm_connection, club):
         _, secret = gm_connection
-        err, data = _structured(call, secret, "describe_mcp")
+        err, data = describe_via_mcp(secret)
         assert not err
-        tool_names = {t["name"] for t in data["tools"]}
+        tool_names = _visible_tools(describe_via_mcp, secret)
         for name in (
             "whoami",
             "list_characters",
@@ -95,18 +139,21 @@ class TestDescribeMcp:
         assert features["quests"]["enabled"] is True
         assert features["downtime"]["enabled"] is True
         assert data["features_off_rule"] == ""
-        assert data["cost_rule"]
-        assert data["rotation_rule"]
-        assert data["shop_dates_rule"]
+        assert describe_via_mcp(secret, topic="downtime")[1]["cost_rule"]
+        shops = describe_via_mcp(secret, topic="shops")[1]
+        assert shops["rotation_rule"]
+        assert shops["shop_dates_rule"]
 
     def test_shops_off_hides_shop_tools_and_kinds(
-        self, call, gm_connection, club, club_features_off
+        self, describe_via_mcp, gm_connection, club, club_features_off
     ):
         _, secret = gm_connection
         club_features_off(club, "shops")
-        err, data = _structured(call, secret, "describe_mcp")
+        err, data = describe_via_mcp(secret)
         assert not err
-        tool_names = {t["name"] for t in data["tools"]}
+        tool_names = _visible_tools(describe_via_mcp, secret)
+        assert "Shops is turned off" in _refused(describe_via_mcp, secret, tool="propose_shop")
+        assert "Shops is turned off" in _refused(describe_via_mcp, secret, topic="shops")
         for name in (
             "list_shops",
             "get_shop",
@@ -150,16 +197,21 @@ class TestDescribeMcp:
         assert features["quests"]["enabled"] is True
         assert features["downtime"]["enabled"] is True
         assert "Shops" in data["features_off_rule"]
-        assert data["rotation_rule"] == ""
-        assert data["shop_dates_rule"] == ""
-        assert data["cost_rule"]  # downtime still on
+        err, items = describe_via_mcp(secret, topic="items")
+        assert not err and items["price_rule"]
+        err, downtime = describe_via_mcp(secret, topic="downtime")
+        assert not err and downtime["cost_rule"]  # downtime still on
 
-    def test_all_nine_off_keeps_always_on_tools(self, call, gm_connection, club, club_features_off):
+    def test_all_nine_off_keeps_always_on_tools(
+        self, describe_via_mcp, gm_connection, club, club_features_off
+    ):
         _, secret = gm_connection
         _all_off(club_features_off, club)
-        err, data = _structured(call, secret, "describe_mcp")
+        err, data = describe_via_mcp(secret)
         assert not err
-        tool_names = {t["name"] for t in data["tools"]}
+        tool_names = _visible_tools(describe_via_mcp, secret)
+        for topic in ("shops", "quests", "downtime", "map"):
+            assert "turned off" in _refused(describe_via_mcp, secret, topic=topic)
         for name in (
             "whoami",
             "list_characters",

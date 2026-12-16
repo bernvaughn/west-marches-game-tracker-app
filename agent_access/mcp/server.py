@@ -6,6 +6,7 @@ between threads. Tool bodies are plain sync functions that run on the request th
 
 import functools
 import inspect
+import json
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
@@ -41,7 +42,9 @@ server = MCPServer(
     "west-marches",
     instructions=(
         "Tools for one Downtime Market club. You can look up characters and items and propose "
-        "changes. Nothing you propose changes a balance until a game master confirms it."
+        "changes. Nothing you propose changes a balance until a game master confirms it. "
+        "Call describe_mcp with no arguments for a short index. Then call "
+        "describe_mcp(topic=...) or describe_mcp(tool=...) for the rest."
     ),
 )
 
@@ -60,7 +63,9 @@ def get_agent_context() -> AgentContext:
     return _current.get()
 
 
-def agent_tool(fn=None, *, read_only: bool = False, feature: str | None = None):
+def agent_tool(
+    fn=None, *, read_only: bool = False, feature: str | None = None, structured: bool = True
+):
     """Register `fn(ctx, **args)` as an MCP tool. Returns `fn` so tests can call it directly.
 
     `fn` is a sync function. Its first argument is the AgentContext; the client never sees it.
@@ -78,6 +83,9 @@ def agent_tool(fn=None, *, read_only: bool = False, feature: str | None = None):
     off for the calling club, calling the tool raises `ToolError` naming the
     feature. None means the tool is always on (characters, inventory,
     catalogue, describe_mcp, ...).
+
+    `structured`: when False, the tool sends its result once, as one compact JSON text
+    block, with no `outputSchema` and no `structuredContent`.
     """
 
     def decorator(fn):
@@ -96,7 +104,10 @@ def agent_tool(fn=None, *, read_only: bool = False, feature: str | None = None):
             return fn(ctx, **kwargs)
 
         async def wrapper(**kwargs):
-            return await sync_to_async(run_with_feature_gate)(get_agent_context(), **kwargs)
+            result = await sync_to_async(run_with_feature_gate)(get_agent_context(), **kwargs)
+            if structured:
+                return result
+            return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
 
         functools.update_wrapper(wrapper, fn)
         del wrapper.__wrapped__  # keep the SDK from reading fn's signature (it has ctx)
@@ -112,6 +123,7 @@ def agent_tool(fn=None, *, read_only: bool = False, feature: str | None = None):
             name=fn.__name__,
             description=inspect.getdoc(fn),
             annotations=annotations,
+            structured_output=structured,
         )
         return fn
 

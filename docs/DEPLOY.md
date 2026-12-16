@@ -23,17 +23,30 @@ Django
 SQLite (/var/lib/downtime/db.sqlite3, WAL mode)
 ```
 
-The server already exists: Ubuntu 24.04, Caddy installed, a Linux user `deploy` who owns `/srv/app`, `/var/lib/downtime`, and `/var/backups/downtime`, and `/etc/downtime.env` holding the production settings. DNS is a Cloudflare A record for `app.downtimemarket.com`.
+The server already exists: Ubuntu 24.04, Caddy installed, a Linux user `deploy` who owns `/srv/downtime`, `/var/lib/downtime`, and `/var/backups/downtime`, and `/etc/downtime.env` holding the production settings. `/srv/app` is a fixed link owned by root. DNS is a Cloudflare A record for `app.downtimemarket.com`.
 
 An optional demo instance runs beside it (`demo.downtimemarket.com`, gunicorn on `127.0.0.1:8001`, its own SQLite file). See section 10.
 
+Each release lives in its own folder. The units and the Caddyfile keep using `/srv/app`, which is a link:
+
+```text
+/srv/app            -> /srv/downtime/current      (link, owned by root)
+/srv/downtime/
+  repo.git                                         (bare clone, all tags)
+  releases/<tag>-<UTC stamp>/                      (one git worktree per deploy)
+    .venv  VERSION  staticfiles
+  current           -> releases/<tag>-<UTC stamp>  (link, owned by deploy)
+```
+
 A daily timer (`downtime-cleanup.timer`) clears old rows at 04:15.
 
-Deploy flow (4 lines):
+Deploy flow:
 1. Publish a GitHub release with a tag such as `v0.1.0`.
 2. The workflow streams `deploy/deploy.sh` from that tag onto the Droplet over SSH.
-3. The script backs up the database, checks out the tag, migrates, collects static files, restarts gunicorn and the mail worker, and polls `/healthz`.
-4. If the health check fails, the script prints the previous tag; re-run the script with that tag to roll back.
+3. The script backs up the database. It builds a new release folder, migrates with the new code, and switches `current` to it. Then it restarts gunicorn and the mail worker.
+4. The script checks that `/healthz` answers `ok`, and that `/accounts/login/` answers 200 and shows the tag in its footer.
+5. If a check fails, the script switches `current` back to the previous release by itself and exits with 1. It never restores the database.
+6. If the build or the migration fails, nothing switches and nothing restarts. The old release stays live.
 
 ## 2. One-time server setup
 
@@ -42,7 +55,7 @@ The app block of the Caddyfile refuses peers outside Cloudflare's ranges. Instal
 What already exists on the server (do not recreate it):
 - Ubuntu 24.04 Droplet, UFW allows 22, 80, 443
 - Caddy (official apt package), config at `/etc/caddy/Caddyfile`
-- User `deploy` owning `/srv/app`, `/var/lib/downtime`, `/var/backups/downtime`
+- User `deploy` owning `/var/lib/downtime`, `/var/backups/downtime`
 - `uv` at `/home/deploy/.local/bin/uv`; `sqlite3`, `git`, `curl`, `fail2ban` installed
 - `/etc/downtime.env` (root:deploy, 640) with `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_PATH`, `RATELIMIT_TRUST_XFF`, `TIME_ZONE`
 
@@ -53,11 +66,21 @@ The whitelist rate limit counts POSTs per club admin. Set these optional variabl
 
 Rate limit counters live in `/var/lib/downtime/cache`, so both gunicorn workers share them. The app makes the directory on first use.
 
-Do the setup in this order:
-1. Run the first deploy (section 3, first command). It clones the repo into `/srv/app`, installs `/srv/app/.venv`, migrates, and collects static files.
-2. That first deploy then fails at its "restart service" step, because the unit file is not installed yet. This is expected. The health check does not run.
-3. Install the files below from `/srv/app/deploy/`. All paths are absolute, so the working directory does not matter.
-4. Re-run the same deploy command. It now restarts the service, passes the health check, and records the tag.
+Do the setup in this order on a new server:
+1. Make the release root. The next block runs as the owner's admin account.
+2. Run the first deploy (section 3, first command). It builds the first release folder and points `current` at it. It then stops with exit 3, because `/srv/app` is not a link yet. This is expected.
+3. Make the `/srv/app` link, then install the files below from `/srv/app/deploy/`. All paths are absolute, so the working directory does not matter.
+4. Re-run the same deploy command. It now migrates, restarts the service, passes both checks, and records the tag.
+
+Make the release root:
+```bash
+sudo install -d -m 755 -o deploy -g deploy /srv/downtime
+```
+
+Make the `/srv/app` link, after the first deploy:
+```bash
+sudo ln -s /srv/downtime/current /srv/app
+```
 
 `deploy` can only run `sudo systemctl restart downtime` and `sudo systemctl restart downtime-mail`. So run the install steps as the owner's admin account, with `sudo`.
 
@@ -113,6 +136,54 @@ sudo visudo -f /etc/sudoers.d/downtime-mail
 ```
 Without this line, a deploy prints a warning and the worker keeps its old code until you restart it.
 
+### Move to release folders (once)
+
+Do this once on a server that still has `/srv/app` as a real folder. The site keeps running on the old folder until step 5. Run steps 1, 4, 5 and 6 on the server as the admin account. Run steps 2, 3 and 7 from your PC.
+
+A weekly release may run the new script before you finish. It then stops with exit 3 and the site stays on the old code. This is safe. Finish the steps, then deploy again.
+
+1. Make the release root:
+```bash
+sudo install -d -m 755 -o deploy -g deploy /srv/downtime
+```
+2. Read the tag that is live now:
+```bash
+ssh deploy@<host> cat /var/lib/downtime/last-deployed-tag
+```
+3. Deploy that same tag from your PC. Exit 3 is expected. It builds the first release folder and points `current` at it. Nothing is migrated, because the live tag is already applied:
+```bash
+ssh deploy@<host> 'bash -s -- <live-tag>' < deploy/deploy.sh
+```
+4. Move the old folder aside and make the link:
+```bash
+sudo mv /srv/app /srv/app.old
+```
+```bash
+sudo ln -s /srv/downtime/current /srv/app
+```
+5. Restart the services, one block each:
+```bash
+sudo systemctl restart downtime
+```
+```bash
+sudo systemctl restart downtime-mail
+```
+```bash
+sudo systemctl restart downtime-demo
+```
+6. Check the site:
+```bash
+curl -fsS https://app.downtimemarket.com/healthz
+```
+7. Deploy again from your PC. It must exit 0:
+```bash
+ssh deploy@<host> 'bash -s -- <live-tag>' < deploy/deploy.sh
+```
+8. Later, when you are sure the new layout works, remove the old folder:
+```bash
+sudo rm -r /srv/app.old
+```
+
 ### Switch from the mail timer to the mail worker (once)
 
 Run these steps once on a server that still has the old `downtime-mail.timer`:
@@ -162,7 +233,7 @@ Run this from your own clone of the repo, on your PC. It streams your local `dep
 ssh deploy@<host> 'bash -s -- v0.1.0' < deploy/deploy.sh
 ```
 
-On the very first run this fails at the restart step. Install the files as section 2 says, then run the same command again.
+On the very first run this stops with exit 3, because `/srv/app` is not a link yet. Follow section 2 (make the link, install the files), then run the same command again.
 
 Then create the first site admin. The app uses `email` as the username field, so `createsuperuser` asks for an email. Password must be 12+ chars with upper, lower, digit, and special character:
 ```bash
@@ -193,7 +264,11 @@ Publish a GitHub release with a tag such as `v0.1.0`. The workflow `.github/work
 ssh deploy@<host> 'bash -s -- <tag>' < deploy/deploy.sh
 ```
 
-The deploy writes the tag to `/srv/app/VERSION`, and the footer shows it after the service restarts.
+The deploy writes the tag to `VERSION` in the new release folder (`/srv/app/VERSION` through the link), and the footer shows it after the service restarts.
+
+A failed build or migration exits 1 and leaves the old release live. A failed check switches back by itself (section 5).
+
+After a good deploy, the script runs `manage.py catch_up_report` and prints its output at the end. If that command fails, the script only warns.
 
 Do not change the workflow internals here; that file is the owner's.
 
@@ -231,15 +306,47 @@ To backfill every club at once, use `--all` instead of `--club <slug>`:
 ssh dtm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_coin_bags --all --apply'"
 ```
 
+OAuth tokens (U484): the release that adds `agent_access` migration `0012` clears the stored plain-text OAuth tokens. Connected agents keep working, because lookups use the token checksum. An agent that goes unused for 30 days must connect again. Registration tokens last 1 hour. Rollback (section 5) is safe, because the old code also finds tokens by checksum.
+
 ## 5. Rollback
 
-Re-run the deploy command with the previous tag:
+A deploy returns to the last release by itself when a check fails after the switch. The checks are `/healthz` answering `ok`, and `/accounts/login/` answering 200 with the tag in its footer. The script then:
+
+1. switches `current` back to the previous release folder,
+2. restarts `downtime` and `downtime-mail`, and checks again,
+3. exits with 1 and prints `Rolled back to <previous-tag>`.
+
+The script never restores the database. The new migrations stay applied, so the rule below decides if the old code runs on them.
+
+If there is no previous release, or the return fails too, the script prints a loud `ERROR` line and exits 1. The site may be down. Roll back by hand as below.
+
+To roll back by hand, list the release folders:
+```bash
+ls -1 /srv/downtime/releases
+```
+Make a temporary link to the folder you want, as `deploy`:
+```bash
+ln -sfn releases/<folder> /srv/downtime/.current.tmp
+```
+Switch `current` in one step:
+```bash
+mv -T /srv/downtime/.current.tmp /srv/downtime/current
+```
+Restart the app:
+```bash
+sudo systemctl restart downtime
+```
+```bash
+sudo systemctl restart downtime-mail
+```
+
+Or re-run the deploy command with the previous tag. This builds a new release folder:
 
 ```bash
 ssh deploy@<host> 'bash -s -- <previous-tag>' < deploy/deploy.sh
 ```
 
-The previous tag is printed by a failed deploy, and it is also stored in `/var/lib/downtime/last-deployed-tag` before the next deploy.
+The previous tag is also stored in `/var/lib/downtime/last-deployed-tag` before the next deploy. The script keeps the 3 newest release folders, plus `current` and the previous one.
 
 A code rollback is safe only when all three of these hold:
 
@@ -322,7 +429,108 @@ Never run the restore commands against the live `/var/lib/downtime/db.sqlite3` u
 
 ## 7. Offsite copy
 
-The owner's PC pulls `/var/backups/downtime` with `rsync`, using a read-only SSH key. The script is `deploy/pull-backups.sh`, which runs inside WSL on the owner's PC; read its header comments for its settings.
+The owner's PC pulls `/var/backups/downtime` with `rsync`, using a read-only SSH key. The script is `deploy/pull-backups.sh`. It runs inside WSL on the owner's PC.
+
+### What the pull checks
+
+The pull exits 1 and prints `ERROR` when:
+
+- No backup file `db-YYYYMMDDTHHMMSSZ.sqlite3` is in the folder.
+- The newest backup is older than 26 hours. The script reads the age from the file name, not from the file time.
+- The newest backup fails `PRAGMA integrity_check`.
+- The `sqlite3` command is missing. The script never skips the check.
+- The S3 copy is on and fails.
+
+A failed ping only prints `WARNING`. The exit code stays 0.
+
+### Settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DOWNTIME_HOST` | `app.downtimemarket.com` | Server to pull from. |
+| `DOWNTIME_BACKUP_USER` | `deploy` | SSH user. |
+| `DOWNTIME_BACKUP_KEY` | `~/.ssh/downtime_backup_pull` | Read-only SSH key. |
+| `DOWNTIME_BACKUP_DEST` | `/mnt/e/downtimemarket/backups` | Local folder. |
+| `DOWNTIME_BACKUP_KEEP_DAYS` | `90` | Local copies older than this are removed. |
+| `DOWNTIME_BACKUP_MAX_AGE_HOURS` | `26` | The run fails when the newest backup is older. |
+| `DOWNTIME_BACKUP_S3_URI` | empty | Off. Set it to copy the newest backup, for example `s3://my-bucket/downtime/`. |
+| `DOWNTIME_BACKUP_S3_ENDPOINT` | empty | Endpoint of S3-compatible storage. |
+| `DOWNTIME_BACKUP_PING_URL` | empty | Off. Set it to ping a monitor after full success. |
+| `DOWNTIME_BACKUP_ENV` | `~/.config/downtime/pull-backups.env` | Settings file. |
+
+A scheduled run does not see your shell settings. Put the settings in the settings file. Values in the file win over the environment.
+
+Install `sqlite3` in WSL:
+
+```bash
+sudo apt install sqlite3
+```
+
+Create the folder:
+
+```bash
+mkdir -p ~/.config/downtime
+```
+
+Create the file:
+
+```bash
+touch ~/.config/downtime/pull-backups.env
+```
+
+Keep it private:
+
+```bash
+chmod 600 ~/.config/downtime/pull-backups.env
+```
+
+Example file body:
+
+```bash
+DOWNTIME_BACKUP_S3_URI="s3://my-bucket/downtime/"
+DOWNTIME_BACKUP_S3_ENDPOINT="https://s3.us-west-004.backblazeb2.com"
+DOWNTIME_BACKUP_PING_URL="https://hc-ping.com/your-uuid"
+```
+
+### Copy to S3-compatible storage (optional)
+
+1. Create a bucket at Backblaze B2 or Cloudflare R2.
+2. Create an access key limited to that bucket.
+3. Install the AWS CLI in WSL:
+
+```bash
+sudo snap install aws-cli --classic
+```
+
+4. Store the key. For R2, use the region `auto`.
+
+```bash
+aws configure
+```
+
+5. Set `DOWNTIME_BACKUP_S3_URI` in the settings file. A missing trailing `/` is added. Each night then keeps its own object.
+6. Set `DOWNTIME_BACKUP_S3_ENDPOINT`:
+   - Backblaze B2: `https://s3.<region>.backblazeb2.com`
+   - Cloudflare R2: `https://<account id>.r2.cloudflarestorage.com`
+7. Add a bucket lifecycle rule that deletes objects after 90 days. The script never deletes remote copies.
+
+### Ping a monitor (optional)
+
+1. Create a check at healthchecks.io with a period of 1 day and a grace time of 2 hours.
+2. Copy the ping URL into `DOWNTIME_BACKUP_PING_URL` in the settings file.
+3. The monitor sends an alert when a ping does not arrive. The script pings only after every check and the S3 copy succeed.
+
+### Test it
+
+```bash
+bash deploy/pull-backups.sh
+```
+
+A good run ends with a line like this:
+
+```text
+2026-12-16T03:10:00Z OK. Newest backup: db-20261216T030000Z.sqlite3
+```
 
 ## 8. Troubleshooting
 
@@ -431,7 +639,7 @@ uv run python manage.py send_test_email you@example.com
 
 ## 10. Demo instance
 
-The demo runs the same code as a second service at `https://demo.downtimemarket.com`. It has its own Linux user, its own SQLite file, and its own gunicorn on `127.0.0.1:8001`. It cannot read the live database, the live env file, or the network beyond localhost. Merge and deploy all demo changes first.
+The demo runs the same release as the live site, through `/srv/app`. The deploy restarts it after a good deploy and after an automatic return. It is a second service at `https://demo.downtimemarket.com`. It has its own Linux user, its own SQLite file, and its own gunicorn on `127.0.0.1:8001`. It cannot read the live database, the live env file, or the network beyond localhost. Merge and deploy all demo changes first.
 
 ### Install
 

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from accounts.models import Club, Membership, User
@@ -44,7 +46,7 @@ H = {"HTTP_HOST": "testserver"}
 def call(mcp_raw):
     """Shared fixture to call MCP tools via mcp_raw with testserver host."""
 
-    def _call(secret, tool, **arguments):
+    def _call(secret, tool, /, **arguments):
         body = {
             "jsonrpc": "2.0",
             "id": 1,
@@ -186,3 +188,16 @@ def se_coin_bag(se_club):
         coins_max_cp=1000,
         coins_round_cp=10,
     )
+
+
+@pytest.fixture
+def describe_via_mcp(call):
+    """Call describe_mcp over /mcp. Return (is_error, data); data is parsed text on success."""
+
+    def _describe(secret, **arguments):
+        is_error, result = call(secret, "describe_mcp", **arguments)
+        if is_error:
+            return is_error, result
+        return is_error, json.loads(result["content"][0]["text"])
+
+    return _describe

@@ -1,10 +1,10 @@
-{% comment %}Characters by level card (U180).{% endcomment %}
-<ul class="list-unstyled">
+{% comment %}Characters by level card (U180, U511).{% endcomment %}
+<ul class="list-unstyled wm-stats-levels">
   {% for row in data.rows %}
-  <li class="mb-1 d-flex justify-content-between align-items-center">
-    <span>Level {{ row.level }}</span>
-    <span>{{ row.count }} character{{ row.count|pluralize }}</span>
-    <progress value="{{ row.count }}" max="{{ row.max }}">{{ row.count }}</progress>
+  <li class="wm-stats-level">
+    <span class="wm-stats-level-label">Level {{ row.level }}</span>
+    <span class="wm-stats-level-count">{{ row.count }} character{{ row.count|pluralize }}</span>
+    <progress class="wm-stats-bar" value="{{ row.count }}" max="{{ row.max }}" aria-hidden="true">{{ row.count }}</progress>
   </li>
   {% empty %}
   {% include "components/empty_state.html" with text="No characters with a level yet." icon="bar-chart" %}

@@ -259,7 +259,7 @@ def test_describe_mcp_lists_get_item_usage(gm_connection):
     conn, _ = gm_connection
     ctx = AgentContext(connection=conn, user=conn.user, club=conn.club)
 
-    result = describe_mcp(ctx)
+    result = describe_mcp(ctx, topic="items")
     tools = result["tools"]
 
     usage_tool = next((t for t in tools if t["name"] == "get_item_usage"), None)

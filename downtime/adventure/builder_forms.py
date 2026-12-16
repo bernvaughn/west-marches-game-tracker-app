@@ -8,7 +8,7 @@ from django.forms import formset_factory
 
 from agent_access.mcp.limits import MAX_ENTRY_ITEMS, MAX_INT
 from downtime.adventure.limits import GATE_MAX, GATE_MIN
-from items.models import Item, ItemTag
+from items.models import Item, ItemTag, normalize_tag_name, tag_named
 from ledger.coins import CoinsField
 from player_characters.models import ABILITIES
 
@@ -83,10 +83,21 @@ class ChoiceForm(forms.Form):
             club, gate.get("item_id")
         )
         gate_tag = gate.get("tag")
-        match = Q(name__iexact=gate_tag) if gate_tag else Q(pk__in=[])
+        match = (
+            Q(pk__in=tag_named(ItemTag.objects.filter(club=club), gate_tag).values("pk"))
+            if gate_tag
+            else Q(pk__in=[])
+        )
         tags = ItemTag.objects.filter(club=club).filter(Q(retired=False) | match)
         if gate_tag:
-            stored = next((t.name for t in tags if t.name.lower() == gate_tag.lower()), None)
+            stored = next(
+                (
+                    t.name
+                    for t in tags
+                    if normalize_tag_name(t.name) == normalize_tag_name(gate_tag)
+                ),
+                None,
+            )
             if stored:
                 self.initial["tag"] = stored
         cast(forms.ChoiceField, self.fields["tag"]).choices = [("", "---------")] + [

@@ -1,8 +1,10 @@
 """Management command to seed the default starting equipment templates."""
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up, record_key
 from starting_equipment.seeding import (
     DEFAULT_TEMPLATE_NAME,
     LEGACY_TEMPLATE_NAME,
@@ -56,7 +58,13 @@ class Command(BaseCommand):
             self.stdout.write(f"Using club: {club.name} ({club.slug})")
 
         try:
-            summary = seed_default_starting_equipment(club, name=template_name, force=force)
+            with transaction.atomic():
+                summary = seed_default_starting_equipment(club, name=template_name, force=force)
+                if template_name is None:
+                    if force:
+                        record_catch_up(club, "seed_starting_equipment")
+                    else:
+                        record_key(club, "starting_equipment", source="command")
         except StartingEquipmentSeedError as err:
             raise CommandError(str(err)) from err
 

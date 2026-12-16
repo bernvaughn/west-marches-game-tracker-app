@@ -65,6 +65,7 @@ def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
 def propose_bundle(
     ctx,
     mcp_ctx: Context,
+    new_tags: list[dict] | None = None,
     character_options: list[dict] | None = None,
     item_retires: list[dict] | None = None,
     item_updates: list[dict] | None = None,
@@ -85,6 +86,13 @@ def propose_bundle(
 ) -> dict[str, Any]:
     """Propose items, shops, stock, rotations, actions, quests, starting equipment and
     new character options for approval in one bundle.
+
+    Each ``new_tags`` entry takes a ``name`` (lower case) and an optional ``temp_id``
+    (default ``$tag1``, ``$tag2``...). A tag that already exists, ignoring case, is
+    refused. Item and enchantment children in the same bundle may use the new tag in
+    ``tags`` and the enchantment tag lists. The tag is created first, approves before
+    those children and is undone after them. One approval creates it once. In a
+    native ``children`` list, put a ``tag_create`` child before the children that use it.
 
     Each ``character_options`` entry (club admin's connection only) takes a ``kind``
     (``character_option_create`` or ``character_option_update``), the fields of the
@@ -227,6 +235,8 @@ def propose_bundle(
     if quest is not None:
         flat["quest"] = quest
 
+    if new_tags is not None:
+        flat["new_tags"] = new_tags
     if character_options is not None:
         flat["character_options"] = character_options
     if starting_entries is not None:
@@ -239,7 +249,7 @@ def propose_bundle(
 
     if not children_raw:
         raise ToolError(
-            "A bundle needs 1 or more children: provide character_options, item_retires, "
+            "A bundle needs 1 or more children: provide new_tags, character_options, item_retires, "
             "item_updates, items, enchantment_retires, enchantment_updates, enchantments, "
             "enchanted_items, shops, stock, a rotation, an action, a quest or starting_entries."
         )

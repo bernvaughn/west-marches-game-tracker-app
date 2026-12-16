@@ -92,9 +92,9 @@ def test_read_stubs_return_empty_pages(call, gm_connection, name):
 
 
 @pytest.mark.story("A79")
-def test_describe_returns_build_rule_and_limits(mcp, gm_connection):
-    _, body = mcp(gm_connection[1], "describe_mcp")
-    data = body.get("structuredContent", body)
+def test_describe_returns_build_rule_and_limits(describe_via_mcp, gm_connection):
+    is_error, data = describe_via_mcp(gm_connection[1], topic="character_build")
+    assert not is_error
     assert data["character_build_rule"] == CHARACTER_BUILD_RULE
     assert "club admin" in CHARACTER_BUILD_RULE and "No tool deletes" in CHARACTER_BUILD_RULE
     fields = {(t["name"], f["name"]): f.get("limit") for t in data["tools"] for f in t["fields"]}

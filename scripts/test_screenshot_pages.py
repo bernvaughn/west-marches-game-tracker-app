@@ -1,10 +1,14 @@
-"""Smoke test: every page in the screenshot page list returns 200. No browser.
-Browser tests: no OVERFLOW at 390px, no CLIPPED input.form-control at 390px.
+"""Smoke test: every page in the screenshot page list reaches its target. No browser.
+Browser tests: no FAIL line, no OVERFLOW at 390px, no CLIPPED input.form-control at 390px.
 """
 
+import os
+import re
 import subprocess
 import sys
 import tempfile
+from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
@@ -15,6 +19,7 @@ from accounts.models import Membership, User
 from scripts.screenshot_pages import (
     EXCLUDED,
     MODAL_ACTIONS,
+    MODAL_OPENERS,
     MODAL_SELECTORS,
     PAGES,
     ROLES,
@@ -85,10 +90,14 @@ def test_excluded_is_clean(demo):
     assert not EXCLUDED.keys() & _covered(demo)
 
 
+@pytest.mark.story("U503")
 def test_modal_actions_have_selectors():
     actions = {p.action for p in PAGES} - {None, "menu_open"}
+    assert actions <= set(MODAL_SELECTORS)
     assert actions <= MODAL_ACTIONS
     assert set(MODAL_SELECTORS) <= actions
+    assert set(MODAL_OPENERS) <= set(MODAL_SELECTORS)
+    assert all(p.modal_url for p in PAGES if p.action and p.action != "menu_open")
 
 
 def test_extra_fixtures_idempotent(db):
@@ -114,22 +123,118 @@ def test_extra_fixtures_idempotent(db):
     assert admin.is_club_admin and not admin.is_game_master
 
 
-@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)
-@pytest.mark.slow
-def test_page_returns_200(client, demo, page):
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+_SIMPLE = re.compile(r"^(?P<tag>[a-z0-9]*)(?P<rest>(?:[.#][\w-]+|\[[^\]]+\])*)$")
+_PART = re.compile(r"[.#][\w-]+|\[[^\]]+\]")
+
+
+def _matches(selector, tag, attrs):
+    """Does one compound selector (tag, .class, [attr], [attr="v"], [attr*="v"]) match?"""
+    m = _SIMPLE.match(selector)
+    assert m, f"unsupported selector {selector!r}"
+    if m["tag"] and m["tag"] != tag:
+        return False
+    for part in _PART.findall(m["rest"]):
+        if part[0] == ".":
+            if part[1:] not in (attrs.get("class") or "").split():
+                return False
+        elif part[0] == "#":
+            if attrs.get("id") != part[1:]:
+                return False
+        else:
+            body = part[1:-1]
+            name, op, value = re.match(r"([\w-]+)(\*?=)?(.*)", body).groups()
+            if name not in attrs:
+                return False
+            if op:
+                value = value.strip("\"'")
+                have = attrs[name] or ""
+                if (op == "=" and have != value) or (op == "*=" and value not in have):
+                    return False
+    return True
+
+
+class _Finder(HTMLParser):
+    """Collect the tags that match the last part of a selector, with an ancestor stack."""
+
+    def __init__(self, selector):
+        super().__init__()
+        self.selector = selector.split()[-1]
+        self.stack = []
+        self.found = []  # one list of ancestor class strings per match
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if _matches(self.selector, tag, attrs):
+            self.found.append([a.get("class") or "" for _, a in self.stack])
+        if tag not in VOID:
+            self.stack.append((tag, attrs))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+
+
+def _find(html, selector):
+    finder = _Finder(selector)
+    finder.feed(html)
+    return finder.found
+
+
+def _in_dropdown(ancestors):
+    return any("dropdown-menu" in c.split() for c in ancestors)
+
+
+def _problems(client, demo, page):
+    """Everything wrong with one page, as the real screenshot run would meet it."""
+    out = []
+    client.logout()
     email = ROLES[page.role]
     if email:
         client.force_login(User.objects.get(email=email))
-    # Follow redirect for players on club_home (they go to dashboard)
-    # Pages that use club_home for players: club-home-*, topbar-menu-open
     follow = page.role in ("alice", "bob") and (
         page.name.startswith("club-home-") or page.name == "topbar-menu-open"
     )
     resp = client.get(page.url(demo), follow=follow)
-    assert resp.status_code == 200
+    if resp.status_code != 200:
+        return [f"{page.name}: GET {page.url(demo)} gave {resp.status_code}"]
+    if page.action and page.action != "menu_open":
+        html = resp.content.decode()
+        selector = MODAL_SELECTORS.get(page.action)
+        matches = _find(html, selector) if selector else []
+        if not matches:
+            out.append(f"{page.name}: no trigger {selector}")
+        elif all(_in_dropdown(m) for m in matches):
+            opener = MODAL_OPENERS.get(page.action)
+            if not opener:
+                out.append(f"{page.name}: trigger is in a closed dropdown, no MODAL_OPENERS entry")
+            elif not _find(html, opener):
+                out.append(f"{page.name}: no opener {opener}")
     if page.modal_url:
         resp = client.get(page.modal_url(demo), HTTP_HX_REQUEST="true")
-        assert resp.status_code == 200
+        if resp.status_code != 200:
+            out.append(f"{page.name}: modal {page.modal_url(demo)} gave {resp.status_code}")
+    return out
+
+
+@pytest.mark.story("U503")
+def test_every_page_reaches_its_target(client, demo):
+    """Same role, URL and trigger as the real run; names every broken page at once."""
+    problems = [line for page in PAGES for line in _problems(client, demo, page)]
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.story("U503")
+def test_matcher_finds_triggers():
+    html = (
+        '<div class="dropdown-menu"><a data-app-modal hx-get="/x/archive/">a</a></div>'
+        '<br><a data-app-modal href="/y/">b</a>'
+    )
+    assert _find(html, 'a[data-app-modal][hx-get*="/archive/"]') == [["dropdown-menu"]]
+    assert _find(html, 'a[data-app-modal][hx-get*="/unarchive/"]') == []
+    assert _find(html, 'a[data-app-modal][href*="/y/"]') == [[]]
 
 
 # ---- Browser guard-rail tests (run with pytest -m browser) ----
@@ -154,15 +259,17 @@ CLIPPED_INPUT_ALLOWLIST = {
 }
 
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _fail_lines(stdout):
+    return [line for line in stdout.splitlines() if line.startswith("FAIL ")]
+
+
 def _run_screenshots_audit(pages_glob="*", extra_args=None):
     """Run screenshots.py --audit as a subprocess and return stdout."""
-    ROOT = __file__.replace("test_screenshot_pages.py", "")
     cmd = [
         sys.executable,
-        "-m",
-        "uv",
-        "run",
-        "python",
         "scripts/screenshots.py",
         "--audit",
         "--out",
@@ -173,18 +280,12 @@ def _run_screenshots_audit(pages_glob="*", extra_args=None):
     if extra_args:
         cmd.extend(extra_args)
 
-    env = {
-        **__import__("os").environ,
-        "PLAYWRIGHT_BROWSERS_PATH": "/tmp/vfy/pw",
-        "LD_LIBRARY_PATH": "/tmp/vfy/libroot/usr/lib/x86_64-linux-gnu",
-    }
-
     result = subprocess.run(
         cmd,
         cwd=ROOT,
         capture_output=True,
         text=True,
-        env=env,
+        env=os.environ.copy(),
         timeout=300,
     )
     return result.stdout, result.stderr, result.returncode
@@ -207,6 +308,8 @@ def test_no_overflow_at_390px():
                 overflow_pages.append(page_name)
 
     assert not overflow_pages, f"OVERFLOW at 390px on pages: {', '.join(overflow_pages)}"
+    assert not _fail_lines(stdout), "\n".join(_fail_lines(stdout))
+    assert returncode == 0, stderr[-2000:]
 
 
 @pytest.mark.browser
@@ -227,6 +330,7 @@ def test_no_clipped_input_form_control_at_390px():
 
     msg = f"CLIPPED input.form-control at 390px on pages: {', '.join(clipped_pages)}"
     assert not clipped_pages, msg
+    assert not _fail_lines(stdout), "\n".join(_fail_lines(stdout))
 
 
 @pytest.mark.browser

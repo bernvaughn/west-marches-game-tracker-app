@@ -36,12 +36,15 @@
   {% if weight_sort %}<input type="hidden" name="weight" value="{{ weight_sort }}">{% endif %}
   <div><label for="id_q" class="form-label">Search items</label>
   <input type="search" name="q" id="id_q" maxlength="200" value="{{ q }}" class="form-control"></div>
+  <details class="wm-items-filter-more">
+    <summary class="btn btn-outline-secondary">Filters{% if active_filter_count %} ({{ active_filter_count }}){% endif %}</summary>
+    <div class="wm-items-filter-panel">
   <div><label for="id_magic_type" class="form-label">Magic item type</label>
   <select name="magic_type" id="id_magic_type" class="form-select">
     <option value="">All items</option>
     {% for value, label in magic_types %}<option value="{{ value }}"{% if value == magic_type %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></div>
-  <div class="form-check"><input type="checkbox" name="no_weight" id="id_no_weight" class="form-check-input"{% if no_weight %} checked{% endif %}><label class="form-check-label" for="id_no_weight">No weight listed</label></div>
+  <div class="form-check"><input type="checkbox" name="no_weight" id="id_no_weight" class="form-check-input" value="1"{% if no_weight %} checked{% endif %}><label class="form-check-label" for="id_no_weight">No weight listed</label></div>
   {% if tag_options %}
   <div>
     <fieldset>
@@ -55,6 +58,8 @@
     </fieldset>
   </div>
   {% endif %}
+    </div>
+  </details>
   <button class="btn btn-outline-secondary" type="submit">Filter</button>
   <a class="btn btn-outline-secondary" href="{{ clear_url }}">Clear</a>
 </form>

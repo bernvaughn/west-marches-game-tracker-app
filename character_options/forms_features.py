@@ -3,10 +3,11 @@
 from django import forms
 from django.db.models import Max
 
-from character_options import rules
+from character_options import rules, spell_slots
 from character_options.editions import BOTH
 from character_options.forms import edition_field
-from character_options.models import CharacterClass, FeatureOption, OptionFeature
+from character_options.models import CharacterClass, FeatureOption, OptionFeature, Subclass
+from player_characters.models import ABILITIES
 
 SOURCE_FIELDS = {
     "Species": "species",
@@ -24,6 +25,89 @@ def source_field(source):
 def features_of(club, source):
     """Return the club-scoped features of one source."""
     return OptionFeature.objects.for_club(club).filter(**{source_field(source): source})
+
+
+def format_level_table(table):
+    """Return a level table as text: a header line, then one line per level."""
+    if not table:
+        return ""
+    lines = ["Level | " + " | ".join(table["columns"])]
+    for row in table["rows"]:
+        lines.append(" | ".join([str(row["level"]), *row["values"]]))
+    return "\n".join(lines)
+
+
+def _table_error(table):
+    return rules.feature_field_errors({"level_table": table}).get("level_table")
+
+
+def parse_level_table(text):
+    """Parse level table text into the stored JSON shape.
+
+    Args:
+        text: A header line ``Level | Col A | Col B``, then lines ``3 | 4d6 | d6``.
+
+    Returns:
+        dict: ``{"columns": [...], "rows": [{"level": int, "values": [...]}]}``,
+        or ``{}`` for blank text.
+
+    Raises:
+        forms.ValidationError: The message starts with ``Line N:``.
+    """
+    columns = None
+    header_line = 1
+    rows = []
+    for number, line in enumerate((text or "").splitlines(), start=1):
+        if not line.strip():
+            continue
+        cells = [cell.strip() for cell in line.split("|")]
+        if columns is None:
+            if cells[0].lower() != "level":
+                raise forms.ValidationError(
+                    f"Line {number}: Start the first line with Level, then the column names."
+                )
+            columns = cells[1:]
+            header_line = number
+            problem = _table_error(
+                {"columns": columns, "rows": [{"level": 1, "values": [""] * len(columns)}]}
+            )
+            if problem:
+                raise forms.ValidationError(f"Line {number}: {problem}")
+            continue
+        if len(rows) >= rules.TABLE_ROWS_MAX:
+            raise forms.ValidationError(
+                f"Line {number}: A level table has 1 to {rules.TABLE_ROWS_MAX} rows."
+            )
+        if len(cells) != len(columns) + 1:
+            raise forms.ValidationError(
+                f"Line {number}: Expected {len(columns) + 1} cells (a level and "
+                f"{len(columns)} values), found {len(cells)}."
+            )
+        if not (cells[0].isascii() and cells[0].isdigit()):
+            raise forms.ValidationError(f"Line {number}: The level must be a whole number.")
+        rows.append({"level": int(cells[0]), "values": cells[1:]})
+        problem = _table_error({"columns": columns, "rows": rows})
+        if problem:
+            raise forms.ValidationError(f"Line {number}: {problem}")
+    if columns is None:
+        return {}
+    if not rows:
+        raise forms.ValidationError(f"Line {header_line}: Add one line per level under the header.")
+    return {"columns": columns, "rows": rows}
+
+
+FILL_TABLE_FIELD = "fill_table"
+
+
+def form_with_starter(data, *, club, source, instance):
+    """Return an unbound form that holds the posted values and the third-caster starter.
+
+    Nothing saves and no error shows. The admin edits the rows, then presses Save.
+    """
+    bound = FeatureForm(data, club=club, source=source, instance=instance)
+    initial = {name: bound[name].data for name in bound.fields}
+    initial["level_table"] = format_level_table(spell_slots.third_caster_table())
+    return FeatureForm(club=club, source=source, instance=instance, initial=initial)
 
 
 class FeatureForm(forms.Form):
@@ -94,6 +178,58 @@ class FeatureForm(forms.Form):
         ),
     )
 
+    uses_kind = forms.ChoiceField(
+        required=False,
+        label="Uses",
+        choices=rules.USES_KINDS,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    uses_count = forms.IntegerField(
+        required=False,
+        initial=0,
+        label="Number of uses",
+        help_text=f"Only for a fixed number: 1 to {rules.USES_MAX}.",
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "inputmode": "numeric",
+                "aria-describedby": "id_uses_count_help",
+            }
+        ),
+    )
+    uses_ability = forms.ChoiceField(
+        required=False,
+        label="Uses ability",
+        choices=[("", "No ability")] + [(key, label) for key, _short, label in ABILITIES],
+        help_text="Only for an ability modifier. The sheet shows at least 1.",
+        widget=forms.Select(
+            attrs={"class": "form-select", "aria-describedby": "id_uses_ability_help"}
+        ),
+    )
+    recharge = forms.ChoiceField(
+        required=False,
+        label="Recharge",
+        choices=rules.RECHARGES,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    level_table = forms.CharField(
+        required=False,
+        strip=False,
+        max_length=10000,
+        label="Table by level",
+        help_text=(
+            "First line: Level | Energy dice. Then one line per level: 3 | 4d6. "
+            "Leave blank for no table."
+        ),
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control font-monospace",
+                "rows": 6,
+                "aria-describedby": "id_level_table_help",
+            }
+        ),
+    )
+
     def __init__(self, *args, club, source, instance=None, **kwargs):
         if instance is not None and not args:
             kwargs.setdefault("initial", self._initial_from(instance))
@@ -103,6 +239,7 @@ class FeatureForm(forms.Form):
         self.instance = instance
         # Only a class feature shows the role; a role posted on another source meets the rule.
         self.show_class_role = isinstance(source, CharacterClass)
+        self.show_slot_starter = isinstance(source, Subclass)
         if not isinstance(source, CharacterClass):
             # Hide the subclass kind here; the field still accepts it so the rule speaks.
             self.fields["choice_kind"].widget.choices = [
@@ -121,6 +258,11 @@ class FeatureForm(forms.Form):
             "choice_count": feature.choice_count,
             "class_role": feature.class_role,
             "edition": feature.edition,
+            "uses_kind": feature.uses_kind,
+            "uses_count": feature.uses_count,
+            "uses_ability": feature.uses_ability,
+            "recharge": feature.recharge,
+            "level_table": format_level_table(feature.level_table),
         }
         if feature.choice_kind == "feat":
             initial["choice_from_feats"] = feature.choice_from
@@ -139,10 +281,14 @@ class FeatureForm(forms.Form):
             data.get("choice_from_feats") or []
         )
 
+    def clean_level_table(self):
+        return parse_level_table(self.cleaned_data.get("level_table"))
+
     def clean(self):
         data = super().clean()
         kind = data.get("choice_kind") or ""
         count = data.get("choice_count")
+        uses_count = data.get("uses_count")
         fields = {
             "name": (data.get("name") or "").strip(),
             "level": data.get("level"),
@@ -154,12 +300,18 @@ class FeatureForm(forms.Form):
             "choice_from": self._choice_from(kind),
             "class_role": data.get("class_role") or "any",
             "edition": data.get("edition") or BOTH,
+            "uses_kind": data.get("uses_kind") or "",
+            "uses_count": 0 if uses_count is None else uses_count,
+            "uses_ability": data.get("uses_ability") or "",
+            "recharge": data.get("recharge") or "",
+            "level_table": data.get("level_table") or {},
             "is_active": self.instance.is_active if self.instance else True,
         }
         # Skip rule checks only for fields that already failed basic parsing.
-        for key in ("level", "choice_count"):
+        replaced = {"level": 1, "choice_count": 0, "uses_count": 0, "level_table": {}}
+        for key, value in replaced.items():
             if key in self.errors:
-                fields[key] = 0 if key == "choice_count" else 1
+                fields[key] = value
         errors = rules.validate_feature(self.club, self.source, fields, instance=self.instance)
         for key, message in errors.items():
             if key in self.errors:
@@ -187,6 +339,11 @@ class FeatureForm(forms.Form):
                 "choice_from",
                 "class_role",
                 "edition",
+                "uses_kind",
+                "uses_count",
+                "uses_ability",
+                "recharge",
+                "level_table",
             )
         }
         if self.instance is not None:

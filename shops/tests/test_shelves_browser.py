@@ -87,7 +87,7 @@ def _seed_shelves_shop(club, user):
         item = Item.objects.create(club=club, name=f"Potion {n}", value_cp=50)
         item.tags.add(potion_tag)
         ShopStock.objects.create(shop=shop, item=item, quantity=1, sell_percent=100)
-    for n in range(2):
+    for n in range(3):
         item = Item.objects.create(club=club, name=f"Elixir {n}", value_cp=200)
         item.tags.add(potion_tag)
         ShopStock.objects.create(shop=shop, item=item, quantity=1, sell_percent=100)
@@ -135,9 +135,9 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
                 page.goto(url)
                 page.wait_for_load_state("networkidle")
 
-                # Initial state: 9 items visible (5 affordable + 4 dearer), 2 departments
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
-                expect(items).to_have_count(9)
+                # Initial state: 10 items visible (5 affordable + 5 dearer), 2 departments
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
+                expect(items).to_have_count(10)
                 depts = page.locator("#stock .wm-shelf-department:not([hidden])")
                 expect(depts).to_have_count(2)
 
@@ -145,19 +145,19 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
                 # Weaponry dept visible, Potions hidden
                 page.fill("#shop-stock-q", "Longsword")
                 page.wait_for_timeout(300)
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
                 expect(items).to_have_count(2)
                 depts = page.locator("#stock .wm-shelf-department:not([hidden])")
                 expect(depts).to_have_count(1)
-                expect(
-                    page.locator("#stock .wm-shelf-department[data-department]")
-                ).to_contain_text("Weaponry")
+                expect(page.locator("#stock .wm-shelf-department:not([hidden])")).to_contain_text(
+                    "Weaponry"
+                )
 
-                # Clear search -> all 9 items back, both departments
+                # Clear search -> all 10 items back, both departments
                 page.fill("#shop-stock-q", "")
                 page.wait_for_timeout(300)
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
-                expect(items).to_have_count(9)
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
+                expect(items).to_have_count(10)
                 depts = page.locator("#stock .wm-shelf-department:not([hidden])")
                 expect(depts).to_have_count(2)
 
@@ -165,7 +165,7 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
                 # (3 Dagger + 2 Potion), both departments
                 page.check("#shop-stock-afford")
                 page.wait_for_timeout(300)
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
                 expect(items).to_have_count(5)
                 depts = page.locator("#stock .wm-shelf-department:not([hidden])")
                 expect(depts).to_have_count(2)
@@ -173,32 +173,32 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
                 # Search + afford combined: "Dagger" + afford -> 3 Daggers, Weaponry only
                 page.fill("#shop-stock-q", "Dagger")
                 page.wait_for_timeout(300)
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
                 expect(items).to_have_count(3)
                 depts = page.locator("#stock .wm-shelf-department:not([hidden])")
                 expect(depts).to_have_count(1)
-                expect(
-                    page.locator("#stock .wm-shelf-department[data-department]")
-                ).to_contain_text("Weaponry")
+                expect(page.locator("#stock .wm-shelf-department:not([hidden])")).to_contain_text(
+                    "Weaponry"
+                )
 
                 # Clear afford, keep search -> 3 Daggers (all affordable anyway)
                 page.uncheck("#shop-stock-afford")
                 page.wait_for_timeout(300)
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
                 expect(items).to_have_count(3)
 
-                # Clear all -> back to 9 items
+                # Clear all -> back to 10 items
                 page.fill("#shop-stock-q", "")
                 page.wait_for_timeout(300)
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
-                expect(items).to_have_count(9)
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
+                expect(items).to_have_count(10)
 
                 # Trigger stock swap (simulate buy) -> filters should re-apply
                 page.check("#shop-stock-afford")
                 page.fill("#shop-stock-q", "Longsword")
                 page.wait_for_timeout(300)
                 # Before swap: 0 items match (Longswords are dearer, afford is on)
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
                 expect(items).to_have_count(0)
                 no_match = page.locator(".wm-shop-no-matches")
                 expect(no_match).to_be_visible()
@@ -209,7 +209,7 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
 
                 # After swap: filters still apply, no match still shown
                 expect(no_match).to_be_visible()
-                items = page.locator("#stock .wm-shelf-item:not([hidden])")
+                items = page.locator("#stock li[data-stock-row]:not([hidden])")
                 expect(items).to_have_count(0)
 
             finally:

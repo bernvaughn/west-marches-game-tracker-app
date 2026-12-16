@@ -7,15 +7,17 @@
   {% if section.tag_name %}<h2 id="wm-shelf-heading-{{ section.key }}">{{ section.tag_name|capfirst }}</h2>{% endif %}
   <ul class="wm-shelf" role="list">
     {% for stock in section.rows %}
-    <li data-stock-row data-stock-id="{{ stock.id }}" data-name="{{ stock.item.name|lower }}" data-afford="{% if stock.affordable %}1{% else %}0{% endif %}"{% if stock.sold_out %} class="wm-stock-row--sold-out"{% endif %}>
+    {% with rarity=stock.item.rarity %}
+    <li data-stock-row data-stock-id="{{ stock.id }}" data-name="{{ stock.item.name|lower }}" data-afford="{% if stock.affordable %}1{% else %}0{% endif %}" class="{% if stock.sold_out %}wm-stock-row--sold-out{% endif %}{% if rarity and rarity in "common uncommon rare very_rare legendary" %} wm-shelf-rarity wm-shelf-rarity--{{ rarity }}{% endif %}">
       {% if stock_character and is_open and not stock.sold_out and not buy_block_reason %}
-      <a class="wm-shelf-item" href="{% url 'shops:buy' club.slug shop.id stock.id %}" hx-get="{% url 'shops:buy' club.slug shop.id stock.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="{{ stock.item.name }}, {{ stock.price|coins_text }}{% if stock.sold_out %}, sold out{% elif stock.quantity is not None %}, {{ stock.quantity }} left{% endif %}. Buy."{% if buy_block_reason %} aria-describedby="wm-shop-buy-block"{% endif %}>
+      <a class="wm-shelf-item" href="{% url 'shops:buy' club.slug shop.id stock.id %}" hx-get="{% url 'shops:buy' club.slug shop.id stock.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="{{ stock.item.name }}{% if rarity and rarity in "common uncommon rare very_rare legendary" %}, {{ stock.item.get_rarity_display }}{% endif %}, {{ stock.price|coins_text }}{% if stock.sold_out %}, sold out{% elif stock.quantity is not None %}, {{ stock.quantity }} left{% endif %}. Buy."{% if buy_block_reason %} aria-describedby="wm-shop-buy-block"{% endif %}>
       {% else %}
-      <a class="wm-shelf-item" href="{% url 'items:detail' club.slug stock.item.id %}" hx-get="{% url 'items:details_modal' club.slug stock.item.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="{{ stock.item.name }}, {{ stock.price|coins_text }}{% if stock.sold_out %}, sold out{% elif stock.quantity is not None %}, {{ stock.quantity }} left{% endif %}. Details."{% if buy_block_reason %} aria-describedby="wm-shop-buy-block"{% endif %}>
+      <a class="wm-shelf-item" href="{% url 'items:detail' club.slug stock.item.id %}" hx-get="{% url 'items:details_modal' club.slug stock.item.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="{{ stock.item.name }}{% if rarity and rarity in "common uncommon rare very_rare legendary" %}, {{ stock.item.get_rarity_display }}{% endif %}, {{ stock.price|coins_text }}{% if stock.sold_out %}, sold out{% elif stock.quantity is not None %}, {{ stock.quantity }} left{% endif %}. Details."{% if buy_block_reason %} aria-describedby="wm-shop-buy-block"{% endif %}>
       {% endif %}
         <span class="wm-shelf-item-icon" aria-hidden="true">{% if stock.item.symbol %}{{ stock.item.symbol }}{% else %}<i class="bi bi-box"></i>{% endif %}</span>
         <span class="wm-shelf-item-label">
           <span class="wm-shelf-item-name">{{ stock.item.name }}</span>
+          {% if rarity and rarity in "common uncommon rare very_rare legendary" %}<span class="wm-shelf-item-rarity">{{ stock.item.get_rarity_display }}</span>{% endif %}
           <span class="wm-shelf-item-meta">
             {{ stock.price|coins }}
             {% if stock.need_more %}<span class="wm-shop-need">Need {{ stock.need_more|coins_text }} more</span>{% endif %}
@@ -24,8 +26,9 @@
           </span>
         </span>
       </a>
-      <a class="wm-shelf-info" href="{% url 'items:detail' club.slug stock.item.id %}" hx-get="{% url 'items:details_modal' club.slug stock.item.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ stock.item.name }}">{% include "components/icon.html" with name="info-circle" %}</a>
+      <a class="wm-shelf-info" href="{% url 'items:detail' club.slug stock.item.id %}" hx-get="{% url 'items:details_modal' club.slug stock.item.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ stock.item.name }}"><span class="wm-shelf-info-dot">{% include "components/icon.html" with name="info-circle" %}</span></a>
     </li>
+    {% endwith %}
     {% endfor %}
   </ul>
 </section>
