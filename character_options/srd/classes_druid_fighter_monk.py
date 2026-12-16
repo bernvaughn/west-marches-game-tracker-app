@@ -11,12 +11,20 @@ licensed under the Creative Commons Attribution 4.0 International License (CC-BY
 available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 Descriptions are short summaries. Spellcasting, weapon, armor and tool training and
-scaling numbers stay as text.
+scaling numbers stay as text, except the uses, recharge and level-table fields.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 
 ASI = "Gain the Ability Score Improvement feat or another feat you qualify for."
+
+
+def _table(columns, *rows):
+    """Build a level table. Each row is (level, value, ...); a row holds until the next."""
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
 
 
 def _asi(level, first=False):
@@ -39,8 +47,8 @@ def _subclass(cls, level, text):
     return SrdFeature(f"{cls} Subclass", level, text, choice_kind="subclass", choice_count=1)
 
 
-def _f(name, level, description):
-    return SrdFeature(name, level, description)
+def _f(name, level, description, **fields):
+    return SrdFeature(name, level, description, **fields)
 
 
 DRUID = SrdClass(
@@ -71,6 +79,26 @@ DRUID = SrdClass(
             1,
             "Cast Druid spells using Wisdom. Know cantrips, prepare level 1+ spells from the "
             "Druid list, and use spell slots as the class table shows. A Druidic Focus works.",
+            level_table=_table(
+                ["Cantrips", "Prepared Spells"],
+                (1, "2", "4"),
+                (2, "2", "5"),
+                (3, "2", "6"),
+                (4, "3", "7"),
+                (5, "3", "9"),
+                (6, "3", "10"),
+                (7, "3", "11"),
+                (8, "3", "12"),
+                (9, "3", "14"),
+                (10, "4", "15"),
+                (11, "4", "16"),
+                (13, "4", "17"),
+                (15, "4", "18"),
+                (17, "4", "19"),
+                (18, "4", "20"),
+                (19, "4", "21"),
+                (20, "4", "22"),
+            ),
         ),
         _f(
             "Druidic",
@@ -99,6 +127,15 @@ DRUID = SrdClass(
             "Bonus Action: shape-shift into a known Beast form for half your Druid level in "
             "hours. Uses, known forms and max CR grow with level. Gain Temporary Hit Points "
             "equal to your Druid level.",
+            recharge="long",
+            level_table=_table(
+                ["Wild Shape", "Known Forms", "Max CR", "Fly Speed"],
+                (2, "2", "4", "1/4", "No"),
+                (4, "2", "6", "1/2", "No"),
+                (6, "3", "6", "1/2", "No"),
+                (8, "3", "8", "1", "Yes"),
+                (17, "4", "8", "1", "Yes"),
+            ),
         ),
         _f(
             "Wild Companion",
@@ -113,6 +150,9 @@ DRUID = SrdClass(
             5,
             "Once per turn with no Wild Shape uses left, expend a spell slot to regain one. "
             "Once per Long Rest, expend a Wild Shape use to gain a level 1 spell slot.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         SrdFeature(
             "Elemental Fury",
@@ -130,6 +170,7 @@ DRUID = SrdClass(
                     "Lightning or Thunder damage.",
                 ),
             ),
+            level_table=_table(["Primal Strike"], (7, "1d8"), (15, "2d8")),
         ),
         _asi(8),
         _asi(12),
@@ -152,6 +193,9 @@ DRUID = SrdClass(
             20,
             "Regain a Wild Shape use on Initiative if you have none. Once per Long Rest "
             "convert Wild Shape uses into a spell slot. You age more slowly.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
     ),
     subclasses=(
@@ -172,6 +216,9 @@ DRUID = SrdClass(
                     "Magic action, expend a Wild Shape use: a 10-foot Sphere within 60 feet "
                     "deals 2d6 Necrotic damage (Con save for half) and heals one creature "
                     "2d6. Grows to 3d6 at level 10 and 4d6 at level 14.",
+                    level_table=_table(
+                        ["Damage and healing"], (3, "2d6"), (10, "3d6"), (14, "4d6")
+                    ),
                 ),
                 _f(
                     "Natural Recovery",
@@ -179,6 +226,9 @@ DRUID = SrdClass(
                     "Cast one prepared Circle spell free once per Long Rest. After a Short "
                     "Rest, recover spell slots up to half your Druid level combined, once "
                     "per Long Rest.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
                 _f(
                     "Nature's Ward",
@@ -236,18 +286,23 @@ FIGHTER = SrdClass(
             1,
             "Bonus Action: regain 1d10 plus your Fighter level Hit Points. Two uses at "
             "first; more at higher levels. Regain one on a Short Rest, all on a Long Rest.",
+            recharge="long",
+            level_table=_table(["Second Wind"], (1, "2"), (4, "3"), (10, "4")),
         ),
         _f(
             "Weapon Mastery",
             1,
             "Use the mastery properties of three kinds of Simple or Martial weapons. Change "
             "one choice after a Long Rest. More kinds at higher levels.",
+            level_table=_table(["Weapon Mastery"], (1, "3"), (4, "4"), (10, "5"), (16, "6")),
         ),
         _f(
             "Action Surge",
             2,
             "On your turn, take one additional action except the Magic action. Once per "
             "Short or Long Rest.",
+            recharge="short_or_long",
+            level_table=_table(["Uses"], (2, "1"), (17, "2")),
         ),
         _f(
             "Tactical Mind",
@@ -271,6 +326,8 @@ FIGHTER = SrdClass(
             9,
             "Reroll a failed saving throw with a bonus equal to your Fighter level. Once "
             "per Long Rest.",
+            recharge="long",
+            level_table=_table(["Uses"], (9, "1"), (13, "2"), (17, "3")),
         ),
         _f(
             "Tactical Master",
@@ -366,6 +423,9 @@ MONK = SrdClass(
             "While unarmed or using Monk weapons without armor or shield: a Bonus Action "
             "Unarmed Strike, a Martial Arts die (d6, grows) and Dexterity for attacks and "
             "damage.",
+            level_table=_table(
+                ["Martial Arts"], (1, "1d6"), (5, "1d8"), (11, "1d10"), (17, "1d12")
+            ),
         ),
         _f(
             "Unarmored Defense",
@@ -378,18 +438,52 @@ MONK = SrdClass(
             "Gain Focus Points equal to your Monk level, regained on a rest. Spend them on "
             "Flurry of Blows, Patient Defense and Step of the Wind. Save DC is 8 plus "
             "Wisdom modifier and Proficiency Bonus.",
+            recharge="short_or_long",
+            level_table=_table(
+                ["Focus Points"],
+                (2, "2"),
+                (3, "3"),
+                (4, "4"),
+                (5, "5"),
+                (6, "6"),
+                (7, "7"),
+                (8, "8"),
+                (9, "9"),
+                (10, "10"),
+                (11, "11"),
+                (12, "12"),
+                (13, "13"),
+                (14, "14"),
+                (15, "15"),
+                (16, "16"),
+                (17, "17"),
+                (18, "18"),
+                (19, "19"),
+                (20, "20"),
+            ),
         ),
         _f(
             "Unarmored Movement",
             2,
             "Speed increases by 10 feet without armor or a shield. The bonus grows at "
             "higher levels.",
+            level_table=_table(
+                ["Unarmored Movement"],
+                (2, "+10 ft."),
+                (6, "+15 ft."),
+                (10, "+20 ft."),
+                (14, "+25 ft."),
+                (18, "+30 ft."),
+            ),
         ),
         _f(
             "Uncanny Metabolism",
             2,
             "On Initiative, regain all Focus Points and Hit Points equal to Monk level plus "
             "a Martial Arts die. Once per Long Rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         _f(
             "Deflect Attacks",
@@ -501,6 +595,9 @@ MONK = SrdClass(
                     6,
                     "Bonus Action: regain a Martial Arts die plus Wisdom modifier Hit "
                     "Points. Uses equal your Wisdom modifier (minimum 1) per Long Rest.",
+                    uses_kind="ability",
+                    uses_ability="wisdom",
+                    recharge="long",
                 ),
                 _f(
                     "Fleet Step",

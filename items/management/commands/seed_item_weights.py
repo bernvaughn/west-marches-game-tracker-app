@@ -32,6 +32,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from items.models import Item
 from items.seed_weights import STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
 from shops.gear import GENERAL_STORE_GEAR
@@ -182,6 +183,8 @@ class Command(BaseCommand):
                 if not apply:
                     transaction.set_rollback(True)
                     self.stdout.write(self.style.WARNING("Dry run complete - rolled back"))
+                else:
+                    record_catch_up(club, "seed_item_weights")
 
             self.stdout.write("")
             self.stdout.write(self.style.SUCCESS("Done." if apply else "Dry run done."))
