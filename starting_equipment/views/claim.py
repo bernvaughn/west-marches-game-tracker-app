@@ -15,7 +15,7 @@ from starting_equipment.models import StartingEquipmentTemplate
 from starting_equipment.services import (
     AlreadyClaimed,
     CharacterCannotClaim,
-    get_choice_groups,
+    needs_choices,
 )
 from starting_equipment.services import (
     claim_starting_equipment as claim_starting_equipment_service,
@@ -82,8 +82,7 @@ def claim_starting_equipment(request, club_slug, character_pk):
         return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
 
     # Choice groups must be picked before anything is granted.
-    groups = get_choice_groups(character, template)
-    if groups:
+    if needs_choices(character, template):
         choices_url = reverse(
             "starting_equipment:choices",
             kwargs={"club_slug": club_slug, "character_pk": character.pk},

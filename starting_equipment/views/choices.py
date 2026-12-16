@@ -16,6 +16,7 @@ from starting_equipment.services import (
     CharacterCannotClaim,
     explain_starting_equipment,
     get_choice_groups,
+    gold_options,
 )
 from starting_equipment.services import (
     claim_starting_equipment as claim_starting_equipment_service,
@@ -44,6 +45,8 @@ def choices(request, club_slug, character_pk):
 
     groups = get_choice_groups(character, template)
 
+    offered = gold_options(character, template)
+
     # A dead or archived character cannot claim starting equipment.
     if not life.can_act(character):
         flash.error(request, life.act_block_reason(character))
@@ -55,16 +58,16 @@ def choices(request, club_slug, character_pk):
         return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
 
     # No active template or no choice groups: nothing to pick, go to the sheet.
-    if not groups:
+    if not groups and not offered:
         return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
 
     if request.method == "POST":
-        form = StartingChoicesForm(groups, data=request.POST)
+        form = StartingChoicesForm(groups, data=request.POST, gold_sources=offered)
         if form.is_valid():
             picks = form.picks()
             try:
                 result = claim_starting_equipment_service(
-                    character, template, request.user, picks=picks
+                    character, template, request.user, picks=picks, take_gold=form.take_gold()
                 )
             except CharacterCannotClaim as exc:
                 flash.error(request, str(exc))
@@ -86,7 +89,7 @@ def choices(request, club_slug, character_pk):
             return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
         # Invalid: re-render with errors (HTTP 200, picks preserved by the bound form).
     else:
-        form = StartingChoicesForm(groups)
+        form = StartingChoicesForm(groups, gold_sources=offered)
 
     reasons = [
         reason
@@ -109,7 +112,24 @@ def choices(request, club_slug, character_pk):
                     "html_name": field.html_name,
                 }
             )
-        group_fields.append({"group": group, "field": field, "rows": rows})
+        group_fields.append(
+            {"group": group, "field": field, "rows": rows, "optional": group.source in offered}
+        )
+
+    gold_fields = []
+    for source, entry in offered.items():
+        field = form[f"take_{source}"]
+        gold_fields.append(
+            {
+                "title": source.title(),
+                "field": field,
+                "gold_selected": field.value() == "gold",
+                "gold_cp": entry.gold_option_cp,
+                "coins_cp": entry.coins_cp,
+                "lines": [ln for ln in entry.lines.select_related("item") if not ln.is_choice],
+                "has_picks": any(g.source == source for g in groups),
+            }
+        )
 
     return render(
         request,
@@ -120,6 +140,7 @@ def choices(request, club_slug, character_pk):
             "form": form,
             "groups": groups,
             "group_fields": group_fields,
+            "gold_fields": gold_fields,
             "reasons": reasons,
             "sheet_url": reverse(
                 "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}

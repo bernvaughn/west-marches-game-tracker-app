@@ -70,6 +70,9 @@
           {% if entry.coins_cp %}
           <div class="text-muted small">Base coins: {{ entry.coins_cp|coins }}</div>
           {% endif %}
+          {% if entry.gold_option_cp is not None %}
+          <div class="text-muted small">Or take {{ entry.gold_option_cp|coins }} instead of the kit</div>
+          {% endif %}
           {% if entry.lines.all %}
           <ul class="list-unstyled small mt-2">
             {% for line in entry.lines.all %}
@@ -105,6 +108,9 @@
           <strong>{{ entry.background_option.name }}</strong>
           {% if entry.coins_cp %}
           <div class="text-muted small">Coins: {{ entry.coins_cp|coins }}</div>
+          {% endif %}
+          {% if entry.gold_option_cp is not None %}
+          <div class="text-muted small">Or take {{ entry.gold_option_cp|coins }} instead of the kit</div>
           {% endif %}
           {% if entry.lines.all %}
           <ul class="list-unstyled small mt-2">

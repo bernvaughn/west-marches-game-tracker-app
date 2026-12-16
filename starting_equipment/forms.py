@@ -36,6 +36,10 @@ def _background_option_queryset(club):
     return Background.objects.for_club(club).order_by("sort_order", "name")
 
 
+GOLD_LABELS = {"gold_option_cp": "Gold instead of the kit (cp)"}
+GOLD_HELP = {"gold_option_cp": "Leave blank to offer only the kit."}
+
+
 class ClubItemMixin:
     """Mixin that scopes a form's ``item`` field to the current club."""
 
@@ -57,7 +61,9 @@ class ClassEntryForm(forms.ModelForm):
 
     class Meta:
         model = StartingEquipmentClassEntry
-        fields = ["class_option", "min_level", "max_level", "coins_cp"]
+        fields = ["class_option", "min_level", "max_level", "coins_cp", "gold_option_cp"]
+        labels = GOLD_LABELS
+        help_texts = GOLD_HELP
 
 
 class ClassLineForm(ClubItemMixin, forms.ModelForm):
@@ -91,7 +97,9 @@ class BackgroundEntryForm(forms.ModelForm):
 
     class Meta:
         model = StartingEquipmentBackgroundEntry
-        fields = ["background_option", "coins_cp"]
+        fields = ["background_option", "coins_cp", "gold_option_cp"]
+        labels = GOLD_LABELS
+        help_texts = GOLD_HELP
 
     def clean(self):
         cleaned_data = super().clean()
@@ -282,8 +290,17 @@ class MagicEntitlementForm(forms.ModelForm):
 class StartingChoicesForm(forms.Form):
     """One required radio field per starting equipment choice group."""
 
-    def __init__(self, groups, data=None):
+    def __init__(self, groups, data=None, gold_sources=()):
         super().__init__(data=data)
+        self._gold_sources = list(gold_sources)
+        for source in self._gold_sources:
+            self.fields[f"take_{source}"] = forms.ChoiceField(
+                choices=[("kit", "Starting kit"), ("gold", "Gold only")],
+                widget=forms.RadioSelect,
+                initial="kit",
+                required=True,
+                error_messages={"required": "Pick the kit or the gold"},
+            )
         self._group_keys = []
         for index, group in enumerate(groups):
             field_name = f"g_{index}"
@@ -295,15 +312,39 @@ class StartingChoicesForm(forms.Form):
                     for option in group.options
                 ],
                 widget=forms.RadioSelect,
-                required=True,
+                # With a gold option the pick only matters if the kit is taken (see clean).
+                required=group.source not in self._gold_sources,
                 error_messages={"required": "Pick one option"},
             )
+
+    def clean(self):
+        cleaned = super().clean()
+        for name, key in self._group_keys:
+            source = key.split(":")[0]
+            if (
+                source in self._gold_sources
+                and cleaned.get(f"take_{source}") == "kit"
+                and not cleaned.get(name)
+            ):
+                self.add_error(name, "Pick one option")
+        return cleaned
+
+    def take_gold(self):
+        """Sources where the player chose gold, or an empty set if invalid."""
+        if not self.is_bound or not self.is_valid():
+            return frozenset()
+        return frozenset(s for s in self._gold_sources if self.cleaned_data[f"take_{s}"] == "gold")
 
     def picks(self):
         """Return {group key: chosen line id} from cleaned data, or {} if invalid."""
         if not self.is_bound or not self.is_valid():
             return {}
-        return {key: int(self.cleaned_data[name]) for name, key in self._group_keys}
+        gold = self.take_gold()
+        return {
+            key: int(self.cleaned_data[name])
+            for name, key in self._group_keys
+            if key.split(":")[0] not in gold and self.cleaned_data.get(name)
+        }
 
 
 class TemplateForm(forms.ModelForm):

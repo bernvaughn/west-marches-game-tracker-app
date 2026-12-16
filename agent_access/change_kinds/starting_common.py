@@ -427,6 +427,8 @@ def entry_snapshot(entry, spec: EntrySpec) -> dict:
     if spec == CLASS_SPEC:
         data["min_level"] = entry.min_level
         data["max_level"] = entry.max_level
+    if entry.gold_option_cp is not None:
+        data["gold_option_cp"] = entry.gold_option_cp
     return data
 
 
@@ -435,6 +437,8 @@ def entries_equal(a: dict, b: dict) -> bool:
     if a.get("name") != b.get("name"):
         return False
     if a.get("coins_cp") != b.get("coins_cp"):
+        return False
+    if a.get("gold_option_cp") != b.get("gold_option_cp"):
         return False
     if a.get("min_level") != b.get("min_level"):
         return False
@@ -472,6 +476,7 @@ def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
                     template.club, spec.name_field, snap["name"]
                 ),
                 "coins_cp": snap["coins_cp"],
+                "gold_option_cp": snap.get("gold_option_cp"),
             }
             if spec == CLASS_SPEC:
                 create_kwargs["min_level"] = snap["min_level"]
