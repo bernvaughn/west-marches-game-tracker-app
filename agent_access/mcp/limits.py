@@ -76,8 +76,8 @@ ENCHANTMENT_KIND_TOOLS = {
 ENCHANTMENT_TAG_RULE = (
     "Tag lists on enchantments (tags_added, tags_removed, require_all, require_any, "
     "require_none) name existing club tags that are not retired, matched without regard "
-    "to case. Read them with list_item_tags. Agents cannot create tag names there: ask a "
-    "club admin. Only propose_item and propose_item_update may name a new tag, and it is "
+    "to case. Read them with list_item_tags. To add a new tag name, use propose_tag "
+    "first. propose_item and propose_item_update may also name a new tag, and it is "
     "created only when a club admin approves. "
     "On propose_item_update, omit tags to keep them and send [] to clear them."
 )

@@ -448,7 +448,11 @@ def _live_entry(shop, action):
     """Return the shop's buy entry row for one cleaned action, or None."""
     if "item_id" in action:
         return shop.buy_entries.filter(item_id=action["item_id"]).first()
-    return shop.buy_tag_entries.filter(tag__name__iexact=action["tag"].strip()).first()
+    from items.models import ItemTag, tag_named
+
+    return shop.buy_tag_entries.filter(
+        tag__in=tag_named(ItemTag.objects.for_club(shop.club), action["tag"])
+    ).first()
 
 
 def _live_entry_percent(shop, action) -> dict:
@@ -464,13 +468,13 @@ _STALE_BUY = (
 
 def _resolve_buy_target(club, action):
     """Re-resolve the item or tag of a buy action. Raise ChangeInvalid when gone or retired."""
-    from items.models import Item, ItemTag
+    from items.models import Item, ItemTag, tag_named
 
     if "item_id" in action:
         target = Item.objects.for_club(club).filter(pk=action["item_id"]).first()
         name = f"item id={action['item_id']}"
     else:
-        target = ItemTag.objects.for_club(club).filter(name__iexact=action["tag"].strip()).first()
+        target = tag_named(ItemTag.objects.for_club(club), action["tag"]).first()
         name = f'tag "{action["tag"]}"'
     if target is None:
         raise ChangeInvalid(f"The {name} no longer exists")

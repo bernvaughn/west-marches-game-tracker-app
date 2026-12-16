@@ -7,7 +7,7 @@ from enchanting service errors to ``ChangeInvalid``.
 """
 
 from items.enchanting import EnchantingError
-from items.models import Enchantment, ItemTag
+from items.models import Enchantment, ItemTag, normalize_tag_name
 from items.rarity import MAGIC
 from ledger.coins import format_coins
 
@@ -90,25 +90,25 @@ def resolve_tag_names(club, names, field: str) -> list[str]:
     """
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         _fail(field, f"{field} must be a list of tag names.")
-    by_lower = {tag.name.lower(): tag.name for tag in tag_queryset(club)}
+    by_lower = {normalize_tag_name(tag.name): tag.name for tag in tag_queryset(club)}
     result = []
     seen = set()
     for raw in names:
         name = raw.strip()
-        canonical = by_lower.get(name.lower())
+        canonical = by_lower.get(normalize_tag_name(name))
         if canonical is None:
             _fail(field, f'{field}: Unknown tag "{name}". Ask a club admin to add it.')
-        if canonical.lower() in seen:
+        if normalize_tag_name(canonical) in seen:
             _fail(field, f'{field}: Tag "{canonical}" is listed twice.')
-        seen.add(canonical.lower())
+        seen.add(normalize_tag_name(canonical))
         result.append(canonical)
     return result
 
 
 def tags_for_names(club, names) -> list[ItemTag]:
     """The ``ItemTag`` rows for tag names already checked by ``resolve_tag_names``."""
-    by_lower = {tag.name.lower(): tag for tag in tag_queryset(club)}
-    return [by_lower[name.strip().lower()] for name in names]
+    by_name = {normalize_tag_name(tag.name): tag for tag in tag_queryset(club)}
+    return [by_name[normalize_tag_name(name)] for name in names]
 
 
 def name_pattern_taken(club, pattern: str, *, exclude_id: int | None = None) -> bool:
@@ -212,7 +212,7 @@ def stale_key(state) -> dict:
     key = comparable_state(state)
     for field in TAG_FIELDS:
         if field in key:
-            key[field] = sorted(str(n).lower() for n in key[field] or [])
+            key[field] = sorted(normalize_tag_name(str(n)) for n in key[field] or [])
     return key
 
 
@@ -234,20 +234,20 @@ def convert_legacy_enchantment_traits(club, raw, current=None):
         _fail("traits", "traits must be a string.")
     names, extras = split_traits(value)
     current = current or {}
-    known = {tag.name.lower(): tag.name for tag in tag_queryset(club)}
+    known = {normalize_tag_name(tag.name): tag.name for tag in tag_queryset(club)}
     if isinstance(raw.get("tags_added"), list):
         base = list(raw["tags_added"])
     else:
         base = list(current.get("tags_added") or [])
-    present = {n.strip().lower() for n in base if isinstance(n, str)}
+    present = {normalize_tag_name(n) for n in base if isinstance(n, str)}
     added = False
     leftovers = []
     for name in names:
-        canonical = known.get(name.lower())
+        canonical = known.get(normalize_tag_name(name))
         if canonical is None:
             leftovers.append(name)
-        elif canonical.lower() not in present:
-            present.add(canonical.lower())
+        elif normalize_tag_name(canonical) not in present:
+            present.add(normalize_tag_name(canonical))
             base.append(canonical)
             added = True
     leftovers.extend(extras)
