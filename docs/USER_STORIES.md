@@ -4840,3 +4840,9 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 **A83 Agents read and propose a feature's uses, recharge and level table.** As a club admin's agent, I want to read and propose a feature's number fields, so I can draft features with their numbers. *(agent_access)*
 - The same checks as the admin form apply. Old proposals without these fields still undo.
+
+## Round 80: security hardening (2026-12-16)
+
+**U485 Vendored front-end files are checked for advisories.** As a club admin, I want the weekly scan to check the vendored htmx, Alpine, Bootstrap, Bootswatch and Bootstrap Icons files, so a new advisory reaches the Security tab. *(scripts)*
+- `static/vendor/manifest.toml` lists each library with its version and paths, and a test fails if a version does not match its file.
+- A HIGH or CRITICAL npm advisory is written to the SARIF file and fails the run.
