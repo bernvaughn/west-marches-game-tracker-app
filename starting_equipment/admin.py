@@ -1,4 +1,5 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.db import transaction
 
 from .models import (
     MagicEntitlement,
@@ -96,6 +97,49 @@ class StartingEquipmentTemplateAdmin(admin.ModelAdmin):
         StartingEquipmentBackgroundEntryInline,
         StartingEquipmentLevelCoinsInline,
     ]
+    actions = ["make_active_template"]
+
+    def _turn_off_others(self, template):
+        return (
+            StartingEquipmentTemplate.objects.filter(club_id=template.club_id, is_active=True)
+            .exclude(pk=template.pk)
+            .update(is_active=False)
+        )
+
+    @admin.action(
+        description="Make the active template for its club",
+        permissions=["change"],
+    )
+    def make_active_template(self, request, queryset):
+        if queryset.count() != 1:
+            self.message_user(request, "Select exactly one template.", messages.ERROR)
+            return
+        template = queryset.select_related("club").get()
+        if template.is_active:
+            self.message_user(
+                request, f"Template '{template.name}' is already active.", messages.INFO
+            )
+            return
+        with transaction.atomic():
+            self._turn_off_others(template)
+            template.is_active = True
+            template.save(update_fields=["is_active", "updated"])
+        self.message_user(
+            request,
+            f"Template '{template.name}' is now the active template for {template.club}.",
+            messages.SUCCESS,
+        )
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if obj.is_active:
+            turned_off = self._turn_off_others(obj)
+            if turned_off:
+                self.message_user(
+                    request,
+                    f"Turned off {turned_off} other templates for {obj.club}.",
+                    messages.INFO,
+                )
 
 
 @admin.register(StartingEquipmentClassEntry)
