@@ -9,12 +9,13 @@ from pets.history import record_history
 from pets.models import Pet
 from pets.permissions import can_manage_pets, can_view_pet, owner_can_act
 from pets.services.reassign import reassign_candidates, reassign_pet
+from player_characters.models import Character
 
 
 @club_member_required
 def detail(request, club_slug, pet_id):
     """Show a pet and its history to the owner, GM, club admin and site admin."""
-    pet = get_object_or_404(Pet, pk=pet_id)
+    pet = get_object_or_404(Pet.objects.for_club(request.club), pk=pet_id)
     if not can_view_pet(request.user, pet):
         from django.core.exceptions import PermissionDenied
 
@@ -51,7 +52,7 @@ def detail(request, club_slug, pet_id):
 @admin_or_gm_required
 def edit(request, club_slug, pet_id):
     """GM or club admin edits a pet field."""
-    pet = get_object_or_404(Pet, pk=pet_id)
+    pet = get_object_or_404(Pet.objects.for_club(request.club), pk=pet_id)
     if not can_manage_pets(request.user, pet.character.club):
         messages.error(request, "You do not have permission to edit this pet.")
         return redirect("pets:detail", club_slug=club_slug, pet_id=pet_id)
@@ -102,7 +103,7 @@ def edit(request, club_slug, pet_id):
 @admin_or_gm_required
 def remove(request, club_slug, pet_id):
     """Confirm and then mark a pet as removed."""
-    pet = get_object_or_404(Pet, pk=pet_id)
+    pet = get_object_or_404(Pet.objects.for_club(request.club), pk=pet_id)
     if not can_manage_pets(request.user, pet.character.club):
         messages.error(request, "You do not have permission to remove this pet.")
         return redirect("pets:detail", club_slug=club_slug, pet_id=pet_id)
@@ -133,7 +134,7 @@ def remove(request, club_slug, pet_id):
 @admin_or_gm_required
 def reassign(request, club_slug, pet_id):
     """Select a new character to which to reassign the pet."""
-    pet = get_object_or_404(Pet, pk=pet_id)
+    pet = get_object_or_404(Pet.objects.for_club(request.club), pk=pet_id)
     if not can_manage_pets(request.user, pet.character.club):
         messages.error(request, "You do not have permission to reassign this pet.")
         return redirect("pets:detail", club_slug=club_slug, pet_id=pet_id)
@@ -144,11 +145,13 @@ def reassign(request, club_slug, pet_id):
 
     if request.method == "POST":
         new_character_id = request.POST.get("character_id")
-        if not new_character_id:
+        if not new_character_id or not new_character_id.isdigit():
             messages.error(request, "No character selected.")
             return redirect("pets:detail", club_slug=club_slug, pet_id=pet_id)
 
-        new_character = get_object_or_404(pet.character.__class__, pk=new_character_id)
+        new_character = get_object_or_404(
+            Character.objects.for_club(request.club), pk=int(new_character_id)
+        )
 
         # Validate candidate rules
         candidates = reassign_candidates(pet)

@@ -100,14 +100,11 @@ def import_spell_scrolls(
         level, school = spell_by_name[item.name]
         tag_names_needed.add(level_label(level))
         tag_names_needed.add(school)
-    existing_tags = {
-        tag.name.lower(): tag
-        for tag in ItemTag.objects.filter(club=club, name__in=tag_names_needed)
-    }
+    existing_tags = {tag.name.lower(): tag for tag in ItemTag.objects.filter(club=club)}
     tag_objects = {}
     for tn in tag_names_needed:
-        if tn in existing_tags:
-            tag_objects[tn] = existing_tags[tn]
+        if tn.lower() in existing_tags:
+            tag_objects[tn] = existing_tags[tn.lower()]
         else:
             tag_objects[tn] = ItemTag.objects.create(club=club, name=tn)
     # Bulk-create M2M relations

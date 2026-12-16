@@ -36,7 +36,7 @@ FULL = {
 def tags(club):
     return {
         n: ItemTag.objects.create(club=club, name=n)
-        for n in ("Magic", "Plain", "Weapon", "Sword", "Axe", "Ranged")
+        for n in ("magic", "plain", "weapon", "sword", "axe", "ranged")
     }
 
 
@@ -56,7 +56,7 @@ def test_propose_is_pending(call, gm_connection, tags):
     assert not err, res
     change = ProposedChange.objects.get()
     assert change.kind == "enchantment_create" and change.status == "pending"
-    assert change.payload["require_any"] == ["Sword", "Axe"]
+    assert change.payload["require_any"] == ["sword", "axe"]
     assert not Enchantment.objects.exists()
 
 
@@ -72,11 +72,11 @@ def test_approve_creates_all_fields(call, gm_connection, club_admin, club, tags)
         assert getattr(ench, field) == FULL[field]
     assert ench.no_starting_equipment and ench.cannot_be_removed
     assert (ench.choice_label, ench.choices) == ("Element", ["Fire", "Cold"])
-    assert sorted(ench.tags_added.values_list("name", flat=True)) == ["Magic"]
-    assert sorted(ench.tags_removed.values_list("name", flat=True)) == ["Plain"]
-    assert sorted(ench.require_all.values_list("name", flat=True)) == ["Weapon"]
-    assert sorted(ench.require_any.values_list("name", flat=True)) == ["Axe", "Sword"]
-    assert sorted(ench.require_none.values_list("name", flat=True)) == ["Ranged"]
+    assert sorted(ench.tags_added.values_list("name", flat=True)) == ["magic"]
+    assert sorted(ench.tags_removed.values_list("name", flat=True)) == ["plain"]
+    assert sorted(ench.require_all.values_list("name", flat=True)) == ["weapon"]
+    assert sorted(ench.require_any.values_list("name", flat=True)) == ["axe", "sword"]
+    assert sorted(ench.require_none.values_list("name", flat=True)) == ["ranged"]
     change.refresh_from_db()
     assert change.target_id == ench.pk
 
@@ -99,9 +99,9 @@ def test_refused_at_propose(call, gm_connection, tags, bad):
 
 
 def test_retired_tag_refused(call, gm_connection, tags):
-    tags["Magic"].retired = True
-    tags["Magic"].save()
-    err, _ = propose(call, gm_connection[1], name_pattern="{base} +1", tags_added=["Magic"])
+    tags["magic"].retired = True
+    tags["magic"].save()
+    err, _ = propose(call, gm_connection[1], name_pattern="{base} +1", tags_added=["magic"])
     assert err
 
 
@@ -120,12 +120,12 @@ def test_name_clash_refused_case_insensitive_and_retired(call, gm_connection, cl
 
 
 def test_refused_at_apply_tag_retired(call, gm_connection, club_admin, tags):
-    err, _ = propose(call, gm_connection[1], name_pattern="{base} +1", tags_added=["Magic"])
+    err, _ = propose(call, gm_connection[1], name_pattern="{base} +1", tags_added=["magic"])
     assert not err
-    tags["Magic"].retired = True
-    tags["Magic"].save()
+    tags["magic"].retired = True
+    tags["magic"].save()
     change = ProposedChange.objects.get()
-    with pytest.raises(Exception, match="Magic"):
+    with pytest.raises(Exception, match="magic"):
         approve(change, club_admin)
     change.refresh_from_db()
     assert change.status == "pending" and not Enchantment.objects.exists()

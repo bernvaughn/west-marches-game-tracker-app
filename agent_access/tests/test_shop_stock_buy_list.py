@@ -34,7 +34,7 @@ def opal(club):
 
 @pytest.fixture
 def gem(club):
-    return ItemTag.objects.create(club=club, name="Gem")
+    return ItemTag.objects.create(club=club, name="gem")
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ def test_validate_list_cleans_actions(club, shop, ruby, opal):
     )
     assert out["buy_list"] == [
         {"action": "add", "item_id": opal.pk, "buy_percent": None},
-        {"action": "change", "tag": "Gem", "buy_percent": None},
+        {"action": "change", "tag": "gem", "buy_percent": None},
         {"action": "remove", "item_id": ruby.pk},
     ]
     assert "lines" not in out
@@ -84,7 +84,7 @@ def test_validate_requires_one_field(club, shop, extra):
 
 
 def test_validate_reports_every_problem(club, shop, ruby, opal, gem):
-    old = ItemTag.objects.create(club=club, name="Old", retired=True)
+    old = ItemTag.objects.create(club=club, name="old", retired=True)
     payload = {
         "shop_id": shop.pk,
         "buy_mode": "bogus",
@@ -94,7 +94,7 @@ def test_validate_reports_every_problem(club, shop, ruby, opal, gem):
             {"action": "add", "item_id": ruby.pk},
             {"action": "change", "item_id": opal.pk, "buy_percent": 10},
             {"action": "remove", "item_id": opal.pk},
-            {"action": "change", "tag": "Gem", "buy_percent": 5000},
+            {"action": "change", "tag": "gem", "buy_percent": 5000},
             {"action": "change", "item_id": ruby.pk},
             {"action": "remove", "item_id": ruby.pk},
             {"action": "remove", "item_id": ruby.pk},
@@ -129,9 +129,9 @@ def test_remove_of_retired_entry_is_allowed(club, shop, gem):
     gem.retired = True
     gem.save()
     out = stock_validate(
-        club, {"shop_id": shop.pk, "buy_list": [{"action": "remove", "tag": "Gem"}]}
+        club, {"shop_id": shop.pk, "buy_list": [{"action": "remove", "tag": "gem"}]}
     )
-    assert out["buy_list"] == [{"action": "remove", "tag": "Gem"}]
+    assert out["buy_list"] == [{"action": "remove", "tag": "gem"}]
 
 
 def test_nothing_written_before_approval(gm_connection, shop, opal):
@@ -154,7 +154,7 @@ _EDIT = {
     "buy_list": [
         {"action": "add", "item_id": None, "buy_percent": 150},
         {"action": "change", "item_id": None, "buy_percent": 80},
-        {"action": "remove", "tag": "Gem"},
+        {"action": "remove", "tag": "gem"},
     ],
 }
 
@@ -164,7 +164,7 @@ def _edit(ruby, opal):
     out["buy_list"] = [
         {"action": "add", "item_id": opal.pk, "buy_percent": 150},
         {"action": "change", "item_id": ruby.pk, "buy_percent": 80},
-        {"action": "remove", "tag": "Gem"},
+        {"action": "remove", "tag": "gem"},
     ]
     return out
 
@@ -213,7 +213,7 @@ def test_undo_restores_mode_and_list(club_admin, gm_connection, shop, ruby, opal
     shop.refresh_from_db()
     assert shop.buy_mode == "everything"
     assert dict(shop.buy_entries.values_list("item_id", "buy_percent")) == {ruby.pk: 100}
-    assert list(shop.buy_tag_entries.values_list("tag__name", "buy_percent")) == [("Gem", None)]
+    assert list(shop.buy_tag_entries.values_list("tag__name", "buy_percent")) == [("gem", None)]
 
 
 @pytest.mark.parametrize("what", ["mode", "entry"])
@@ -252,8 +252,8 @@ def test_diff_rows_and_summary(gm_connection, shop, ruby, opal):
     assert rows["Buy list: add Opal (item)"].after == "150%"
     assert rows["Buy list: change Ruby (item)"].before == "100%"
     assert rows["Buy list: change Ruby (item)"].after == "80%"
-    assert rows["Buy list: remove Gem (tag)"].before == "shop rate"
-    assert rows["Buy list: remove Gem (tag)"].after == "— (removed)"
+    assert rows["Buy list: remove gem (tag)"].before == "shop rate"
+    assert rows["Buy list: remove gem (tag)"].after == "— (removed)"
     text = change_summary(change)
     assert text == "buy mode → Whitelist only, 3 buy list change(s)"
     assert "0 stock" not in text
