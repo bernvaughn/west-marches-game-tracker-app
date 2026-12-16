@@ -312,6 +312,7 @@ EXCLUDED = {
     "logout": "POST only.",
     "two_factor_setup": "Needs a site admin with no device; capture by hand.",
     "two_factor_verify": "Needs a site admin with a device; capture by hand.",
+    "two_factor_new_codes": "Needs a site admin with a device; capture by hand.",
     "accounts:club_archive": "Confirm page for archiving a club; a reviewer captures it by hand.",
     "accounts:club_restore": "POST only.",
     "accounts:club_transfer": "Offer form for the club owner; a reviewer captures it by hand.",

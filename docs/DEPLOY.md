@@ -702,6 +702,18 @@ To switch the proxy on again, repeat steps 4 and 5.
 
 The Cloudflare ranges file serves both the live site and the demo. See "Refresh the Cloudflare ranges" in section 10.
 
+## 12. Site admin two-factor sign-in
+
+Site admins sign in with an authenticator app. The app asks for it after the password.
+
+1. At the first sign-in, a site admin sets up an app. The page then shows 10 recovery codes once.
+2. Each recovery code works once. Site settings, "Make new recovery codes", replaces them.
+3. If an admin loses the app and the codes, run the reset command over ssh. Use the same `cd /srv/app` and env lines as section 3:
+```bash
+.venv/bin/python manage.py reset_two_factor <email>
+```
+4. The command removes every device of that account. The owner sets up an app again at the next page load.
+
 ## Changelog stamp
 
 After `uv sync`, `deploy.sh` runs `python -m core.changelog stamp --tag <tag>`. It writes the gitignored `changelog/stamped.json`. That file gives each entry file the first release tag that added it. A failed stamp prints a warning and the deploy goes on. New entries then show as "Not released yet" until the next deploy.
