@@ -1,6 +1,6 @@
 """One shared street position space across every kind of place (Round 46).
 
-Shops, quests, downtime actions and town fixtures each keep their own
+Shops, quests, downtime actions and town fixtures and club goals each keep their own
 `street_position` integer; the numbers share one space per club. New rows
 append after the club's highest existing position.
 """
@@ -15,6 +15,7 @@ _POSITION_MODELS = (
     "quests.Quest",
     "downtime.DowntimeAction",
     "shops.TownFixture",
+    "goals.ClubGoal",
 )
 
 
@@ -30,3 +31,18 @@ def next_street_position(club) -> int:
         if value is not None and value > highest:
             highest = value
     return highest + 1
+
+
+def first_free_street_position(club) -> int:
+    """The smallest position from 0 that no place of the club uses.
+
+    Every row counts, closed goals and closed shops included.
+    """
+    used = set()
+    for label in _POSITION_MODELS:
+        model = apps.get_model(label)
+        used.update(model.objects.for_club(club).values_list("street_position", flat=True))
+    position = 0
+    while position in used:
+        position += 1
+    return position
