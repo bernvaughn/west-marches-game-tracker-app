@@ -199,3 +199,36 @@ class TestCorrect:
         )
         assert response.status_code == 200
         assert "Maximum 20 custom lines allowed" in response.content.decode()
+
+
+@pytest.fixture
+def case_twin_gm(db):
+    """A GM and club admin of a club whose slug differs only in case from ``test-club``."""
+    from accounts.models import Club, Membership, User
+
+    twin = Club.objects.create(name="Twin Club", slug="Test-Club")
+    user = User.objects.create_user(email="twin@example.com", password="pw", display_name="Twin")
+    Membership.objects.create(user=user, club=twin, is_game_master=True, is_club_admin=True)
+    return user, twin
+
+
+@pytest.mark.story("U483")
+@pytest.mark.django_db
+@pytest.mark.parametrize("name", ["newsletter:publish", "newsletter:correct"])
+def test_case_twin_club_cannot_reach_issue(client, nl_session, nl_gm, case_twin_gm, name):
+    from newsletter.document import freeze
+
+    user, twin = case_twin_gm
+    issue, _ = get_or_create_draft(nl_session, "post")
+    if name == "newsletter:correct":
+        freeze(issue, nl_gm.user)
+    before = NewsletterIssue.objects.get(pk=issue.pk)
+    client.force_login(user)
+    url = reverse(name, kwargs={"club_slug": twin.slug, "pk": issue.pk})
+    if name == "newsletter:correct":
+        assert client.get(url).status_code == 404
+    response = client.post(url, data={"custom_lines": "PROBE LINE"})
+    assert response.status_code == 404
+    after = NewsletterIssue.objects.get(pk=issue.pk)
+    assert after.status == before.status
+    assert "PROBE LINE" not in str(after.__dict__)

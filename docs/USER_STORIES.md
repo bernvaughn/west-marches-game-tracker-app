@@ -4841,7 +4841,14 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 **A83 Agents read and propose a feature's uses, recharge and level table.** As a club admin's agent, I want to read and propose a feature's number fields, so I can draft features with their numbers. *(agent_access)*
 - The same checks as the admin form apply. Old proposals without these fields still undo.
 
-## Round 75: agents read the MCP description by topic (2026-12-16)
+## Round 80: security hardening (2026-12-16)
+
+**U483 Club actions need a POST, the exact club, and plain text.** As a club admin or game master, I want merges, newsletter changes, pet refusals and exports to act only on my own club and to treat typed text as text, so one club cannot change another. *(player_items, newsletter, pets, play_sessions)*
+- A merge runs only from a POST, and only in the club where it was previewed.
+- A newsletter issue is found only in the exact club, even if another club differs only in case.
+- A pet refusal is plain text, and the attendance CSV guards cells that start with a tab or return.
+
+## Round 81: agents read the MCP description by topic (2026-12-16)
 
 **A84 Agents read a short MCP index.** As an agent, I want a short index of the MCP description, so I can read it in one go and find what I need. *(agent_access)*
 - `describe_mcp` can return the index: topics with their tools, kinds, limits, allowed values, features, units and the app version, under 15,000 characters.
