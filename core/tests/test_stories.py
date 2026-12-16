@@ -21,7 +21,7 @@ from core.stories import (
     render_index,
 )
 
-pytestmark = pytest.mark.story("U521")
+pytestmark = pytest.mark.story("U530")
 
 # Ids that were defined twice before the split. Tests use them, so they stay.
 KNOWN_DOUBLE_IDS = {

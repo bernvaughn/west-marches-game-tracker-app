@@ -1,6 +1,6 @@
-## Round 88: stories in small files (2026-12-16)
+## Round 89: stories in small files (2026-12-16)
 
-**U521 Find a story without reading them all.** As a developer or agent, I want the user stories in small files, so that I can find a story without reading all of them. *(docs)*
+**U530 Find a story without reading them all.** As a developer or agent, I want the user stories in small files, so that I can find a story without reading all of them. *(docs)*
 
 - Each round has its own file in `docs/stories/`. The text of the stories is unchanged.
 - `docs/stories/INDEX.md` lists each id, title and file. It names the next free ids and the next round.

@@ -13,3 +13,4 @@
 **A87 Agents get the MCP description once, as compact JSON.** As an agent, I want the description sent once as compact JSON, so it does not cost twice the tokens. *(agent_access)*
 - The result carries the description once, not as text and as structured content.
 - The JSON has no indentation.
+
