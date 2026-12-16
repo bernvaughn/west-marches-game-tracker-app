@@ -135,7 +135,7 @@ def test_search_items_rows(gm_ctx, club, django_assert_max_num_queries):
         search_items(gm_ctx, limit=100)
 
 
-def test_tools_over_endpoint(call, gm_connection, club):
+def test_tools_over_endpoint(call, describe_via_mcp, gm_connection, club):
     _, secret = gm_connection
     _tag(club, "weapon")
     make_enchantment(club)
@@ -143,7 +143,9 @@ def test_tools_over_endpoint(call, gm_connection, club):
     assert not err
     err, res = call(secret, "list_enchantments")
     assert not err
-    err, res = call(secret, "describe_mcp")
+    err, data = describe_via_mcp(secret, topic="items")
     assert not err
-    text = str(res)
-    assert "list_item_tags" in text and "list_enchantments" in text
+    assert "list_item_tags" in {t["name"] for t in data["tools"]}
+    err, data = describe_via_mcp(secret, topic="enchantments")
+    assert not err
+    assert "list_enchantments" in {t["name"] for t in data["tools"]}

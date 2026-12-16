@@ -311,10 +311,10 @@ def test_stale_approval_and_undo_roll_back_other_children(mcp, admin, se_active_
 
 
 @pytest.mark.story("A51")
-def test_describe_bundle_argument(mcp):
-    error, result = mcp("describe_mcp")
-    assert not error, result
-    data = result["structuredContent"]
+def test_describe_bundle_argument(describe_via_mcp, se_club, se_connection):
+    _, secret = create_token(se_connection.user, se_club, "Starting bundles describe")
+    error, data = describe_via_mcp(secret, topic="bundles")
+    assert not error, data
     tool = next(tool for tool in data["tools"] if tool["name"] == "propose_bundle")
     field = next(field for field in tool["fields"] if field["name"] == "starting_entries")
     assert not field["required"]
