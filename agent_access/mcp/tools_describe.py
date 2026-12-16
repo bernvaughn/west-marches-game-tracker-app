@@ -127,6 +127,12 @@ CHARACTER_BUILD_RULE = (
     "A first subclass of a class with no subclass choice adds that feature too. A "
     "character sees the choice only when the class has an active subclass for the "
     "character's edition. "
+    f"A feature can have uses: uses_kind is fixed ({rules.USES_MAX} at most), "
+    "proficiency or ability, with an uses_ability, and recharge is short, long, "
+    "short_or_long or dawn. level_table has columns and rows of text values by "
+    f"level: {rules.TABLE_COLUMNS_MAX} columns, {rules.TABLE_ROWS_MAX} rows, a column "
+    f"name of {rules.TABLE_COLUMN_NAME_MAX} characters and a value of "
+    f"{rules.TABLE_VALUE_MAX}. get_character gives uses_text and level_values. "
     "Only a club admin's connection may propose these changes. No tool deletes: "
     "set is_active false to deactivate. Nothing applies until a club admin approves."
 )
@@ -513,14 +519,16 @@ def describe_all(ctx) -> dict[str, Any]:
 
     # 16. Bundle rule in words
     bundle_rule = (
-        "propose_bundle takes one child list of at most 25 children: character_options "
+        "propose_bundle takes one child list of at most 25 children: new_tags (new tags that "
+        "items and enchantments in the bundle may use), character_options "
         "(club admin only: new or changed species, classes and backgrounds; a starting "
         "class or background entry in the bundle may name the new option), item_retires, "
         "item_updates, items (new items), enchantment_retires, enchantment_updates, "
         "enchantments, enchanted_items, shops, stock, at most one rotation, at most "
         "one downtime action, at most one quest, and starting_entries. Children apply in order: "
-        "item retires, then item updates, then new items, then enchantment retires, "
-        "enchantment updates, new enchantments and enchanted items, then shops, stock, the "
+        "new tags, character options, item retires, then item updates, then new items, "
+        "then enchantment retires, enchantment updates, new enchantments and enchanted items, "
+        "then shops, stock, the "
         "rotation, the action, the quest, and starting entries. Validation checks that a name "
         "freed by an earlier retire or rename can be reused by a later update or new "
         'item: retiring "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one '
