@@ -1,14 +1,25 @@
 """The feat_create and feat_update change kinds (A78).
 
 They add and edit the club's feats and follow the same rules as the club admin
-pages. Nothing is ever deleted on apply. Only a club admin's connection may
+pages. A feat name is unique per club within an edition (A85): a 2014 and a 2024
+feat may share a name, and a "both" feat clashes with every edition. Nothing is
+ever deleted on apply. Only a club admin's connection may
 propose them.
 """
 
 from django.db.models import Max
 
+from character_options.editions import BOTH, EDITION_2014, EDITION_2024, clash_q, edition_label
+
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .edition_names import (
+    clash_message,
+    clean_edition,
+    hidden_pick_count,
+    pending_payloads,
+    state_matches,
+)
 
 KIND_CREATE = "feat_create"
 LABEL_CREATE = "Add feat"
@@ -19,7 +30,7 @@ MAX_NAME = 60
 MAX_SORT = 2147483647
 CHANGED_MESSAGE = "This feat changed since it was proposed. Open it again and re-propose."
 _VALUE_FIELDS = ("name", "category", "prerequisite", "repeatable", "description", "sort_order")
-_UPDATE_FIELDS = (*_VALUE_FIELDS, "is_active")
+_UPDATE_FIELDS = (*_VALUE_FIELDS, "edition", "is_active")
 
 
 def feat_fields(feat) -> dict:
@@ -32,6 +43,7 @@ def feat_fields(feat) -> dict:
         "repeatable": feat.repeatable,
         "description": feat.description,
         "sort_order": feat.sort_order,
+        "edition": feat.edition,
         "is_active": feat.is_active,
     }
 
@@ -56,24 +68,28 @@ def _unknown(raw, allowed, errors):
         errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
 
-def _name_taken(club, name, exclude_pk=None) -> bool:
-    from character_options.editions import BOTH, clash_q
+def _clash(club, name, edition, exclude_pk=None):
+    """Return the first feat that clashes with `name` in `edition`, or None."""
     from character_options.models import Feat
 
-    # An update checks against its own edition; a new agent row is "both".
-    edition = BOTH
-    qs = Feat.objects.for_club(club).filter(name__iexact=name)
+    qs = Feat.objects.for_club(club).filter(name__iexact=name).filter(clash_q(edition))
     if exclude_pk is not None:
-        edition = Feat.objects.filter(pk=exclude_pk).values_list("edition", flat=True).first()
         qs = qs.exclude(pk=exclude_pk)
-    return qs.filter(clash_q(edition or BOTH)).exists()
+    return qs.first()
 
 
-def _taken_message(name) -> str:
-    return f"A feat named {name} already exists."
+def _taken_message(name, edition) -> str:
+    return clash_message("feat", name, "", edition)
 
 
-def _check_values(club, raw, errors, exclude_pk=None) -> dict:
+def _raise_if_taken(club, name, edition, exclude_pk=None) -> None:
+    row = _clash(club, name, edition, exclude_pk)
+    if row is not None:
+        msg = _taken_message(name, row.edition)
+        raise ChangeInvalid(msg, errors={"name": msg})
+
+
+def _check_values(raw, errors) -> dict:
     """Check the fields present in `raw`; return the cleaned ones."""
     from character_options import rules
 
@@ -84,8 +100,6 @@ def _check_values(club, raw, errors, exclude_pk=None) -> dict:
             errors["name"] = "Name is required."
         elif len(name.strip()) > MAX_NAME:
             errors["name"] = f"Name exceeds {MAX_NAME} characters."
-        elif _name_taken(club, name.strip(), exclude_pk):
-            errors["name"] = _taken_message(name.strip())
         else:
             values["name"] = name.strip()
     if "category" in raw:
@@ -120,6 +134,19 @@ def _check_values(club, raw, errors, exclude_pk=None) -> dict:
     return values
 
 
+def _check_name_clash(club, values, errors, row=None) -> None:
+    """Add a name error when the effective name and edition clash with a feat."""
+    if "name" in errors or "edition" in errors:
+        return
+    if "name" not in values and "edition" not in values:
+        return
+    name = values.get("name", row.name if row else None)
+    edition = values.get("edition", row.edition if row else BOTH)
+    clash = _clash(club, name, edition, row.pk if row else None)
+    if clash is not None:
+        errors["name"] = _taken_message(name, clash.edition)
+
+
 def _yes_no(value) -> str:
     return "Yes" if value else "No"
 
@@ -136,10 +163,14 @@ def _category_label(key) -> str:
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {*_VALUE_FIELDS}, errors)
+    _unknown(raw, {*_VALUE_FIELDS, "edition"}, errors)
     if "name" not in raw:
         errors["name"] = "Name is required."
-    values = _check_values(club, raw, errors)
+    values = _check_values(raw, errors)
+    edition = clean_edition(raw.get("edition"), errors)
+    if edition is not None:
+        values["edition"] = edition
+    _check_name_clash(club, values, errors)
     if errors:
         _fail(errors)
     return values
@@ -154,9 +185,8 @@ def apply_create(change, actor):
 
     payload = change.effective_payload
     name = payload["name"]
-    if _name_taken(change.club, name):
-        msg = _taken_message(name)
-        raise ChangeInvalid(msg, errors={"name": msg})
+    edition = payload.get("edition", BOTH)
+    _raise_if_taken(change.club, name, edition)
     sort_order = payload.get("sort_order")
     if sort_order is None:
         top = Feat.objects.for_club(change.club).aggregate(m=Max("sort_order"))["m"]
@@ -169,6 +199,7 @@ def apply_create(change, actor):
         repeatable=payload.get("repeatable", False),
         description=payload.get("description", ""),
         sort_order=sort_order,
+        edition=edition,
         is_srd=False,
     )
     change.applied = feat_fields(feat)
@@ -186,7 +217,7 @@ def undo_create(change, actor) -> None:
     feat = find_feat(change.club, (change.applied or {}).get("feat_id"))
     if feat is None:
         raise ChangeNotUndoable("The feat no longer exists")
-    if feat_fields(feat) != change.applied:
+    if not state_matches(feat_fields(feat), change.applied):
         raise ChangeNotUndoable("The feat was edited after it was added")
     picks, history = pick_usage(feat)
     if picks or history:
@@ -199,6 +230,7 @@ def diff_create(change) -> list[DiffRow]:
     sort_order = payload.get("sort_order")
     return [
         DiffRow("Name", "—", fmt_value(payload.get("name"))),
+        DiffRow("Edition", "—", edition_label(payload.get("edition", BOTH))),
         DiffRow("Category", "—", _category_label(payload.get("category", "general"))),
         DiffRow("Prerequisite", "—", fmt_value(payload.get("prerequisite"))),
         DiffRow("Repeatable", "—", _yes_no(payload.get("repeatable", False))),
@@ -225,7 +257,13 @@ def validate_update(club, raw: dict) -> dict:
             errors["feat_id"] = f"No feat with id {feat_id} in this club."
     if not any(f in raw for f in _UPDATE_FIELDS):
         errors["fields"] = "Give at least one field to change."
-    values = _check_values(club, raw, errors, exclude_pk=feat.pk if feat else None)
+    values = _check_values(raw, errors)
+    if raw.get("edition") is not None:
+        edition = clean_edition(raw["edition"], errors)
+        if edition is not None:
+            values["edition"] = edition
+    if feat is not None:
+        _check_name_clash(club, values, errors, feat)
     if not errors and feat is not None:
         current = feat_fields(feat)
         if all(current[k] == v for k, v in values.items()):
@@ -255,12 +293,15 @@ def apply_update(change, actor):
     feat = find_feat(change.club, payload["feat_id"])
     if feat is None:
         raise ChangeInvalid(f"No feat with id {payload['feat_id']}.")
-    if feat_fields(feat) != change.before:
+    if not state_matches(feat_fields(feat), change.before):
         raise ChangeInvalid(CHANGED_MESSAGE)
-    name = payload.get("name")
-    if name is not None and _name_taken(change.club, name, feat.pk):
-        msg = _taken_message(name)
-        raise ChangeInvalid(msg, errors={"name": msg})
+    if "name" in payload or "edition" in payload:
+        _raise_if_taken(
+            change.club,
+            payload.get("name", feat.name),
+            payload.get("edition", feat.edition),
+            feat.pk,
+        )
     _save_fields(feat, payload)
     change.applied = feat_fields(feat)
     change.target = feat
@@ -275,11 +316,14 @@ def undo_update(change, actor) -> None:
     feat = find_feat(change.club, change.effective_payload["feat_id"])
     if feat is None:
         raise ChangeNotUndoable("The feat no longer exists")
-    if feat_fields(feat) != change.applied:
+    if not state_matches(feat_fields(feat), change.applied):
         raise ChangeNotUndoable("The feat was edited after it was approved")
     before = change.before
-    if _name_taken(change.club, before["name"], feat.pk):
-        raise ChangeNotUndoable(f"The old name is now taken. {_taken_message(before['name'])}")
+    old_edition = before.get("edition", feat.edition)
+    clash = _clash(change.club, before["name"], old_edition, feat.pk)
+    if clash is not None:
+        message = _taken_message(before["name"], clash.edition)
+        raise ChangeNotUndoable(f"The old name is now taken. {message}")
     _save_fields(feat, before)
 
 
@@ -288,6 +332,15 @@ def diff_update(change) -> list[DiffRow]:
     before = change.before or {}
     old_name = before.get("name")
     rows = [DiffRow("Name", fmt_value(old_name), fmt_value(payload.get("name", old_name)))]
+    if "edition" in payload:
+        old = before.get("edition")
+        rows.append(
+            DiffRow(
+                "Edition",
+                edition_label(old) if "edition" in before else "—",
+                edition_label(payload["edition"]),
+            )
+        )
     if "category" in payload:
         rows.append(
             DiffRow(
@@ -314,6 +367,64 @@ def diff_update(change) -> list[DiffRow]:
     return rows
 
 
+def _row_name_edition(cleaned, row):
+    name = cleaned.get("name", row.name if row else None)
+    edition = cleaned.get("edition", row.edition if row else BOTH)
+    return name, edition
+
+
+def _pending_clash(club, cleaned, exclude_ids) -> dict:
+    """Return a name error when another pending feat proposal holds the name and edition."""
+    from character_options.models import Feat
+
+    if "name" not in cleaned and "edition" not in cleaned:
+        return {}
+    own = find_feat(club, cleaned["feat_id"]) if "feat_id" in cleaned else None
+    if "feat_id" in cleaned and own is None:
+        return {}
+    name, edition = _row_name_edition(cleaned, own)
+    if not name:
+        return {}
+    for _pk, kind, payload in pending_payloads(club, (KIND_CREATE, KIND_UPDATE), exclude_ids):
+        if kind == KIND_UPDATE:
+            if "name" not in payload and "edition" not in payload:
+                continue
+            if payload.get("feat_id") == cleaned.get("feat_id"):
+                continue
+            row = Feat.objects.for_club(club).filter(pk=payload.get("feat_id")).first()
+            if row is None:
+                continue
+            other_name, other_edition = _row_name_edition(payload, row)
+        else:
+            other_name = payload.get("name")
+            other_edition = payload.get("edition", BOTH)
+        if not isinstance(other_name, str) or other_name.strip().lower() != name.lower():
+            continue
+        if BOTH in (edition, other_edition) or edition == other_edition:
+            return {"name": clash_message("feat", name, "in a pending proposal", other_edition)}
+    return {}
+
+
+def _warnings(change) -> list[str]:
+    """Warn when an edition change hides a feat that characters picked."""
+    payload = change.effective_payload or {}
+    new = payload.get("edition")
+    if new is None:
+        return []
+    feat = find_feat(change.club, payload.get("feat_id"))
+    if feat is None or new == feat.edition:
+        return []
+    count = hidden_pick_count(feat, new)
+    if not count:
+        return []
+    hidden = EDITION_2014 if new == EDITION_2024 else EDITION_2024
+    who = "1 character" if count == 1 else f"{count} characters"
+    return [
+        f"{who} on {hidden} rules picked this. They keep it, "
+        f"but new {hidden} characters will not see it."
+    ]
+
+
 register(
     ChangeKind(
         key=KIND_CREATE,
@@ -324,6 +435,7 @@ register(
         undo=undo_create,
         diff=diff_create,
         club_admin_only=True,
+        pending_clash=_pending_clash,
     )
 )
 
@@ -338,5 +450,7 @@ register(
         undo=undo_update,
         diff=diff_update,
         club_admin_only=True,
+        pending_clash=_pending_clash,
+        warnings=_warnings,
     )
 )

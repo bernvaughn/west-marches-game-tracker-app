@@ -12,7 +12,18 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.conf import settings
 from django.dispatch import Signal
 
-FEATURES = ("schedule", "calendar", "rsvp", "attendance", "report", "wrapup", "recap", "settings")
+FEATURES = (
+    "schedule",
+    "calendar",
+    "rsvp",
+    "attendance",
+    "report",
+    "wrapup",
+    "recap",
+    "settings",
+    "rumours",
+    "lineup",
+)
 
 # --- Timezone helpers --------------------------------------------------------
 

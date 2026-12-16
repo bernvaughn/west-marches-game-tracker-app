@@ -9,6 +9,7 @@ section for that kind.
 
 import copy
 
+from character_options.editions import edition_label
 from items.coin_range import format_coin_range
 
 from .change_kinds import (
@@ -1078,7 +1079,69 @@ def preview_enchanted_item(change):
     return ("agent_access/changes/preview/enchanted_item.html", ctx)
 
 
+def _feature_sort_key(row):
+    """Level, then given sort_order (a missing one sorts last), then name."""
+    order = row.get("sort_order")
+    return (row.get("level") or 1, order is None, order or 0, str(row.get("name", "")).casefold())
+
+
+def feature_levels(rows):
+    """Group feature row dicts by level, sorted, as ``[{"level": n, "rows": [...]}]``."""
+    levels = []
+    for row in sorted(rows, key=_feature_sort_key):
+        level = row.get("level") or 1
+        if not levels or levels[-1]["level"] != level:
+            levels.append({"level": level, "rows": []})
+        levels[-1]["rows"].append(row)
+    return levels
+
+
+def _feature_row(feature, default_edition, child=None):
+    # An absent edition takes the subclass's; an explicit "" means both editions.
+    edition = feature["edition"] if "edition" in feature else default_edition
+    return {
+        "name": feature.get("name", ""),
+        "level": feature.get("level"),
+        "sort_order": feature.get("sort_order"),
+        "description": feature.get("description", ""),
+        "edition_label": edition_label(edition or ""),
+        "child": child,
+    }
+
+
+def preview_subclass(change, feature_children=()):
+    """A subclass with its features grouped by level."""
+    from character_options.models import CharacterClass
+
+    payload = change.effective_payload or {}
+    edition = payload.get("edition") or ""
+    class_name = ""
+    class_id = payload.get("class_id")
+    if class_id:
+        found = CharacterClass.objects.for_club(change.club).filter(pk=class_id).first()
+        class_name = found.name if found else ""
+    if not class_name:
+        class_name = _sibling_field(change, payload.get("class_ref"), "name") or ""
+    rows = [
+        _feature_row(f, edition) for f in (payload.get("features") or []) if isinstance(f, dict)
+    ]
+    rows += [_feature_row(fp or {}, edition, card) for fp, card in feature_children]
+    return (
+        "agent_access/changes/preview/subclass.html",
+        {
+            "change": change,
+            "name": payload.get("name", ""),
+            "class_name": class_name,
+            "description": payload.get("description", ""),
+            "edition_label": edition_label(edition),
+            "levels": feature_levels(rows),
+            "feature_count": len(rows),
+        },
+    )
+
+
 PREVIEWS = {
+    "subclass_create": preview_subclass,
     "downtime_action_create": preview_downtime_action,
     "downtime_action_update": preview_downtime_action,
     "downtime_action_retire": preview_downtime_action,
@@ -1111,13 +1174,24 @@ PREVIEWS = {
 }
 
 
-def preview_for(change):
+def preview_for(change, **extra):
     """Return ``(template_name, context)`` for a change, or ``None``."""
     fn = PREVIEWS.get(change.kind)
     if fn is None:
         return None
     try:
-        return fn(change)
+        return fn(change, **extra)
     except Exception:
         # Never let a preview failure break the review page.
         return None
+
+
+def kind_warnings(kind, change):
+    """Review-page warnings from the kind's optional hook. A failing hook gives none."""
+    hook = getattr(kind, "warnings", None)
+    if hook is None:
+        return []
+    try:
+        return list(hook(change))
+    except Exception:
+        return []
