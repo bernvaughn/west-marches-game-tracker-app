@@ -62,6 +62,7 @@ TITLE_BLOCK_ALLOWLIST = {
 
 # Templates that are widgets/partials and don't extend base.html
 TEMPLATE_SKIP_EXTENDS = {
+    "templates/500.html",
     "templates/forms/",
     "templates/partials/",
     "templates/components/",
