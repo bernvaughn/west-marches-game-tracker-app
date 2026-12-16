@@ -1,0 +1,3 @@
+summary = "Site admins can retire or restore many items, tags and enchantments at once from the Django admin. The convert-to-stacked action now shows on the item list."
+audience = "admin"
+stories = ["U213"]
