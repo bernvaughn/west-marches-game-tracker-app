@@ -4605,6 +4605,7 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - `propose_tag_retire` and `propose_tag_delete` work only on a club admin's connection. A game master's connection can propose a new tag only.
 - A delete is refused, when proposed and again when approved, if an item (retired too), an enchantment rule, a shop department, a buy list entry, an adventure choice gate or another pending proposal uses the tag.
 - A refused approval changes nothing and the proposal stays pending. A club admin can still delete a used tag in the app.
+- A bundle can hold `new_tags`. Items and enchantments in the same bundle use them, so one approval creates each tag once and tags the items. Approval, "Waiting for" and undo follow tag name order.
 
 ## Round 87: species traits carry the right rules edition (2026-12-16)
 
@@ -4867,6 +4868,12 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The same checks as the admin form apply. Old proposals without these fields still undo.
 
 ## Round 80: security hardening (2026-12-16)
+
+**U484 OAuth settings follow RFC 9700.** As a club admin, I want agent sign-in to follow the current OAuth security rules, so a stolen token does little harm. *(agent_access)*
+- The password and implicit grants are off, and a token in the query string is refused.
+- Stored access and refresh tokens are kept as hashes only.
+- A refresh token unused for 30 days is refused, and a replayed refresh token revokes its family.
+- The deploy check fails on any `oauth2_provider` warning.
 
 **U485 Vendored front-end files are checked for advisories.** As a club admin, I want the weekly scan to check the vendored htmx, Alpine, Bootstrap, Bootswatch and Bootstrap Icons files, so a new advisory reaches the Security tab. *(scripts)*
 - `static/vendor/manifest.toml` lists each library with its version and paths, and a test fails if a version does not match its file.

@@ -201,7 +201,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--wm-space-4);
+  align-items: start;
 }
+/* Overrides Bootstrap h-100 on the card partials so each card keeps its own height. */
+.wm-dashboard-grid > * { height: auto !important; }
 
 .wm-dashboard-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--wm-space-3); }
 .wm-dashboard-stat { min-width: 0; }

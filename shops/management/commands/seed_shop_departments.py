@@ -17,6 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from shops.department_seed import seed_general_store_departments
 
 
@@ -56,6 +57,8 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.WARNING("DRY RUN - changes will be rolled back"))
             with transaction.atomic():
                 result = seed_general_store_departments(club)
+                if apply and not result.no_shop:
+                    record_catch_up(club, "seed_shop_departments")
                 if not apply:
                     transaction.set_rollback(True)
             if result.no_shop:
