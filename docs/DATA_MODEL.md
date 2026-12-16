@@ -317,6 +317,13 @@ All models are club-scoped with `club_path` set and use `ClubScopedManager`. Chi
 
 All three models are club-scoped via `club_path` and `ClubScopedManager` (or `AppendOnlyManager` for PlayerItemChange).
 
+### achievements
+
+- **CharacterAchievement**: one earned achievement. Club-scoped. Fields: `club`, `character`, `key` (blank for a GM-given one), `title`, `note` (GM-given only), `earned_on` (date), `given_by` (nullable Membership), `backfilled` (filled in silently, no notice), `created`. A unique constraint on (`character`, `key`) applies when `key` is not blank. Index on (`club`, `earned_on`). A rule row is never taken away; only a GM-given row can be removed.
+- **AchievementState**: one per character. `known_rules` is a JSON list of the rule keys the character was checked against. A rule key missing from it, or a missing state, makes `sync` store the achievement as backfilled. A new Character gets a state with every current rule key.
+
+Rules live in `achievements/rules/*.py` and register at import time. `achievements.services.sync` runs once per character per transaction, on commit, after a rule trigger record is saved.
+
 ## Demo sandboxes
 
 Used only when `DJANGO_DEMO_MODE=1` (app `sandbox`).

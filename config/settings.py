@@ -107,6 +107,7 @@ INSTALLED_APPS = [
     "player_items",
     "pets",
     "sandbox",
+    "achievements",
 ]
 
 MIDDLEWARE = [
