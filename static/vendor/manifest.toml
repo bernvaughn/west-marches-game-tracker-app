@@ -1,0 +1,42 @@
+# Vendored front-end packages. scripts/pip_audit_to_sarif.py asks OSV (npm) about each one.
+# When you replace a file, update version and paths here in the same commit.
+# version_marker is the text that must appear in version_file. With no marker, the version
+# must appear in every entry of paths.
+
+[[package]]
+name = "htmx"
+npm = ["htmx.org"]
+version = "2.0.4"
+paths = ["static/htmx.min.js"]
+version_file = "static/htmx.min.js"
+version_marker = 'version:"{version}"'
+
+[[package]]
+name = "Alpine"
+npm = ["alpinejs", "@alpinejs/csp"]
+version = "3.13.3"
+paths = ["static/vendor/alpinejs/alpine.min.js"]
+version_file = "static/vendor/alpinejs/alpine.min.js"
+version_marker = 'version:"{version}"'
+
+[[package]]
+name = "Bootstrap"
+npm = ["bootstrap"]
+version = "5.3.3"
+paths = ["static/vendor/bootstrap-5.3.3/"]
+version_file = "static/vendor/bootstrap-5.3.3/css/bootstrap.min.css"
+version_marker = "v{version} (https://getbootstrap.com/)"
+
+[[package]]
+name = "Bootswatch"
+npm = ["bootswatch"]
+version = "5.3.3"
+paths = ["static/vendor/bootswatch-5.3.3/"]
+version_file = "static/vendor/bootswatch-5.3.3/journal/bootstrap.min.css"
+version_marker = "Bootswatch v{version}"
+
+[[package]]
+name = "Bootstrap Icons"
+npm = ["bootstrap-icons"]
+version = "1.11.3"
+paths = ["static/vendor/bootstrap-icons-1.11.3/"]
