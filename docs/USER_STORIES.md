@@ -4617,7 +4617,7 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 ## Round 87: species traits carry the right rules edition (2026-12-16)
 
-**U517 Species traits follow the rules edition.** As a club admin, I want species traits to carry the right rules edition, so that characters don't get bonuses or traits from the wrong rules. *(character_options, character_build)*
+**U518 Species traits follow the rules edition.** As a club admin, I want species traits to carry the right rules edition, so that characters don't get bonuses or traits from the wrong rules. *(character_options, character_build)*
 - Half-Elf and Half-Orc stay available in both editions. Only their "Ability Score Increase" is 2014, so a 2024 character does not get ability scores twice.
 - The three Goliath features (Giant Ancestry, Large Form, Powerful Build) are 2024. Goliath stays available in both editions. 2014 clubs add their own Goliath traits.
 - Aasimar is available in both editions. Orc stays 2024.

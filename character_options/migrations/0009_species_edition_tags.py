@@ -19,7 +19,7 @@ def backward(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("character_options", "0007_remove_srd_subclass_sentence"),
+        ("character_options", "0008_customvaluereview"),
     ]
 
     operations = [

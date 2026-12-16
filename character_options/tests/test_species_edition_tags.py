@@ -21,7 +21,7 @@ from character_options.srd import species_backgrounds_feats as data2024
 from character_options.srd_seed import seed_srd_features
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U517")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U518")]
 
 
 def _feature(club, species, name):

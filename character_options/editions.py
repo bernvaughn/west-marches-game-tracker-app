@@ -58,7 +58,7 @@ def backfill_editions(subclass_model, feat_model, feature_model, species_model):
     """Tag the SRD rows seeded before editions existed as 2024.
 
     Works on real or historical models, so a migration can call it.
-    Migration 0008 retags the Goliath features to 2024 later.
+    Migration 0009 retags the Goliath features to 2024 later.
     """
     subclass_model.objects.filter(is_srd=True).update(edition=EDITION_2024)
     feat_model.objects.filter(is_srd=True).update(edition=EDITION_2024)
