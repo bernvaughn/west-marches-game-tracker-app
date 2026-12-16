@@ -86,16 +86,16 @@ def pending_naming(club, tag, exclude=None) -> bool:
     if exclude is not None:
         qs = qs.exclude(pk=exclude.pk)
     wanted = tag.name.casefold()
-    for change in qs:
-        if change.kind == KIND_RETIRE:
-            for payload in (change.payload, change.edited_payload):
+    for other in qs:
+        if other.kind == KIND_RETIRE:
+            for payload in (other.payload, other.edited_payload):
                 name = (payload or {}).get("name")
                 if isinstance(name, str) and name.strip().casefold() == wanted:
                     return True
             continue
         names: set[str] = set()
-        _collect_names(change.payload, names)
-        _collect_names(change.edited_payload, names)
+        _collect_names(other.payload, names)
+        _collect_names(other.edited_payload, names)
         if wanted in names:
             return True
     return False
