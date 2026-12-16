@@ -28,12 +28,20 @@ urlpatterns = [
     path("oauth/revoke_token/", views.cors(dot.RevokeTokenView.as_view()), name="revoke-token"),
     path(
         "oauth/register/",
-        views.cors(views.PublicClientRegistrationView.as_view()),
+        views.cors(
+            views.dcr_rate_limit(views._dcr_key_registration)(
+                views.PublicClientRegistrationView.as_view()
+            )
+        ),
         name="dcr-register",
     ),
     path(
         "oauth/register/<str:client_id>/",
-        views.cors(dot.DynamicClientRegistrationManagementView.as_view()),
+        views.cors(
+            views.dcr_rate_limit(views._dcr_key_management)(
+                views.PublicClientManagementView.as_view()
+            )
+        ),
         name="dcr-register-management",
     ),
 ]

@@ -134,16 +134,23 @@ def test_detail_page_shows_labels(gm_connection, club, club_admin_client, hex_ma
     assert ">forest<" not in html
 
 
-def test_feature_toggle_and_describe(mcp, gm_connection, club, hex_map, club_features_off):
+def test_feature_toggle_and_describe(
+    mcp, describe_via_mcp, gm_connection, club, hex_map, club_features_off
+):
     secret = gm_connection[1]
-    _, res = mcp(secret, "describe_mcp")
-    text = str(res)
-    assert "map_terrain" in text and "terrains" in text and "max_terrain_tiles" in text
+    _, data = describe_via_mcp(secret)
+    assert "map_terrain" in {k["key"] for k in data["kinds"]}
+    assert "terrains" in data["allowed_values"]
+    assert "max_terrain_tiles" in data["limits"]
     club_features_off(club, "map")
     _, res = propose(mcp, secret, hex_map, tile_list((3, 0, "forest")))
     assert res.get("isError")
-    _, res = mcp(secret, "describe_mcp")
-    assert "map_terrain" not in str(res)
+    _, data = describe_via_mcp(secret)
+    assert "map_terrain" not in {k["key"] for k in data["kinds"]}
+    refused, res = describe_via_mcp(secret, topic="map")
+    assert refused and "turned off" in res["content"][0]["text"]
+    refused, res = describe_via_mcp(secret, tool="propose_map_terrain")
+    assert refused and "turned off" in res["content"][0]["text"]
     _, res = mcp(
         secret,
         "validate",

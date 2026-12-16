@@ -1,0 +1,3 @@
+summary = "The page where you connect an agent now shows where the agent sends you and who registered it, so you can check that you started the connection."
+audience = "gm"
+stories = ["U480"]

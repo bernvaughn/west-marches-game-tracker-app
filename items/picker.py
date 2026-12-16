@@ -3,7 +3,7 @@
 from django.db.models import Exists, F, OuterRef, Q, Value
 from django.db.models.functions import Replace
 
-from .models import Item, ItemTag, RecentItemPick
+from .models import Item, ItemTag, RecentItemPick, normalize_tag_name
 
 DEFAULT_LIMIT = 30
 RECENT_PICKS_LIMIT = 10
@@ -40,7 +40,13 @@ def _query_filter(query, deep=False, include_gm_details=False):
     for word in words:
         if len(word) >= 2:  # Only match tag words of length >= 2
             q_objects |= Q(
-                Exists(ItemTag.objects.filter(items=OuterRef("pk"), name__icontains=word))
+                Exists(
+                    ItemTag.objects.annotate(
+                        _spaced=Replace("name", Value("_"), Value(" "))
+                    ).filter(
+                        items=OuterRef("pk"), _spaced__icontains=normalize_tag_name(word) or word
+                    )
+                )
             )
             if deep:
                 q_objects |= Q(description__icontains=word) | Q(details__icontains=word)
