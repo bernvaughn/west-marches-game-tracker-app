@@ -187,7 +187,6 @@ def _line(hero):
 @pytest.mark.story("U455")
 def test_subclass_line_follows_the_club_list(club, hero, fighter):
     _choice(club, fighter)
-    assert _line(hero) == ("Your club has no Fighter subclass yet. Ask your club admin to add one.")
     champ = Subclass.objects.create(
         club=club, character_class=fighter, name="Champion", sort_order=2
     )
@@ -199,6 +198,17 @@ def test_subclass_line_follows_the_club_list(club, hero, fighter):
     champ.is_active = False
     champ.save()
     assert _line(hero) == "Subclasses in your club: Battle Master."
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U455")
+def test_subclass_line_says_none_when_the_picked_subclass_is_off(club, hero, fighter):
+    choice = _choice(club, fighter)
+    sub = Subclass.objects.create(club=club, character_class=fighter, name="Champion")
+    CharacterChoice.objects.create(character=hero, feature=choice, slot=0, subclass=sub)
+    sub.is_active = False
+    sub.save()
+    assert _line(hero) == "Your club has no Fighter subclass yet. Ask your club admin to add one."
 
 
 @pytest.mark.django_db

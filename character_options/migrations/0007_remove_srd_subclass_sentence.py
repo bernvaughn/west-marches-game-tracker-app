@@ -16,7 +16,7 @@ def backward(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("character_options", "0005_edition"),
+        ("character_options", "0006_optionfeature_uses_recharge_level_table"),
     ]
 
     operations = [
