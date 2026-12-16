@@ -111,8 +111,9 @@ def update_pending(
             cleaned = kind.validate(connection.club, raw_payload)
         except ChangeInvalid as exc:
             raise PendingUpdateError(str(exc), errors=getattr(exc, "errors", {})) from exc
-        if kind.pending_clash is not None:
-            clashes = kind.pending_clash(connection.club, cleaned, {change.pk})
+        pending_clash = getattr(kind, "pending_clash", None)
+        if pending_clash is not None:
+            clashes = pending_clash(connection.club, cleaned, {change.pk})
             if clashes:
                 raise PendingUpdateError(next(iter(clashes.values())), errors=clashes)
         before = kind.snapshot(connection.club, cleaned)

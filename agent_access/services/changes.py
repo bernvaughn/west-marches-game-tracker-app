@@ -80,8 +80,9 @@ def propose(
 
     # Validate and snapshot (no DB writes yet)
     cleaned = kind.validate(connection.club, raw)
-    if kind.pending_clash is not None:
-        clashes = kind.pending_clash(connection.club, cleaned, set())
+    pending_clash = getattr(kind, "pending_clash", None)
+    if pending_clash is not None:
+        clashes = pending_clash(connection.club, cleaned, set())
         if clashes:
             raise ChangeInvalid(next(iter(clashes.values())), errors=clashes)
     before = kind.snapshot(connection.club, cleaned)
