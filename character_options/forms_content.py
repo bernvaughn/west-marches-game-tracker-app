@@ -61,7 +61,12 @@ class SubclassForm(forms.ModelForm):
                 Subclass.objects.for_club(self.club).filter(character_class=self.character_class)
             )
         if commit:
+            is_new = obj._state.adding
             obj.save()
+            if is_new:
+                from character_options.services import ensure_subclass_choice
+
+                ensure_subclass_choice(self.character_class)
         return obj
 
 
