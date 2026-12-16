@@ -18,7 +18,7 @@ from ..change_kinds import get as get_kind
 from ..change_kinds.item import _weight_lb, validate_weight_lb
 from ..field_help import field_help, field_label
 from ..models import ProposedChange
-from ..previews import preview_for
+from ..previews import kind_warnings, preview_for
 from ..services.bulk import BULK_APPROVE_LIMIT, SESSION_KEY, BulkResult
 from ..services.changes import approve, edit, reject, undo
 from ..services.plan_room import PlanLimitRefused, flash_limit
@@ -355,6 +355,7 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         "replaced_at": replaced_at,
         "similar_items": similar_items,
         "similar_warning": similar_warning,
+        "kind_warnings": kind_warnings(kind, change),
     }
     if usage is not None:
         ctx["usage"] = usage

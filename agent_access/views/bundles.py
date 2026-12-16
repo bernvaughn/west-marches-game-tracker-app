@@ -27,7 +27,7 @@ from ..change_kinds.bundle import (
     waiting_names,
 )
 from ..models import ProposedChange
-from ..previews import preview_for
+from ..previews import kind_warnings, preview_for
 from ..services.changes import approve, reject, undo
 from ..services.plan_room import PlanLimitRefused, flash_limit
 from ..similar_names import find_similar_item_names
@@ -66,6 +66,12 @@ def _child_cards(parent, club):
         for child in children
         if child.kind == "item_create" and child.temp_id in approved_temp_ids
     }
+    subclass_ids = {c.temp_id for c in children if c.kind == "subclass_create" and c.temp_id}
+    grouped = {}
+    for child in children:
+        ref = (child.effective_payload or {}).get("source_ref")
+        if child.kind == "option_feature_create" and ref in subclass_ids:
+            grouped[child.pk] = ref
     cards = []
     for child in children:
         try:
@@ -146,8 +152,19 @@ def _child_cards(parent, club):
                 "replaced_edits": replaced,
                 "feature_off": off_label is not None,
                 "feature_off_label": off_label,
+                "warnings": kind_warnings(kind, child),
+                "grouped": child.pk in grouped,
             }
         )
+    for card in cards:
+        if card["child"].kind != "subclass_create":
+            continue
+        members = [
+            (c["child"].effective_payload, c)
+            for c in cards
+            if c["grouped"] and grouped[c["child"].pk] == card["child"].temp_id
+        ]
+        card["preview"] = preview_for(card["child"], feature_children=members)
     return cards
 
 
