@@ -1,6 +1,6 @@
 # Data model outline (draft)
 
-A plain-language outline of the records each app keeps and how they connect, built from `docs/USER_STORIES.md`. Names are tentative. No code is implied.
+A plain-language outline of the records each app keeps and how they connect, built from `docs/stories/INDEX.md`. Names are tentative. No code is implied.
 
 ## How the pieces connect
 

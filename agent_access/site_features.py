@@ -7,14 +7,9 @@ wants already exists before asking for it.
 from __future__ import annotations
 
 import functools
-import re
-from pathlib import Path
 
 from agent_access.mcp.limits import DEFAULT_LIST_LIMIT, MAX_LIMIT, MAX_TEXT
-
-_STORY_LINE = re.compile(r"\*\*([A-Z]\d+) (.+?)\.\*\* (.*)")
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-_STORIES_PATH = _REPO_ROOT / "docs" / "USER_STORIES.md"
+from core.stories import load_stories
 
 
 def _cap(text: str) -> str:
@@ -26,31 +21,14 @@ def _cap(text: str) -> str:
 
 @functools.cache
 def _load_stories() -> list[dict]:
-    """Load shipped user stories from docs/USER_STORIES.md, once per process.
+    """Load shipped user stories from docs/stories/, once per process.
 
     Each story keeps its id, title and text (the story sentence plus the
-    bullets that follow). A missing file yields an empty list, never an error.
+    bullets that follow). A missing folder yields an empty list, never an error.
     """
-    try:
-        raw = _STORIES_PATH.read_text(encoding="utf-8")
-    except OSError:
-        return []
-
-    stories: list[dict] = []
-    buffer = ""
-    for line in raw.splitlines():
-        match = _STORY_LINE.match(line)
-        if match:
-            if buffer:
-                stories[-1]["text"] = _cap(buffer)
-                buffer = ""
-            story_id, title, sentence = match.groups()
-            stories.append({"id": story_id, "title": title, "text": sentence.strip() + " "})
-        elif line.startswith("- ") and stories:
-            buffer += line[2:].strip() + " "
-    if buffer:
-        stories[-1]["text"] = _cap(buffer)
-    return stories
+    return [
+        {"id": story.id, "title": story.title, "text": _cap(story.text)} for story in load_stories()
+    ]
 
 
 @functools.cache
