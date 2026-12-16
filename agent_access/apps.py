@@ -28,3 +28,9 @@ class AgentAccessConfig(AppConfig):
             40,
             icon="lightbulb",
         )
+
+        from accounts.signals import password_set
+
+        from .revocation import on_password_set
+
+        password_set.connect(on_password_set, dispatch_uid="agent_access.revoke_on_password_set")
