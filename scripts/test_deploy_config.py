@@ -67,8 +67,10 @@ def test_mail_systemd_unit():
         "Group=deploy",
         "WorkingDirectory=/srv/app",
         "EnvironmentFile=/etc/downtime.env",
-        "ExecStart=/srv/app/.venv/bin/python manage.py run_mail_jobs",
-        "Type=oneshot",
+        "ExecStart=/srv/app/.venv/bin/python manage.py mail_worker",
+        "Type=simple",
+        "Restart=always",
+        "RestartSec=5",
         "StandardOutput=journal",
         "StandardError=journal",
         "After=network.target",
@@ -77,6 +79,8 @@ def test_mail_systemd_unit():
 
     for key in required_keys:
         assert key in content, f"Missing required key in mail unit: {key}"
+
+    assert not (DEPLOY_DIR / "downtime-mail.timer").exists()
 
     # Must NOT have /opt/downtime anywhere
     assert "/opt/downtime" not in content, "Must not reference /opt/downtime"
