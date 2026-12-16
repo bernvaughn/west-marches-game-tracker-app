@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Reset calendar link - {{ club.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Reset calendar link" subtitle=club.name %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Before you reset" %}
+<ul>
+  <li>Everyone in the club is unsubscribed from the club calendar.</li>
+  <li>Each person must subscribe again from the Sessions page.</li>
+  <li>Use this only to stop someone from using the calendar link.</li>
+  <li>Deactivate that person first, so they cannot get the new link.</li>
+</ul>
+<form method="post" action="{% url 'play_sessions:feed_reset' club.slug %}" class="wm-form-actions">
+  {% csrf_token %}
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" name="notify_members" id="id_notify_members"{% if unavailable_reason %} disabled{% else %} checked{% endif %}>
+    <label class="form-check-label" for="id_notify_members">Email club members about this</label>
+    {% if unavailable_reason %}
+    <div class="form-text">{{ unavailable_reason }} Nobody will be notified.</div>
+    {% else %}
+    <div class="form-text">Sends one email to each of the {{ member_count }} current member{{ member_count|pluralize }}.</div>
+    {% endif %}
+  </div>
+  <button type="submit" class="btn btn-danger">Reset calendar link</button>
+  <a class="btn btn-outline-secondary" href="{% url 'play_sessions:calendar' club.slug %}">Cancel</a>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}
