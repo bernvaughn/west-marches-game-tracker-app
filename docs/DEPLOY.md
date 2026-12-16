@@ -49,6 +49,8 @@ The whitelist rate limit counts POSTs per club admin. Set these optional variabl
 - `RATELIMIT_WHITELIST_ATTEMPTS` defaults to 30 POSTs per window.
 - `RATELIMIT_WHITELIST_WINDOW` defaults to 3600 seconds.
 
+Rate limit counters live in `/var/lib/downtime/cache`, so both gunicorn workers share them. The app makes the directory on first use.
+
 Do the setup in this order:
 1. Run the first deploy (section 3, first command). It clones the repo into `/srv/app`, installs `/srv/app/.venv`, migrates, and collects static files.
 2. That first deploy then fails at its "restart service" step, because the unit file is not installed yet. This is expected. The health check does not run.
