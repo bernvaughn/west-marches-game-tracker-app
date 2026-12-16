@@ -33,12 +33,12 @@ def test_item_gate_uses_owned_quantity(character, action, item, make_adventure, 
 
 
 def test_retired_tag_gate_still_matches_owned_items(character, action, item, make_adventure):
-    tag = ItemTag.objects.create(club=action.club, name="Light", retired=True)
+    tag = ItemTag.objects.create(club=action.club, name="light", retired=True)
     choice = make_choice(make_adventure, action, {"tag": tag})
     record(character, "award", [Line(item=item, quantity=1)])
-    assert gate_state(character, choice) == (LOCKED, "Needs an item tagged Light")
+    assert gate_state(character, choice) == (LOCKED, "Needs an item tagged light")
     item.tags.add(tag)
-    assert gate_state(character, choice) == (OPEN, "Needs an item tagged Light")
+    assert gate_state(character, choice) == (OPEN, "Needs an item tagged light")
 
 
 @pytest.mark.parametrize(("score", "state"), [(None, HIDDEN), (11, HIDDEN), (12, OPEN), (30, OPEN)])
