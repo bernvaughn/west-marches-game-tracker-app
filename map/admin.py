@@ -49,6 +49,17 @@ class HexMapAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club"]
     list_select_related = ["club"]
     date_hierarchy = "club__created"
+    actions = ["archive_selected", "unarchive_selected"]
+
+    @admin.action(description="Archive selected maps", permissions=["change"])
+    def archive_selected(self, request, queryset):
+        count = queryset.update(archived=True)
+        self.message_user(request, f"Archived {count}.")
+
+    @admin.action(description="Unarchive selected maps", permissions=["change"])
+    def unarchive_selected(self, request, queryset):
+        count = queryset.update(archived=False)
+        self.message_user(request, f"Unarchived {count}.")
 
 
 @admin.register(Tile)
