@@ -156,14 +156,11 @@ def usage(kind_slug, option):
     return result.character_count, result.entry_count
 
 
-def pick_usage(obj):
-    """Return (picks, history) counts of recorded picks tied to a content object.
+def pick_filters(obj):
+    """Return (pick_q, history_q) that match the picks tied to a content object.
 
-    Works for Species, CharacterClass, Background, Subclass, Feat, OptionFeature
-    and FeatureOption. Picks and history rows both block a delete.
+    Either value is None when it does not apply. Both are None for an unknown type.
     """
-    from character_build.models import CharacterChoice, CharacterChoiceChange
-
     if isinstance(obj, CharacterClass):
         pick_q = Q(feature__character_class=obj) | Q(feature__subclass__character_class=obj)
         pick_q |= Q(subclass__character_class=obj)
@@ -184,6 +181,20 @@ def pick_usage(obj):
     elif isinstance(obj, Background):
         pick_q = history_q = Q(feature__background=obj)
     else:
+        return None, None
+    return pick_q, history_q
+
+
+def pick_usage(obj):
+    """Return (picks, history) counts of recorded picks tied to a content object.
+
+    Works for Species, CharacterClass, Background, Subclass, Feat, OptionFeature
+    and FeatureOption. Picks and history rows both block a delete.
+    """
+    from character_build.models import CharacterChoice, CharacterChoiceChange
+
+    pick_q, history_q = pick_filters(obj)
+    if pick_q is None:
         return 0, 0
     picks = CharacterChoice.objects.filter(pick_q).count()
     history = CharacterChoiceChange.objects.filter(history_q).count() if history_q else 0

@@ -6,7 +6,7 @@ from agent_access.previews import _example_bases
 from downtime.adventure.builder_forms import ChoiceForm
 from downtime.adventure.tree import save_tree, tree_to_dict, validate_tree
 from downtime.models import DowntimeAction
-from items.models import Item, ItemTag
+from items.models import Item, ItemTag, normalize_tag_name
 from items.picker import search_items as picker_search
 
 pytestmark = [pytest.mark.story("U497"), pytest.mark.django_db]
@@ -74,7 +74,10 @@ def test_tree_validate_and_apply(club, stored, asked):
     action = DowntimeAction.objects.create(club=club, name="Adv", cost=1)
     save_tree(action, _payload(asked))
     assert ItemTag.objects.filter(club=club, pk=tag.pk).exists()
-    assert tree_to_dict(action)["prompts"][0]["choices"][1]["gate"] == {"tag": stored}
+    # Saving normalises underscores to spaces, so the gate carries the spaced name.
+    assert tree_to_dict(action)["prompts"][0]["choices"][1]["gate"] == {
+        "tag": normalize_tag_name(stored)
+    }
 
 
 @pytest.mark.parametrize(("stored", "asked"), PAIRS)
@@ -83,5 +86,6 @@ def test_builder_form(club, stored, asked):
     form = ChoiceForm(
         None, club=club, may_add_prompt=False, choice={"gate": {"tag": asked}, "label": "x"}
     )
-    assert (stored, f"{stored} (retired)") in form.fields["tag"].choices
-    assert form.initial["tag"] == stored
+    stored_norm = normalize_tag_name(stored)
+    assert (stored_norm, f"{stored_norm} (retired)") in form.fields["tag"].choices
+    assert form.initial["tag"] == stored_norm

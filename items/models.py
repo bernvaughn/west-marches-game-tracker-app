@@ -355,8 +355,12 @@ class ItemTag(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
-        self.name = self.name.strip().lower()
+        self.name = normalize_tag_name(self.name)
         super().save(*args, **kwargs)
+
+    def clean(self):
+        """Store the name with underscores as single spaces (and collapsed runs of spaces)."""
+        self.name = normalize_tag_name(self.name)
 
     @property
     def pill_color(self):

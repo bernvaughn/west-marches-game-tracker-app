@@ -2,7 +2,7 @@
 
 from django import forms
 
-from .models import ItemTag
+from .models import ItemTag, normalize_tag_name
 from .traits import PALETTE, default_color
 
 
@@ -37,13 +37,13 @@ class ItemTagForm(forms.ModelForm):
         self.fields["name"].required = False
 
     def clean_name(self):
-        name = self.cleaned_data["name"].strip().lower()
+        name = normalize_tag_name(self.cleaned_data["name"])
         if not name:
             raise forms.ValidationError("Tag name cannot be blank.")
         if len(name) > 40:
             raise forms.ValidationError("Tag name cannot exceed 40 characters.")
-        # Check for case-insensitive duplicate in the same club
-        qs = ItemTag.objects.filter(club=self.club, name__iexact=name)
+        # Check for a duplicate in the same club (name is already normalized).
+        qs = ItemTag.objects.filter(club=self.club, name=name)
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():

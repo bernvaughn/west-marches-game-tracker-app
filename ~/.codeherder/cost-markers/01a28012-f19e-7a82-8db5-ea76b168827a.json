@@ -1,8 +1,0 @@
-{
-  "agentId": "01a1c6c2-3e5c-7d04-b49a-a9ea35927e39",
-  "memberId": "01a1c6c2-3e5c-7d04-b49a-a9ea35927e39",
-  "workspaceId": "01a1c6c2-3e3b-79e0-85e4-4ec37f4c6efb",
-  "startedAt": "2026-12-16T18:17:39.467481916Z",
-  "cwd": "/home/vaughn/codeherder-sessions/01a27d44-c1e0-7472-8294-c035516c6dd7/west-marches-game-tracker-app",
-  "projectsRoot": "/home/vaughn/codeherder-sessions/01a27d44-c1e0-7472-8294-c035516c6dd7/.ch-session/harness/claude/projects"
-}

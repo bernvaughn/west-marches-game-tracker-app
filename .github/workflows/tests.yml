@@ -50,3 +50,22 @@ jobs:
 
       - name: Run tests
         run: uv run pytest -q
+
+  migrations:
+    name: migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Migrate from the last release
+        run: bash scripts/ci_migrate_from_release.sh

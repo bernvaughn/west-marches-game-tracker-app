@@ -924,18 +924,22 @@ def _describe_tool(ctx, tool: str) -> dict[str, Any]:
     return {"topic": topic, "tool": entry}
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, structured=False)
 def describe_mcp(ctx, topic: str | None = None, tool: str | None = None) -> dict[str, Any]:
-    """Describe this MCP server: tools, kinds, limits, and allowed values.
+    """Call with no arguments for a short index; then ask for one topic or one tool.
+
+    The call without arguments returns only the index: the topics with one line each,
+    the kinds, limits, allowed values, features, app version and how_to. It does not
+    return every tool. Ask for a topic or a tool to read the rest. The result is one
+    compact JSON text block.
 
     Arguments (give at most one):
     - topic: one topic name, such as items, shops or starting_equipment. Returns that
       topic's tool summaries and rules. Spaces and hyphens work in place of underscores.
     - tool: one tool name. Returns its full entry (description and fields).
-    - neither: today returns everything, which is very large. Call with topic or tool
-      instead. A later release will return a short index with the topic names.
+    - neither: the short index.
 
-    Returns:
+    A topic or tool returns:
     - tools: list of {name, description, fields[], accepts_idempotency_key, read_only}
       Each field has: name, type (real type, "|"-joined for unions, "any" when the
       schema sets no type), types (list of non-null types), nullable, and for
@@ -978,4 +982,4 @@ def describe_mcp(ctx, topic: str | None = None, tool: str | None = None) -> dict
         return _describe_topic(ctx, topic)
     if tool is not None:
         return _describe_tool(ctx, tool)
-    return describe_all(ctx)
+    return describe_index(ctx)

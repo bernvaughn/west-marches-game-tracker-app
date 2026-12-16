@@ -2585,11 +2585,11 @@ Owner's examples:
 | Mithral | "Mithral {base}" | mithral | metal | all of armor, metal; one of medium, heavy; none of shield |  |  |
 | Adamantine | "Adamantine {base}" | adamantine | metal | all of armor, metal |  |  |
 | Weapon of Warning | "{base} of Warning" | warning |  | all of weapon |  |  |
-| Flame Tongue | "Flame Tongue {base}" | flame_tongue |  | all of weapon, metal |  |  |
+| Flame Tongue | "Flame Tongue {base}" | flame tongue |  | all of weapon, metal |  |  |
 | Sword of Wounding | "{base} of Wounding" | wounding |  | all of weapon |  |  |
 | Vicious Weapon | "{base} of Vicious" | vicious |  | all of weapon |  |  |
-| Giant Slayer | "{base} of Giant Slaying" | giant_slayer |  | all of weapon |  |  |
-| Dragon Slayer | "{base} of Dragon Slaying" | dragon_slayer |  | all of weapon |  |  |
+| Giant Slayer | "{base} of Giant Slaying" | giant slayer |  | all of weapon |  |  |
+| Dragon Slayer | "{base} of Dragon Slaying" | dragon slayer |  | all of weapon |  |  |
 | Armor of Resistance | "{base} of Resistance" | resistance |  | all of armor |  | resistance type |
 | Berserker Axe | "{base} of the Berserker" | cursed |  | all of weapon | Cannot be removed |  |
 
@@ -4615,6 +4615,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A refused approval changes nothing and the proposal stays pending. A club admin can still delete a used tag in the app.
 - A bundle can hold `new_tags`. Items and enchantments in the same bundle use them, so one approval creates each tag once and tags the items. Approval, "Waiting for" and undo follow tag name order.
 
+## Round 79: item tags use spaces (2026-12-16)
+
+**U519 Item tags use spaces.** As a club admin, I want tag names to use spaces instead of underscores, so tags read well. *(items, agent_access)*
+- Saving a tag turns underscores into single spaces and collapses repeated spaces, from the tag form, the Django admin, an approved agent proposal and the seeds.
+- Migration 0024 renames tags that use underscores. If the spaced name already exists in the club (ignoring case), items, enchantment rules, shop departments, buy lists and adventure gates move to the existing tag, then the old tag is removed.
+- The seeds use `giant slayer`, `dragon slayer` and `flame tongue`; re-running a seed adds no duplicate tag, changes no existing enchantment and does not recreate a tag an owner deleted. Pending proposals filed with the old underscore spelling still approve after the migration.
+
 ## Round 87: species traits carry the right rules edition (2026-12-16)
 
 **U518 Species traits follow the rules edition.** As a club admin, I want species traits to carry the right rules edition, so that characters don't get bonuses or traits from the wrong rules. *(character_options, character_build)*
@@ -4789,6 +4796,26 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 **U406 New password ends sign-in links.** As a player, I want a new password to end every unused sign-in link, so an old email cannot get into my account. *(mail)*
 
 **U407 Reset clears failed attempts.** As a player, I want a completed password reset to clear failed sign-in attempts, so I can sign in right after. *(accounts)*
+
+## Round 75: agents add subclasses by edition (2026-12-16)
+
+**A84 Agents set the edition of a subclass, feat, feature or option.** As a club admin's agent, I want to set the rules edition on the character-option propose tools, so a 2014 row and a 2024 row can both exist. *(agent_access, character_options)*
+- `edition` is `2014`, `2024` or `both`. Other values are refused.
+- `describe_mcp` lists the allowed `editions`.
+
+**A85 Agent names clash only within an edition.** As a club admin's agent, I want a name to clash only with a row or a pending proposal of the same edition, so 2014 and 2024 Eldritch Knight can coexist. *(agent_access, character_options)*
+- A "both" row clashes with every edition.
+- The message names the edition of the row that holds the name.
+
+**A86 A subclass proposal carries its features.** As a club admin's agent, I want one subclass proposal to hold all its features, so the admin approves a class in one round. *(agent_access, character_options)*
+- A subclass holds at most 30 features. `describe_mcp` lists `max_subclass_features`.
+
+**A87 A bundle holds subclasses, feats and features.** As a club admin's agent, I want one bundle to hold subclasses, feats and features, so a whole class is one review. *(agent_access)*
+
+**A88 The review page groups many features by subclass and level.** As a club admin, I want a long feature list grouped by subclass and level, so I can review it fast. *(agent_access)*
+
+**A89 An edition change warns about characters who picked the row.** As a club admin, I want a warning when an edition change hides a row that characters picked, so I know before I approve. *(agent_access, character_options)*
+- The warning counts the characters whose edition the new edition does not cover.
 
 ## Round 69: new classes get a subclass choice (2026-12-16)
 
