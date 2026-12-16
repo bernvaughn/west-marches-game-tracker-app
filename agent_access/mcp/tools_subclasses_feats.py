@@ -27,10 +27,12 @@ def propose_subclass(
     name: str = "",
     description: str = "",
     sort_order: int | None = None,
+    edition: str | None = None,
+    features: list[dict] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a new subclass of a class.
+    """Propose a new subclass of a class, with its features.
 
     Never deletes. Nothing changes until a club admin approves it. Only a club
     admin's connection may propose; others are refused. Every problem is
@@ -40,6 +42,14 @@ def propose_subclass(
     has at most 60 characters and is unique per class, ignoring case. The
     description has at most 4000 characters. `sort_order` is optional.
 
+    `edition` is 2014, 2024 or both. Left out, the subclass is for both. The
+    class must cover it. A name is unique per class within an edition, and a
+    both row clashes with every edition. `features` holds at most 30 features
+    with the keys of propose_option_feature, except source_type and source_id.
+    A feature without `edition` takes the subclass's edition. The whole
+    subclass applies or fails as one. Undo is refused once a character picked
+    it or one of its features.
+
     Limits: name 60 chars, description 4000 chars, note 2000 chars,
     idempotency_key 200 chars.
     """
@@ -48,7 +58,14 @@ def propose_subclass(
         mcp_ctx,
         "subclass_create",
         "subclass",
-        {"class_id": class_id, "name": name, "description": description, "sort_order": sort_order},
+        {
+            "class_id": class_id,
+            "name": name,
+            "description": description,
+            "sort_order": sort_order,
+            "edition": edition,
+            "features": features,
+        },
         note,
         idempotency_key,
     )
@@ -63,18 +80,20 @@ def propose_subclass_update(
     description: str | None = None,
     sort_order: int | None = None,
     is_active: bool | None = None,
+    edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a change to a subclass: rename, describe, reorder, deactivate or reactivate.
+    """Propose a change to a subclass: rename, set its edition, describe, reorder or deactivate.
 
     Never deletes. Nothing changes until a club admin approves it. Only a club
     admin's connection may propose; others are refused. Every problem is
     reported at once.
 
     Name the subclass by `subclass_id` (from list_subclasses). Send only what
-    changes. The class cannot change. `is_active` false deactivates, true
-    reactivates. Undo restores the earlier state.
+    changes. The class cannot change. `edition` is 2014, 2024 or both. Left out,
+    the edition stays. The class and every feature must cover it. `is_active`
+    false deactivates, true reactivates. Undo restores the earlier state.
 
     Limits: name 60 chars, description 4000 chars, note 2000 chars,
     idempotency_key 200 chars.
@@ -90,6 +109,7 @@ def propose_subclass_update(
             "description": description,
             "sort_order": sort_order,
             "is_active": is_active,
+            "edition": edition,
         },
         note,
         idempotency_key,

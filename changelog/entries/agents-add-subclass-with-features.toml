@@ -1,0 +1,4 @@
+summary = "An agent can propose a subclass for one rules edition together with all its features. One approval adds them all."
+audience = "admin"
+stories = ["A84", "A86"]
+agent_tools = ["propose_subclass", "propose_subclass_update", "propose_bundle"]
