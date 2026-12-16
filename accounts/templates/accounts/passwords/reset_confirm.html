@@ -6,10 +6,18 @@
 {% include "components/page_header.html" with title="Reset password" subtitle="Confirm the reset." back_url=people_url back_label="Back to people" %}
 <form method="post" class="wm-form">
   {% csrf_token %}
-  <div class="wm-alert-wrap">{% include "components/alert.html" with level="warning" text="They are signed out and must choose a new password." title=target.display_name|default:"this member" %}</div>
+  {% if mode == "email" %}
+  <div class="wm-alert-wrap">{% include "components/alert.html" with level="info" text="We will email a link to choose a new password. The link works for 1 hour. Their password does not change." title=target.display_name|default:"this member" %}</div>
   <div class="wm-form-actions">
-    <button type="submit" class="btn btn-danger">Reset password</button>
+    <button type="submit" class="btn btn-primary">Email reset link</button>
     <a class="btn btn-outline-secondary" href="{{ people_url }}">Cancel</a>
   </div>
+  {% else %}
+  <div class="wm-alert-wrap">{% include "components/alert.html" with level="warning" text="They are signed out and must choose a new password." title=target.display_name|default:"this member" %}</div>
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-danger">Set temporary password</button>
+    <a class="btn btn-outline-secondary" href="{{ people_url }}">Cancel</a>
+  </div>
+  {% endif %}
 </form>
 {% endblock %}
