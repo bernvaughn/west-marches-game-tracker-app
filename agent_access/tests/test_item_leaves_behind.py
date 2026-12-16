@@ -149,7 +149,7 @@ def test_describe_mcp_has_leaves_behind_rule(gm_connection):
             self.user = connection.user
 
     conn, _ = gm_connection
-    result = describe_mcp(_Ctx(conn))
+    result = describe_mcp(_Ctx(conn), topic="items")
     rule = result["leaves_behind_rule"]
     assert "leaves_behind_item_id" in rule
     assert "loop" in rule

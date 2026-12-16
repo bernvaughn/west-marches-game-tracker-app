@@ -43,98 +43,48 @@ def test_sweep_starts_logs_in_and_resolves_pages():
     assert not problems, "\n".join(problems)
 
 
+AXE_URL = "https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js"
+AXE_CONTRAST_JS = (
+    "() => axe.run(document, {runOnly: {type: 'rule', values: ['color-contrast']}})"
+    ".then(r => r.violations)"
+)
+
+
+@pytest.mark.story("U502")
 @pytest.mark.browser
-def test_design_page_axe_contrast():
-    """Check axe-core contrast violations on /site/design/ (B-08)."""
-    import subprocess
-    import sys
+@pytest.mark.parametrize("width", [1280, 390])
+def test_design_page_axe_contrast(transactional_db, live_server, site_admin, width):
+    """No inline <code> on /site/design/ fails axe color-contrast (B-08)."""
+    from django.test import Client
+    from playwright.sync_api import sync_playwright
 
-    ROOT = __file__.replace("test_console_sweep.py", "")
+    client = Client()
+    client.force_login(site_admin)
+    session_id = client.cookies["sessionid"].value
 
-    # Python script to run axe on the design page
-    axe_script = (
-        "import asyncio\n"
-        "from playwright.async_api import async_playwright\n"
-        "\n"
-        "async def run():\n"
-        "    async with async_playwright() as pw:\n"
-        "        browser = await pw.chromium.launch()\n"
-        '        context = await browser.new_context(viewport={"width": 1280, "height": 800})\n'
-        "        page = await context.new_page()\n"
-        "        \n"
-        "        # Login as site_admin\n"
-        '        await page.goto("http://127.0.0.1:8000/accounts/login/")\n'
-        '        await page.fill("input[name=username]", "admin@example.com")\n'
-        '        await page.fill("input[name=password]", "demo-password")\n'
-        '        await page.click("form button[type=submit], form input[type=submit]")\n'
-        '        await page.wait_for_load_state("networkidle")\n'
-        "        \n"
-        "        # Go to design page\n"
-        '        await page.goto("http://127.0.0.1:8000/site/design/")\n'
-        '        await page.wait_for_load_state("networkidle")\n'
-        "        \n"
-        "        # Inject axe-core\n"
-        '        await page.add_script_tag(url="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js")\n'
-        "        \n"
-        "        # Run axe\n"
-        "        results = await page.evaluate(\n"
-        '            "() => {\n'
-        "                return axe.run(document, {\n"
-        "                    runOnly: { type: 'rule', values: ['color-contrast'] }\n"
-        "                }).then(r => r.violations);\n"
-        '            }"\n'
-        "        )\n"
-        "        \n"
-        "        await browser.close()\n"
-        "        return results\n"
-        "\n"
-        "results = asyncio.run(run())\n"
-        "print(results)\n"
-    )
-
-    cmd = [
-        sys.executable,
-        "-m",
-        "uv",
-        "run",
-        "python",
-        "-c",
-        axe_script,
-    ]
-
-    env = {
-        **__import__("os").environ,
-        "PLAYWRIGHT_BROWSERS_PATH": "/tmp/vfy/pw",
-        "LD_LIBRARY_PATH": "/tmp/vfy/libroot/usr/lib/x86_64-linux-gnu",
-    }
-
-    result = subprocess.run(
-        cmd,
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=120,
-    )
-
-    # Parse violations
-    violations = []
-    if result.returncode == 0:
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
         try:
-            import json
+            # bypass_csp lets the axe script load despite script-src 'self'.
+            context = browser.new_context(viewport={"width": width, "height": 800}, bypass_csp=True)
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            response = page.goto(f"{live_server.url}/site/design/", wait_until="networkidle")
+            assert response is not None and response.status == 200
+            assert page.url.split("?")[0].endswith("/site/design/"), page.url
+            page.add_script_tag(url=AXE_URL)
+            violations = page.evaluate(AXE_CONTRAST_JS)
+        finally:
+            browser.close()
 
-            violations = json.loads(result.stdout.strip().splitlines()[-1])
-        except Exception:
-            pass
-
-    # Filter for contrast violations on inline code (the known B-08 issue)
-    contrast_violations = [v for v in violations if v.get("id") == "color-contrast"]
-    inline_code_violations = []
-    for v in contrast_violations:
-        for node in v.get("nodes", []):
-            if "inline" in node.get("html", "") and "code" in node.get("html", ""):
-                inline_code_violations.append(v)
-                break
-
-    msg = f"Found {len(inline_code_violations)} inline code contrast violations on /site/design/"
-    assert not inline_code_violations, msg
+    code_nodes = [
+        node["html"]
+        for violation in violations
+        for node in violation.get("nodes", [])
+        if node.get("html", "").startswith("<code")
+    ]
+    assert not code_nodes, f"{len(code_nodes)} <code> contrast violations at {width}px:\n" + (
+        "\n".join(code_nodes[:10])
+    )
