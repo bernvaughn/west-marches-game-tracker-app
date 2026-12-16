@@ -157,12 +157,15 @@ def diff_create(change) -> list[DiffRow]:
     payload = change.effective_payload or {}
     kind = _kind(payload["option_type"])
     sort_order = payload.get("sort_order")
-    return [
+    rows = [
         DiffRow("Type", "—", kind.singular),
         DiffRow("Name", "—", fmt_value(payload.get("name"))),
         DiffRow("Sort order", "—", "End of list" if sort_order is None else str(sort_order)),
         DiffRow("Active", "—", "Yes"),
     ]
+    if payload["option_type"] == "classes":
+        rows.append(DiffRow("Subclass choice", "—", f"{payload.get('name')} Subclass at level 3"))
+    return rows
 
 
 # --- update ---

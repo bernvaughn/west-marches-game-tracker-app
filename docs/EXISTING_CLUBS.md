@@ -29,6 +29,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD 5.1 (2014) option set, used only under 2014 rules | 2026-12-15 (U372) | `seed_srd_features --all --apply` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` |
+| Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) |
 | General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` |
 | Club owner (every real club has one) | 2026-12-15 (U375) | `assign_club_owners --owner <email> --apply` |
 
@@ -62,6 +63,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_item_tags` | Dry run | `--apply` |
 | `seed_enchantments` | Dry run | `--apply` |
 | `seed_srd_features` | Dry run | `--apply` |
+| `seed_subclass_choices` | Dry run | `--apply` |
 | `seed_shop_departments` | Dry run | `--apply` |
 | `assign_club_owners` | Dry run | `--apply` |
 | `convert_seeded_bundles` | Dry run | `--apply` |
@@ -209,3 +211,7 @@ Preview each dry run before you apply it.
 
 - `seed_demo` creates the local demo club with known logins and a known agent token. Never run it on a hosted site.
 - The mail and prune commands (`send_queued_email`, `run_mail_jobs`, `prune_email`, `prune_notices`) are operations, not seeding. See [DEPLOY.md](DEPLOY.md#9-sending-email).
+
+### `seed_subclass_choices (--club <slug> | --all) [--apply]`
+
+Adds the feature "<Class> Subclass" (level 3, subclass choice, one pick, the class's edition) to each class that has no subclass choice. A class with any subclass choice, even a turned-off one, is left alone. A class with an SRD name is left for `seed_srd_features`. Run it after `seed_srd_features --all --apply`. Safe to run twice.
