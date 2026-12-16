@@ -4789,3 +4789,11 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The job runs daily at 04:15 and catches up after the server was off.
 - It keeps form tokens 7 days, and old notices and sent emails 90 days.
 - One failed step does not stop the others.
+
+## Round 80: security hardening (2026-12-16)
+
+**U481 The club owner keeps the club admin role.** As the club owner, I want only myself or a site admin to be able to remove my club admin role, so a co-admin cannot lock me out of the club. *(accounts)*
+- A co-admin who clears the owner's club admin box gets an error, and the role stays.
+- The roles form shows that box as disabled, with the reason, to people who cannot change it.
+- Any club admin can still change the owner's game master role.
+- The owner and site admins can change the owner's roles as before.
