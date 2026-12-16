@@ -23,12 +23,10 @@ from django.contrib import admin as django_admin
 LEFT_OUT_ON_PURPOSE = {
     # mail: holds message bodies with live tokens, deleted after sending
     "mail.EmailPayload",
-    # newsletter: admin registered by a later slice; stubs only
-    "newsletter.NewsletterIssue",
     # player_characters: shown as inlines on the Character admin
     "player_characters.CharacterAddedClass",
     "player_characters.CharacterLevelChange",
-    # shops: admin inline registered by the shop form slice of the enchanting epic
+    # shops: shown as an inline on ShopAdmin
     "shops.ShopEnchantment",
 }
 
