@@ -62,7 +62,7 @@ def test_describe_has_enchantments_block(club):
     assert "enchantment" in block["temp_id_families"]
     assert block["coin_rule"] == COIN_UNIT_SENTENCE
     assert block["player_enchanting_rule"] == PLAYER_ENCHANTING_RULE
-    assert "cannot create tag names" in block["tag_rule"]
+    assert "propose_tag" in block["tag_rule"]
     assert block["limits"]["max_choice_label"] == MAX_CHOICE_LABEL
     assert block["limits"]["max_enchantment_lines"] == MAX_ENCHANTMENT_LINES
 

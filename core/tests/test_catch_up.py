@@ -37,8 +37,8 @@ def _run(name, *args):
 
 
 def test_registry_shape():
-    assert len(ENTRIES) == 21
-    assert len({e.key for e in ENTRIES}) == 21
+    assert len(ENTRIES) == 22
+    assert len({e.key for e in ENTRIES}) == 22
     for e in ENTRIES:
         assert e.command in e.run
     assert next(e for e in ENTRIES if e.command == "assign_club_owners").done is not None
