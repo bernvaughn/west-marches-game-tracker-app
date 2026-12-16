@@ -14,6 +14,7 @@ ADMIN_CACHE_SETTINGS = {
 }
 
 
+@pytest.mark.django_db
 @override_settings(CACHES=ADMIN_CACHE_SETTINGS)
 def test_password_reset_urls_return_404(client):
     """Built-in password reset URLs are gone: GET and POST return 404."""
@@ -29,6 +30,7 @@ def test_password_reset_urls_return_404(client):
         assert resp.status_code == 404, f"POST {url} returned {resp.status_code}"
 
 
+@pytest.mark.django_db
 @override_settings(CACHES=ADMIN_CACHE_SETTINGS)
 def test_password_reset_urls_send_no_mail(client):
     """POSTing to removed password reset URLs sends no mail."""
@@ -37,6 +39,7 @@ def test_password_reset_urls_send_no_mail(client):
     assert len(mail.outbox) == 0
 
 
+@pytest.mark.django_db
 @override_settings(CACHES=ADMIN_CACHE_SETTINGS)
 def test_logout_and_password_change_done_resolve(client):
     """``logout`` and ``password_change_done`` still resolve to the old paths."""
@@ -44,6 +47,7 @@ def test_logout_and_password_change_done_resolve(client):
     assert reverse("password_change_done") == "/accounts/password_change/done/"
 
 
+@pytest.mark.django_db
 @override_settings(CACHES=ADMIN_CACHE_SETTINGS)
 @pytest.mark.django_db
 def test_logout_post_logs_out(client, player, login):
@@ -57,6 +61,7 @@ def test_logout_post_logs_out(client, player, login):
     assert "public/landing.html" in [t.name for t in resp.templates]
 
 
+@pytest.mark.django_db
 @override_settings(CACHES=ADMIN_CACHE_SETTINGS)
 def test_logout_get_returns_405(client):
     """GET to logout returns 405 Method Not Allowed."""
@@ -64,6 +69,7 @@ def test_logout_get_returns_405(client):
     assert resp.status_code == 405
 
 
+@pytest.mark.django_db
 @override_settings(CACHES=ADMIN_CACHE_SETTINGS)
 @pytest.mark.django_db
 def test_mail_forgot_returns_200(client):

@@ -77,7 +77,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     temporary_password_expires_at = models.DateTimeField(null=True, blank=True)
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
-    plan = models.CharField(max_length=10, choices=Plan.choices, default=Plan.FREE)
+    plan = models.CharField(
+        max_length=10, choices=Plan.choices, default=Plan.FREE, db_default=Plan.FREE
+    )
     date_joined = models.DateTimeField(default=timezone.now)
 
     # The authentication form field is named "username" (Django's AuthenticationForm default),
@@ -224,8 +226,10 @@ class Membership(models.Model):
         LEFT = "left", "Left"
         REMOVED = "removed", "Removed"
 
-    deactivated_reason = models.CharField(max_length=10, choices=Reason, blank=True)
-    deactivated_note = models.TextField(blank=True)  # club admins only
+    deactivated_reason = models.CharField(
+        max_length=10, choices=Reason, blank=True, default="", db_default=""
+    )
+    deactivated_note = models.TextField(blank=True, default="", db_default="")  # club admins only
 
     objects = models.Manager.from_queryset(MembershipQuerySet)()
 

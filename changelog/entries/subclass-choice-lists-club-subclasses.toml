@@ -1,0 +1,5 @@
+summary = "A subclass choice now lists the subclasses your club has turned on, so the text stays current when a club adds or turns off a subclass."
+audience = "everyone"
+stories = ["U455", "A84"]
+agent_tools = ["list_option_features"]
+agent_fields = ["list_option_features.subclasses"]

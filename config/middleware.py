@@ -1,6 +1,11 @@
 """Security headers middleware for additional protection."""
 
+from urllib.parse import urlencode, urlsplit
+
+from django.conf import settings
 from django.http import HttpResponse
+from django.shortcuts import resolve_url
+from django.utils.http import url_has_allowed_host_and_scheme
 
 
 class SecurityHeadersMiddleware:
@@ -47,3 +52,48 @@ class SecurityHeadersMiddleware:
         # Requires cross-origin resources to explicitly opt-in via CORS or CORP headers.
         # Prevents loading of cross-origin resources that don't grant permission.
         response["Cross-Origin-Embedder-Policy"] = "require-corp"
+
+
+class HtmxLoginRedirectMiddleware:
+    """Send a signed-out htmx request to the sign-in page.
+
+    htmx follows a 302 and swaps the login page into the target. For an htmx request
+    that is redirected to the login page, return an empty 200 with ``HX-Redirect``
+    so the browser leaves the page and comes back to the current page after sign-in.
+    """
+
+    REDIRECT_CODES = (301, 302, 303, 307, 308)
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.headers.get("HX-Request") != "true":
+            return response
+        if response.status_code not in self.REDIRECT_CODES:
+            return response
+        location = response.get("Location", "")
+        login_path = resolve_url(settings.LOGIN_URL)
+        if urlsplit(location).path != login_path:
+            return response
+        target = self._target(request, login_path) or location
+        new_response = HttpResponse(status=200)
+        new_response["HX-Redirect"] = target
+        new_response.cookies = response.cookies
+        return new_response
+
+    @staticmethod
+    def _target(request, login_path):
+        current = urlsplit(request.headers.get("HX-Current-URL", ""))
+        host = request.get_host()
+        if not current.netloc or current.netloc != host:
+            return None
+        next_url = current.path or "/"
+        if current.query:
+            next_url += "?" + current.query
+        if not url_has_allowed_host_and_scheme(
+            next_url, allowed_hosts={host}, require_https=request.is_secure()
+        ):
+            return None
+        return f"{login_path}?{urlencode({'next': next_url})}"
