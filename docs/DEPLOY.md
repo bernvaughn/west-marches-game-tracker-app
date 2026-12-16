@@ -194,7 +194,24 @@ ssh deploy@<host> 'bash -s -- <previous-tag>' < deploy/deploy.sh
 
 The previous tag is printed by a failed deploy, and it is also stored in `/var/lib/downtime/last-deployed-tag` before the next deploy.
 
-Code rollback is safe only for migrations that add things (new tables, columns, or rows). For any other migration, restore the pre-deploy backup instead (section 6). The script takes a backup before every deploy, so that backup is the real safety net.
+A code rollback is safe only when all three of these hold:
+
+1. Every new NOT NULL column has a `db_default`.
+2. No column or table was dropped or renamed.
+3. No data migration changed rows that the old code reads.
+
+If one of them does not hold, restore the pre-deploy backup instead (section 6). The script takes a backup before every deploy, so that backup is the real safety net.
+
+Example: release v1.8.2 added `Character.rules_edition` with a Python default only. The database column had no default. After a code rollback to v1.8.1, the old code could not insert a character.
+
+Releases v1.8.2 to v1.8.4 have 4 columns without a database default:
+
+- `User.plan`
+- `Membership.deactivated_note`
+- `Membership.deactivated_reason`
+- `Character.rules_edition`
+
+A code rollback from any of these releases to v1.8.1 or earlier needs the backup (section 6). This holds until the release ships that adds the defaults (story U486).
 
 ## 6. Backups and restore
 
