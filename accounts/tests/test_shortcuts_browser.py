@@ -22,22 +22,31 @@ from playwright.sync_api import sync_playwright
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "gm@example.com"
-DEMO_PASSWORD = "demo-password"
+
+
+_SESSION = {}
 
 
 def _seed_demo():
+    """Seed the demo club and log the demo user in server-side.
+
+    The session id is made here, before Playwright starts, because the ORM
+    cannot run inside Playwright's event loop.
+    """
+    from django.contrib.auth import get_user_model
     from django.core.management import call_command
+    from django.test import Client
 
     call_command("seed_demo", verbosity=0)
+    client = Client()
+    client.force_login(get_user_model().objects.get(email=DEMO_PLAYER_EMAIL))
+    _SESSION["id"] = client.cookies["sessionid"].value
 
 
 def _login(page, live_server):
-    page.goto(f"{live_server.url}/accounts/login/")
-    page.wait_for_load_state("networkidle")
-    page.fill('input[name="username"]', DEMO_PLAYER_EMAIL)
-    page.fill('input[name="password"]', DEMO_PASSWORD)
-    page.click("form button[type=submit], form input[type=submit]")
-    page.wait_for_load_state("networkidle")
+    page.context.add_cookies(
+        [{"name": "sessionid", "value": _SESSION["id"], "url": live_server.url}]
+    )
 
 
 def _blur(page):
