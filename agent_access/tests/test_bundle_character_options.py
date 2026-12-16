@@ -15,7 +15,7 @@ from agent_access.change_kinds.bundle import (
 from agent_access.services.changes import approve, undo
 from agent_access.services.validate import validate_proposal
 from agent_access.tokens import create_token
-from character_options.models import Background, CharacterClass
+from character_options.models import Background, CharacterClass, OptionFeature
 from starting_equipment.models import (
     StartingEquipmentBackgroundEntry,
     StartingEquipmentClassEntry,
@@ -103,9 +103,13 @@ def test_class_and_entry_approve_and_undo(
     )
     approve(parent, admin)
     assert StartingEquipmentClassEntry.objects.filter(class_option__name="Wayfarer").exists()
+    assert OptionFeature.objects.filter(
+        character_class__name="Wayfarer", name="Wayfarer Subclass", choice_kind="subclass", level=3
+    ).exists()
     undo(parent, admin)
     assert not CharacterClass.objects.filter(club=se_club, name="Wayfarer").exists()
     assert not StartingEquipmentClassEntry.objects.filter(class_option__name="Wayfarer").exists()
+    assert not OptionFeature.objects.filter(name="Wayfarer Subclass").exists()
 
 
 def test_entry_alone_waits_for_option(admin_connection, admin, se_active_template, se_item_sword):

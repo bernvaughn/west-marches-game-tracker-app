@@ -7,6 +7,7 @@ from django.urls import reverse
 from character_build import build, choices
 from character_build.models import CharacterChoiceChange, DeferredChoice
 from character_options.models import CharacterClass, Feat, OptionFeature, Subclass
+from character_options.services import create_option
 
 NOT_AVAILABLE = "Not available yet. Ask your club admin to add it, then choose here."
 
@@ -14,6 +15,7 @@ NOT_AVAILABLE = "Not available yet. Ask your club admin to add it, then choose h
 @pytest.fixture
 def setup(club, character):
     cls = CharacterClass.objects.create(club=club, name="Fighter")
+    Subclass.objects.create(club=club, character_class=cls, name="Battle Master")
     arch = OptionFeature.objects.create(
         club=club,
         character_class=cls,
@@ -44,13 +46,35 @@ def _page(client, club, character):
 
 @pytest.mark.django_db
 @pytest.mark.story("U365")
-def test_subclass_slot_pending_then_offered(club, character, player, login, setup):
+def test_subclass_slot_pending_and_offered(club, character, player, login, setup):
     assert any(s.feature == setup["arch"] for s in build.pending_choices(character))
     html = _page(login(player), club, character)
-    assert NOT_AVAILABLE in html
+    assert "Battle Master" in html and 'type="radio"' in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U409")
+def test_subclass_choice_hidden_without_subclass(club, character, player, login, setup):
+    Subclass.objects.all().delete()
+    assert setup["arch"] not in build.active_features(character)
+    assert not any(s.feature == setup["arch"] for s in build.pending_choices(character))
+    assert "Archetype" not in _page(login(player), club, character)
     Subclass.objects.create(club=club, character_class=setup["cls"], name="Champion")
-    html = _page(login(player), club, character)
-    assert "Champion" in html and 'type="radio"' in html
+    assert any(s.feature == setup["arch"] for s in build.pending_choices(character))
+    assert "Champion" in _page(login(player), club, character)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U408")
+def test_new_class_with_one_subclass_works_from_level_3(club, character, player, login):
+    cls = create_option("classes", club, "Pugilist")
+    Subclass.objects.create(club=club, character_class=cls, name="Brawler")
+    character.class_option = cls
+    character.level = 3
+    character.save()
+    pending = build.pending_choices(character)
+    assert [s.feature.name for s in pending] == ["Pugilist Subclass"]
+    assert "Brawler" in _page(login(player), club, character)
 
 
 @pytest.mark.django_db
