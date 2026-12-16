@@ -106,7 +106,7 @@ DRUID = SrdClass(
             "Magic action: expend a spell slot or a Wild Shape use to cast Find Familiar "
             "without Material components. The familiar is Fey.",
         ),
-        _subclass("Druid", 3, "Choose a Druid subclass. The SRD has Circle of the Land."),
+        _subclass("Druid", 3, "Choose a Druid subclass."),
         _asi(4, first=True),
         _f(
             "Wild Resurgence",
@@ -255,7 +255,7 @@ FIGHTER = SrdClass(
             "When you fail an ability check, expend a Second Wind use to add 1d10. If it "
             "still fails, the use is not spent.",
         ),
-        _subclass("Fighter", 3, "Choose a Fighter subclass. The SRD has Champion."),
+        _subclass("Fighter", 3, "Choose a Fighter subclass."),
         _asi(4, first=True),
         _f("Extra Attack", 5, "Attack twice when you take the Attack action."),
         _f(
@@ -398,7 +398,7 @@ MONK = SrdClass(
             "Slashing by 1d10 plus Dexterity modifier and Monk level. At 0 damage, spend 1 "
             "Focus Point to redirect it.",
         ),
-        _subclass("Monk", 3, "Choose a Monk subclass. The SRD has Warrior of the Open Hand."),
+        _subclass("Monk", 3, "Choose a Monk subclass."),
         _asi(4, first=True),
         _f(
             "Slow Fall",
