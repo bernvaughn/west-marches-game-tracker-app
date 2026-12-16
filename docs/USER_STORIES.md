@@ -4860,6 +4860,11 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 ## Round 80: security hardening (2026-12-16)
 
+**U480 OAuth client updates follow the registration rules.** As a game master, I want a change to my agent's OAuth client to face the same checks as a new registration, so a client cannot become a way to guess passwords. *(agent_access, security)*
+- A change that adds a grant other than authorization code and refresh token, or a secret-based sign-in method, is refused. Redirect addresses face the same checks.
+- Only a current game master or club admin of a club that is not archived can register a client. One person gets 10 registrations or changes an hour.
+- The consent page shows the redirect host, says to approve only if you started the connection, and names another person who registered the client.
+
 **U484 OAuth settings follow RFC 9700.** As a club admin, I want agent sign-in to follow the current OAuth security rules, so a stolen token does little harm. *(agent_access)*
 - The password and implicit grants are off, and a token in the query string is refused.
 - Stored access and refresh tokens are kept as hashes only.
