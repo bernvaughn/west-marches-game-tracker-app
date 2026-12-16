@@ -1,0 +1,3 @@
+summary = "When an action fails you now see a short message that says what to do next. If you were signed out, you go to the sign-in page and come back to the same page after."
+audience = "everyone"
+stories = ["U445"]
