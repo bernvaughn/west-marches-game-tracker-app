@@ -1,5 +1,6 @@
 """Models for per-club character options: species, classes, backgrounds."""
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -267,3 +268,59 @@ class FeatureOption(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class CustomValueReview(models.Model):
+    """One admin decision about a custom species, class or background on a sheet."""
+
+    club_path = "club"
+
+    class Outcome(models.TextChoices):
+        ADDED = "added", "Added"
+        MATCHED = "matched", "Matched"
+        KEPT = "kept", "Kept"
+
+    KIND_CHOICES = [("species", "Species"), ("classes", "Class"), ("backgrounds", "Background")]
+
+    club = models.ForeignKey(
+        "accounts.Club", on_delete=models.CASCADE, related_name="custom_value_reviews"
+    )
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.CASCADE,
+        related_name="custom_value_reviews",
+    )
+    kind = models.CharField(max_length=12, choices=KIND_CHOICES)
+    proposed = models.CharField(max_length=60)
+    value_key = models.CharField(max_length=60)
+    outcome = models.CharField(max_length=8, choices=Outcome.choices)
+    final_name = models.CharField(max_length=60, blank=True, default="", db_default="")
+    species = models.ForeignKey(
+        Species, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    character_class = models.ForeignKey(
+        CharacterClass, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    background = models.ForeignKey(
+        Background, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    prompt_dismissed = models.BooleanField(default=False, db_default=False)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        indexes = [
+            models.Index(fields=["club", "kind", "outcome"], name="cvr_club_kind_outcome_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} {self.proposed!r}: {self.outcome}"
