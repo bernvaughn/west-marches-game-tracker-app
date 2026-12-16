@@ -2,6 +2,7 @@
 {% load accounts_tags %}
 {% block title %}Dashboard - {{ club.name }}{% endblock %}
 {% block content %}
+{% include "partials/plan_badge.html" with show_owner=True %}
 {% include "components/page_header.html" with title="Dashboard" subtitle="Select a character to get started" %}
 
 <div class="wm-dashboard-header card wm-card-raised mb-4 no-print">
