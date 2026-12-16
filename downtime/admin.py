@@ -50,10 +50,21 @@ class DowntimeActionAdmin(admin.ModelAdmin):
 @admin.register(DowntimeEntry)
 class DowntimeEntryAdmin(admin.ModelAdmin):
     list_display = ["action", "label", "weight", "coins", "outcome", "shown", "order"]
-    list_filter = ["action__club"]
+    list_filter = ["action__club", "shown"]
     search_fields = ["label"]
     autocomplete_fields = ["action", "outcome"]
     ordering = ["action", "order"]
+    actions = ["show_to_players", "hide_from_players"]
+
+    @admin.action(description="Show to players", permissions=["change"])
+    def show_to_players(self, request, queryset):
+        count = queryset.update(shown=True)
+        self.message_user(request, f"Shown to players: {count}.")
+
+    @admin.action(description="Hide from players", permissions=["change"])
+    def hide_from_players(self, request, queryset):
+        count = queryset.update(shown=False)
+        self.message_user(request, f"Hidden from players: {count}.")
 
 
 @admin.register(DowntimeEntryItem)
