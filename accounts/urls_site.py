@@ -10,6 +10,7 @@ from .views import (
     public,
     site_accounts,
     site_settings,
+    two_factor,
 )
 from .views.core import donate
 
@@ -19,6 +20,8 @@ urlpatterns = [
     path("changelog/", public.changelog, name="changelog"),
     path("accounts/login/", core.rate_limited_login, name="login"),
     path("accounts/password_change/", passwords.password_change, name="password_change"),
+    path("accounts/two-factor/setup/", two_factor.setup, name="two_factor_setup"),
+    path("accounts/two-factor/verify/", two_factor.verify, name="two_factor_verify"),
     path("feedback/", feedback.feedback_new, name="feedback_new"),
     path("site/clubs/", clubs.club_list, name="site_clubs"),
     path("site/clubs/new/", clubs.club_new, name="site_club_new"),
