@@ -238,6 +238,12 @@ class _TreeValidator:
         )
         self.integer(entry.get("weight", 1), f"{path}.weight", 1, MAX_INT)
         self.integer(entry.get("coins", 0), f"{path}.coins", 0, MAX_INT)
+        self.text(
+            entry.get("flavour", ""),
+            f"{path}.flavour",
+            required=False,
+            maximum=cast(CharField, DowntimeEntry._meta.get_field("flavour")).max_length,
+        )
         if not isinstance(entry.get("shown", True), bool):
             self.problem(f"{path}.shown", "must be a boolean.")
         for index, item in self.rows(entry.get("items", []), f"{path}.items", 0, MAX_ENTRY_ITEMS):
