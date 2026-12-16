@@ -15,6 +15,9 @@ Covers:
 Run with: uv run pytest -m browser accounts/tests/test_dashboard_downtime_browser.py
 """
 
+import os
+from unittest import mock
+
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
@@ -22,7 +25,6 @@ from conftest import csp_violations
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
-DEMO_PASSWORD = "demo-password"
 
 
 def _seed_demo():
@@ -46,12 +48,17 @@ def _reset_to_aria(client):
 
 
 def _login(page, live_server):
-    page.goto(f"{live_server.url}/accounts/login/")
-    page.wait_for_load_state("networkidle")
-    page.fill('input[name="username"]', DEMO_PLAYER_EMAIL)
-    page.fill('input[name="password"]', DEMO_PASSWORD)
-    page.click("form button[type=submit], form input[type=submit]")
-    page.wait_for_load_state("networkidle")
+    """Log in server-side and hand the session cookie to the browser."""
+    from django.contrib.auth import get_user_model
+    from django.test import Client
+
+    # Playwright's sync API runs an event loop, so Django needs this opt-out for ORM calls.
+    with mock.patch.dict(os.environ, {"DJANGO_ALLOW_ASYNC_UNSAFE": "true"}):
+        client = Client()
+        client.force_login(get_user_model().objects.get(email=DEMO_PLAYER_EMAIL))
+    page.context.add_cookies(
+        [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": live_server.url}]
+    )
 
 
 @pytest.mark.browser
