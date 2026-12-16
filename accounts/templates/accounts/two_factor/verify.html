@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Enter your code{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<div class="wm-auth-card">
+  <p class="wm-auth-brand wm-wordmark">{{ APP_NAME }}</p>
+  {% include "components/page_header.html" with title="Enter your code" %}
+  <p>Open your authenticator app and enter the six-digit code.</p>
+  <form method="post" class="wm-form">
+    {% csrf_token %}
+    {% include "accounts/two_factor/_next.html" %}
+    {{ form }}
+    <div class="wm-form-actions">
+      <button type="submit" class="btn btn-primary">Verify</button>
+    </div>
+  </form>
+  {% include "accounts/two_factor/_signout.html" %}
+</div>
+{% endblock %}

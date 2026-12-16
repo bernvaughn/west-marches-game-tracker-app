@@ -48,7 +48,7 @@ def state(levels, wisdom=14):
     return SimpleNamespace(character=character, levels=classes, total=sum(lv for _pk, lv in levels))
 
 
-@pytest.mark.story("U409")
+@pytest.mark.story("U450")
 def test_class_feature_uses_its_own_class_level():
     f = feature(character_class_id=2, level_table=TABLE)
     result = for_row(row(f, "class"), state([(1, 3), (2, 5)]))
@@ -58,14 +58,14 @@ def test_class_feature_uses_its_own_class_level():
     assert result.level_text == "Energy dice: 4d6"
 
 
-@pytest.mark.story("U409")
+@pytest.mark.story("U450")
 def test_subclass_feature_uses_its_class_level():
     sub = SimpleNamespace(character_class_id=2)
     f = feature(subclass=sub, level_table=TABLE)
     assert for_row(row(f, "subclass"), state([(1, 9), (2, 3)])).level_text == "Energy dice: 4d6"
 
 
-@pytest.mark.story("U409")
+@pytest.mark.story("U450")
 def test_species_feature_uses_total_level_and_missing_class_falls_back():
     f = feature(level_table=TABLE)
     assert for_row(row(f, "species"), state([(1, 3), (2, 2)])).level_text == "Energy dice: 6d8"
@@ -73,7 +73,7 @@ def test_species_feature_uses_total_level_and_missing_class_falls_back():
     assert for_row(row(g, "class"), state([(1, 3)])).level_text == "Energy dice: 4d6"
 
 
-@pytest.mark.story("U409")
+@pytest.mark.story("U450")
 def test_below_first_row_gives_no_table_text():
     f = feature(character_class_id=1, level_table=TABLE)
     result = for_row(row(f, "class"), state([(1, 2)]))
@@ -81,7 +81,7 @@ def test_below_first_row_gives_no_table_text():
     assert result.level_values == {}
 
 
-@pytest.mark.story("U408")
+@pytest.mark.story("U449")
 def test_uses_text_for_a_character():
     prof = feature(uses_kind="proficiency", recharge="long")
     assert for_row(row(prof, "class"), state([(1, 5)])).uses_text == "3 uses, long rest"
@@ -91,7 +91,7 @@ def test_uses_text_for_a_character():
     assert blank.uses_text == "Uses: Wisdom modifier (at least 1), long rest"
 
 
-@pytest.mark.story("U408")
+@pytest.mark.story("U449")
 def test_feat_row_and_blank_feature_give_empty_numbers():
     assert for_row(row(None, "feat"), state([(1, 5)])) == FeatureNumbers()
     assert for_row(row(feature(), "class"), state([(1, 5)])) == FeatureNumbers()

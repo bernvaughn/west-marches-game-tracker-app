@@ -27,7 +27,7 @@ def feature(**kw):
     return SimpleNamespace(**{**base, **kw})
 
 
-@pytest.mark.story("U408")
+@pytest.mark.story("U449")
 def test_recharge_labels():
     assert [fn.recharge_label(k) for k in ("short", "long", "short_or_long", "dawn", "")] == [
         "short rest",
@@ -38,7 +38,7 @@ def test_recharge_labels():
     ]
 
 
-@pytest.mark.story("U408")
+@pytest.mark.story("U449")
 def test_uses_value():
     assert fn.uses_value(feature(uses_kind="fixed", uses_count=3), 2, {}) == 3
     assert fn.uses_value(feature(uses_kind="proficiency"), 4, {}) == 4
@@ -49,7 +49,7 @@ def test_uses_value():
     assert fn.uses_value(feature(), 2, {}) is None
 
 
-@pytest.mark.story("U408")
+@pytest.mark.story("U449")
 def test_uses_line():
     assert fn.uses_line(feature(uses_kind="fixed", uses_count=3, recharge="long"), 2, {}) == (
         "3 uses, long rest"
@@ -69,7 +69,7 @@ def test_uses_line():
     assert fn.uses_line(wis_long, 2, {"wisdom": 18}) == "4 uses, long rest"
 
 
-@pytest.mark.story("U408")
+@pytest.mark.story("U449")
 def test_uses_summary():
     assert fn.uses_summary(feature(uses_kind="fixed", uses_count=3)) == "3 uses"
     assert fn.uses_summary(feature(uses_kind="fixed", uses_count=1)) == "1 use"
@@ -80,7 +80,7 @@ def test_uses_summary():
     assert fn.uses_summary(feature()) == ""
 
 
-@pytest.mark.story("U409")
+@pytest.mark.story("U450")
 def test_level_row():
     assert fn.level_row({}, 5) is None
     assert fn.level_row(TABLE, 2) is None
@@ -89,7 +89,7 @@ def test_level_row():
     assert fn.level_row(TABLE, 20)["values"] == ["6d8"]
 
 
-@pytest.mark.story("U409")
+@pytest.mark.story("U450")
 def test_level_row_text():
     assert fn.level_row_text(TABLE, fn.level_row(TABLE, 5)) == "Energy dice: 6d8"
     assert fn.level_row_text(WIDE, fn.level_row(WIDE, 3)) == "Energy dice: 4d6 · Die: d6"
@@ -97,7 +97,7 @@ def test_level_row_text():
     assert fn.level_row_text(TABLE, None) == ""
 
 
-@pytest.mark.story("U411")
+@pytest.mark.story("U452")
 def test_table_summary():
     assert fn.table_summary(TABLE) == "Energy dice: 4d6 at level 3, 6d8 at level 5"
     assert fn.table_summary(WIDE) == (

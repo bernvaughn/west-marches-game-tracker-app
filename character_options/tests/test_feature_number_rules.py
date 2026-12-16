@@ -28,14 +28,14 @@ def with_table(**change):
     return errors(level_table=table)
 
 
-@pytest.mark.story("U410")
+@pytest.mark.story("U451")
 def test_blank_fields_are_valid():
     assert errors() == {}
     assert errors(uses_kind="", uses_count=0, uses_ability="", recharge="", level_table={}) == {}
     assert errors(level_table=None) == {}
 
 
-@pytest.mark.story("U410")
+@pytest.mark.story("U451")
 @pytest.mark.parametrize(
     "fields",
     [
@@ -51,7 +51,7 @@ def test_good_uses_and_recharge(fields):
     assert errors(**fields) == {}
 
 
-@pytest.mark.story("U410")
+@pytest.mark.story("U451")
 @pytest.mark.parametrize(
     ("fields", "key"),
     [
@@ -74,12 +74,12 @@ def test_bad_uses_and_recharge(fields, key):
     assert key in errors(**fields)
 
 
-@pytest.mark.story("U411")
+@pytest.mark.story("U452")
 def test_good_table():
     assert errors(level_table=TABLE) == {}
 
 
-@pytest.mark.story("U411")
+@pytest.mark.story("U452")
 @pytest.mark.parametrize(
     "table",
     [
@@ -109,7 +109,7 @@ def test_bad_table(table):
     assert "level_table" in errors(level_table=table)
 
 
-@pytest.mark.story("U411")
+@pytest.mark.story("U452")
 def test_table_limits_are_accepted_at_the_edge():
     table = {
         "columns": ["x" * 30] + [f"C{i}" for i in range(11)],
@@ -118,7 +118,7 @@ def test_table_limits_are_accepted_at_the_edge():
     assert errors(level_table=table) == {}
 
 
-@pytest.mark.story("U410")
+@pytest.mark.story("U451")
 def test_every_error_comes_back_together():
     result = errors(
         choice_kind="skill",
@@ -135,7 +135,7 @@ def test_every_error_comes_back_together():
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U410")
+@pytest.mark.story("U451")
 def test_model_clean_rejects_bad_numbers(club):
     fighter = CharacterClass.objects.create(club=club, name="Fighter")
     good = OptionFeature(club=club, character_class=fighter, name="Rage", level_table=TABLE)
