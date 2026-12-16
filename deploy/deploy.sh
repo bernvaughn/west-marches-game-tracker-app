@@ -18,7 +18,7 @@
 # replaced by a DEPLOY_* environment variable. Tests use that.
 #
 # The ERR trap calls fail_before_switch and rollback indirectly.
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 set -Eeuo pipefail
 
 # Absolute constants.
