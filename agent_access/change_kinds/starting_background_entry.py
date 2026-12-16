@@ -16,10 +16,13 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable
 from .starting_common import (
     BACKGROUND_SPEC,
     MAX_STARTING_LINES,
+    clean_gold_option,
     entries_equal,
     entry_snapshot,
     format_cp,
+    gold_text,
     lookup_background,
+    resolve_gold_option,
     resolve_template,
     restore_entry,
     review_context,
@@ -44,6 +47,7 @@ def _validate_payload(club, payload):
         "background",
         "coins_cp",
         "lines",
+        "gold_option_cp",
     }
     for key in payload:
         if key not in allowed_keys:
@@ -121,6 +125,10 @@ def _validate_payload(club, payload):
         "coins_cp": coins_cp,
         "lines": cleaned_lines,
     }
+    try:
+        clean_gold_option(payload, cleaned)
+    except ChangeInvalid as e:
+        raise ChangeInvalid(str(e), errors={"gold_option_cp": str(e)}) from None
     return cleaned
 
 
@@ -164,7 +172,7 @@ def _lines_text(club, lines) -> str:
     return "; ".join(_line_text(club, line) for line in lines or [])
 
 
-def _build_unsaved_entry(club, template_id, bg_name, coins_cp, lines_data):
+def _build_unsaved_entry(club, template_id, bg_name, coins_cp, lines_data, gold_option_cp=None):
     """Build unsaved entry and lines for preview."""
     template = StartingEquipmentTemplate.objects.filter(pk=template_id).first()
     if not template:
@@ -177,6 +185,7 @@ def _build_unsaved_entry(club, template_id, bg_name, coins_cp, lines_data):
         template=template,
         background_option=bg,
         coins_cp=coins_cp,
+        gold_option_cp=gold_option_cp,
     )
     lines = []
     for line_data in lines_data or []:
@@ -230,6 +239,9 @@ def apply(change, actor=None):
         new_snap = {
             "name": background_name,
             "coins_cp": cleaned["coins_cp"],
+            "gold_option_cp": resolve_gold_option(
+                cleaned, current_entry.gold_option_cp if current_entry else None
+            ),
             "lines": cleaned["lines"],
         }
 
@@ -309,6 +321,9 @@ def diff(change) -> list:
     coins_before = format_cp(before["coins_cp"]) if before.get("coins_cp") is not None else "—"
     coins_after = format_cp(payload.get("coins_cp", 0)) if payload else "—"
 
+    gold_before = gold_text(before.get("gold_option_cp"))
+    gold_after = gold_text(resolve_gold_option(payload, before.get("gold_option_cp")))
+
     # Items
     items_before = _lines_text(club, before.get("lines", [])) if before else "—"
     items_after = _lines_text(club, payload.get("lines", [])) if payload else "—"
@@ -317,6 +332,7 @@ def diff(change) -> list:
         DiffRow("Template", template_name_before, template_name_after),
         DiffRow("Background", bg_before, bg_after),
         DiffRow("Coins", coins_before, coins_after),
+        DiffRow("Gold instead of the kit", gold_before, gold_after),
         DiffRow("Items", items_before, items_after),
     ]
 
@@ -340,6 +356,7 @@ def preview(change):
             before.get("name"),
             before.get("coins_cp", 0),
             before.get("lines", []),
+            before.get("gold_option_cp"),
         )
         if built:
             before_entries.append(built)
@@ -352,6 +369,7 @@ def preview(change):
             payload.get("background"),
             payload.get("coins_cp", 0),
             payload.get("lines", []),
+            resolve_gold_option(payload, before.get("gold_option_cp")),
         )
         if built:
             after_entries.append(built)

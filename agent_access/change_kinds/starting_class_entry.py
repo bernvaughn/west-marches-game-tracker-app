@@ -22,10 +22,13 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_val
 from .starting_common import (
     CLASS_SPEC,
     active_template,
+    clean_gold_option,
     entries_equal,
     entry_snapshot,
     format_cp,
+    gold_text,
     lookup_class,
+    resolve_gold_option,
     resolve_template,
     restore_entry,
     review_context,
@@ -36,7 +39,16 @@ from .starting_common import (
 KIND_KEY = "starting_class_entry"
 LABEL = "Starting class entry"
 
-TOOL_KEYS = {"class_name", "min_level", "max_level", "coins_cp", "lines", "template", "entry_id"}
+TOOL_KEYS = {
+    "class_name",
+    "min_level",
+    "max_level",
+    "coins_cp",
+    "lines",
+    "template",
+    "entry_id",
+    "gold_option_cp",
+}
 STORED_KEYS = {"template_id", "template_name", "active_template_id"}
 ALLOWED_KEYS = TOOL_KEYS | STORED_KEYS
 
@@ -192,7 +204,7 @@ def validate(club, raw: dict) -> dict:
     if overlaps:
         raise ChangeInvalid(overlap_message(class_option.name, min_level, max_level, overlaps))
 
-    return {
+    cleaned = {
         "class_name": class_option.name,
         "min_level": min_level,
         "max_level": max_level,
@@ -203,6 +215,8 @@ def validate(club, raw: dict) -> dict:
         "template_name": template.name,
         "active_template_id": active_template_id,
     }
+    clean_gold_option(raw, cleaned)
+    return cleaned
 
 
 def snapshot(club, cleaned: dict) -> dict:
@@ -223,8 +237,11 @@ def snapshot(club, cleaned: dict) -> dict:
     return {**entry_snapshot(entry, CLASS_SPEC), "entry_id": entry.pk}
 
 
-def _payload_snapshot(payload: dict) -> dict:
-    """Build an entry-shaped snapshot from the cleaned payload (the after state)."""
+def _payload_snapshot(payload: dict, current_gold: int | None = None) -> dict:
+    """Build an entry-shaped snapshot from the cleaned payload (the after state).
+
+    A payload without `gold_option_cp` keeps `current_gold`.
+    """
     lines = []
     for line in payload.get("lines", []):
         cleaned_line = {"quantity": line["quantity"], "item_id": line.get("item_id")}
@@ -235,6 +252,7 @@ def _payload_snapshot(payload: dict) -> dict:
         "min_level": payload["min_level"],
         "max_level": payload["max_level"],
         "coins_cp": payload["coins_cp"],
+        "gold_option_cp": resolve_gold_option(payload, current_gold),
         "lines": lines,
     }
 
@@ -303,7 +321,7 @@ def apply(change, actor):
 
         _check_appliable_lines(club, payload.get("lines", []))
 
-        after = _payload_snapshot(payload)
+        after = _payload_snapshot(payload, entry.gold_option_cp if entry else None)
         entry = restore_entry(template, CLASS_SPEC, after, entry)
         change.applied = {
             **entry_snapshot(entry, CLASS_SPEC),
@@ -413,6 +431,11 @@ def diff(change) -> list[DiffRow]:
             after=(fmt_value(format_cp(payload["coins_cp"])) if "coins_cp" in payload else "—"),
         ),
         DiffRow(
+            label="Gold instead of the kit",
+            before=gold_text(before.get("gold_option_cp")),
+            after=gold_text(resolve_gold_option(payload, before.get("gold_option_cp"))),
+        ),
+        DiffRow(
             label="Lines",
             before=fmt_value(_lines_text(club, before_lines)),
             after=fmt_value(_lines_text(club, after_lines)),
@@ -436,7 +459,9 @@ def _unsaved_line(club, line: dict):
     )
 
 
-def _unsaved_entry(club, name: str, coins_cp, min_level, max_level) -> StartingEquipmentClassEntry:
+def _unsaved_entry(
+    club, name: str, coins_cp, min_level, max_level, gold_option_cp=None
+) -> StartingEquipmentClassEntry:
     from character_options.models import CharacterClass
 
     class_option = CharacterClass.objects.for_club(club).filter(
@@ -445,6 +470,7 @@ def _unsaved_entry(club, name: str, coins_cp, min_level, max_level) -> StartingE
     return StartingEquipmentClassEntry(
         class_option=class_option,
         coins_cp=coins_cp or 0,
+        gold_option_cp=gold_option_cp,
         min_level=min_level if _is_int(min_level) else 1,
         max_level=max_level if _is_int(max_level) else 20,
     )
@@ -464,6 +490,7 @@ def preview(change):
             before.get("coins_cp", 0),
             before.get("min_level"),
             before.get("max_level"),
+            before.get("gold_option_cp"),
         )
         before_entries.append(
             (entry, [_unsaved_line(club, line) for line in before.get("lines", [])])
@@ -477,6 +504,7 @@ def preview(change):
             payload.get("coins_cp", 0),
             payload.get("min_level"),
             payload.get("max_level"),
+            resolve_gold_option(payload, before.get("gold_option_cp")),
         )
         after_entries.append(
             (entry, [_unsaved_line(club, line) for line in payload.get("lines", [])])

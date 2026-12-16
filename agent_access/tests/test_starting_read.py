@@ -127,6 +127,7 @@ def test_default_returns_active_template_with_all_tables(
             "min_level": 1,
             "max_level": 5,
             "coins_cp": 500,
+            "gold_option_cp": None,
             "lines": [
                 {
                     "item_id": se_item_sword.pk,
@@ -155,6 +156,7 @@ def test_default_returns_active_template_with_all_tables(
             "entry_id": bg_entry.pk,
             "background": "Acolyte",
             "coins_cp": 100,
+            "gold_option_cp": None,
             "lines": [
                 {
                     "item_id": se_item_sword.pk,

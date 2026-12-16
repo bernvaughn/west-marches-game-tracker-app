@@ -300,6 +300,12 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp. So 1 gp is 100.",
         "cp",
     ),
+    "gold_option_cp": (
+        "Gold instead of the kit",
+        "Option B: copper pieces a character may take instead of the kit. 5000 is 50 gp. "
+        "Omit to keep the amount, null for kit only.",
+        "cp",
+    ),
     "note": ("Note", "Short reason for this line, up to 1000 characters.", None),
     "date": ("Date", "ISO date YYYY-MM-DD. Default is the batch date.", None),
     # Starting equipment fields
@@ -394,6 +400,7 @@ UNITS: dict[str, str] = {
     "cost": "points",
     "coins": "cp",
     "coins_cp": "cp",
+    "gold_option_cp": "cp",
     "coins_min_cp": "cp",
     "coins_max_cp": "cp",
     "coins_round_cp": "cp",
