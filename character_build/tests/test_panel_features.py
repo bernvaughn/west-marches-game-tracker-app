@@ -170,3 +170,72 @@ def test_query_count_stays_flat(club, hero, fighter):
         f.save()
         CharacterChoice.objects.create(character=hero, feature=f, slot=0, feat=feat)
     assert count() == few
+
+
+def _choice(club, fighter):
+    return feature(
+        club, character_class=fighter, name="Martial Archetype", choice_kind="subclass", level=3
+    )
+
+
+def _line(hero):
+    ctx = panel_features.context(None, hero)
+    return ctx["groups"][0].features[0].subclass_line
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U455")
+def test_subclass_line_follows_the_club_list(club, hero, fighter):
+    _choice(club, fighter)
+    champ = Subclass.objects.create(
+        club=club, character_class=fighter, name="Champion", sort_order=2
+    )
+    Subclass.objects.create(club=club, character_class=fighter, name="Battle Master", sort_order=1)
+    assert _line(hero) == "Subclasses in your club: Battle Master, Champion."
+    champ.name = "Gladiator"
+    champ.save()
+    assert _line(hero) == "Subclasses in your club: Battle Master, Gladiator."
+    champ.is_active = False
+    champ.save()
+    assert _line(hero) == "Subclasses in your club: Battle Master."
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U455")
+def test_subclass_line_says_none_when_the_picked_subclass_is_off(club, hero, fighter):
+    choice = _choice(club, fighter)
+    sub = Subclass.objects.create(club=club, character_class=fighter, name="Champion")
+    CharacterChoice.objects.create(character=hero, feature=choice, slot=0, subclass=sub)
+    sub.is_active = False
+    sub.save()
+    assert _line(hero) == "Your club has no Fighter subclass yet. Ask your club admin to add one."
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U455")
+def test_subclass_line_hides_other_edition(club, hero, fighter):
+    _choice(club, fighter)
+    hero.rules_edition = "2014"
+    hero.save()
+    Subclass.objects.create(club=club, character_class=fighter, name="Old", edition="2014")
+    Subclass.objects.create(club=club, character_class=fighter, name="New", edition="2024")
+    assert _line(hero) == "Subclasses in your club: Old."
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U455")
+def test_subclass_line_adds_no_query(club, hero, fighter):
+    feature(club, character_class=fighter, name="A")
+    Subclass.objects.create(club=club, character_class=fighter, name="Champion")
+
+    def count():
+        with CaptureQueriesContext(connection) as ctx:
+            panel_features.context(None, hero)
+        return len(ctx)
+
+    before = count()
+    for i in range(5):
+        _choice(club, fighter).__class__.objects.filter(pk=OptionFeature.objects.last().pk).update(
+            name=f"Choice {i}"
+        )
+    assert count() == before

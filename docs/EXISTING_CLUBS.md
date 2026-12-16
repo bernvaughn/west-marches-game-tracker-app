@@ -10,30 +10,61 @@ New clubs are seeded with the data below from the date shown. A club created **o
 
 Dates are the day the change merged to `main` (UTC), taken from the pull request. A club only has the new seed data if the site was deployed with that change before the club was created, so if your deploy came later, use your deploy date instead.
 
-| Seed data | New clubs have it from | Catch-up command |
-| --- | --- | --- |
-| Item catalogue and the default starting equipment template | 2026-11-20 ([#380](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/380)) | `seed_starting_equipment` |
-| Choice groups in the template and openable starting packs | 2026-11-20 ([#407](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/407)) | `seed_starting_equipment --force`, `seed_pack_containers` |
-| General Store (Mabel Packwell) | 2026-11-20 ([#411](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/411)) | `seed_general_store` |
-| Stacked ammunition and bundle lines in the General Store | 2026-11-21 ([#439](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/439)) | `convert_seeded_bundles` |
-| Clearer "Variant (Kind)" item names | 2026-11-22 ([#488](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/488)) | `rename_seeded_items` |
-| SRD weights on 15 gear items only | 2026-11-24 ([#550](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/550)) | `seed_item_weights` |
-| SRD weights on every seeded item that has one | 2026-12-06 ([#852](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/852)) | `seed_item_weights` |
-| Coin bags for starting equipment level rows | 2026-12-10 ([#953](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/953)) | `seed_coin_bags` |
-| Item tags (ten SRD tags and tagged SRD items) | 2026-12-11 ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_item_tags` |
-| Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-11 ([#912](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/912)) | `seed_item_weights --all --apply` |
-| Owner's example enchantments | 2026-12-12 ([#1005](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/1005)) | `seed_enchantments` |
-| SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` |
-| SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` |
-| Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` |
-| SRD 5.1 (2014) option set, used only under 2014 rules | 2026-12-15 (U372) | `seed_srd_features --all --apply` |
-| 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` |
-| Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` |
-| Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) |
-| General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` |
-| Club owner (every real club has one) | 2026-12-15 (U375) | `assign_club_owners --owner <email> --apply` |
+| Seed data | New clubs have it from | Catch-up command | Key |
+| --- | --- | --- | --- |
+| Item catalogue and the default starting equipment template | 2026-11-20 ([#380](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/380)) | `seed_starting_equipment` | `starting_equipment` |
+| Choice groups in the template and openable starting packs | 2026-11-20 ([#407](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/407)) | `seed_starting_equipment --force`, `seed_pack_containers` | `starting_choice_groups`, `pack_containers` |
+| General Store (Mabel Packwell) | 2026-11-20 ([#411](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/411)) | `seed_general_store` | `general_store` |
+| Stacked ammunition and bundle lines in the General Store | 2026-11-21 ([#439](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/439)) | `convert_seeded_bundles` | `stacked_bundles` |
+| Clearer "Variant (Kind)" item names | 2026-11-22 ([#488](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/488)) | `rename_seeded_items` | `item_names` |
+| SRD weights on 15 gear items only | 2026-11-24 ([#550](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/550)) | `seed_item_weights` | `item_weights_gear` |
+| SRD weights on every seeded item that has one | 2026-12-06 ([#852](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/852)) | `seed_item_weights` | `item_weights_all` |
+| Coin bags for starting equipment level rows | 2026-12-10 ([#953](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/953)) | `seed_coin_bags` | `coin_bags` |
+| Item tags (ten SRD tags and tagged SRD items) | 2026-12-11 ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_item_tags` | `item_tags` |
+| Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-11 ([#912](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/912)) | `seed_item_weights --all --apply` | `bundle_weights` |
+| Owner's example enchantments | 2026-12-12 ([#1005](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/1005)) | `seed_enchantments` | `enchantments` |
+| SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` | `srd_features` |
+| SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` | `srd_multiclass` |
+| Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` | `goliath` |
+| SRD 5.1 (2014) option set, used only under 2014 rules | 2026-12-15 (U372) | `seed_srd_features --all --apply` | `srd_2014` |
+| SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
+| 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |
+| Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
+| Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
+| General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` | `shop_departments` |
+| Club owner (every real club has one) | 2026-12-15 (U375) | `assign_club_owners --owner <email> --apply` | `club_owner` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
+
+## See what each club still needs
+
+Each club can have a record of the catch-up commands it has had. The report lists what is missing:
+
+```bash
+DJANGO_DEBUG=1 uv run python manage.py catch_up_report
+```
+
+For each club with something missing, it prints the club slug. Under it, it prints each missing item and the exact command to run. `--club <slug>` reports on one club. The report writes nothing, skips demo sandbox clubs and always exits 0. A later deploy prints the report after each successful deploy.
+
+A club is not reported for an entry when it was created on or after the entry's date, when the record has the key, or when the club passes its own check (for example, a club that has an owner).
+
+Each catch-up command will record its own writing run. Later releases add this, command by command. A dry run records nothing.
+
+### Enter the history once with `catch_up_mark`
+
+The record starts empty. For each command you already ran on the server, enter it once with the key from the table. Start with a dry run. It lists the clubs it would mark:
+
+```bash
+manage.py catch_up_mark <key> --all
+```
+
+Then write the records:
+
+```bash
+manage.py catch_up_mark <key> --all --apply
+```
+
+Use `--club <slug>` instead of `--all` for one club. `catch_up_mark` marks only clubs that still need the key. It records `source=manual`. It refuses an unknown key and lists the valid ones. Run the report again to check the result.
 
 ## Running a command
 

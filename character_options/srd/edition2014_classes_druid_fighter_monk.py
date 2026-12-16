@@ -11,12 +11,20 @@ licensed under the Creative Commons Attribution 4.0 International License (CC-BY
 available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 Descriptions are short summaries in our own words. Spellcasting, weapon, armor and tool
-training and scaling numbers stay as text.
+training stay as text. Use counts, rests and class-table columns sit in the number fields.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 
 EDITION = "2014"
+
+
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
+
 
 ASI = (
     "Raise one ability score by 2 or two scores by 1 (maximum 20). If the GM allows "
@@ -33,8 +41,8 @@ def _subclass(name, level, text):
     return SrdFeature(name, level, text, choice_kind="subclass", choice_count=1)
 
 
-def _f(name, level, description):
-    return SrdFeature(name, level, description)
+def _f(name, level, description, **numbers):
+    return SrdFeature(name, level, description, **numbers)
 
 
 def _proficiencies(text, saves, skills):
@@ -177,6 +185,7 @@ DRUID = SrdClass(
             "Cast druid spells using Wisdom. Know cantrips and prepare spells each long rest "
             "(Wisdom modifier plus druid level). You can cast prepared rituals. A druidic "
             "focus works.",
+            level_table=_table(["Cantrips"], (1, "2"), (4, "3"), (10, "4")),
         ),
         _f(
             "Wild Shape",
@@ -184,12 +193,15 @@ DRUID = SrdClass(
             "As an action, take the shape of a beast you have seen. Use it twice between "
             "short or long rests. Max CR and movement limits grow at levels 2, 4 and 8. It "
             "lasts half your druid level in hours. You can't cast spells in beast form.",
+            uses_kind="fixed",
+            uses_count=2,
+            recharge="short_or_long",
+            level_table=_table(["Max. CR"], (2, "1/4"), (4, "1/2"), (8, "1")),
         ),
         _subclass(
             "Druid Circle",
             2,
-            "Choose a druid circle. The SRD has Circle of the Land. It grants features at "
-            "levels 2, 3, 6, 10 and 14.",
+            "Choose a druid circle. It grants features at levels 2, 3, 6, 10 and 14.",
         ),
         _f(
             "Wild Shape Improvement",
@@ -241,6 +253,9 @@ DRUID = SrdClass(
                     "On a short rest, recover expended spell slots with a combined level up to "
                     "half your druid level (rounded up). No slot can be 6th level or higher. "
                     "Usable once per long rest.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
                 SrdFeature(
                     "Circle Spells",
@@ -309,17 +324,21 @@ FIGHTER = SrdClass(
             1,
             "Bonus action: regain 1d10 plus your fighter level in hit points. Once per "
             "short or long rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="short_or_long",
         ),
         _f(
             "Action Surge",
             2,
             "On your turn, take one extra action. Once per short or long rest.",
+            recharge="short_or_long",
+            level_table=_table(["Uses"], (2, "1"), (17, "2")),
         ),
         _subclass(
             "Martial Archetype",
             3,
-            "Choose a martial archetype. The SRD has Champion. It grants features at levels "
-            "3, 7, 10, 15 and 18.",
+            "Choose a martial archetype. It grants features at levels 3, 7, 10, 15 and 18.",
         ),
         _asi(4, first=True),
         _f(
@@ -333,6 +352,8 @@ FIGHTER = SrdClass(
             "Indomitable",
             9,
             "Reroll a failed saving throw and keep the new roll. Once per long rest.",
+            recharge="long",
+            level_table=_table(["Uses"], (9, "1"), (13, "2"), (17, "3")),
         ),
         _f("Extra Attack (2)", 11, "You attack three times when you take the Attack action."),
         _asi(12),
@@ -414,6 +435,7 @@ MONK = SrdClass(
             "Unarmed and with monk weapons (no armor or shield): use Dexterity for attacks "
             "and damage, roll a martial arts die (d4, grows with level) and make one "
             "unarmed strike as a bonus action after the Attack action.",
+            level_table=_table(["Martial Arts"], (1, "1d4"), (5, "1d6"), (11, "1d8"), (17, "1d10")),
         ),
         _f(
             "Ki",
@@ -422,18 +444,48 @@ MONK = SrdClass(
             "Spend them on Flurry of Blows (two unarmed strikes as a bonus action), Patient "
             "Defense (Dodge as a bonus action) and Step of the Wind (Disengage or Dash as a "
             "bonus action, doubled jump). Ki save DC is 8 plus proficiency and Wisdom.",
+            recharge="short_or_long",
+            level_table=_table(
+                ["Ki Points"],
+                (2, "2"),
+                (3, "3"),
+                (4, "4"),
+                (5, "5"),
+                (6, "6"),
+                (7, "7"),
+                (8, "8"),
+                (9, "9"),
+                (10, "10"),
+                (11, "11"),
+                (12, "12"),
+                (13, "13"),
+                (14, "14"),
+                (15, "15"),
+                (16, "16"),
+                (17, "17"),
+                (18, "18"),
+                (19, "19"),
+                (20, "20"),
+            ),
         ),
         _f(
             "Unarmored Movement",
             2,
             "Your speed rises by 10 feet while you wear no armor and hold no shield. The "
             "bonus grows at levels 6, 10, 14 and 18.",
+            level_table=_table(
+                ["Unarmored Movement"],
+                (2, "+10 ft."),
+                (6, "+15 ft."),
+                (10, "+20 ft."),
+                (14, "+25 ft."),
+                (18, "+30 ft."),
+            ),
         ),
         _subclass(
             "Monastic Tradition",
             3,
-            "Choose a monastic tradition. The SRD has Way of the Open Hand. It grants "
-            "features at levels 3, 6, 11 and 17.",
+            "Choose a monastic tradition. It grants features at levels 3, 6, 11 and 17.",
         ),
         _f(
             "Deflect Missiles",
@@ -541,6 +593,9 @@ MONK = SrdClass(
                     6,
                     "Action: regain hit points equal to three times your monk level. Once per "
                     "long rest.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
                 _f(
                     "Tranquility",

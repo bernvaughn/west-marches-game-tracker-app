@@ -22,7 +22,7 @@ from character_options.models import (
 )
 from character_options.services import seed_default_options
 from downtime.models import DowntimeAction
-from items.models import Enchantment, Item
+from items.models import Enchantment, Item, ItemTag
 from player_characters.models import Character
 from quests.models import Quest
 from shops.models import Rotation, Shop
@@ -451,6 +451,9 @@ VALID_SAMPLES = {
     "enchantment_create": {"name_pattern": "{base} +2", "flat_cp": 5000, "rarity": "uncommon"},
     "enchantment_update": {"enchantment_id": 1, "flat_cp": 7500},
     "enchantment_retire": {"enchantment_id": 1},
+    "tag_create": {"name": "rope"},
+    "tag_retire": {"name": "rope"},
+    "tag_delete": {"name": "rope"},
     "enchanted_item_create": {"base_item_id": 1, "enchantment_id": 1},
     "map_terrain": {"map_id": 1, "tiles": [{"q": 3, "r": 0, "terrain": "forest"}]},
     # Subclass, feat and feature kinds: final payload shapes (stubs until M2, M3).
@@ -543,6 +546,9 @@ def _setup_for_kind(club, kind_key):
         return _setup_starting_kind(club, kind_key)
     elif kind_key in _ENCHANTMENT_KINDS:
         return _setup_enchantment_kind(club, kind_key)
+    elif kind_key in ("tag_retire", "tag_delete"):
+        Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
+        ItemTag.objects.create(club=club, name="rope")
     elif kind_key in _FEATURE_KINDS:
         Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
         source = CharacterClass.objects.create(club=club, name="Sample Class")
@@ -853,6 +859,9 @@ PROPOSE_TOOL_LIMITS = [
             "propose_enchantment_retire",
             "propose_enchanted_item",
             "propose_map_terrain",
+            "propose_tag",
+            "propose_tag_retire",
+            "propose_tag_delete",
         )
         for field, limit_key in (("note", "max_note"), ("idempotency_key", "max_idempotency_key"))
     ],
@@ -1450,6 +1459,9 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_enchantment_retire",
         "propose_enchanted_item",
         "propose_map_terrain",
+        "propose_tag",
+        "propose_tag_retire",
+        "propose_tag_delete",
         "propose_subclass",
         "propose_subclass_update",
         "propose_feat",

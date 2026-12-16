@@ -531,16 +531,17 @@ def undo(change, actor) -> None:
 
 def _legacy_undo_tags(change, item, current_tags):
     """Tag names to restore for a legacy update that recorded no tag snapshot."""
+    from items.models import normalize_tag_name
     from items.trait_conversion import split_traits
 
     before_traits = change.before["fields"].get("traits", "")
     applied_traits = change.applied.get("fields", {}).get("traits", "")
-    before_names = {n.lower() for n in split_traits(before_traits)[0]}
-    applied_names = {n.lower() for n in split_traits(applied_traits)[0]}
+    before_names = {normalize_tag_name(n) for n in split_traits(before_traits)[0]}
+    applied_names = {normalize_tag_name(n) for n in split_traits(applied_traits)[0]}
     drop = applied_names - before_names
-    keep = [name for name in current_tags if name.lower() not in drop]
-    known = {name.lower() for name in keep}
-    return keep + [n for n in split_traits(before_traits)[0] if n.lower() not in known]
+    keep = [name for name in current_tags if normalize_tag_name(name) not in drop]
+    known = {normalize_tag_name(name) for name in keep}
+    return keep + [n for n in split_traits(before_traits)[0] if normalize_tag_name(n) not in known]
 
 
 def diff(change) -> list[DiffRow]:

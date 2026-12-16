@@ -27,6 +27,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from items.srd_tags import tag_srd_items
 
 
@@ -101,6 +102,8 @@ class Command(BaseCommand):
                 if not apply:
                     transaction.set_rollback(True)
                     self.stdout.write(self.style.WARNING("Dry run complete - rolled back"))
+                else:
+                    record_catch_up(club, "seed_item_tags")
 
             self.stdout.write("")
             self.stdout.write(self.style.SUCCESS("Done." if apply else "Dry run done."))

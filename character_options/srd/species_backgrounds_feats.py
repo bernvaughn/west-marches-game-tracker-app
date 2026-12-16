@@ -9,6 +9,13 @@ Descriptions are short plain summaries of that text.
 from character_options.srd import SrdBackground, SrdFeat, SrdFeature, SrdOption, SrdSpecies
 
 
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
+
+
 def _f(name, description, level=1, **kwargs):
     return SrdFeature(name=name, level=level, description=description, **kwargs)
 
@@ -64,6 +71,15 @@ SPECIES = (
                 "Dex save, DC 8 + Con modifier + Proficiency Bonus: 1d10 damage, half on a "
                 "save. Damage becomes 2d10 at level 5, 3d10 at 11, 4d10 at 17. Uses equal "
                 "Proficiency Bonus per Long Rest.",
+                uses_kind="proficiency",
+                recharge="long",
+                level_table=_table(
+                    ("Breath Weapon",),
+                    (1, "1d10"),
+                    (5, "2d10"),
+                    (11, "3d10"),
+                    (17, "4d10"),
+                ),
             ),
             _f(
                 "Damage Resistance",
@@ -75,6 +91,9 @@ SPECIES = (
                 "As a Bonus Action, sprout spectral wings for 10 minutes. You have a Fly "
                 "Speed equal to your Speed. Once per Long Rest.",
                 level=5,
+                uses_kind="fixed",
+                uses_count=1,
+                recharge="long",
             ),
         ),
     ),
@@ -95,6 +114,8 @@ SPECIES = (
                 "Stonecunning",
                 "As a Bonus Action, gain Tremorsense 60 feet for 10 minutes while on or "
                 "touching stone. Uses equal Proficiency Bonus per Long Rest.",
+                uses_kind="proficiency",
+                recharge="long",
             ),
         ),
     ),
@@ -129,6 +150,7 @@ SPECIES = (
                         "Pass without Trace",
                     ),
                 ),
+                recharge="long",
             ),
             _f(
                 "Fey Ancestry",
@@ -216,12 +238,17 @@ SPECIES = (
                         "deal 1d8 Thunder damage to it.",
                     ),
                 ),
+                uses_kind="proficiency",
+                recharge="long",
             ),
             _f(
                 "Large Form",
                 "As a Bonus Action, become Large for 10 minutes: Advantage on Strength "
                 "checks and Speed +10 feet. Once per Long Rest.",
                 level=5,
+                uses_kind="fixed",
+                uses_count=1,
+                recharge="long",
             ),
             _f(
                 "Powerful Build",
@@ -281,12 +308,17 @@ SPECIES = (
                 "Take the Dash action as a Bonus Action and gain Temporary Hit Points "
                 "equal to Proficiency Bonus. Uses equal Proficiency Bonus per Short or "
                 "Long Rest.",
+                uses_kind="proficiency",
+                recharge="short_or_long",
             ),
             _f("Darkvision", "You have Darkvision with a range of 120 feet."),
             _f(
                 "Relentless Endurance",
                 "When reduced to 0 Hit Points but not killed, drop to 1 Hit Point "
                 "instead. Once per Long Rest.",
+                uses_kind="fixed",
+                uses_count=1,
+                recharge="long",
             ),
         ),
     ),
@@ -320,6 +352,7 @@ SPECIES = (
                         "Darkness",
                     ),
                 ),
+                recharge="long",
             ),
             _f(
                 "Otherworldly Presence",

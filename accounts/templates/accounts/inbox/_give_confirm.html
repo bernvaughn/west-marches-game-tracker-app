@@ -1,6 +1,7 @@
 {% extends "components/modal_frame.html" %}
+{% load once %}
 {% block content %}
-<form method="post" action="{{ give_url }}" hx-post="{{ give_url }}" hx-target="#app-modal .modal-content" class="wm-form">
+<form data-submit-once method="post" action="{{ give_url }}" hx-post="{{ give_url }}" hx-target="#app-modal .modal-content" class="wm-form">{% once_token %}
 {{ block.super }}
 </form>
 {% endblock %}

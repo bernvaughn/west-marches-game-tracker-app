@@ -1,0 +1,246 @@
+"""The record of which catch-up commands each club has had.
+
+``ENTRIES`` has one entry for each row of the table in ``docs/EXISTING_CLUBS.md``.
+A club needs an entry when it is older than the entry's ``from_date``, has no
+``ClubCatchUp`` row for the key, and passes no ``done`` check.
+"""
+
+import datetime
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from django.conf import settings
+from django.utils import timezone
+
+from core.models import ClubCatchUp
+
+
+@dataclass(frozen=True)
+class Entry:
+    key: str
+    command: str  # the bare management command name
+    from_date: datetime.date
+    label: str
+    run: str  # the exact command text, with {slug}
+    done: Callable | None = None
+
+
+def _d(text):
+    return datetime.date.fromisoformat(text)
+
+
+ENTRIES = (
+    Entry(
+        "starting_equipment",
+        "seed_starting_equipment",
+        _d("2026-11-20"),
+        "Item catalogue and the default starting equipment template",
+        "seed_starting_equipment --club {slug}",
+    ),
+    Entry(
+        "starting_choice_groups",
+        "seed_starting_equipment",
+        _d("2026-11-20"),
+        "Choice groups in the starting equipment template",
+        "seed_starting_equipment --club {slug} --force",
+    ),
+    Entry(
+        "pack_containers",
+        "seed_pack_containers",
+        _d("2026-11-20"),
+        "Openable starting packs",
+        "seed_pack_containers --club {slug}",
+    ),
+    Entry(
+        "general_store",
+        "seed_general_store",
+        _d("2026-11-20"),
+        "General Store (Mabel Packwell)",
+        "seed_general_store --club {slug}",
+    ),
+    Entry(
+        "stacked_bundles",
+        "convert_seeded_bundles",
+        _d("2026-11-21"),
+        "Stacked ammunition and bundle lines in the General Store",
+        "convert_seeded_bundles --club {slug} --apply",
+    ),
+    Entry(
+        "item_names",
+        "rename_seeded_items",
+        _d("2026-11-22"),
+        'Clearer "Variant (Kind)" item names',
+        "rename_seeded_items --club {slug} --apply",
+    ),
+    Entry(
+        "item_weights_gear",
+        "seed_item_weights",
+        _d("2026-11-24"),
+        "SRD weights on 15 gear items",
+        "seed_item_weights --club {slug} --apply",
+    ),
+    Entry(
+        "item_weights_all",
+        "seed_item_weights",
+        _d("2026-12-06"),
+        "SRD weights on every seeded item that has one",
+        "seed_item_weights --club {slug} --apply",
+    ),
+    Entry(
+        "coin_bags",
+        "seed_coin_bags",
+        _d("2026-12-10"),
+        "Coin bags for starting equipment level rows",
+        "seed_coin_bags --club {slug} --apply",
+    ),
+    Entry(
+        "item_tags",
+        "seed_item_tags",
+        _d("2026-12-11"),
+        "Item tags (ten SRD tags and tagged SRD items)",
+        "seed_item_tags --club {slug} --apply",
+    ),
+    Entry(
+        "bundle_weights",
+        "seed_item_weights",
+        _d("2026-12-11"),
+        "Bundle weights and corrected ammunition and gear weights",
+        "seed_item_weights --club {slug} --apply",
+    ),
+    Entry(
+        "enchantments",
+        "seed_enchantments",
+        _d("2026-12-12"),
+        "Owner's example enchantments",
+        "seed_enchantments --club {slug} --apply",
+    ),
+    Entry(
+        "srd_features",
+        "seed_srd_features",
+        _d("2026-12-14"),
+        "SRD 5.2.1 class, subclass, species, background and feat features",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_multiclass",
+        "seed_srd_features",
+        _d("2026-12-15"),
+        "SRD multiclass traits",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "goliath",
+        "seed_srd_features",
+        _d("2026-12-15"),
+        "Goliath species and its SRD features",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_2014",
+        "seed_srd_features",
+        _d("2026-12-15"),
+        "SRD 5.1 (2014) option set",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_feature_numbers",
+        "seed_srd_features",
+        _d("2026-12-16"),
+        "SRD feature uses, recharge and level tables",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "rules_edition_templates",
+        "seed_rules_edition_templates",
+        _d("2026-12-15"),
+        "2024 starting kits and the inactive 2014 template",
+        "seed_rules_edition_templates --club {slug} --apply",
+    ),
+    Entry(
+        "gold_options",
+        "seed_gold_options",
+        _d("2026-12-15"),
+        "Gold instead of the starting kit on the 2024 template",
+        "seed_gold_options --club {slug} --apply",
+    ),
+    Entry(
+        "subclass_choices",
+        "seed_subclass_choices",
+        _d("2026-12-16"),
+        "Subclass choice on custom classes",
+        "seed_subclass_choices --club {slug} --apply",
+    ),
+    Entry(
+        "shop_departments",
+        "seed_shop_departments",
+        _d("2026-12-15"),
+        "General Store departments",
+        "seed_shop_departments --club {slug} --apply",
+    ),
+    Entry(
+        "club_owner",
+        "assign_club_owners",
+        _d("2026-12-15"),
+        "Club owner",
+        "assign_club_owners --owner <email> --apply",
+        done=lambda club: club.owner_id is not None,
+    ),
+)
+
+KEYS = tuple(e.key for e in ENTRIES)
+assert len(set(KEYS)) == len(KEYS), "duplicate catch-up key"
+
+
+def entry_for_key(key):
+    for entry in ENTRIES:
+        if entry.key == key:
+            return entry
+    return None
+
+
+def run_command(entry, club):
+    """The exact command line to run for this entry and club."""
+    return "manage.py " + entry.run.format(slug=club.slug)
+
+
+def _record(club, entries, source):
+    keys = []
+    for entry in entries:
+        ClubCatchUp.objects.update_or_create(
+            club=club,
+            key=entry.key,
+            defaults={
+                "recorded_at": timezone.now(),
+                "source": source,
+                "app_version": settings.APP_VERSION or "",
+            },
+        )
+        keys.append(entry.key)
+    return keys
+
+
+def record_catch_up(club, command_name, *, source="command"):
+    """Record every entry for ``command_name``. Safe to call twice."""
+    entries = [e for e in ENTRIES if e.command == command_name]
+    if not entries:
+        raise ValueError(f"No catch-up entry for command {command_name!r}")
+    return _record(club, entries, source)
+
+
+def record_key(club, key, *, source="manual"):
+    entry = entry_for_key(key)
+    if entry is None:
+        raise ValueError(f"Unknown catch-up key {key!r}")
+    return _record(club, [entry], source)
+
+
+def missing_for(club, recorded_keys=None):
+    """The entries this club still needs, in table order."""
+    if recorded_keys is None:
+        recorded_keys = set(club.catch_ups.values_list("key", flat=True))
+    created = club.created.astimezone(datetime.UTC).date()
+    return [
+        e
+        for e in ENTRIES
+        if created < e.from_date and e.key not in recorded_keys and not (e.done and e.done(club))
+    ]

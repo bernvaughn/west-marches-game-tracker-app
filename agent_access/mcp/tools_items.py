@@ -14,6 +14,7 @@ from agent_access.mcp.limits import (
     MAX_IDEMPOTENCY_KEY,
     MAX_NAME,
     MAX_NOTE,
+    MAX_TAG_NAME,
 )
 from agent_access.models import ProposedChange, ProposedItem
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
@@ -435,6 +436,73 @@ def propose_item_retire(
         dedupe=("name", name),
     )
     return result | {"warnings": usage_warns}
+
+
+def _propose_tag_kind(ctx, mcp_ctx, kind, label, name, note, idempotency_key):
+    name = (name or "").strip()
+    if not name:
+        raise ToolError("name is required.")
+    if len(name) > MAX_TAG_NAME:
+        raise ToolError(f"name must be at most {MAX_TAG_NAME} characters.")
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError("idempotency_key must be at most 200 characters.")
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        kind,
+        label,
+        {"name": name},
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
+
+
+@agent_tool
+def propose_tag(
+    ctx, mcp_ctx: Context, name: str = "", note: str = "", idempotency_key: str = ""
+) -> dict[str, Any]:
+    """Propose a new item tag. Nothing changes until a club admin approves it.
+
+    The name is stored in lower case, 1 to 40 characters. Refused when a tag with
+    that name exists, ignoring case, retired tags included.
+
+    Limits: name 40 chars, note 2000 chars.
+    """
+    return _propose_tag_kind(ctx, mcp_ctx, "tag_create", "tag create", name, note, idempotency_key)
+
+
+@agent_tool
+def propose_tag_retire(
+    ctx, mcp_ctx: Context, name: str = "", note: str = "", idempotency_key: str = ""
+) -> dict[str, Any]:
+    """Propose retiring a tag. Only a club admin's connection can propose this.
+
+    Same effect as retiring the tag in the app: items keep it, and new items
+    cannot use it. Refused for a retired tag or a tag that gates an adventure
+    choice. Nothing changes until a club admin approves it.
+
+    Limits: name 40 chars, note 2000 chars.
+    """
+    return _propose_tag_kind(ctx, mcp_ctx, "tag_retire", "tag retire", name, note, idempotency_key)
+
+
+@agent_tool
+def propose_tag_delete(
+    ctx, mcp_ctx: Context, name: str = "", note: str = "", idempotency_key: str = ""
+) -> dict[str, Any]:
+    """Propose deleting a tag that nothing uses. Only a club admin's connection can.
+
+    Refused when any item (retired too), enchantment rule, shop department, shop
+    buy list entry, adventure choice gate or other pending proposal uses the
+    tag. Checked again when a club admin approves. Nothing changes until then.
+
+    Limits: name 40 chars, note 2000 chars.
+    """
+    return _propose_tag_kind(ctx, mcp_ctx, "tag_delete", "tag delete", name, note, idempotency_key)
 
 
 @agent_tool(read_only=True)

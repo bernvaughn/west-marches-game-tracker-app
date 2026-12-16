@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static character_tags coins loot_tags %}
+{% load static character_tags coins loot_tags once %}
 {% block title %}Award Loot to Party{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Award Loot to Party" %}
@@ -8,8 +8,8 @@
     Prefilled from {{ prefill_session.title }}: characters who played are ticked.
   </div>
 {% endif %}
-<form method="post" class="wm-form">
-  {% csrf_token %}
+<form method="post" class="wm-form" data-submit-once>
+  {% csrf_token %}{% once_token %}
   {{ form.non_field_errors }}
 
   <!-- Hidden loot preview templates for container items -->

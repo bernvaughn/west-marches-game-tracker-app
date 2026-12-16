@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import F, Q
-from django.db.models.functions import Lower
+from django.db.models import F, Q, Value
+from django.db.models.functions import Lower, Replace
 
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
@@ -310,6 +310,18 @@ class ClubWeightSettings(models.Model):
 
     def __str__(self):
         return f"Weight settings for {self.club}"
+
+
+def normalize_tag_name(name):
+    """Fold case, underscores and runs of spaces so ``giant_slayer`` equals ``giant slayer``."""
+    return " ".join(name.replace("_", " ").split()).lower()
+
+
+def tag_named(queryset, name):
+    """Filter an ItemTag queryset to the tag that matches ``name`` with underscores or spaces."""
+    return queryset.annotate(_norm_name=Lower(Replace("name", Value("_"), Value(" ")))).filter(
+        _norm_name=normalize_tag_name(name)
+    )
 
 
 class ItemTag(models.Model):
