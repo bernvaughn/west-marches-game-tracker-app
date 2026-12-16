@@ -4790,7 +4790,7 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 **U410 Catch-up for existing classes.** As a site admin, I want a command that adds the subclass choice to existing classes, so a custom class such as Pugilist works. *(character_options)*
 - `seed_subclass_choices` is a dry run until `--apply` and is safe to run twice.
 
-**A84 Agents' new classes get the subclass choice.** As a club admin's agent, I want a class I propose to get the subclass choice, and undo to remove it, so I need no extra proposal. *(agent_access)*
+**A83 Agents' new classes get the subclass choice.** As a club admin's agent, I want a class I propose to get the subclass choice, and undo to remove it, so I need no extra proposal. *(agent_access)*
 - The review page shows a "Subclass choice" row.
 
 ## Round 73: reliability (2026-12-16)
