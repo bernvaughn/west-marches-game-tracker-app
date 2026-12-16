@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import is_htmx
-from character_options import feature_numbers, rules
+from character_options import feature_numbers, rules, services
 from character_options import views_content as content
 from character_options.forms_features import (
     FeatureForm,
@@ -78,7 +78,7 @@ def _base_ctx(club, source_kind, source):
     }
 
 
-def _summary(feature):
+def _summary(feature, subclasses=None):
     parts = []
     if feature.grants_skills:
         parts.append("Skills: " + ", ".join(rules.skill_label(k) for k in feature.grants_skills))
@@ -88,6 +88,11 @@ def _summary(feature):
     if feature.choice_kind:
         kind = dict(rules.CHOICE_KINDS)[feature.choice_kind]
         parts.append(f"Choose {feature.choice_count}: {kind}")
+    if subclasses is not None:
+        if subclasses:
+            parts.append("Subclasses: " + ", ".join(s.name for s in subclasses))
+        else:
+            parts.append("No active subclass for this edition yet")
     for text in (
         feature_numbers.uses_summary(feature),
         feature_numbers.table_summary(feature.level_table),
@@ -102,8 +107,14 @@ def feature_list(request, club, source_kind, source_pk):
     """List a source's features, grouped by level."""
     source = _source(club, source_kind, source_pk)
     rows = list(features_of(club, source).order_by("level", "sort_order", "name"))
+    by_class = services.subclass_choices_by_class(club, rows)
     for row in rows:
-        row.summary = _summary(row)
+        subs = (
+            services.subclasses_for_feature(row, by_class)
+            if row.choice_kind == "subclass"
+            else None
+        )
+        row.summary = _summary(row, subs)
     ctx = {**_base_ctx(club, source_kind, source), "rows": rows, **content.srd_context(rows)}
     return render(request, "character_options/feature_list.html", ctx)
 

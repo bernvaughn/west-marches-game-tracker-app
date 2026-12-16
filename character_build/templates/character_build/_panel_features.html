@@ -14,6 +14,7 @@
               {% if slot.kind_label %}{{ slot.kind_label }}: {% endif %}{% if slot.value %}{{ slot.value }}{% if slot.note %} — {{ slot.note }}{% endif %}{% else %}<span class="wm-sheet-note">Not chosen yet</span>{% endif %}
             </p>
           {% endfor %}
+          {% if feature.subclass_line %}<p class="wm-build-pick wm-text-sm">{{ feature.subclass_line }}</p>{% endif %}
           {% if feature.description %}
             <details class="no-print wm-build-desc">
               <summary>Description<span class="visually-hidden"> of {{ feature.name }}</span></summary>
