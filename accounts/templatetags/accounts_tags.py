@@ -9,6 +9,7 @@ from ..permissions import (
     can_reset_password,
     can_see_email,
     can_see_gm_details,
+    password_reset_mode,
 )
 from ..permissions import (
     can_view_inventory as _can_view_inventory,
@@ -86,6 +87,11 @@ def can_see_gm_details_tag(context):
 @register.filter
 def can_reset(target, actor):
     return can_reset_password(actor, target)
+
+
+@register.filter
+def reset_mode(target, actor):
+    return password_reset_mode(actor, target)
 
 
 @register.simple_tag(takes_context=True)
