@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.passwords import save_password_history
 from accounts.permissions import can_reset_password, club_admin_required
+from accounts.signals import WELCOME, send_password_set
 from mail.builders import render_email
 from mail.models import EmailMessage
 from mail.service import queue_email
@@ -84,6 +85,8 @@ def welcome_set_password(request, token):
         user._mail_skip_password_notice = True
         user.save(update_fields=["password", "must_change_password"])
         save_password_history(user, password)
+
+    send_password_set(user, WELCOME)
 
     # Sign out all other sessions by rotating the session key
     # This is done by the update_session_auth_hash call on the current session

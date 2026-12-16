@@ -4717,34 +4717,65 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Roles are removed, characters leave pickers and attendance lists, and they stop counting toward the plan's player limit.
 - An admin can reactivate, and adding the same email again also reactivates.
 
-## Round 69: layout fixes (2026-12-16)
+## Round 68: security fixes (2026-12-16)
 
-**U408 The map legend matches the map.** As a player, I want each legend symbol to look like its map tile, so I can read the map. *(map)*
+**U398 Temporary password only for a new account.** As a club admin, I want the reset button to set a temporary password only for an account that never set its own, so I cannot take over someone else's account. *(accounts, mail)*
+- For any other account the button emails a reset link that works for 1 hour.
+- A site admin always gets a temporary password.
+
+**U399 Rate limits across all workers.** As a club admin, I want rate limits to count across every server worker, so a limit cannot be dodged by retrying. *(accounts)*
+- Production keeps its counters in a shared file cache.
+
+**U400 Site admin page uses normal sign-in.** As a site admin, I want the site admin page to sign in through the normal sign-in page, so one set of limits and checks applies. *(accounts)*
+- `/admin/login/` redirects to the sign-in page and returns to the admin page after.
+
+**U401 Authenticator app for site admins.** As a site admin, I want to set up an authenticator app and enter a code to sign in, so a stolen password is not enough. *(accounts)*
+- A site admin with no device must set one up before any other page.
+- A wrong code is limited to 5 tries in 15 minutes.
+
+**U402 Recovery codes for site admins.** As a site admin, I want to sign in with a recovery code when I lose my app, so I am not locked out. *(accounts)*
+- There are 10 single-use codes, shown once. New codes replace old ones.
+
+**U403 Typed names show as plain text.** As a player, I want names that people type to show as plain text, so no one can inject HTML into a page. *(items)*
+
+**U404 Password change disconnects agents.** As a player, I want a password reset to disconnect my agents, and a choice to do so when I change my password, so an old agent cannot keep using my account. *(accounts, agent_access)*
+- Self change shows "Also disconnect my agents", unchecked, only when a live connection exists.
+
+**U405 Corral and pet pages stay in the club.** As a player, I want only a game master to open another character's corral, and pet pages to show only pets of the current club, so my club's data stays private. *(pets)*
+- A pet outside the current club gives 404.
+
+**U406 New password ends sign-in links.** As a player, I want a new password to end every unused sign-in link, so an old email cannot get into my account. *(mail)*
+
+**U407 Reset clears failed attempts.** As a player, I want a completed password reset to clear failed sign-in attempts, so I can sign in right after. *(accounts)*
+
+## Round 70: layout fixes (2026-12-16)
+
+**U417 The map legend matches the map.** As a player, I want each legend symbol to look like its map tile, so I can read the map. *(map)*
 - Each legend symbol draws like the hex it explains. An empty hex is not filled black.
 - Labels stay inside the legend box at 1280px and 390px.
 
-**U409 Character stats read cleanly.** As a player, I want the stats page to be easy to read, so I can compare characters. *(player_characters)*
+**U418 Character stats read cleanly.** As a player, I want the stats page to be easy to read, so I can compare characters. *(player_characters)*
 - The level and the count have a gap between them.
 - Bars use the theme colour.
 - Every ranked card uses one style: rank, character link and amount.
 
-**U410 Dashboard cards fit their content.** As a player, I want dashboard cards to take their own height, so the page has no large empty boxes. *(accounts)*
+**U419 Dashboard cards fit their content.** As a player, I want dashboard cards to take their own height, so the page has no large empty boxes. *(accounts)*
 - Each card is as tall as its content.
 - A card with nothing to show is hidden.
 
-**U411 Shop shelves look like goods on a shelf.** As a player, I want shop items to look like goods on a shelf, so I can scan them fast. *(shops)*
+**U420 Shop shelves look like goods on a shelf.** As a player, I want shop items to look like goods on a shelf, so I can scan them fast. *(shops)*
 - Each item has a larger icon.
 - A magic item shows a rarity colour and the rarity name.
 - Details open from a small button in the item's corner.
 
-**U412 Town signs keep whole words on phones.** As a player on a phone, I want town signs to keep whole words, so I can read each shop name. *(shops)*
+**U421 Town signs keep whole words on phones.** As a player on a phone, I want town signs to keep whole words, so I can read each shop name. *(shops)*
 - At 390px no town sign splits a word such as "Cartographer".
 
-**U413 Item filters fold behind one button.** As a player on a phone, I want the item filters behind one button, so I reach the items without scrolling past every tag. *(items)*
+**U422 Item filters fold behind one button.** As a player on a phone, I want the item filters behind one button, so I reach the items without scrolling past every tag. *(items)*
 - The search box stays visible.
 - All other filters sit behind one "Filters (N)" button.
 - The button shows the count of active filters.
 
-**U414 One starting gear notice on the sheet.** As a player, I want one clear starting gear notice on my character sheet, so the page does not contradict itself. *(starting_equipment)*
+**U423 One starting gear notice on the sheet.** As a player, I want one clear starting gear notice on my character sheet, so the page does not contradict itself. *(starting_equipment)*
 - When a game master or admin marked the starting items done, "Starting equipment available" is hidden.
 - The claim and the notes section stay.

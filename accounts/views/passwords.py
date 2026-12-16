@@ -4,16 +4,19 @@ from django.contrib.auth.views import PasswordChangeView
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
 
+from ..forms.passwords import ClearFlagPasswordChangeForm
 from ..models import Membership
 from ..passwords import save_password_history, set_temporary_password
 from ..permissions import can_reset_password, club_admin_required
 from ..ratelimit import RateLimitMixin, rate_limit
 from ..scoping import club_get_object_or_404
+from ..signals import ADMIN_TEMPORARY, SELF_CHANGE, send_password_set
 
 
 class ClearFlagPasswordChangeView(RateLimitMixin, PasswordChangeView):
     """Change the password, clear the forced-change flag, stay signed in."""
 
+    form_class = ClearFlagPasswordChangeForm
     ratelimit_prefix = "password_change"
     ratelimit_limit = settings.RATELIMIT_PASSWORD_ATTEMPTS
     ratelimit_window = settings.RATELIMIT_PASSWORD_WINDOW
@@ -25,6 +28,11 @@ class ClearFlagPasswordChangeView(RateLimitMixin, PasswordChangeView):
         # form.save() saves the user; the base view then refreshes the session hash.
         response = super().form_valid(form)
         save_password_history(form.user, form.cleaned_data["new_password1"])
+        send_password_set(
+            form.user,
+            SELF_CHANGE,
+            revoke_agents=bool(form.cleaned_data.get("revoke_agents", False)),
+        )
         return response
 
     def dispatch(self, request, *args, **kwargs):
@@ -56,6 +64,7 @@ def reset_password(request, club_slug, membership_id):
     if request.method == "POST":
         temp = set_temporary_password(membership.user)
         save_password_history(membership.user, temp)
+        send_password_set(membership.user, ADMIN_TEMPORARY)
         response = render(
             request,
             "accounts/passwords/reset_done.html",
