@@ -75,6 +75,9 @@ STARTING_TABLES = {
 FLAT_KEYS = (
     "new_tags",
     "character_options",
+    "subclasses",
+    "feats",
+    "features",
     "item_retires",
     "item_updates",
     "items",
@@ -107,6 +110,12 @@ CHILD_KINDS = {
     "rotation_create",
     "character_option_create",
     "character_option_update",
+    "subclass_create",
+    "subclass_update",
+    "feat_create",
+    "feat_update",
+    "option_feature_create",
+    "option_feature_update",
     *STARTING_TABLES,
 }
 
@@ -114,11 +123,24 @@ CHILD_KINDS = {
 # entry in the same bundle names the new option, so the option goes first.
 OPTION_KINDS = {"character_option_create", "character_option_update"}
 
+# Subclass, feat and feature children (club admin only). A feature or subclass
+# child may name a class or subclass child of the same bundle by temp id.
+CHARACTER_UPDATE_KINDS = {"subclass_update", "feat_update", "option_feature_update"}
+CHARACTER_KINDS = {
+    "subclass_create",
+    "feat_create",
+    "option_feature_create",
+    *CHARACTER_UPDATE_KINDS,
+}
+
 # Kinds that act on an existing item by name. They are not ref targets.
 ITEM_CHANGE_KINDS = {"item_update", "item_retire"}
 
 # Kinds that act on an existing enchantment by id. They are not ref targets.
 ENCHANTMENT_CHANGE_KINDS = {"enchantment_update", "enchantment_retire"}
+
+# Kinds whose ref and id are both checked: giving both is an error.
+STRICT_REF_KINDS = {"subclass_create", "option_feature_create"}
 
 # Child kinds that give a ref target, and the id space ("family") each lives in.
 # An enchanted item is an item, so an item_ref may point at one.
@@ -165,7 +187,25 @@ REF_SPECS = {
     "rotation_create": [
         ("shops", None, "shop_ref", "shop_id", "shop"),
     ],
+    "subclass_create": [(None, None, "class_ref", "class_id", "class")],
+    # The "source" family depends on the child's source_type (see _family_of).
+    "option_feature_create": [(None, None, "source_ref", "source_id", "source")],
 }
+
+# Ref families that the payload decides: a feature's source_type picks "subclass"
+# or "class" for its source_ref.
+SOURCE_TYPE_FAMILY = {"subclasses": "subclass", "classes": "class"}
+
+
+def _ref_family(kind, payload):
+    """The family a child of ``kind`` provides as a ref target, or None."""
+    if kind in REF_TARGET_FAMILY:
+        return REF_TARGET_FAMILY[kind]
+    if kind == "subclass_create":
+        return "subclass"
+    if kind == "character_option_create" and (payload or {}).get("option_type") == "classes":
+        return "class"
+    return None
 
 
 def _validate_temp_id(temp_id, where):
@@ -179,6 +219,8 @@ def _kind_label(kind):
     """Return a short label for a child kind, used in ref type-check messages."""
     if kind in REF_TARGET_FAMILY:
         return REF_TARGET_FAMILY[kind]
+    if kind == "subclass_create":
+        return "subclass"
     if kind == "rotation_create":
         return "rotation"
     return kind
@@ -399,6 +441,9 @@ def _walk_refs(payload, kind, fn):
     each group, or None for top-level) -> ``ref_key`` (the key holding ``$temp_id``).
     """
     for container_key, list_key, ref_key, target_key, target_family in REF_SPECS.get(kind, ()):
+        if target_family == "source":
+            source_type = payload.get("source_type") if isinstance(payload, dict) else None
+            target_family = SOURCE_TYPE_FAMILY.get(source_type)
         if container_key is None:
             # Top-level ref (e.g., shop_ref on shop_stock_update)
             if isinstance(payload, dict):
@@ -428,31 +473,33 @@ def _walk_refs(payload, kind, fn):
             fn(d, "item_ref", d.get("item_ref"), "item_id", "item")
 
 
-def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_kind):
+def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_target):
     """Replace ``item_ref: "$temp"`` / ``shop_ref: "$temp"`` with real ids in place.
 
     ``temp_to_id`` maps (family, temp_id) to the real ids the dry run already created.
     ``declared`` is every temp id in the bundle. A ref to a temp id declared
     later in the bundle is a forward ref and is refused.
-    ``temp_id_to_kind`` maps temp_id to child kind for type checking refs.
+    ``temp_id_to_target`` maps temp_id to ``(child kind, family)`` for type checking refs.
     """
 
     def fn(item, ref_key, value, target_key, target_family):
-        if kind in STARTING_TABLES and ref_key in item:
+        if (kind in STARTING_TABLES or kind in STRICT_REF_KINDS) and ref_key in item:
             if target_key in item:
                 raise ChangeInvalid(f"Both {target_key} and {ref_key} provided. Use exactly one.")
             if not isinstance(value, str) or not TEMP_ID_RE.fullmatch(value):
                 raise ChangeInvalid(f"{ref_key} must be a temporary item ID such as $item1.")
+            if target_family is None:
+                raise ChangeInvalid(f"{ref_key} needs source_type subclasses or classes.")
         if not (isinstance(value, str) and value.startswith("$")):
             return  # a real id, or no ref at this position
         temp_id = value
         key = (target_family, temp_id)
         # Type check: item_ref must point to item_create, shop_ref to shop_create.
-        actual_kind = temp_id_to_kind.get(temp_id)
-        if actual_kind and REF_TARGET_FAMILY.get(actual_kind) != target_family:
-            kind_label = target_family
-            actual_label = _kind_label(actual_kind)
-            raise ChangeInvalid(f"{temp_id} is a {actual_label}, not a {kind_label}.")
+        actual_kind, actual_family = temp_id_to_target.get(temp_id, (None, None))
+        if actual_kind and actual_family != target_family:
+            raise ChangeInvalid(
+                f"{temp_id} is a {_kind_label(actual_kind)}, not a {target_family}."
+            )
         if key not in temp_to_id:
             if temp_id in declared:
                 raise ChangeInvalid(
@@ -815,8 +862,11 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
 
     option_predecessors = _name_predecessors(cleaned_children)
     declared = {child["temp_id"] for child in cleaned_children}
-    # Map temp_id -> kind for type checking refs.
-    temp_id_to_kind = {child["temp_id"]: child["kind"] for child in cleaned_children}
+    # Map temp_id -> (kind, family) for type checking refs.
+    temp_id_to_target = {
+        child["temp_id"]: (child["kind"], _ref_family(child["kind"], child["payload"]))
+        for child in cleaned_children
+    }
 
     # Dry run: validate and apply each child in order so later children see the
     # real rows the earlier children would create. Every problem is collected
@@ -833,6 +883,10 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 # Already applied for real: reuse the stored payload and before.
                 child["cleaned"] = copy.deepcopy(stored["payload"])
                 child["before"] = stored.get("before", {})
+                family = _ref_family(child["kind"], child["cleaned"])
+                if family is not None and stored.get("target_id") is not None:
+                    temp_to_id[(family, temp_id)] = stored["target_id"]
+                    id_to_temp[(family, stored["target_id"])] = temp_id
                 continue
             kind = get_kind(child["kind"])
             payload = copy.deepcopy(child["payload"])
@@ -855,7 +909,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 continue
 
             try:
-                _resolve_refs(payload, child["kind"], temp_to_id, declared, temp_id_to_kind)
+                _resolve_refs(payload, child["kind"], temp_to_id, declared, temp_id_to_target)
             except ChangeInvalid as exc:
                 _record_child_error(errors, failed, temp_id, exc)
                 continue
@@ -869,6 +923,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 child["kind"] in ITEM_CHANGE_KINDS
                 or child["kind"] in ENCHANTMENT_CHANGE_KINDS
                 or child["kind"] in OPTION_KINDS
+                or child["kind"] in CHARACTER_UPDATE_KINDS
                 or child["kind"] in STARTING_TABLES
             ):
                 probe.before = kind.snapshot(club, cleaned)
@@ -886,8 +941,8 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 continue
             # Register ref targets: only the kinds in REF_TARGET_FAMILY provide
             # ref targets for other children to use.
-            if child["kind"] in REF_TARGET_FAMILY:
-                family = REF_TARGET_FAMILY[child["kind"]]
+            family = _ref_family(child["kind"], cleaned)
+            if family is not None:
                 probe.target_id = target.pk
                 temp_to_id[(family, child["temp_id"])] = probe.target_id
                 id_to_temp[(family, probe.target_id)] = child["temp_id"]
@@ -936,8 +991,9 @@ def _temp_to_id_map(parent):
     """Map (family, temp_id) -> real target id for the parent's approved children."""
     result = {}
     for child in parent.children.filter(status=ProposedChange.Status.APPROVED):
-        if child.kind in REF_TARGET_FAMILY:
-            result[(REF_TARGET_FAMILY[child.kind], child.temp_id)] = child.target_id
+        family = _ref_family(child.kind, child.payload)
+        if family is not None:
+            result[(family, child.temp_id)] = child.target_id
     return result
 
 
@@ -1074,12 +1130,14 @@ def apply(change, actor):
     for child in ordered_locked:
         if child.status == ProposedChange.Status.APPROVED:
             applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
-            if child.kind in REF_TARGET_FAMILY:
-                ids[(REF_TARGET_FAMILY[child.kind], child.temp_id)] = child.target_id
+            family = _ref_family(child.kind, child.payload)
+            if family is not None:
+                ids[(family, child.temp_id)] = child.target_id
             continue
         apply_child(child, actor, ids)
-        if child.kind in REF_TARGET_FAMILY:
-            ids[(REF_TARGET_FAMILY[child.kind], child.temp_id)] = child.target_id
+        family = _ref_family(child.kind, child.payload)
+        if family is not None:
+            ids[(family, child.temp_id)] = child.target_id
         applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
     change.applied = {"children": applied_children}
     change.target = None
@@ -1284,6 +1342,41 @@ _ENCHANTMENT_FLAT = (
 )
 
 
+# flat key -> (allowed kinds, default temp id prefix)
+_CHARACTER_FLAT = (
+    ("subclasses", ("subclass_create", "subclass_update"), "$subclass"),
+    ("feats", ("feat_create", "feat_update"), "$feat"),
+    ("features", ("option_feature_create", "option_feature_update"), "$feature"),
+)
+
+
+def _flat_character_children(flat: dict) -> list[dict]:
+    """Children for the subclasses, feats and features flat keys, in that order."""
+    children = []
+    for key, kinds, prefix in _CHARACTER_FLAT:
+        entries = flat.get(key)
+        if entries is None:
+            continue
+        if not isinstance(entries, list):
+            raise ChangeInvalid(f"{key} must be a list of child proposals.")
+        for idx, entry in enumerate(entries):
+            where = f"{key}[{idx}]"
+            if not isinstance(entry, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(entry)
+            kind = payload.pop("kind", None)
+            if not kind:
+                raise ChangeInvalid(f"{where}: kind is required.")
+            if kind not in kinds:
+                raise ChangeInvalid(
+                    f"{where}: kind {kind!r} is not allowed here. Use {' or '.join(kinds)}."
+                )
+            temp_id = payload.pop("temp_id", f"{prefix}{idx + 1}")
+            _validate_temp_id(temp_id, where)
+            children.append({"temp_id": temp_id, "kind": kind, "payload": payload})
+    return children
+
+
 def _flat_enchantment_children(flat: dict) -> list[dict]:
     """Children for the four enchantment flat keys, in FLAT_KEYS order."""
     children = []
@@ -1317,8 +1410,9 @@ def flat_to_children(flat: dict) -> list[dict]:
     item_updates, items,
     enchantment_retires, enchantment_updates, enchantments, enchanted_items,
     shops, stock, action, quest.
-    Order: new_tags, character_options, item_retires, item_updates, items, enchantment_retires,
-    enchantment_updates, enchantments, enchanted_items, shops, stock, rotation, action,
+    Order: new_tags, character_options, subclasses, feats, features, item_retires,
+    item_updates, items, enchantment_retires, enchantment_updates, enchantments,
+    enchanted_items, shops, stock, rotation, action,
     quest, then starting entries. This order ensures refs resolve and names free up: a retire or
     rename listed earlier frees its old name for a later update or new item;
     items can be referenced by stock, shops can be referenced by stock,
@@ -1329,6 +1423,13 @@ def flat_to_children(flat: dict) -> list[dict]:
     Each character_options entry takes a ``kind`` (character_option_create or
     character_option_update), the fields for that kind and an optional
     ``temp_id`` (default $option1..).
+
+    Each subclasses, feats and features entry takes a ``kind`` (the create or update
+    kind of that family), the fields for that kind and an optional ``temp_id``
+    (default $subclass1.., $feat1.., $feature1..). A subclass create entry may use
+    ``class_ref`` in place of ``class_id``. A feature create entry may use
+    ``source_ref`` in place of ``source_id``; it must match ``source_type``
+    (``subclasses`` or ``classes``).
 
     Each item/shop/stock/action/quest dict must have a ``temp_id`` field (required for
     items and shops; optional for stock, action and quest with defaults
@@ -1405,6 +1506,8 @@ def flat_to_children(flat: dict) -> list[dict]:
         temp_id = payload.pop("temp_id", f"$option{idx + 1}")
         _validate_temp_id(temp_id, where)
         children.append({"temp_id": temp_id, "kind": kind, "payload": payload})
+    # Subclasses, feats and features (a feature may name a class or subclass above it)
+    children.extend(_flat_character_children(flat))
     # Item retires (first: they free item names for later children)
     if item_retires:
         for idx, entry in enumerate(item_retires):
@@ -1570,6 +1673,30 @@ def flat_to_children(flat: dict) -> list[dict]:
     return children
 
 
+def _children_pending_clash(club, children, exclude_ids) -> dict[str, str]:
+    """Run each child's ``pending_clash`` hook. Keys are ``{temp_id}.{field}``.
+
+    A child that names a row of this bundle by ref (``class_ref``, ``source_ref``)
+    is skipped: its scope is a row that does not exist yet.
+    """
+    errors = {}
+    for child in children:
+        payload = child.get("payload") or {}
+        if "class_ref" in payload or "source_ref" in payload:
+            continue
+        hook = getattr(get_kind(child["kind"]), "pending_clash", None)
+        if hook is None:
+            continue
+        for field, message in hook(club, payload, exclude_ids).items():
+            errors[f"{child['temp_id']}.{field}"] = f"{child['temp_id']}: {message}"
+    return errors
+
+
+def pending_clash(club, cleaned, exclude_ids) -> dict[str, str]:
+    """Clashes of the bundle's children with other pending proposals."""
+    return _children_pending_clash(club, cleaned.get("children") or [], exclude_ids)
+
+
 bundle = ChangeKind(
     key="bundle",
     label="Bundle",
@@ -1578,6 +1705,7 @@ bundle = ChangeKind(
     apply=apply,
     undo=undo,
     diff=diff,
+    pending_clash=pending_clash,
 )
 
 register(bundle)
@@ -1844,7 +1972,19 @@ def update_bundle_children(connection, parent, raw, note):
         elif child.status == ProposedChange.Status.APPROVED and child.kind in OPTION_KINDS:
             if _option_raw(data["payload"]) != _option_raw(child.payload):
                 errors[temp_id] = f"{temp_id} is {child.status} and cannot be changed."
-            applied[temp_id] = {"payload": child.payload, "before": child.before}
+            applied[temp_id] = {
+                "payload": child.payload,
+                "before": child.before,
+                "target_id": child.target_id,
+            }
+        elif child.status == ProposedChange.Status.APPROVED and child.kind in CHARACTER_KINDS:
+            if _option_raw(data["payload"]) != _option_raw(child.payload):
+                errors[temp_id] = f"{temp_id} is {child.status} and cannot be changed."
+            applied[temp_id] = {
+                "payload": child.payload,
+                "before": child.before,
+                "target_id": child.target_id,
+            }
         elif child.status == ProposedChange.Status.APPROVED and child.kind in ITEM_CHANGE_KINDS:
             applied[temp_id] = {"payload": child.payload, "before": child.before}
     if errors:
@@ -1863,6 +2003,7 @@ def update_bundle_children(connection, parent, raw, note):
                 if (
                     child.kind in ITEM_CHANGE_KINDS
                     or child.kind in OPTION_KINDS
+                    or child.kind in CHARACTER_KINDS
                     or child.kind in STARTING_TABLES
                 ):
                     continue
@@ -1888,6 +2029,16 @@ def update_bundle_children(connection, parent, raw, note):
     # 5. Diff by temp id: compare CLEANED new payloads with STORED CLEANED payloads.
     new_by_temp = {c["temp_id"]: c for c in cleaned["children"]}
     new_temp_ids = set(new_by_temp.keys())
+
+    # Clash with other pending proposals, for the new and still-pending children.
+    # The bundle's own children are excluded, so an unchanged resubmit passes.
+    clashes = _children_pending_clash(
+        club,
+        [c for c in cleaned["children"] if c["temp_id"] not in frozen_temp_ids],
+        {parent.pk},
+    )
+    if clashes:
+        raise PendingUpdateError(next(iter(clashes.values())), errors=clashes)
 
     # Check frozen children constraints: kind change and payload change.
     frozen_temp_ids = {
@@ -1957,7 +2108,7 @@ def update_bundle_children(connection, parent, raw, note):
                     _normalize_item_raw(stored or {})
                 )
             elif stored_child.kind in STARTING_TABLES or (
-                stored_child.kind in OPTION_KINDS
+                stored_child.kind in OPTION_KINDS | CHARACTER_KINDS
                 and stored_child.status == ProposedChange.Status.APPROVED
             ):
                 continue  # Already compared before validation.

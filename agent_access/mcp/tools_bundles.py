@@ -67,6 +67,9 @@ def propose_bundle(
     mcp_ctx: Context,
     new_tags: list[dict] | None = None,
     character_options: list[dict] | None = None,
+    subclasses: list[dict] | None = None,
+    feats: list[dict] | None = None,
+    features: list[dict] | None = None,
     item_retires: list[dict] | None = None,
     item_updates: list[dict] | None = None,
     items: list[dict] | None = None,
@@ -101,6 +104,21 @@ def propose_bundle(
     ``starting_background_entry`` in the same bundle names the new class or
     background by its name, so the option need not exist first. Options are
     created first, approve before their entries and undo after them.
+
+    Each ``subclasses``, ``feats`` and ``features`` entry (club admin's connection
+    only) takes a ``kind`` (``subclass_create`` or ``subclass_update``,
+    ``feat_create`` or ``feat_update``, ``option_feature_create`` or
+    ``option_feature_update``), the fields of the matching ``propose_subclass``,
+    ``propose_feat`` or ``propose_option_feature`` tool and an optional ``temp_id``
+    (default ``$subclass1``, ``$feat1``, ``$feature1``...). A ``subclass_create``
+    entry may give ``class_ref`` (temp id of a ``character_option_create`` child with
+    ``option_type`` ``classes``) in place of ``class_id``. An ``option_feature_create``
+    entry may give ``source_ref`` (temp id of a subclass child, or of a class child)
+    in place of ``source_id``; the ref must match ``source_type`` (``subclasses`` or
+    ``classes``). Give the id or the ref, not both. A feature waits for its subclass
+    or class: one approval creates them in order, and undo removes the features
+    first. A subclass entry's own ``features`` list counts as part of that one child.
+    A feature that points at a refused child is refused too.
 
     Each ``item_retires`` entry retires an existing catalogue item: it takes the
     ``propose_item_retire`` fields (``name``) plus an optional ``temp_id``
@@ -239,6 +257,9 @@ def propose_bundle(
         flat["new_tags"] = new_tags
     if character_options is not None:
         flat["character_options"] = character_options
+    for key, value in (("subclasses", subclasses), ("feats", feats), ("features", features)):
+        if value is not None:
+            flat[key] = value
     if starting_entries is not None:
         flat["starting_entries"] = starting_entries
 
@@ -249,8 +270,9 @@ def propose_bundle(
 
     if not children_raw:
         raise ToolError(
-            "A bundle needs 1 or more children: provide new_tags, character_options, item_retires, "
-            "item_updates, items, enchantment_retires, enchantment_updates, enchantments, "
+            "A bundle needs 1 or more children: provide new_tags, character_options, "
+            "subclasses, feats, features, item_retires, item_updates, items, "
+            "enchantment_retires, enchantment_updates, enchantments, "
             "enchanted_items, shops, stock, a rotation, an action, a quest or starting_entries."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
