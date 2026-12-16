@@ -12,7 +12,7 @@ def _entry(club, character, kind, note="", reverses=None):
     )
 
 
-@pytest.mark.story("U530")
+@pytest.mark.story("U531")
 def test_counted_entries_leave_out_non_gains(club, character):
     start = _entry(club, character, K.AWARD, "Starting equipment: Fighter")
     magic = _entry(club, character, K.AWARD, "Magic starting item")
@@ -26,7 +26,7 @@ def test_counted_entries_leave_out_non_gains(club, character):
     assert not kept & {start.pk, magic.pk, adj.pk, undone.pk, rev.pk}
 
 
-@pytest.mark.story("U530")
+@pytest.mark.story("U531")
 def test_counted_lines_follow_counted_entries(club, character):
     good = _entry(club, character, K.AWARD, "Loot")
     bad = _entry(club, character, K.ADJUSTMENT)

@@ -1,0 +1,5 @@
+summary = "Your agent can propose a feature for 2014 rules, 2024 rules or both. Two features with the same name can now exist on one source when their editions differ."
+audience = "admin"
+stories = ["A84", "A85", "A89"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]
+agent_fields = ["propose_option_feature.edition", "propose_option_feature_update.edition"]

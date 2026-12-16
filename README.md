@@ -12,7 +12,7 @@ What it does:
 - **Maps and sessions.** Hex maps, session scheduling with RSVPs, and a "ready for the next session" checklist.
 - **AI agent access.** A game master's AI agent can connect over MCP and propose awards, items and shops. A person reviews and approves every proposal on the site.
 
-It is a Django site with server-rendered pages and small htmx fragments, stored in SQLite. See [docs/USER_STORIES.md](docs/USER_STORIES.md) for the stories and [docs/DATA_MODEL.md](docs/DATA_MODEL.md) for a plain-language outline of the records.
+It is a Django site with server-rendered pages and small htmx fragments, stored in SQLite. See [docs/stories/INDEX.md](docs/stories/INDEX.md) for the stories and [docs/DATA_MODEL.md](docs/DATA_MODEL.md) for a plain-language outline of the records.
 
 ## Local development
 
