@@ -9,6 +9,9 @@ on `CATCH_UP_SPECIES`, which it creates when the club has none of that name.
 Each item has an edition (see `character_options.srd`). Items of an edition outside
 `SEEDED_EDITIONS` are skipped. Subclasses, feats and features match by name within
 their own edition, and an item for both editions matches any edition.
+
+It also fills the five number fields (uses, recharge, level table) on an `is_srd` feature
+of the same edition when all five are blank. It changes no other field.
 """
 
 from dataclasses import dataclass, field
@@ -32,6 +35,8 @@ from character_options.srd import iter_srd_modules, module_edition, resolve_edit
 # SRD species added to DEFAULT_SPECIES after clubs existed.
 CATCH_UP_SPECIES = ("Goliath",)
 
+NUMBER_FIELDS = ("uses_kind", "uses_count", "uses_ability", "recharge", "level_table")
+
 
 @dataclass
 class SeedReport:
@@ -45,11 +50,56 @@ class SeedReport:
     conflicts: list = field(default_factory=list)
     lines: list = field(default_factory=list)
     marked_first: int = 0
+    filled: int = 0
     created_species: list = field(default_factory=list)
 
     @property
     def total_added(self):
         return sum(self.added.values())
+
+
+def _numbers(srd):
+    """Return the five number fields of an SRD feature, ready for the model."""
+    return {
+        "uses_kind": srd.uses_kind,
+        "uses_count": srd.uses_count,
+        "uses_ability": srd.uses_ability,
+        "recharge": srd.recharge,
+        "level_table": dict(srd.level_table or {}),
+    }
+
+
+def _numbers_blank(obj):
+    """True when all five number fields are blank (obj is a row or a dict)."""
+    get = obj.get if isinstance(obj, dict) else lambda name: getattr(obj, name)
+    return not any(get(name) for name in NUMBER_FIELDS)
+
+
+def _fill_numbers(existing, srd, edition, fields, report, label):
+    """Fill the five number fields on blank SRD rows of the same edition."""
+    rows = [
+        f
+        for f in existing
+        if f.name.lower() == srd.name.lower()
+        and f.is_srd
+        and f.edition == edition
+        and _numbers_blank(f)
+    ]
+    if _numbers_blank(fields) or not rows:
+        report.skipped += 1
+        return
+    problems = rules.feature_field_errors(fields)
+    if problems:
+        reasons = "; ".join(problems.values())
+        report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+        return
+    numbers = _numbers(srd)
+    for row in rows:
+        for name, value in numbers.items():
+            setattr(row, name, value)
+        row.save(update_fields=list(NUMBER_FIELDS))
+        report.filled += 1
+        report.lines.append(f"  {label}: filled numbers for {srd.name}")
 
 
 def _collect(attr):
@@ -86,9 +136,6 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
         names = {f.name.lower() for f in existing}
         has_subclass_choice = any(f.choice_kind == "subclass" and f.is_active for f in existing)
         key = srd.name.lower()
-        if key in names:
-            report.skipped += 1
-            continue
         fields = {
             "name": srd.name,
             "level": srd.level,
@@ -99,7 +146,11 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             "choice_count": srd.choice_count,
             "choice_from": list(srd.choice_from),
             "class_role": srd.class_role,
+            **_numbers(srd),
         }
+        if key in names:
+            _fill_numbers(existing, srd, edition, fields, report, label)
+            continue
         problems = rules.feature_field_errors(fields)
         if not problems and srd.choice_kind == "subclass":
             if source_field != "character_class":
