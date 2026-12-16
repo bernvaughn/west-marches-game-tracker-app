@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.passwords import save_password_history
 from accounts.permissions import can_reset_password, club_admin_required
+from accounts.ratelimit import check_rate_limit, get_rate_limit_key
 from accounts.signals import WELCOME, send_password_set
 from mail.builders import render_email
 from mail.models import EmailMessage
@@ -22,6 +23,25 @@ from mail.sign_in_links import (
     send_sign_in_link,
 )
 from mail.tokens import _hash_token, consume, find, issue, peek, revoke_older
+
+WELCOME_SEND_LIMIT = 3
+WELCOME_SEND_WINDOW = 3600
+
+
+def welcome_send_refusal(user):
+    """Count one admin send for this person. Return a message if the limit is reached."""
+    key = get_rate_limit_key("welcome_send", str(user.pk), WELCOME_SEND_WINDOW)
+    allowed, _remaining, retry_after = check_rate_limit(
+        key, WELCOME_SEND_LIMIT, WELCOME_SEND_WINDOW
+    )
+    if allowed:
+        return None
+    who = user.display_name or user.email
+    minutes = max(1, -(-retry_after // 60))
+    return (
+        f"{who} already got {WELCOME_SEND_LIMIT} sign-in emails in the last hour. "
+        f"Try again in {minutes} minutes."
+    )
 
 
 @require_http_methods(["GET", "POST"])
@@ -146,6 +166,11 @@ def welcome_show_link(request, club_slug, message_pk):
         messages.error(request, "You cannot show a sign-in link for this account.")
         return redirect("accounts:whitelist", club_slug=request.club.slug)
 
+    refusal = welcome_send_refusal(user)
+    if refusal:
+        messages.error(request, refusal)
+        return redirect("accounts:whitelist", club_slug=request.club.slug)
+
     # Revoke older welcome tokens for this user/club
     revoke_older("welcome", user, request.club)
 
@@ -230,6 +255,11 @@ def welcome_resend(request, club_slug):
     )
     if email_unavailable(user.email):
         messages.warning(request, use_reset)
+        return home
+
+    refusal = welcome_send_refusal(user)
+    if refusal:
+        messages.error(request, refusal)
         return home
 
     result = send_sign_in_link(request, user, club=request.club)

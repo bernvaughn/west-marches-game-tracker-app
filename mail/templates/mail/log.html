@@ -30,10 +30,10 @@
             <td>{{ msg.created|date:"Y-m-d H:i" }}</td>
             <td>
               {% if msg.status in "failed,bounced" and msg.kind == "welcome" %}
-                {% url 'mail:welcome_show_link' msg.pk as u %}
-                {% if u %}
-                  <a class="btn btn-sm btn-outline-secondary" href="{{ u }}">Show them the link instead</a>
-                {% endif %}
+                <form method="post" action="{% url 'mail:welcome_show_link' club.slug msg.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">Show them the link instead</button>
+                </form>
               {% endif %}
             </td>
           </tr>

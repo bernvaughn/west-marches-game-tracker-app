@@ -876,3 +876,57 @@ class TestPasswordValidators:
 
         # Should accept new password
         validator.validate("NewPass123!", test_user)
+
+
+@pytest.fixture
+def clean_cache(settings):
+    """Use a real cache, so the send limit counts."""
+    from django.core.cache import cache
+
+    settings.CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "welcome-limit-tests",
+        }
+    }
+    cache.clear()
+    yield
+    cache.clear()
+
+
+def _texts(response):
+    return " ".join(str(m) for m in response.context["messages"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U482")
+class TestWelcomeSendLimit:
+    def test_fourth_send_refused_across_both_views(
+        self, client_with_admin, test_club_with_user, test_user, settings_email_on, clean_cache
+    ):
+        test_user.must_change_password = True
+        test_user.save()
+        membership = Membership.objects.get(user=test_user, club=test_club_with_user)
+        resend = reverse("mail:welcome_resend", args=[test_club_with_user.slug])
+        for _ in range(2):
+            client_with_admin.post(resend, {"membership_pk": membership.pk})
+        msg = EmailMessage.objects.create(
+            club=test_club_with_user,
+            user=test_user,
+            kind=EmailMessage.Kind.WELCOME,
+            to_address=test_user.email,
+            status=EmailMessage.Status.FAILED,
+        )
+        show = reverse("mail:welcome_show_link", args=[test_club_with_user.slug, msg.pk])
+        assert client_with_admin.post(show).status_code == 200
+        raw = issue("welcome", test_user, club=test_club_with_user)
+        before = EmailMessage.objects.filter(user=test_user, kind="welcome").count()
+
+        response = client_with_admin.post(resend, {"membership_pk": membership.pk}, follow=True)
+        assert "already got 3 sign-in emails" in _texts(response)
+        assert EmailMessage.objects.filter(user=test_user, kind="welcome").count() == before
+        assert peek(raw, "welcome") is not None
+
+        refused = client_with_admin.post(show, follow=True)
+        assert "already got 3 sign-in emails" in _texts(refused)
+        assert peek(raw, "welcome") is not None
