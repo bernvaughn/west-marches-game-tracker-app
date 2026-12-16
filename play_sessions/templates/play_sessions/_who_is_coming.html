@@ -10,6 +10,7 @@
         {% for row in rows %}
           <li class="mb-2">
             <strong>{{ row.player_name }}</strong>
+            {% include "components/member_status.html" with status=row.status show_inactive=is_staff %}
             {% if row.character_names %}
               <span class="text-muted ms-2">{% for char in row.characters %}<span class="text-nowrap">{% if forloop.first %}({% endif %}{{ char.name }}{% if can_bring and char.owner_id == membership.id %} {% include "play_sessions/_bringing_button.html" with session=session character=char hinted_pks=hinted_pks %}{% endif %}{% if forloop.last %}){% endif %}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
             {% endif %}
@@ -26,6 +27,7 @@
         {% for player in unanswered %}
           <li class="mb-2">
             <strong>{{ player.player_name }}</strong>
+            {% include "components/member_status.html" with status=player.status show_inactive=is_staff %}
             {% if player.character_names %}
               <span class="text-muted ms-2">({{ player.character_names }})</span>
             {% endif %}

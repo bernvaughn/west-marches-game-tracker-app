@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 
+from accounts import activity
 from accounts.models import Membership
 from accounts.permissions import is_club_admin, is_game_master
 from player_characters.models import Character
@@ -79,7 +80,11 @@ def resolve_view(request, hex_map):
         visible = visible_positions(hex_map, picked)
     players_view = mode != "full"
     if mode == "players":
-        choices = Character.objects.for_club(request.club).not_archived().present().order_by("name")
+        choices = activity.rank_queryset(
+            Character.objects.for_club(request.club).not_archived().present().order_by("name"),
+            activity.club_statuses(request.club),
+            "owner_id",
+        )
     else:
         choices = own_characters(request).order_by("name")
     view_param = mode if is_editor and mode != "full" else ""

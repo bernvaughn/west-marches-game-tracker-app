@@ -71,7 +71,7 @@
                  {% if cd.checked %} checked{% endif %}
                  data-wm-toggle="#char-section-{{ c.pk }}">
         </td>
-        <td><label for="award-{{ c.pk }}">{{ c.name }}{% if c.is_archived %} {% include "components/badge.html" with status="neutral" text="(archived)" %}{% endif %}</label></td>
+        <td><label for="award-{{ c.pk }}">{{ c.name }}{% if c.is_archived %} {% include "components/badge.html" with status="neutral" text="(archived)" %}{% endif %} {% include "components/member_status.html" with status=cd.status show_inactive=True %}</label></td>
         <td>{{ c.owner.user.display_name|default:c.owner.user.email }}</td>
         <td>{{ c.level|default_if_none:"—" }}</td>
         <td>{{ c.class_summary|default:"—" }}</td>

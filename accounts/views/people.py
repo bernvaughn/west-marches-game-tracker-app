@@ -72,13 +72,9 @@ def member_list(request, club_slug):
             m.sign_in = _sign_in_state(m, now)
     admin = is_club_admin(request.user, request.club)
     staff = admin or is_game_master(request.user, request.club)
-    members = list(members)
-    status = activity.statuses(request.club, members)
-    for m in members:
-        m.status = status[m.pk]
+    members = activity.mark(request.club, members)  # stable: names stay in order
     if not admin:
         members = [m for m in members if m.status != activity.DEACTIVATED]
-    members.sort(key=lambda m: activity.ORDER[m.status])  # stable: names stay in order
     ctx = {
         "members": members,
         "show_email": show_email,

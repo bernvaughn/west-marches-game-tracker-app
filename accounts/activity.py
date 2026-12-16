@@ -1,6 +1,6 @@
 """Who is new, active, inactive or deactivated in a club. Computed, never stored."""
 
-from django.db.models import Max, Q
+from django.db.models import Case, IntegerField, Max, Q, Value, When
 from django.utils import timezone
 
 NEW = "new"
@@ -86,3 +86,43 @@ def statuses(club, memberships):
             seen = [t for t in (m.last_seen, latest.get(m.pk)) if t is not None]
             result[m.pk] = ACTIVE if seen and max(seen) >= cutoff else INACTIVE
     return result
+
+
+def mark(club, members):
+    """Set ``.status`` on each membership and return them active, new, inactive (stable)."""
+    members = list(members)
+    status = statuses(club, members)
+    for m in members:
+        m.status = status[m.pk]
+    members.sort(key=lambda m: ORDER[m.status])
+    return members
+
+
+def club_statuses(club):
+    """Return {membership id: status} for the whole club."""
+    from accounts.models import Membership
+
+    return statuses(club, list(Membership.objects.for_club(club)))
+
+
+def rank_queryset(queryset, status, member_field="pk"):
+    """Order a queryset active, new, inactive by its member, keeping its own order within each."""
+    order = list(queryset.query.order_by)
+    whens = [
+        When(**{f"{member_field}__in": ids}, then=Value(ORDER[name]))
+        for name in (NEW, INACTIVE, DEACTIVATED)
+        if (ids := [pk for pk, value in status.items() if value == name])
+    ]
+    if not whens:
+        return queryset
+    rank = Case(*whens, default=Value(0), output_field=IntegerField())
+    return queryset.order_by(rank, *order)
+
+
+def label(name, status):
+    """Plain-text form of the badge, for select options."""
+    if status == NEW:
+        return f"{name} (new)"
+    if status == INACTIVE:
+        return f"{name} (inactive)"
+    return name

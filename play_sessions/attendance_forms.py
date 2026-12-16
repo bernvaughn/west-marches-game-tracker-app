@@ -2,6 +2,7 @@
 
 from django import forms
 
+from accounts import activity
 from accounts.models import Membership
 from player_characters.models import Character
 
@@ -36,9 +37,15 @@ class AttendanceForm(forms.Form):
         )
         self.fields["add_member"].queryset = (
             Membership.objects.for_club(club)
+            .current()
             .exclude(id__in=yes_member_ids)
             .select_related("user")
             .order_by("user__display_name", "user__email")
+        )
+
+        status = activity.club_statuses(club)
+        self.fields["add_member"].queryset = activity.rank_queryset(
+            self.fields["add_member"].queryset, status
         )
 
         # Label each option with the member's answer so the GM can tell an
@@ -51,7 +58,7 @@ class AttendanceForm(forms.Form):
                 answer_text = "no answer"
             else:
                 answer_text = answer
-            return f"{member.user} ({answer_text})"
+            return activity.label(f"{member.user} ({answer_text})", status.get(member.id))
 
         self.fields["add_member"].label_from_instance = label_from_instance
 

@@ -31,6 +31,7 @@
         {% for member in members %}
         <li class="d-flex align-items-center gap-2">
           {{ member.user.display_name|default:member.user.email }}
+          {% include "components/member_status.html" with status=member.status show_inactive=True %}
           {% with active_chars=member.active_characters %}
           {% if active_chars %}
           <small class="text-muted">({% for c in active_chars %}{{ c.name }}{% if can_bring and c.owner_id == membership.id %}{% include "play_sessions/_bringing_button.html" with session=session character=c hinted_pks=hinted_pks %}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %})</small>
@@ -63,7 +64,7 @@
       <select name="member" id="id_member" class="form-select" required>
         <option value="">-- Select member --</option>
         {% for member in members %}
-        <option value="{{ member.pk }}">{{ member.user.display_name|default:member.user.email }}</option>
+        <option value="{{ member.pk }}">{{ member.user.display_name|default:member.user.email }}{% if member.status == "new" %} (new){% elif member.status == "inactive" %} (inactive){% endif %}</option>
         {% endfor %}
       </select>
     </div>

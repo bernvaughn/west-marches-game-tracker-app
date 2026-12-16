@@ -19,6 +19,7 @@ def reassign_candidates(pet):
     """
     return (
         pet.character.club.characters.filter(died_on__isnull=True, archived_at__isnull=True)
+        .exclude(owner__deactivated_at__isnull=False)
         .exclude(pk=pet.character_id)
         .order_by("name")
         .select_related("owner__user")

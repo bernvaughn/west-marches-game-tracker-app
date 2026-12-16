@@ -5,6 +5,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.html import format_html
 
+from accounts import activity
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
 from items.containers import loot_preview
@@ -158,11 +159,15 @@ def _render_bulk_award(
     """Re-render the bulk-award form, keeping checkboxes and posted values."""
     character_data = []
     post = request.POST
-    for character in (
-        prefetch_classes(Character.objects.for_club(club))
+    player_status = activity.club_statuses(club)
+    characters = activity.rank_queryset(
+        prefetch_classes(Character.objects.for_club(club).present())
         .select_related("owner__user")
-        .order_by("name", "id")
-    ):
+        .order_by("name", "id"),
+        player_status,
+        "owner_id",
+    )
+    for character in characters:
         prefix = f"items_{character.pk}"
         # Determine how many rows to show: at least 3, or the posted TOTAL_FORMS (clamped)
         total_forms = 3
@@ -208,6 +213,7 @@ def _render_bulk_award(
         character_data.append(
             {
                 "character": character,
+                "status": player_status.get(character.owner_id),
                 "checked": checked,
                 "item_rows": item_rows,
                 "coins_form": coins_form,
