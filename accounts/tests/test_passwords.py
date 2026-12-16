@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from accounts.models import Membership, User
 from accounts.passwords import ComplexityValidator, PasswordHistoryValidator, save_password_history
+from mail.models import DoNotEmail, EmailMessage, OneTimeToken
 
 NEW_PW = "Tr1cky-Horse-Battery"
 
@@ -84,8 +85,10 @@ def test_change_own_password_stays_signed_in(player):
 def test_admin_resets_member(club, club_admin, player, login):
     target_client = login(player)
     assert target_client.get("/").status_code == 200
+    _flag(player)
     client = login(club_admin)
     url = _reset_url(club, player)
+    _flag(player)
     assert client.get(url).status_code == 200
     r = client.post(url)
     assert r.status_code == 200
@@ -208,6 +211,7 @@ def test_password_history_allows_reuse_after_5_changes(player):
 
 @pytest.mark.story("U21")
 def test_temporary_password_reset_adds_to_history(club, club_admin, player, login):
+    _flag(player)
     client = login(club_admin)
     url = _reset_url(club, player)
     r = client.post(url)
@@ -337,3 +341,82 @@ def test_create_user_creates_no_history():
     assert user.is_superuser is False
     history = user.password_history.all()
     assert history.count() == 0
+
+
+@pytest.mark.story("U398")
+def test_admin_emails_link_to_member_with_own_password(club, club_admin, player, login, settings):
+    settings.MAIL_ENABLED = True
+    client = login(club_admin)
+    url = _reset_url(club, player)
+    assert "Email reset link" in client.get(url).content.decode()
+    r = client.post(url)
+    assert r.status_code == 200
+    assert "accounts/passwords/reset_emailed.html" in [t.name for t in r.templates]
+    assert "We emailed a reset link" in r.content.decode()
+    player.refresh_from_db()
+    assert player.check_password("pw")
+    assert player.must_change_password is False
+    assert EmailMessage.objects.filter(kind="password_reset", to_address=player.email).count() == 1
+    assert (
+        OneTimeToken.objects.filter(
+            user=player, purpose="password_reset", used_at__isnull=True
+        ).count()
+        == 1
+    )
+
+
+@pytest.mark.story("U398")
+def test_admin_email_reset_without_email(club, club_admin, player, login, settings):
+    settings.MAIL_ENABLED = False
+    r = login(club_admin).post(_reset_url(club, player))
+    assert "Email is not available for this account." in r.content.decode()
+    player.refresh_from_db()
+    assert player.check_password("pw")
+    assert not EmailMessage.objects.exists()
+
+
+@pytest.mark.story("U398")
+def test_admin_email_reset_suppressed(club, club_admin, player, login, settings):
+    settings.MAIL_ENABLED = True
+    DoNotEmail.objects.create(address=player.email, reason="manual")
+    r = login(club_admin).post(_reset_url(club, player))
+    assert "Email is not available for this account." in r.content.decode()
+    assert not EmailMessage.objects.exists()
+
+
+@pytest.mark.story("U398")
+def test_site_admin_still_sets_temporary_password(club, site_admin, player, login):
+    r = login(site_admin).post(_reset_url(club, player))
+    player.refresh_from_db()
+    assert player.must_change_password is True
+    assert player.check_password(r.context["temp_password"])
+
+
+@pytest.mark.story("U398")
+def test_club_admin_cannot_reset_site_admin(club, club_admin, site_admin, login):
+    Membership.objects.create(club=club, user=site_admin)
+    assert login(club_admin).post(_reset_url(club, site_admin)).status_code == 403
+
+
+@pytest.mark.story("U398")
+def test_former_admin_cannot_reset(club, other_club, club_admin, player, login):
+    from django.utils import timezone
+
+    Membership.objects.create(club=other_club, user=club_admin, is_club_admin=True)
+    Membership.objects.create(club=other_club, user=player)
+    url = _reset_url(club, player)
+    Membership.objects.filter(club=other_club, user=club_admin).update(
+        deactivated_at=timezone.now()
+    )
+    assert login(club_admin).post(url).status_code == 403
+    player.refresh_from_db()
+    assert player.check_password("pw")
+
+
+@pytest.mark.story("U398")
+def test_member_list_button_names_the_action(club, club_admin, player, login):
+    client = login(club_admin)
+    url = reverse("accounts:index", args=[club.slug])
+    assert "Email a reset link to" in client.get(url).content.decode()
+    _flag(player)
+    assert "Set a temporary password for" in client.get(url).content.decode()

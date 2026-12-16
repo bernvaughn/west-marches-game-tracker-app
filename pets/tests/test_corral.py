@@ -359,3 +359,23 @@ def test_feature_off_gives_turned_off_page(club, player, login, club_features_of
     response = client.get(_corral_url(club))
     assert response.status_code == 404
     assert "turned off" in response.content.decode().lower()
+
+
+@pytest.mark.story("U483")
+@pytest.mark.parametrize("state", ["dead", "archived"])
+def test_refusal_is_plain_text(club, player, character, login, state):
+    from django.utils import timezone
+
+    character.name = "<b>Aria</b>"
+    if state == "dead":
+        character.died_on = "2024-01-01"
+    else:
+        character.archived_at = timezone.now()
+    character.save()
+    pet = _pet(character, "Nibbles")
+    response = login(player).post(
+        reverse("pets:rename", args=[club.slug, pet.pk]), {"name": "Mittens"}
+    )
+    assert response.status_code == 403
+    assert response["Content-Type"].startswith("text/plain")
+    assert "<b>Aria</b>" in response.content.decode()
