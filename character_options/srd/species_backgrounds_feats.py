@@ -240,12 +240,14 @@ SPECIES = (
                 ),
                 uses_kind="proficiency",
                 recharge="long",
+                edition="2024",
             ),
             _f(
                 "Large Form",
                 "As a Bonus Action, become Large for 10 minutes: Advantage on Strength "
                 "checks and Speed +10 feet. Once per Long Rest.",
                 level=5,
+                edition="2024",
                 uses_kind="fixed",
                 uses_count=1,
                 recharge="long",
@@ -254,6 +256,7 @@ SPECIES = (
                 "Powerful Build",
                 "You have Advantage on ability checks to end the Grappled condition. You "
                 "count as one size larger for carrying capacity.",
+                edition="2024",
             ),
         ),
         edition="",
