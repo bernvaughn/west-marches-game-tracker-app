@@ -4,13 +4,20 @@ downtime actions (stories A2, A27, A28)."""
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Value
+from django.db.models.functions import Replace
 from django.utils import timezone
 
 from accounts.permissions import can_see_gm_details
 from items.coin_range import format_coin_range
 from items.containers import loot_preview
-from items.models import ContainerSlot, ContainerSlotOption, Item, ItemTag
+from items.models import (
+    ContainerSlot,
+    ContainerSlotOption,
+    Item,
+    ItemTag,
+    normalize_tag_name,
+)
 from items.weights import format_item_weight
 from ledger.coins import format_coins
 from player_characters.classes import class_summary, prefetch_classes
@@ -232,7 +239,11 @@ def search_items(
     qs = Item.objects.for_club(ctx.club).filter(retired=False)
     query = (query or "").strip()
     if query:
-        tag_match = Exists(ItemTag.objects.filter(items=OuterRef("pk"), name__icontains=query))
+        tag_match = Exists(
+            ItemTag.objects.annotate(_spaced=Replace("name", Value("_"), Value(" "))).filter(
+                items=OuterRef("pk"), _spaced__icontains=normalize_tag_name(query) or query
+            )
+        )
         qs = qs.filter(Q(name__icontains=query) | Q(description__icontains=query) | tag_match)
     if rarity:
         qs = qs.filter(rarity=rarity)
