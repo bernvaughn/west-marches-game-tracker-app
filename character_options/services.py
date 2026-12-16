@@ -333,3 +333,33 @@ def create_option(kind_slug, club, name, edition=""):
     return kind.model.objects.create(
         club=club, name=name, edition=edition, sort_order=max_order + 10
     )
+
+
+def subclass_choices_by_class(club, features):
+    """Return {class id: [active Subclass, ...]} for the class features that choose a subclass.
+
+    One query for all features. Use ``subclasses_for_feature`` to apply the edition rule.
+    """
+    class_ids = {
+        f.character_class_id
+        for f in features
+        if f.choice_kind == "subclass" and f.character_class_id
+    }
+    by_class = {}
+    if class_ids:
+        rows = Subclass.objects.for_club(club).filter(
+            character_class_id__in=class_ids, is_active=True
+        )
+        for sub in rows.order_by("sort_order", "name", "id"):
+            by_class.setdefault(sub.character_class_id, []).append(sub)
+    return by_class
+
+
+def subclasses_for_feature(feature, by_class):
+    """Return the subclasses a subclass-choice feature offers, for the feature's edition."""
+    if feature.choice_kind != "subclass" or not feature.character_class_id:
+        return []
+    subs = by_class.get(feature.character_class_id, [])
+    if not feature.edition:
+        return list(subs)
+    return [s for s in subs if s.edition in ("", feature.edition)]

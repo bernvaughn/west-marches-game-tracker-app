@@ -188,8 +188,7 @@ DRUID = SrdClass(
         _subclass(
             "Druid Circle",
             2,
-            "Choose a druid circle. The SRD has Circle of the Land. It grants features at "
-            "levels 2, 3, 6, 10 and 14.",
+            "Choose a druid circle. It grants features at levels 2, 3, 6, 10 and 14.",
         ),
         _f(
             "Wild Shape Improvement",
@@ -318,8 +317,7 @@ FIGHTER = SrdClass(
         _subclass(
             "Martial Archetype",
             3,
-            "Choose a martial archetype. The SRD has Champion. It grants features at levels "
-            "3, 7, 10, 15 and 18.",
+            "Choose a martial archetype. It grants features at levels 3, 7, 10, 15 and 18.",
         ),
         _asi(4, first=True),
         _f(
@@ -432,8 +430,7 @@ MONK = SrdClass(
         _subclass(
             "Monastic Tradition",
             3,
-            "Choose a monastic tradition. The SRD has Way of the Open Hand. It grants "
-            "features at levels 3, 6, 11 and 17.",
+            "Choose a monastic tradition. It grants features at levels 3, 6, 11 and 17.",
         ),
         _f(
             "Deflect Missiles",
