@@ -163,6 +163,13 @@ class OptionFeature(models.Model):
     choice_from = models.JSONField(default=list, blank=True)
     class_role = models.CharField(max_length=10, choices=rules.CLASS_ROLES, default="any")
     edition = models.CharField(max_length=4, choices=EDITION_CHOICES, blank=True, default="")
+    uses_kind = models.CharField(max_length=12, choices=rules.USES_KINDS, blank=True, default="")
+    uses_count = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(rules.USES_MAX)]
+    )
+    uses_ability = models.CharField(max_length=12, blank=True, default="")
+    recharge = models.CharField(max_length=14, choices=rules.RECHARGES, blank=True, default="")
+    level_table = models.JSONField(default=dict, blank=True)
 
     objects = ClubScopedManager()
 
@@ -179,6 +186,10 @@ class OptionFeature(models.Model):
             CheckConstraint(
                 condition=Q(choice_count__lte=rules.CHOICE_COUNT_MAX),
                 name="character_options_optionfeature_choice_count_max",
+            ),
+            CheckConstraint(
+                condition=Q(uses_count__lte=rules.USES_MAX),
+                name="character_options_optionfeature_uses_count_max",
             ),
             *[
                 UniqueConstraint(
@@ -218,6 +229,11 @@ class OptionFeature(models.Model):
                 "choice_count": self.choice_count,
                 "choice_from": self.choice_from,
                 "class_role": self.class_role,
+                "uses_kind": self.uses_kind,
+                "uses_count": self.uses_count,
+                "uses_ability": self.uses_ability,
+                "recharge": self.recharge,
+                "level_table": self.level_table,
                 "is_active": self.is_active,
             },
             instance=self,

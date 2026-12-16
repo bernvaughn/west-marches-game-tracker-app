@@ -4216,7 +4216,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 This round adds user stories for character features, level choices and subclasses. It is docs only: it changes no code, no templates, and no migrations. The sheet shows skills, saving throws, the proficiency bonus, and the features of the character's class, subclass, species, background and feats. A level that asks for a choice prompts the player, and the app records the pick. It is a convenience, not a rules engine. It builds on the sheet (U35), the character options (A70, A71), the SRD credit on spell scrolls (U313), and death and archive (U138-U147). Multiclassing is a separate epic.
 
 ### Rules every story shares
-1. **A convenience, not a rules engine.** The app adds the ability modifier and the proficiency bonus. It does not work out AC, HP, attacks, spell slots, damage or feature numbers. Feature text says those.
+1. **A convenience, not a rules engine.** The app adds the ability modifier and the proficiency bonus. It works out feature uses and the level-table row from the feature's number fields only (see Round 74). It does not work out AC, HP, attacks, damage or combined spell slots. Feature text says those.
 2. **Summaries, not rule text.** Seeded feature summaries are at most 400 characters, written from the SRD PDF.
 3. **SRD only.** Seed content is the SRD 5.2.1 under CC-BY-4.0. A name that is not in the SRD gets no seeded features.
 4. **Seeding is explicit.** `seed_srd_features --club <slug>|--all` is a dry run unless `--apply` is given. New clubs get the content when they are created.
@@ -4583,6 +4583,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Both propose tools, bundle children and `update_pending_proposal` accept `gold_option_cp`. Omitted keeps the amount, null clears it, and a whole number of 1 or more sets it. Other values are refused.
 - The review page shows the gold amount before and after, and undo restores it.
 
+## Round 68: lower-case item tags (2026-12-16)
+
+**U408 Item tags are lower case.** As a club admin, I want item tags to be lower case, so that tag lists look consistent. *(items, agent_access)*
+- A new or renamed tag is saved in lower case, from the tag form, from an approved agent proposal and from the seeds.
+- A migration lower-cases the tags that exist. Enchantment rules, shop departments and shop buy lists keep using the same tags.
+- Proposals filed before the change still approve, and re-running a seed adds no duplicate tag.
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
@@ -4596,6 +4603,7 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 **U365 Wait for a subclass or feat the club has not added.** As a player, I want to wait for the option I want, so I can pick it once my club adds it. *(character_build)*
 - The pick says "Not available yet. Ask your club admin to add it, then choose here."
 - It offers the new subclass or feat once the admin adds it, with no other step.
+- A subclass choice no longer waits: see U409. Feats still wait.
 
 ## Round 60: rules edition (2026-12-15)
 
@@ -4748,25 +4756,42 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 **U407 Reset clears failed attempts.** As a player, I want a completed password reset to clear failed sign-in attempts, so I can sign in right after. *(accounts)*
 
-## Round 70: agents add subclasses by edition (2026-12-16)
+## Round 75: agents add subclasses by edition (2026-12-16)
 
-**A83 Agents set the edition of a subclass, feat, feature or option.** As a club admin's agent, I want to set the rules edition on the character-option propose tools, so a 2014 row and a 2024 row can both exist. *(agent_access, character_options)*
+**A84 Agents set the edition of a subclass, feat, feature or option.** As a club admin's agent, I want to set the rules edition on the character-option propose tools, so a 2014 row and a 2024 row can both exist. *(agent_access, character_options)*
 - `edition` is `2014`, `2024` or `both`. Other values are refused.
 - `describe_mcp` lists the allowed `editions`.
 
-**A84 Agent names clash only within an edition.** As a club admin's agent, I want a name to clash only with a row or a pending proposal of the same edition, so 2014 and 2024 Eldritch Knight can coexist. *(agent_access, character_options)*
+**A85 Agent names clash only within an edition.** As a club admin's agent, I want a name to clash only with a row or a pending proposal of the same edition, so 2014 and 2024 Eldritch Knight can coexist. *(agent_access, character_options)*
 - A "both" row clashes with every edition.
 - The message names the edition of the row that holds the name.
 
-**A85 A subclass proposal carries its features.** As a club admin's agent, I want one subclass proposal to hold all its features, so the admin approves a class in one round. *(agent_access, character_options)*
+**A86 A subclass proposal carries its features.** As a club admin's agent, I want one subclass proposal to hold all its features, so the admin approves a class in one round. *(agent_access, character_options)*
 - A subclass holds at most 30 features. `describe_mcp` lists `max_subclass_features`.
 
-**A86 A bundle holds subclasses, feats and features.** As a club admin's agent, I want one bundle to hold subclasses, feats and features, so a whole class is one review. *(agent_access)*
+**A87 A bundle holds subclasses, feats and features.** As a club admin's agent, I want one bundle to hold subclasses, feats and features, so a whole class is one review. *(agent_access)*
 
-**A87 The review page groups many features by subclass and level.** As a club admin, I want a long feature list grouped by subclass and level, so I can review it fast. *(agent_access)*
+**A88 The review page groups many features by subclass and level.** As a club admin, I want a long feature list grouped by subclass and level, so I can review it fast. *(agent_access)*
 
-**A88 An edition change warns about characters who picked the row.** As a club admin, I want a warning when an edition change hides a row that characters picked, so I know before I approve. *(agent_access, character_options)*
+**A89 An edition change warns about characters who picked the row.** As a club admin, I want a warning when an edition change hides a row that characters picked, so I know before I approve. *(agent_access, character_options)*
 - The warning counts the characters whose edition the new edition does not cover.
+
+## Round 69: new classes get a subclass choice (2026-12-16)
+
+**U408 New classes get a subclass choice.** As a club admin, I want a class I add to get the feature "<Class> Subclass" at level 3 with a subclass choice, so players can pick a subclass without extra setup. *(character_options)*
+- It is made by the site form, an agent proposal and a bundle, with the class's edition.
+- Adding the first subclass to a class with no subclass choice makes it too.
+- I can change its level, rename it or turn it off. A turned-off choice is not added again.
+- SRD classes keep exactly one subclass choice per edition.
+
+**U409 A subclass choice shows only with a subclass.** As a player, I want the subclass choice to show only when my class has an active subclass for my edition, so I do not see a choice I cannot make. *(character_build)*
+- No feature row, open choice or "choices to make" notice shows until the class has a subclass.
+
+**U410 Catch-up for existing classes.** As a site admin, I want a command that adds the subclass choice to existing classes, so a custom class such as Pugilist works. *(character_options)*
+- `seed_subclass_choices` is a dry run until `--apply` and is safe to run twice.
+
+**A84 Agents' new classes get the subclass choice.** As a club admin's agent, I want a class I propose to get the subclass choice, and undo to remove it, so I need no extra proposal. *(agent_access)*
+- The review page shows a "Subclass choice" row.
 
 ## Round 73: reliability (2026-12-16)
 
@@ -4809,3 +4834,29 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The job runs daily at 04:15 and catches up after the server was off.
 - It keeps form tokens 7 days, and old notices and sent emails 90 days.
 - One failed step does not stop the others.
+
+## Round 74: feature uses, recharge and level tables (2026-12-16)
+
+**U449 A feature shows its uses and recharge on the sheet.** As a player, I want a feature to show how many uses it has and when they come back, so I do not search the description for the number. *(character_build, player_characters)*
+- The line reads "3 uses, long rest", "1 use, dawn" or "Long rest" alone.
+- The app works the number out from the feature's fixed count, the proficiency bonus or an ability modifier (at least 1). A blank ability score shows "Uses: Wisdom modifier (at least 1)".
+- The line shows on screen and in print. A feature with no number fields looks as before.
+
+**U450 A feature shows its values for the character's class level.** As a player, I want a feature to show the row of its table for my level, so I see numbers such as "Energy dice: 6d8" at a glance. *(character_build, player_characters)*
+- A class feature uses that class's level, a subclass feature uses the level of its class, and a species or background feature uses the total level.
+- Below the first row of the table, no line shows.
+
+**U451 A club admin sets a feature's uses and recharge.** As a club admin, I want to set a feature's uses and recharge on the feature form, so my club's features show them. *(character_options)*
+- Uses are a fixed number (1 to 20), the proficiency bonus or an ability modifier. Recharge is short rest, long rest, short or long rest, or dawn.
+
+**U452 A club admin sets a feature's table of values by level.** As a club admin, I want to enter a small table of values by level on a feature, so the sheet shows the row for the character's level. *(character_options)*
+- A table has 1 to 12 columns and 1 to 20 rows. Levels are 1 to 20 and rise. A blank value shows a dash.
+
+**U453 SRD features come with their uses, recharge and values.** As a club admin, I want seeded SRD features to carry their uses, recharge and level values, so I do not type them. *(character_options)*
+- The seeder fills an existing SRD feature only when all five fields are blank.
+
+**U454 A club admin enters spell slots for a casting subclass.** As a club admin, I want to enter spell slots by level for a subclass such as Eldritch Knight, so players see their slots. *(character_options)*
+- A slot table is a level table with columns such as "1st" and "2nd". Slots are never combined across classes.
+
+**A83 Agents read and propose a feature's uses, recharge and level table.** As a club admin's agent, I want to read and propose a feature's number fields, so I can draft features with their numbers. *(agent_access)*
+- The same checks as the admin form apply. Old proposals without these fields still undo.

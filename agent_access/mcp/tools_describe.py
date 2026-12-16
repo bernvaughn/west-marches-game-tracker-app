@@ -60,7 +60,8 @@ CHARACTER_OPTIONS_RULE = (
     "an option, rename it, change its sort order, deactivate it or reactivate it. "
     "No tool deletes an option. Only a club admin's connection may propose these "
     "changes, and nothing applies until a club admin approves. Undo restores the "
-    "earlier state."
+    "earlier state. A new class also gets the feature '<Class> Subclass' at level 3 "
+    "with a subclass choice. Undo of the class removes it."
 )
 
 
@@ -121,6 +122,9 @@ CHARACTER_BUILD_RULE = (
     "subclass choice. options replaces the whole list of a feature. "
     "Each row has an edition: empty means both editions, else 2014 or 2024. A 2014 "
     "and a 2024 row can share a name. A row an agent creates is for both editions. "
+    "A first subclass of a class with no subclass choice adds that feature too. A "
+    "character sees the choice only when the class has an active subclass for the "
+    "character's edition. "
     "Only a club admin's connection may propose these changes. No tool deletes: "
     "set is_active false to deactivate. Nothing applies until a club admin approves."
 )

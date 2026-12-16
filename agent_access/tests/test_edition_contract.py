@@ -30,7 +30,7 @@ pytestmark = pytest.mark.django_db
 STUB = "stub_named"
 
 
-@pytest.mark.story("A83")
+@pytest.mark.story("A84")
 def test_parse_edition():
     assert EDITION_INPUTS == ("2014", "2024", "both")
     assert parse_edition("both") == ""
@@ -42,7 +42,7 @@ def test_parse_edition():
     assert parse_edition(None) is None
 
 
-@pytest.mark.story("A83")
+@pytest.mark.story("A84")
 def test_edition_label_and_covers():
     assert edition_label("2014") == "2014 rules"
     assert edition_label("2024") == "2024 rules"
@@ -53,7 +53,7 @@ def test_edition_label_and_covers():
     assert not covers("2014", "")
 
 
-@pytest.mark.story("A83")
+@pytest.mark.story("A84")
 @pytest.mark.parametrize(
     ("raw", "expected", "has_error"),
     [
@@ -72,7 +72,7 @@ def test_clean_edition(raw, expected, has_error):
     assert ("edition" in errors) is has_error
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_clash_message():
     assert clash_message("subclass", "Eldritch Knight", "in this class", "2024") == (
         "A subclass named Eldritch Knight already exists in this class for 2024 rules."
@@ -82,7 +82,7 @@ def test_clash_message():
     )
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_state_matches():
     assert state_matches({"a": 1, "b": 2}, {"a": 1})
     assert state_matches({"a": 1}, {})
@@ -90,7 +90,7 @@ def test_state_matches():
     assert not state_matches({}, {"a": 1})
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_pending_payloads(club, gm_connection):
     conn, _ = gm_connection
     from accounts.models import Club
@@ -133,7 +133,7 @@ def test_pending_payloads(club, gm_connection):
     assert found == {"Top", "Edited", "Child"}
 
 
-@pytest.mark.story("A88")
+@pytest.mark.story("A89")
 def test_hidden_pick_count(club, character):
     fighter = CharacterClass.objects.create(club=club, name="Fighter")
     sub = Subclass.objects.create(club=club, character_class=fighter, name="Champion")
@@ -150,13 +150,13 @@ def test_hidden_pick_count(club, character):
     assert hidden_pick_count(object(), "2024") == 0
 
 
-@pytest.mark.story("A85")
+@pytest.mark.story("A86")
 def test_limits_in_describe():
     assert LIMITS["max_subclass_features"] == 30
     assert LIMITS["editions"] == ("2014", "2024", "both")
 
 
-@pytest.mark.story("A85")
+@pytest.mark.story("A86")
 def test_describe_mcp_lists_new_limits(club):
     from types import SimpleNamespace
 
@@ -200,7 +200,7 @@ def stub(monkeypatch):
     monkeypatch.setitem(KINDS, STUB, _stub())
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_propose_refuses_pending_clash(stub, gm_connection):
     conn, _ = gm_connection
     changes.propose(conn, STUB, {"name": "A"})
@@ -211,7 +211,7 @@ def test_propose_refuses_pending_clash(stub, gm_connection):
     assert ProposedChange.objects.filter(kind=STUB).count() == 1
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_validate_reports_pending_clash(stub, gm_connection):
     conn, _ = gm_connection
     changes.propose(conn, STUB, {"name": "A"})
@@ -221,7 +221,7 @@ def test_validate_reports_pending_clash(stub, gm_connection):
     assert validate_proposal(conn, STUB, {"name": "B"})["valid"] is True
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_update_pending_never_clashes_with_itself(stub, gm_connection):
     conn, _ = gm_connection
     first, _ = changes.propose(conn, STUB, {"name": "A"})

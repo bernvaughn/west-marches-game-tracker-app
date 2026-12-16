@@ -1,0 +1,3 @@
+summary = "Item tags are now always lower case, so tag lists look the same everywhere."
+audience = "everyone"
+stories = ["U408"]

@@ -1,0 +1,5 @@
+summary = "A class you add now gets a subclass choice at level 3, so players can pick a subclass once it has one. A character sees the choice only when the class has a subclass."
+audience = "everyone"
+stories = ["U408", "U409", "A83"]
+agent_tools = ["propose_character_option", "propose_subclass", "propose_bundle"]
+agent_fields = ["describe_mcp.character_options_rule", "describe_mcp.character_build_rule"]

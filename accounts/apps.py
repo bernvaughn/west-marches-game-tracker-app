@@ -65,7 +65,10 @@ class AccountsConfig(AppConfig):
             register_provider,
         )
         from .dashboard_ready import ReadyDashboardProvider
+        from .ratelimit import clear_login_failures
+        from .signals import password_set
 
+        password_set.connect(clear_login_failures, dispatch_uid="accounts.clear_login_failures")
         approvals.register(open_messages)
         register_provider(QuickActionsProvider())
         reg = navigation.register
