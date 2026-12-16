@@ -49,7 +49,7 @@ def test_details_modal_shows_item_fields(login, club, player, item):
     item.magic_type = "weapon"
     item.value_cp = 25000
     item.description = "A sharp blade."
-    item.tags.add(ItemTag.objects.create(club=club, name="Finesse"))
+    item.tags.add(ItemTag.objects.create(club=club, name="finesse"))
     item.details = "Made of steel."
     item.save()
 
@@ -62,7 +62,7 @@ def test_details_modal_shows_item_fields(login, club, player, item):
     assert "Weapon" in html
     assert "250 gp" in html  # 25000 cp = 250 gp
     assert "A sharp blade" in html
-    assert "Finesse" in html
+    assert "finesse" in html
     assert "Made of steel" in html
 
 

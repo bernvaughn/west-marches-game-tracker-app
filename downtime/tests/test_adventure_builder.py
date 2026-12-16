@@ -99,7 +99,7 @@ def test_save_reopen_and_replace_choice(login, club_admin, action, item):
 def test_invalid_save_lists_independent_problems(login, club_admin, action, club):
     client = login(club_admin)
     url = builder_url(action)
-    tag = ItemTag.objects.create(club=club, name="Steel")
+    tag = ItemTag.objects.create(club=club, name="steel")
     selected = change(
         client,
         f"{url}?choice=new",
@@ -120,7 +120,7 @@ def test_invalid_save_lists_independent_problems(login, club_admin, action, club
 
 @pytest.mark.story("D13")
 def test_retired_gate_and_external_edit(login, club_admin, action, club, make_adventure):
-    tag = ItemTag.objects.create(club=club, name="Steel", retired=True)
+    tag = ItemTag.objects.create(club=club, name="steel", retired=True)
     root = make_adventure(
         action,
         {
@@ -141,7 +141,7 @@ def test_retired_gate_and_external_edit(login, club_admin, action, club, make_ad
     client = login(club_admin)
     url = builder_url(action)
     editor = f"{url}?choice=0"
-    assert b"Steel (retired)" in client.get(editor).content
+    assert b"steel (retired)" in client.get(editor).content
     change(
         client, editor, "choice", label="Unlock", gate_kind="tag", tag=tag.name, target="outcome"
     )
