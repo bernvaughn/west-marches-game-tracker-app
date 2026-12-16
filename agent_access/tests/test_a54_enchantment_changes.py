@@ -22,7 +22,7 @@ def sword(club):
 
 @pytest.fixture
 def blade(club):
-    return make_item_tag(club, "Blade")
+    return make_item_tag(club, "blade")
 
 
 @pytest.fixture
@@ -115,7 +115,7 @@ def test_approve_changes_only_given_fields(gm_connection, club, club_admin, ench
             "enchantment_id": ench.pk,
             "name_pattern": "{base} +3",
             "flat_cp": 3000,
-            "tags_added": ["Blade"],
+            "tags_added": ["blade"],
         },
         gm_connection[0],
     )
@@ -126,7 +126,7 @@ def test_approve_changes_only_given_fields(gm_connection, club, club_admin, ench
     gen.refresh_from_db()
     assert gen.name == "Longsword +3"
     assert gen.value_cp == 1500 + 3000
-    assert list(gen.tags.values_list("name", flat=True)) == ["Blade"]
+    assert list(gen.tags.values_list("name", flat=True)) == ["blade"]
 
 
 def test_apply_refuses_when_changed_since_proposal(gm_connection, club, club_admin, ench):
@@ -164,7 +164,7 @@ def test_undo_restores_fields_and_tags(gm_connection, club, club_admin, ench, sw
     change = change_for(
         club,
         "enchantment_update",
-        {"enchantment_id": ench.pk, "name_pattern": "{base} +3", "tags_added": ["Blade"]},
+        {"enchantment_id": ench.pk, "name_pattern": "{base} +3", "tags_added": ["blade"]},
         gm_connection[0],
     )
     approve(change, club_admin)

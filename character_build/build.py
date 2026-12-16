@@ -12,6 +12,8 @@ passes it on. Rules, from the feature design:
 * An archived feature never shows, and its picks stay stored but count for nothing.
   An archived subclass, feat or option still counts for an existing pick. It only
   leaves the list of values for new picks.
+* A subclass choice shows only when its class has an active subclass for the edition,
+  or when a subclass is already picked.
 * A slot is pending when it has no pick and has something to pick.
 """
 
@@ -90,7 +92,8 @@ class ChoiceSlot:
     def pending(self):
         """True when nothing is picked and the slot is shown.
 
-        Subclass and feat slots stay pending when the club has no option yet.
+        A feat slot stays pending when the club has no feat yet. A subclass choice
+        is not shown at all while its class has no active subclass.
         """
         return self.pick is None and self.pickable
 
@@ -148,6 +151,16 @@ def _slot_pickable(feature, subclasses, feats):
     if feature.choice_kind == "option":
         return bool(feature.active_options)
     return True
+
+
+def _subclass_choice_shown(feature, subclasses, picks_by_slot):
+    """A subclass choice shows only with a pick or an active subclass to pick."""
+    if feature.choice_kind != "subclass":
+        return True
+    if subclasses.get(feature.character_class_id):
+        return True
+    pick = picks_by_slot.get((feature.pk, 0))
+    return pick is not None and pick.subclass is not None
 
 
 def load_build(character):
@@ -216,6 +229,7 @@ def load_build(character):
             if f.character_class_id is not None
             and f.level <= class_level.get(f.character_class_id, 0)
             and _role_fits(f.class_role, class_first.get(f.character_class_id, False))
+            and _subclass_choice_shown(f, subclasses, picks_by_slot)
         ),
         key=_sort_key,
     )

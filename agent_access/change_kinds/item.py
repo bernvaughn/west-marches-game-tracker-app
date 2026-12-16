@@ -45,10 +45,10 @@ def _tag_error(message):
 
 
 def clean_proposed_tags(club, names, current=()) -> list[str]:
-    """Clean a proposed tag list. An unknown name is allowed and stays as given.
+    """Clean a proposed tag list. An unknown name is allowed.
 
-    A known name takes its stored spelling. A retired tag is refused unless
-    ``current`` (the item's tag names now) has it.
+    A new name is lower case. A known name takes its stored spelling. A retired tag
+    is refused unless ``current`` (the item's tag names now) has it.
     """
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         raise _tag_error("tags must be a list of tag names.")
@@ -66,6 +66,8 @@ def clean_proposed_tags(club, names, current=()) -> list[str]:
             if tag.retired and name.lower() not in current_lower:
                 raise _tag_error(f'tags: Tag "{tag.name}" is retired.')
             name = tag.name
+        else:
+            name = name.lower()
         result.append(name)
     return result
 
@@ -74,7 +76,7 @@ def tag_rows(club, names) -> list[dict]:
     """One row per name for a preview: the name and whether no such tag exists yet."""
     rows = []
     for name, tag in _tags_by_name(club, names or []):
-        row = {"name": tag.name if tag is not None else name.strip(), "new": tag is None}
+        row = {"name": tag.name if tag is not None else name.strip().lower(), "new": tag is None}
         if tag is not None:
             row["color"] = tag.pill_color
         rows.append(row)
