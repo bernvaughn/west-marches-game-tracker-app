@@ -54,7 +54,7 @@
     return `
       <div class="wm-preview-card p-2">
         <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="wm-avatar wm-avatar-sm" aria-hidden="true">${data.name ? data.name[0].toUpperCase() : '?'}</span>
+          <span class="wm-avatar wm-avatar-sm" aria-hidden="true">${data.name ? escapeHtml(data.name[0].toUpperCase()) : '?'}</span>
           <div>
             <div class="fw-bold small">${escapeHtml(data.name)}</div>
             <div class="text-muted small">${escapeHtml(level)} · ${escapeHtml(charClass)} · ${escapeHtml(species)}</div>

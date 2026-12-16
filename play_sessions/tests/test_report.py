@@ -536,3 +536,20 @@ def test_nav_player_no_report(client):
     url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
     response = client.get(url)
     assert response.status_code == 403
+
+
+@pytest.mark.story("U483")
+@pytest.mark.parametrize("prefix", ["\t", "\r"])
+def test_csv_tab_and_return_guarded(client, prefix):
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    _make_membership(admin_user, club, is_admin=True)
+    player_mem = _make_membership(_make_user("player@test.com"), club)
+    char = _make_character(f"{prefix}cmd", club, player_mem)
+    session = _make_session(club, "Session", timezone.now())
+    _make_attendance(session, char, played=True)
+
+    client.force_login(admin_user)
+    url = reverse("play_sessions:report_csv", kwargs={"club_slug": club.slug})
+    content = client.get(url).content.decode("utf-8")
+    assert f"'{prefix}cmd" in content
