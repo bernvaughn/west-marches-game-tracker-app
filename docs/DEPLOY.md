@@ -222,7 +222,24 @@ ssh deploy@<host> 'bash -s -- <previous-tag>' < deploy/deploy.sh
 
 The previous tag is printed by a failed deploy, and it is also stored in `/var/lib/downtime/last-deployed-tag` before the next deploy.
 
-Code rollback is safe only for migrations that add things (new tables, columns, or rows). For any other migration, restore the pre-deploy backup instead (section 6). The script takes a backup before every deploy, so that backup is the real safety net.
+A code rollback is safe only when all three of these hold:
+
+1. Every new NOT NULL column has a `db_default`.
+2. No column or table was dropped or renamed.
+3. No data migration changed rows that the old code reads.
+
+If one of them does not hold, restore the pre-deploy backup instead (section 6). The script takes a backup before every deploy, so that backup is the real safety net.
+
+Example: release v1.8.2 added `Character.rules_edition` with a Python default only. The database column had no default. After a code rollback to v1.8.1, the old code could not insert a character.
+
+Releases v1.8.2 to v1.8.4 have 4 columns without a database default:
+
+- `User.plan`
+- `Membership.deactivated_note`
+- `Membership.deactivated_reason`
+- `Character.rules_edition`
+
+A code rollback from any of these releases to v1.8.1 or earlier needs the backup (section 6). This holds until the release ships that adds the defaults (story U497).
 
 ## 6. Backups and restore
 
@@ -686,6 +703,18 @@ To switch the proxy on again, repeat steps 4 and 5.
 ### Refresh the ranges
 
 The Cloudflare ranges file serves both the live site and the demo. See "Refresh the Cloudflare ranges" in section 10.
+
+## 12. Site admin two-factor sign-in
+
+Site admins sign in with an authenticator app. The app asks for it after the password.
+
+1. At the first sign-in, a site admin sets up an app. The page then shows 10 recovery codes once.
+2. Each recovery code works once. Site settings, "Make new recovery codes", replaces them.
+3. If an admin loses the app and the codes, run the reset command over ssh. Use the same `cd /srv/app` and env lines as section 3:
+```bash
+.venv/bin/python manage.py reset_two_factor <email>
+```
+4. The command removes every device of that account. The owner sets up an app again at the next page load.
 
 ## Changelog stamp
 
