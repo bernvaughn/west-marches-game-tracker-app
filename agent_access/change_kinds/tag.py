@@ -74,6 +74,16 @@ def _collect_names(value, names: set[str]) -> None:
             _collect_names(item, names)
 
 
+def referenced_tag_names(kind: str, payload) -> set[str]:
+    """Casefolded tag names a change payload uses. A tag_create names its own tag elsewhere."""
+    if kind in (KIND_CREATE, KIND_RETIRE, KIND_DELETE):
+        return set()
+    names: set[str] = set()
+    _collect_names(payload, names)
+    names.discard("")
+    return names
+
+
 def pending_naming(club, tag, exclude=None) -> bool:
     """True when another pending proposal in the club names this tag."""
     from ..models import ProposedChange
