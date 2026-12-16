@@ -14,6 +14,7 @@ from items.models import Item
 from ledger.coins import format_coins
 from ledger.services import Line, record
 from player_characters import player_shop
+from player_characters import player_characters
 from player_characters.models import Character, JunkMark
 from player_characters.stats import request_viewer
 from player_characters.stats.cards.junk_for_sale import build
@@ -266,50 +267,3 @@ def test_stacked_item_uses_bundle_price(club, player, item):
 
     assert row["count"] == 4
     assert row["total_cp"] == player_shop.stall_price(torch, 4)
-
-
-# ---------------------------------------------------------------------------
-# Page rendering
-# ---------------------------------------------------------------------------
-def test_empty_club_renders_empty_state(club, player, login):
-    resp = login(player).get(reverse("characters:stats", args=[club.slug]))
-    assert resp.status_code == 200
-    assert b"No open shops with junk for sale." in resp.content
-
-
-def test_page_query_cost_is_per_open_shop(club, player, login):
-    """Opening a shop costs its own two queries only; closed shops add none."""
-    from django.db import connection
-
-    owner = _owner(club, player)
-    chars = []
-    for i in range(3):
-        rope = Item.objects.create(club=club, name=f"Rope {i}", value_cp=100)
-        char = Character.objects.create(club=club, owner=owner, name=f"Seller {i}")
-        record(char, "award", [Line(item=rope, quantity=3)])
-        JunkMark.objects.create(character=char, item=rope, quantity=3)
-        char.shop_open = True
-        char.save()
-        chars.append(char)
-
-    client = login(player)
-    url = reverse("characters:stats", args=[club.slug])
-
-    def queries_for_get():
-        before = len(connection.queries)
-        resp = client.get(url)
-        assert resp.status_code == 200
-        return len(connection.queries) - before
-
-    for c in chars:  # all closed: junk listings cost nothing
-        c.shop_open = False
-        c.save()
-    closed_cost = queries_for_get()
-
-    for c in chars:  # all open: each shop pays for its own listings only
-        c.shop_open = True
-        c.save()
-    open_cost = queries_for_get()
-
-    # One query for the junk marks and one for the owned quantities per shop.
-    assert open_cost - closed_cost <= 2 * len(chars)

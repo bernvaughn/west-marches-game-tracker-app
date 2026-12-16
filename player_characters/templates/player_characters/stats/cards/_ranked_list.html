@@ -1,0 +1,22 @@
+{% if rows %}
+  <ol class="list-unstyled wm-ranked">
+    {% for row in rows %}
+      <li class="wm-ranked-row">
+        <span class="wm-rank">{{ row.rank }}</span>
+        <span class="wm-ranked-name">
+          {% if row.url %}
+            <a href="{{ row.url }}">{{ row.name }}</a>
+          {% else %}
+            {{ row.name }}
+          {% endif %}
+          {% if row.note_key %}
+            <span class="wm-ranked-note">{{ row.note_key }} {{ row.note_noun }}</span>
+          {% endif %}
+        </span>
+        <span class="wm-ranked-value">{{ row.value }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{% else %}
+  {% include "components/empty_state.html" with empty_text=empty_text empty_icon=empty_icon %}
+{% endif %}
