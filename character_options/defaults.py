@@ -30,7 +30,7 @@ DEFAULT_SPECIES = (
     "Tiefling",
 )
 
-SPECIES_EDITIONS = {"Aasimar": "2024", "Orc": "2024"}
+SPECIES_EDITIONS = {"Orc": "2024"}
 
 DEFAULT_BACKGROUNDS = (
     "Acolyte",

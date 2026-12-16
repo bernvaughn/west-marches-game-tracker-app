@@ -5,7 +5,7 @@ from django.core.paginator import Paginator
 from django.shortcuts import redirect, render
 
 from accounts.permissions import club_admin_required
-from mail.models import EmailMessage, JobRun
+from mail.models import DoNotEmail, EmailMessage, JobRun
 from mail.suppression import clear
 
 
@@ -46,6 +46,15 @@ def clear_flag(request, club_slug):
 
     if not exists:
         messages.error(request, "Address not found in this club's email log.")
+        return redirect("mail:log", club_slug=club_slug)
+
+    # A club admin may clear a bounce. Complaints and manual flags are site-wide.
+    flag = DoNotEmail.objects.filter(address=address.lower()).first()
+    if flag and flag.reason != "bounce" and not request.user.is_superuser:
+        if flag.reason == "complaint":
+            messages.error(request, "Only a site admin can clear a spam complaint.")
+        else:
+            messages.error(request, "Only a site admin can clear this flag.")
         return redirect("mail:log", club_slug=club_slug)
 
     # Clear the flag

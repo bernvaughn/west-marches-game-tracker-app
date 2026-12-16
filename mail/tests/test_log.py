@@ -253,3 +253,42 @@ class TestClearFlag:
         r = c.post(url, {"address": ""})
         assert r.status_code == 302
         # Should show error message
+
+
+def _flagged(club, reason):
+    EmailMessage.objects.create(club=club, kind="welcome", to_address="flag@example.com")
+    DoNotEmail.objects.create(address="flag@example.com", reason=reason)
+    return reverse("mail:clear_flag", args=[club.slug])
+
+
+@pytest.mark.story("U520")
+class TestClearFlagScope:
+    def test_club_admin_cannot_clear_complaint(self, club_admin, login, club):
+        url = _flagged(club, "complaint")
+        c = login(club_admin)
+        r = c.post(url, {"address": "flag@example.com"}, follow=True)
+        assert DoNotEmail.objects.filter(address="flag@example.com").exists()
+        assert "Only a site admin can clear a spam complaint." in visible_text(r.content.decode())
+
+    def test_club_admin_can_clear_bounce(self, club_admin, login, club):
+        url = _flagged(club, "bounce")
+        login(club_admin).post(url, {"address": "flag@example.com"})
+        assert not DoNotEmail.objects.filter(address="flag@example.com").exists()
+
+    def test_club_admin_cannot_clear_manual_flag(self, club_admin, login, club):
+        url = _flagged(club, "manual")
+        login(club_admin).post(url, {"address": "flag@example.com"})
+        assert DoNotEmail.objects.filter(address="flag@example.com").exists()
+
+    def test_site_admin_can_clear_complaint(self, site_admin, login, club):
+        url = _flagged(club, "complaint")
+        login(site_admin).post(url, {"address": "flag@example.com"})
+        assert not DoNotEmail.objects.filter(address="flag@example.com").exists()
+
+    def test_log_button_posts_to_show_link(self, club_admin, login, club, player):
+        EmailMessage.objects.create(
+            club=club, kind="welcome", to_address="p@example.com", status="failed", user=player
+        )
+        r = login(club_admin).get(reverse("mail:log", args=[club.slug]))
+        assert 'method="post"' in r.content.decode()
+        assert "Show them the link instead" in r.content.decode()

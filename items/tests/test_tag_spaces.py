@@ -15,7 +15,7 @@ from items.models import Enchantment, Item, ItemTag
 from items.tests.factories import ItemTagFactory, make_enchantment
 from shops.models import Shop, ShopBuyTagEntry, ShopDepartment
 
-pytestmark = [pytest.mark.story("U518"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U519"), pytest.mark.django_db]
 
 
 def _force_name(tag, name):

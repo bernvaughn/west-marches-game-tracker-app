@@ -4617,10 +4617,19 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 ## Round 79: item tags use spaces (2026-12-16)
 
-**U518 Item tags use spaces.** As a club admin, I want tag names to use spaces instead of underscores, so tags read well. *(items, agent_access)*
+**U519 Item tags use spaces.** As a club admin, I want tag names to use spaces instead of underscores, so tags read well. *(items, agent_access)*
 - Saving a tag turns underscores into single spaces and collapses repeated spaces, from the tag form, the Django admin, an approved agent proposal and the seeds.
 - Migration 0024 renames tags that use underscores. If the spaced name already exists in the club (ignoring case), items, enchantment rules, shop departments, buy lists and adventure gates move to the existing tag, then the old tag is removed.
 - The seeds use `giant slayer`, `dragon slayer` and `flame tongue`; re-running a seed adds no duplicate tag, changes no existing enchantment and does not recreate a tag an owner deleted. Pending proposals filed with the old underscore spelling still approve after the migration.
+
+## Round 87: species traits carry the right rules edition (2026-12-16)
+
+**U518 Species traits follow the rules edition.** As a club admin, I want species traits to carry the right rules edition, so that characters don't get bonuses or traits from the wrong rules. *(character_options, character_build)*
+- Half-Elf and Half-Orc stay available in both editions. Only their "Ability Score Increase" is 2014, so a 2024 character does not get ability scores twice.
+- The three Goliath features (Giant Ancestry, Large Form, Powerful Build) are 2024. Goliath stays available in both editions. 2014 clubs add their own Goliath traits.
+- Aasimar is available in both editions. Orc stays 2024.
+- A migration retags existing clubs and changes only rows that still hold the seeded values. An admin-edited row stays as it was. A seed re-run adds no duplicates and undoes nothing.
+- Recorded picks are kept, such as a Giant Ancestry pick.
 
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
@@ -4874,6 +4883,11 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The same checks as the admin form apply. Old proposals without these fields still undo.
 
 ## Round 80: security hardening (2026-12-16)
+
+**U520 Club admin mail actions stay inside the club.** As a club admin, I want mail actions to reach only my club's people, so I cannot undo another club's spam complaint or probe addresses. *(mail)*
+- Only a site admin clears a complaint flag. A club admin clears a bounce flag.
+- An admin sends 3 sign-in emails per person per hour, across both welcome actions.
+- The change-email page shows one message for every address.
 
 **U480 OAuth client updates follow the registration rules.** As a game master, I want a change to my agent's OAuth client to face the same checks as a new registration, so a client cannot become a way to guess passwords. *(agent_access, security)*
 - A change that adds a grant other than authorization code and refresh token, or a secret-based sign-in method, is refused. Redirect addresses face the same checks.
