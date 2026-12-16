@@ -43,3 +43,8 @@ staticfiles/
 /review_handoff_comment.md
 /artifact.json
 /changelog/stamped.json
+
+# Files the agent runner writes into the checkout. Left untracked, they stop it
+# from removing a finished task's folder.
+/.codeherder/update-check.json
+/~/.codeherder/

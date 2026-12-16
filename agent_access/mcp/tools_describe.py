@@ -685,6 +685,9 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_item",
             "propose_item_update",
             "propose_item_retire",
+            "propose_tag",
+            "propose_tag_retire",
+            "propose_tag_delete",
         ),
         (
             "coin_range_rule",
