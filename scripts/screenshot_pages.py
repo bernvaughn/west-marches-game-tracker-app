@@ -525,6 +525,7 @@ EXCLUDED = {
     # Mail forgot password (E4)
     "mail_public:forgot_password": "Public page; no auth needed. Screenshots captured separately.",
     "mail_public:reset_password": "Needs a one-time token; not a demo page.",
+    "accounts:member_reactivate": "POST only.",
     # Mail log clear flag and webhook (E2)
     "mail:clear_flag": "POST only; club admin clears do-not-email flag for an address.",
     "mail_public:webhook_resend": "POST only; Resend webhook endpoint.",
@@ -648,6 +649,11 @@ def _build_pages() -> list[Page]:
         P("accounts-index", "gm", _c("accounts:index")),
         P("accounts-whitelist", "gm", _c("accounts:whitelist")),
         P("accounts-reset-password", "gm", _c("accounts:reset_password", "alice_membership.pk")),
+        P(
+            "accounts-member-deactivate",
+            "gm",
+            _c("accounts:member_deactivate", "alice_membership.pk"),
+        ),
         P("accounts-message-new", "alice", _c("accounts:message_new")),
         P("accounts-stock-request-new", "alice", _c("accounts:stock_request_new")),
         P("accounts-message-inbox", "gm", _c("accounts:message_inbox")),

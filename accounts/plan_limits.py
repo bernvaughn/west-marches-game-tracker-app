@@ -61,7 +61,7 @@ def usage(club):
     from shops.models import Shop
 
     return {
-        "players": Membership.objects.filter(club=club).count(),
+        "players": Membership.objects.current().filter(club=club).count(),
         "characters": Character.objects.for_club(club).living().not_archived().count(),
         "items": Item.objects.filter(club=club, retired=False).count(),
         "town": (

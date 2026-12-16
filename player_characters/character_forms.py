@@ -23,7 +23,10 @@ class _OwnerChoice(forms.ModelChoiceField):
 
 def _club_members(club):
     return (
-        Membership.objects.filter(club=club).select_related("user").order_by("user__display_name")
+        Membership.objects.current()
+        .filter(club=club)
+        .select_related("user")
+        .order_by("user__display_name")
     )
 
 

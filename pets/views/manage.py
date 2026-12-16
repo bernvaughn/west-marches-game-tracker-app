@@ -39,7 +39,11 @@ class AwardPetForm(PetFieldsForm):
     def __init__(self, club, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["character"].queryset = (
-            Character.objects.for_club(club).living().not_archived().order_by("name", "pk")
+            Character.objects.for_club(club)
+            .living()
+            .not_archived()
+            .present()
+            .order_by("name", "pk")
         )
         self.fields["character"].label_from_instance = lambda character: (
             f"{character.name} — {character.owner.user.display_name or character.owner.user.email}"

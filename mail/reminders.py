@@ -57,7 +57,7 @@ def _send_session_reminder(club, session: PlaySession, days: int) -> None:
     """Send reminder for a single session to all eligible members."""
     # Every club member is eligible unless they answered "no";
     # no character is required.
-    memberships = Membership.objects.filter(club=club).distinct().select_related("user")
+    memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
     for membership in memberships:
         # Skip if the member answered "no"

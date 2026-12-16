@@ -85,4 +85,4 @@ class RsvpForMemberForm(forms.Form):
 
     def __init__(self, club, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["member"].queryset = Membership.objects.for_club(club)
+        self.fields["member"].queryset = Membership.objects.for_club(club).current()

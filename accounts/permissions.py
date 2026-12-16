@@ -9,7 +9,7 @@ from .models import Membership
 def _membership(user, club):
     if not user.is_authenticated or club is None:
         return None
-    return Membership.objects.filter(user=user, club=club).first()
+    return Membership.objects.current().filter(user=user, club=club).first()
 
 
 def is_club_admin(user, club):

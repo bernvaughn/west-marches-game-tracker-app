@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}No access{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="You no longer have access to this club" %}
+<p>A club admin deactivated your membership of {{ closed_club.name }}. Your characters and history are kept. Ask a club admin if you want to come back.</p>
+<p><a class="btn btn-primary" href="{% url 'home' %}">Your clubs</a></p>
+{% endblock %}

@@ -61,6 +61,10 @@ class CharacterQuerySet(ClubScopedQuerySet):
         """Characters that are not archived."""
         return self.filter(archived_at__isnull=True)
 
+    def present(self):
+        """Characters whose owner has not been deactivated."""
+        return self.exclude(owner__deactivated_at__isnull=False)
+
     def living(self):
         """Characters that are not dead (regardless of archive state)."""
         return self.filter(died_on__isnull=True)

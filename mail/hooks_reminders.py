@@ -166,7 +166,7 @@ def _send_change_notices(session, old_start, new_start):
     club = session.club
 
     # Same eligibility as reminders: every member unless they answered "no"
-    memberships = Membership.objects.filter(club=club).distinct().select_related("user")
+    memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
     subject, text, html = build_changed(club, session, old_start, new_start)
 

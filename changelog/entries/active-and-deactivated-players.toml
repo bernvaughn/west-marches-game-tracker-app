@@ -1,0 +1,3 @@
+summary = "The member list shows who is new, and club admins can deactivate a player who has left."
+audience = "everyone"
+stories = ["U396", "U397"]

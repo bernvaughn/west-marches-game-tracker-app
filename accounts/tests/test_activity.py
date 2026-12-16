@@ -1,0 +1,137 @@
+import datetime
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts import activity
+from accounts.models import Club, Membership, User
+from accounts.passwords import get_or_create_member
+from accounts.plan_limits import usage
+from play_sessions.models import PlaySession, SessionAttendance
+from player_characters.models import Character
+
+pytestmark = pytest.mark.django_db
+
+
+def ago(days):
+    return timezone.now() - datetime.timedelta(days=days)
+
+
+def member(club, name, joined=100, **kwargs):
+    user = User.objects.create_user(f"{name}@example.com", password="x", display_name=name)
+    m = Membership.objects.create(user=user, club=club, **kwargs)
+    Membership.objects.filter(pk=m.pk).update(created=ago(joined))
+    m.refresh_from_db()
+    return m
+
+
+def session(club, days):
+    return PlaySession.objects.create(club=club, title=f"s{days}", starts_at=ago(days))
+
+
+def played(club, m, s):
+    c, _ = Character.objects.get_or_create(club=club, owner=m, name=f"c{m.pk}")
+    SessionAttendance.objects.create(session=s, character=c, played=True)
+    return c
+
+
+@pytest.fixture
+def club():
+    return Club.objects.create(name="Club", slug="club")
+
+
+def status(club, m):
+    m.refresh_from_db()
+    return activity.statuses(club, [m])[m.pk]
+
+
+@pytest.mark.story("U396")
+def test_status_rules(club):
+    old = session(club, 30)
+    regular, lapsed = member(club, "regular"), member(club, "lapsed")
+    fresh = member(club, "fresh", joined=1)
+    absent = member(club, "absent")
+    played(club, regular, old)
+    played(club, lapsed, old)
+    assert status(club, lapsed) == activity.ACTIVE  # one completed session only
+    assert status(club, fresh) == activity.NEW
+    session(club, 20)
+    played(club, regular, session(club, 10))
+    assert status(club, regular) == activity.ACTIVE
+    assert status(club, lapsed) == activity.INACTIVE
+    assert status(club, absent) == activity.INACTIVE
+    assert status(club, fresh) == activity.NEW
+    Membership.objects.filter(pk=lapsed.pk).update(last_seen=ago(1))
+    assert status(club, lapsed) == activity.ACTIVE
+
+
+@pytest.mark.story("U396")
+def test_last_seen_written_at_most_once_an_hour(club, client):
+    m = member(club, "p")
+    client.force_login(m.user)
+    url = reverse("accounts:index", args=[club.slug])
+    client.get(url)
+    m.refresh_from_db()
+    first = m.last_seen
+    assert first is not None
+    client.get(url)
+    m.refresh_from_db()
+    assert m.last_seen == first
+
+
+@pytest.mark.story("U396")
+def test_only_staff_see_the_inactive_label(club, client):
+    session(club, 20)
+    session(club, 10)
+    admin = member(club, "boss", is_club_admin=True)
+    player = member(club, "player")
+    url = reverse("accounts:index", args=[club.slug])
+    client.force_login(player.user)
+    assert "Inactive" not in client.get(url).content.decode()
+    client.force_login(admin.user)
+    assert "Inactive" in client.get(url).content.decode()
+
+
+@pytest.mark.story("U397")
+def test_deactivate_removes_access_and_reactivate_restores_it(club, client):
+    admin = member(club, "boss", is_club_admin=True)
+    player = member(club, "gone", is_game_master=True)
+    hero = played(club, player, session(club, 5))
+    url = reverse("accounts:member_deactivate", args=[club.slug, player.pk])
+    client.force_login(player.user)
+    assert client.post(url, {"reason": "left"}).status_code == 403
+
+    client.force_login(admin.user)
+    assert client.post(url, {"reason": ""}).status_code == 200
+    assert client.post(url, {"reason": "left", "note": "private note"}).status_code == 302
+    player.refresh_from_db()
+    assert player.deactivated_at and not player.is_game_master
+    assert usage(club)["players"] == 1
+    assert hero not in Character.objects.for_club(club).present()
+    assert Character.objects.filter(pk=hero.pk).exists()
+
+    index = reverse("accounts:index", args=[club.slug])
+    assert "private note" in client.get(index).content.decode()
+    client.force_login(player.user)
+    page = client.get(index)
+    assert page.status_code == 403
+    assert "no longer have access" in page.content.decode()
+
+    get_or_create_member(club, player.user.email)
+    assert client.get(index).status_code == 200
+    assert "private note" not in client.get(index).content.decode()
+
+
+@pytest.mark.story("U397")
+def test_admin_cannot_deactivate_self_and_other_clubs_are_out_of_reach(club, client):
+    admin = member(club, "boss", is_club_admin=True)
+    other = member(Club.objects.create(name="O", slug="o"), "other")
+    client.force_login(admin.user)
+    client.post(
+        reverse("accounts:member_deactivate", args=[club.slug, admin.pk]), {"reason": "left"}
+    )
+    admin.refresh_from_db()
+    assert admin.deactivated_at is None
+    url = reverse("accounts:member_deactivate", args=[club.slug, other.pk])
+    assert client.post(url, {"reason": "left"}).status_code == 404

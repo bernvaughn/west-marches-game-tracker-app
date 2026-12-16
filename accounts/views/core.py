@@ -129,7 +129,8 @@ def home(request):
         for m in gm_qs:
             gms.setdefault(m.club.id, []).append(m.user.display_name or "Unnamed game master")
         counts = (
-            Membership.objects.filter(club_id__in=ids, is_game_master=False, is_club_admin=False)
+            Membership.objects.current()
+            .filter(club_id__in=ids, is_game_master=False, is_club_admin=False)
             .values("club_id")
             .annotate(n=Count("id"))
         )

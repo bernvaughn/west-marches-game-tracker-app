@@ -29,7 +29,7 @@ class PointsForm(forms.Form):
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["characters"].queryset = (
-            Character.objects.for_club(club).not_archived().order_by("name", "id")
+            Character.objects.for_club(club).not_archived().present().order_by("name", "id")
         )
 
     def signed_delta(self):

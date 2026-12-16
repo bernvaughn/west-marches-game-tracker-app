@@ -21,7 +21,7 @@ class RsvpForm(forms.Form):
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, **kwargs)
         if club:
-            self.fields["member"].queryset = Membership.objects.for_club(club)
+            self.fields["member"].queryset = Membership.objects.for_club(club).current()
 
 
 def rsvp_refusal(request, session, member) -> str | None:

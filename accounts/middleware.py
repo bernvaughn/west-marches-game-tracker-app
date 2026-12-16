@@ -6,6 +6,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
+from . import activity
 from .models import Club, Membership
 from .passwords import temporary_password_expired
 
@@ -45,6 +46,12 @@ class ClubMiddleware:
         membership = Membership.objects.filter(user=request.user, club=club).first()
         if membership is None and not request.user.is_superuser:
             raise Http404("No such club")
+        if membership is not None and membership.deactivated_at is not None:
+            if not request.user.is_superuser:
+                return render(
+                    request, "accounts/clubs/deactivated.html", {"closed_club": club}, status=403
+                )
+            membership = None
         request.club = club
         request.membership = membership
         if club.archived_at is not None:
@@ -64,6 +71,8 @@ class ClubMiddleware:
                     {"archived_club": club, "delete_on": delete_on, "can_restore": can_restore},
                     status=410,
                 )
+        if membership is not None:
+            activity.touch(membership)
         return None
 
 

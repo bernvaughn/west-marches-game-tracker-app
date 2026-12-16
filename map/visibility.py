@@ -43,7 +43,7 @@ def visible_positions_for(user, club, hex_map):
     """Positions a user may see without a request. None means everything (map editors)."""
     if is_map_editor(user, club):
         return None
-    membership = Membership.objects.filter(user=user, club=club).first()
+    membership = Membership.objects.current().filter(user=user, club=club).first()
     if membership is None:
         characters = Character.objects.none()
     else:
@@ -79,7 +79,7 @@ def resolve_view(request, hex_map):
         visible = visible_positions(hex_map, picked)
     players_view = mode != "full"
     if mode == "players":
-        choices = Character.objects.for_club(request.club).not_archived().order_by("name")
+        choices = Character.objects.for_club(request.club).not_archived().present().order_by("name")
     else:
         choices = own_characters(request).order_by("name")
     view_param = mode if is_editor and mode != "full" else ""

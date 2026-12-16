@@ -42,3 +42,15 @@ class RolesForm(forms.Form):
         label="Game master",
         help_text="Runs games and awards loot.",
     )
+
+
+class DeactivateForm(forms.Form):
+    reason = forms.ChoiceField(
+        choices=[("", "Choose a reason"), ("left", "Left"), ("removed", "Removed")]
+    )
+    note = forms.CharField(
+        required=False,
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Only club admins see this.",
+    )

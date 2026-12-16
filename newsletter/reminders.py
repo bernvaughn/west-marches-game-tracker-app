@@ -43,8 +43,10 @@ def send_newsletter_reminders() -> int:
         if not newsletter_available(session.club):
             continue
 
-        recipients = Membership.objects.filter(club=session.club).filter(
-            Q(is_game_master=True) | Q(is_club_admin=True) | Q(user__is_superuser=True)
+        recipients = (
+            Membership.objects.current()
+            .filter(club=session.club)
+            .filter(Q(is_game_master=True) | Q(is_club_admin=True) | Q(user__is_superuser=True))
         )
         for membership in recipients.select_related("user"):
             with transaction.atomic():

@@ -43,7 +43,7 @@ def get_or_create_member(
     with transaction.atomic():
         temp = None
         user = User.objects.filter(email__iexact=email).first()
-        if user is None or not Membership.objects.filter(user=user, club=club).exists():
+        if user is None or not Membership.objects.current().filter(user=user, club=club).exists():
             require_room(club, "players")
         if user is None:
             temp = generate_temporary_password()
@@ -59,6 +59,8 @@ def get_or_create_member(
             club=club,
             defaults={"is_club_admin": is_club_admin, "is_game_master": is_game_master},
         )
+        if membership.deactivated_at is not None:
+            membership.reactivate()
         WhitelistEntry.objects.get_or_create(club=club, email=email)
     return membership, temp
 
