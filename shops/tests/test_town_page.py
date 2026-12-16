@@ -108,9 +108,7 @@ def test_town_wraps_and_tabs_in_street_order(live_server, login, player, club):
     session_id = login(player).cookies["sessionid"].value
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            executable_path="/tmp/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"
-        )
+        browser = playwright.chromium.launch()
         try:
             context = browser.new_context(viewport={"width": 390, "height": 844})
             context.add_cookies(
@@ -316,9 +314,7 @@ def test_town_kind_sign_accessible_name_and_images_off(live_server, login, playe
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            executable_path="/tmp/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"
-        )
+        browser = playwright.chromium.launch()
         try:
             context = browser.new_context(viewport={"width": 390, "height": 844})
             context.add_cookies(
@@ -365,9 +361,7 @@ def test_town_kind_sign_contrast_all_kinds(live_server, login, player, club):
     session_id = login(player).cookies["sessionid"].value
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            executable_path="/tmp/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"
-        )
+        browser = playwright.chromium.launch()
         try:
             context = browser.new_context(viewport={"width": 390, "height": 844})
             context.add_cookies(
@@ -444,9 +438,7 @@ def test_town_kind_chips_toggle_and_wrap(live_server, login, player, club, chara
     session_id = login(player).cookies["sessionid"].value
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            executable_path="/tmp/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"
-        )
+        browser = playwright.chromium.launch()
         try:
             context = browser.new_context(viewport={"width": 320, "height": 844})
             context.add_cookies(
@@ -507,3 +499,49 @@ def test_find_in_town_link_on_quest_card(login, player, club, shop, always_open)
     # This test mainly ensures the URL construction logic is correct
     assert find_in_town_url.startswith("/c/")
     assert f"town-quest-{quest.pk}" in find_in_town_url
+
+
+@pytest.mark.story("U514")
+def test_town_sign_words_do_not_split_in_css():
+    css = Path(finders.find("css/areas/shops.css")).read_text().split("@media print")[0]
+    rule = re.search(r"\.wm-street-name\s*\{([^}]*)\}", css).group(1)
+    assert "overflow-wrap: normal" in rule
+    assert "hyphens: manual" in rule
+    assert "hyphens: auto" not in css
+
+
+@pytest.mark.browser
+@pytest.mark.story("U514")
+def test_town_sign_words_stay_whole_at_390(live_server, login, player, club):
+    from playwright.sync_api import sync_playwright
+
+    Quest.objects.create(club=club, name="Maps for the Cartographer", street_position=1)
+    town = reverse("shops:index", args=[club.slug])
+    session_id = login(player).cookies["sessionid"].value
+    script = """() => {
+      const out = {split: [], over: [], sideways:
+        document.documentElement.scrollWidth !== document.documentElement.clientWidth};
+      for (const el of document.querySelectorAll('.wm-street-name')) {
+        if (el.scrollWidth > el.clientWidth) out.over.push(el.textContent);
+        for (const m of el.textContent.matchAll(/\\S+/g)) {
+          const r = document.createRange();
+          r.setStart(el.firstChild, m.index);
+          r.setEnd(el.firstChild, m.index + m[0].length);
+          if (r.getClientRects().length > 1) out.split.push(m[0]);
+        }
+      }
+      return out;
+    }"""
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(f"{live_server.url}{town}")
+            result = page.evaluate(script)
+        finally:
+            browser.close()
+    assert result == {"split": [], "over": [], "sideways": False}

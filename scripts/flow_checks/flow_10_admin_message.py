@@ -929,17 +929,15 @@ def player_dismiss_notice(p: Tab, site: Tab, state: dict) -> None:
         and "No new notices" in empty_text,
     )
 
-    # Bob (no notices): the Notices card shows the empty state.
+    # Bob (no notices): the Notices card is hidden.
     lib.login(site.page, site.base, "player2")
     site.goto(f"{CLUB}/", "Bob's club home")
-    empty = site.page.locator("#dashboard-card-notices .wm-notices-empty")
-    empty_ok = empty.count() == 1
-    empty_text = empty.first.inner_text() if empty_ok else ""
+    hidden = site.page.locator("#dashboard-card-notices[hidden]").count()
     site.check(
-        "Bob's Notices card shows the empty state",
-        "'No new notices.' visible",
-        empty_text,
-        empty_ok and "No new notices" in empty_text,
+        "Bob's Notices card is hidden when empty",
+        "card hidden",
+        hidden,
+        hidden == 1,
     )
 
 

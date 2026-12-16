@@ -265,6 +265,8 @@ def test_turn_in_celebration_replay_and_sound_off(transactional_db, live_server)
     _seed_demo()
     user = User.objects.get(email="bob@example.com")
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Tilda Brightwater")
+    character.starting_items_marked_done_at = timezone.now()
+    character.save(update_fields=["starting_items_marked_done_at"])
     session_id = _session_id(user)
 
     club = character.club

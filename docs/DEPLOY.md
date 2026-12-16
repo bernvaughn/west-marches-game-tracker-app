@@ -306,6 +306,8 @@ To backfill every club at once, use `--all` instead of `--club <slug>`:
 ssh dtm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_coin_bags --all --apply'"
 ```
 
+OAuth tokens (U484): the release that adds `agent_access` migration `0012` clears the stored plain-text OAuth tokens. Connected agents keep working, because lookups use the token checksum. An agent that goes unused for 30 days must connect again. Registration tokens last 1 hour. Rollback (section 5) is safe, because the old code also finds tokens by checksum.
+
 ## 5. Rollback
 
 A deploy returns to the last release by itself when a check fails after the switch. The checks are `/healthz` answering `ok`, and `/accounts/login/` answering 200 with the tag in its footer. The script then:

@@ -4860,6 +4860,12 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 ## Round 80: security hardening (2026-12-16)
 
+**U484 OAuth settings follow RFC 9700.** As a club admin, I want agent sign-in to follow the current OAuth security rules, so a stolen token does little harm. *(agent_access)*
+- The password and implicit grants are off, and a token in the query string is refused.
+- Stored access and refresh tokens are kept as hashes only.
+- A refresh token unused for 30 days is refused, and a replayed refresh token revokes its family.
+- The deploy check fails on any `oauth2_provider` warning.
+
 **U485 Vendored front-end files are checked for advisories.** As a club admin, I want the weekly scan to check the vendored htmx, Alpine, Bootstrap, Bootswatch and Bootstrap Icons files, so a new advisory reaches the Security tab. *(scripts)*
 - `static/vendor/manifest.toml` lists each library with its version and paths, and a test fails if a version does not match its file.
 - A HIGH or CRITICAL npm advisory is written to the SARIF file and fails the run.
