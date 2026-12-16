@@ -158,7 +158,7 @@ Creates the ten SRD item tags (weapon, sword, martial, light, metal, armor, medi
 
 Needed for clubs created before 2026-12-12.
 
-Seeds the owner's example enchantments (the U216 table) and any tags they need, such as `+1`, `mithral`, `flame_tongue`, and `cursed`. It matches by lower-case name and never renames or removes an admin's enchantment or tag. Dry run by default; `--apply` writes. Exactly one of `--club` or `--all` is required. Idempotent: a second run creates nothing new.
+Seeds the owner's example enchantments (the U216 table) and any tags they need, such as `+1`, `mithral`, `flame tongue`, and `cursed`. It matches by lower-case name and never renames or removes an admin's enchantment or tag. Dry run by default; `--apply` writes. Exactly one of `--club` or `--all` is required. Idempotent: a second run creates nothing new.
 
 The U216 table lists `{base} +1` four times (weapon, armor, shield, ammunition), and the same for +2 and +3. Enchantment patterns are unique per club (ignoring case), so the seeder creates **one row per bonus** whose `require_any` is "one of weapon, armor, shield, ammunition". That keeps the eligibility the same as the table. The remaining ten rows are the named enchantments.
 

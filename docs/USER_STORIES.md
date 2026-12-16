@@ -2585,11 +2585,11 @@ Owner's examples:
 | Mithral | "Mithral {base}" | mithral | metal | all of armor, metal; one of medium, heavy; none of shield |  |  |
 | Adamantine | "Adamantine {base}" | adamantine | metal | all of armor, metal |  |  |
 | Weapon of Warning | "{base} of Warning" | warning |  | all of weapon |  |  |
-| Flame Tongue | "Flame Tongue {base}" | flame_tongue |  | all of weapon, metal |  |  |
+| Flame Tongue | "Flame Tongue {base}" | flame tongue |  | all of weapon, metal |  |  |
 | Sword of Wounding | "{base} of Wounding" | wounding |  | all of weapon |  |  |
 | Vicious Weapon | "{base} of Vicious" | vicious |  | all of weapon |  |  |
-| Giant Slayer | "{base} of Giant Slaying" | giant_slayer |  | all of weapon |  |  |
-| Dragon Slayer | "{base} of Dragon Slaying" | dragon_slayer |  | all of weapon |  |  |
+| Giant Slayer | "{base} of Giant Slaying" | giant slayer |  | all of weapon |  |  |
+| Dragon Slayer | "{base} of Dragon Slaying" | dragon slayer |  | all of weapon |  |  |
 | Armor of Resistance | "{base} of Resistance" | resistance |  | all of armor |  | resistance type |
 | Berserker Axe | "{base} of the Berserker" | cursed |  | all of weapon | Cannot be removed |  |
 
@@ -4614,6 +4614,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A delete is refused, when proposed and again when approved, if an item (retired too), an enchantment rule, a shop department, a buy list entry, an adventure choice gate or another pending proposal uses the tag.
 - A refused approval changes nothing and the proposal stays pending. A club admin can still delete a used tag in the app.
 - A bundle can hold `new_tags`. Items and enchantments in the same bundle use them, so one approval creates each tag once and tags the items. Approval, "Waiting for" and undo follow tag name order.
+
+## Round 79: item tags use spaces (2026-12-16)
+
+**U519 Item tags use spaces.** As a club admin, I want tag names to use spaces instead of underscores, so tags read well. *(items, agent_access)*
+- Saving a tag turns underscores into single spaces and collapses repeated spaces, from the tag form, the Django admin, an approved agent proposal and the seeds.
+- Migration 0024 renames tags that use underscores. If the spaced name already exists in the club (ignoring case), items, enchantment rules, shop departments, buy lists and adventure gates move to the existing tag, then the old tag is removed.
+- The seeds use `giant slayer`, `dragon slayer` and `flame tongue`; re-running a seed adds no duplicate tag, changes no existing enchantment and does not recreate a tag an owner deleted. Pending proposals filed with the old underscore spelling still approve after the migration.
 
 ## Round 87: species traits carry the right rules edition (2026-12-16)
 

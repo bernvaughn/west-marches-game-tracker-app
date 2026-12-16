@@ -1,0 +1,3 @@
+summary = "Item tag names now store underscores as single spaces, so tags such as \"giant slayer\" read well."
+audience = "everyone"
+stories = ["U519"]
