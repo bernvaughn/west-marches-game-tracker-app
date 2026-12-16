@@ -33,6 +33,15 @@ class ChangeKind:
     """
     club_admin_only: bool = False
     """True when only a club admin's connection may propose this kind."""
+    pending_clash: Callable[[Any, dict, set], dict[str, str]] | None = None
+    """Optional check against other pending proposals.
+
+    Called as `(club, cleaned, exclude_ids)` after `validate`. Returns a map of
+    field to message. An empty dict means no clash. Propose, validate and
+    update_pending call it. Approve and admin edit do not.
+    """
+    warnings: Callable[[Any], list[str]] | None = None
+    """Optional review-page warnings for a change. Returns a list of messages."""
 
 
 class ChangeInvalid(Exception):

@@ -4,6 +4,7 @@ Values equal today's behaviour across the propose tools. Centralising them here
 keeps limits from drifting between tools as new stories land.
 """
 
+from character_options.editions import EDITION_INPUTS
 from items.leaves_behind import MAX_LEAVES_BEHIND_QTY  # noqa: F401 (re-exported)
 from items.magic_types import MagicType
 from items.rarity import GROUPS
@@ -30,6 +31,7 @@ MAX_SLOTS = 50
 MAX_SLOT_OPTIONS = 20
 MAX_BUNDLE_CHILDREN = 25
 MAX_TERRAIN_TILES = 200
+MAX_SUBCLASS_FEATURES = 30
 
 # Starting equipment limits
 MAX_STARTING_LINES = 50
@@ -258,6 +260,8 @@ LIMITS = {
     "buildings": BUILDINGS,
     "shop_buildings": SHOP_BUILDINGS,
     "coin_units": COIN_UNITS,
+    "max_subclass_features": MAX_SUBCLASS_FEATURES,
+    "editions": EDITION_INPUTS,
 }
 
 # Maps a field name (as it appears in payloads) to the LIMITS key that governs it.
