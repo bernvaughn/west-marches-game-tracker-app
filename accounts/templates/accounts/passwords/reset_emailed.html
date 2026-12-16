@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Reset password{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url "accounts:index" club.slug as people_url %}{% include "components/page_header.html" with title="Reset password" subtitle="Reset link" back_url=people_url back_label="Back to people" %}
+<div class="wm-alert-wrap">
+{% if sent %}
+{% include "components/alert.html" with level="success" text="We emailed a reset link. The link works for 1 hour." title=target.display_name|default:target.email %}
+{% else %}
+{% include "components/alert.html" with level="warning" text="Email is not available for this account." title=target.display_name|default:target.email %}
+{% endif %}
+</div>
+<a class="btn btn-outline-secondary" href="{{ people_url }}">Back to people</a>
+{% endblock %}

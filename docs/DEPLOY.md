@@ -211,7 +211,7 @@ Releases v1.8.2 to v1.8.4 have 4 columns without a database default:
 - `Membership.deactivated_reason`
 - `Character.rules_edition`
 
-A code rollback from any of these releases to v1.8.1 or earlier needs the backup (section 6). This holds until the release ships that adds the defaults (story U486).
+A code rollback from any of these releases to v1.8.1 or earlier needs the backup (section 6). This holds until the release ships that adds the defaults (story U497).
 
 ## 6. Backups and restore
 

@@ -13,44 +13,49 @@ from accounts.features import clubs_with_feature
 from accounts.models import Membership
 from mail.builders_sessions import build_reminder
 from mail.jobs import register_job
-from mail.models import ClubMailSettings, EmailMessage, EmailPreference, NoticeSent
+from mail.models import (
+    ClubMailSettings,
+    EmailMessage,
+    EmailPreference,
+    NoticeSent,
+    default_reminder_days,
+)
 from mail.service import queue_email
 from play_sessions.models import PlayerRSVP, PlaySession
 
 
-def send_reminders() -> None:
-    """Send reminders for sessions starting in the configured reminder windows.
+def send_reminders(now=None) -> None:
+    """Send reminders for upcoming sessions, even when this run is late.
 
-    Runs every minute via run_mail_jobs. Deduplicates using NoticeSent.
-    Sends to every member who has not answered "no" (and to not-answered
-    members), whether or not they have a character.
+    Runs every minute via run_mail_jobs. For each session that has not started,
+    only the tightest due window is sent (the smallest reminder day count whose
+    window has opened). Larger windows that were missed are skipped. Deduplicates
+    using NoticeSent. Sends to every member who has not answered "no" (and to
+    not-answered members), whether or not they have a character.
     """
-    now = timezone.now()
+    now = now or timezone.now()
 
     for club in clubs_with_feature("sessions"):
-        settings_obj = ClubMailSettings.objects.filter(club=club).first()
-        if settings_obj is None:
+        days = _reminder_days(club)
+        if not days:
             continue
-        reminder_days = settings_obj.reminder_days or [3]
+        sessions = PlaySession.objects.filter(
+            club=club,
+            cancelled=False,
+            starts_at__gt=now,
+            starts_at__lte=now + timedelta(days=max(days)),
+        )
+        for session in sessions:
+            due = next((d for d in days if session.starts_at <= now + timedelta(days=d)), None)
+            if due is not None:
+                _send_session_reminder(club, session, due)
 
-        for days in reminder_days:
-            _send_reminders_for_days(club, days, now)
 
-
-def _send_reminders_for_days(club, days: int, now) -> None:
-    """Send reminders for a specific days-before value."""
-    window_start = now + timedelta(days=days) - timedelta(minutes=1)
-    window_end = now + timedelta(days=days) + timedelta(minutes=1)
-
-    sessions = PlaySession.objects.filter(
-        club=club,
-        cancelled=False,
-        starts_at__gte=window_start,
-        starts_at__lt=window_end,
-    )
-
-    for session in sessions:
-        _send_session_reminder(club, session, days)
+def _reminder_days(club) -> list[int]:
+    """Return the club's reminder day counts, smallest first."""
+    settings_obj = ClubMailSettings.objects.filter(club=club).first()
+    days = (settings_obj.reminder_days if settings_obj else None) or default_reminder_days()
+    return sorted({int(d) for d in days if int(d) > 0})
 
 
 def _send_session_reminder(club, session: PlaySession, days: int) -> None:

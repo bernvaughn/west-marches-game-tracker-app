@@ -119,6 +119,9 @@ def send_test_email(request, club_slug):
                     request,
                     f"Test email sent to {to_address}. Provider ID: {send_result.provider_id}",
                 )
+            elif send_result.busy:
+                messages.info(request, f"The test email to {to_address} is already being sent.")
+                send_result = None
             else:
                 # Stay QUEUED for the background retry path.
                 result.message.last_error = send_result.error

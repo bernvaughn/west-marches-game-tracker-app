@@ -65,6 +65,8 @@ def test_self_change_wrong_old_password_sends_nothing(
 def test_admin_temporary_sends_signal(
     received, club, club_admin, player, login, django_capture_on_commit_callbacks
 ):
+    player.must_change_password = True
+    player.save(update_fields=["must_change_password"])
     m = Membership.objects.get(user=player, club=club)
     url = reverse("accounts:reset_password", args=[club.slug, m.pk])
     client = login(club_admin)
@@ -74,6 +76,17 @@ def test_admin_temporary_sends_signal(
     with django_capture_on_commit_callbacks(execute=True):
         assert client.post(url).status_code == 200
     _check(received, player, ADMIN_TEMPORARY, True)
+
+
+@pytest.mark.story("U398")
+def test_admin_email_reset_sends_no_signal(
+    received, club, club_admin, player, login, django_capture_on_commit_callbacks
+):
+    m = Membership.objects.get(user=player, club=club)
+    url = reverse("accounts:reset_password", args=[club.slug, m.pk])
+    with django_capture_on_commit_callbacks(execute=True):
+        assert login(club_admin).post(url).status_code == 200
+    assert received == []
 
 
 @pytest.mark.story("U404")
