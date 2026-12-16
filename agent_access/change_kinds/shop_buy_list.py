@@ -27,7 +27,7 @@ def clean_buy_list(club, entries, errors, key="buy_list"):
     Returns the cleaned entries (canonical tag names), or None when the
     list itself is not usable.
     """
-    from items.models import Item, ItemTag
+    from items.models import Item, ItemTag, normalize_tag_name
 
     if not isinstance(entries, list):
         errors[key] = "buy_list must be a list of entries."
@@ -36,7 +36,7 @@ def clean_buy_list(club, entries, errors, key="buy_list"):
         errors[key] = f"A buy list can have at most {MAX_BUY_LIST} entries."
         return None
 
-    tags = {t.name.lower(): t for t in ItemTag.objects.for_club(club)}
+    tags = {normalize_tag_name(t.name): t for t in ItemTag.objects.for_club(club)}
     items = {i.pk: i for i in Item.objects.for_club(club)}
     seen_items = set()
     seen_tags = set()
@@ -75,7 +75,7 @@ def clean_buy_list(club, entries, errors, key="buy_list"):
                 cleaned.append({"item_id": item.pk, "buy_percent": percent})
         else:
             name = entry["tag"]
-            tag = tags.get(name.strip().lower()) if isinstance(name, str) else None
+            tag = tags.get(normalize_tag_name(name)) if isinstance(name, str) else None
             if tag is None:
                 errors[where] = f'unknown tag "{name}". Use a tag name from this club.'
             elif tag.retired:
@@ -94,7 +94,7 @@ def resolve_buy_list(club, entries):
     Returns ``(item_rows, tag_rows)`` as lists of ``(object, percent)``.
     Raises ChangeInvalid when an item or tag is gone or retired.
     """
-    from items.models import Item, ItemTag
+    from items.models import Item, ItemTag, tag_named
 
     item_rows = []
     tag_rows = []
@@ -108,7 +108,7 @@ def resolve_buy_list(club, entries):
                 raise ChangeInvalid(msg, errors={where: msg})
             item_rows.append((item, percent))
         else:
-            tag = ItemTag.objects.for_club(club).filter(name__iexact=entry["tag"].strip()).first()
+            tag = tag_named(ItemTag.objects.for_club(club), entry["tag"]).first()
             if tag is None or tag.retired:
                 msg = f'tag "{entry["tag"]}" is missing or retired.'
                 raise ChangeInvalid(msg, errors={where: msg})
@@ -172,7 +172,7 @@ def clean_buy_list_actions(club, shop, actions, errors, key="buy_list"):
     Records each problem in ``errors`` and returns the cleaned actions.
     ``shop`` may be None (unknown shop): the existing-entry checks are skipped.
     """
-    from items.models import Item, ItemTag
+    from items.models import Item, ItemTag, normalize_tag_name
 
     if not isinstance(actions, list):
         errors[key] = "buy_list must be a list of actions."
@@ -181,7 +181,7 @@ def clean_buy_list_actions(club, shop, actions, errors, key="buy_list"):
         errors[key] = f"A buy list change can have at most {MAX_BUY_LIST} actions."
         return []
 
-    tags = {t.name.lower(): t for t in ItemTag.objects.for_club(club)}
+    tags = {normalize_tag_name(t.name): t for t in ItemTag.objects.for_club(club)}
     items = {i.pk: i for i in Item.objects.for_club(club)}
     have_items = set(shop.buy_entries.values_list("item_id", flat=True)) if shop else set()
     have_tags = set(shop.buy_tag_entries.values_list("tag_id", flat=True)) if shop else set()
@@ -226,7 +226,7 @@ def clean_buy_list_actions(club, shop, actions, errors, key="buy_list"):
             exists = target.pk in have_items
         else:
             name = entry["tag"]
-            target = tags.get(name.strip().lower()) if isinstance(name, str) else None
+            target = tags.get(normalize_tag_name(name)) if isinstance(name, str) else None
             if target is None:
                 errors[where] = f'unknown tag "{name}". Use a tag name from this club.'
                 continue

@@ -34,10 +34,10 @@ def item_tag_names(item) -> list[str]:
 
 
 def _tags_by_name(club, names):
-    from items.models import ItemTag
+    from items.models import ItemTag, normalize_tag_name
 
-    by_lower = {tag.name.lower(): tag for tag in ItemTag.objects.filter(club=club)}
-    return [(name, by_lower.get(name.strip().lower())) for name in names]
+    by_name = {normalize_tag_name(tag.name): tag for tag in ItemTag.objects.filter(club=club)}
+    return [(name, by_name.get(normalize_tag_name(name))) for name in names]
 
 
 def _tag_error(message):
@@ -52,31 +52,38 @@ def clean_proposed_tags(club, names, current=()) -> list[str]:
     """
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         raise _tag_error("tags must be a list of tag names.")
-    current_lower = {name.lower() for name in current}
+    from items.models import normalize_tag_name
+
+    current_lower = {normalize_tag_name(name) for name in current}
     result = []
     seen = set()
     for raw, tag in _tags_by_name(club, names):
         name = raw.strip()
         if not name or len(name) > 40:
             raise _tag_error("tags: A tag name must be 1 to 40 characters.")
-        if name.lower() in seen:
+        if normalize_tag_name(name) in seen:
             raise _tag_error(f'tags: Tag "{name}" is listed twice.')
-        seen.add(name.lower())
+        seen.add(normalize_tag_name(name))
         if tag is not None:
-            if tag.retired and name.lower() not in current_lower:
+            if tag.retired and normalize_tag_name(name) not in current_lower:
                 raise _tag_error(f'tags: Tag "{tag.name}" is retired.')
             name = tag.name
         else:
-            name = name.lower()
+            name = normalize_tag_name(name)
         result.append(name)
     return result
 
 
 def tag_rows(club, names) -> list[dict]:
     """One row per name for a preview: the name and whether no such tag exists yet."""
+    from items.models import normalize_tag_name
+
     rows = []
     for name, tag in _tags_by_name(club, names or []):
-        row = {"name": tag.name if tag is not None else name.strip().lower(), "new": tag is None}
+        row = {
+            "name": tag.name if tag is not None else normalize_tag_name(name),
+            "new": tag is None,
+        }
         if tag is not None:
             row["color"] = tag.pill_color
         rows.append(row)
@@ -93,16 +100,16 @@ def tags_for_apply(club, names, current=()):
 
     A tag retired since the proposal is refused unless ``current`` has it.
     """
-    from items.models import ItemTag
+    from items.models import ItemTag, normalize_tag_name, tag_named
 
-    current_lower = {name.lower() for name in current}
+    current_lower = {normalize_tag_name(name) for name in current}
     tags = []
     for raw in names:
-        name = raw.strip()
-        tag, _created = ItemTag.objects.get_or_create(
-            club=club, name__iexact=name, defaults={"name": name}
-        )
-        if tag.retired and name.lower() not in current_lower:
+        name = normalize_tag_name(raw)
+        tag = tag_named(ItemTag.objects.filter(club=club), name).first()
+        if tag is None:
+            tag = ItemTag.objects.create(club=club, name=name)
+        if tag.retired and name not in current_lower:
             raise _tag_error(
                 f'Tag "{tag.name}" was retired after this was proposed. Propose again without it.'
             )
@@ -153,10 +160,12 @@ def convert_legacy_traits(raw, item=None, *, tags=None, description=None):
         base = list(tags) if tags is not None else item_tag_names(item)
     else:
         base = []
-    known = {name.strip().lower() for name in base if isinstance(name, str)}
+    from items.models import normalize_tag_name
+
+    known = {normalize_tag_name(name) for name in base if isinstance(name, str)}
     for name in names:
-        if name.lower() not in known:
-            known.add(name.lower())
+        if normalize_tag_name(name) not in known:
+            known.add(normalize_tag_name(name))
             base.append(name)
     if names or is_update or "tags" in raw:
         raw["tags"] = base
@@ -190,14 +199,18 @@ def normalize_legacy_snapshot(fields, tags, item):
     names, extras = split_traits(traits)
     fields["description"] = append_to_description(fields.get("description", ""), extras)
     if tags is not None:
-        known = {name.lower() for name in tags}
-        tags = sorted([*tags, *(n for n in names if n.lower() not in known)])
+        from items.models import normalize_tag_name
+
+        known = {normalize_tag_name(name) for name in tags}
+        tags = sorted([*tags, *(n for n in names if normalize_tag_name(n) not in known)])
     return fields, tags
 
 
 def same_tag_names(left, right) -> bool:
     """True when two tag name lists match as sets ignoring case."""
-    return {name.lower() for name in left} == {name.lower() for name in right}
+    from items.models import normalize_tag_name
+
+    return {normalize_tag_name(n) for n in left} == {normalize_tag_name(n) for n in right}
 
 
 def item_names(club, item_ids):

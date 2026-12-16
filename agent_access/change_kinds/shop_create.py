@@ -51,7 +51,7 @@ def validate(club, raw: dict) -> dict:
       max 12, no retired, no repeats, no unknown
     All collected errors are reported at once.
     """
-    from items.models import ItemTag
+    from items.models import ItemTag, normalize_tag_name
     from shops.forms.manage import ShopForm
     from shops.models import Shop
 
@@ -83,11 +83,13 @@ def validate(club, raw: dict) -> dict:
                     errors[_DEPARTMENTS_FIELD] = "departments must be a list of names."
                 else:
                     # Fetch all club tags once
-                    club_tags = {tag.name.lower(): tag for tag in ItemTag.objects.for_club(club)}
+                    club_tags = {
+                        normalize_tag_name(tag.name): tag for tag in ItemTag.objects.for_club(club)
+                    }
                     seen = set()
                     tags = []
                     for name in tag_names:
-                        tag = club_tags.get(name.lower())
+                        tag = club_tags.get(normalize_tag_name(name))
                         if tag is None:
                             errors[_DEPARTMENTS_FIELD] = (
                                 f'Unknown department tag "{name}". Use a tag name from this club.'
@@ -265,14 +267,14 @@ def _department_tags(change, names) -> list:
     Re-checks at apply time: an unknown or retired tag refuses the change
     and leaves it pending, with no shop created.
     """
-    from items.models import ItemTag
+    from items.models import ItemTag, tag_named
 
     if not names:
         return []
     tags = []
     for name in names:
         key = name.strip()
-        tag = ItemTag.objects.for_club(change.club).filter(name__iexact=key).first()
+        tag = tag_named(ItemTag.objects.for_club(change.club), key).first()
         if tag is None:
             raise ChangeInvalid(
                 f'Unknown department tag "{key}". Use a tag name from this club.',
