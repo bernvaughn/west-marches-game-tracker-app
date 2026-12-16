@@ -223,31 +223,26 @@ MAILERS = {"default": {"BACKEND": default_mail_backend, "OPTIONS": {}}}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Cache configuration
-# Production: Redis, Development: LocMemCache, Tests: DummyCache (in test_settings.py)
+# Development: LocMemCache. Production: FileBasedCache, so every gunicorn worker
+# shares the rate limit counters. Tests: see test_settings.py.
+_cache_backend = os.environ.get("DJANGO_CACHE_BACKEND")
+if _cache_backend:
+    _cache_location = os.environ.get("DJANGO_CACHE_LOCATION", "default")
+elif DEBUG:
+    _cache_backend = "django.core.cache.backends.locmem.LocMemCache"
+    _cache_location = os.environ.get("DJANGO_CACHE_LOCATION", "default")
+else:
+    _cache_backend = "django.core.cache.backends.filebased.FileBasedCache"
+    _cache_location = os.environ.get("DJANGO_CACHE_LOCATION", "/var/lib/downtime/cache")
 CACHES = {
     "default": {
-        "BACKEND": os.environ.get(
-            "DJANGO_CACHE_BACKEND",
-            "django.core.cache.backends.locmem.LocMemCache",
-        ),
-        "LOCATION": os.environ.get("DJANGO_CACHE_LOCATION", "default"),
+        "BACKEND": _cache_backend,
+        "LOCATION": _cache_location,
         "OPTIONS": {
             "MAX_ENTRIES": 10000,
         },
     }
 }
-
-if not DEBUG:
-    # In production, use Redis if configured
-    redis_url = os.environ.get("REDIS_URL")
-    if redis_url:
-        CACHES["default"] = {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
-            "LOCATION": redis_url,
-            "OPTIONS": {
-                "MAX_ENTRIES": 10000,
-            },
-        }
 
 # Rate limiting configuration (configurable via environment variables)
 RATELIMIT_LOGIN_ATTEMPTS = int(os.environ.get("RATELIMIT_LOGIN_ATTEMPTS", "5"))

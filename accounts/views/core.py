@@ -1,5 +1,3 @@
-import hashlib
-
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, redirect_to_login
@@ -15,7 +13,14 @@ from ..context_processors import clubs as clubs_context
 from ..forms.login import CaseInsensitiveEmailAuthenticationForm
 from ..models import Membership
 from ..permissions import club_member_required, is_club_admin, is_game_master
-from ..ratelimit import RateLimitMixin, _build_429_response, get_client_ip
+from ..ratelimit import (
+    RateLimitMixin,
+    _build_429_response,
+    count_in_window,
+    get_client_ip,
+    login_account_key,
+    peek_window,
+)
 from ..session_desk import build_session_desk
 
 
@@ -38,14 +43,6 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
     template_name = "registration/login.html"
     authentication_form = CaseInsensitiveEmailAuthenticationForm
 
-    # Per-account failed-login limit, keyed on a hash of the lower-cased email.
-    _account_prefix = "login_account"
-
-    def _account_key(self, email):
-        """Cache key for an account's failed-login counter (no raw email stored)."""
-        digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
-        return f"ratelimit:{self._account_prefix}:{digest}"
-
     def _account_attempts(self):
         return settings.RATELIMIT_LOGIN_ACCOUNT_ATTEMPTS
 
@@ -55,16 +52,14 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
     def post(self, request, *args, **kwargs):
         email = request.POST.get("username", "").strip().lower()
         if email:
-            key = self._account_key(email)
             # Check before authentication: the reply does not depend on whether
             # the email exists, so it never reveals accounts.
-            if cache.get(key, 0) >= self._account_attempts():
+            blocked, retry_after = peek_window(
+                login_account_key(email), self._account_attempts(), self._account_window()
+            )
+            if blocked:
                 return _build_429_response(
-                    request,
-                    self._account_attempts(),
-                    0,
-                    self._account_window(),
-                    html_429=True,
+                    request, self._account_attempts(), 0, retry_after, html_429=True
                 )
         return super().post(request, *args, **kwargs)
 
@@ -81,20 +76,16 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
         # inactive users all fail form validation the same way).
         email = self.request.POST.get("username", "").strip().lower()
         if email:
-            key = self._account_key(email)
-            cache.add(key, 0, self._account_window())
-            try:
-                cache.incr(key)
-            except ValueError:
-                # DummyCache has no incr: fall back to setting the counter.
-                cache.set(key, 1, self._account_window())
+            count_in_window(
+                login_account_key(email), self._account_attempts(), self._account_window()
+            )
         return super().form_invalid(form)
 
     def form_valid(self, form):
         # A correct login clears the account's failure counter.
         email = self.request.POST.get("username", "").strip().lower()
         if email:
-            cache.delete(self._account_key(email))
+            cache.delete(login_account_key(email))
         return super().form_valid(form)
 
 
