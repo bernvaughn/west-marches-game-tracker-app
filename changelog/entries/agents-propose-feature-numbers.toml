@@ -1,0 +1,5 @@
+summary = "Agents can now read and propose a feature's uses, recharge and table of values by level."
+audience = "admin"
+stories = ["A83"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update", "list_option_features", "get_character"]
+agent_fields = ["list_option_features.uses_kind", "list_option_features.uses_count", "list_option_features.uses_ability", "list_option_features.recharge", "list_option_features.level_table", "get_character.build.features.uses_text", "get_character.build.features.level_values"]

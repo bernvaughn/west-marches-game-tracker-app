@@ -35,10 +35,21 @@ FEATURE_KEYS = (
     "choice_count",
     "choice_from",
     "class_role",
+    "uses_kind",
+    "uses_count",
+    "uses_ability",
+    "recharge",
+    "level_table",
     "options",
 )
+_NUMBER_KEYS = ("uses_kind", "uses_count", "uses_ability", "recharge", "level_table")
 _LIST_KEYS = ("grants_skills", "grants_saves", "choice_from")
 _SCALAR_KEYS = tuple(k for k in FEATURE_KEYS if k != "options")
+
+
+def number_defaults() -> dict:
+    """The model defaults of the five number fields, with a fresh table dict."""
+    return {"uses_kind": "", "uses_count": 0, "uses_ability": "", "recharge": "", "level_table": {}}
 
 
 def _fail(errors):
@@ -93,13 +104,18 @@ def feature_fields(feature) -> dict:
         "choice_count": feature.choice_count,
         "choice_from": list(feature.choice_from or []),
         "class_role": feature.class_role,
+        "uses_kind": feature.uses_kind,
+        "uses_count": feature.uses_count,
+        "uses_ability": feature.uses_ability,
+        "recharge": feature.recharge,
+        "level_table": dict(feature.level_table or {}),
         "options": option_rows(feature),
     }
 
 
 def _state(d):
-    """Default class_role to any in a state stored before the field existed."""
-    return {**d, "class_role": d.get("class_role", "any")} if d else d
+    """Default class_role and the number fields in a state stored before they existed."""
+    return {"class_role": "any", **number_defaults(), **d} if d else d
 
 
 def find_feature(club, feature_id):
@@ -127,6 +143,13 @@ def _check_extras(raw, errors):
         errors["name"] = "Name is required."
     if "class_role" in raw and not isinstance(raw["class_role"], str):
         errors["class_role"] = "Class role must be text."
+    for key in ("uses_kind", "uses_ability", "recharge"):
+        if key in raw and not isinstance(raw[key], str):
+            errors[key] = f"{key.replace('_', ' ').capitalize()} must be text."
+    if "uses_count" in raw and not _is_whole(raw["uses_count"]):
+        errors["uses_count"] = "Uses count must be a whole number."
+    if "level_table" in raw and not isinstance(raw["level_table"], dict):
+        errors["level_table"] = "Level table must be an object with columns and rows."
     for key in _LIST_KEYS:
         if key in raw and not isinstance(raw[key], list):
             errors[key] = f"{key} must be a list."
@@ -194,6 +217,8 @@ def _normalise(raw_values) -> dict:
 def _rule_errors(club, source, fields, errors, instance=None):
     from character_options import rules
 
+    defaults = number_defaults()
+    fields = {k: defaults[k] if k in errors and k in defaults else v for k, v in fields.items()}
     if source is None:
         found = rules.feature_field_errors(fields)
     else:
@@ -235,6 +260,7 @@ def validate_create(club, raw: dict) -> dict:
         "choice_count": 0,
         "choice_from": [],
         "class_role": "any",
+        **number_defaults(),
     }
     fields.update({k: raw[k] for k in FEATURE_KEYS if k in raw and k != "options"})
     fields = _normalise(fields)
@@ -413,6 +439,35 @@ def _options_change(before_rows, new_list) -> str:
     return " ".join(parts)
 
 
+def _uses_text(values) -> str:
+    from types import SimpleNamespace
+
+    from character_options import feature_numbers
+
+    defaults = number_defaults()
+    merged = {k: values.get(k, defaults[k]) for k in _NUMBER_KEYS}
+    return feature_numbers.uses_summary(SimpleNamespace(**merged)) or "None"
+
+
+def _table_text(table) -> str:
+    from character_options import feature_numbers
+
+    return feature_numbers.table_summary(table or {}) or "None"
+
+
+def _number_rows(before, p) -> list[DiffRow]:
+    """Uses and Level table rows. `before` is empty on create."""
+    rows = []
+    old_uses = _uses_text(before) if before else "—"
+    old_table = _table_text(before.get("level_table")) if before else "—"
+    after = {k: p.get(k, before[k]) for k in _NUMBER_KEYS} if before else p
+    if any(k in p for k in _NUMBER_KEYS if k != "level_table") or not before:
+        rows.append(DiffRow("Uses", old_uses, _uses_text(after)))
+    if "level_table" in p or not before:
+        rows.append(DiffRow("Level table", old_table, _table_text(after.get("level_table"))))
+    return rows
+
+
 def diff_create(change) -> list[DiffRow]:
     p = change.effective_payload or {}
     sort_order = p.get("sort_order")
@@ -434,6 +489,7 @@ def diff_create(change) -> list[DiffRow]:
             ),
         ),
     ]
+    rows.extend(_number_rows({}, p))
     if p.get("options"):
         rows.append(DiffRow("Options", "—", _options_names(p["options"])))
     return rows
@@ -613,7 +669,7 @@ def undo_update(change, actor) -> None:
 
 def diff_update(change) -> list[DiffRow]:
     p = change.effective_payload or {}
-    b = change.before or {}
+    b = _state(change.before or {})
     rows = [
         DiffRow("Source", _source_text(b), _source_text(b)),
         DiffRow("Name", fmt_value(b.get("name")), fmt_value(p.get("name", b.get("name")))),
@@ -658,6 +714,7 @@ def diff_update(change) -> list[DiffRow]:
                 _choice_text(pick("choice_kind"), pick("choice_count") or 0, pick("choice_from")),
             )
         )
+    rows.extend(_number_rows(b, p))
     if "options" in p:
         active = [o for o in b.get("options", []) if o["is_active"]]
         rows.append(

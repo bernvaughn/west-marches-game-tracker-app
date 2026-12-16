@@ -143,6 +143,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_feature_numbers",
+        "seed_srd_features",
+        _d("2026-12-16"),
+        "SRD feature uses, recharge and level tables",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "rules_edition_templates",
         "seed_rules_edition_templates",
         _d("2026-12-15"),

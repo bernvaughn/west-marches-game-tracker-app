@@ -1,9 +1,11 @@
 """Management command to seed the General Store for an existing club."""
 
 from django.core.management import BaseCommand, CommandError
+from django.db import transaction
 
 from accounts.features import feature_enabled
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from shops.seeding import seed_default_general_store
 
 
@@ -24,7 +26,9 @@ class Command(BaseCommand):
             self.stdout.write("Shops are off for this club; skipped")
             return
 
-        summary = seed_default_general_store(club)
+        with transaction.atomic():
+            summary = seed_default_general_store(club)
+            record_catch_up(club, "seed_general_store")
 
         if summary.skipped:
             self.stdout.write("General Store already exists, nothing changed")

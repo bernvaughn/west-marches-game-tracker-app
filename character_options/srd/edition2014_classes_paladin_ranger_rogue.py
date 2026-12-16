@@ -8,7 +8,8 @@ Wizards of the Coast LLC owns the SRD. The text here is a short summary of it.
 
 Naming: a repeated feature name keeps the SRD heading the first time and gets " (level N)"
 after that, because a source may not repeat a name. Subclass features of a class table belong
-to the subclass, not the class. Spellcasting, spell lists and scaling numbers stay as text.
+to the subclass, not the class. Spell lists stay as text. Uses, rests and class-table columns
+fill the number fields.
 There is no Epic Boon in these rules: level 19 is an Ability Score Improvement.
 """
 
@@ -17,6 +18,13 @@ from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 EDITION = "2014"
 
 F = SrdFeature
+
+
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
 
 
 def _prof(saves, count, skills, text):
@@ -126,6 +134,7 @@ PALADIN = SrdClass(
             1,
             "As an action, know the location of celestials, fiends and undead within 60 feet "
             "until the end of your next turn. Uses equal 1 + Charisma modifier per Long Rest.",
+            recharge="long",
         ),
         F(
             "Lay on Hands",
@@ -133,6 +142,7 @@ PALADIN = SrdClass(
             "A healing pool of five times your Paladin level, refilled on a Long Rest. As an "
             "action, touch a creature to restore Hit Points, or spend 5 to cure a disease or "
             "poison. No effect on undead and constructs.",
+            recharge="long",
         ),
         _style(
             "Adopt a style of fighting as your specialty. You cannot take a style twice.",
@@ -182,6 +192,11 @@ PALADIN = SrdClass(
             6,
             "You and friendly creatures within 10 feet add your Charisma modifier (minimum "
             "+1) to saving throws while you are conscious.",
+            level_table=_table(
+                ["Aura range"],
+                (6, "10 feet"),
+                (18, "30 feet"),
+            ),
         ),
         _asi(8, "Ability Score Improvement (level 8)"),
         F(
@@ -189,6 +204,11 @@ PALADIN = SrdClass(
             10,
             "You and friendly creatures within 10 feet cannot be frightened while you are "
             "conscious.",
+            level_table=_table(
+                ["Aura range"],
+                (10, "10 feet"),
+                (18, "30 feet"),
+            ),
         ),
         F(
             "Improved Divine Smite",
@@ -202,6 +222,9 @@ PALADIN = SrdClass(
             14,
             "As an action, end one spell on yourself or a willing creature you touch. Use it "
             "a number of times equal to your Charisma modifier (minimum once) per Long Rest.",
+            uses_kind="ability",
+            uses_ability="charisma",
+            recharge="long",
         ),
         _asi(16, "Ability Score Improvement (level 16)"),
         F(
@@ -241,12 +264,20 @@ PALADIN = SrdClass(
                     "add your Charisma modifier to attacks with a weapon that sheds light. "
                     "Turn the Unholy: fiends and undead within 30 feet make a Wisdom save or "
                     "are turned.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="short_or_long",
                 ),
                 F(
                     "Aura of Devotion",
                     7,
                     "You and friendly creatures within 10 feet cannot be charmed while you "
                     "are conscious.",
+                    level_table=_table(
+                        ["Aura range"],
+                        (7, "10 feet"),
+                        (18, "30 feet"),
+                    ),
                 ),
                 F(
                     "Purity of Spirit",
@@ -259,6 +290,9 @@ PALADIN = SrdClass(
                     "As an action, shed sunlight for 1 minute. Enemies that start their turn "
                     "in the bright light take 10 radiant damage. You have advantage on saves "
                     "against spells from fiends and undead. Once per Long Rest.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
             ),
         ),
@@ -315,6 +349,19 @@ RANGER = SrdClass(
             2,
             "You know a number of Ranger spells that grows with level and cast them with "
             "spell slots. Wisdom is your spellcasting ability.",
+            level_table=_table(
+                ["Spells Known"],
+                (2, "2"),
+                (3, "3"),
+                (5, "4"),
+                (7, "5"),
+                (9, "6"),
+                (11, "7"),
+                (13, "8"),
+                (15, "9"),
+                (17, "10"),
+                (19, "11"),
+            ),
         ),
         _subclass("Ranger Archetype", "Ranger"),
         F(
@@ -523,6 +570,19 @@ ROGUE = SrdClass(
             "Once per turn, deal extra damage with a finesse or ranged weapon if you have "
             "advantage, or an enemy of the target is within 5 feet of it. The dice grow with "
             "level, from 1d6 to 10d6.",
+            level_table=_table(
+                ["Sneak Attack"],
+                (1, "1d6"),
+                (3, "2d6"),
+                (5, "3d6"),
+                (7, "4d6"),
+                (9, "5d6"),
+                (11, "6d6"),
+                (13, "7d6"),
+                (15, "8d6"),
+                (17, "9d6"),
+                (19, "10d6"),
+            ),
         ),
         F(
             "Thieves' Cant",
@@ -587,6 +647,9 @@ ROGUE = SrdClass(
             20,
             "Turn a missed attack into a hit, or a failed ability check into a 20. Once per "
             "Short or Long Rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="short_or_long",
         ),
     ),
     subclasses=(

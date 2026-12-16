@@ -4,12 +4,20 @@ Source: System Reference Document 5.2.1 (SRD_CC_v5.2.1.pdf), (c) Wizards of the 
 licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/).
 Pages read: Sorcerer 64-69 and Draconic Sorcery 69-70; Warlock 70-74 and Fiend Patron 76;
 Wizard 77-79 and Evoker 82. Descriptions are short summaries, not the SRD text.
-Spellcasting, spell lists, scaling numbers and per-rest choices stay as text.
+Uses, rests and class-table columns are fields. Spell lists, spell slots and other scaling
+numbers stay as text.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 
 ASI_FROM = ("origin", "general")
+
+
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
 
 
 def _asi(level):
@@ -233,18 +241,64 @@ SORCERER = SrdClass(
             1,
             "Cast Sorcerer spells using Charisma. Cantrips, prepared spells and spell slots "
             "grow as the Sorcerer Features table shows.",
+            level_table=_table(
+                ("Cantrips", "Prepared Spells"),
+                (1, "4", "2"),
+                (2, "4", "4"),
+                (3, "4", "6"),
+                (4, "5", "7"),
+                (5, "5", "9"),
+                (6, "5", "10"),
+                (7, "5", "11"),
+                (8, "5", "12"),
+                (9, "5", "14"),
+                (10, "6", "15"),
+                (11, "6", "16"),
+                (13, "6", "17"),
+                (15, "6", "18"),
+                (17, "6", "19"),
+                (18, "6", "20"),
+                (19, "6", "21"),
+                (20, "6", "22"),
+            ),
         ),
         SrdFeature(
             "Innate Sorcery",
             1,
             "Bonus Action: for 1 minute your spell save DC rises by 1 and you have "
             "Advantage on Sorcerer spell attack rolls. Two uses per Long Rest.",
+            uses_kind="fixed",
+            uses_count=2,
+            recharge="long",
         ),
         SrdFeature(
             "Font of Magic",
             2,
             "You have Sorcery Points that grow with level. Convert spell slots to points, or "
             "spend points to create spell slots of level 5 or lower.",
+            recharge="long",
+            level_table=_table(
+                ("Sorcery Points",),
+                (2, "2"),
+                (3, "3"),
+                (4, "4"),
+                (5, "5"),
+                (6, "6"),
+                (7, "7"),
+                (8, "8"),
+                (9, "9"),
+                (10, "10"),
+                (11, "11"),
+                (12, "12"),
+                (13, "13"),
+                (14, "14"),
+                (15, "15"),
+                (16, "16"),
+                (17, "17"),
+                (18, "18"),
+                (19, "19"),
+                (20, "20"),
+            ),
         ),
         _metamagic(
             "Metamagic",
@@ -265,6 +319,9 @@ SORCERER = SrdClass(
             5,
             "After a Short Rest, regain Sorcery Points up to half your Sorcerer level. "
             "Once per Long Rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         SrdFeature(
             "Sorcery Incarnate",
@@ -330,12 +387,18 @@ SORCERER = SrdClass(
                     14,
                     "Bonus Action: grow wings for 1 hour with a Fly Speed of 60 feet. Once per "
                     "Long Rest, or spend 3 Sorcery Points to restore it.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
                 SrdFeature(
                     "Dragon Companion",
                     18,
                     "Cast Summon Dragon without a Material component, and once per Long Rest "
                     "without a slot. You can drop its Concentration requirement.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
             ),
         ),
@@ -369,18 +432,50 @@ WARLOCK = SrdClass(
             choice_kind="option",
             choice_count=1,
             options=INVOCATION_OPTIONS,
+            level_table=_table(
+                ("Eldritch Invocations",),
+                (1, "1"),
+                (2, "3"),
+                (5, "5"),
+                (7, "6"),
+                (9, "7"),
+                (12, "8"),
+                (15, "9"),
+                (18, "10"),
+            ),
         ),
         SrdFeature(
             "Pact Magic",
             1,
             "Cast Warlock spells using Charisma. Slots are all one level and return after a "
             "Short or Long Rest. Cantrips and prepared spells grow with level.",
+            level_table=_table(
+                ("Cantrips", "Prepared Spells"),
+                (1, "2", "2"),
+                (2, "2", "3"),
+                (3, "2", "4"),
+                (4, "3", "5"),
+                (5, "3", "6"),
+                (6, "3", "7"),
+                (7, "3", "8"),
+                (8, "3", "9"),
+                (9, "3", "10"),
+                (10, "4", "10"),
+                (11, "4", "11"),
+                (13, "4", "12"),
+                (15, "4", "13"),
+                (17, "4", "14"),
+                (19, "4", "15"),
+            ),
         ),
         SrdFeature(
             "Magical Cunning",
             2,
             "A 1 minute rite regains expended Pact Magic slots, up to half your maximum "
             "(round up). Once per Long Rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         SrdFeature(
             "Warlock Subclass",
@@ -396,29 +491,44 @@ WARLOCK = SrdClass(
             9,
             "You always have Contact Other Plane prepared. Cast it once per Long Rest "
             "without a slot, and you automatically succeed on its save.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         SrdFeature(
             "Mystic Arcanum (level 6 spell)",
             11,
             "Choose a level 6 Warlock spell. Cast it once per Long Rest without a slot. "
             "Replace it when you gain a Warlock level.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         _asi(12),
         SrdFeature(
             "Mystic Arcanum (level 7 spell)",
             13,
             "Choose a level 7 Warlock spell. Cast it once per Long Rest without a slot.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         SrdFeature(
             "Mystic Arcanum (level 8 spell)",
             15,
             "Choose a level 8 Warlock spell. Cast it once per Long Rest without a slot.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         _asi(16),
         SrdFeature(
             "Mystic Arcanum (level 9 spell)",
             17,
             "Choose a level 9 Warlock spell. Cast it once per Long Rest without a slot.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         _epic_boon(),
         SrdFeature(
@@ -450,6 +560,9 @@ WARLOCK = SrdClass(
                     6,
                     "Add 1d10 to an ability check or saving throw after seeing the roll. Uses "
                     "equal your Charisma modifier (minimum 1) per Long Rest.",
+                    uses_kind="ability",
+                    uses_ability="charisma",
+                    recharge="long",
                 ),
                 SrdFeature(
                     "Fiendish Resilience",
@@ -463,6 +576,9 @@ WARLOCK = SrdClass(
                     "Once per turn on a hit, send the target through the Lower Planes. It takes "
                     "8d10 Psychic damage and is Incapacitated unless it saves. Once per Long "
                     "Rest, or spend a Pact Magic slot.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
             ),
         ),
@@ -485,6 +601,28 @@ WIZARD = SrdClass(
             1,
             "Cast Wizard spells using Intelligence. Keep a spellbook, prepare spells from it "
             "after each Long Rest, and add two spells each level up.",
+            level_table=_table(
+                ("Cantrips", "Prepared Spells"),
+                (1, "3", "4"),
+                (2, "3", "5"),
+                (3, "3", "6"),
+                (4, "4", "7"),
+                (5, "4", "9"),
+                (6, "4", "10"),
+                (7, "4", "11"),
+                (8, "4", "12"),
+                (9, "4", "14"),
+                (10, "5", "15"),
+                (11, "5", "16"),
+                (13, "5", "17"),
+                (14, "5", "18"),
+                (15, "5", "19"),
+                (16, "5", "21"),
+                (17, "5", "22"),
+                (18, "5", "23"),
+                (19, "5", "24"),
+                (20, "5", "25"),
+            ),
         ),
         SrdFeature(
             "Ritual Adept",
@@ -497,6 +635,9 @@ WIZARD = SrdClass(
             1,
             "After a Short Rest, recover spell slots with a combined level up to half your "
             "Wizard level (round up), none above level 5. Once per Long Rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         SrdFeature(
             "Scholar",
@@ -534,6 +675,7 @@ WIZARD = SrdClass(
             20,
             "Choose two level 3 spells in your spellbook. Always have them prepared and cast "
             "each once at level 3 per Short or Long Rest without a slot.",
+            recharge="short_or_long",
         ),
     ),
     subclasses=(

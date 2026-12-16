@@ -135,17 +135,11 @@ def _act(page, action):
         page.click(".navbar-toggler")
         page.wait_for_timeout(500)
         return
-    from scripts.screenshot_pages import MODAL_SELECTORS
+    from scripts.screenshot_pages import MODAL_OPENERS, MODAL_SELECTORS
 
-    if action == "sell_modal":
-        # Fill the first visible sell form with its max quantity, then submit. A quantity
-        # above the junk count opens the confirm modal. Never submit the confirm form.
-        form = page.locator("form.wm-sell-form:visible").first
-        qty = form.locator("input[type=number]").first
-        qty.fill(qty.get_attribute("max") or "1")
-        form.locator("[type=submit]").first.click()
-    else:
-        page.locator(f"{MODAL_SELECTORS[action]}:visible").first.click()
+    if action in MODAL_OPENERS:
+        page.locator(f"{MODAL_OPENERS[action]}:visible").first.click()
+    page.locator(f"{MODAL_SELECTORS[action]}:visible").first.click()
     page.wait_for_selector("#app-modal.show")
     page.wait_for_function(
         "document.querySelector('#app-modal .modal-content').children.length > 0"

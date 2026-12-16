@@ -15,9 +15,8 @@ import pytest
 from django.core.management import call_command
 from django.test import Client
 
-from accounts.models import Club, Membership, Message, User
-from player_characters.models import Character
-from starting_equipment.models import MagicItemRequest, MagicStartingSlot
+from accounts.models import Club, User
+from starting_equipment.models import MagicItemRequest
 
 DEMO_CLUB_SLUG = "demo"
 MODAL_CONTENT = "#app-modal .modal-content"
@@ -45,34 +44,16 @@ def _wait_for(page, expression, timeout=8.0):
 
 
 def _make_pending_request(club):
-    """Create Aria Windrunner's magic slot and a pending magic item request."""
-    alice = Membership.objects.get(user__email="alice@example.com", club=club)
-    character = Character.objects.get(club=club, owner=alice, name="Aria Windrunner")
-    slot = MagicStartingSlot.objects.create(
-        character=character,
-        rarity="uncommon",
-        position=1,
-        state=MagicStartingSlot.State.REQUESTED,
-    )
-    request = MagicItemRequest.objects.create(
+    """Return the seeded pending request on Aria Windrunner's uncommon slot."""
+    request = MagicItemRequest.objects.get(
         club=club,
-        character=character,
-        slot=slot,
-        name="Glimmercap",
-        description="A curious little cap that glimmers in the dark.",
+        character__name="Aria Windrunner",
+        slot__rarity="uncommon",
         status=MagicItemRequest.Status.PENDING,
     )
-    slot.request = request
-    slot.save(update_fields=["request"])
-    msg = Message.objects.create(
-        club=club,
-        sender=alice,
-        character=character,
-        body="Aria Windrunner requests Potion of Healing.",
-        kind=Message.Kind.MAGIC_ITEM_REQUEST,
-    )
-    request.message = msg
-    request.save(update_fields=["message"])
+    request.name = "Glimmercap"
+    request.description = "A curious little cap that glimmers in the dark."
+    request.save(update_fields=["name", "description"])
     return request
 
 

@@ -1,0 +1,3 @@
+summary = "The character sheet shows how many uses a feature has and when they come back. It also shows the feature's values for your class level, such as Energy dice: 6d8."
+audience = "everyone"
+stories = ["U449", "U450"]

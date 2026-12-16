@@ -446,7 +446,7 @@ def test_describe_mcp_units_has_coin_range_keys(gm_connection):
 def test_describe_mcp_has_coin_range_rule(gm_connection):
     """describe_mcp returns coin_range_rule with the conversion."""
     ctx = _make_context(gm_connection)
-    result = describe_mcp(ctx)
+    result = describe_mcp(ctx, topic="items")
     assert "coin_range_rule" in result
     rule = result["coin_range_rule"]
     assert "5 gp = 500 cp" in rule

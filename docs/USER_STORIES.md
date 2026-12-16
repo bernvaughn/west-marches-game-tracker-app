@@ -4606,6 +4606,15 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A class that the character already added is skipped, so the added classes stay valid.
 - Keeping a custom value clears it from the list and leaves the sheet as it was.
 
+## Round 83: agents propose tags (2026-12-16)
+
+**A90 Agents propose a new tag, retiring a tag and deleting an unused tag.** As a club admin, I want my agent to propose tag changes that I approve, so tags stay tidy without me typing each one. *(agent_access, items)*
+- `propose_tag` makes a lower-case tag. A name that exists, ignoring case, is refused when proposed and when approved.
+- `propose_tag_retire` and `propose_tag_delete` work only on a club admin's connection. A game master's connection can propose a new tag only.
+- A delete is refused, when proposed and again when approved, if an item (retired too), an enchantment rule, a shop department, a buy list entry, an adventure choice gate or another pending proposal uses the tag.
+- A refused approval changes nothing and the proposal stays pending. A club admin can still delete a used tag in the app.
+- A bundle can hold `new_tags`. Items and enchantments in the same bundle use them, so one approval creates each tag once and tags the items. Approval, "Waiting for" and undo follow tag name order.
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
@@ -4859,6 +4868,12 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 ## Round 80: security hardening (2026-12-16)
 
+**U484 OAuth settings follow RFC 9700.** As a club admin, I want agent sign-in to follow the current OAuth security rules, so a stolen token does little harm. *(agent_access)*
+- The password and implicit grants are off, and a token in the query string is refused.
+- Stored access and refresh tokens are kept as hashes only.
+- A refresh token unused for 30 days is refused, and a replayed refresh token revokes its family.
+- The deploy check fails on any `oauth2_provider` warning.
+
 **U485 Vendored front-end files are checked for advisories.** As a club admin, I want the weekly scan to check the vendored htmx, Alpine, Bootstrap, Bootswatch and Bootstrap Icons files, so a new advisory reaches the Security tab. *(scripts)*
 - `static/vendor/manifest.toml` lists each library with its version and paths, and a test fails if a version does not match its file.
 - A HIGH or CRITICAL npm advisory is written to the SARIF file and fails the run.
@@ -4944,3 +4959,19 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The seeded text no longer names the SRD subclass. A text a club changed stays as it is.
 
 **A84 Agents read the subclasses of a subclass choice.** As a club admin's agent, I want `list_option_features` to list the active subclasses on a subclass choice, so I do not write them in the description. *(agent_access)*
+
+## Round 86: agents read the MCP description by topic (2026-12-16)
+
+**A85 Agents read a short MCP index.** As an agent, I want a short index of the MCP description, so I can read it in one go and find what I need. *(agent_access)*
+- `describe_mcp` can return the index: topics with their tools, kinds, limits, allowed values, features, units and the app version, under 15,000 characters.
+- Every tool is in exactly one topic. A topic of a turned-off feature is left out.
+- The call without arguments still returns everything for now.
+
+**A86 Agents read one MCP topic or tool.** As an agent, I want to read one topic or one tool of the MCP description, so I get only the part I need. *(agent_access)*
+- `describe_mcp(topic=...)` returns the topic's tool summaries and rules, under 25,000 characters. Names like "starting equipment" work.
+- `describe_mcp(tool=...)` returns the full entry of one tool.
+- An unknown name, both arguments, or a turned-off feature gives an error that lists the valid names.
+
+**A87 Agents get the MCP description once, as compact JSON.** As an agent, I want the description sent once as compact JSON, so it does not cost twice the tokens. *(agent_access)*
+- The result carries the description once, not as text and as structured content.
+- The JSON has no indentation.

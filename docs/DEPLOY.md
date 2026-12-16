@@ -27,6 +27,8 @@ The server already exists: Ubuntu 24.04, Caddy installed, a Linux user `deploy` 
 
 An optional demo instance runs beside it (`demo.downtimemarket.com`, gunicorn on `127.0.0.1:8001`, its own SQLite file). See section 10.
 
+A daily timer (`downtime-cleanup.timer`) clears old rows at 04:15.
+
 Deploy flow (4 lines):
 1. Publish a GitHub release with a tag such as `v0.1.0`.
 2. The workflow streams `deploy/deploy.sh` from that tag onto the Droplet over SSH.
@@ -134,6 +136,25 @@ sudo systemctl enable --now downtime-mail
 systemctl status downtime-mail
 ```
 
+### Install the daily cleanup timer
+
+The timer runs `manage.py daily_cleanup` at 04:15 and catches up after the server was off. It clears expired sessions and OAuth tokens, then deletes emails, reminder, cancel and change notices, and dismissed player notices older than 90 days, and form tokens older than 7 days.
+```bash
+sudo cp /srv/app/deploy/downtime-cleanup.service /srv/app/deploy/downtime-cleanup.timer /etc/systemd/system/
+```
+```bash
+sudo systemctl daemon-reload
+```
+```bash
+sudo systemctl enable --now downtime-cleanup.timer
+```
+```bash
+sudo systemctl start downtime-cleanup
+```
+```bash
+systemctl list-timers downtime-cleanup.timer
+```
+
 ## 3. First deploy and first admin
 
 Run this from your own clone of the repo, on your PC. It streams your local `deploy/deploy.sh` onto the Droplet and deploys tag `v0.1.0`:
@@ -209,6 +230,8 @@ To backfill every club at once, use `--all` instead of `--club <slug>`:
 ```bash
 ssh dtm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_coin_bags --all --apply'"
 ```
+
+OAuth tokens (U484): the release that adds `agent_access` migration `0012` clears the stored plain-text OAuth tokens. Connected agents keep working, because lookups use the token checksum. An agent that goes unused for 30 days must connect again. Registration tokens last 1 hour. Rollback (section 5) is safe, because the old code also finds tokens by checksum.
 
 ## 5. Rollback
 
@@ -315,6 +338,9 @@ journalctl -u downtime-mail
 systemctl status downtime-mail
 ```
 ```bash
+journalctl -u downtime-cleanup
+```
+```bash
 systemctl status caddy
 ```
 ```bash
@@ -326,6 +352,7 @@ tail -n 50 /var/log/downtime-backup.log
 
 - 400 Bad Request: `DJANGO_ALLOWED_HOSTS` does not match the host name (check `/etc/downtime.env`).
 - Mail worker stopped: systemd restarts it after 5 seconds. Read `journalctl -u downtime-mail` for the cause.
+- Cleanup failed: `systemctl status downtime-cleanup` shows failed. The journal names the failed step. The other steps still ran. Fix the cause, then `sudo systemctl start downtime-cleanup`.
 - Redirect loop: the proxy header is missing — Caddy must set `X-Forwarded-Proto: https` (Django trusts it and redirects plain HTTP to HTTPS).
 - If gunicorn will not start, check `/etc/downtime.env` and `sudo systemctl status downtime`.
 - 403 from Caddy on the live site: the peer is not a Cloudflare address. Turn the proxy on, or roll back (section 11). 525 or 526: the origin TLS certificate is wrong. A challenge page on MCP, OAuth or a calendar feed: the skip rule is missing.
