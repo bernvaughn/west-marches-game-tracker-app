@@ -29,7 +29,7 @@ def ruby(club):
 
 @pytest.fixture
 def gem(club):
-    return ItemTag.objects.create(club=club, name="Gem")
+    return ItemTag.objects.create(club=club, name="gem")
 
 
 def _payload(**extra):
@@ -47,7 +47,7 @@ def test_validate_returns_mode_and_list(club, ruby, gem):
     assert out["buy_mode"] == "whitelist"
     assert out["buy_list"] == [
         {"item_id": ruby.pk, "buy_percent": 150},
-        {"tag": "Gem", "buy_percent": None},
+        {"tag": "gem", "buy_percent": None},
     ]
 
 
@@ -58,7 +58,7 @@ def test_validate_default_mode_and_no_list(club):
 
 
 def test_validate_reports_every_problem(club, ruby, gem):
-    retired = ItemTag.objects.create(club=club, name="Old", retired=True)
+    retired = ItemTag.objects.create(club=club, name="old", retired=True)
     with pytest.raises(ChangeInvalid) as exc:
         shop_validate(
             club,
@@ -66,12 +66,12 @@ def test_validate_reports_every_problem(club, ruby, gem):
                 "name": "",
                 "buy_mode": "bogus",
                 "buy_list": [
-                    {"item_id": ruby.pk, "tag": "Gem"},
+                    {"item_id": ruby.pk, "tag": "gem"},
                     {"item_id": 99999},
                     {"tag": "Nope"},
                     {"tag": retired.name},
-                    {"tag": "Gem", "buy_percent": 1001},
-                    {"tag": "Gem", "extra": 1},
+                    {"tag": "gem", "buy_percent": 1001},
+                    {"tag": "gem", "extra": 1},
                     "x",
                     {"item_id": ruby.pk},
                     {"item_id": ruby.pk},
@@ -132,7 +132,7 @@ def test_apply_creates_mode_and_entries(club_admin, gm_connection, ruby, gem):
         club_admin,
         conn,
         buy_mode="whitelist",
-        buy_list=[{"item_id": ruby.pk, "buy_percent": 150}, {"tag": "Gem"}],
+        buy_list=[{"item_id": ruby.pk, "buy_percent": 150}, {"tag": "gem"}],
     )
     shop = Shop.objects.get(pk=change.target_id)
     assert shop.buy_mode == "whitelist"
@@ -143,7 +143,7 @@ def test_apply_creates_mode_and_entries(club_admin, gm_connection, ruby, gem):
 def test_apply_retired_tag_leaves_change_pending(club, club_admin, gm_connection, gem):
     conn, _ = gm_connection
     change, _ = propose(
-        conn, "shop_create", _payload(buy_list=[{"tag": "Gem"}]), idempotency_key=_key()
+        conn, "shop_create", _payload(buy_list=[{"tag": "gem"}]), idempotency_key=_key()
     )
     gem.retired = True
     gem.save()
@@ -157,7 +157,7 @@ def test_apply_retired_tag_leaves_change_pending(club, club_admin, gm_connection
 def test_undo_removes_shop_and_entries(club_admin, gm_connection, ruby, gem):
     conn, _ = gm_connection
     change = _approved(
-        club_admin, conn, buy_mode="whitelist", buy_list=[{"item_id": ruby.pk}, {"tag": "Gem"}]
+        club_admin, conn, buy_mode="whitelist", buy_list=[{"item_id": ruby.pk}, {"tag": "gem"}]
     )
     undo(change, club_admin)
     assert not Shop.objects.exists()
@@ -200,13 +200,13 @@ def test_diff_rows(club, club_admin, gm_connection, ruby, gem):
         "shop_create",
         _payload(
             buy_mode="whitelist",
-            buy_list=[{"item_id": ruby.pk, "buy_percent": 150}, {"tag": "Gem"}],
+            buy_list=[{"item_id": ruby.pk, "buy_percent": 150}, {"tag": "gem"}],
         ),
         idempotency_key=_key(),
     )
     rows = {r.label: r for r in shop_diff(change)}
     assert rows["Buy mode"].after == "Whitelist only"
-    assert rows["Buy list"].after == "Ruby (item) at 150%\nGem (tag) at shop rate"
+    assert rows["Buy list"].after == "Ruby (item) at 150%\ngem (tag) at shop rate"
     assert rows["Buy mode"].before == ""
 
 

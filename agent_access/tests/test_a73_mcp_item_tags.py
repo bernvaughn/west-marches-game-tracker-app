@@ -28,24 +28,24 @@ def _tag_names(item):
 
 
 def test_propose_item_new_and_existing_tags(call, gm_connection, club, club_admin):
-    make_item_tag(club, "Blade")
-    err, res = call(gm_connection[1], "propose_item", name="Sword", tags=["blade", "Cursed"])
+    make_item_tag(club, "blade")
+    err, res = call(gm_connection[1], "propose_item", name="Sword", tags=["blade", "cursed"])
     assert not err
-    assert not ItemTag.objects.filter(name="Cursed").exists()
+    assert not ItemTag.objects.filter(name="cursed").exists()
     change = ProposedChange.objects.get(pk=_data(res)["proposed_change_id"])
     assert change.status == "pending"
     approve(change, club_admin)
-    assert _tag_names(Item.objects.get(name="Sword")) == ["Blade", "Cursed"]
+    assert _tag_names(Item.objects.get(name="Sword")) == ["blade", "cursed"]
 
 
 def test_propose_item_update_new_tag_replaces(call, gm_connection, club, club_admin):
     rope = Item.objects.create(club=club, name="Rope")
-    rope.tags.set([make_item_tag(club, "Old")])
-    err, res = call(gm_connection[1], "propose_item_update", name="Rope", tags=["Fresh"])
+    rope.tags.set([make_item_tag(club, "old")])
+    err, res = call(gm_connection[1], "propose_item_update", name="Rope", tags=["fresh"])
     assert not err
-    assert not ItemTag.objects.filter(name="Fresh").exists()
+    assert not ItemTag.objects.filter(name="fresh").exists()
     approve(ProposedChange.objects.get(pk=_data(res)["proposed_change_id"]), club_admin)
-    assert _tag_names(rope) == ["Fresh"]
+    assert _tag_names(rope) == ["fresh"]
 
 
 def test_schemas_take_tags_not_traits():
@@ -59,9 +59,9 @@ def test_schemas_take_tags_not_traits():
 def test_search_matches_tag_names_once(call, gm_connection, club):
     secret = gm_connection[1]
     ring = Item.objects.create(club=club, name="Ring")
-    ring.tags.set([make_item_tag(club, "Arcane"), make_item_tag(club, "Arcane Focus")])
+    ring.tags.set([make_item_tag(club, "arcane"), make_item_tag(club, "arcane focus")])
     old = Item.objects.create(club=club, name="Wand")
-    old.tags.set([make_item_tag(club, "Arcane Relic", retired=True)])
+    old.tags.set([make_item_tag(club, "arcane relic", retired=True)])
     Item.objects.create(club=club, name="Rope")
     err, res = call(secret, "search_items", query="arcane")
     assert not err
@@ -75,11 +75,11 @@ def test_search_matches_tag_names_once(call, gm_connection, club):
 
 def test_get_item_returns_tags_not_traits(call, gm_connection, club):
     item = Item.objects.create(club=club, name="Ring")
-    item.tags.set([make_item_tag(club, "Arcane")])
+    item.tags.set([make_item_tag(club, "arcane")])
     err, res = call(gm_connection[1], "get_item", item_id=item.pk)
     assert not err
     data = _data(res)
-    assert data["tags"] == ["Arcane"]
+    assert data["tags"] == ["arcane"]
     assert "traits" not in data
 
 

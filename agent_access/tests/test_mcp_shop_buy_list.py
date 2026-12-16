@@ -18,7 +18,7 @@ def ruby(club):
 
 @pytest.fixture
 def gem(club):
-    return ItemTag.objects.create(club=club, name="Gem")
+    return ItemTag.objects.create(club=club, name="gem")
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def test_get_shop_returns_buy_mode_and_list(call, gm_connection, shop, ruby):
     assert data["buy_mode"] == "whitelist"
     assert data["buy_list"] == [
         {"item_id": ruby.pk, "item_name": "Ruby", "buy_percent": 150},
-        {"tag": "Gem", "buy_percent": None},
+        {"tag": "gem", "buy_percent": None},
     ]
 
 
@@ -175,10 +175,10 @@ def test_review_page_stock_update_shows_buy_list(
         "propose_shop_stock",
         shop_id=shop.pk,
         buy_mode="stocked",
-        buy_list=[{"action": "change", "tag": "Gem", "buy_percent": 70}],
+        buy_list=[{"action": "change", "tag": "gem", "buy_percent": 70}],
     )
     html = _detail(club_admin_client, club, _change(res)).content.decode()
     assert "Buy mode" in html
-    assert "Gem" in html
+    assert "gem" in html
     assert "70%" in html
     assert "No stock lines." not in html

@@ -41,36 +41,36 @@ def diff_row(change, label="Tags"):
 
 
 def test_create_mixes_new_and_existing_tags(club, club_admin, gm_connection):
-    blade = make_item_tag(club, "Blade")
+    blade = make_item_tag(club, "blade")
     change = propose_kind(
-        club, gm_connection[0], "item_create", {"name": "Sword", "tags": ["blade", " Sharp "]}
+        club, gm_connection[0], "item_create", {"name": "Sword", "tags": ["BLADE", " sharp "]}
     )
-    assert change.payload["tags"] == ["Blade", "Sharp"]
-    assert diff_row(change).after == "Blade, Sharp (new)"
-    assert not ItemTag.objects.filter(name="Sharp").exists()
+    assert change.payload["tags"] == ["blade", "sharp"]
+    assert diff_row(change).after == "blade, sharp (new)"
+    assert not ItemTag.objects.filter(name="sharp").exists()
     _, context = preview_for(change)
     assert context["proposed_tags"] == [
-        {"name": "Blade", "new": False, "color": blade.pill_color},
-        {"name": "Sharp", "new": True},
+        {"name": "blade", "new": False, "color": blade.pill_color},
+        {"name": "sharp", "new": True},
     ]
     approve(change, club_admin)
-    assert tag_names(Item.objects.get(name="Sword")) == ["Blade", "Sharp"]
+    assert tag_names(Item.objects.get(name="Sword")) == ["blade", "sharp"]
 
 
 def test_update_replaces_tags_and_marks_new(club, club_admin, gm_connection, rope):
-    rope.tags.set([make_item_tag(club, "Old")])
+    rope.tags.set([make_item_tag(club, "old")])
     change = propose_kind(
-        club, gm_connection[0], "item_update", {"name": "Rope", "tags": ["Fresh"]}
+        club, gm_connection[0], "item_update", {"name": "Rope", "tags": ["fresh"]}
     )
     row = diff_row(change)
-    assert (row.before, row.after) == ("Old", "Fresh (new)")
+    assert (row.before, row.after) == ("old", "fresh (new)")
     assert "Tags" in preview_for(change)[1]["changed"]
     approve(change, club_admin)
-    assert tag_names(rope) == ["Fresh"]
+    assert tag_names(rope) == ["fresh"]
 
 
 def test_retired_tag_refused_on_create_and_new_update(club, gm_connection, rope):
-    make_item_tag(club, "Gone", retired=True)
+    make_item_tag(club, "gone", retired=True)
     with pytest.raises(ChangeInvalid):
         get_kind("item_create").validate(club, {"name": "X", "tags": ["gone"]})
     with pytest.raises(ChangeInvalid):
@@ -78,12 +78,12 @@ def test_retired_tag_refused_on_create_and_new_update(club, gm_connection, rope)
 
 
 def test_retired_tag_kept_when_item_has_it(club, club_admin, gm_connection, rope):
-    rope.tags.set([make_item_tag(club, "Gone", retired=True)])
+    rope.tags.set([make_item_tag(club, "gone", retired=True)])
     change = propose_kind(
-        club, gm_connection[0], "item_update", {"name": "Rope", "tags": ["Gone", "Extra"]}
+        club, gm_connection[0], "item_update", {"name": "Rope", "tags": ["Gone", "extra"]}
     )
     approve(change, club_admin)
-    assert tag_names(rope) == ["Extra", "Gone"]
+    assert tag_names(rope) == ["extra", "gone"]
 
 
 def test_bundle_children_create_a_new_tag_once(club, club_admin, gm_connection):
@@ -98,27 +98,27 @@ def test_bundle_children_create_a_new_tag_once(club, club_admin, gm_connection):
     assert tag_names(Item.objects.get(name="A")) == tag_names(Item.objects.get(name="B"))
 
 
-LEGACY_CREATE = {"name": "Dart", "traits": "Light, Thrown (range 20/60)"}
+LEGACY_CREATE = {"name": "Dart", "traits": "light, thrown (range 20/60)"}
 
 
 def test_legacy_create_validate_converts(club, club_admin, gm_connection):
     change = propose_kind(club, gm_connection[0], "item_create", LEGACY_CREATE)
     assert "traits" not in change.payload
-    assert change.payload["tags"] == ["Light", "Thrown"]
+    assert change.payload["tags"] == ["light", "thrown"]
     assert change.payload["description"] == "range 20/60"
     approve(change, club_admin)
     item = Item.objects.get(name="Dart")
-    assert tag_names(item) == ["Light", "Thrown"]
+    assert tag_names(item) == ["light", "thrown"]
     assert item.description == "range 20/60"
 
 
 def test_legacy_pending_create_payload_applies(club, club_admin, gm_connection, make_change):
-    payload = {"name": "Dart", "description": "", "traits": "Light, Thrown (range 20/60)"}
+    payload = {"name": "Dart", "description": "", "traits": "light, thrown (range 20/60)"}
     change = make_change(connection=gm_connection[0], kind="item_create", payload=payload)
-    assert diff_row(change).after == "Light (new), Thrown (new)"
+    assert diff_row(change).after == "light (new), thrown (new)"
     approve(change, club_admin)
     item = Item.objects.get(name="Dart")
-    assert tag_names(item) == ["Light", "Thrown"]
+    assert tag_names(item) == ["light", "thrown"]
     assert item.description == "range 20/60"
     undo(change, club_admin)
     assert not Item.objects.filter(name="Dart").exists()
@@ -127,35 +127,35 @@ def test_legacy_pending_create_payload_applies(club, club_admin, gm_connection, 
 def test_legacy_pending_update_adds_and_never_removes(
     club, club_admin, gm_connection, rope, make_change
 ):
-    rope.tags.set([make_item_tag(club, "Keep")])
+    rope.tags.set([make_item_tag(club, "keep")])
     fields = {"name": "Rope", "description": "Hemp", "traits": ""}
     change = make_change(
         connection=gm_connection[0],
         kind="item_update",
-        payload={"name": "Rope", "traits": "Light, Thrown (range 20/60)"},
+        payload={"name": "Rope", "traits": "light, thrown (range 20/60)"},
         before={
             "fields": fields,
             "slots": [],
-            "tags": ["Keep"],
+            "tags": ["keep"],
             "item_id": rope.pk,
         },
     )
     row = diff_row(change)
-    assert row.after == "Keep, Light (new), Thrown (new)"
+    assert row.after == "keep, light (new), thrown (new)"
     approve(change, club_admin)
     rope.refresh_from_db()
-    assert tag_names(rope) == ["Keep", "Light", "Thrown"]
+    assert tag_names(rope) == ["keep", "light", "thrown"]
     assert rope.description == "Hemp\n\nrange 20/60"
     undo(change, club_admin)
     rope.refresh_from_db()
-    assert tag_names(rope) == ["Keep"]
+    assert tag_names(rope) == ["keep"]
     assert rope.description == "Hemp"
 
 
 def test_legacy_stale_check_passes_for_converted_item(club, club_admin, gm_connection, make_change):
     # The item was converted by the migration: traits became tags, extras went to description.
     item = Item.objects.create(club=club, name="Spear", description="Long\n\nrange 20/60")
-    item.tags.set([make_item_tag(club, "Light"), make_item_tag(club, "Thrown")])
+    item.tags.set([make_item_tag(club, "light"), make_item_tag(club, "thrown")])
     change = make_change(
         connection=gm_connection[0],
         kind="item_update",
@@ -164,7 +164,7 @@ def test_legacy_stale_check_passes_for_converted_item(club, club_admin, gm_conne
             "fields": {
                 "name": "Spear",
                 "description": "Long",
-                "traits": "Light, Thrown (range 20/60)",
+                "traits": "light, thrown (range 20/60)",
                 "value_cp": 0,
             },
             "slots": [],
@@ -177,13 +177,13 @@ def test_legacy_stale_check_passes_for_converted_item(club, club_admin, gm_conne
 
 
 def test_legacy_review_edit_keeps_converted_tags(club, club_admin, gm_connection, make_change):
-    payload = {"name": "Dart", "description": "", "traits": "Light, Thrown (range 20/60)"}
+    payload = {"name": "Dart", "description": "", "traits": "light, thrown (range 20/60)"}
     change = make_change(connection=gm_connection[0], kind="item_create", payload=payload)
     edit(change, club_admin, {**payload, "description": "Small"})
     change.refresh_from_db()
-    assert change.edited_payload["tags"] == ["Light", "Thrown"]
+    assert change.edited_payload["tags"] == ["light", "thrown"]
     assert "traits" not in change.edited_payload
     approve(change, club_admin)
     item = Item.objects.get(name="Dart")
-    assert tag_names(item) == ["Light", "Thrown"]
+    assert tag_names(item) == ["light", "thrown"]
     assert item.description == "Small\n\nrange 20/60"
