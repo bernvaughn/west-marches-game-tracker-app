@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins %}
+{% load coins once %}
 {% block title %}Consume items: {{ character.name }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -8,8 +8,8 @@
 <p>Available coins: {{ coins_available|coins }}</p>
 {% include "player_characters/characters/_available_items.html" with empty_text="No items available to consume." %}
 {% include "ledger/_recent_changes.html" %}
-<form method="post" class="wm-form">
-  {% csrf_token %}
+<form method="post" class="wm-form" data-submit-once>
+  {% csrf_token %}{% once_token %}
   {{ form }}
   <h2 class="h5">Items</h2>
   {% include "player_characters/characters/_item_rows.html" %}
