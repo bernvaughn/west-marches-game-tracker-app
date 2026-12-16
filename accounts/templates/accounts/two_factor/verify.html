@@ -14,6 +14,17 @@
       <button type="submit" class="btn btn-primary">Verify</button>
     </div>
   </form>
+  <details class="mt-3"{% if recovery_open %} open{% endif %}>
+    <summary>Lost your app? Use a recovery code</summary>
+    <form method="post" class="wm-form mt-2">
+      {% csrf_token %}
+      {% include "accounts/two_factor/_next.html" %}
+      {{ recovery_form }}
+      <div class="wm-form-actions">
+        <button type="submit" class="btn btn-outline-secondary">Use recovery code</button>
+      </div>
+    </form>
+  </details>
   {% include "accounts/two_factor/_signout.html" %}
 </div>
 {% endblock %}

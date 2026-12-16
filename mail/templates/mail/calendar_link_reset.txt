@@ -1,0 +1,14 @@
+{% autoescape off %}
+An admin of {{ club.name }} reset the club calendar link.
+
+Your calendar app no longer gets new or changed sessions from the old link.
+
+Remove the old {{ club.name }} calendar subscription from your calendar app.
+Then sign in and open the club calendar page to subscribe again:
+{{ calendar_url }}
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}

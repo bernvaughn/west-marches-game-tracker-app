@@ -1,0 +1,3 @@
+summary = "Site admins get 10 single-use recovery codes after set-up. They can sign in with a code and make new codes on the Site settings page."
+audience = "admin"
+stories = ["U402"]
