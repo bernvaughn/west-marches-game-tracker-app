@@ -186,7 +186,7 @@ def test_custom_badge_stays(club, login, player, character):
     character.save()
     page = login(player).get(detail(club, character)).content.decode()
     assert "Ranger" in page
-    assert "custom" in page
+    assert "waiting for admin review" in page
 
 
 @pytest.mark.browser
