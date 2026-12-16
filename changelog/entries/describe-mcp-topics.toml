@@ -1,0 +1,5 @@
+summary = "Agents can read one topic or one tool of the MCP description instead of the whole text."
+audience = "everyone"
+stories = ["A83", "A84"]
+agent_tools = ["describe_mcp"]
+agent_fields = ["describe_mcp.topic", "describe_mcp.tool"]
