@@ -22,6 +22,11 @@ urlpatterns = [
     path("accounts/password_change/", passwords.password_change, name="password_change"),
     path("accounts/two-factor/setup/", two_factor.setup, name="two_factor_setup"),
     path("accounts/two-factor/verify/", two_factor.verify, name="two_factor_verify"),
+    path(
+        "accounts/two-factor/codes/new/",
+        two_factor.new_codes,
+        name="two_factor_new_codes",
+    ),
     path("feedback/", feedback.feedback_new, name="feedback_new"),
     path("site/clubs/", clubs.club_list, name="site_clubs"),
     path("site/clubs/new/", clubs.club_new, name="site_club_new"),

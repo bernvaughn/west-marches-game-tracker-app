@@ -12,5 +12,10 @@
   <div class="wm-form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
 </form>
 {% include "components/card_close.html" %}
+{% include "components/card_open.html" %}
+<h2 class="h5">Two-factor sign-in</h2>
+<p>Recovery codes let you sign in if you lose your authenticator app.</p>
+<a href="{% url 'two_factor_new_codes' %}" class="btn btn-outline-secondary">Make new recovery codes</a>
+{% include "components/card_close.html" %}
 </div>
 {% endblock %}

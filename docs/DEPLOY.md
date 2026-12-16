@@ -30,7 +30,7 @@ An optional demo instance runs beside it (`demo.downtimemarket.com`, gunicorn on
 Deploy flow (4 lines):
 1. Publish a GitHub release with a tag such as `v0.1.0`.
 2. The workflow streams `deploy/deploy.sh` from that tag onto the Droplet over SSH.
-3. The script backs up the database, checks out the tag, migrates, collects static files, restarts gunicorn, and polls `/healthz`.
+3. The script backs up the database, checks out the tag, migrates, collects static files, restarts gunicorn and the mail worker, and polls `/healthz`.
 4. If the health check fails, the script prints the previous tag; re-run the script with that tag to roll back.
 
 ## 2. One-time server setup
@@ -57,7 +57,7 @@ Do the setup in this order:
 3. Install the files below from `/srv/app/deploy/`. All paths are absolute, so the working directory does not matter.
 4. Re-run the same deploy command. It now restarts the service, passes the health check, and records the tag.
 
-`deploy` can only run `sudo systemctl restart downtime`. So run the install steps as the owner's admin account, with `sudo`.
+`deploy` can only run `sudo systemctl restart downtime` and `sudo systemctl restart downtime-mail`. So run the install steps as the owner's admin account, with `sudo`.
 
 Log in to the server as the admin account:
 ```bash
@@ -94,18 +94,44 @@ sudo install -m 644 -o root -g root /srv/app/deploy/downtime-backup.cron /etc/cr
 sudo install -m 640 -o deploy -g deploy /dev/null /var/log/downtime-backup.log
 ```
 
-Install the mail timer unit and timer:
+Install the mail worker unit. It runs all the time, and systemd restarts it after 5 seconds if it stops:
 ```bash
 sudo cp /srv/app/deploy/downtime-mail.service /etc/systemd/system/downtime-mail.service
-```
-```bash
-sudo cp /srv/app/deploy/downtime-mail.timer /etc/systemd/system/downtime-mail.timer
 ```
 ```bash
 sudo systemctl daemon-reload
 ```
 ```bash
-sudo systemctl enable --now downtime-mail.timer
+sudo systemctl enable --now downtime-mail
+```
+
+Let `deploy` restart the mail worker. Paste one line: `deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart downtime-mail`
+```bash
+sudo visudo -f /etc/sudoers.d/downtime-mail
+```
+Without this line, a deploy prints a warning and the worker keeps its old code until you restart it.
+
+### Switch from the mail timer to the mail worker (once)
+
+Run these steps once on a server that still has the old `downtime-mail.timer`:
+```bash
+sudo systemctl disable --now downtime-mail.timer
+```
+```bash
+sudo rm /etc/systemd/system/downtime-mail.timer
+```
+```bash
+sudo cp /srv/app/deploy/downtime-mail.service /etc/systemd/system/downtime-mail.service
+```
+```bash
+sudo systemctl daemon-reload
+```
+Add the sudoers line above, then:
+```bash
+sudo systemctl enable --now downtime-mail
+```
+```bash
+systemctl status downtime-mail
 ```
 
 ## 3. First deploy and first admin
@@ -194,7 +220,24 @@ ssh deploy@<host> 'bash -s -- <previous-tag>' < deploy/deploy.sh
 
 The previous tag is printed by a failed deploy, and it is also stored in `/var/lib/downtime/last-deployed-tag` before the next deploy.
 
-Code rollback is safe only for migrations that add things (new tables, columns, or rows). For any other migration, restore the pre-deploy backup instead (section 6). The script takes a backup before every deploy, so that backup is the real safety net.
+A code rollback is safe only when all three of these hold:
+
+1. Every new NOT NULL column has a `db_default`.
+2. No column or table was dropped or renamed.
+3. No data migration changed rows that the old code reads.
+
+If one of them does not hold, restore the pre-deploy backup instead (section 6). The script takes a backup before every deploy, so that backup is the real safety net.
+
+Example: release v1.8.2 added `Character.rules_edition` with a Python default only. The database column had no default. After a code rollback to v1.8.1, the old code could not insert a character.
+
+Releases v1.8.2 to v1.8.4 have 4 columns without a database default:
+
+- `User.plan`
+- `Membership.deactivated_note`
+- `Membership.deactivated_reason`
+- `Character.rules_edition`
+
+A code rollback from any of these releases to v1.8.1 or earlier needs the backup (section 6). This holds until the release ships that adds the defaults (story U497).
 
 ## 6. Backups and restore
 
@@ -269,7 +312,7 @@ journalctl -u downtime
 journalctl -u downtime-mail
 ```
 ```bash
-systemctl list-timers | grep downtime
+systemctl status downtime-mail
 ```
 ```bash
 systemctl status caddy
@@ -282,6 +325,7 @@ tail -n 50 /var/log/downtime-backup.log
 ```
 
 - 400 Bad Request: `DJANGO_ALLOWED_HOSTS` does not match the host name (check `/etc/downtime.env`).
+- Mail worker stopped: systemd restarts it after 5 seconds. Read `journalctl -u downtime-mail` for the cause.
 - Redirect loop: the proxy header is missing — Caddy must set `X-Forwarded-Proto: https` (Django trusts it and redirects plain HTTP to HTTPS).
 - If gunicorn will not start, check `/etc/downtime.env` and `sudo systemctl status downtime`.
 - 403 from Caddy on the live site: the peer is not a Cloudflare address. Turn the proxy on, or roll back (section 11). 525 or 526: the origin TLS certificate is wrong. A challenge page on MCP, OAuth or a calendar feed: the skip rule is missing.
@@ -312,24 +356,22 @@ EMAIL_FROM="Your Club <noreply@yourdomain.com>"
 
 ### Email: Running mail jobs
 
-The app uses a single systemd timer that runs every minute:
+One long-running process, `mail_worker`, runs under systemd as `downtime-mail`. Once a minute it runs one cycle. On SIGTERM it finishes the current cycle and exits. systemd restarts it if it stops. A failed cycle is logged and the loop goes on. `deploy.sh` restarts it after each deploy.
 
 ```bash
-# Install the service and timer
 sudo cp deploy/downtime-mail.service /etc/systemd/system/
-sudo cp deploy/downtime-mail.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now downtime-mail.timer
+sudo systemctl enable --now downtime-mail
 ```
 
-This runs `run_mail_jobs` which:
+Each cycle runs the same steps as `run_mail_jobs`:
 1. Sends due queued emails (`send_queued_email`)
 2. Runs all registered mail jobs (reminders, etc.)
 3. Records each job run in the `JobRun` table
 
 ### Archived clubs
 
-The `purge_archived_clubs` job runs with the mail timer. It deletes each club that was archived 30 or more days ago. It never deletes user accounts.
+The `purge_archived_clubs` job runs with the mail worker. It deletes each club that was archived 30 or more days ago. It never deletes user accounts.
 
 Run `uv run python manage.py purge_archived_clubs` for a dry run. It lists the clubs and row counts and deletes nothing. Add `--apply` to delete.
 
@@ -659,6 +701,18 @@ To switch the proxy on again, repeat steps 4 and 5.
 ### Refresh the ranges
 
 The Cloudflare ranges file serves both the live site and the demo. See "Refresh the Cloudflare ranges" in section 10.
+
+## 12. Site admin two-factor sign-in
+
+Site admins sign in with an authenticator app. The app asks for it after the password.
+
+1. At the first sign-in, a site admin sets up an app. The page then shows 10 recovery codes once.
+2. Each recovery code works once. Site settings, "Make new recovery codes", replaces them.
+3. If an admin loses the app and the codes, run the reset command over ssh. Use the same `cd /srv/app` and env lines as section 3:
+```bash
+.venv/bin/python manage.py reset_two_factor <email>
+```
+4. The command removes every device of that account. The owner sets up an app again at the next page load.
 
 ## Changelog stamp
 

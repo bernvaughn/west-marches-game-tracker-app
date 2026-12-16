@@ -90,10 +90,10 @@ def report_csv(request, club_slug):
 def _csv_cell(value):
     """Guard against CSV formula injection.
 
-    Cells starting with ``= + - @`` are prefixed with ``'`` so
+    Cells starting with ``= + - @``, tab or carriage return are prefixed with ``'`` so
     spreadsheet apps treat them as literal text.
     """
     text = str(value)
-    if text and text[0] in "=+-@":
+    if text and text[0] in "=+-@\t\r":
         return "'" + text
     return text

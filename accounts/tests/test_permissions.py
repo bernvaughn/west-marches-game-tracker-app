@@ -104,3 +104,26 @@ def test_can_reset_password(club, other_club, club_admin, player, site_admin):
     loner = User.objects.create_user("l@example.com", password="pw")
     assert not p.can_reset_password(club_admin, loner)
     assert Club.objects.count() == 2
+
+
+@pytest.mark.story("U398")
+def test_password_reset_mode(club, club_admin, player, site_admin, game_master):
+    assert p.password_reset_mode(site_admin, player) == "temporary"
+    assert p.password_reset_mode(club_admin, player) == "email"
+    player.must_change_password = True
+    assert p.password_reset_mode(club_admin, player) == "temporary"
+    assert p.password_reset_mode(club_admin, site_admin) is None
+    assert p.password_reset_mode(game_master, player) is None
+
+
+@pytest.mark.story("U398")
+def test_deactivated_admin_membership_does_not_count(club, other_club, club_admin, player):
+    from django.utils import timezone
+
+    Membership.objects.create(club=other_club, user=club_admin, is_club_admin=True)
+    Membership.objects.create(club=other_club, user=player)
+    assert p.can_reset_password(club_admin, player)
+    Membership.objects.filter(club=other_club, user=club_admin).update(
+        deactivated_at=timezone.now()
+    )
+    assert not p.can_reset_password(club_admin, player)

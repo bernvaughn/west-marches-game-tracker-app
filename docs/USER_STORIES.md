@@ -4583,6 +4583,14 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Both propose tools, bundle children and `update_pending_proposal` accept `gold_option_cp`. Omitted keeps the amount, null clears it, and a whole number of 1 or more sets it. Other values are refused.
 - The review page shows the gold amount before and after, and undo restores it.
 
+## Round 75: calendar link reset (2026-12-16)
+
+**U482 Reset the calendar link safely.** As a club admin, I want a clear warning and an email to members when I reset the calendar link, so nobody's calendar stops updating without notice. *(play_sessions, mail)*
+- A confirm page says the reset unsubscribes everyone, that each person must subscribe again, and to deactivate a person first.
+- "Email club members about this" is ticked by default. It sends one email to each current member and shows the count.
+- The email says why the calendar stopped and links to the calendar page. It never holds the new link.
+- When email is off or in demo mode, the reset still works and nobody is notified.
+
 ## Round 68: lower-case item tags (2026-12-16)
 
 **U408 Item tags are lower case.** As a club admin, I want item tags to be lower case, so that tag lists look consistent. *(items, agent_access)*
@@ -4841,34 +4849,81 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 **A83 Agents read and propose a feature's uses, recharge and level table.** As a club admin's agent, I want to read and propose a feature's number fields, so I can draft features with their numbers. *(agent_access)*
 - The same checks as the admin form apply. Old proposals without these fields still undo.
 
-## Round 81: layout fixes (2026-12-16)
+## Round 80: security hardening (2026-12-16)
 
-**U490 The map legend matches the map.** As a player, I want each legend symbol to look like its map tile, so I can read the map. *(map)*
+**U485 Vendored front-end files are checked for advisories.** As a club admin, I want the weekly scan to check the vendored htmx, Alpine, Bootstrap, Bootswatch and Bootstrap Icons files, so a new advisory reaches the Security tab. *(scripts)*
+- `static/vendor/manifest.toml` lists each library with its version and paths, and a test fails if a version does not match its file.
+- A HIGH or CRITICAL npm advisory is written to the SARIF file and fails the run.
+
+**U483 Club actions need a POST, the exact club, and plain text.** As a club admin or game master, I want merges, newsletter changes, pet refusals and exports to act only on my own club and to treat typed text as text, so one club cannot change another. *(player_items, newsletter, pets, play_sessions)*
+- A merge runs only from a POST, and only in the club where it was previewed.
+- A newsletter issue is found only in the exact club, even if another club differs only in case.
+- A pet refusal is plain text, and the attendance CSV guards cells that start with a tab or return.
+
+## Round 82: safer deploys (2026-12-16)
+
+**U497 A code rollback still works after new columns.** As the site owner, I want every new required column to have a database default, so that I can roll the code back to the last release and the older code can still add rows. *(accounts, player_characters, deploy)*
+- Every new NOT NULL column has a `db_default`. A test fails on a new NOT NULL column without one.
+- The older release can still add a user, a club and a character.
+
+**U498 A failed deploy returns to the last release by itself.** As the site owner, I want a failed deploy to switch back to the last release, so that a bad release does not leave the site down. *(deploy)*
+- A failed migration leaves the old release live.
+- A failed `/healthz` or login page check switches back to the previous release and exits 1.
+- The database is never restored by itself.
+
+**U499 A stale or damaged backup makes the backup pull fail.** As the site owner, I want the backup pull to fail when the newest backup is old or damaged, so that I learn about a broken backup at once. *(deploy)*
+- It fails when there is no backup, or the newest is older than 26 hours (from the file name).
+- It fails when the integrity check fails or `sqlite3` is missing.
+
+**U500 The owner can copy backups to S3-compatible storage and ping a monitor.** As the site owner, I want backups copied off the server and a monitor pinged, so that I keep a copy and know when a run did not happen. *(deploy)*
+- It is off unless `DOWNTIME_BACKUP_S3_URI` is set. A failed upload fails the run.
+- The ping runs after full success only. A failed ping only warns.
+
+**U501 Every pull request checks the migration from the last release.** As the site owner, I want CI to migrate a database from the last release, so that a bad migration shows before a release. *(ci)*
+- CI migrates a seeded database from the last release tag with the PR code.
+- The old code then writes a user, a club and a character to it.
+
+**U502 Browser tests run every night.** As the site owner, I want the browser tests to run every night, so that a broken page shows within a day. *(ci)*
+- They run at 04:00 UTC and by hand, never on pull requests.
+- A failed run emails the owner.
+
+**U503 The screenshot script reaches every page it lists.** As the site owner, I want the screenshot script to load every page it lists, so that screenshots are complete. *(scripts)*
+- Every listed page loads at 390 px.
+- A test fails on any `FAIL` line.
+
+**U504 The owner sees which catch-up commands each club still needs.** As the site owner, I want a report of the catch-up commands each club still needs, so that no club misses one. *(core, deploy)*
+- `catch_up_report` lists the missing commands per club.
+- A writing run records itself. A dry run does not.
+- Each deploy prints the report.
+
+## Round 84: layout fixes (2026-12-16)
+
+**U510 The map legend matches the map.** As a player, I want each legend symbol to look like its map tile, so I can read the map. *(map)*
 - Each legend symbol draws like the hex it explains. An empty hex is not filled black.
 - Labels stay inside the legend box at 1280px and 390px.
 
-**U491 Character stats read cleanly.** As a player, I want the stats page to be easy to read, so I can compare characters. *(player_characters)*
+**U511 Character stats read cleanly.** As a player, I want the stats page to be easy to read, so I can compare characters. *(player_characters)*
 - The level and the count have a gap between them.
 - Bars use the theme colour.
 - Every ranked card uses one style: rank, character link and amount.
 
-**U492 Dashboard cards fit their content.** As a player, I want dashboard cards to take their own height, so the page has no large empty boxes. *(accounts)*
+**U512 Dashboard cards fit their content.** As a player, I want dashboard cards to take their own height, so the page has no large empty boxes. *(accounts)*
 - Each card is as tall as its content.
 - A card with nothing to show is hidden.
 
-**U493 Shop shelves look like goods on a shelf.** As a player, I want shop items to look like goods on a shelf, so I can scan them fast. *(shops)*
+**U513 Shop shelves look like goods on a shelf.** As a player, I want shop items to look like goods on a shelf, so I can scan them fast. *(shops)*
 - Each item has a larger icon.
 - A magic item shows a rarity colour and the rarity name.
 - Details open from a small button in the item's corner.
 
-**U494 Town signs keep whole words on phones.** As a player on a phone, I want town signs to keep whole words, so I can read each shop name. *(shops)*
+**U514 Town signs keep whole words on phones.** As a player on a phone, I want town signs to keep whole words, so I can read each shop name. *(shops)*
 - At 390px no town sign splits a word such as "Cartographer".
 
-**U495 Item filters fold behind one button.** As a player on a phone, I want the item filters behind one button, so I reach the items without scrolling past every tag. *(items)*
+**U515 Item filters fold behind one button.** As a player on a phone, I want the item filters behind one button, so I reach the items without scrolling past every tag. *(items)*
 - The search box stays visible.
 - All other filters sit behind one "Filters (N)" button.
 - The button shows the count of active filters.
 
-**U496 One starting gear notice on the sheet.** As a player, I want one clear starting gear notice on my character sheet, so the page does not contradict itself. *(starting_equipment)*
+**U516 One starting gear notice on the sheet.** As a player, I want one clear starting gear notice on my character sheet, so the page does not contradict itself. *(starting_equipment)*
 - When a game master or admin marked the starting items done, "Starting equipment available" is hidden.
 - The claim and the notes section stay.
