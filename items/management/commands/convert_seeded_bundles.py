@@ -32,6 +32,7 @@ from django.db.models import Sum
 
 from accounts.models import Club
 from agent_access.models import ProposedBatch, ProposedLine
+from core.catch_up import record_catch_up
 from items.models import ContainerSlotOption, Item
 from items.services import (
     StackedConversionError,
@@ -134,6 +135,8 @@ class Command(BaseCommand):
             if not apply:
                 transaction.set_rollback(True)
                 self.stdout.write(self.style.WARNING("Dry run complete - rolled back"))
+            else:
+                record_catch_up(club, "convert_seeded_bundles")
 
         self.stdout.write("")
         self.stdout.write(self.style.SUCCESS("Done." if apply else "Dry run done."))
