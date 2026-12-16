@@ -24,13 +24,13 @@ def tagged(club):
     zeta = make_item_tag(club, "zeta")
     zeta.color = "purple"
     zeta.save()
-    item.tags.add(zeta, make_item_tag(club, "Alpha"))
+    item.tags.add(zeta, make_item_tag(club, "alpha"))
     return item
 
 
 def assert_pills(html, item):
-    assert html.index("Alpha") < html.index("zeta")
-    assert f"wm-trait--{default_color('Alpha')}" in html
+    assert html.index("alpha") < html.index("zeta")
+    assert f"wm-trait--{default_color('alpha')}" in html
     assert "wm-trait--purple" in html
 
 

@@ -68,10 +68,10 @@ def test_departments_field_label_and_help(club):
 
 def test_widget_choices_non_retired_tags_only(club, other_club):
     """Widget offers only this club's non-retired tags."""
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion")
-    _tag(club, "Retired", retired=True)
-    _tag(other_club, "Foreign")
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion")
+    _tag(club, "retired", retired=True)
+    _tag(other_club, "foreign")
     form = ShopForm(club=club)
     choices = form.fields["departments"].widget.choices
     choice_values = [c[0] for c in choices]
@@ -82,36 +82,36 @@ def test_widget_choices_non_retired_tags_only(club, other_club):
 
 def test_widget_choices_includes_retired_in_shop(club):
     """Widget includes retired tags already in the shop's departments."""
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion", retired=True)
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion", retired=True)
     shop = Shop.objects.create(club=club, name="Test", sell_percent=100, buy_percent=50)
     make_departments(shop, t1, t2)
     form = ShopForm(instance=shop, club=club)
     choices = form.fields["departments"].widget.choices
     choice_dict = dict(choices)
-    assert choice_dict[t1.pk] == "Weapon"
-    assert choice_dict[t2.pk] == "Potion (retired)"
+    assert choice_dict[t1.pk] == "weapon"
+    assert choice_dict[t2.pk] == "potion (retired)"
 
 
 def test_widget_choices_no_duplicate_retired(club):
     """Retired tag in shop appears once, not duplicated with non-retired list."""
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion", retired=True)
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion", retired=True)
     shop = Shop.objects.create(club=club, name="Test", sell_percent=100, buy_percent=50)
     make_departments(shop, t1, t2)
     form = ShopForm(instance=shop, club=club)
     choices = form.fields["departments"].widget.choices
-    # Weapon should appear once, Potion (retired) once
-    assert choices.count((t1.pk, "Weapon")) == 1
-    assert choices.count((t2.pk, "Potion (retired)")) == 1
+    # Weapon should appear once, potion (retired) once
+    assert choices.count((t1.pk, "weapon")) == 1
+    assert choices.count((t2.pk, "potion (retired)")) == 1
     assert len(choices) == 2
 
 
 def test_initial_value_on_edit(club):
     """Edit form initial has tag IDs in order."""
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion")
-    t3 = _tag(club, "Armor")
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion")
+    t3 = _tag(club, "armor")
     shop = Shop.objects.create(club=club, name="Test", sell_percent=100, buy_percent=50)
     make_departments(shop, t1, t2, t3)
     form = ShopForm(instance=shop, club=club)
@@ -134,23 +134,23 @@ def test_clean_empty_returns_empty_list(club):
 
 
 def test_clean_valid_tags_in_order(club):
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion")
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion")
     form = ShopForm(data={"departments": [str(t2.pk), str(t1.pk)]}, club=club)
     form.full_clean()
     assert form.cleaned_data["departments"] == [t2, t1]
 
 
 def test_clean_rejects_other_club_tag(club, other_club):
-    foreign = _tag(other_club, "Foreign")
+    foreign = _tag(other_club, "foreign")
     form = ShopForm(data={"departments": [str(foreign.pk)]}, club=club)
     form.full_clean()
     assert not form.is_valid()
-    assert "Foreign" in str(form.errors["departments"])
+    assert "foreign" in str(form.errors["departments"])
 
 
 def test_clean_rejects_repeated_tag(club):
-    t1 = _tag(club, "Weapon")
+    t1 = _tag(club, "weapon")
     form = ShopForm(data={"departments": [str(t1.pk), str(t1.pk)]}, club=club)
     form.full_clean()
     assert not form.is_valid()
@@ -158,7 +158,7 @@ def test_clean_rejects_repeated_tag(club):
 
 
 def test_clean_rejects_more_than_max(club):
-    tags = [_tag(club, f"Tag {n}") for n in range(MAX_DEPARTMENTS + 1)]
+    tags = [_tag(club, f"tag {n}") for n in range(MAX_DEPARTMENTS + 1)]
     form = ShopForm(data={"departments": [str(t.pk) for t in tags]}, club=club)
     form.full_clean()
     assert not form.is_valid()
@@ -180,7 +180,7 @@ def test_clean_rejects_missing_id(club):
 
 
 def test_clean_accepts_retired_tag_in_shop(club):
-    t1 = _tag(club, "Weapon", retired=True)
+    t1 = _tag(club, "weapon", retired=True)
     shop = Shop.objects.create(club=club, name="Test", sell_percent=100, buy_percent=50)
     make_departments(shop, t1)
     data = _post_data([t1])
@@ -194,8 +194,8 @@ def test_clean_accepts_retired_tag_in_shop(club):
 
 
 def test_save_departments_creates_rows(club):
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion")
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion")
     shop = Shop.objects.create(club=club, name="Test", sell_percent=100, buy_percent=50)
     form = ShopForm(data={"departments": [str(t1.pk), str(t2.pk)]}, instance=shop, club=club)
     form.full_clean()
@@ -206,9 +206,9 @@ def test_save_departments_creates_rows(club):
 
 
 def test_save_departments_replaces_existing(club):
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion")
-    t3 = _tag(club, "Armor")
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion")
+    t3 = _tag(club, "armor")
     shop = Shop.objects.create(club=club, name="Test", sell_percent=100, buy_percent=50)
     make_departments(shop, t1, t2)
     form = ShopForm(data={"departments": [str(t3.pk), str(t1.pk)]}, instance=shop, club=club)
@@ -219,7 +219,7 @@ def test_save_departments_replaces_existing(club):
 
 
 def test_save_departments_empty_clears(club):
-    t1 = _tag(club, "Weapon")
+    t1 = _tag(club, "weapon")
     shop = Shop.objects.create(club=club, name="Test", sell_percent=100, buy_percent=50)
     make_departments(shop, t1)
     form = ShopForm(data={"departments": []}, instance=shop, club=club)
@@ -229,8 +229,8 @@ def test_save_departments_empty_clears(club):
 
 
 def test_save_departments_validation_failure_keeps_old(club, other_club):
-    t1 = _tag(club, "Weapon")
-    foreign = _tag(other_club, "Foreign")
+    t1 = _tag(club, "weapon")
+    foreign = _tag(other_club, "foreign")
     shop = Shop.objects.create(club=club, name="Test", sell_percent=100, buy_percent=50)
     make_departments(shop, t1)
     data = _post_data([foreign])
@@ -260,8 +260,8 @@ def admin_client(club_admin, login):
 
 
 def test_create_shop_with_departments(admin_client, club):
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion")
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion")
     data = _post_data([t1, t2])
     r = admin_client.post(u("manage_create", club), data)
     assert r.status_code == 302
@@ -271,9 +271,9 @@ def test_create_shop_with_departments(admin_client, club):
 
 
 def test_edit_shop_reorder_and_remove(admin_client, club, shop):
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion")
-    t3 = _tag(club, "Armor")
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion")
+    t3 = _tag(club, "armor")
     make_departments(shop, t1, t2, t3)
     # Reorder: Potion, Armor (remove Weapon)
     data = _post_data([t2, t3])
@@ -285,7 +285,7 @@ def test_edit_shop_reorder_and_remove(admin_client, club, shop):
 
 
 def test_edit_shop_empty_clears_departments(admin_client, club, shop):
-    t1 = _tag(club, "Weapon")
+    t1 = _tag(club, "weapon")
     make_departments(shop, t1)
     data = _post_data([])
     r = admin_client.post(u("manage_edit", club, shop.pk), data)
@@ -295,29 +295,29 @@ def test_edit_shop_empty_clears_departments(admin_client, club, shop):
 
 
 def test_create_refused_other_club_tag(admin_client, club, other_club):
-    foreign = _tag(other_club, "Foreign")
+    foreign = _tag(other_club, "foreign")
     data = _post_data([foreign])
     r = admin_client.post(u("manage_create", club), data)
     assert r.status_code == 200
-    assert "Foreign" in str(r.content)
+    assert "foreign" in str(r.content)
     assert not Shop.objects.filter(name="Test Shop").exists()
 
 
 def test_edit_refused_other_club_tag_keeps_old(admin_client, club, other_club, shop):
-    t1 = _tag(club, "Weapon")
-    foreign = _tag(other_club, "Foreign")
+    t1 = _tag(club, "weapon")
+    foreign = _tag(other_club, "foreign")
     make_departments(shop, t1)
     data = _post_data([foreign])
     r = admin_client.post(u("manage_edit", club, shop.pk), data)
     assert r.status_code == 200
-    assert "Foreign" in str(r.content)
+    assert "foreign" in str(r.content)
     shop.refresh_from_db()
     depts = shop.ordered_departments()
     assert [d.tag_id for d in depts] == [t1.pk]
 
 
 def test_create_refused_repeated_tag(admin_client, club):
-    t1 = _tag(club, "Weapon")
+    t1 = _tag(club, "weapon")
     data = _post_data([t1, t1])
     r = admin_client.post(u("manage_create", club), data)
     assert r.status_code == 200
@@ -326,7 +326,7 @@ def test_create_refused_repeated_tag(admin_client, club):
 
 
 def test_edit_refused_repeated_tag_keeps_old(admin_client, club, shop):
-    t1 = _tag(club, "Weapon")
+    t1 = _tag(club, "weapon")
     make_departments(shop, t1)
     data = _post_data([t1, t1])
     r = admin_client.post(u("manage_edit", club, shop.pk), data)
@@ -338,7 +338,7 @@ def test_edit_refused_repeated_tag_keeps_old(admin_client, club, shop):
 
 
 def test_create_refused_13th_tag(admin_client, club):
-    tags = [_tag(club, f"Tag {n}") for n in range(MAX_DEPARTMENTS + 1)]
+    tags = [_tag(club, f"tag {n}") for n in range(MAX_DEPARTMENTS + 1)]
     data = _post_data(tags)
     r = admin_client.post(u("manage_create", club), data)
     assert r.status_code == 200
@@ -347,7 +347,7 @@ def test_create_refused_13th_tag(admin_client, club):
 
 
 def test_edit_refused_13th_tag_keeps_old(admin_client, club, shop):
-    tags = [_tag(club, f"Tag {n}") for n in range(MAX_DEPARTMENTS + 1)]
+    tags = [_tag(club, f"tag {n}") for n in range(MAX_DEPARTMENTS + 1)]
     make_departments(shop, tags[0])
     data = _post_data(tags)
     r = admin_client.post(u("manage_edit", club, shop.pk), data)
@@ -359,28 +359,28 @@ def test_edit_refused_13th_tag_keeps_old(admin_client, club, shop):
 
 
 def test_retired_tag_shows_retired_in_form(admin_client, club, shop):
-    t1 = _tag(club, "Weapon", retired=True)
+    t1 = _tag(club, "weapon", retired=True)
     make_departments(shop, t1)
     r = admin_client.get(u("manage_edit", club, shop.pk))
     html = r.content.decode()
-    assert "Weapon (retired)" in html
-    assert "Retired" in html
+    assert "weapon (retired)" in html
+    assert "retired" in html
 
 
 def test_retired_tag_not_in_shop_not_offered(admin_client, club):
-    _tag(club, "Weapon", retired=True)
+    _tag(club, "weapon", retired=True)
     r = admin_client.get(u("manage_create", club))
     html = r.content.decode()
-    assert "Weapon" not in html
+    assert "weapon" not in html
 
 
 def test_only_club_tags_offered(admin_client, club, other_club):
-    _tag(club, "Weapon")
-    _tag(other_club, "Foreign")
+    _tag(club, "weapon")
+    _tag(other_club, "foreign")
     r = admin_client.get(u("manage_create", club))
     html = r.content.decode()
-    assert "Weapon" in html
-    assert "Foreign" not in html
+    assert "weapon" in html
+    assert "foreign" not in html
 
 
 def test_player_get_no_access(club, player, login):
@@ -394,7 +394,7 @@ def test_player_get_no_access(club, player, login):
 
 def test_player_post_no_access(club, player, login):
     c = login(player)
-    t1 = _tag(club, "Weapon")
+    t1 = _tag(club, "weapon")
     data = _post_data([t1])
     r = c.post(reverse("shops:manage_create", kwargs={"club_slug": club.slug}), data)
     assert r.status_code == 403
@@ -419,7 +419,7 @@ def test_anonymous_get_no_access(client, club):
 
 
 def test_anonymous_post_no_access(client, club):
-    t1 = _tag(club, "Weapon")
+    t1 = _tag(club, "weapon")
     data = _post_data([t1])
     r = client.post(reverse("shops:manage_create", kwargs={"club_slug": club.slug}), data)
     assert r.status_code in (302, 403)
@@ -451,9 +451,9 @@ def test_get_html_has_select_slots_no_js(admin_client, club):
 
 def test_edit_html_shows_existing_order(admin_client, club, shop):
     """Edit page shows departments in the same order as department_tag_names."""
-    t1 = _tag(club, "Weapon")
-    t2 = _tag(club, "Potion")
-    t3 = _tag(club, "Armor")
+    t1 = _tag(club, "weapon")
+    t2 = _tag(club, "potion")
+    t3 = _tag(club, "armor")
     make_departments(shop, t1, t2, t3)
     r = admin_client.get(
         reverse("shops:manage_edit", kwargs={"club_slug": club.slug, "shop_id": shop.pk})
@@ -473,8 +473,8 @@ def test_edit_html_shows_existing_order(admin_client, club, shop):
         if selected_match:
             tag_options.append(selected_match.group(1).strip())
     # Filter to only our tag names (Weapon, Potion, Armor)
-    tag_options = [opt for opt in tag_options if opt in ("Weapon", "Potion", "Armor")]
-    assert tag_options == ["Weapon", "Potion", "Armor"]
+    tag_options = [opt for opt in tag_options if opt in ("weapon", "potion", "armor")]
+    assert tag_options == ["weapon", "potion", "armor"]
 
 
 def test_existing_post_without_departments_still_works(admin_client, club):

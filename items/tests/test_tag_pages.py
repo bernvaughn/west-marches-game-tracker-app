@@ -56,23 +56,23 @@ def test_tag_create_get_page(client, club_admin, club):
 
 def test_tag_create_post_htmx(client, club_admin, club):
     url = reverse("items:tag_create", args=[club.slug])
-    resp = htmx_post(client, url, {"name": "Sword"}, club_admin)
+    resp = htmx_post(client, url, {"name": "sword"}, club_admin)
     assert resp.status_code == 204
     assert resp.headers.get("HX-Trigger") is not None
-    assert ItemTag.objects.filter(club=club, name="Sword").exists()
+    assert ItemTag.objects.filter(club=club, name="sword").exists()
 
 
 def test_tag_create_post_page(client, club_admin, club):
     url = reverse("items:tag_create", args=[club.slug])
-    resp = post(client, url, {"name": "Axe"}, club_admin)
+    resp = post(client, url, {"name": "axe"}, club_admin)
     assert resp.status_code == 200  # redirect to tags list
-    assert ItemTag.objects.filter(club=club, name="Axe").exists()
+    assert ItemTag.objects.filter(club=club, name="axe").exists()
 
 
 def test_tag_create_duplicate_name_refused(client, club_admin, club):
-    ItemTag.objects.create(club=club, name="Sword")
+    ItemTag.objects.create(club=club, name="sword")
     url = reverse("items:tag_create", args=[club.slug])
-    resp = htmx_post(client, url, {"name": "sword"}, club_admin)  # different case
+    resp = htmx_post(client, url, {"name": "SWORD"}, club_admin)  # different case
     assert resp.status_code == 400
     assert "already exists" in resp.content.decode()
     assert ItemTag.objects.filter(club=club).count() == 1
@@ -96,31 +96,31 @@ def test_tag_create_name_too_long_refused(client, club_admin, club):
 
 
 def test_tag_rename_get_modal(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="OldName")
+    tag = ItemTagFactory.create(club, name="oldname")
     url = reverse("items:tag_rename", args=[club.slug, tag.pk])
     resp = htmx_get(client, url, club_admin)
     assert resp.status_code == 200
-    assert "Edit OldName" in resp.content.decode()
+    assert "Edit oldname" in resp.content.decode()
 
 
 def test_tag_rename_post_htmx(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="OldName")
+    tag = ItemTagFactory.create(club, name="oldname")
     url = reverse("items:tag_rename", args=[club.slug, tag.pk])
-    resp = htmx_post(client, url, {"name": "NewName"}, club_admin)
+    resp = htmx_post(client, url, {"name": "newname"}, club_admin)
     assert resp.status_code == 204
     tag.refresh_from_db()
-    assert tag.name == "NewName"
+    assert tag.name == "newname"
 
 
 def test_tag_rename_duplicate_name_refused(client, club_admin, club):
-    ItemTagFactory.create(club, name="Existing")
-    tag = ItemTagFactory.create(club, name="ToRename")
+    ItemTagFactory.create(club, name="existing")
+    tag = ItemTagFactory.create(club, name="torename")
     url = reverse("items:tag_rename", args=[club.slug, tag.pk])
-    resp = htmx_post(client, url, {"name": "existing"}, club_admin)  # different case
+    resp = htmx_post(client, url, {"name": "EXISTING"}, club_admin)  # different case
     assert resp.status_code == 400
     assert "already exists" in resp.content.decode()
     tag.refresh_from_db()
-    assert tag.name == "ToRename"
+    assert tag.name == "torename"
 
 
 def test_tag_rename_to_case_change_of_self_allowed(client, club_admin, club):
@@ -134,7 +134,7 @@ def test_tag_rename_to_case_change_of_self_allowed(client, club_admin, club):
 
 
 def test_tag_rename_blank_name_refused(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="Valid")
+    tag = ItemTagFactory.create(club, name="valid")
     url = reverse("items:tag_rename", args=[club.slug, tag.pk])
     resp = htmx_post(client, url, {"name": "  "}, club_admin)
     assert resp.status_code == 400
@@ -142,7 +142,7 @@ def test_tag_rename_blank_name_refused(client, club_admin, club):
 
 
 def test_tag_rename_name_too_long_refused(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="Valid")
+    tag = ItemTagFactory.create(club, name="valid")
     url = reverse("items:tag_rename", args=[club.slug, tag.pk])
     resp = htmx_post(client, url, {"name": "x" * 41}, club_admin)
     assert resp.status_code == 400
@@ -153,9 +153,9 @@ def test_tag_rename_name_too_long_refused(client, club_admin, club):
 
 
 def test_tag_list_shows_all_tags_with_counts(client, club_admin, club):
-    tag1 = ItemTagFactory.create(club, name="Weapon")
-    ItemTagFactory.create(club, name="Armor")
-    ItemTagFactory.create(club, name="RetiredTag", retired=True)
+    tag1 = ItemTagFactory.create(club, name="weapon")
+    ItemTagFactory.create(club, name="armor")
+    ItemTagFactory.create(club, name="retiredtag", retired=True)
     item = Item.objects.create(club=club, name="Longsword")
     item.tags.add(tag1)
 
@@ -163,47 +163,47 @@ def test_tag_list_shows_all_tags_with_counts(client, club_admin, club):
     resp = get(client, url, club_admin)
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "Weapon" in content
-    assert "Armor" in content
-    assert "RetiredTag" in content
+    assert "weapon" in content
+    assert "armor" in content
+    assert "retiredtag" in content
     assert "Retired" in content  # badge
     assert "1" in content  # item count for Weapon
 
 
 def test_tag_list_retired_tags_show_last(client, club_admin, club):
     """Retired tags should appear after active tags."""
-    ItemTagFactory.create(club, name="ActiveTag")
-    ItemTagFactory.create(club, name="RetiredTag", retired=True)
-    ItemTagFactory.create(club, name="ActiveZebra")
+    ItemTagFactory.create(club, name="activetag")
+    ItemTagFactory.create(club, name="retiredtag", retired=True)
+    ItemTagFactory.create(club, name="activezebra")
 
     url = reverse("items:tags", args=[club.slug])
     resp = get(client, url, club_admin)
     content = resp.content.decode()
     # Find positions
-    active_pos = content.index("ActiveTag")
-    retired_pos = content.index("RetiredTag")
-    active2_pos = content.index("ActiveZebra")
+    active_pos = content.index("activetag")
+    retired_pos = content.index("retiredtag")
+    active2_pos = content.index("activezebra")
     # Active tags should come before retired
     assert active_pos < retired_pos
     assert active2_pos < retired_pos
 
 
 def test_tag_list_only_shows_request_club_tags(client, club_admin, club, other_club):
-    ItemTagFactory.create(club, name="MyTag")
-    ItemTagFactory.create(other_club, name="OtherTag")
+    ItemTagFactory.create(club, name="mytag")
+    ItemTagFactory.create(other_club, name="othertag")
 
     url = reverse("items:tags", args=[club.slug])
     resp = get(client, url, club_admin)
     content = resp.content.decode()
-    assert "MyTag" in content
-    assert "OtherTag" not in content
+    assert "mytag" in content
+    assert "othertag" not in content
 
 
 # --- Retire / Restore ---
 
 
 def test_tag_retire_htmx(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="ToRetire")
+    tag = ItemTagFactory.create(club, name="toretire")
     url = reverse("items:tag_retire", args=[club.slug, tag.pk])
     resp = htmx_post(client, url, {}, club_admin)
     assert resp.status_code == 204
@@ -213,7 +213,7 @@ def test_tag_retire_htmx(client, club_admin, club):
 
 
 def test_tag_retire_page(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="ToRetire")
+    tag = ItemTagFactory.create(club, name="toretire")
     url = reverse("items:tag_retire", args=[club.slug, tag.pk])
     resp = post(client, url, {}, club_admin)
     assert resp.status_code == 200
@@ -222,7 +222,7 @@ def test_tag_retire_page(client, club_admin, club):
 
 
 def test_tag_restore_htmx(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="ToRestore", retired=True)
+    tag = ItemTagFactory.create(club, name="torestore", retired=True)
     url = reverse("items:tag_restore", args=[club.slug, tag.pk])
     resp = htmx_post(client, url, {}, club_admin)
     assert resp.status_code == 204
@@ -232,7 +232,7 @@ def test_tag_restore_htmx(client, club_admin, club):
 
 def test_tag_retire_keeps_item_links(client, club_admin, club):
     """Retiring a tag keeps it on items."""
-    tag = ItemTagFactory.create(club, name="Weapon")
+    tag = ItemTagFactory.create(club, name="weapon")
     item = Item.objects.create(club=club, name="Longsword")
     item.tags.add(tag)
 
@@ -249,7 +249,7 @@ def test_tag_retire_keeps_item_links(client, club_admin, club):
 
 
 def test_tag_delete_get_shows_confirm_with_count(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="ToDelete")
+    tag = ItemTagFactory.create(club, name="todelete")
     item1 = Item.objects.create(club=club, name="Item 1")
     item2 = Item.objects.create(club=club, name="Item 2")
     item1.tags.add(tag)
@@ -263,7 +263,7 @@ def test_tag_delete_get_shows_confirm_with_count(client, club_admin, club):
 
 
 def test_tag_delete_get_no_items(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="Unused")
+    tag = ItemTagFactory.create(club, name="unused")
     url = reverse("items:tag_delete", args=[club.slug, tag.pk])
     resp = htmx_get(client, url, club_admin)
     content = resp.content.decode()
@@ -271,7 +271,7 @@ def test_tag_delete_get_no_items(client, club_admin, club):
 
 
 def test_tag_delete_post_removes_tag_and_links(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="ToDelete")
+    tag = ItemTagFactory.create(club, name="todelete")
     item = Item.objects.create(club=club, name="Item")
     item.tags.add(tag)
     tag.items.count()
@@ -286,7 +286,7 @@ def test_tag_delete_post_removes_tag_and_links(client, club_admin, club):
 
 
 def test_tag_delete_flash_message(client, club_admin, club):
-    tag = ItemTagFactory.create(club, name="ToDelete")
+    tag = ItemTagFactory.create(club, name="todelete")
     item = Item.objects.create(club=club, name="Item")
     item.tags.add(tag)
 
@@ -295,7 +295,7 @@ def test_tag_delete_flash_message(client, club_admin, club):
     # Check for success message in session
     messages = list(resp.wsgi_request._messages)
     assert len(messages) == 1
-    assert "Deleted ToDelete" in str(messages[0])
+    assert "Deleted todelete" in str(messages[0])
     assert "1 items" in str(messages[0])
 
 
@@ -427,16 +427,16 @@ def test_admin_item_change_shows_tags_field(admin_client, club):
 
 def test_admin_itemtag_choices_limited_to_items_club(admin_client, club, other_club):
     """The tags M2M widget should only show tags from the item's club."""
-    ItemTagFactory.create(club, name="MyTag")
-    ItemTagFactory.create(other_club, name="OtherTag")
+    ItemTagFactory.create(club, name="mytag")
+    ItemTagFactory.create(other_club, name="othertag")
     item = Item.objects.create(club=club, name="Test Item")
 
     url = reverse("admin:items_item_change", args=[item.pk])
     resp = admin_client.get(url)
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "MyTag" in content
-    assert "OtherTag" not in content
+    assert "mytag" in content
+    assert "othertag" not in content
 
 
 # --- Race condition ---
@@ -446,10 +446,10 @@ def test_tag_create_race_condition(client, club_admin, club):
     """Simulate race: two concurrent creates of same name."""
     url = reverse("items:tag_create", args=[club.slug])
     # First request succeeds
-    resp1 = htmx_post(client, url, {"name": "RaceTag"}, club_admin)
+    resp1 = htmx_post(client, url, {"name": "racetag"}, club_admin)
     assert resp1.status_code == 204
     # Second request should get form error, not 500
-    resp2 = htmx_post(client, url, {"name": "RaceTag"}, club_admin)
+    resp2 = htmx_post(client, url, {"name": "racetag"}, club_admin)
     assert resp2.status_code == 400
     assert "already exists" in resp2.content.decode()
-    assert ItemTag.objects.filter(club=club, name="RaceTag").count() == 1
+    assert ItemTag.objects.filter(club=club, name="racetag").count() == 1

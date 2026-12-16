@@ -26,16 +26,16 @@ def sheet(login, player, club, character):
 
 @pytest.mark.story("U361")
 def test_tags_show_as_pills_and_untagged_has_none(club, login, player, owned, item, third_item):
-    item.tags.add(ItemTag.objects.create(club=club, name="Gear"))
+    item.tags.add(ItemTag.objects.create(club=club, name="gear"))
     html = sheet(login, player, club, owned).content.decode()
     assert "wm-sheet-item-tags" in html
     assert html.count("wm-sheet-item-tags") == 1
-    assert "Gear" in html
+    assert "gear" in html
 
 
 @pytest.mark.story("U361")
 def test_tag_queries_do_not_grow_with_items(club, login, player, character, item):
-    tag = ItemTag.objects.create(club=club, name="Gear")
+    tag = ItemTag.objects.create(club=club, name="gear")
 
     def count():
         with CaptureQueriesContext(connection) as ctx:
