@@ -1,7 +1,7 @@
 {% extends "mail/base.html" %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">{% if accepted %}{% if is_new_owner %}You now own <strong>{{ transfer.club_name }}</strong>.{% else %}{{ transfer.to_owner.display_name }} accepted your offer and now owns <strong>{{ transfer.club_name }}</strong>.{% endif %}{% else %}{% if is_new_owner %}You declined the offer of <strong>{{ transfer.club_name }}</strong>.{% else %}{{ transfer.to_owner.display_name }} declined your offer. You still own <strong>{{ transfer.club_name }}</strong>.{% endif %}{% endif %}</p>
+<p style="margin:0 0 16px 0;">{% if accepted %}{% if is_new_owner %}You now own <strong>{{ transfer.club_name }}</strong>.{% else %}{{ transfer.to_owner.display_name|default:transfer.to_owner.email }} accepted your offer and now owns <strong>{{ transfer.club_name }}</strong>.{% endif %}{% else %}{% if is_new_owner %}You declined the offer of <strong>{{ transfer.club_name }}</strong>.{% else %}{{ transfer.to_owner.display_name|default:transfer.to_owner.email }} declined your offer. You still own <strong>{{ transfer.club_name }}</strong>.{% endif %}{% endif %}</p>
 
 {% include "mail/email/_button.html" with href=site_url label="Go to Downtime Market" %}
 

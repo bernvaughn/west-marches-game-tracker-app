@@ -1,5 +1,5 @@
 {% autoescape off %}
-{% if accepted %}{% if is_new_owner %}You now own {{ transfer.club_name }}.{% else %}{{ transfer.to_owner.display_name }} accepted your offer and now owns {{ transfer.club_name }}.{% endif %}{% else %}{% if is_new_owner %}You declined the offer of {{ transfer.club_name }}.{% else %}{{ transfer.to_owner.display_name }} declined your offer. You still own {{ transfer.club_name }}.{% endif %}{% endif %}
+{% if accepted %}{% if is_new_owner %}You now own {{ transfer.club_name }}.{% else %}{{ transfer.to_owner.display_name|default:transfer.to_owner.email }} accepted your offer and now owns {{ transfer.club_name }}.{% endif %}{% else %}{% if is_new_owner %}You declined the offer of {{ transfer.club_name }}.{% else %}{{ transfer.to_owner.display_name|default:transfer.to_owner.email }} declined your offer. You still own {{ transfer.club_name }}.{% endif %}{% endif %}
 
 {{ site_url }}
 

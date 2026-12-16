@@ -17,7 +17,7 @@ NOTIFY = (ClubTransfer.Status.ACCEPTED, ClubTransfer.Status.DECLINED)
 
 def _log(transfer):
     logger.info(
-        "club transfer %s: id=%s club=%s from=%s to=%s by=%s",
+        "club transfer %s: id=%s club=%s from=%s to=%s offered_by=%s",
         transfer.status,
         transfer.pk,
         transfer.club_slug,
