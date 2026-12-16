@@ -3,10 +3,10 @@
 from django import forms
 from django.db.models import Max
 
-from character_options import rules
+from character_options import rules, spell_slots
 from character_options.editions import BOTH
 from character_options.forms import edition_field
-from character_options.models import CharacterClass, FeatureOption, OptionFeature
+from character_options.models import CharacterClass, FeatureOption, OptionFeature, Subclass
 from player_characters.models import ABILITIES
 
 SOURCE_FIELDS = {
@@ -94,6 +94,20 @@ def parse_level_table(text):
     if not rows:
         raise forms.ValidationError(f"Line {header_line}: Add one line per level under the header.")
     return {"columns": columns, "rows": rows}
+
+
+FILL_TABLE_FIELD = "fill_table"
+
+
+def form_with_starter(data, *, club, source, instance):
+    """Return an unbound form that holds the posted values and the third-caster starter.
+
+    Nothing saves and no error shows. The admin edits the rows, then presses Save.
+    """
+    bound = FeatureForm(data, club=club, source=source, instance=instance)
+    initial = {name: bound[name].data for name in bound.fields}
+    initial["level_table"] = format_level_table(spell_slots.third_caster_table())
+    return FeatureForm(club=club, source=source, instance=instance, initial=initial)
 
 
 class FeatureForm(forms.Form):
@@ -225,6 +239,7 @@ class FeatureForm(forms.Form):
         self.instance = instance
         # Only a class feature shows the role; a role posted on another source meets the rule.
         self.show_class_role = isinstance(source, CharacterClass)
+        self.show_slot_starter = isinstance(source, Subclass)
         if not isinstance(source, CharacterClass):
             # Hide the subclass kind here; the field still accepts it so the rule speaks.
             self.fields["choice_kind"].widget.choices = [

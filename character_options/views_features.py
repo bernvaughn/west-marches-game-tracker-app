@@ -14,9 +14,11 @@ from accounts.htmx import is_htmx
 from character_options import feature_numbers, rules, services
 from character_options import views_content as content
 from character_options.forms_features import (
+    FILL_TABLE_FIELD,
     FeatureForm,
     FeatureOptionForm,
     features_of,
+    form_with_starter,
 )
 from character_options.models import (
     Background,
@@ -134,7 +136,9 @@ def _options_ctx(club, source_kind, source, feature, **extra):
 
 def _feature_form_view(request, club, source_kind, source, instance):
     is_create = instance is None
-    if request.method == "POST":
+    if request.method == "POST" and FILL_TABLE_FIELD in request.POST:
+        form = form_with_starter(request.POST, club=club, source=source, instance=instance)
+    elif request.method == "POST":
         form = FeatureForm(request.POST, club=club, source=source, instance=instance)
         if form.is_valid():
             try:
