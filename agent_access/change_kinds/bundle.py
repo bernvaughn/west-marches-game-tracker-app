@@ -54,7 +54,7 @@ from ..services.audit import write_audit
 from ..services.pending import PendingCapExceeded, check_pending_cap, find_by_idempotency_key
 from ..services.plan_room import refused_from, require_agent_room
 from ..summary import change_summary
-from . import feature_off_message, kind_feature_off, register
+from . import feature_off_message, kind_feature_off, register, tag
 from . import get as get_kind
 from .base import ChangeInvalid, ChangeKind, ChangeNotApplicable, ChangeNotUndoable, DiffRow
 from .shop_create import rotation_summary
@@ -73,6 +73,7 @@ STARTING_TABLES = {
 }
 
 FLAT_KEYS = (
+    "new_tags",
     "character_options",
     "item_retires",
     "item_updates",
@@ -91,6 +92,7 @@ FLAT_KEYS = (
 
 # Child kinds allowed in a bundle (S4). S8 extends this table.
 CHILD_KINDS = {
+    "tag_create",
     "item_create",
     "item_update",
     "item_retire",
@@ -225,6 +227,18 @@ def _name_predecessors(children) -> dict:
         elif kind == "item_create":
             if name:
                 claimed.setdefault(temp_id, set()).add(name)
+    # A tag_create child claims its tag; any child that names the tag waits for it.
+    for child in children:
+        temp_id = child["temp_id"]
+        kind = child["kind"]
+        payload = child.get("payload") or {}
+        if kind == "tag_create":
+            tag_name = _norm_name(payload.get("name"))
+            if tag_name:
+                claimed.setdefault(temp_id, set()).add(("tag", tag_name))
+        else:
+            for tag_name in tag.referenced_tag_names(kind, payload):
+                target.setdefault(temp_id, set()).add(("tag", _norm_name(tag_name)))
     # Character option names are keyed by option type, apart from item names.
     for child in children:
         temp_id = child["temp_id"]
@@ -1299,15 +1313,18 @@ def _flat_enchantment_children(flat: dict) -> list[dict]:
 def flat_to_children(flat: dict) -> list[dict]:
     """Convert and validate flat bundle format to children list.
 
-    Accepts a dict with optional keys: character_options, item_retires, item_updates, items,
+    Accepts a dict with optional keys: new_tags, character_options, item_retires,
+    item_updates, items,
     enchantment_retires, enchantment_updates, enchantments, enchanted_items,
     shops, stock, action, quest.
-    Order: character_options, item_retires, item_updates, items, enchantment_retires,
+    Order: new_tags, character_options, item_retires, item_updates, items, enchantment_retires,
     enchantment_updates, enchantments, enchanted_items, shops, stock, rotation, action,
     quest, then starting entries. This order ensures refs resolve and names free up: a retire or
     rename listed earlier frees its old name for a later update or new item;
     items can be referenced by stock, shops can be referenced by stock,
     action can reference items, quest can reference items.
+
+    Each new_tags entry takes a ``name`` and an optional ``temp_id`` (default $tag1..).
 
     Each character_options entry takes a ``kind`` (character_option_create or
     character_option_update), the fields for that kind and an optional
@@ -1356,7 +1373,19 @@ def flat_to_children(flat: dict) -> list[dict]:
             raise ChangeInvalid("quest must be an object.")
 
     children = []
-    # Character options (first: a starting entry names the new option)
+    # New tags (first: items and enchantments in the bundle may use them)
+    new_tags = flat.get("new_tags")
+    if new_tags is not None and not isinstance(new_tags, list):
+        raise ChangeInvalid("new_tags must be a list of child proposals.")
+    for idx, entry in enumerate(new_tags or []):
+        where = f"new_tags[{idx}]"
+        if not isinstance(entry, dict):
+            raise ChangeInvalid(f"{where} must be an object.")
+        payload = dict(entry)
+        temp_id = payload.pop("temp_id", f"$tag{idx + 1}")
+        _validate_temp_id(temp_id, where)
+        children.append({"temp_id": temp_id, "kind": "tag_create", "payload": payload})
+    # Character options (a starting entry names the new option)
     character_options = flat.get("character_options")
     if character_options is not None and not isinstance(character_options, list):
         raise ChangeInvalid("character_options must be a list of child proposals.")
