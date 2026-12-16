@@ -429,7 +429,108 @@ Never run the restore commands against the live `/var/lib/downtime/db.sqlite3` u
 
 ## 7. Offsite copy
 
-The owner's PC pulls `/var/backups/downtime` with `rsync`, using a read-only SSH key. The script is `deploy/pull-backups.sh`, which runs inside WSL on the owner's PC; read its header comments for its settings.
+The owner's PC pulls `/var/backups/downtime` with `rsync`, using a read-only SSH key. The script is `deploy/pull-backups.sh`. It runs inside WSL on the owner's PC.
+
+### What the pull checks
+
+The pull exits 1 and prints `ERROR` when:
+
+- No backup file `db-YYYYMMDDTHHMMSSZ.sqlite3` is in the folder.
+- The newest backup is older than 26 hours. The script reads the age from the file name, not from the file time.
+- The newest backup fails `PRAGMA integrity_check`.
+- The `sqlite3` command is missing. The script never skips the check.
+- The S3 copy is on and fails.
+
+A failed ping only prints `WARNING`. The exit code stays 0.
+
+### Settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DOWNTIME_HOST` | `app.downtimemarket.com` | Server to pull from. |
+| `DOWNTIME_BACKUP_USER` | `deploy` | SSH user. |
+| `DOWNTIME_BACKUP_KEY` | `~/.ssh/downtime_backup_pull` | Read-only SSH key. |
+| `DOWNTIME_BACKUP_DEST` | `/mnt/e/downtimemarket/backups` | Local folder. |
+| `DOWNTIME_BACKUP_KEEP_DAYS` | `90` | Local copies older than this are removed. |
+| `DOWNTIME_BACKUP_MAX_AGE_HOURS` | `26` | The run fails when the newest backup is older. |
+| `DOWNTIME_BACKUP_S3_URI` | empty | Off. Set it to copy the newest backup, for example `s3://my-bucket/downtime/`. |
+| `DOWNTIME_BACKUP_S3_ENDPOINT` | empty | Endpoint of S3-compatible storage. |
+| `DOWNTIME_BACKUP_PING_URL` | empty | Off. Set it to ping a monitor after full success. |
+| `DOWNTIME_BACKUP_ENV` | `~/.config/downtime/pull-backups.env` | Settings file. |
+
+A scheduled run does not see your shell settings. Put the settings in the settings file. Values in the file win over the environment.
+
+Install `sqlite3` in WSL:
+
+```bash
+sudo apt install sqlite3
+```
+
+Create the folder:
+
+```bash
+mkdir -p ~/.config/downtime
+```
+
+Create the file:
+
+```bash
+touch ~/.config/downtime/pull-backups.env
+```
+
+Keep it private:
+
+```bash
+chmod 600 ~/.config/downtime/pull-backups.env
+```
+
+Example file body:
+
+```bash
+DOWNTIME_BACKUP_S3_URI="s3://my-bucket/downtime/"
+DOWNTIME_BACKUP_S3_ENDPOINT="https://s3.us-west-004.backblazeb2.com"
+DOWNTIME_BACKUP_PING_URL="https://hc-ping.com/your-uuid"
+```
+
+### Copy to S3-compatible storage (optional)
+
+1. Create a bucket at Backblaze B2 or Cloudflare R2.
+2. Create an access key limited to that bucket.
+3. Install the AWS CLI in WSL:
+
+```bash
+sudo snap install aws-cli --classic
+```
+
+4. Store the key. For R2, use the region `auto`.
+
+```bash
+aws configure
+```
+
+5. Set `DOWNTIME_BACKUP_S3_URI` in the settings file. A missing trailing `/` is added. Each night then keeps its own object.
+6. Set `DOWNTIME_BACKUP_S3_ENDPOINT`:
+   - Backblaze B2: `https://s3.<region>.backblazeb2.com`
+   - Cloudflare R2: `https://<account id>.r2.cloudflarestorage.com`
+7. Add a bucket lifecycle rule that deletes objects after 90 days. The script never deletes remote copies.
+
+### Ping a monitor (optional)
+
+1. Create a check at healthchecks.io with a period of 1 day and a grace time of 2 hours.
+2. Copy the ping URL into `DOWNTIME_BACKUP_PING_URL` in the settings file.
+3. The monitor sends an alert when a ping does not arrive. The script pings only after every check and the S3 copy succeed.
+
+### Test it
+
+```bash
+bash deploy/pull-backups.sh
+```
+
+A good run ends with a line like this:
+
+```text
+2026-12-16T03:10:00Z OK. Newest backup: db-20261216T030000Z.sqlite3
+```
 
 ## 8. Troubleshooting
 
