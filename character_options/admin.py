@@ -5,6 +5,7 @@ from django.contrib import admin
 from .models import (
     Background,
     CharacterClass,
+    CustomValueReview,
     Feat,
     FeatureOption,
     OptionFeature,
@@ -128,3 +129,21 @@ class FeatureOptionAdmin(admin.ModelAdmin):
     ordering = ["feature", "sort_order", "name"]
     raw_id_fields = ["feature"]
     list_select_related = ["feature"]
+
+
+@admin.register(CustomValueReview)
+class CustomValueReviewAdmin(admin.ModelAdmin):
+    """Admin decisions about custom species, class and background values."""
+
+    list_display = ["proposed", "kind", "outcome", "club", "character", "created"]
+    list_filter = ["kind", "outcome", "club"]
+    search_fields = ["proposed", "final_name", "character__name"]
+    raw_id_fields = [
+        "club",
+        "character",
+        "species",
+        "character_class",
+        "background",
+        "reviewed_by",
+    ]
+    list_select_related = ["club", "character"]
