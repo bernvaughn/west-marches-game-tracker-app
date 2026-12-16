@@ -125,6 +125,12 @@ CHARACTER_BUILD_RULE = (
     "A first subclass of a class with no subclass choice adds that feature too. A "
     "character sees the choice only when the class has an active subclass for the "
     "character's edition. "
+    f"A feature can have uses: uses_kind is fixed ({rules.USES_MAX} at most), "
+    "proficiency or ability, with an uses_ability, and recharge is short, long, "
+    "short_or_long or dawn. level_table has columns and rows of text values by "
+    f"level: {rules.TABLE_COLUMNS_MAX} columns, {rules.TABLE_ROWS_MAX} rows, a column "
+    f"name of {rules.TABLE_COLUMN_NAME_MAX} characters and a value of "
+    f"{rules.TABLE_VALUE_MAX}. get_character gives uses_text and level_values. "
     "Only a club admin's connection may propose these changes. No tool deletes: "
     "set is_active false to deactivate. Nothing applies until a club admin approves."
 )

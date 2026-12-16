@@ -7,6 +7,7 @@ from django.db.models.functions import Coalesce
 
 from character_build import build as character_build
 from character_build import choices
+from character_build import feature_numbers as build_numbers
 from character_options import rules
 from character_options.models import (
     Background,
@@ -77,8 +78,11 @@ def build_block(character) -> dict[str, Any]:
     ]
     features = []
     for row in character_build.active_features(character, build=state):
+        numbers = build_numbers.for_row(row, state)
         features.append(
             {
+                "uses_text": numbers.uses_text,
+                "level_values": numbers.level_values,
                 "feature_id": row.feature.pk if row.feature else None,
                 "feat_id": row.feat.pk if row.feat else None,
                 "name": row.name,
@@ -234,7 +238,8 @@ def list_option_features(
 
     Each row: feature_id, source_type, source_id, source_name, name, level,
     description, sort_order, is_active, is_srd, edition, grants_skills, grants_saves,
-    choice_kind, choice_count, choice_from, class_role and options. Each option has
+    choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
+    uses_ability, recharge, level_table and options. Each option has
     option_id, name, description, sort_order and is_active. Rows are ordered by
     source type, source, level, sort_order, name, id. Returns features, total,
     has_more, offset and limit.
@@ -318,6 +323,11 @@ def list_option_features(
                 "choice_count": f.choice_count,
                 "choice_from": list(f.choice_from or []),
                 "class_role": f.class_role,
+                "uses_kind": f.uses_kind,
+                "uses_count": f.uses_count,
+                "uses_ability": f.uses_ability,
+                "recharge": f.recharge,
+                "level_table": dict(f.level_table or {}),
                 "options": [
                     {
                         "option_id": o.pk,
