@@ -1,0 +1,3 @@
+summary = "Site admins can show or hide many downtime reward entries at once from the Django admin list, and filter the list by whether players see each entry."
+audience = "admin"
+stories = ["D14"]
