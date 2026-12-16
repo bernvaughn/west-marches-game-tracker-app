@@ -16,7 +16,7 @@ pytestmark = [pytest.mark.story("A73"), pytest.mark.django_db]
 
 @pytest.fixture
 def magic(club):
-    return make_item_tag(club, "Magic")
+    return make_item_tag(club, "magic")
 
 
 def pending(club, connection, kind, payload, before=None):
@@ -50,7 +50,7 @@ def test_create_validate_converts_traits(club, magic):
         },
     )
     assert "traits" not in cleaned
-    assert cleaned["tags_added"] == ["Magic"]
+    assert cleaned["tags_added"] == ["magic"]
     assert cleaned["description"] == "Shines.\n\nGlows\ndim light"
 
 
@@ -63,9 +63,9 @@ def test_create_applies_legacy_payload(club, club_admin, gm_connection, magic):
     )
     approve(change, club_admin)
     ench = Enchantment.objects.get(club=club, name_pattern="{base} of Light")
-    assert list(ench.tags_added.values_list("name", flat=True)) == ["Magic"]
+    assert list(ench.tags_added.values_list("name", flat=True)) == ["magic"]
     assert ench.description == "Odd"
-    assert not make_item_tag_names(club) - {"Magic"}
+    assert not make_item_tag_names(club) - {"magic"}
 
 
 def make_item_tag_names(club):
@@ -85,7 +85,7 @@ def test_legacy_update_adds_tag_and_text(club, club_admin, gm_connection, magic)
     )
     approve(change, club_admin)
     ench.refresh_from_db()
-    assert list(ench.tags_added.values_list("name", flat=True)) == ["Magic"]
+    assert list(ench.tags_added.values_list("name", flat=True)) == ["magic"]
     assert ench.description == "Old.\n\nOdd"
 
 
@@ -160,7 +160,7 @@ def test_preview_and_diff_show_no_traits(club, gm_connection, magic):
         legacy_before(ench),
     )
     template, context = preview_for(change)
-    assert "Magic" in context["state"]["tags_added"]
+    assert "magic" in context["state"]["tags_added"]
     assert "Odd" in context["state"]["description"]
     assert "traits" not in context["state"] or context["state"].get("traits") == ""
     html = render_to_string(template, {"preview": context})

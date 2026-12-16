@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.django_db]
 @pytest.fixture
 def tags(club):
     return {
-        name: ItemTag.objects.create(club=club, name=name) for name in ("Weapon", "Armor", "Magic")
+        name: ItemTag.objects.create(club=club, name=name) for name in ("weapon", "armor", "magic")
     }
 
 
@@ -65,8 +65,8 @@ def test_full_payload_is_cleaned(club, tags):
     )
     assert set(cleaned) == set(ENCHANTMENT_FIELDS)
     assert cleaned["name_pattern"] == "{base} of Fire"
-    assert cleaned["tags_added"] == ["Weapon"]
-    assert cleaned["require_any"] == ["Armor", "Magic"]
+    assert cleaned["tags_added"] == ["weapon"]
+    assert cleaned["require_any"] == ["armor", "magic"]
     assert cleaned["choices"] == ["Fire", "Cold"]
 
 
@@ -124,8 +124,8 @@ def test_partial_checks_only_given_keys(club):
 
 @pytest.mark.story("A54")
 def test_tags_match_ignoring_case_and_return_canonical_names(club, tags):
-    assert resolve_tag_names(club, [" weapon", "ARMOR"], "tags_added") == ["Weapon", "Armor"]
-    assert [t.pk for t in tags_for_names(club, ["weapon"])] == [tags["Weapon"].pk]
+    assert resolve_tag_names(club, [" weapon", "ARMOR"], "tags_added") == ["weapon", "armor"]
+    assert [t.pk for t in tags_for_names(club, ["weapon"])] == [tags["weapon"].pk]
 
 
 @pytest.mark.story("A54")
@@ -137,7 +137,7 @@ def test_unknown_tag_message(club, tags):
 
 @pytest.mark.story("A54")
 def test_retired_tag_is_unknown(club, tags):
-    ItemTag.objects.filter(pk=tags["Magic"].pk).update(retired=True)
+    ItemTag.objects.filter(pk=tags["magic"].pk).update(retired=True)
     with pytest.raises(ChangeInvalid, match="Unknown tag"):
         resolve_tag_names(club, ["Magic"], "require_all")
 
@@ -171,14 +171,14 @@ def enchantment(club, tags):
     ench = Enchantment.objects.create(
         club=club, name_pattern="{base} +1", flat_cp=1250, rarity="rare", gm_details="Hidden"
     )
-    ench.tags_added.add(tags["Weapon"], tags["Armor"])
+    ench.tags_added.add(tags["weapon"], tags["armor"])
     return ench
 
 
 @pytest.mark.story("A54")
 def test_state_has_sorted_tag_names(enchantment):
     state = enchantment_state(enchantment)
-    assert state["tags_added"] == ["Armor", "Weapon"]
+    assert state["tags_added"] == ["armor", "weapon"]
     assert state["id"] == enchantment.pk
     assert state["retired"] is False
     assert set(ENCHANTMENT_FIELDS) <= set(state)
@@ -187,12 +187,12 @@ def test_state_has_sorted_tag_names(enchantment):
 @pytest.mark.story("A54")
 def test_diff_rows_show_changes_in_plain_words(enchantment):
     before = enchantment_state(enchantment)
-    after = dict(before, flat_cp=2000, tags_added=["Armor"])
+    after = dict(before, flat_cp=2000, tags_added=["armor"])
     rows = {row.label: row for row in enchantment_diff_rows(before, after)}
     assert rows["Flat price"].before == "12 gp 5 sp"
     assert rows["Flat price"].after == "20 gp"
-    assert rows["Tags added"].before == "Armor, Weapon"
-    assert rows["Tags added"].after == "Armor"
+    assert rows["Tags added"].before == "armor, weapon"
+    assert rows["Tags added"].after == "armor"
     assert rows["Description"].before == "—"
     assert len(rows) == len(ENCHANTMENT_FIELDS)
 
