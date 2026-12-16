@@ -9,7 +9,7 @@ second run creates nothing new.
 
 from dataclasses import dataclass, field
 
-from items.models import Enchantment, ItemTag
+from items.models import Enchantment, ItemTag, normalize_tag_name
 from items.tags import seed_club_tags
 
 
@@ -101,21 +101,21 @@ EXAMPLE_ENCHANTMENTS: tuple[ExampleEnchantment, ...] = (
         name_pattern="{base} of Giant Slaying",
         rarity="rare",
         flat_cp=200_000,
-        tags_added=("giant_slayer",),
+        tags_added=("giant slayer",),
         require_all=("weapon",),
     ),
     ExampleEnchantment(
         name_pattern="{base} of Dragon Slaying",
         rarity="rare",
         flat_cp=200_000,
-        tags_added=("dragon_slayer",),
+        tags_added=("dragon slayer",),
         require_all=("weapon",),
     ),
     ExampleEnchantment(
         name_pattern="Flame Tongue {base}",
         rarity="rare",
         flat_cp=200_000,
-        tags_added=("flame_tongue",),
+        tags_added=("flame tongue",),
         require_all=("weapon", "metal"),
     ),
     ExampleEnchantment(
@@ -193,14 +193,8 @@ def seed_club_enchantments(club) -> EnchantmentSeedResult:
     # 1. SRD tags (weapon, sword, ...) in case an old club lacks them.
     result.tags_created.extend(seed_club_tags(club))
 
-    # 2. Map every existing club tag by lower-case name, including retired.
-    tag_by_lower = {tag.name.lower(): tag for tag in ItemTag.objects.filter(club=club)}
-
-    for tag_name in sorted(_needed_tag_names()):
-        if tag_name.lower() not in tag_by_lower:
-            tag = ItemTag.objects.create(club=club, name=tag_name)
-            tag_by_lower[tag.name.lower()] = tag
-            result.tags_created.append(tag.name)
+    # 2. Map every existing club tag by normalized name, including retired.
+    tag_by_lower = {normalize_tag_name(tag.name): tag for tag in ItemTag.objects.filter(club=club)}
 
     # 3. Existing enchantment patterns (lower-case), including retired.
     existing_patterns = {
@@ -209,13 +203,37 @@ def seed_club_enchantments(club) -> EnchantmentSeedResult:
     }
 
     def tags_for(names):
-        return [tag_by_lower[n.lower()] for n in names if n.lower() in tag_by_lower]
+        return [
+            tag_by_lower[normalize_tag_name(n)]
+            for n in names
+            if normalize_tag_name(n) in tag_by_lower
+        ]
+
+    def missing_tag_names(names):
+        """The names in ``names`` the club lacks, in first-seen order, normalized."""
+        seen = set()
+        missing = []
+        for name in names:
+            norm = normalize_tag_name(name)
+            if norm in seen or norm in tag_by_lower:
+                continue
+            seen.add(norm)
+            missing.append(name)
+        return missing
 
     for ex in EXAMPLE_ENCHANTMENTS:
         key = ex.name_pattern.lower()
         if key in existing_patterns:
             result.already_present.append(ex.name_pattern)
             continue
+        # Create only the tags this enchantment needs and the club lacks. A tag
+        # an owner deleted stays deleted for an enchantment that already exists.
+        for tag_name in missing_tag_names(
+            (*ex.tags_added, *ex.tags_removed, *ex.require_all, *ex.require_any, *ex.require_none)
+        ):
+            tag = ItemTag.objects.create(club=club, name=tag_name)
+            tag_by_lower[normalize_tag_name(tag.name)] = tag
+            result.tags_created.append(tag.name)
         enchantment = Enchantment(
             club=club,
             name_pattern=ex.name_pattern,
