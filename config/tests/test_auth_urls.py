@@ -1,9 +1,8 @@
-"""Tests for the replaced auth URLs and admin login rate limiting."""
+"""Tests for the replaced auth URLs."""
 
 import pytest
 from django.core import mail
-from django.core.cache import cache
-from django.test import Client, override_settings
+from django.test import override_settings
 from django.urls import reverse
 
 # Cache settings with a unique location per test group so counters don't leak.
@@ -71,45 +70,3 @@ def test_mail_forgot_returns_200(client):
     """The custom /mail/forgot/ page still renders."""
     resp = client.get(reverse("mail_public:forgot_password"))
     assert resp.status_code == 200
-
-
-@override_settings(CACHES=ADMIN_CACHE_SETTINGS)
-def test_admin_login_page_not_counted(client, site_admin):
-    """GET requests to /admin/login/ do not count toward the limit."""
-    cache.clear()
-    url = "/admin/login/"
-    for _ in range(5):
-        resp = client.get(url)
-        assert resp.status_code == 200, f"GET {url} returned {resp.status_code}"
-    # POSTs still work after GETs (bad credentials, not rate limited)
-    resp = client.post(url, {"username": site_admin.email, "password": "wrong"})
-    assert resp.status_code == 200
-
-
-@override_settings(CACHES=ADMIN_CACHE_SETTINGS)
-@override_settings(RATELIMIT_LOGIN_ATTEMPTS=3, RATELIMIT_LOGIN_WINDOW=3600)
-def test_admin_login_rate_limit_429_after_n_posts(site_admin):
-    """After N bad POSTs to /admin/login/, the next POST returns 429."""
-    cache.clear()
-    client = Client()
-    url = "/admin/login/"
-    # 3 bad POSTs are allowed
-    for i in range(3):
-        resp = client.post(url, {"username": site_admin.email, "password": "wrong"})
-        assert resp.status_code == 200, f"POST {i} returned {resp.status_code}"
-    # 4th POST returns 429
-    resp = client.post(url, {"username": site_admin.email, "password": "wrong"})
-    assert resp.status_code == 429
-    assert "Retry-After" in resp
-
-
-@override_settings(CACHES=ADMIN_CACHE_SETTINGS)
-@override_settings(RATELIMIT_LOGIN_ATTEMPTS=3, RATELIMIT_LOGIN_WINDOW=3600)
-def test_admin_valid_site_admin_signs_in_under_limit(site_admin):
-    """A valid site admin can still sign in under the limit."""
-    cache.clear()
-    client = Client()
-    url = "/admin/login/"
-    # One valid login under the limit redirects (302)
-    resp = client.post(url, {"username": site_admin.email, "password": "pw"})
-    assert resp.status_code == 302

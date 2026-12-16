@@ -236,6 +236,7 @@ def test_manage_check_deploy():
     # Use a temporary database path
     with tempfile.TemporaryDirectory() as tmpdir:
         env["DATABASE_PATH"] = str(Path(tmpdir) / "test.db")
+        env["DJANGO_CACHE_LOCATION"] = str(Path(tmpdir) / "cache")
 
         # Minimal clean environment
         test_env = {
