@@ -6,6 +6,7 @@ from django.core.paginator import Paginator
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
+from accounts import activity
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
 from pets.forms import PetFieldsForm
@@ -38,8 +39,14 @@ class AwardPetForm(PetFieldsForm):
 
     def __init__(self, club, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["character"].queryset = (
-            Character.objects.for_club(club).living().not_archived().order_by("name", "pk")
+        self.fields["character"].queryset = activity.rank_queryset(
+            Character.objects.for_club(club)
+            .living()
+            .not_archived()
+            .present()
+            .order_by("name", "pk"),
+            activity.club_statuses(club),
+            "owner_id",
         )
         self.fields["character"].label_from_instance = lambda character: (
             f"{character.name} — {character.owner.user.display_name or character.owner.user.email}"

@@ -3,6 +3,7 @@ from django.db.models import Q
 from django.forms import BaseInlineFormSet, inlineformset_factory
 from django.utils import timezone
 
+from accounts import activity
 from items.models import Item
 from items.widgets import ItemPickerWidget
 from ledger.coins import CoinsField
@@ -28,8 +29,10 @@ class PointsForm(forms.Form):
 
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["characters"].queryset = (
-            Character.objects.for_club(club).not_archived().order_by("name", "id")
+        self.fields["characters"].queryset = activity.rank_queryset(
+            Character.objects.for_club(club).not_archived().present().order_by("name", "id"),
+            activity.club_statuses(club),
+            "owner_id",
         )
 
     def signed_delta(self):

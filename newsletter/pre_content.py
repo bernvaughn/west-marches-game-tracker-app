@@ -64,7 +64,7 @@ def _rsvp_sections(club, session):
     }
     groups = {answer: [] for answer, _label in RSVP_GROUPS}
     not_answered = []
-    members = Membership.objects.for_club(club).select_related("user")
+    members = Membership.objects.for_club(club).current().select_related("user")
     for member in members:
         name = str(member.user)
         answer = answers.get(member.pk)

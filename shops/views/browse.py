@@ -183,6 +183,7 @@ def street_stalls(club):
         Character.objects.for_club(club)
         .filter(shop_open=True)
         .not_archived()
+        .present()
         .order_by(Lower("name"), "id")
     )
     return [c for c in characters if has_listing(c)]

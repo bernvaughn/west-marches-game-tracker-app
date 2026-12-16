@@ -55,7 +55,9 @@ class BulkAwardForm(forms.Form):
         super().__init__(*args, **kwargs)
         from player_characters.models import Character
 
-        self.fields["characters"].queryset = Character.objects.for_club(club).order_by("name", "id")
+        self.fields["characters"].queryset = (
+            Character.objects.for_club(club).present().order_by("name", "id")
+        )
 
     def clean(self):
         data = super().clean()

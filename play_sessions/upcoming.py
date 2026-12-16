@@ -58,7 +58,15 @@ def upcoming_sessions(club, now, membership, limit):
     qs = (
         PlaySession.objects.for_club(club)
         .filter(Q(starts_at__gte=start_of_today_utc) | Q(ends_at__gte=start_of_today_utc))
-        .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
+        .annotate(
+            yes_count=Count(
+                "player_rsvps",
+                filter=Q(
+                    player_rsvps__answer="yes",
+                    player_rsvps__member__deactivated_at__isnull=True,
+                ),
+            )
+        )
         .order_by("starts_at", "id")
     )
     if limit is not None:

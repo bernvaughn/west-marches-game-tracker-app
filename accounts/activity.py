@@ -1,0 +1,136 @@
+"""Who is new, active, inactive or deactivated in a club. Computed, never stored."""
+
+from django.db.models import Case, F, IntegerField, Max, Q, Value, When
+from django.utils import timezone
+
+NEW = "new"
+ACTIVE = "active"
+INACTIVE = "inactive"
+DEACTIVATED = "deactivated"
+ORDER = {ACTIVE: 0, NEW: 1, INACTIVE: 2, DEACTIVATED: 3}
+SEEN_INTERVAL = timezone.timedelta(hours=1)
+
+
+def touch(membership):
+    """Record a visit, writing at most once an hour."""
+    from accounts.models import Membership
+
+    now = timezone.now()
+    if membership.last_seen is None or now - membership.last_seen > SEEN_INTERVAL:
+        Membership.objects.filter(pk=membership.pk).update(last_seen=now)
+        membership.last_seen = now
+
+
+def completed_session_starts(club):
+    """Start times of completed sessions, newest first."""
+    from play_sessions.models import PlaySession
+
+    now = timezone.now()
+    return list(
+        PlaySession.objects.for_club(club)
+        .filter(cancelled=False)
+        .filter(Q(ends_at__lte=now) | Q(ends_at__isnull=True, starts_at__lte=now))
+        .order_by("-starts_at")
+        .values_list("starts_at", flat=True)
+    )
+
+
+def _activity(club):
+    """Return ({member id: latest activity}, {member ids that have played since joining})."""
+    from downtime.models import DowntimePointEntry
+    from ledger.models import LedgerEntry
+    from play_sessions.models import PlayerRSVP, SessionAttendance
+
+    sources = [
+        # Only what the player did: not a GM answering for them, or a buyer at their stall.
+        PlayerRSVP.objects.for_club(club)
+        .filter(Q(answered_by=F("member__user")) | Q(answered_by__isnull=True))
+        .values_list("member_id")
+        .annotate(Max("answered_at")),
+        LedgerEntry.objects.filter(
+            club=club,
+            kind__in=[LedgerEntry.Kind.PURCHASE, LedgerEntry.Kind.PLAYER_SHOP],
+            created_by=F("character__owner__user"),
+        )
+        .values_list("character__owner_id")
+        .annotate(Max("created")),
+        DowntimePointEntry.objects.filter(
+            character__club=club, delta__lt=0, created_by=F("character__owner__user")
+        )
+        .values_list("character__owner_id")
+        .annotate(Max("created")),
+    ]
+    latest, played = {}, set()
+    for rows in sources:
+        for member_id, when in rows.order_by():
+            latest[member_id] = max(when, latest.get(member_id, when))
+    attendance = (
+        SessionAttendance.objects.for_club(club)
+        .filter(played=True)
+        .values_list("character__owner_id", "character__owner__created", "session__starts_at")
+    )
+    for member_id, joined, when in attendance:
+        latest[member_id] = max(when, latest.get(member_id, when))
+        if joined is not None and when >= joined:
+            played.add(member_id)
+    return latest, played
+
+
+def statuses(club, memberships):
+    """Return {membership id: status} for the given memberships of one club."""
+    starts = completed_session_starts(club)
+    cutoff = starts[1] if len(starts) > 1 else None
+    latest, played = _activity(club)
+    result = {}
+    for m in memberships:
+        if m.deactivated_at is not None:
+            result[m.pk] = DEACTIVATED
+        elif m.pk not in played:
+            missed = sum(1 for start in starts if start >= m.created)
+            result[m.pk] = INACTIVE if missed >= 2 else NEW
+        elif cutoff is None:
+            result[m.pk] = ACTIVE
+        else:
+            seen = [t for t in (m.last_seen, latest.get(m.pk)) if t is not None]
+            result[m.pk] = ACTIVE if seen and max(seen) >= cutoff else INACTIVE
+    return result
+
+
+def mark(club, members):
+    """Set ``.status`` on each membership and return them active, new, inactive (stable)."""
+    members = list(members)
+    status = statuses(club, members)
+    for m in members:
+        m.status = status[m.pk]
+    members.sort(key=lambda m: ORDER[m.status])
+    return members
+
+
+def club_statuses(club):
+    """Return {membership id: status} for the whole club."""
+    from accounts.models import Membership
+
+    return statuses(club, list(Membership.objects.for_club(club)))
+
+
+def rank_queryset(queryset, status, member_field="pk"):
+    """Order a queryset active, new, inactive by its member, keeping its own order within each."""
+    order = list(queryset.query.order_by)
+    whens = [
+        When(**{f"{member_field}__in": ids}, then=Value(ORDER[name]))
+        for name in (NEW, INACTIVE, DEACTIVATED)
+        if (ids := [pk for pk, value in status.items() if value == name])
+    ]
+    if not whens:
+        return queryset
+    rank = Case(*whens, default=Value(0), output_field=IntegerField())
+    return queryset.order_by(rank, *order)
+
+
+def label(name, status):
+    """Plain-text form of the badge, for select options."""
+    if status == NEW:
+        return f"{name} (new)"
+    if status == INACTIVE:
+        return f"{name} (inactive)"
+    return name

@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from accounts import activity
 from accounts.models import Membership
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character
@@ -67,7 +68,13 @@ def active_characters(club, session=None):
             SessionAttendance.objects.filter(session=session).values_list("character_id", flat=True)
         )
         for c in qs:
-            if c.pk in attended_pks and c not in chars:
+            left_later = (
+                c.owner is not None
+                and c.owner.deactivated_at is not None
+                and c.owner.deactivated_at > session.starts_at
+                and not (c.is_archived or c.is_dead)
+            )
+            if (c.pk in attended_pks or left_later) and c not in chars:
                 chars.append(c)
     return chars
 
@@ -106,6 +113,7 @@ def who_is_coming(session):
     if not owner_to_chars:
         return {"groups": [], "unanswered": [], "hinted_pks": []}
 
+    status = activity.statuses(session.club, members.values())
     rsvp_map = {
         r.member_id: r
         for r in PlayerRSVP.objects.filter(session=session).select_related("member__user")
@@ -123,6 +131,7 @@ def who_is_coming(session):
         member_rows.append(
             {
                 "member": member,
+                "status": status[member_id],
                 "player_name": str(member.user),
                 "characters": chars,
                 "character_names": ", ".join(char.name for char in chars),
@@ -130,7 +139,7 @@ def who_is_coming(session):
                 "answer_label": rsvp.get_answer_display() if rsvp else None,
             }
         )
-    member_rows.sort(key=lambda row: row["player_name"])
+    member_rows.sort(key=lambda row: (activity.ORDER[row["status"]], row["player_name"]))
 
     answer_order = [
         (PlayerRSVP.Answer.YES, "Yes"),
@@ -205,6 +214,7 @@ def attendance_rows(session, club):
         .select_related("user")
     }
 
+    status = activity.statuses(club, members.values())
     rows = []
     for member_id in yes_member_ids:
         member = members.get(member_id)
@@ -227,6 +237,7 @@ def attendance_rows(session, club):
         rows.append(
             {
                 "member": member,
+                "status": status[member_id],
                 "player_name": str(member.user),
                 "characters": char_rows,
                 "answer": rsvp.answer if rsvp else None,
@@ -235,7 +246,7 @@ def attendance_rows(session, club):
             }
         )
 
-    rows.sort(key=lambda row: row["player_name"])
+    rows.sort(key=lambda row: (activity.ORDER[row["status"]], row["player_name"]))
     return rows
 
 

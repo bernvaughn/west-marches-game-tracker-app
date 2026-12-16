@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Deactivate {{ who }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'accounts:index' request.club.slug as people_url %}
+{% include "components/page_header.html" with title="Deactivate "|add:who subtitle="They lose access to this club. Their characters and history are kept." back_url=people_url back_label="Back to people" %}
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% else %}
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  {{ form }}
+  <p class="text-muted small">A calendar feed they already subscribed to keeps working until you reset the feed link.</p>
+  <div class="wm-form-actions">
+    <a class="btn btn-outline-secondary" href="{{ people_url }}">Cancel</a>
+    <button class="btn btn-danger" type="submit">Deactivate</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

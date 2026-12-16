@@ -80,7 +80,7 @@ def buy_from(buyer, seller, item, quantity, actor=None):
             raise PlayerShopError("This shop is not in your club.")
         if buyer.owner_id == seller.owner_id:
             raise PlayerShopError("This is your shop.")
-        if not seller.shop_open:
+        if not seller.shop_open or (seller.owner and seller.owner.deactivated_at is not None):
             raise PlayerShopError("This shop is closed.")
         listed = next((r.quantity for r in listed_rows(seller) if r.item.pk == item.pk), 0)
         if quantity > listed:

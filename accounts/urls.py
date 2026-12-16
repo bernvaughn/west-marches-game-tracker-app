@@ -70,6 +70,8 @@ urlpatterns = [
         people.member_roles,
         name="member_roles",
     ),
+    path("people/<int:pk>/deactivate/", people.member_deactivate, name="member_deactivate"),
+    path("people/<int:pk>/reactivate/", people.member_reactivate, name="member_reactivate"),
     path("messages/new/", inbox.message_new, name="message_new"),
     path("messages/stock/new/", inbox.stock_request_new, name="stock_request_new"),
     path("messages/", inbox.message_inbox, name="message_inbox"),

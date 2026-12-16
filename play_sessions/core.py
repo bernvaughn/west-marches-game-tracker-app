@@ -56,7 +56,7 @@ def can_manage_sessions(user, club):
         return True
     from accounts.models import Membership
 
-    membership = Membership.objects.filter(user=user, club=club).first()
+    membership = Membership.objects.current().filter(user=user, club=club).first()
     if not membership:
         return False
     return membership.is_club_admin or membership.is_game_master
@@ -69,7 +69,9 @@ def character_is_active(character):
     keeps characters that already have an attendance row for it; that rule is
     applied by the caller (active_characters in services_attendance), not here.
     """
-    return not (character.is_archived or character.is_dead)
+    if character.is_archived or character.is_dead:
+        return False
+    return character.owner is None or character.owner.deactivated_at is None
 
 
 # --- Signal ------------------------------------------------------------------

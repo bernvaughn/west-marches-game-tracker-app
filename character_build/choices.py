@@ -238,7 +238,7 @@ def restore_pick(character, feature, slot):
 
 
 def _membership(user, character):
-    return Membership.objects.filter(user=user, club_id=character.club_id).first()
+    return Membership.objects.current().filter(user=user, club_id=character.club_id).first()
 
 
 def _is_staff(membership):

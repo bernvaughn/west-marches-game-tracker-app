@@ -11,7 +11,7 @@ from django.utils import timezone
 from character_options.editions import CLUB_EDITION_CHOICES, DEFAULT_EDITION
 from config import plans
 
-from .scoping import ClubScopedManager
+from .scoping import ClubScopedManager, ClubScopedQuerySet
 
 
 class HttpsURLField(models.URLField):
@@ -200,6 +200,12 @@ class ClubTransfer(models.Model):
         super().save(*args, **kwargs)
 
 
+class MembershipQuerySet(ClubScopedQuerySet):
+    def current(self):
+        """Memberships that have not been deactivated."""
+        return self.filter(deactivated_at__isnull=True)
+
+
 class Membership(models.Model):
     club_path = "club"
 
@@ -208,8 +214,20 @@ class Membership(models.Model):
     is_club_admin = models.BooleanField(default=False)
     is_game_master = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField(null=True, blank=True)
+    deactivated_at = models.DateTimeField(null=True, blank=True)
+    deactivated_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
 
-    objects = ClubScopedManager()
+    class Reason(models.TextChoices):
+        LEFT = "left", "Left"
+        REMOVED = "removed", "Removed"
+
+    deactivated_reason = models.CharField(max_length=10, choices=Reason, blank=True)
+    deactivated_note = models.TextField(blank=True)  # club admins only
+
+    objects = models.Manager.from_queryset(MembershipQuerySet)()
 
     class Meta:
         constraints = [
@@ -218,6 +236,19 @@ class Membership(models.Model):
 
     def __str__(self):
         return f"{self.user} @ {self.club}"
+
+    def reactivate(self):
+        """Give access back. Roles stay off until an admin sets them again."""
+        self.deactivated_at = self.deactivated_by = None
+        self.deactivated_reason = self.deactivated_note = ""
+        self.save(
+            update_fields=[
+                "deactivated_at",
+                "deactivated_by",
+                "deactivated_reason",
+                "deactivated_note",
+            ]
+        )
 
 
 class WhitelistEntry(models.Model):

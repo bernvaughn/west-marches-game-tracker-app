@@ -1,0 +1,1 @@
+{% if status == "new" %}{% include "components/badge.html" with status="info" text="New" %}{% elif status == "inactive" and show_inactive %}{% include "components/badge.html" with status="neutral" text="Inactive" %}{% endif %}

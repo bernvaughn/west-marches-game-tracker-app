@@ -61,7 +61,7 @@ def visits(request, club_slug, map_id, q, r):
             "q": q,
             "r": r,
             "visits": visit_list,
-            "characters": club_queryset(request, Character).order_by("name"),
+            "characters": club_queryset(request, Character).present().order_by("name"),
             "form": form,
         },
     )
@@ -100,7 +100,9 @@ def credit(request, club_slug, pk, kind):
     credited = list(entry.characters.order_by("name")) if entry else []
     credited_ids = {c.pk for c in credited}
     available = [
-        c for c in club_queryset(request, Character).order_by("name") if c.pk not in credited_ids
+        c
+        for c in club_queryset(request, Character).present().order_by("name")
+        if c.pk not in credited_ids
     ]
     tile = location.tile
     return render(
@@ -152,7 +154,9 @@ def found(request, club_slug, pk):
     )
     marked_ids = {m.character_id for m in marks}
     available = [
-        c for c in club_queryset(request, Character).order_by("name") if c.pk not in marked_ids
+        c
+        for c in club_queryset(request, Character).present().order_by("name")
+        if c.pk not in marked_ids
     ]
     tile = location.tile
     return render(

@@ -162,6 +162,8 @@ def accept(transfer, by):
             club.owner = receiver
             club.save(update_fields=["owner"])
             membership, _ = Membership.objects.get_or_create(user=receiver, club=club)
+            if membership.deactivated_at is not None:
+                membership.reactivate()
             if not membership.is_club_admin:
                 membership.is_club_admin = True
                 membership.save(update_fields=["is_club_admin"])

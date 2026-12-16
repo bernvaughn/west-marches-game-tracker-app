@@ -447,7 +447,8 @@ def test_confirm_query_count_constant(
 
     # Query count should be constant (not grow with number of ids)
     # The exact number depends on test fixtures; key is the main ProposedChange query is 1
-    with django_assert_num_queries(25):
+    # Includes 1 for recording the member's visit (at most once an hour).
+    with django_assert_num_queries(26):
         response = club_admin_client.post(confirm_url, {"change_ids": ids})
         assert response.status_code == 200
 

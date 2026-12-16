@@ -98,7 +98,8 @@ def test_query_count_flat(login, player, club, open_shop, character, django_asse
     # + 1 for sell_block_reason, +1 for the live enchantment lines.
     # +2 for item tags prefetch and view-mode helper in stock fragment.
     # +1 for offers_enchanting (the Remove enchantment button).
-    with django_assert_max_num_queries(66):
+    # +1 for recording the member's visit (at most once an hour).
+    with django_assert_max_num_queries(67):
         card(client, club, open_shop, query="?view=table")
 
 

@@ -251,7 +251,9 @@ def propose_awards(
     # Refuse award lines of an off feature before anything is created.
     _refuse_off_award_lines(ctx.club, lines)
 
-    characters = Character.objects.for_club(ctx.club).in_bulk({ln.character_id for ln in lines})
+    characters = (
+        Character.objects.for_club(ctx.club).present().in_bulk({ln.character_id for ln in lines})
+    )
     items = Item.objects.for_club(ctx.club).in_bulk(
         {x for ln in lines for x in (ln.item_id, ln.base_item_id) if x is not None}
     )

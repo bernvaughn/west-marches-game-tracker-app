@@ -13,11 +13,18 @@ from mail.service import queue_email
 from mail.tokens import issue, revoke_older
 from player_characters.models import Character
 
-from ..forms.people import RolesForm, WhitelistForm
+from .. import activity
+from ..forms.people import DeactivateForm, RolesForm, WhitelistForm
 from ..htmx import hx_response, is_htmx, render_modal_or_page
 from ..models import Membership, WhitelistEntry
 from ..passwords import get_or_create_member, temporary_password_expired
-from ..permissions import can_see_email, club_admin_required, club_member_required
+from ..permissions import (
+    can_see_email,
+    club_admin_required,
+    club_member_required,
+    is_club_admin,
+    is_game_master,
+)
 from ..plan_limits import LimitReached, require_room
 from ..ratelimit import rate_limit
 from ..scoping import club_get_object_or_404, club_queryset
@@ -63,7 +70,18 @@ def member_list(request, club_slug):
         now = timezone.now()
         for m in members:
             m.sign_in = _sign_in_state(m, now)
-    ctx = {"members": members, "show_email": show_email, "table_cols": 5 if show_email else 3}
+    admin = is_club_admin(request.user, request.club)
+    staff = admin or is_game_master(request.user, request.club)
+    members = activity.mark(request.club, members)  # stable: names stay in order
+    if not admin:
+        members = [m for m in members if m.status != activity.DEACTIVATED]
+    ctx = {
+        "members": members,
+        "show_email": show_email,
+        "show_inactive": staff,
+        "is_admin": admin,
+        "table_cols": 5 if show_email else 3,
+    }
     return render(request, "accounts/people/member_list.html", ctx)
 
 
@@ -135,7 +153,8 @@ def whitelist(request, club_slug):
         return _whitelist_page(request, form)
     data = form.cleaned_data
     email = data["email"]
-    if Membership.objects.filter(club=request.club, user__email__iexact=email).exists():
+    members = Membership.objects.current().filter(club=request.club)
+    if members.filter(user__email__iexact=email).exists():
         messages.info(request, f"{email} is already a member of this club.")
         return redirect("accounts:whitelist", club_slug=request.club.slug)
 
@@ -238,7 +257,7 @@ class _LastAdmin(Exception):
 @club_admin_required
 @require_http_methods(["GET", "POST"])
 def member_roles(request, club_slug, pk):
-    membership = club_get_object_or_404(request, Membership, pk=pk)
+    membership = club_get_object_or_404(request, Membership, pk=pk, deactivated_at__isnull=True)
     who = membership.user.display_name or membership.user.email
 
     if request.method == "POST":
@@ -247,7 +266,7 @@ def member_roles(request, club_slug, pk):
             try:
                 with transaction.atomic():
                     memberships = list(
-                        Membership.objects.select_for_update().filter(club=request.club)
+                        Membership.objects.current().select_for_update().filter(club=request.club)
                     )
                     target = next(m for m in memberships if m.pk == membership.pk)
                     was_admin = target.is_club_admin
@@ -303,3 +322,56 @@ def member_roles(request, club_slug, pk):
         "accounts/people/roles.html",
         ctx,
     )
+
+
+@club_admin_required
+@require_http_methods(["GET", "POST"])
+def member_deactivate(request, club_slug, pk):
+    membership = club_get_object_or_404(request, Membership, pk=pk)
+    who = membership.user.display_name or membership.user.email
+    error = ""
+    if membership.user_id == request.user.id:
+        error = "You cannot deactivate yourself."
+    elif membership.user_id == request.club.owner_id:
+        error = "You cannot deactivate the club owner."
+    elif membership.deactivated_at is not None:
+        error = f"{who} is already deactivated."
+    form = DeactivateForm(request.POST or None)
+    if request.method == "POST" and not error and form.is_valid():
+        # Roles are cleared so every admin and game master check stops at once.
+        with transaction.atomic():
+            current = Membership.objects.current().select_for_update().filter(club=request.club)
+            admins = {m.pk for m in current if m.is_club_admin}
+            if admins == {membership.pk}:
+                error = "This club needs at least one club admin."
+            else:
+                current.filter(pk=membership.pk).update(
+                    deactivated_at=timezone.now(),
+                    deactivated_by=request.user,
+                    deactivated_reason=form.cleaned_data["reason"],
+                    deactivated_note=form.cleaned_data["note"],
+                    is_club_admin=False,
+                    is_game_master=False,
+                )
+        if not error:
+            messages.success(request, f"{who} was deactivated.")
+            return redirect("accounts:index", club_slug=request.club.slug)
+    ctx = {"form": form, "who": who, "error": error}
+    return render(request, "accounts/people/deactivate.html", ctx)
+
+
+@club_admin_required
+@require_http_methods(["POST"])
+def member_reactivate(request, club_slug, pk):
+    membership = club_get_object_or_404(request, Membership, pk=pk)
+    who = membership.user.display_name or membership.user.email
+    if membership.deactivated_at is not None:
+        try:
+            with transaction.atomic():
+                require_room(request.club, "players")
+                membership.reactivate()
+        except LimitReached as exc:
+            messages.error(request, exc.message)
+        else:
+            messages.success(request, f"{who} was reactivated.")
+    return redirect("accounts:index", club_slug=request.club.slug)

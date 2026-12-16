@@ -44,7 +44,8 @@ def send_newsletter_email(issue):
 
     # Get members of the club with their email preferences
     memberships = (
-        Membership.objects.filter(club=club)
+        Membership.objects.current()
+        .filter(club=club)
         .select_related("user")
         .prefetch_related("email_preferences")
     )

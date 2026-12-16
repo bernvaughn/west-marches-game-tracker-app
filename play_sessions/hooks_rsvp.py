@@ -43,12 +43,15 @@ def _rsvp_section_context(request, session):
     all_answers = {}
     members = []
     if can_manage:
+        from accounts import activity
         from accounts.models import Membership
 
-        members = list(
+        members = activity.mark(
+            session.club,
             Membership.objects.for_club(session.club)
+            .current()
             .select_related("user")
-            .order_by("user__display_name", "user__email")
+            .order_by("user__display_name", "user__email"),
         )
         owner_to_chars = {}
         for char in active_characters(session.club, session):

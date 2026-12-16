@@ -22,7 +22,7 @@ def slip_queryset(request):
     )
     club = getattr(request, "club", None)
     if is_club_admin(request.user, club) or is_game_master(request.user, club):
-        return qs
+        return qs.present()
     membership = getattr(request, "membership", None)
     if membership is None:
         return qs.none()

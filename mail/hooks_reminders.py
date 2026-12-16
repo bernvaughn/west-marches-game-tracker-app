@@ -113,6 +113,13 @@ def _send_cancel_notices(session):
 
     # Combine and deduplicate
     target_user_ids = set(reminder_users) | set(yes_rsvp_user_ids)
+    from accounts.models import Membership
+
+    target_user_ids -= set(
+        Membership.objects.filter(club=club, deactivated_at__isnull=False).values_list(
+            "user_id", flat=True
+        )
+    )
 
     subject, text, html = build_cancelled(club, session)
 
@@ -166,7 +173,7 @@ def _send_change_notices(session, old_start, new_start):
     club = session.club
 
     # Same eligibility as reminders: every member unless they answered "no"
-    memberships = Membership.objects.filter(club=club).distinct().select_related("user")
+    memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
     subject, text, html = build_changed(club, session, old_start, new_start)
 

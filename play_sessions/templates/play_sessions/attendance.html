@@ -35,6 +35,7 @@
               <td>
                 {% if forloop.first %}
                   <strong>{{ row.player_name }}</strong>
+                  {% include "components/member_status.html" with status=row.status show_inactive=True %}
                   {% if row.answer %}
                     {% include "components/badge.html" with status=row.answer_status text=row.answer_label %}
                   {% else %}

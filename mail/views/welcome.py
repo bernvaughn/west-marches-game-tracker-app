@@ -202,7 +202,9 @@ def welcome_resend(request, club_slug):
         messages.error(request, "No member selected.")
         return home
 
-    membership = get_object_or_404(Membership, pk=int(membership_pk), club=request.club)
+    membership = get_object_or_404(
+        Membership.objects.current(), pk=int(membership_pk), club=request.club
+    )
     user = membership.user
     who = user.display_name or user.email
 

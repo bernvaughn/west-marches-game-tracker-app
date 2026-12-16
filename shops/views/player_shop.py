@@ -33,6 +33,8 @@ from shops.forms.buy import BuyForm
 
 def _load_stall(request, character_id):
     seller = club_get_object_or_404(request, Character, pk=character_id)
+    if seller.owner and seller.owner.deactivated_at is not None:
+        raise Http404("No shop here.")
     is_own = owns_character(request.user, seller)
     if not is_own and not has_listing(seller):
         raise Http404("No shop here.")

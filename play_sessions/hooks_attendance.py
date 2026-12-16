@@ -48,6 +48,7 @@ def manager_card_context(request, session):
 def _who_is_coming_context(request, session):
     """Context function for the "Who is coming" section (players only)."""
     data = who_is_coming(session)
+    data["is_staff"] = core.can_manage_sessions(request.user, session.club)
     membership = getattr(request, "membership", None)
     session_started = session.starts_at <= timezone.now()
     attendance_confirmed = session.attendance.exists()
