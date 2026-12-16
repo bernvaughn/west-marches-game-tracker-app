@@ -455,8 +455,8 @@ def test_map_case_split(club, map_case_old, map_or_scroll_case_old, diplomats_pa
 
 def test_map_case_split_copies_tags(club, map_case_old, map_or_scroll_case_old):
     """Split copies the survivor's (Map Case) tags onto the newly created Scroll Case."""
-    tag_map = ItemTagFactory.create(club, name="Map Tag")
-    tag_scroll = ItemTagFactory.create(club, name="Scroll Tag")
+    tag_map = ItemTagFactory.create(club, name="map tag")
+    tag_scroll = ItemTagFactory.create(club, name="scroll tag")
     map_case_old.tags.add(tag_map)
     map_or_scroll_case_old.tags.add(tag_scroll)
 
@@ -468,17 +468,17 @@ def test_map_case_split_copies_tags(club, map_case_old, map_or_scroll_case_old):
 
     # Map Case (survivor) holds the union of both case items' tags.
     map_tag_names = set(map_case.tags.filter(club=club).values_list("name", flat=True))
-    assert map_tag_names == {"Map Tag", "Scroll Tag"}
+    assert map_tag_names == {"map tag", "scroll tag"}
 
     # Scroll Case gets the union copied from the survivor.
     scroll_tag_names = set(scroll_case.tags.filter(club=club).values_list("name", flat=True))
-    assert scroll_tag_names == {"Map Tag", "Scroll Tag"}
+    assert scroll_tag_names == {"map tag", "scroll tag"}
 
 
 def test_existing_scroll_case_tags_untouched(club, map_case_old, map_or_scroll_case_old):
     """An already-existing Scroll Case keeps its own tags; split does not touch it."""
-    tag_map = ItemTagFactory.create(club, name="Map Tag")
-    tag_scroll = ItemTagFactory.create(club, name="Existing Scroll Tag")
+    tag_map = ItemTagFactory.create(club, name="map tag")
+    tag_scroll = ItemTagFactory.create(club, name="existing scroll tag")
     map_case_old.tags.add(tag_map)
 
     scroll_case = Item.objects.create(
@@ -491,7 +491,7 @@ def test_existing_scroll_case_tags_untouched(club, map_case_old, map_or_scroll_c
 
     scroll_case.refresh_from_db()
     scroll_tag_names = set(scroll_case.tags.filter(club=club).values_list("name", flat=True))
-    assert scroll_tag_names == {"Existing Scroll Tag"}
+    assert scroll_tag_names == {"existing scroll tag"}
 
 
 def test_edited_pack_left_alone(club, map_case_old, map_or_scroll_case_old, diplomats_pack):
@@ -726,9 +726,9 @@ def test_merge_unions_tags(club):
         club=club, name="Musical Instrument (Lute)", value_cp=3500, symbol="🎵"
     )
 
-    tag_a = ItemTagFactory.create(club, name="A")
-    tag_b = ItemTagFactory.create(club, name="B")
-    tag_c = ItemTagFactory.create(club, name="C")
+    tag_a = ItemTagFactory.create(club, name="a")
+    tag_b = ItemTagFactory.create(club, name="b")
+    tag_c = ItemTagFactory.create(club, name="c")
     lute1.tags.add(tag_a, tag_b)
     lute2.tags.add(tag_b, tag_c)
 
@@ -742,13 +742,13 @@ def test_merge_unions_tags(club):
     survivor = Item.objects.get(club=club, name="Lute (Musical Instrument)")
     assert survivor.pk == lute1.pk  # lower ID wins
     survivor_tag_names = set(survivor.tags.filter(club=club).values_list("name", flat=True))
-    assert survivor_tag_names == {"A", "B", "C"}
+    assert survivor_tag_names == {"a", "b", "c"}
 
     # Retired source keeps its own tags.
     lute2.refresh_from_db()
     assert lute2.retired
     lute2_tag_names = set(lute2.tags.filter(club=club).values_list("name", flat=True))
-    assert lute2_tag_names == {"B", "C"}
+    assert lute2_tag_names == {"b", "c"}
 
 
 def test_merge_ignores_other_club_tag(club, other_club):

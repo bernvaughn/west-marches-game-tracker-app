@@ -285,7 +285,7 @@ def test_item_gate_label_has_one_needs(page, club):
 
 @pytest.mark.story("D16")
 def test_tag_gate_label_has_no_double_needs(page, club):
-    tag = ItemTag.objects.create(club=club, name="Climbing")
+    tag = ItemTag.objects.create(club=club, name="climbing")
     run, html = page(
         {
             "text": "Door",
@@ -294,7 +294,7 @@ def test_tag_gate_label_has_no_double_needs(page, club):
     )
     (choice,) = run.current_prompt.choices.all()
     block = li_for(html, choice)
-    assert "Needs an item tagged Climbing" in block
+    assert "Needs an item tagged climbing" in block
     assert "Needs: Needs" not in html
 
 

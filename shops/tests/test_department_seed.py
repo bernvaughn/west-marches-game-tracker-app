@@ -111,34 +111,34 @@ def test_apply_then_second_run_changes_nothing(club, monkeypatch):
 @pytest.mark.story("U373")
 def test_existing_department_and_its_items_are_left_alone(club, monkeypatch):
     shop = _bare_club(club, monkeypatch)
-    mine = ItemTag.objects.create(club=club, name="Camp Gear")
+    mine = ItemTag.objects.create(club=club, name="camp gear")
     ShopDepartment.objects.create(shop=shop, tag=mine, position=1)
     rope = Item.objects.get(club=club, name="Rope")
     rope.tags.add(mine)
     _run(club, "--apply")
     rows = list(shop.ordered_departments())
-    assert (rows[0].tag.name, rows[0].position) == ("Camp Gear", 1)
+    assert (rows[0].tag.name, rows[0].position) == ("camp gear", 1)
     assert [r.tag.name for r in rows[1:]] == EXPECTED_ORDER
     assert [r.position for r in rows] == list(range(1, 12))
-    assert [t.name for t in rope.tags.all()] == ["Camp Gear"]
+    assert [t.name for t in rope.tags.all()] == ["camp gear"]
 
 
 @pytest.mark.story("U373")
 def test_item_in_a_department_of_another_shop_is_not_moved(club, monkeypatch):
     _bare_club(club, monkeypatch)
     other = Shop.objects.create(club=club, name="Other", keeper_name="X")
-    mine = ItemTag.objects.create(club=club, name="Mine")
+    mine = ItemTag.objects.create(club=club, name="mine")
     ShopDepartment.objects.create(shop=other, tag=mine, position=1)
     rope = Item.objects.get(club=club, name="Rope")
     rope.tags.add(mine)
     _run(club, "--apply")
-    assert [t.name for t in rope.tags.all()] == ["Mine"]
+    assert [t.name for t in rope.tags.all()] == ["mine"]
 
 
 @pytest.mark.story("U373")
 def test_retired_tag_is_not_unretired_and_gets_no_department(club, monkeypatch):
     shop = _bare_club(club, monkeypatch)
-    tools = ItemTag.objects.create(club=club, name="Tools", retired=True)
+    tools = ItemTag.objects.create(club=club, name="tools", retired=True)
     out = _run(club, "--apply")
     tools.refresh_from_db()
     assert tools.retired

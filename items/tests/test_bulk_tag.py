@@ -25,7 +25,7 @@ def msgs(response):
 
 @pytest.fixture
 def gem_tag(club):
-    return ItemTagFactory.create(club, name="Gem")
+    return ItemTagFactory.create(club, name="gem")
 
 
 @pytest.fixture
@@ -43,7 +43,7 @@ def test_admin_tags_all_and_redirects_to_next(login, club_admin, club, gem_tag, 
     assert r.status_code == 302
     assert r["Location"] == nxt
     assert gem_tag.items.count() == 3
-    assert msgs(r) == ["Tagged 3 items with Gem."]
+    assert msgs(r) == ["Tagged 3 items with gem."]
 
 
 def test_unsafe_next_falls_back_to_index(login, club_admin, club, gem_tag, three):
@@ -53,7 +53,7 @@ def test_unsafe_next_falls_back_to_index(login, club_admin, club, gem_tag, three
         {"items": [three[0].pk], "tag": gem_tag.pk, "next": "https://evil.example/"},
     )
     assert r["Location"] == index_url(club)
-    assert msgs(r) == ["Tagged 1 item with Gem."]
+    assert msgs(r) == ["Tagged 1 item with gem."]
 
 
 def test_already_tagged_and_generated_are_counted(login, club_admin, club, gem_tag, three):
@@ -65,7 +65,7 @@ def test_already_tagged_and_generated_are_counted(login, club_admin, club, gem_t
         {"items": [three[0].pk, three[1].pk, generated.pk], "tag": gem_tag.pk},
     )
     assert msgs(r) == [
-        "Tagged 1 item with Gem. 1 already had it. "
+        "Tagged 1 item with gem. 1 already had it. "
         "1 skipped: generated items take their tags from the base item."
     ]
     # The base got the tag, and the signal copied it to the generated item.
@@ -101,7 +101,7 @@ def test_bad_tags_are_refused(login, club_admin, club, other_club, three):
 def test_other_club_item_is_ignored(login, club_admin, club, other_club, gem_tag):
     foreign = Item.objects.create(club=other_club, name="Pearl", value_cp=1)
     r = login(club_admin).post(post_url(club), {"items": [foreign.pk], "tag": gem_tag.pk})
-    assert msgs(r) == ["Tagged 0 items with Gem."]
+    assert msgs(r) == ["Tagged 0 items with gem."]
     assert not foreign.tags.exists()
 
 
