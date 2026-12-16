@@ -4928,7 +4928,16 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - When a game master or admin marked the starting items done, "Starting equipment available" is hidden.
 - The claim and the notes section stay.
 
-## Round 85: agents read the MCP description by topic (2026-12-16)
+## Round 85: subclass choice lists the club's subclasses (2026-12-16)
+
+**U455 Subclass choice lists the club's active subclasses.** As a player, I want the subclass choice to name the subclasses my club really has, so the text is never out of date. *(character_build, character_options)*
+- The sheet and the class feature list show the active subclasses of the class for the character's edition, in sort order.
+- With none, the page says so plainly.
+- The seeded text no longer names the SRD subclass. A text a club changed stays as it is.
+
+**A84 Agents read the subclasses of a subclass choice.** As a club admin's agent, I want `list_option_features` to list the active subclasses on a subclass choice, so I do not write them in the description. *(agent_access)*
+
+## Round 86: agents read the MCP description by topic (2026-12-16)
 
 **A84 Agents read a short MCP index.** As an agent, I want a short index of the MCP description, so I can read it in one go and find what I need. *(agent_access)*
 - `describe_mcp` can return the index: topics with their tools, kinds, limits, allowed values, features, units and the app version, under 15,000 characters.

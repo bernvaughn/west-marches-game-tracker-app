@@ -37,6 +37,7 @@ class FeatureView:
     category_label: str = ""
     granted_by: str = ""
     level_label: str = ""
+    subclass_line: str = ""
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,19 @@ def _level_label(row, state):
     return f"Level {row.level}"
 
 
+def _subclass_line(feature, state):
+    """Return the live list of the club's active subclasses for a subclass choice."""
+    if feature.choice_kind != "subclass" or feature.character_class_id is None:
+        return ""
+    names = [s.name for s in state.subclasses.get(feature.character_class_id, ())]
+    if names:
+        return "Subclasses in your club: " + ", ".join(names) + "."
+    return (
+        f"Your club has no {feature.character_class.name} subclass yet. "
+        "Ask your club admin to add one."
+    )
+
+
 def _view(row, slots_of, state):
     if row.feat is not None:
         return FeatureView(
@@ -120,6 +134,7 @@ def _view(row, slots_of, state):
         )
     slots = tuple(_slot_view(s) for s in slots_of.get(row.feature.pk, ()))
     return FeatureView(
+        subclass_line=_subclass_line(row.feature, state),
         name=row.name,
         level=row.level,
         description=row.description,
