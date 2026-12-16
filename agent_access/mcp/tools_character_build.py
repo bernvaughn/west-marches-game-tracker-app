@@ -17,6 +17,7 @@ from character_options.models import (
     Species,
     Subclass,
 )
+from character_options.services import subclass_choices_by_class, subclasses_for_feature
 
 from .paging import paginate
 from .server import ToolError, agent_tool
@@ -234,7 +235,10 @@ def list_option_features(
 
     Each row: feature_id, source_type, source_id, source_name, name, level,
     description, sort_order, is_active, is_srd, edition, grants_skills, grants_saves,
-    choice_kind, choice_count, choice_from, class_role and options. Each option has
+    choice_kind, choice_count, choice_from, class_role, subclasses and options.
+    For a class feature with choice_kind "subclass", subclasses lists the active
+    subclasses of the class for the feature's edition, as subclass_id, name and
+    edition, in sort order. It is empty for other rows. Each option has
     option_id, name, description, sort_order and is_active. Rows are ordered by
     source type, source, level, sort_order, name, id. Returns features, total,
     has_more, offset and limit.
@@ -296,6 +300,7 @@ def list_option_features(
     )
     page, meta = paginate(qs, limit, offset)
     names = {0: "species", 1: "classes", 2: "subclasses", 3: "backgrounds"}
+    by_class = subclass_choices_by_class(ctx.club, page)
     rows = []
     for f in page:
         source = f.species or f.character_class or f.subclass or f.background
@@ -318,6 +323,10 @@ def list_option_features(
                 "choice_count": f.choice_count,
                 "choice_from": list(f.choice_from or []),
                 "class_role": f.class_role,
+                "subclasses": [
+                    {"subclass_id": s.pk, "name": s.name, "edition": s.edition}
+                    for s in subclasses_for_feature(f, by_class)
+                ],
                 "options": [
                     {
                         "option_id": o.pk,
