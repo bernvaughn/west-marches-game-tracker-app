@@ -2,6 +2,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Club, User
+from core.catch_up import record_catch_up
 
 
 class Command(BaseCommand):
@@ -30,4 +31,6 @@ class Command(BaseCommand):
             return
         with transaction.atomic():
             Club.objects.filter(pk__in=[c.pk for c in clubs], owner__isnull=True).update(owner=user)
+            for club in clubs:
+                record_catch_up(club, "assign_club_owners")
         self.stdout.write(f"Set owner {user.email} on {len(clubs)} clubs.")

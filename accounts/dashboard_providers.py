@@ -153,8 +153,8 @@ class QuickActionsProvider(BaseDashboardProvider):
         }
 
     def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        # Always show so the partial endpoint returns 200 even when empty,
-        # allowing HTMX refresh to work after the last junk sale.
+        # Always render so the partial endpoint returns 200 for the HTMX refresh.
+        # The template sets `hidden` when empty, so the target stays in the DOM.
         return True
 
 
@@ -174,8 +174,8 @@ class NoticesDashboardProvider(BaseDashboardProvider):
         return {"notices": notices, "club": club}
 
     def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        # Always show so the empty state renders after the last notice is dismissed.
-        # CSS hides the empty state when notice rows exist.
+        # Always render so the card stays in the DOM after the last dismiss.
+        # The template sets `hidden` when there are no notices on load.
         return True
 
 

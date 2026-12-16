@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from starting_equipment.edition_templates import catch_up_club
 from starting_equipment.seeding import StartingEquipmentSeedError
 
@@ -62,7 +63,9 @@ class Command(BaseCommand):
             try:
                 with transaction.atomic():
                     report = catch_up_club(club)
-                    if not apply:
+                    if apply:
+                        record_catch_up(club, "seed_rules_edition_templates")
+                    else:
                         raise _DryRun
             except _DryRun:
                 pass
