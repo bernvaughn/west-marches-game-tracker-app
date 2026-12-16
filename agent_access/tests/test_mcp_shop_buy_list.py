@@ -129,11 +129,10 @@ def test_propose_shop_stock_lines_still_work(call, gm_connection, shop, club):
     assert _change(res).payload["lines"]
 
 
-def test_describe_mcp_rule_and_fields(call, gm_connection):
+def test_describe_mcp_rule_and_fields(describe_via_mcp, gm_connection):
     _, secret = gm_connection
-    err, res = call(secret, "describe_mcp")
+    err, data = describe_via_mcp(secret, topic="shops")
     assert not err
-    data = res["structuredContent"]
     assert "whitelist" in data["shop_buy_list_rule"]
     tools = {t["name"]: t for t in data["tools"]}
     fields = {f["name"] for f in tools["propose_shop"]["fields"]}
@@ -142,12 +141,14 @@ def test_describe_mcp_rule_and_fields(call, gm_connection):
     assert {"buy_mode", "buy_list"} <= stock_fields
 
 
-def test_describe_mcp_rule_empty_when_shops_off(call, gm_connection, club, club_features_off):
+def test_describe_mcp_rule_refused_when_shops_off(
+    describe_via_mcp, gm_connection, club, club_features_off
+):
     _, secret = gm_connection
     club_features_off(club, "shops")
-    err, res = call(secret, "describe_mcp")
-    assert not err
-    assert res["structuredContent"]["shop_buy_list_rule"] == ""
+    err, res = describe_via_mcp(secret, topic="shops")
+    assert err
+    assert "Shops is turned off" in res["content"][0]["text"]
 
 
 def test_review_page_shop_create_shows_buy_list(call, gm_connection, club, club_admin_client, ruby):

@@ -132,14 +132,14 @@ def test_all_problems_listed_at_once(call, admin_secret, club):
 
 
 @pytest.mark.story("A70")
-def test_describe_mcp_documents_tools(call, gm_secret):
-    _, res = call(gm_secret, "describe_mcp")
-    data = _payload(res)
+def test_describe_mcp_documents_tools(describe_via_mcp, gm_secret):
+    _, index = describe_via_mcp(gm_secret)
+    _, data = describe_via_mcp(gm_secret, topic="character_options")
     tools = {t["name"]: t for t in data["tools"]}
     for name in ("propose_character_option", "propose_character_option_update"):
         field = next(f for f in tools[name]["fields"] if f["name"] == "name")
         assert field["limit"] == {"key": "max_option_name", "value": 60}
     assert "list_character_options" in tools
-    keys = {k["key"] for k in data["kinds"]}
+    keys = {k["key"] for k in index["kinds"]}
     assert {"character_option_create", "character_option_update"} <= keys
     assert "60 characters" in data["character_options_rule"]

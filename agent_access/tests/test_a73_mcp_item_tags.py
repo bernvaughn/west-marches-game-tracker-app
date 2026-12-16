@@ -87,7 +87,7 @@ def test_describe_lists_tag_limit(club):
     assert MAX_TAG_NAME == ItemTag._meta.get_field("name").max_length
     result = describe_mcp(_Ctx(club))
     assert result["limits"]["max_tag_name"] == MAX_TAG_NAME
-    tools = {t["name"]: t for t in result["tools"]}
-    fields = {f["name"]: f for f in tools["propose_item"]["fields"]}
+    tool = describe_mcp(_Ctx(club), tool="propose_item")["tool"]
+    fields = {f["name"]: f for f in tool["fields"]}
     assert fields["tags"]["limit"] == {"key": "max_tag_name", "value": MAX_TAG_NAME}
     assert "traits" not in fields

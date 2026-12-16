@@ -1307,13 +1307,12 @@ def check_dashboard_notices(tab: Tab, role: str):
                     )
                 # Reload the dashboard: the dismissed notice must stay gone.
                 tab.go(f"{CLUB}/", f"{role} dashboard reload after dismiss")
-                card2 = tab.page.locator("#dashboard-card-notices")
-                empty = card2.locator(".wm-notices-empty:visible").count()
+                hidden = tab.page.locator("#dashboard-card-notices[hidden]").count()
                 tab.check(
                     "player dashboard Notices: stays gone after reload",
-                    "'No new notices.' after reload",
-                    empty,
-                    empty == 1,
+                    "empty card hidden after reload",
+                    hidden,
+                    hidden == 1,
                 )
                 if not row_gone:
                     tab.check(
@@ -1331,12 +1330,12 @@ def check_dashboard_notices(tab: Tab, role: str):
                 )
         else:
             # No notice row - check empty state.
-            empty = card.locator(".wm-notices-empty:visible").count()
+            hidden = tab.page.locator("#dashboard-card-notices[hidden]").count()
             tab.check(
-                "player dashboard Notices: empty state",
-                "empty text visible",
-                empty,
-                empty == 1,
+                "player dashboard Notices: empty card hidden",
+                "card hidden",
+                hidden,
+                hidden == 1,
             )
     else:
         # GM should see empty state (no notices seeded for GM).
