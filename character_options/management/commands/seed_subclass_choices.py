@@ -14,6 +14,7 @@ from accounts.models import Club
 from character_options.models import CharacterClass
 from character_options.services import ensure_subclass_choice
 from character_options.srd_seed import _collect
+from core.catch_up import record_catch_up
 
 
 class _Rollback(Exception):
@@ -60,6 +61,7 @@ class Command(BaseCommand):
                     total += self._fix_club(club, srd_names)
                     if not apply:
                         raise _Rollback
+                    record_catch_up(club, "seed_subclass_choices")
             except _Rollback:
                 pass
         verb = "Added" if apply else "Would add"

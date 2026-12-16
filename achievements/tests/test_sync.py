@@ -28,7 +28,7 @@ def _play(club, character, count, played=True):
     return sessions
 
 
-@pytest.mark.story("U521")
+@pytest.mark.story("U530")
 def test_attendance_rules_earn_by_count(club, character):
     _play(club, character, 5)
     services.sync(character)
@@ -38,7 +38,7 @@ def test_attendance_rules_earn_by_count(club, character):
     }
 
 
-@pytest.mark.story("U521")
+@pytest.mark.story("U530")
 def test_earned_on_is_club_local_day_of_nth_session(club, character):
     club.timezone = "Pacific/Auckland"
     club.save()
@@ -49,7 +49,7 @@ def test_earned_on_is_club_local_day_of_nth_session(club, character):
     assert character.achievements.get(key="sessions_1").earned_on.isoformat() == "2025-03-02"
 
 
-@pytest.mark.story("U521")
+@pytest.mark.story("U530")
 def test_unplayed_cancelled_and_future_sessions_do_not_count(club, character):
     _play(club, character, 1, played=False)
     cancelled = _session(club, 3)
@@ -63,7 +63,7 @@ def test_unplayed_cancelled_and_future_sessions_do_not_count(club, character):
     assert services.sync(character) == []
 
 
-@pytest.mark.story("U522")
+@pytest.mark.story("U531")
 def test_25_sessions_backfill_without_notice(club, character):
     _play(club, character, 25)
     AchievementState.objects.filter(character=character).delete()
@@ -75,7 +75,7 @@ def test_25_sessions_backfill_without_notice(club, character):
     assert PlayerNotice.objects.count() == 0
 
 
-@pytest.mark.story("U522")
+@pytest.mark.story("U531")
 def test_unknown_rule_key_backfills_silently(club, character):
     _play(club, character, 1)
     AchievementState.objects.filter(character=character).update(known_rules=[])
@@ -84,7 +84,7 @@ def test_unknown_rule_key_backfills_silently(club, character):
     assert PlayerNotice.objects.count() == 0
 
 
-@pytest.mark.story("U522")
+@pytest.mark.story("U531")
 def test_achievements_for_without_state_is_silent(club, character):
     _play(club, character, 1)
     AchievementState.objects.filter(character=character).delete()
@@ -93,7 +93,7 @@ def test_achievements_for_without_state_is_silent(club, character):
     assert PlayerNotice.objects.count() == 0
 
 
-@pytest.mark.story("U523")
+@pytest.mark.story("U532")
 def test_new_character_state_knows_every_rule(club, player):
     from accounts.models import Membership
 
@@ -102,7 +102,7 @@ def test_new_character_state_knows_every_rule(club, player):
     assert set(c.achievement_state.known_rules) == {r.key for r in all_rules()}
 
 
-@pytest.mark.story("U523")
+@pytest.mark.story("U532")
 def test_trigger_runs_one_sync_and_one_notice(
     club, character, monkeypatch, django_capture_on_commit_callbacks
 ):
@@ -121,7 +121,7 @@ def test_trigger_runs_one_sync_and_one_notice(
     assert "First steps" in notice.text
 
 
-@pytest.mark.story("U523")
+@pytest.mark.story("U532")
 def test_two_new_rules_give_one_notice(club, character):
     _play(club, character, 5)
     services.sync(character)
@@ -134,7 +134,7 @@ def test_two_new_rules_give_one_notice(club, character):
     assert "First steps" in notice.text and "Regular" in notice.text
 
 
-@pytest.mark.story("U523")
+@pytest.mark.story("U532")
 def test_archived_character_gets_rows_but_no_notice(club, character):
     _play(club, character, 1)
     character.archived_at = timezone.now()
@@ -144,7 +144,7 @@ def test_archived_character_gets_rows_but_no_notice(club, character):
     assert PlayerNotice.objects.count() == 0
 
 
-@pytest.mark.story("U521")
+@pytest.mark.story("U530")
 def test_give_and_remove(club, character, game_master, other_club):
     from accounts.models import Membership
 
@@ -166,7 +166,7 @@ def test_give_and_remove(club, character, game_master, other_club):
         services.remove(character.achievements.get(key="sessions_1"))
 
 
-@pytest.mark.story("U521")
+@pytest.mark.story("U530")
 def test_registry_order_and_duplicate_key():
     keys = [r.key for r in all_rules()]
     assert keys[:4] == ["sessions_1", "sessions_5", "sessions_10", "sessions_25"]
