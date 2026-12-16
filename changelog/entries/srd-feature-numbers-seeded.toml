@@ -1,0 +1,3 @@
+summary = "SRD features now come with their uses, recharge and level values. Run seed_srd_features --all --apply to fill them on features your club already has."
+audience = "admin"
+stories = ["U453"]

@@ -1,0 +1,4 @@
+summary = "An agent can propose a new tag, retiring a tag, or deleting a tag that nothing uses, and you approve each one."
+audience = "admin"
+stories = ["A90"]
+agent_tools = ["propose_tag", "propose_tag_retire", "propose_tag_delete", "list_item_tags"]

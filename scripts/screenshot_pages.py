@@ -29,25 +29,28 @@ MODAL_SELECTORS = {
     "buy_modal": "a[data-app-modal]",
     "tile_modal": "svg a[data-app-modal]",
     "grant_modal": 'a[data-app-modal][href*="/give/coins/"]',
+    "sell_modal": 'a[data-app-modal][hx-get*="/sell/"]',
     "quests-create-modal": 'a[data-app-modal][href*="/quests/manage/new/"]',
     "sell_junk_modal": 'a[data-app-modal][href*="/sell-junk/"]',
     "junk_modal": 'a[data-app-modal][href*="/junk/"]',
     "note_modal": 'a[data-app-modal][href*="/note/"]',
-    "archive_modal": 'a[data-app-modal][href*="/archive/"]',
-    "unarchive_modal": 'a[data-app-modal][href*="/unarchive/"]',
+    "archive_modal": 'a[data-app-modal][hx-get*="/archive/"]',
+    "unarchive_modal": 'a[data-app-modal][hx-get*="/unarchive/"]',
     "consume_modal": 'a[data-app-modal][href*="/consume/"]',
     "stall_buy_modal": 'a[data-app-modal][href*="/stall/"]',
     "give_items_modal": 'a[data-app-modal][href*="/give/items/"]',
     "promote_modal": 'a[data-app-modal][href*="/promote/"]',
     "status_modal": 'a[data-app-modal][href*="/status/"]',
     "where_to_buy_modal": 'a[data-app-modal][href*="/where-to-buy/"]',
-    "details_modal": 'a[data-app-modal][href*="/details-modal/"]',
+    "details_modal": 'a[data-app-modal][hx-get*="/details-modal/"]',
     "agenda_add_modal": "a.agenda-plus[data-app-modal]",
-    "print_session_pack_modal": 'a[data-app-modal][href*="print-session-pack-modal/"]',
+    "print_session_pack_modal": 'a[data-app-modal][hx-get*="print-session-pack-modal/"]',
     "roles_modal": 'a[data-app-modal][href*="/roles/"]',
 }
-# `sell_modal` submits a form (the confirm modal comes from a POST), so it has no link selector.
-MODAL_ACTIONS = set(MODAL_SELECTORS) | {"sell_modal"}
+# Some triggers sit in a closed dropdown. `screenshots._act` clicks the opener first.
+_MORE_MENU = 'button.dropdown-toggle[aria-label="More"]'
+MODAL_OPENERS = {"archive_modal": _MORE_MENU, "unarchive_modal": _MORE_MENU}
+MODAL_ACTIONS = set(MODAL_SELECTORS)
 
 
 @dataclass(frozen=True)
@@ -89,6 +92,20 @@ def _junk(aria):
     torch = Item.objects.filter(club=aria.club, name="Torch").first()
     if torch:
         JunkMark.objects.get_or_create(character=aria, item=torch, defaults={"quantity": 1})
+
+
+def _borin_starting_items_done(club):
+    """Borin's stall lists nothing while his starting equipment is unclaimed (404)."""
+    from django.utils import timezone
+
+    from accounts.models import User
+    from player_characters.models import Character
+
+    borin = Character.objects.filter(club=club, name="Borin Stonefist").first()
+    if borin is not None and not borin.starting_items_marked_done_at:
+        borin.starting_items_marked_done_by = User.objects.get(email="gm@example.com")
+        borin.starting_items_marked_done_at = timezone.now()
+        borin.save(update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"])
 
 
 def _point_request(club, aria):
@@ -224,6 +241,7 @@ def extra_fixtures(password=None):
     old_brannoc.shop_open = False
     old_brannoc.save()
     _role_users(club, password)
+    _borin_starting_items_done(club)
     _junk(aria)
     _point_request(club, aria)
     _player_written_items(club, aria)
@@ -276,6 +294,7 @@ def demo_objects() -> SimpleNamespace:
         enchantment=enchantment,
         aria=Character.objects.get(name="Aria Windrunner"),
         borin=Character.objects.get(name="Borin Stonefist"),
+        old_brannoc=Character.objects.get(club=club, name="Old Brannoc"),
         lantern=Shop.objects.get(name="The Rusty Lantern"),
         caravan=caravan,
         stock=ShopStock.objects.filter(shop=caravan).first(),
@@ -389,7 +408,6 @@ EXCLUDED = {
     "shops:enchantment_line_remove": "POST only.",
     "shops:enchantment_line_edit": "The demo data has no enchantment lines.",
     "shops:rotation_delete": "POST only.",
-    "shops:sell_item": "GET redirects to the shop; `shops-sell-modal` captures the confirm modal.",
     "shops:stock_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:enchanting_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:favorite_toggle": "POST only; htmx endpoint for favorite toggle.",
@@ -840,10 +858,9 @@ def _build_pages() -> list[Page]:
         P(
             "quests-create-modal",
             "gm",
-            _c("downtime:agenda"),
+            _c("downtime:agenda_add"),
             action="quests-create-modal",
             modal_url=_c("quests:create"),
-            widths=(1280,),
         ),
         # agent access
         P("agent-index", "gm", _c("agent_access:index")),
@@ -932,9 +949,9 @@ def _build_pages() -> list[Page]:
         P(
             "characters-unarchive-modal",
             "alice",
-            _c("characters:detail", "aria.pk"),
+            _c("characters:detail", "old_brannoc.pk"),
             action="unarchive_modal",
-            modal_url=_c("characters:unarchive", "aria.pk"),
+            modal_url=_c("characters:unarchive", "old_brannoc.pk"),
         ),
         P("characters-note", "alice", _c("characters:note", "aria.pk", "torch.pk")),
         P(
@@ -970,8 +987,13 @@ def _build_pages() -> list[Page]:
             action="sell_junk_modal",
             modal_url=_c("shops:sell_junk", "caravan.pk"),
         ),
-        # The confirm modal comes from a POST, so there is no fragment URL to fetch.
-        P("shops-sell-modal", "alice", _c("shops:detail", "caravan.pk"), action="sell_modal"),
+        P(
+            "shops-sell-modal",
+            "alice",
+            _c("shops:detail", "caravan.pk"),
+            action="sell_modal",
+            modal_url=_c("shops:sell_item", "caravan.pk", "owned_item.pk"),
+        ),
         # items
         P("items-references", "gm", _c("items:references")),
         P("items-spell-scrolls", "club_admin", _c("items:spell_scrolls")),

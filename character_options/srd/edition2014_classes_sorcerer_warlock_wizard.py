@@ -5,12 +5,20 @@ https://media.dndbeyond.com/compendium-images/srd/5.1/SRD_CC_v5.1.pdf), (c) Wiza
 Coast LLC, licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/).
 Pages read: Sorcerer and Draconic Bloodline 42-45; Warlock, invocations and The Fiend 46-51;
 Wizard and School of Evocation 52-54. Descriptions are short summaries, not the SRD text.
-Spellcasting, spell lists, scaling numbers and per-rest choices stay as text.
+Spell lists and per-rest choices stay as text. Uses, rests and class-table columns fill the
+number fields.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 
 EDITION = "2014"
+
+
+def _table(columns, *rows):
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
 
 
 def _proficiencies(die, saves, skills, weapons, armor):
@@ -118,6 +126,23 @@ SORCERER = SrdClass(
             "Cast Sorcerer spells using Charisma, with your own spells known. Cantrips known, "
             "spells known and spell slots grow as the Sorcerer table shows. Your focus can be "
             "an arcane focus.",
+            level_table=_table(
+                ["Cantrips", "Spells Known"],
+                (1, "4", "2"),
+                (2, "4", "3"),
+                (3, "4", "4"),
+                (4, "5", "5"),
+                (5, "5", "6"),
+                (6, "5", "7"),
+                (7, "5", "8"),
+                (8, "5", "9"),
+                (9, "5", "10"),
+                (10, "6", "11"),
+                (11, "6", "12"),
+                (13, "6", "13"),
+                (15, "6", "14"),
+                (17, "6", "15"),
+            ),
         ),
         SrdFeature(
             "Sorcerous Origin",
@@ -131,6 +156,29 @@ SORCERER = SrdClass(
             2,
             "You have Sorcery Points that grow with level. Convert spell slots to points, or "
             "spend points to create spell slots of level 5 or lower.",
+            recharge="long",
+            level_table=_table(
+                ["Sorcery Points"],
+                (2, "2"),
+                (3, "3"),
+                (4, "4"),
+                (5, "5"),
+                (6, "6"),
+                (7, "7"),
+                (8, "8"),
+                (9, "9"),
+                (10, "10"),
+                (11, "11"),
+                (12, "12"),
+                (13, "13"),
+                (14, "14"),
+                (15, "15"),
+                (16, "16"),
+                (17, "17"),
+                (18, "18"),
+                (19, "19"),
+                (20, "20"),
+            ),
         ),
         _metamagic(
             "Metamagic",
@@ -347,7 +395,14 @@ def _arcanum(spell_level, level, first=False):
     text = f"Choose a level {spell_level} Warlock spell. Cast it once per long rest, no slot."
     if first:
         text += " You gain more at levels 13, 15 and 17, one of each higher spell level."
-    return SrdFeature(f"Mystic Arcanum (level {spell_level} spell)", level, text)
+    return SrdFeature(
+        f"Mystic Arcanum (level {spell_level} spell)",
+        level,
+        text,
+        uses_kind="fixed",
+        uses_count=1,
+        recharge="long",
+    )
 
 
 WARLOCK = SrdClass(
@@ -381,6 +436,24 @@ WARLOCK = SrdClass(
             1,
             "Cast Warlock spells using Charisma. Slots are all one level and return after a "
             "short or long rest. Cantrips and spells known grow with level.",
+            level_table=_table(
+                ["Cantrips", "Spells Known"],
+                (1, "2", "2"),
+                (2, "2", "3"),
+                (3, "2", "4"),
+                (4, "3", "5"),
+                (5, "3", "6"),
+                (6, "3", "7"),
+                (7, "3", "8"),
+                (8, "3", "9"),
+                (9, "3", "10"),
+                (10, "4", "10"),
+                (11, "4", "11"),
+                (13, "4", "12"),
+                (15, "4", "13"),
+                (17, "4", "14"),
+                (19, "4", "15"),
+            ),
         ),
         SrdFeature(
             "Eldritch Invocations",
@@ -390,6 +463,16 @@ WARLOCK = SrdClass(
             choice_kind="option",
             choice_count=2,
             options=INVOCATION_OPTIONS,
+            level_table=_table(
+                ["Invocations Known"],
+                (2, "2"),
+                (5, "3"),
+                (7, "4"),
+                (9, "5"),
+                (12, "6"),
+                (15, "7"),
+                (18, "8"),
+            ),
         ),
         SrdFeature(
             "Pact Boon",
@@ -413,6 +496,9 @@ WARLOCK = SrdClass(
             20,
             "Spend 1 minute to call on your patron and regain all expended Pact Magic slots. "
             "Once per long rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
     ),
     subclasses=(
@@ -437,6 +523,9 @@ WARLOCK = SrdClass(
                     6,
                     "Add a d10 to an ability check or saving throw after you roll. Once per "
                     "short or long rest.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="short_or_long",
                 ),
                 SrdFeature(
                     "Fiendish Resilience",
@@ -450,6 +539,9 @@ WARLOCK = SrdClass(
                     "When you hit with an attack, banish the target through the lower planes. "
                     "It returns at the end of your next turn and takes psychic damage if it "
                     "is not a fiend. Once per long rest.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
             ),
         ),
@@ -472,6 +564,12 @@ WIZARD = SrdClass(
             "Cast Wizard spells using Intelligence from a spellbook. Prepare spells equal to "
             "your Intelligence modifier plus Wizard level. You can cast spells with the "
             "ritual tag as rituals, and copy new spells into your book.",
+            level_table=_table(
+                ["Cantrips"],
+                (1, "3"),
+                (4, "4"),
+                (10, "5"),
+            ),
         ),
         SrdFeature(
             "Arcane Recovery",
@@ -502,6 +600,7 @@ WIZARD = SrdClass(
             20,
             "Choose two level 3 Wizard spells in your book. Cast each once at level 3 "
             "without a slot per short or long rest.",
+            recharge="short_or_long",
         ),
     ),
     subclasses=(
@@ -537,6 +636,7 @@ WIZARD = SrdClass(
                     14,
                     "Deal maximum damage with a Wizard spell of level 1 to 5. The first use "
                     "is free. Each later use before a long rest hurts you, more each time.",
+                    recharge="long",
                 ),
             ),
         ),
