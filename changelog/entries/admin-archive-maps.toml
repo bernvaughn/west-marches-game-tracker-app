@@ -1,3 +1,2 @@
 summary = "Site admins can archive or unarchive several hex maps at once from the Django admin map list."
 audience = "admin"
-stories = ["M1"]
