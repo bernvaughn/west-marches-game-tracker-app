@@ -327,11 +327,47 @@ def create_option(kind_slug, club, name, edition=""):
         The created option instance.
     """
     kind = KINDS[kind_slug]
-    max_order = (
-        kind.model.objects.for_club(club).aggregate(max_order=Max("sort_order"))["max_order"] or 0
-    )
-    return kind.model.objects.create(
-        club=club, name=name, edition=edition, sort_order=max_order + 10
+    with transaction.atomic():
+        max_order = (
+            kind.model.objects.for_club(club).aggregate(max_order=Max("sort_order"))["max_order"]
+            or 0
+        )
+        option = kind.model.objects.create(
+            club=club, name=name, edition=edition, sort_order=max_order + 10
+        )
+        if kind_slug == "classes":
+            ensure_subclass_choice(option)
+    return option
+
+
+SUBCLASS_CHOICE_LEVEL = 3
+
+
+def ensure_subclass_choice(character_class):
+    """Add the "<Class> Subclass" feature to a class that has no subclass choice.
+
+    Does nothing when the class has any subclass-choice feature, active or not, so a
+    renamed, moved or turned-off choice is never added again.
+
+    Returns:
+        The new OptionFeature, or None when nothing was added.
+    """
+    features = OptionFeature.objects.filter(character_class=character_class)
+    if features.filter(choice_kind="subclass").exists():
+        return None
+    name = f"{character_class.name} Subclass"
+    if features.filter(name__iexact=name, edition=character_class.edition).exists():
+        return None
+    top = features.aggregate(top=Max("sort_order"))["top"] or 0
+    return OptionFeature.objects.create(
+        club=character_class.club,
+        character_class=character_class,
+        name=name,
+        level=SUBCLASS_CHOICE_LEVEL,
+        choice_kind="subclass",
+        choice_count=1,
+        edition=character_class.edition,
+        sort_order=top + 10,
     )
 
 

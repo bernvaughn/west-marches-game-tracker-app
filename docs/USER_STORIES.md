@@ -4216,7 +4216,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 This round adds user stories for character features, level choices and subclasses. It is docs only: it changes no code, no templates, and no migrations. The sheet shows skills, saving throws, the proficiency bonus, and the features of the character's class, subclass, species, background and feats. A level that asks for a choice prompts the player, and the app records the pick. It is a convenience, not a rules engine. It builds on the sheet (U35), the character options (A70, A71), the SRD credit on spell scrolls (U313), and death and archive (U138-U147). Multiclassing is a separate epic.
 
 ### Rules every story shares
-1. **A convenience, not a rules engine.** The app adds the ability modifier and the proficiency bonus. It does not work out AC, HP, attacks, spell slots, damage or feature numbers. Feature text says those.
+1. **A convenience, not a rules engine.** The app adds the ability modifier and the proficiency bonus. It works out feature uses and the level-table row from the feature's number fields only (see Round 74). It does not work out AC, HP, attacks, damage or combined spell slots. Feature text says those.
 2. **Summaries, not rule text.** Seeded feature summaries are at most 400 characters, written from the SRD PDF.
 3. **SRD only.** Seed content is the SRD 5.2.1 under CC-BY-4.0. A name that is not in the SRD gets no seeded features.
 4. **Seeding is explicit.** `seed_srd_features --club <slug>|--all` is a dry run unless `--apply` is given. New clubs get the content when they are created.
@@ -4583,6 +4583,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Both propose tools, bundle children and `update_pending_proposal` accept `gold_option_cp`. Omitted keeps the amount, null clears it, and a whole number of 1 or more sets it. Other values are refused.
 - The review page shows the gold amount before and after, and undo restores it.
 
+## Round 68: lower-case item tags (2026-12-16)
+
+**U408 Item tags are lower case.** As a club admin, I want item tags to be lower case, so that tag lists look consistent. *(items, agent_access)*
+- A new or renamed tag is saved in lower case, from the tag form, from an approved agent proposal and from the seeds.
+- A migration lower-cases the tags that exist. Enchantment rules, shop departments and shop buy lists keep using the same tags.
+- Proposals filed before the change still approve, and re-running a seed adds no duplicate tag.
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
@@ -4596,6 +4603,7 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 **U365 Wait for a subclass or feat the club has not added.** As a player, I want to wait for the option I want, so I can pick it once my club adds it. *(character_build)*
 - The pick says "Not available yet. Ask your club admin to add it, then choose here."
 - It offers the new subclass or feat once the admin adds it, with no other step.
+- A subclass choice no longer waits: see U409. Feats still wait.
 
 ## Round 60: rules edition (2026-12-15)
 
@@ -4748,11 +4756,96 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 
 **U407 Reset clears failed attempts.** As a player, I want a completed password reset to clear failed sign-in attempts, so I can sign in right after. *(accounts)*
 
-## Round 69: subclass choice lists the club's subclasses (2026-12-16)
+## Round 69: new classes get a subclass choice (2026-12-16)
 
-**U408 Subclass choice lists the club's active subclasses.** As a player, I want the subclass choice to name the subclasses my club really has, so the text is never out of date. *(character_build, character_options)*
+**U408 New classes get a subclass choice.** As a club admin, I want a class I add to get the feature "<Class> Subclass" at level 3 with a subclass choice, so players can pick a subclass without extra setup. *(character_options)*
+- It is made by the site form, an agent proposal and a bundle, with the class's edition.
+- Adding the first subclass to a class with no subclass choice makes it too.
+- I can change its level, rename it or turn it off. A turned-off choice is not added again.
+- SRD classes keep exactly one subclass choice per edition.
+
+**U409 A subclass choice shows only with a subclass.** As a player, I want the subclass choice to show only when my class has an active subclass for my edition, so I do not see a choice I cannot make. *(character_build)*
+- No feature row, open choice or "choices to make" notice shows until the class has a subclass.
+
+**U410 Catch-up for existing classes.** As a site admin, I want a command that adds the subclass choice to existing classes, so a custom class such as Pugilist works. *(character_options)*
+- `seed_subclass_choices` is a dry run until `--apply` and is safe to run twice.
+
+**A83 Agents' new classes get the subclass choice.** As a club admin's agent, I want a class I propose to get the subclass choice, and undo to remove it, so I need no extra proposal. *(agent_access)*
+- The review page shows a "Subclass choice" row.
+
+## Round 73: reliability (2026-12-16)
+
+**U440 A form that moves coins, items or downtime points saves once when it is posted twice.** As a game master or player, I want a form that moves coins, items or downtime points to save once when it is posted twice, so the ledger never pays twice. *(core, player_characters, downtime, accounts)*
+- Bulk award, adjust, consume, downtime point awards and inbox grants (single and batch) write once.
+- A repeated post writes nothing and says "This was already saved. It was not saved again."
+- A failed save does not use up the form, so the person can try again.
+
+**U441 The send button turns off while a form is sending.** As a player or game master, I want the send button to turn off while a form is sending, so a second click does not send it again. *(core)*
+- The button that was clicked still sends its value.
+- The form works again after the Back button or a finished htmx request.
+
+**U442 Session reminders still go out when the mail run is late.** As a player, I want my session reminder to arrive when the mail run is late, so I do not miss a game. *(mail)*
+- A run 30 minutes late still sends each due reminder once. Only the closest due reminder is sent.
+- A club with no mail settings uses the default reminder days.
+- No reminder goes out for a session that started or was cancelled.
+
+**U443 Each email goes out once and is retried after 1, 5 and 30 minutes.** As a player, I want each email to go out once and be retried when sending fails, so I get it exactly once. *(mail)*
+- Two mail runs at the same time send one email.
+- A failed send is retried after 1, 5 and 30 minutes, then marked failed.
+
+**U444 Error pages say what went wrong and link home.** As a player or game master, I want error pages that say what went wrong and link home, so I am never stuck on a raw page. *(core)*
+- The 400, 403, 404, 500 and expired-form pages use the site's look and have a "Back to home" link.
+- The 500 page shows when the database is down.
+
+**U445 A failed action shows a message, and a signed-out person goes to the sign-in page.** As a player or game master, I want a short message when an action fails, and the sign-in page when I am signed out, so I know what to do next. *(core)*
+- A failed request shows a message that says what to do next.
+- A signed-out person is sent to the sign-in page and comes back to the same page after signing in.
+
+**U446 The owner sees errors in the server log and can turn on error reports and a heartbeat.** As the site owner, I want errors in the server log, and error reports and a mail heartbeat that I can turn on, so I hear about a failure before players do. *(core, mail, deploy)*
+- Warnings and errors go to the server log.
+- Error reports and the heartbeat are off until a setting turns them on.
+- Reports and pings carry no names, email addresses or form contents.
+
+**U447 One mail worker runs all the time and restarts by itself.** As the site owner, I want one mail worker that runs all the time and restarts by itself, so mail keeps going after a crash or a deploy. *(mail, deploy)*
+- The worker runs the mail jobs once a minute. A failed run is logged and the next run goes on.
+- On stop it finishes the current run. A deploy restarts it with the new code.
+
+**U448 Old sessions, tokens, notices and emails are cleared every day.** As the site owner, I want old sign-in sessions, tokens, notices and emails cleared every day, so the database does not grow forever. *(core, mail, deploy)*
+- The job runs daily at 04:15 and catches up after the server was off.
+- It keeps form tokens 7 days, and old notices and sent emails 90 days.
+- One failed step does not stop the others.
+
+## Round 74: feature uses, recharge and level tables (2026-12-16)
+
+**U449 A feature shows its uses and recharge on the sheet.** As a player, I want a feature to show how many uses it has and when they come back, so I do not search the description for the number. *(character_build, player_characters)*
+- The line reads "3 uses, long rest", "1 use, dawn" or "Long rest" alone.
+- The app works the number out from the feature's fixed count, the proficiency bonus or an ability modifier (at least 1). A blank ability score shows "Uses: Wisdom modifier (at least 1)".
+- The line shows on screen and in print. A feature with no number fields looks as before.
+
+**U450 A feature shows its values for the character's class level.** As a player, I want a feature to show the row of its table for my level, so I see numbers such as "Energy dice: 6d8" at a glance. *(character_build, player_characters)*
+- A class feature uses that class's level, a subclass feature uses the level of its class, and a species or background feature uses the total level.
+- Below the first row of the table, no line shows.
+
+**U451 A club admin sets a feature's uses and recharge.** As a club admin, I want to set a feature's uses and recharge on the feature form, so my club's features show them. *(character_options)*
+- Uses are a fixed number (1 to 20), the proficiency bonus or an ability modifier. Recharge is short rest, long rest, short or long rest, or dawn.
+
+**U452 A club admin sets a feature's table of values by level.** As a club admin, I want to enter a small table of values by level on a feature, so the sheet shows the row for the character's level. *(character_options)*
+- A table has 1 to 12 columns and 1 to 20 rows. Levels are 1 to 20 and rise. A blank value shows a dash.
+
+**U453 SRD features come with their uses, recharge and values.** As a club admin, I want seeded SRD features to carry their uses, recharge and level values, so I do not type them. *(character_options)*
+- The seeder fills an existing SRD feature only when all five fields are blank.
+
+**U454 A club admin enters spell slots for a casting subclass.** As a club admin, I want to enter spell slots by level for a subclass such as Eldritch Knight, so players see their slots. *(character_options)*
+- A slot table is a level table with columns such as "1st" and "2nd". Slots are never combined across classes.
+
+**A83 Agents read and propose a feature's uses, recharge and level table.** As a club admin's agent, I want to read and propose a feature's number fields, so I can draft features with their numbers. *(agent_access)*
+- The same checks as the admin form apply. Old proposals without these fields still undo.
+
+## Round 75: subclass choice lists the club's subclasses (2026-12-16)
+
+**U455 Subclass choice lists the club's active subclasses.** As a player, I want the subclass choice to name the subclasses my club really has, so the text is never out of date. *(character_build, character_options)*
 - The sheet and the class feature list show the active subclasses of the class for the character's edition, in sort order.
 - With none, the page says so plainly.
 - The seeded text no longer names the SRD subclass. A text a club changed stays as it is.
 
-**A83 Agents read the subclasses of a subclass choice.** As a club admin's agent, I want `list_option_features` to list the active subclasses on a subclass choice, so I do not write them in the description. *(agent_access)*
+**A84 Agents read the subclasses of a subclass choice.** As a club admin's agent, I want `list_option_features` to list the active subclasses on a subclass choice, so I do not write them in the description. *(agent_access)*

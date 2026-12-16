@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Set up an authenticator app{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<div class="wm-auth-card">
+  <p class="wm-auth-brand wm-wordmark">{{ APP_NAME }}</p>
+  {% include "components/page_header.html" with title="Set up an authenticator app" %}
+  <p>Site admins sign in with a code from an authenticator app. Set it up once.</p>
+  <ol>
+    <li>Scan this code with your authenticator app.
+      <div class="my-3">{{ qr_svg }}</div>
+      Or type this secret into the app: <code>{{ secret }}</code></li>
+    <li>Enter the six-digit code that the app shows.</li>
+  </ol>
+  <form method="post" class="wm-form">
+    {% csrf_token %}
+    {% include "accounts/two_factor/_next.html" %}
+    {{ form }}
+    <div class="wm-form-actions">
+      <button type="submit" class="btn btn-primary">Confirm and sign in</button>
+    </div>
+  </form>
+  {% include "accounts/two_factor/_signout.html" %}
+</div>
+{% endblock %}

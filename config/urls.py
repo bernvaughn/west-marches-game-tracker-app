@@ -4,12 +4,12 @@ from django.urls import include, path
 
 from accounts import views as account_views
 from config import views as config_views
-from config.admin_site import rate_limit_admin_login
+from config.admin_site import use_site_login
 from mail.urls import club_urls, public_urls
 from play_sessions.urls import public_urlpatterns as play_sessions_public_urlpatterns
 
-# Wrap the admin login view with rate limiting before admin.site.urls is read.
-rate_limit_admin_login(admin.site)
+# Send the admin login to the normal sign-in page before admin.site.urls is read.
+use_site_login(admin.site)
 
 club_patterns = [
     path("", account_views.club_home, name="club_home"),

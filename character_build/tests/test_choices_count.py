@@ -4,12 +4,13 @@ import pytest
 from django.urls import reverse
 
 from character_build import choices
-from character_options.models import CharacterClass, OptionFeature
+from character_options.models import CharacterClass, OptionFeature, Subclass
 
 
 @pytest.fixture
 def setup(club, character):
     cls = CharacterClass.objects.create(club=club, name="Fighter")
+    Subclass.objects.create(club=club, character_class=cls, name="Battle Master")
     arch = OptionFeature.objects.create(
         club=club,
         character_class=cls,

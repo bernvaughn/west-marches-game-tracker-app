@@ -184,7 +184,7 @@ def _line(hero):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U408")
+@pytest.mark.story("U455")
 def test_subclass_line_follows_the_club_list(club, hero, fighter):
     _choice(club, fighter)
     assert _line(hero) == ("Your club has no Fighter subclass yet. Ask your club admin to add one.")
@@ -202,7 +202,7 @@ def test_subclass_line_follows_the_club_list(club, hero, fighter):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U408")
+@pytest.mark.story("U455")
 def test_subclass_line_hides_other_edition(club, hero, fighter):
     _choice(club, fighter)
     hero.rules_edition = "2014"
@@ -213,7 +213,7 @@ def test_subclass_line_hides_other_edition(club, hero, fighter):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U408")
+@pytest.mark.story("U455")
 def test_subclass_line_adds_no_query(club, hero, fighter):
     feature(club, character_class=fighter, name="A")
     Subclass.objects.create(club=club, character_class=fighter, name="Champion")

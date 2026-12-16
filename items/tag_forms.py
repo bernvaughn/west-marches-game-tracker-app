@@ -37,7 +37,7 @@ class ItemTagForm(forms.ModelForm):
         self.fields["name"].required = False
 
     def clean_name(self):
-        name = self.cleaned_data["name"].strip()
+        name = self.cleaned_data["name"].strip().lower()
         if not name:
             raise forms.ValidationError("Tag name cannot be blank.")
         if len(name) > 40:

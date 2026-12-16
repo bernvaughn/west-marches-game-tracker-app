@@ -207,7 +207,7 @@ def test_features_scope_and_active_only(call, secret, other_club, sources):
     assert "Darkvision" in [r["name"] for r in _data(res)["features"]]
 
 
-@pytest.mark.story("A83")
+@pytest.mark.story("A84")
 def test_subclass_choice_lists_subclasses(
     call, secret, club, fighter, django_assert_max_num_queries
 ):
@@ -226,7 +226,7 @@ def test_subclass_choice_lists_subclasses(
     assert rows["Second Wind"]["subclasses"] == []
 
 
-@pytest.mark.story("A83")
+@pytest.mark.story("A84")
 def test_subclass_choice_edition_rule(call, secret, club, fighter):
     OptionFeature.objects.create(
         club=club, character_class=fighter, name="Old", choice_kind="subclass", edition="2014"
@@ -239,7 +239,7 @@ def test_subclass_choice_edition_rule(call, secret, club, fighter):
     assert names == ["A", "C"]
 
 
-@pytest.mark.story("A83")
+@pytest.mark.story("A84")
 def test_subclass_queries_do_not_grow_per_row(call, secret, club, fighter):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext

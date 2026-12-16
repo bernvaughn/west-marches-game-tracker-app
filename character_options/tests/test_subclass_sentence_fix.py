@@ -23,7 +23,7 @@ def _row(club, fighter, text, name="Archetype"):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U408")
+@pytest.mark.story("U455")
 def test_exact_seeded_text_is_rewritten_and_restored(club, fighter):
     old, new = next(iter(SUBCLASS_SENTENCE_FIXES.items()))
     row = _row(club, fighter, old)
@@ -36,7 +36,7 @@ def test_exact_seeded_text_is_rewritten_and_restored(club, fighter):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U408")
+@pytest.mark.story("U455")
 def test_changed_description_is_kept(club, fighter):
     old = next(iter(SUBCLASS_SENTENCE_FIXES))
     row = _row(club, fighter, old + " Our club adds more.")
@@ -45,7 +45,7 @@ def test_changed_description_is_kept(club, fighter):
     assert row.description == old + " Our club adds more."
 
 
-@pytest.mark.story("U408")
+@pytest.mark.story("U455")
 def test_seed_data_has_no_srd_has_sentence():
     texts = [
         f.description

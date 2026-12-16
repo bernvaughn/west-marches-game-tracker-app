@@ -297,7 +297,7 @@ def test_links_srd_credit_and_layout_markup(club, club_admin, login, sources):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U408")
+@pytest.mark.story("U455")
 def test_class_feature_list_names_active_subclasses(club, club_admin, login, fighter):
     make(club, "character_class", fighter, name="Archetype", choice_kind="subclass", choice_count=1)
     Subclass.objects.create(club=club, character_class=fighter, name="Champion", sort_order=1)
@@ -313,7 +313,7 @@ def test_class_feature_list_names_active_subclasses(club, club_admin, login, fig
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U408")
+@pytest.mark.story("U455")
 def test_class_feature_list_subclass_queries_stay_flat(
     club, club_admin, login, fighter, django_assert_max_num_queries
 ):
