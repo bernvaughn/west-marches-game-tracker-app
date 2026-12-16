@@ -63,17 +63,17 @@ def _approve(club_admin, conn, payload=None):
 
 @pytest.fixture
 def potion_tag(club):
-    return ItemTag.objects.create(club=club, name="Potion")
+    return ItemTag.objects.create(club=club, name="potion")
 
 
 @pytest.fixture
 def weapon_tag(club):
-    return ItemTag.objects.create(club=club, name="Weapon")
+    return ItemTag.objects.create(club=club, name="weapon")
 
 
 @pytest.fixture
 def retired_tag(club):
-    return ItemTag.objects.create(club=club, name="Dust", retired=True)
+    return ItemTag.objects.create(club=club, name="dust", retired=True)
 
 
 # ---------------------------------------------------------------------------
@@ -84,13 +84,13 @@ def retired_tag(club):
 def test_validate_case_insensitive_returns_canonical_names(club, potion_tag, weapon_tag):
     """Trimming and case-insensitive match return the stored names in order."""
     cleaned = shop_validate(club, {"name": "The Shop", "departments": ["potion", " WEAPON "]})
-    assert cleaned["departments"] == ["Potion", "Weapon"]
+    assert cleaned["departments"] == ["potion", "weapon"]
 
 
 def test_validate_order_kept(club, potion_tag, weapon_tag):
     """The requested order is kept."""
-    cleaned = shop_validate(club, {"name": "The Shop", "departments": ["Weapon", "Potion"]})
-    assert cleaned["departments"] == ["Weapon", "Potion"]
+    cleaned = shop_validate(club, {"name": "The Shop", "departments": ["weapon", "potion"]})
+    assert cleaned["departments"] == ["weapon", "potion"]
 
 
 def test_validate_12_names_pass(club):
@@ -120,28 +120,28 @@ def test_validate_unknown_refused(club):
 def test_validate_retired_refused(club, retired_tag):
     """A retired tag is refused."""
     with pytest.raises(ChangeInvalid) as exc:
-        shop_validate(club, {"name": "The Shop", "departments": ["Dust"]})
-    assert exc.value.errors["departments"] == 'Department tag "Dust" is retired.'
+        shop_validate(club, {"name": "The Shop", "departments": ["dust"]})
+    assert exc.value.errors["departments"] == 'Department tag "dust" is retired.'
 
 
 def test_validate_repeated_refused(club, potion_tag):
     """A repeat, including a case variant, is refused."""
     with pytest.raises(ChangeInvalid) as exc:
         shop_validate(club, {"name": "The Shop", "departments": ["Potion", "potion"]})
-    assert exc.value.errors["departments"] == '"Potion" appears more than once.'
+    assert exc.value.errors["departments"] == '"potion" appears more than once.'
 
 
 def test_validate_non_list_refused(club):
     """A non-list value is refused."""
     with pytest.raises(ChangeInvalid) as exc:
-        shop_validate(club, {"name": "The Shop", "departments": "Potion"})
+        shop_validate(club, {"name": "The Shop", "departments": "potion"})
     assert exc.value.errors["departments"] == "departments must be a list of names."
 
 
 def test_validate_non_string_element_refused(club, potion_tag):
     """A non-string element is refused."""
     with pytest.raises(ChangeInvalid) as exc:
-        shop_validate(club, {"name": "The Shop", "departments": ["Potion", 7]})
+        shop_validate(club, {"name": "The Shop", "departments": ["potion", 7]})
     assert exc.value.errors["departments"] == "departments[1] must be a name."
 
 
@@ -178,11 +178,11 @@ def test_mcp_propose_shop_with_departments(call, gm_connection, club_admin, poti
         secret,
         "propose_shop",
         name="The Alchemist",
-        departments=["Potion", "Weapon"],
+        departments=["potion", "weapon"],
     )
     assert not err
     change = ProposedChange.objects.get(pk=res["structuredContent"]["proposed_change_id"])
-    assert change.payload["departments"] == ["Potion", "Weapon"]
+    assert change.payload["departments"] == ["potion", "weapon"]
 
     change = approve(change, club_admin)
     change.refresh_from_db()
@@ -192,15 +192,15 @@ def test_mcp_propose_shop_with_departments(call, gm_connection, club_admin, poti
         .order_by("position")
         .values_list("tag__name", flat=True)
     )
-    assert deps == ["Potion", "Weapon"]
-    assert change.applied["departments"] == ["Potion", "Weapon"]
+    assert deps == ["potion", "weapon"]
+    assert change.applied["departments"] == ["potion", "weapon"]
     assert change.applied["department_tag_ids"] == list(
         shop.departments.order_by("position").values_list("tag_id", flat=True)
     )
 
     err, res = call(secret, "get_shop", shop_id=shop.pk)
     assert not err
-    assert res["structuredContent"]["departments"] == ["Potion", "Weapon"]
+    assert res["structuredContent"]["departments"] == ["potion", "weapon"]
 
 
 def test_get_shop_departments_empty_when_none(call, gm_connection, club_admin):
@@ -220,13 +220,13 @@ def test_get_shop_departments_empty_when_none(call, gm_connection, club_admin):
 def test_diff_shows_departments_row(club_admin, gm_connection, potion_tag, weapon_tag):
     """The diff gains a Departments row after Buy percent."""
     conn, _ = gm_connection
-    change, _ = _propose(conn, {**DEFAULT_PAYLOAD, "departments": ["Potion", "Weapon"]})
+    change, _ = _propose(conn, {**DEFAULT_PAYLOAD, "departments": ["potion", "weapon"]})
     change.refresh_from_db()
     kind = get_kind("shop_create")
     rows = kind.diff(change)
     labels = {row.label: row.after for row in rows}
     assert labels["Buy percent"] == "60"
-    assert labels["Departments"] == "1. Potion, 2. Weapon"
+    assert labels["Departments"] == "1. potion, 2. weapon"
 
 
 def test_diff_no_departments_key(club_admin, gm_connection):
@@ -245,7 +245,7 @@ def test_review_page_preview_shows_departments(
     """The review page (client GET) shows the ordered tags in the shop card."""
     conn, _secret = gm_connection
     change, shop = _approve(
-        club_admin, conn, {**DEFAULT_PAYLOAD, "departments": ["Potion", "Weapon"]}
+        club_admin, conn, {**DEFAULT_PAYLOAD, "departments": ["potion", "weapon"]}
     )
 
     client.force_login(club_admin)
@@ -254,8 +254,8 @@ def test_review_page_preview_shows_departments(
     assert resp.status_code == 200
     content = resp.content.decode()
     assert "Departments" in content
-    assert "1. Potion, 2. Weapon" in content
-    assert content.find("Potion") < content.find("Weapon")
+    assert "1. potion, 2. weapon" in content
+    assert content.find("potion") < content.find("weapon")
 
 
 # ---------------------------------------------------------------------------
@@ -271,13 +271,13 @@ def test_validate_mcp_tool_returns_departments_diff_row(
         secret,
         "validate",
         kind="shop_create",
-        payload={"name": "The Shop", "departments": ["Potion", "Weapon"]},
+        payload={"name": "The Shop", "departments": ["potion", "weapon"]},
     )
     assert not err
     structured = res["structuredContent"]
     assert structured["valid"] is True
     diff = {row["label"]: row["after"] for row in structured["diff"]}
-    assert diff["Departments"] == "1. Potion, 2. Weapon"
+    assert diff["Departments"] == "1. potion, 2. weapon"
 
 
 def test_validate_mcp_tool_refuses_bad_departments(call, gm_connection):
@@ -302,12 +302,12 @@ def test_validate_mcp_tool_refuses_bad_departments(call, gm_connection):
 def test_apply_refuses_when_tag_retired_after_propose(club_admin, gm_connection, potion_tag):
     """A tag retired after the proposal leaves the change pending, no shop."""
     conn, _ = gm_connection
-    change, _ = _propose(conn, {**DEFAULT_PAYLOAD, "departments": ["Potion"]})
+    change, _ = _propose(conn, {**DEFAULT_PAYLOAD, "departments": ["potion"]})
 
     potion_tag.retired = True
     potion_tag.save()
 
-    with pytest.raises(ChangeInvalid, match='Department tag "Potion" is retired'):
+    with pytest.raises(ChangeInvalid, match='Department tag "potion" is retired'):
         approve(change, club_admin)
 
     change.refresh_from_db()
@@ -326,7 +326,7 @@ def test_undo_removes_shop_and_departments(club_admin, gm_connection, potion_tag
     """Undo deletes the shop; its department rows cascade-delete."""
     conn, _ = gm_connection
     change, shop = _approve(
-        club_admin, conn, {**DEFAULT_PAYLOAD, "departments": ["Potion", "Weapon"]}
+        club_admin, conn, {**DEFAULT_PAYLOAD, "departments": ["potion", "weapon"]}
     )
     shop_pk = shop.pk
 
@@ -341,9 +341,9 @@ def test_undo_removes_shop_and_departments(club_admin, gm_connection, potion_tag
 def test_undo_refuses_after_departments_edited(club_admin, gm_connection, potion_tag):
     """Editing the live departments refuses undo, change stays approved."""
     conn, _ = gm_connection
-    change, shop = _approve(club_admin, conn, {**DEFAULT_PAYLOAD, "departments": ["Potion"]})
+    change, shop = _approve(club_admin, conn, {**DEFAULT_PAYLOAD, "departments": ["potion"]})
 
-    weapon_tag = ItemTag.objects.create(club=conn.club, name="Weapon")
+    weapon_tag = ItemTag.objects.create(club=conn.club, name="weapon")
     ShopDepartment.objects.create(shop=shop, tag=weapon_tag, position=2)
 
     with pytest.raises(ChangeNotUndoable, match="The shop was edited after it was created"):
@@ -368,7 +368,7 @@ def test_bundle_shop_with_departments_approve_whole(
         {
             "temp_id": "$shop1",
             "kind": "shop_create",
-            "payload": {"name": "Bundle Shop", "departments": ["Potion", "Weapon"]},
+            "payload": {"name": "Bundle Shop", "departments": ["potion", "weapon"]},
         }
     ]
     change, _ = propose_bundle_svc(conn, children, name="Dept bundle")
@@ -379,7 +379,7 @@ def test_bundle_shop_with_departments_approve_whole(
     applied = change.applied["children"]
     shop = Shop.objects.get(pk=applied["$shop1"]["id"])
     deps = list(shop.departments.order_by("position").values_list("tag__name", flat=True))
-    assert deps == ["Potion", "Weapon"]
+    assert deps == ["potion", "weapon"]
 
 
 def test_bundle_dry_run_keeps_departments_and_writes_nothing(club, potion_tag, weapon_tag):
@@ -393,13 +393,13 @@ def test_bundle_dry_run_keeps_departments_and_writes_nothing(club, potion_tag, w
                 {
                     "temp_id": "$shop1",
                     "name": "Bundle Shop",
-                    "departments": ["Potion", "Weapon"],
+                    "departments": ["potion", "weapon"],
                 }
             ],
         },
     )
     shop_child = cleaned["children"][0]
-    assert shop_child["payload"]["departments"] == ["Potion", "Weapon"]
+    assert shop_child["payload"]["departments"] == ["potion", "weapon"]
     assert Shop.objects.for_club(club).count() == 0
     assert ShopDepartment.objects.count() == 0
 

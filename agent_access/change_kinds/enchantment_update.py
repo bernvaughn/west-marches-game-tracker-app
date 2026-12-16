@@ -20,6 +20,7 @@ from .enchantment import (
     enchantment_diff_rows,
     enchantment_state,
     name_pattern_taken,
+    stale_key,
     tags_for_names,
     validate_enchantment_fields,
 )
@@ -123,7 +124,7 @@ def snapshot(club, cleaned: dict) -> dict:
 
 def apply(change, actor):
     enchantment = find_enchantment(change.club, change.before.get("enchantment_id"), lock=True)
-    if enchantment_state(enchantment) != comparable_state(change.before["state"]):
+    if stale_key(enchantment_state(enchantment)) != stale_key(change.before["state"]):
         raise ChangeInvalid(STALE)
     payload = convert_legacy_enchantment_traits(
         change.club, change.effective_payload or {}, current=enchantment_state(enchantment)
@@ -161,7 +162,7 @@ def undo(change, actor) -> None:
     )
     if enchantment is None:
         raise ChangeNotUndoable("The enchantment no longer exists")
-    if enchantment_state(enchantment) != comparable_state(applied["state"]):
+    if stale_key(enchantment_state(enchantment)) != stale_key(applied["state"]):
         raise ChangeNotUndoable("The enchantment was edited after it was changed")
     old = comparable_state(change.before["state"])
     if name_pattern_taken(change.club, old["name_pattern"], exclude_id=enchantment.pk):
@@ -171,9 +172,10 @@ def undo(change, actor) -> None:
         if clash:
             raise ChangeNotUndoable(clash)
     tags = {}
+    club_tags = {t.name.lower(): t for t in ItemTag.objects.filter(club=change.club)}
     for field in TAG_FIELDS:
-        rows = list(ItemTag.objects.filter(club=change.club, name__in=old[field]))
-        if len(rows) != len(old[field]):
+        rows = [club_tags.get(name.lower()) for name in old[field]]
+        if None in rows:
             raise ChangeNotUndoable("A tag the enchantment used no longer exists")
         tags[field] = rows
     with transaction.atomic():
