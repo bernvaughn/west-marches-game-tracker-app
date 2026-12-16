@@ -82,7 +82,13 @@ class ChoiceForm(forms.Form):
         cast(AvailableItemField, self.fields["item_id"]).queryset = available_items(
             club, gate.get("item_id")
         )
-        tags = ItemTag.objects.filter(club=club).filter(Q(retired=False) | Q(name=gate.get("tag")))
+        gate_tag = gate.get("tag")
+        match = Q(name__iexact=gate_tag) if gate_tag else Q(pk__in=[])
+        tags = ItemTag.objects.filter(club=club).filter(Q(retired=False) | match)
+        if gate_tag:
+            stored = next((t.name for t in tags if t.name.lower() == gate_tag.lower()), None)
+            if stored:
+                self.initial["tag"] = stored
         cast(forms.ChoiceField, self.fields["tag"]).choices = [("", "---------")] + [
             (tag.name, f"{tag.name} (retired)" if tag.retired else tag.name)
             for tag in tags.order_by("name")

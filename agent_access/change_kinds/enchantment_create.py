@@ -10,11 +10,11 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .enchantment import (
     ENCHANTMENT_FIELDS,
     TAG_FIELDS,
-    comparable_state,
     convert_legacy_enchantment_traits,
     enchantment_diff_rows,
     enchantment_state,
     name_pattern_taken,
+    stale_key,
     tags_for_names,
     validate_enchantment_fields,
 )
@@ -78,7 +78,7 @@ def undo(change, actor) -> None:
     )
     if enchantment is None:
         raise ChangeNotUndoable("The enchantment no longer exists")
-    if enchantment_state(enchantment) != comparable_state((change.applied or {}).get("state")):
+    if stale_key(enchantment_state(enchantment)) != stale_key((change.applied or {}).get("state")):
         raise ChangeNotUndoable("The enchantment was changed after it was approved")
     count = enchantment.generated_items.count()
     if count:
