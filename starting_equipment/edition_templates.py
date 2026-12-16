@@ -87,6 +87,7 @@ def _copy_custom_entries(old, new, report: EditionTemplateReport) -> None:
             min_level=entry.min_level,
             max_level=entry.max_level,
             coins_cp=entry.coins_cp,
+            gold_option_cp=entry.gold_option_cp,
         )
         StartingEquipmentClassLine.objects.bulk_create(
             StartingEquipmentClassLine(
@@ -114,6 +115,7 @@ def _copy_custom_entries(old, new, report: EditionTemplateReport) -> None:
             template=new,
             background_option=entry.background_option,
             coins_cp=entry.coins_cp,
+            gold_option_cp=entry.gold_option_cp,
         )
         StartingEquipmentBackgroundLine.objects.bulk_create(
             StartingEquipmentBackgroundLine(
