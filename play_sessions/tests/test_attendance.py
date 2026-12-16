@@ -1,6 +1,6 @@
 """Tests for attendance feature (P5, P6, P14, P15)."""
 
-from datetime import UTC
+from datetime import UTC, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -679,7 +679,7 @@ def test_bringing_view_attendance_page_shows_badge_and_button(client):
 def test_bringing_view_before_start_refused(client):
     club, gm, player, session = _make_club_and_session()
     # Session has not started yet
-    session.starts_at = timezone.datetime(2030, 1, 1, 18, 0, tzinfo=UTC)
+    session.starts_at = timezone.now() + timedelta(days=1)
     session.save()
     char = Character.objects.create(name="Char", club=club, owner=player)
 
