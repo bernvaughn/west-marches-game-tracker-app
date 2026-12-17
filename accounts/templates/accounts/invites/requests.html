@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Waiting to join{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'accounts:index' club.slug as back %}
+{% include "components/page_header.html" with title="Waiting to join" subtitle="People who asked to join, and people you invited by email." back_url=back back_label="People" %}
+{% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
+<div class="wm-narrow-block">
+{% include "components/section_open.html" with title="Asked to join" %}
+{% if asked %}
+<ul class="list-group mb-3">{% for jr in asked %}
+  {% firstof jr.user.display_name jr.user.email as who %}
+  <li class="list-group-item">
+    <strong>{{ who }}</strong>
+    <div class="text-muted small">{{ jr.user.email }}</div>
+    <div class="text-muted small mb-2">{{ jr.link.label|default:"No label" }} · Asked {{ jr.created_at|date }}</div>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{% url 'invites:approve' club.slug jr.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit" aria-label="Approve {{ who }}">Approve</button></form>
+      <form method="post" action="{% url 'invites:decline' club.slug jr.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Decline {{ who }}">Decline</button></form>
+    </div>
+  </li>{% endfor %}
+</ul>
+{% else %}
+{% include "components/empty_state.html" with text="Nobody is waiting." icon="person-plus" %}
+{% endif %}
+{% include "components/section_close.html" %}
+{% include "components/section_open.html" with title="Invited by email" %}
+<p class="text-muted small">They accept or decline on their home page.</p>
+{% if offers %}
+<ul class="list-group mb-3">{% for jr in offers %}
+  <li class="list-group-item">
+    <strong>{% firstof jr.user.display_name jr.user.email %}</strong>
+    <div class="text-muted small">Invited {{ jr.created_at|date }}{% if jr.created_by %} by {% firstof jr.created_by.display_name jr.created_by.email %}{% endif %}</div>
+    <div class="text-muted small">Expires {{ jr.expires_at|date }}</div>
+  </li>{% endfor %}
+</ul>
+{% else %}
+{% include "components/empty_state.html" with text="No open email invitations." icon="envelope" %}
+{% endif %}
+{% include "components/section_close.html" %}
+</div>
+{% endblock %}

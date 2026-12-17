@@ -49,7 +49,7 @@ def test_finds_each_kind_caps_at_five_and_returns_four_keys(login, club, club_ad
     data = results(login, club, club_admin, "hero")
     assert len(data) == 5  # six matches, capped at five per kind
     assert [r["kind"] for r in data] == ["character"] * 5
-    assert set(data[0]) == {"kind", "label", "detail", "url"}
+    assert set(data[0]) == {"kind", "label", "detail", "url", "actions"}
 
     data = results(login, club, club_admin, "rope")
     assert data == [

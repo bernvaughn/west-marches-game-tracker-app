@@ -1,7 +1,7 @@
 /* Command Palette (Contract): Client-side only, indexes nav entries.
    Activated with Cmd/Ctrl+K. Searches navigation entries from the side menu
    and, when a search URL is present, club records (characters, items, shops,
-   quests and people) from the accounts:search JSON endpoint.
+   quests and people, plus GM actions for characters) from the accounts:search JSON endpoint.
 */
 // Register before Alpine starts: alpine.min.js queues Alpine.start() in a
 // microtask that runs right after it executes, before DOMContentLoaded.
@@ -22,6 +22,7 @@ document.addEventListener("alpine:init", function () {
     shop: "Shops",
     quest: "Quests",
     person: "People",
+    action: "Actions",
   };
 
   // Collect navigation entries from the side menu
@@ -216,13 +217,34 @@ document.addEventListener("alpine:init", function () {
             if (!data || this.controller !== controller || this.query.trim() !== sentQuery) {
               return;
             }
-            this.results = (data.results || []).map((r) => ({
-              label: r.label,
-              url: r.url,
-              group: KIND_LABELS[r.kind] || "",
-              detail: r.detail || "",
-              kind: r.kind,
-            }));
+            // Character rows, then their GM actions under "Actions", then the rest.
+            const characters = [];
+            const actions = [];
+            const others = [];
+            (data.results || []).forEach((r) => {
+              const row = {
+                label: r.label,
+                url: r.url,
+                group: KIND_LABELS[r.kind] || "",
+                detail: r.detail || "",
+                kind: r.kind,
+              };
+              if (r.kind === "character") {
+                characters.push(row);
+                (r.actions || []).forEach((a) => {
+                  actions.push({
+                    label: a.label,
+                    url: a.url,
+                    group: KIND_LABELS.action,
+                    detail: "",
+                    kind: "action",
+                  });
+                });
+              } else {
+                others.push(row);
+              }
+            });
+            this.results = [...characters, ...actions, ...others];
             this.filterEntries();
           })
           .catch(() => {

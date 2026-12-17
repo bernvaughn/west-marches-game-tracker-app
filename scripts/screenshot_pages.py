@@ -326,6 +326,7 @@ def demo_objects() -> SimpleNamespace:
 EXCLUDED = {
     "ledger:parcels": "GM loot parcel list; the demo has no parcels, capture it by hand.",
     "ledger:parcel_create": "GM loot parcel form; capture it by hand.",
+    "characters:bulk_award_loot": "Fragment for one container row; needs an item id.",
     "ledger:parcel_edit": "GM loot parcel form; the demo has no parcels, capture it by hand.",
     "ledger:parcel_delete": "POST only.",
     "accounts:home_pin": "POST only.",
@@ -571,6 +572,7 @@ EXCLUDED = {
     "play_sessions:session_cancel": "POST only; cancels a session.",
     # Play session attendance URLs require a session PK and club context
     "play_sessions:attendance": "Attendance page; requires session PK and club context.",
+    "play_sessions:wrapup": "GM wrap-up form; needs a session PK, a reviewer captures it by hand.",
     "play_sessions:rsvp_for": "POST-only RSVP override; requires session PK and club context.",
     "play_sessions:bringing": "POST-only HTMX endpoint; creates an AttendanceHint.",
     # Mail contact/test email (E10, E11)
