@@ -14,7 +14,7 @@ from character_options.models import CharacterClass
 from core import request_memo
 from player_characters.models import CharacterAddedClass
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("Pages stay fast in a big club")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U562")]
 
 
 def _count(ctx, table):
