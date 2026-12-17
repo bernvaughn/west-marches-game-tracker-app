@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from .views import (
     club_archive,
@@ -59,7 +60,12 @@ urlpatterns = [
         dashboard_consumables.ConsumableConsumeView.as_view(),
         name="consumable_consume_partial",
     ),
-    path("whitelist/", people.whitelist, name="whitelist"),
+    path("invited/", people.whitelist, name="whitelist"),
+    path(
+        "whitelist/",
+        RedirectView.as_view(pattern_name="accounts:whitelist", permanent=True, query_string=True),
+        name="whitelist_old",
+    ),
     path(
         "members/<int:membership_id>/reset-password/",
         passwords.reset_password,

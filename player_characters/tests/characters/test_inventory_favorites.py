@@ -7,6 +7,7 @@ from ledger.models import LedgerEntry
 from ledger.services import Line, record
 from player_characters.favorites import FavoriteError, favorite_item_ids, set_favorite
 from player_characters.models import FavoriteItem
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
 
@@ -179,7 +180,7 @@ def test_favorite_rows_appear_first(club, login, player, owned, item, third_item
     # item=Rope, third_item=Bow, fourth_item=Cloak (alphabetical: Bow, Cloak, Rope)
     # Star the last one alphabetically (Cloak)
     set_favorite(owned, fourth_item, True)
-    body = login(player).get(sheet_url(club, owned)).content.decode()
+    body = strip_tokens(login(player).get(sheet_url(club, owned)))
     # Find positions of item names in the HTML
     pos_cloak = body.index(fourth_item.name)
     pos_rope = body.index(item.name)
@@ -195,7 +196,7 @@ def test_multiple_favorites_keep_name_order(
     record(owned, "award", [Line(item=third_item, quantity=1), Line(item=fourth_item, quantity=1)])
     set_favorite(owned, item, True)  # Rope
     set_favorite(owned, fourth_item, True)  # Cloak
-    body = login(player).get(sheet_url(club, owned)).content.decode()
+    body = strip_tokens(login(player).get(sheet_url(club, owned)))
     pos_rope = body.index(item.name)
     pos_cloak = body.index(fourth_item.name)
     pos_bow = body.index(third_item.name)
@@ -210,7 +211,7 @@ def test_favorite_appears_above_player_written_entry(club, login, player, owned,
 
     PlayerItem.objects.create(character=owned, name="Player Sword", quantity=1, club=club)
     set_favorite(owned, item, True)
-    body = login(player).get(sheet_url(club, owned)).content.decode()
+    body = strip_tokens(login(player).get(sheet_url(club, owned)))
     pos_item = body.index(item.name)
     pos_player = body.index("Player Sword")
     assert pos_item < pos_player
