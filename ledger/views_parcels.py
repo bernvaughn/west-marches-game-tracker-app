@@ -1,180 +1,78 @@
+from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.db import IntegrityError, transaction
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.permissions import admin_or_gm_required
+from accounts.scoping import club_get_object_or_404
 
 from .models import LootParcel
-from .parcels import ParcelForm, ParcelLineFormSet, check_not_empty, parcel_prefill, parcels_for
+from .parcels import ParcelForm, ParcelLineFormSet, check_not_empty, parcels_for
+
+DUPLICATE = "A parcel with this name already exists."
 
 
 @admin_or_gm_required
 def parcel_list(request, club_slug):
     """List all loot parcels for a club."""
-    parcels = parcels_for(request.club)
-    return render(
-        request,
-        "ledger/parcels/list.html",
-        {
-            "parcels": parcels,
-            "club": request.club,
-        },
-    )
+    parcels = parcels_for(request.club).prefetch_related("lines__item")
+    return render(request, "ledger/parcels/list.html", {"parcels": parcels, "club": request.club})
 
 
 @admin_or_gm_required
+@require_http_methods(["GET", "POST"])
 def parcel_create(request, club_slug):
-    """Create a new loot parcel."""
-    if request.method == "POST":
-        form = ParcelForm(request.POST, club=request.club)
-        formset = ParcelLineFormSet(request.POST, prefix="line")
-        formset.club = request.club
-        if form.is_valid() and formset.is_valid():
-            try:
-                check_not_empty(form, formset)
-            except ValidationError as exc:
-                form.add_error(None, exc)
-            else:
-                parcel = form.save(commit=False)
-                parcel.club = request.club
-                parcel.created_by = request.user
-                parcel.save()
-                formset.instance = parcel
-                formset.save()
-                return redirect("ledger:parcels", club_slug=request.club.slug)
-    else:
-        form = ParcelForm(club=request.club)
-        formset = ParcelLineFormSet(prefix="line")
-        formset.club = request.club
-    return render(
-        request,
-        "ledger/parcels/form.html",
-        {
-            "form": form,
-            "formset": formset,
-            "club": request.club,
-        },
-    )
+    return _form_view(request, None)
 
 
 @admin_or_gm_required
+@require_http_methods(["GET", "POST"])
 def parcel_edit(request, club_slug, pk):
-    """Edit an existing loot parcel."""
-    parcel = get_object_or_404(LootParcel, pk=pk, club=request.club)
-    if request.method == "POST":
-        form = ParcelForm(request.POST, instance=parcel, club=request.club)
-        formset = ParcelLineFormSet(request.POST, instance=parcel, prefix="line")
-        formset.club = request.club
-        if form.is_valid() and formset.is_valid():
-            try:
-                check_not_empty(form, formset)
-            except ValidationError as exc:
-                form.add_error(None, exc)
-            else:
-                form.save()
-                formset.save()
-                return redirect("ledger:parcels", club_slug=request.club.slug)
-    else:
-        form = ParcelForm(instance=parcel, club=request.club)
-        formset = ParcelLineFormSet(instance=parcel, prefix="line")
-        formset.club = request.club
-    return render(
-        request,
-        "ledger/parcels/form.html",
-        {
-            "form": form,
-            "formset": formset,
-            "club": request.club,
-        },
-    )
+    parcel = club_get_object_or_404(request, LootParcel, pk=pk)
+    return _form_view(request, parcel)
 
 
 @admin_or_gm_required
+@require_POST
 def parcel_delete(request, club_slug, pk):
-    """Delete a loot parcel."""
-    parcel = get_object_or_404(LootParcel, pk=pk, club=request.club)
-    if request.method == "POST":
-        parcel.delete()
-        return redirect("ledger:parcels", club_slug=request.club.slug)
-    return render(
-        request,
-        "ledger/parcels/delete.html",
-        {
-            "parcel": parcel,
-            "club": request.club,
-        },
-    )
+    parcel = club_get_object_or_404(request, LootParcel, pk=pk)
+    name = parcel.name
+    parcel.delete()
+    messages.success(request, f"Deleted {name}. Awards already given stay.")
+    return redirect("ledger:parcels", club_slug=request.club.slug)
 
 
-def parcel_form_view(request, pk):
-    """Handle both create and edit views."""
-    if pk:
-        parcel = get_object_or_404(LootParcel, pk=pk, club=request.club)
-    else:
-        parcel = None
+def _form_view(request, parcel):
+    club = request.club
     if request.method == "POST":
-        form = ParcelForm(request.POST, instance=parcel, club=request.club)
+        form = ParcelForm(request.POST, instance=parcel, club=club)
         formset = ParcelLineFormSet(request.POST, instance=parcel, prefix="line")
-        formset.club = request.club
+        formset.club = club
         if form.is_valid() and formset.is_valid():
             try:
                 check_not_empty(form, formset)
             except ValidationError as exc:
                 form.add_error(None, exc)
             else:
-                with transaction.atomic():
-                    if not parcel:
-                        form.instance.club = request.club
-                        form.instance.created_by = request.user
-                    form.save()
-                    formset.save()
-                return redirect("ledger:parcels", club_slug=request.club.slug)
+                try:
+                    with transaction.atomic():
+                        saved = form.save(commit=False)
+                        if parcel is None:
+                            saved.club = club
+                            saved.created_by = request.user
+                        saved.save()
+                        formset.instance = saved
+                        formset.save()
+                except IntegrityError:
+                    form.add_error("name", DUPLICATE)
+                else:
+                    messages.success(request, "Parcel saved.")
+                    return redirect("ledger:parcels", club_slug=club.slug)
     else:
-        form = ParcelForm(instance=parcel, club=request.club)
+        form = ParcelForm(instance=parcel, club=club)
         formset = ParcelLineFormSet(instance=parcel, prefix="line")
-        formset.club = request.club
+        formset.club = club
     return render(
-        request,
-        "ledger/parcels/form.html",
-        {
-            "form": form,
-            "formset": formset,
-            "club": request.club,
-        },
-    )
-
-
-def parcel_list_json(request):
-    """JSON endpoint for parcel list (used by AJAX)."""
-    parcels = parcels_for(request.club)
-    data = []
-    for parcel in parcels:
-        data.append(
-            {
-                "id": parcel.id,
-                "name": parcel.name,
-                "coins": parcel.coins,
-                "created_by": parcel.created_by_id,
-                "updated": parcel.updated,
-            }
-        )
-    return JsonResponse(data, safe=False)
-
-
-def parcel_prefill_view(request):
-    """View for the parcel picker form."""
-    parcel_id = request.GET.get("parcel")
-    if not parcel_id or not parcel_id.isdigit():
-        return redirect(request.path)
-    parcel = get_object_or_404(LootParcel, pk=int(parcel_id), club=request.club)
-    prefill_data = parcel_prefill(parcel)
-    return render(
-        request,
-        "ledger/parcels/_parcel_picker.html",
-        {
-            "parcel": parcel,
-            "prefill_data": prefill_data,
-            "club": request.club,
-        },
+        request, "ledger/parcels/form.html", {"form": form, "formset": formset, "club": club}
     )

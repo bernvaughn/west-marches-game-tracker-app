@@ -138,17 +138,18 @@ def test_duplicate_name_refused(club, game_master, login, parcel):
 
 
 def test_same_name_other_club_allowed(club, other_club, game_master, login, item):
-    LootParcel.objects.create(club=club, name="Shared Name", coins=0, created_by=game_master)
+    LootParcel.objects.create(club=other_club, name="Shared Name", coins=5, created_by=game_master)
     client = login(game_master)
-    url = reverse("ledger:parcel_create", args=[other_club.slug])
+    url = reverse("ledger:parcel_create", args=[club.slug])
     data = {
         "name": "Shared Name",
-        "coins": 0,
+        "coins": 5,
         "line-TOTAL_FORMS": 0,
         "line-INITIAL_FORMS": 0,
     }
     response = client.post(url, data)
     assert response.status_code == 302
+    assert LootParcel.objects.filter(club=club, name="Shared Name").exists()
 
 
 def test_duplicate_item_line_refused(club, game_master, login, item):
