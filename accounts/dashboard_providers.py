@@ -157,6 +157,10 @@ class ConsumablesDashboardProvider(BaseDashboardProvider):
     template = "accounts/_dashboard_consumables.html"
 
     def _consumable_rows(self, character) -> list[tuple[Item, int]]:
+        key = ("consumable_rows", character.pk)
+        return list(memo(key, lambda: self._build_consumable_rows(character)))
+
+    def _build_consumable_rows(self, character) -> list[tuple[Item, int]]:
         """Return list of (item, quantity) for consumable items the character has.
 
         Loads all items in a single query and filters to consumables.
@@ -298,12 +302,7 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
     template = "accounts/_dashboard_my_messages.html"
 
     def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        messages = (
-            club_queryset(request, Message)
-            .filter(sender=membership)
-            .select_related("character")
-            .order_by("-created")[:20]
-        )
+        messages = self._messages(request, club, membership)
 
         message_rows = []
         for msg in messages:
@@ -338,7 +337,18 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
         }
 
     def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        return club_queryset(request, Message).filter(sender=membership).exists()
+        return bool(self._messages(request, club, membership))
+
+    def _messages(self, request, club, membership):
+        return memo(
+            ("my_messages", club.pk, membership.pk),
+            lambda: list(
+                club_queryset(request, Message)
+                .filter(sender=membership)
+                .select_related("character")
+                .order_by("-created")[:20]
+            ),
+        )
 
     def _get_status_badge_class(self, status):
         """Return Bootstrap badge class for message status."""

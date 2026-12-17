@@ -8,7 +8,7 @@ at most one small done-evidence query. Results are cached on the request
 because the dashboard view calls ``should_show`` then ``get_context``.
 """
 
-from django.db.models import Count
+from django.db.models import Count, Prefetch, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -25,7 +25,7 @@ from player_characters.junk import get_junk_summary
 from player_characters.models import ABILITIES
 from player_characters.player_shop import listed_rows
 from player_characters.sheet import xp_progress
-from quests.models import Quest, QuestCompletion
+from quests.models import Quest, QuestRequirement
 from shops.services import has_healing_potions
 from starting_equipment.models import StartingEquipmentTemplate
 
@@ -55,23 +55,22 @@ def ready_quests(club, character):
     today = timezone.localdate()
     quests_qs = (
         Quest.objects.for_club(club)
-        .prefetch_related("requirements__item")
-        .annotate(done=Count("completions"))
+        .prefetch_related(
+            Prefetch("requirements", queryset=QuestRequirement.objects.select_related("item"))
+        )
+        .annotate(
+            done=Count("completions", distinct=True),
+            mine=Count("completions", filter=Q(completions__character=character), distinct=True),
+        )
     )
     have = available_items(character)
-    my_completions = {
-        row["quest"]: row["n"]
-        for row in QuestCompletion.objects.filter(character=character)
-        .values("quest")
-        .annotate(n=Count("id"))
-    }
     ready = []
     for q in quests_qs:
         if not q.is_live_on(today):
             continue
         if q.max_completions is not None and q.done >= q.max_completions:
             continue
-        if q.max_per_character is not None and my_completions.get(q.pk, 0) >= q.max_per_character:
+        if q.max_per_character is not None and q.mine >= q.max_per_character:
             continue
         reqs = list(q.requirements.all())
         if reqs and all(have.get(r.item_id, 0) >= r.quantity for r in reqs):

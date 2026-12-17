@@ -130,11 +130,18 @@ def get_uncredited_tiles(club, character) -> UncreditedTilesResult:
     - first_map_uncredited_tiles: set of (q, r) tuples for uncredited tiles on first_map
     """
     # Get all tile visits for this character
-    visits = TileVisit.objects.for_club(club).filter(character=character).select_related("map")
+    visits = (
+        TileVisit.objects.for_club(club)
+        .filter(character=character)
+        .select_related("map")
+        .order_by("map__name")
+    )
 
     # Group visits by map
     map_visits = {}
+    maps_by_id = {}
     for visit in visits:
+        maps_by_id[visit.map_id] = visit.map
         if visit.map_id not in map_visits:
             map_visits[visit.map_id] = []
         map_visits[visit.map_id].append((visit.q, visit.r))
@@ -143,9 +150,7 @@ def get_uncredited_tiles(club, character) -> UncreditedTilesResult:
         return UncreditedTilesResult([], 0, None, None)
 
     # Get maps with visits
-    maps_with_visits = (
-        HexMap.objects.for_club(club).filter(pk__in=map_visits.keys()).order_by("name")
-    )
+    maps_with_visits = list(maps_by_id.values())
 
     credited = {
         (location_id, kind)

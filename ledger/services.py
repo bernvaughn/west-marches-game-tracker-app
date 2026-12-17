@@ -54,12 +54,19 @@ class LedgerService(BaseService, ClubScopedService):
 
     def item_quantities(self, character):
         """Return {item_id: quantity} for items the character owns (non-zero only)."""
-        rows = (
-            LedgerLine.objects.filter(entry__character=character, item__isnull=False)
-            .values("item_id")
-            .annotate(total=Sum("quantity"))
-        )
-        return {r["item_id"]: r["total"] for r in rows if r["total"]}
+
+        def compute():
+            rows = (
+                LedgerLine.objects.filter(entry__character=character, item__isnull=False)
+                .values("item_id")
+                .annotate(total=Sum("quantity"))
+            )
+            return {r["item_id"]: r["total"] for r in rows if r["total"]}
+
+        if character.pk is None:
+            return compute()
+        # A copy, so a caller cannot change the stored value.
+        return dict(memo(("item_quantities", character.pk), compute))
 
     def held_coins(self, character):
         return 0

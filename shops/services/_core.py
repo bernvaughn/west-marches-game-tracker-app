@@ -94,8 +94,6 @@ def get_healing_potion_stock(club, date=None):
     """Return ShopStock queryset for healing potions in open shops with qty > 0."""
     date = date or timezone.localdate()
     open_shop_qs = open_shops(club, date)
-    if not open_shop_qs.exists():
-        return ShopStock.objects.none()
     return (
         ShopStock.objects.filter(
             shop__in=open_shop_qs,
