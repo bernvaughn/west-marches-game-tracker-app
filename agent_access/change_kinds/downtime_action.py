@@ -14,6 +14,7 @@ from django.utils import timezone
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
     MAX_ENTRIES,
+    MAX_ENTRY_FLAVOUR,
     MAX_ENTRY_ITEMS,
     MAX_INT,
     MAX_NAME,
@@ -137,6 +138,7 @@ def validate_entries(club, entries):
 
     Returns a list of entry dicts:
         {"label", "weight", "coins", "items": [{"item_id", "quantity"}, ...]}
+    plus "flavour" when the entry has one (a missing key means "").
     Every error names the entry index.
     """
     from items.models import Item
@@ -159,7 +161,7 @@ def validate_entries(club, entries):
             raise ChangeInvalid(
                 f"{prefix} must be an object.", errors={prefix: f"{prefix} must be an object."}
             )
-        unknown = set(entry.keys()) - {"label", "weight", "coins", "items"}
+        unknown = set(entry.keys()) - {"label", "weight", "coins", "items", "flavour"}
         if unknown:
             raise ChangeInvalid(
                 f"{prefix}: unknown fields: {', '.join(sorted(unknown))}",
@@ -189,6 +191,17 @@ def validate_entries(club, entries):
             errors[f"{prefix}.coins"] = "Coins must be at least 0."
         elif coins > MAX_INT:
             errors[f"{prefix}.coins"] = f"Coins must be at most {MAX_INT}."
+
+        flavour = entry.get("flavour", "")
+        if flavour is None:
+            flavour = ""
+        if not isinstance(flavour, str):
+            errors[f"{prefix}.flavour"] = "Flavour must be text."
+            flavour = ""
+        else:
+            flavour = flavour.strip()
+            if len(flavour) > MAX_ENTRY_FLAVOUR:
+                errors[f"{prefix}.flavour"] = f"Flavour exceeds {MAX_ENTRY_FLAVOUR} characters."
 
         items_raw = entry.get("items", [])
         cleaned_items = []
@@ -223,7 +236,10 @@ def validate_entries(club, entries):
         if errors:
             raise ChangeInvalid(f"{prefix} is invalid.", errors=errors)
 
-        cleaned.append({"label": label, "weight": weight, "coins": coins, "items": cleaned_items})
+        row = {"label": label, "weight": weight, "coins": coins, "items": cleaned_items}
+        if flavour:
+            row["flavour"] = flavour
+        cleaned.append(row)
     return cleaned
 
 
@@ -231,17 +247,18 @@ def entries_snapshot(action):
     """Return the action's reward table as JSON-safe rows, ordered by order, id."""
     rows = []
     for entry in action.plain_entries().order_by("order", "id"):
-        rows.append(
-            {
-                "label": entry.label,
-                "weight": entry.weight,
-                "coins": entry.coins,
-                "items": [
-                    {"item_id": item.item_id, "quantity": item.quantity}
-                    for item in entry.items.all().order_by("id")
-                ],
-            }
-        )
+        row = {
+            "label": entry.label,
+            "weight": entry.weight,
+            "coins": entry.coins,
+            "items": [
+                {"item_id": item.item_id, "quantity": item.quantity}
+                for item in entry.items.all().order_by("id")
+            ],
+        }
+        if entry.flavour:
+            row["flavour"] = entry.flavour
+        rows.append(row)
     return rows
 
 
@@ -272,6 +289,7 @@ def replace_entries(action, entries):
                 label=entry["label"],
                 weight=entry["weight"],
                 coins=entry["coins"],
+                flavour=entry.get("flavour", ""),
                 order=index,
             )
             for item in entry.get("items", []):
@@ -338,9 +356,12 @@ def entry_diff_rows(club, before, after):
 def _entry_string(entry, names, pct):
     """Render one entry as "label - pct% - reward" (chance from floatformat:1)."""
     reward = _entry_reward(entry, names)
+    text = f"{entry['label']} - {pct:.1f}%"
     if reward:
-        return f"{entry['label']} - {pct:.1f}% - {reward}"
-    return f"{entry['label']} - {pct:.1f}%"
+        text = f"{text} - {reward}"
+    if entry.get("flavour"):
+        text = f'{text} - "{entry["flavour"]}"'
+    return text
 
 
 def _entry_reward(entry, names):

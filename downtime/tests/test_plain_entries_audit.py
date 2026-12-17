@@ -95,9 +95,8 @@ def test_plain_spend_and_wheel_use_only_plain_table(
     action, player, character, entries, outcome_entry
 ):
     class PickFirst:
-        def choices(self, population, weights=None, k=1):
-            assert list(population) == entries
-            return population[:1]
+        def random(self):
+            return 0.0
 
     services.award(character, 2)
     result = services.spend(character, action, player, rng=PickFirst())

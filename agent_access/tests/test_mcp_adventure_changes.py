@@ -279,3 +279,15 @@ def test_gm_only_caller_does_not_see_stored_secret_rewards(gm_connection, club_a
     assert "Hidden" not in str(project_snapshot_for(change, change.before))
     change.connection.user = club_admin
     assert "Hidden" in str(project_snapshot_for(change, change.before))
+
+
+@pytest.mark.story("A91")
+def test_tree_entry_flavour_round_trips(gm_connection, club_admin, club):
+    conn, _ = gm_connection
+    tree = _tree()
+    tree["prompts"][0]["choices"][1]["goes_to"]["outcome"]["entries"][0]["flavour"] = "Warm fur."
+    change = _propose(conn, CREATE, {"name": "Hunt", "adventure": tree})
+    approve(change, club_admin)
+    stored = _stored_tree()
+    entry = stored["prompts"][0]["choices"][1]["goes_to"]["outcome"]["entries"][0]
+    assert entry["flavour"] == "Warm fur."

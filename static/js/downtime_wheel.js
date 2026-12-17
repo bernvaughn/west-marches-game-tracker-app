@@ -64,13 +64,13 @@
 
   function spin(disc, data, result) {
     var s = data.slices[data.chosen];
-    var jitter = (Math.random() * 0.7 - 0.35) * s.angle;
+    var jitter = data.has_roll ? 0 : (Math.random() * 0.7 - 0.35) * s.angle;
     var done = false;
     function finish() {
       if (done) return;
       done = true;
-      fetchResult(result);
       nearMiss(data);
+      fetchResult(result);
       burst(data);
       playDing();
     }
@@ -83,24 +83,19 @@
     setTimeout(finish, DURATION + 1000);
   }
 
+  function revealClose(fig) {
+    var line = fig && fig.querySelector("[data-wheel-close]");
+    if (line && line.dataset.text) line.textContent = line.dataset.text;
+  }
+
   function nearMiss(data) {
-    if (REDUCED) return;
     var fig = document.querySelector("[data-downtime-wheel]");
-    if (!fig) return;
-    var chosen = data.chosen;
-    var indices = (fig.dataset.nearMiss || "").split(/\s+/).map(Number).filter(Number.isFinite);
-    var paths = fig.querySelectorAll(".wm-wheel-disc path");
-    indices.forEach(function (i) {
-      if (i === chosen) return;
-      var p = paths[i];
-      if (p) p.classList.add("wm-wheel-slice-near-miss");
-    });
-    setTimeout(function () {
-      indices.forEach(function (i) {
-        var p = paths[i];
-        if (p) p.classList.remove("wm-wheel-slice-near-miss");
-      });
-    }, NEAR_MISS_MS);
+    revealClose(fig);
+    if (REDUCED || !fig || !data.close) return;
+    var p = fig.querySelectorAll(".wm-wheel-disc path")[data.close.index];
+    if (!p) return;
+    p.classList.add("wm-wheel-slice-near-miss");
+    setTimeout(function () { p.classList.remove("wm-wheel-slice-near-miss"); }, NEAR_MISS_MS);
   }
 
   function burst(data) {
@@ -172,13 +167,19 @@
       var result = scope && scope.querySelector("[data-wheel-result]");
       if (!disc || !script || !result) return;
       var data = JSON.parse(script.textContent);
+      var line = fig.querySelector("[data-wheel-close]");
+      if (line) {
+        line.dataset.text = line.textContent;
+        line.textContent = "";
+      }
       if (REDUCED) {
         // With reduced motion, the wheel doesn't animate but the result still needs to be visible.
         // Reveal result after modal has layout.
         var modal = fig.closest(".modal");
         if (modal && !modal.classList.contains("show")) {
-          modal.addEventListener("shown.bs.modal", function () { fetchResult(result); }, { once: true });
+          modal.addEventListener("shown.bs.modal", function () { revealClose(fig); fetchResult(result); }, { once: true });
         } else {
+          revealClose(fig);
           fetchResult(result);
         }
         return;

@@ -1419,3 +1419,112 @@ def test_mcp_tools_list_includes_downtime_tools(mcp_raw, gm_connection):
     props = propose.get("inputSchema", {}).get("properties", {})
     assert "ctx" not in props
     assert "mcp_ctx" not in props
+
+
+# =============================================================================
+# Flavour lines on reward entries
+# =============================================================================
+
+
+@pytest.mark.story("A91")
+def test_validate_entries_flavour_kept_stripped_and_blank_omitted(gm_connection):
+    conn, _ = gm_connection
+    from agent_access.change_kinds.downtime_action_create import validate
+
+    cleaned = validate(
+        conn.club,
+        {
+            "name": "Bakery",
+            "entries": [
+                {"label": "Shift", "flavour": "  The dough rises.  "},
+                {"label": "Idle", "flavour": "   "},
+                {"label": "None", "flavour": None},
+            ],
+        },
+    )
+    assert cleaned["entries"][0]["flavour"] == "The dough rises."
+    assert "flavour" not in cleaned["entries"][1]
+    assert "flavour" not in cleaned["entries"][2]
+
+
+@pytest.mark.story("A91")
+@pytest.mark.parametrize("bad", ["x" * 201, 5, ["a"]])
+def test_validate_entries_flavour_refused(gm_connection, bad):
+    conn, _ = gm_connection
+    from agent_access.change_kinds.downtime_action_create import validate
+
+    with pytest.raises(ChangeInvalid) as exc:
+        validate(conn.club, {"name": "Bakery", "entries": [{"label": "A", "flavour": bad}]})
+    assert "entries[0].flavour" in exc.value.errors
+
+
+@pytest.mark.story("A91")
+def test_validate_entries_flavour_200_allowed(gm_connection):
+    conn, _ = gm_connection
+    from agent_access.change_kinds.downtime_action_create import validate
+
+    cleaned = validate(
+        conn.club, {"name": "Bakery", "entries": [{"label": "A", "flavour": "x" * 200}]}
+    )
+    assert len(cleaned["entries"][0]["flavour"]) == 200
+
+
+@pytest.mark.story("A91")
+def test_approve_create_saves_flavour(club_admin, gm_connection):
+    conn, _ = gm_connection
+    change, _ = _propose(
+        conn,
+        CREATE_KIND,
+        {
+            "name": "Bakery",
+            "entries": [{"label": "A", "flavour": "Warm bread."}, {"label": "B"}],
+        },
+    )
+    change = approve(change, club_admin)
+    rows = list(change.target.entries.order_by("order", "id"))
+    assert [r.flavour for r in rows] == ["Warm bread.", ""]
+
+
+@pytest.mark.story("A91")
+def test_update_flavour_diff_approve_and_undo(club_admin, gm_connection, club):
+    conn, _ = gm_connection
+    action = _make_action(club)
+    DowntimeEntry.objects.create(action=action, label="A", weight=1, flavour="Old line.")
+    change, _ = _propose(
+        conn,
+        UPDATE_KIND,
+        {"name": action.name, "entries": [{"label": "A", "flavour": "New line."}]},
+    )
+    from agent_access.change_kinds.downtime_action_update import diff
+
+    assert any("New line." in str(r.after) for r in diff(change))
+    change = approve(change, club_admin)
+    assert action.entries.get().flavour == "New line."
+    undo(change, club_admin)
+    assert action.entries.get().flavour == "Old line."
+
+
+@pytest.mark.story("A91")
+def test_update_legacy_snapshot_without_flavour_still_approves(club_admin, gm_connection, club):
+    conn, _ = gm_connection
+    action = _make_action(club)
+    DowntimeEntry.objects.create(action=action, label="A", weight=1)
+    change, _ = _propose(
+        conn,
+        UPDATE_KIND,
+        {"name": action.name, "entries": [{"label": "A", "flavour": "Hi."}]},
+    )
+    assert "flavour" not in change.before["entries"][0]
+    change = approve(change, club_admin)
+    assert action.entries.get().flavour == "Hi."
+    undo(change, club_admin)
+    assert action.entries.get().flavour == ""
+
+
+@pytest.mark.story("A91")
+def test_get_downtime_action_returns_flavour(call, gm_connection, club):
+    action = _make_action(club)
+    DowntimeEntry.objects.create(action=action, label="A", weight=1, flavour="Crumbs.")
+    DowntimeEntry.objects.create(action=action, label="B", weight=1)
+    _, res = call(gm_connection[1], "get_downtime_action", action_id=action.pk)
+    assert [e["flavour"] for e in res["structuredContent"]["entries"]] == ["Crumbs.", ""]

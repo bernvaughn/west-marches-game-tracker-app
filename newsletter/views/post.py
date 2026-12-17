@@ -5,6 +5,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.permissions import admin_or_gm_required
+from newsletter import post_content
 from newsletter.access import get_or_create_draft, newsletter_available_decorator
 from newsletter.models import NewsletterIssue
 from play_sessions.models import PlaySession
@@ -100,6 +101,10 @@ def post_edit(request, club_slug, session_pk):
             }
         )
 
+    achievement_items = [
+        dict(it) for it in post_content.achievement_items(session.club, start_date)
+    ]
+
     # Get dropped keys for "Keep" buttons
     dropped_keys = set(issue.selection.get("dropped", []))
 
@@ -140,6 +145,19 @@ def post_edit(request, club_slug, session_pk):
                         "newsletter:post_edit", club_slug=club_slug, session_pk=session_pk
                     )
 
+            if "drop_achievement" in request.POST:
+                drop_key = request.POST["drop_achievement"]
+                if drop_key.startswith("achievement:"):
+                    selection = dict(locked.selection or {})
+                    if drop_key not in selection.get("dropped", []):
+                        selection.setdefault("dropped", []).append(drop_key)
+                        locked.selection = selection
+                        locked.save(update_fields=["selection", "updated"])
+                    messages.success(request, "Achievement entry dropped.")
+                    return redirect(
+                        "newsletter:post_edit", club_slug=club_slug, session_pk=session_pk
+                    )
+
             # Handle keep (restore) actions
             if "keep_death" in request.POST:
                 keep_key = request.POST["keep_death"]
@@ -163,6 +181,19 @@ def post_edit(request, club_slug, session_pk):
                         locked.selection = selection
                         locked.save(update_fields=["selection", "updated"])
                     messages.success(request, "Award entry restored.")
+                    return redirect(
+                        "newsletter:post_edit", club_slug=club_slug, session_pk=session_pk
+                    )
+
+            if "keep_achievement" in request.POST:
+                keep_key = request.POST["keep_achievement"]
+                if keep_key.startswith("achievement:"):
+                    selection = dict(locked.selection or {})
+                    if keep_key in selection.get("dropped", []):
+                        selection["dropped"].remove(keep_key)
+                        locked.selection = selection
+                        locked.save(update_fields=["selection", "updated"])
+                    messages.success(request, "Achievement entry restored.")
                     return redirect(
                         "newsletter:post_edit", club_slug=club_slug, session_pk=session_pk
                     )
@@ -229,6 +260,7 @@ def post_edit(request, club_slug, session_pk):
         ),
         "deaths": _add_dropped_status(death_items),
         "awards": _add_dropped_status(award_items),
+        "achievements": _add_dropped_status(achievement_items),
     }
 
     return render(request, "newsletter/post_edit.html", context)

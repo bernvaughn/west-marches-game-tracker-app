@@ -19,8 +19,8 @@ class PickRng:
     def __init__(self, index):
         self.index = index
 
-    def choices(self, population, weights=None, k=1):
-        return [population[self.index]]
+    def random(self):
+        return 0.0 if self.index == 0 else 0.99
 
 
 def _render(result):
@@ -44,9 +44,9 @@ def test_defaults(entries):
     assert entries[0].results.count() == 0
 
 
-def test_new_result_roll_is_none(character, action, entries):
+def test_new_result_stores_roll(character, action, entries):
     services.award(character, 3)
-    assert services.spend(character, action, None, PickRng(0)).roll is None
+    assert services.spend(character, action, None, PickRng(0)).roll == 0.0
 
 
 def test_flavour_shown_after_earned_line(character, action, entries):

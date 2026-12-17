@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Rumour board - {{ club.name }}{% endblock %}
+{% block content %}
+{% if can_manage %}
+{% include "components/page_header.html" with title="Rumour board" subtitle="Hooks from your game masters" back_url=calendar_url back_label="Sessions" action_url=create_url action_label="Post a rumour" action_icon="plus-lg" %}
+{% else %}
+{% include "components/page_header.html" with title="Rumour board" subtitle="Hooks from your game masters" back_url=calendar_url back_label="Sessions" %}
+{% endif %}
+{% if open_rows %}
+<ul class="list-group mb-4">
+  {% for r in open_rows %}{% include "play_sessions/rumours/_rumour_row.html" %}{% endfor %}
+</ul>
+{% else %}
+<p class="text-muted">No rumours yet.</p>
+{% endif %}
+{% if can_manage and closed_rows %}
+<h2 class="h5">Closed rumours</h2>
+<ul class="list-group mb-4">
+  {% for r in closed_rows %}
+  <li class="list-group-item" id="rumour-{{ r.pk }}">
+    <p class="mb-1 text-muted">{{ r.text }}</p>
+    <p class="small text-muted mb-2">{{ r.count }} interested{% if r.names %}: {{ r.names|join:", " }}{% endif %}</p>
+    <form method="post" action="{% url 'play_sessions:rumour_reopen' club.slug r.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Reopen</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
