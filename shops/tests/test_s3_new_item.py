@@ -71,7 +71,9 @@ def test_no_js_returns_with_item_preselected(club, club_admin, shop, login):
     item = Item.objects.get(name="Lamp")
     assert r.status_code == 302 and r.url == f"{back}?item={item.pk}"
     html = c.get(r.url).content.decode()
-    assert f'value="{item.pk}" selected' in html
+    # The preselected item shows as a chip with its pk.
+    assert f'data-item-pk="{item.pk}"' in html
+    assert "Lamp" in html
 
 
 def test_no_js_get_has_hidden_next(club, club_admin, shop, login):
