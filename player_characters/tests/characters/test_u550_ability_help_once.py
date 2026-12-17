@@ -13,13 +13,7 @@ ABILITY_NAMES = ["strength", "dexterity", "constitution", "intelligence", "wisdo
 @pytest.mark.django_db
 def test_create_page_shows_help_once(club, login, player):
     """Create page shows help text once and sets aria-describedby."""
-    # Create a character with some data
-    data = {"name": "Test", "level": 1}
-    for ability in ABILITY_NAMES:
-        data[ability] = 10
-    response = login(player).post(
-        reverse("characters:create", kwargs={"club_slug": club.slug}), data=data, follow=True
-    )
+    response = login(player).get(reverse("characters:create", kwargs={"club_slug": club.slug}))
     assert response.status_code == 200
     html = response.content.decode()
     # Help text should appear exactly once

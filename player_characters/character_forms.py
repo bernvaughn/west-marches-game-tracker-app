@@ -148,6 +148,14 @@ class CharacterForm(forms.ModelForm):
             groups.append((group_name, [self[field] for field in fields]))
         return groups
 
+    @property
+    def ability_help_id(self):
+        return ABILITY_HELP_ID
+
+    @property
+    def ability_help(self):
+        return ABILITY_HELP
+
     def __init__(self, *args, club, choose_owner=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
