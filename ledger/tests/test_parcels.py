@@ -3,6 +3,7 @@ from django.http import Http404
 from django.test import Client
 from django.urls import reverse
 
+from items.models import Item
 from ledger.models import LootParcel, LootParcelLine
 from ledger.parcels import parcel_from_query, parcel_prefill
 
@@ -44,7 +45,10 @@ def test_gm_can_create_parcel(club, game_master, login, item, second_item):
     url = reverse("ledger:parcel_create", args=[club.slug])
     data = {
         "name": "New Parcel",
-        "coins": 100,
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 100,
         "line-TOTAL_FORMS": 2,
         "line-INITIAL_FORMS": 0,
         "line-0-item": item.pk,
@@ -62,13 +66,18 @@ def test_gm_can_edit_parcel(club, game_master, login, parcel):
     url = reverse("ledger:parcel_edit", args=[club.slug, parcel.pk])
     data = {
         "name": "Updated Name",
-        "coins": 75,
-        "line-TOTAL_FORMS": 1,
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 75,
+        "line-TOTAL_FORMS": 2,
         "line-INITIAL_FORMS": 2,
         "line-0-id": parcel.lines.first().pk,
         "line-0-item": parcel.lines.first().item.pk,
         "line-0-quantity": 3,
         "line-1-id": parcel.lines.last().pk,
+        "line-1-item": parcel.lines.last().item.pk,
+        "line-1-quantity": 1,
         "line-1-DELETE": "on",
     }
     response = client.post(url, data)
@@ -127,7 +136,10 @@ def test_duplicate_name_refused(club, game_master, login, parcel):
     url = reverse("ledger:parcel_create", args=[club.slug])
     data = {
         "name": parcel.name,
-        "coins": 0,
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 0,
         "line-TOTAL_FORMS": 0,
         "line-INITIAL_FORMS": 0,
     }
@@ -143,7 +155,10 @@ def test_same_name_other_club_allowed(club, other_club, game_master, login, item
     url = reverse("ledger:parcel_create", args=[club.slug])
     data = {
         "name": "Shared Name",
-        "coins": 5,
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 5,
         "line-TOTAL_FORMS": 0,
         "line-INITIAL_FORMS": 0,
     }
@@ -157,7 +172,10 @@ def test_duplicate_item_line_refused(club, game_master, login, item):
     url = reverse("ledger:parcel_create", args=[club.slug])
     data = {
         "name": "Dup Item Parcel",
-        "coins": 0,
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 0,
         "line-TOTAL_FORMS": 2,
         "line-INITIAL_FORMS": 0,
         "line-0-item": item.pk,
@@ -174,7 +192,10 @@ def test_empty_parcel_refused(club, game_master, login):
     url = reverse("ledger:parcel_create", args=[club.slug])
     data = {
         "name": "Empty Parcel",
-        "coins": 0,
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 0,
         "line-TOTAL_FORMS": 0,
         "line-INITIAL_FORMS": 0,
     }
@@ -189,32 +210,101 @@ def test_retired_item_refused(club, game_master, login, item):
     url = reverse("ledger:parcel_create", args=[club.slug])
     data = {
         "name": "Retired Item Parcel",
-        "coins": 0,
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 0,
         "line-TOTAL_FORMS": 1,
         "line-INITIAL_FORMS": 0,
         "line-0-item": item.pk,
         "line-0-quantity": 1,
     }
     response = client.post(url, data)
-    assert response.status_code == 200  # Form re-rendered with error
+    assert response.status_code == 200
+    assert "Select a valid choice" in response.content.decode()
+    assert not LootParcel.objects.filter(name="Retired Item Parcel").exists()
+    assert not LootParcelLine.objects.exists()
 
 
 def test_other_club_item_refused(club, other_club, game_master, login, item):
-    other_item = LootParcelLine.__class__  # noqa: F841 - just checking import works
     other_club_item = type(item)(club=other_club, name="Other Club Item", value_cp=50)
     other_club_item.save()
     client = login(game_master)
     url = reverse("ledger:parcel_create", args=[club.slug])
     data = {
         "name": "Other Club Item Parcel",
-        "coins": 0,
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 0,
         "line-TOTAL_FORMS": 1,
         "line-INITIAL_FORMS": 0,
         "line-0-item": other_club_item.pk,
         "line-0-quantity": 1,
     }
     response = client.post(url, data)
-    assert response.status_code == 200  # Form re-rendered with error
+    assert response.status_code == 200
+    assert "Select a valid choice" in response.content.decode()
+    assert not LootParcel.objects.filter(name="Other Club Item Parcel").exists()
+    assert not LootParcelLine.objects.exists()
+
+
+def test_other_club_item_absent_from_create_page(club, other_club, game_master, login):
+    Item.objects.create(club=other_club, name="SecretOtherClubThing", value_cp=5)
+    client = login(game_master)
+    response = client.get(reverse("ledger:parcel_create", args=[club.slug]))
+    assert response.status_code == 200
+    assert "SecretOtherClubThing" not in response.content.decode()
+
+
+def test_edit_keeps_since_retired_line(club, game_master, login, parcel, item):
+    item.retired = True
+    item.save()
+    client = login(game_master)
+    url = reverse("ledger:parcel_edit", args=[club.slug, parcel.pk])
+    lines = list(parcel.lines.all())
+    data = {
+        "name": "Renamed",
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 50,
+        "line-TOTAL_FORMS": 2,
+        "line-INITIAL_FORMS": 2,
+        "line-0-id": lines[0].pk,
+        "line-0-item": lines[0].item_id,
+        "line-0-quantity": 4,
+        "line-1-id": lines[1].pk,
+        "line-1-item": lines[1].item_id,
+        "line-1-quantity": 1,
+    }
+    assert client.post(url, data).status_code == 302
+    assert parcel.lines.get(pk=lines[0].pk).quantity == 4
+    assert "(retired)" in client.get(reverse("ledger:parcels", args=[club.slug])).content.decode()
+
+
+def test_picker_renders_label_select_button_and_session(club, game_master, parcel, rf):
+    from django.template.loader import render_to_string
+
+    request = rf.get("/x/?session=7&parcel=1")
+    html = render_to_string(
+        "ledger/_parcel_picker.html",
+        {"parcels": [parcel], "selected_parcel": parcel},
+        request=request,
+    )
+    assert 'for="parcel-picker"' in html
+    assert 'id="parcel-picker" name="parcel"' in html
+    assert "Fill from parcel" in html
+    assert 'name="session" value="7"' in html
+    assert 'name="parcel" value' not in html
+    assert "Choose a parcel" in html
+
+
+def test_parcel_from_query_valid(club, game_master, parcel, rf):
+    request = rf.get("/x/", {"parcel": parcel.pk})
+    request.club = club
+    request.user = game_master
+    assert parcel_from_query(request) == parcel
 
 
 def test_parcel_prefill(club, game_master, item, second_item):

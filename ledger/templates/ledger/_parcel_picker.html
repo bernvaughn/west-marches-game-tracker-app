@@ -9,6 +9,7 @@
     <div class="mb-3">
         <label for="parcel-picker" class="form-label">Loot parcel</label>
         <select id="parcel-picker" name="parcel" class="form-select">
+            <option value=""{% if not selected_parcel %} selected{% endif %}>Choose a parcel</option>
             {% for parcel in parcels %}
                 <option value="{{ parcel.id }}" {% if selected_parcel and parcel.id == selected_parcel.id %}selected{% endif %}>
                     {{ parcel.name }}

@@ -1,5 +1,4 @@
 from django.contrib import messages
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
@@ -8,9 +7,7 @@ from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
 
 from .models import LootParcel
-from .parcels import ParcelForm, ParcelLineFormSet, check_not_empty, parcels_for
-
-DUPLICATE = "A parcel with this name already exists."
+from .parcels import DUPLICATE_NAME, ParcelForm, ParcelLineFormSet, check_not_empty, parcels_for
 
 
 @admin_or_gm_required
@@ -47,14 +44,12 @@ def _form_view(request, parcel):
     club = request.club
     if request.method == "POST":
         form = ParcelForm(request.POST, instance=parcel, club=club)
-        formset = ParcelLineFormSet(request.POST, instance=parcel, prefix="line")
-        formset.club = club
+        formset = ParcelLineFormSet(
+            request.POST, instance=parcel, prefix="line", form_kwargs={"club": club}
+        )
         if form.is_valid() and formset.is_valid():
-            try:
-                check_not_empty(form, formset)
-            except ValidationError as exc:
-                form.add_error(None, exc)
-            else:
+            check_not_empty(form, formset)
+            if not form.errors:
                 try:
                     with transaction.atomic():
                         saved = form.save(commit=False)
@@ -65,14 +60,27 @@ def _form_view(request, parcel):
                         formset.instance = saved
                         formset.save()
                 except IntegrityError:
-                    form.add_error("name", DUPLICATE)
+                    form.add_error("name", DUPLICATE_NAME)
                 else:
                     messages.success(request, "Parcel saved.")
                     return redirect("ledger:parcels", club_slug=club.slug)
     else:
         form = ParcelForm(instance=parcel, club=club)
-        formset = ParcelLineFormSet(instance=parcel, prefix="line")
-        formset.club = club
-    return render(
-        request, "ledger/parcels/form.html", {"form": form, "formset": formset, "club": club}
-    )
+        formset = ParcelLineFormSet(instance=parcel, prefix="line", form_kwargs={"club": club})
+
+    def in_use(f):
+        return bool(f.instance.pk) or (f.is_bound and f.has_changed())
+
+    filled = [f for f in formset.forms if in_use(f)]
+    spares = [f for f in formset.forms if not in_use(f)]
+    more = spares[1:]
+    context = {
+        "form": form,
+        "formset": formset,
+        "club": club,
+        "parcel": parcel,
+        "rows_visible": filled + spares[:1],
+        "rows_more": more,
+        "rows_more_open": any(f.is_bound and f.errors for f in more),
+    }
+    return render(request, "ledger/parcels/form.html", context)

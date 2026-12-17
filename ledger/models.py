@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from accounts.scoping import ClubScopedQuerySet
+from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
 
 
 class AppendOnlyError(Exception):
@@ -118,7 +118,7 @@ class LootParcel(models.Model):
         related_name="+",
     )
     updated = models.DateTimeField(auto_now=True)
-    objects = AppendOnlyManager()
+    objects = ClubScopedManager()
 
     class Meta:
         ordering = ["name", "id"]
@@ -139,7 +139,7 @@ class LootParcelLine(models.Model):
     item = models.ForeignKey("items.Item", models.PROTECT, related_name="+")
     quantity = models.PositiveIntegerField(default=1, db_default=1)
 
-    objects = AppendOnlyManager()
+    objects = ClubScopedManager()
 
     class Meta:
         constraints = [
