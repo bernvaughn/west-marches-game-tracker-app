@@ -684,54 +684,91 @@ def check_wren(w: Walker) -> None:
     detail_path = page.evaluate("location.pathname")
     try:
         switch_character(w, "Wren")
-        name_el = page.locator("#turn-in .wm-quest-turnin-name")
-        btn_el = page.locator("#turn-in form button[type=submit]")
-        name = name_el.inner_text().strip()
+        name = page.locator("#turn-in .wm-quest-turnin-name").inner_text().strip()
         button = page.locator("#turn-in form button[type=submit]")
         reason = (
             page.locator("#turn-in-reason").inner_text().strip()
             if page.locator("#turn-in-reason").count()
             else ""
         )
-        # For Wren, the turn-in button may not exist if they can't turn in
-        button_exists = btn_el.count() > 0
-        button_disabled = button.is_disabled() if button_exists else True
-        msg = (
-            "Wren Thistledown, no button or disabled, "
-            "reason shows missing pelts (or no reason element)"
-        )
         w.ck(
             "turn-in blocked for Wren",
-            msg,
-            f"{name!r} button_exists={button_exists} disabled={button_disabled} reason={reason!r}",
-            name.startswith("Wren") and button_disabled,
+            "Wren Thistledown, disabled, 'Missing 3 × Wolf pelt.'",
+            f"{name!r} disabled={button.is_disabled()} {reason!r}",
+            name.startswith("Wren") and button.is_disabled() and reason == "Missing 3 × Wolf pelt.",
         )
         w.click_nav(
             page.locator("a.wm-back-link").filter(has_text="Back to Town").first,
             "'Back to Town' as Wren",
             SHOP_PATH_RE,
         )
-        try:
-            w.goto(BOARD_PATH, "quest board as Wren")
-        except Exception as exc:
-            raise
-        page.get_by_role("heading", name="Quests", exact=True).first.wait_for()
-        n = w.notice(PELTS)
-        print(
-            page.locator("article.wm-notice").count(),
+        w.goto(BOARD_PATH, "quest board as Wren")
+        stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
+        have = w.notice(PELTS).locator(".wm-notice-have").first.inner_text().strip()
+        w.ck(
+            "board as Wren",
+            "no stamp, 0 of 3",
+            f"stamps={stamps} {have}",
+            stamps == 0 and have == "0 of 3",
         )
-        if n.count():
-            have_el = n.locator(".wm-notice-have").first
-            if have_el.count():
-            else:
-                print(
-                )
-        else:
-            print(
-            )
-        stamps = n.locator(".wm-stamp--ready").count()
-        have = have_el.inner_text().strip()
-        print("DEBUG WREN using have_el for check, have=", have)
+    finally:
+        switch_character(w, "Aria")
+        w.goto(detail_path, "return to Pelts detail as Aria")
+        stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
+        have = w.notice(PELTS).locator(".wm-notice-have").first.inner_text().strip()
+        w.ck(
+            "board as Aria again",
+            "ready stamp, 3 of 3",
+            f"stamps={stamps} {have}",
+            stamps == 1 and have == "3 of 3",
+        )
+
+
+def check_header_controls(w: Walker) -> None:
+    """Hamburger open and close, on a quest page."""
+    page = w.page
+    w.open_menu("hamburger (open)")
+    links = page.locator("#site-menu a").all_inner_texts()
+    w.ck(
+        "side menu lists Quests and My character",
+        "both links",
+        [t.strip() for t in links if t.strip() in ("Quests", "My character")],
+        any(t.strip() == "Quests" for t in links)
+        and any(t.strip() == "My character" for t in links),
+    )
+    w.close_menu("side menu close button")
+
+
+def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[str]) -> None:
+    """Check the fanfare panel: heading, reveal rows, Replay, sound toggle."""
+    page = w.page
+    fan = page.locator("[data-fanfare]")
+    w.ck(
+        f"celebration shown: {title}",
+        f"'{fanfare_title(quest_names)}'",
+        fan.inner_text().replace("\n", " ")[:80] if fan.count() else "missing",
+        fan.count() == 1 and fanfare_title(quest_names) in fan.inner_text(),
+    )
+    if not fan.count():
+        return
+    items = page.locator("[data-wm-reveal-item]")
+
+    def rows_visible() -> bool:
+        return items.count() > 0 and all(i.is_visible() for i in items.all())
+
+    def row_labels() -> list[str]:
+        return [i.evaluate("e => e.lastChild.textContent.trim()") for i in items.all()]
+
+    revealed = wait_until(rows_visible, 10)
+    w.ck(
+        f"celebration reveals the reward rows: {title}",
+        "reward rows visible within 10s",
+        "visible" if revealed else "hidden (animation never settles)",
+        revealed,
+    )
+    labels = row_labels()
+    w.ck(f"celebration reward text: {title}", rows, labels, labels == rows)
+
     page.locator("[data-wm-fanfare-replay]").click()
     again = wait_until(rows_visible, 10)
     w.ck(
@@ -1253,12 +1290,6 @@ def check_goals_player(w: Walker, before: dict) -> dict:
     w.ck("give form present", "1", give.count(), give.count() == 1)
     if not give.count():
         return before
-    # Own baseline: read holdings right before the gift, because "turn in all"
-    # ran earlier in this flow and already changed Aria's coins and parchment.
-    goal_path = page.evaluate("location.pathname")
-    w.nav_to("Character", SHEET_PATH_RE, "My character")
-    baseline = w.read_sheet()
-    w.goto(goal_path, "back to goal page")
     # Give a small amount of coins and one parchment.
     coins_cp = give.locator('input[name="coins_cp"]').first  # cp subfield of the CoinsField
     parchment_qty = give.locator('input[name^="item_"]').first
@@ -1291,15 +1322,15 @@ def check_goals_player(w: Walker, before: dict) -> dict:
     after_sheet = w.read_sheet()
     w.ck(
         "sheet coins after goal gift",
-        f"{baseline['cp']} - 50 = {baseline['cp'] - 50} cp",
+        f"{before['cp']} - 50 = {before['cp'] - 50} cp",
         f"{after_sheet['cp']} cp ({after_sheet['coins_text']})",
-        after_sheet["cp"] == baseline["cp"] - 50,
+        after_sheet["cp"] == before["cp"] - 50,
     )
     w.ck(
         "sheet parchment after goal gift",
-        f"{baseline['items']['Parchment']} - 1",
+        "24 (was 25)",
         after_sheet["items"].get("Parchment"),
-        after_sheet["items"].get("Parchment") == baseline["items"]["Parchment"] - 1,
+        after_sheet["items"].get("Parchment") == 24,
     )
     return after_sheet
 
@@ -1557,16 +1588,14 @@ def check_gm_goals(w: Walker) -> None:
         status is not None and 200 <= status < 400,
     )
     page.wait_for_load_state("networkidle")
-    created = page.locator("h1").first.inner_text().strip()
-    # Capture the goal pk from the URL for later use
-    goal_pk = page.evaluate("location.pathname").split("/")[-2]
+    goal_row = page.locator("a.wm-goal-row-name").filter(has_text="GM Flow Check Goal").first
     w.ck(
         "GM goal created",
-        "on the new goal's detail page",
-        created,
-        created == "GM Flow Check Goal",
+        "goal on the list",
+        goal_row.count(),
+        goal_row.count() == 1,
     )
-    if created != "GM Flow Check Goal":
+    if not goal_row.count():
         return
     w.click_nav(
         page.get_by_role("link", name="Edit").first,
@@ -1596,12 +1625,11 @@ def check_gm_goals(w: Walker) -> None:
     )
     page.get_by_role("button", name="Close goal").first.click()
     page.wait_for_load_state("networkidle")
-    # After closing, the view redirects to the goal detail page (not the goals list)
     w.ck(
         "GM goal closed",
-        "on the goal detail page",
+        "back on the goals list",
         page.evaluate("location.pathname"),
-        page.evaluate("location.pathname").endswith(f"/goals/{goal_pk}/"),
+        page.evaluate("location.pathname") == GOALS_PATH,
     )
 
 
@@ -1771,3 +1799,6 @@ def main() -> int:
     print(f"Flow 3 quest check: clean, browser={browser_name}, controls tried={total} ({counts})")
     return 0
 
+
+if __name__ == "__main__":
+    sys.exit(main())
