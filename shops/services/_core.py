@@ -8,6 +8,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from downtime.models import DowntimeAction
+from goals.models import ClubGoal
 from items.magic_types import MagicType
 from items.services import StackedPricingService
 from ledger.coins import format_coins
@@ -154,6 +155,9 @@ def set_street_layout(club, ordered_place_keys, gaps=None, *, min_gap, max_gap):
         elif model_class == DowntimeAction:
             if place_id is not None:
                 instance = DowntimeAction.objects.for_club(club).filter(pk=place_id).first()
+        elif model_class == ClubGoal:
+            if place_id is not None:
+                instance = ClubGoal.objects.for_club(club).filter(pk=place_id).first()
         elif model_class == TownFixture:
             # TownFixture is identified by its kind (cartographer/graveyard),
             # extracted from the place_key since model_class.__name__ is "townfixture".
@@ -450,6 +454,7 @@ def parse_place_key(place_key: str | int, club) -> tuple[type | None, int | None
             "shop": Shop,
             "quest": Quest,
             "downtime": DowntimeAction,
+            "goal": ClubGoal,
             "cartographer": TownFixture,
             "graveyard": TownFixture,
         }
@@ -466,13 +471,10 @@ def parse_place_key(place_key: str | int, club) -> tuple[type | None, int | None
                 shop = Shop.objects.for_club(club).filter(pk=shop_id).first()
                 if shop:
                     return Shop, shop_id
-            elif kind in ("quest", "downtime"):
+            elif kind in ("quest", "downtime", "goal"):
                 # These use numeric IDs
                 obj_id = int(key_str)
-                if kind == "quest":
-                    obj = Quest.objects.for_club(club).filter(pk=obj_id).first()
-                else:  # downtime
-                    obj = DowntimeAction.objects.for_club(club).filter(pk=obj_id).first()
+                obj = model_class.objects.for_club(club).filter(pk=obj_id).first()
                 if obj:
                     return model_class, obj_id
             else:  # TownFixture (cartographer, graveyard)

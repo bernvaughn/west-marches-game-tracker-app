@@ -517,6 +517,39 @@
   color: var(--wm-shop-slate-deep);
   background-color: var(--wm-shop-slate-soft);
 }
+.wm-kind-sign--goal {
+  color: var(--wm-shop-ember-deep);
+  background-color: var(--wm-shop-ember-soft);
+}
+.wm-goal-meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background-color: var(--wm-shop-ember-soft);
+  color: var(--wm-shop-ember-deep);
+}
+.wm-goal-meter::-webkit-progress-bar {
+  background-color: var(--wm-shop-ember-soft);
+}
+.wm-goal-meter::-webkit-progress-value {
+  background-color: var(--wm-shop-ember-deep);
+}
+.wm-goal-meter::-moz-progress-bar {
+  background-color: var(--wm-shop-ember-deep);
+}
+.wm-goal-meter-text {
+  font-weight: 700;
+  font-size: var(--wm-text-xs);
+}
+.wm-goal-built {
+  font-size: var(--wm-text-xs);
+  color: var(--wm-text-muted);
+  overflow-wrap: break-word;
+}
 .wm-kind-sign--rose {
   color: #9f1239;
   background-color: #ffe4e6;
