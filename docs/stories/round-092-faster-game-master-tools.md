@@ -22,7 +22,7 @@ A game master does the work between sessions in fewer clicks. Ctrl+K finds thing
 - The list is short and shows the newest page first. It has no duplicates.
 - Each game master sees only their own recent links.
 
-**U553 One review inbox lists everything that waits for a GM.** As a game master, I want one inbox for messages, map requests, downtime point requests, agent batches, proposed changes, proposed items and player items, so that I do not visit seven lists. *(core, messaging, map, downtime, agent_access, items, player_items)*
+**U553 One review inbox lists everything that waits for a GM.** As a game master, I want one inbox for messages, map requests, downtime point requests, agent batches, proposed changes, proposed items and player items, so that I do not visit seven lists. *(core, mail, map, downtime, agent_access, items, player_items)*
 - The inbox lists only what the game master may decide in the current club.
 - It has filters by kind and a preview of the selected row.
 - A decision uses the existing decision code of each kind. It adds no new way to approve.
