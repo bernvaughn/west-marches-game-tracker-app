@@ -1,0 +1,3 @@
+summary = "Open club messages now show in the review inbox, where you can mark them handled or close them with the keyboard."
+audience = "admin"
+stories = ["U575"]
