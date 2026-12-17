@@ -1,7 +1,7 @@
 """Town layout: one ordered set of places on one street (Round 46 contract).
 
-Every place on the street — a shop, a live quest, a live downtime action, the
-cartographer, the graveyard — is a `Place` with a `street_position` in one
+Every place on the street — a shop, a live quest, a live downtime action, a club
+goal, the cartographer, the graveyard — is a `Place` with a `street_position` in one
 shared number space per club. `town_places` collects them with visibility
 flags; `town_lots` lays them out with the same gap rules as the shops-only
 street, so a shops-only club renders exactly as before (U253).
@@ -15,7 +15,7 @@ This module is pure layout: views and templates (T3/T4/T9) call it.
 
 from dataclasses import dataclass
 
-from django.db.models import Count
+from django.db.models import Count, Sum
 
 from accounts.features import feature_enabled
 from shops.buildings import FILLER_SHAPES, Building
@@ -62,6 +62,7 @@ KINDS = {
     "downtime": PlaceKind(
         "downtime", "Downtime", "hourglass-split", "downtime", Building.INN, "stall"
     ),
+    "goal": PlaceKind("goal", "Club goal", "hammer", "goals", Building.GUILD_HALL, "goal"),
     "cartographer": PlaceKind(
         "cartographer", "Cartographer", "map", "map", Building.TOWER, "violet"
     ),
@@ -74,6 +75,7 @@ KIND_ORDER = tuple(KINDS)
 PLACE_COLORS = {
     "quest": "ocean",
     "downtime": "forest",
+    "goal": "ember",
     "cartographer": "violet",
     "graveyard": "slate",
 }
@@ -98,6 +100,7 @@ class Place:
     visible: bool
     hidden_reason: str = ""
     sort_key: tuple = ()
+    percent: int | None = None
 
     @property
     def dom_id(self):
@@ -191,6 +194,54 @@ def _quest_visible(club, quest, today):
     return True, ""
 
 
+def _goal_percents(goals):
+    """`{goal_id: percent}` for open goals in three queries, whatever their number."""
+    from goals.models import GoalGift, GoalGiftItem, GoalItemNeed
+    from goals.progress import Need, goal_percent
+
+    if not goals:
+        return {}
+    ids = [g.pk for g in goals]
+    totals = {
+        row["goal"]: row
+        for row in GoalGift.objects.filter(goal__in=ids)
+        .values("goal")
+        .annotate(coins=Sum("coins"), points=Sum("points"))
+    }
+    given = {
+        (row["gift__goal"], row["item"]): row["total"]
+        for row in GoalGiftItem.objects.filter(gift__goal__in=ids)
+        .values("gift__goal", "item")
+        .annotate(total=Sum("quantity"))
+    }
+    item_needs = {}
+    for row in GoalItemNeed.objects.filter(goal__in=ids).values("goal", "item", "quantity"):
+        item_needs.setdefault(row["goal"], []).append(row)
+    percents = {}
+    for goal in goals:
+        total = totals.get(goal.pk, {})
+        needs = []
+        if goal.coins_needed > 0:
+            coins = total.get("coins") or 0
+            needs.append(
+                Need("coins", "Coins", goal.coins_needed, coins, 0, coins >= goal.coins_needed)
+            )
+        for row in item_needs.get(goal.pk, []):
+            have = given.get((goal.pk, row["item"]), 0)
+            needs.append(
+                Need("item", "", row["quantity"], have, 0, have >= row["quantity"], row["item"])
+            )
+        if goal.points_needed > 0:
+            points = total.get("points") or 0
+            needs.append(
+                Need(
+                    "points", "Points", goal.points_needed, points, 0, points >= goal.points_needed
+                )
+            )
+        percents[goal.pk] = goal_percent(goal, needs)
+    return percents
+
+
 def town_places(club, today):
     """Every place on the club's street for `today`, sorted in street order.
 
@@ -199,6 +250,7 @@ def town_places(club, today):
     editor can show them; `town_lots` skips them.
     """
     from downtime.models import DowntimeAction
+    from goals.models import ClubGoal
     from quests.models import Quest
 
     places = []
@@ -269,6 +321,37 @@ def town_places(club, today):
                     action.name.casefold(),
                     action.pk,
                 ),
+            )
+        )
+
+    goals = list(ClubGoal.objects.for_club(club))
+    goals_on = feature_enabled(club, KINDS["goal"].feature)
+    percents = _goal_percents([g for g in goals if g.status == "open"]) if goals_on else {}
+    for goal in goals:
+        if not goals_on:
+            visible, reason = False, "feature_off"
+        elif goal.status == "closed":
+            visible, reason = False, "closed"
+        else:
+            visible, reason = True, ""
+        is_open = goal.status == "open"
+        places.append(
+            Place(
+                kind="goal",
+                obj=goal,
+                id=goal.pk,
+                name=goal.name,
+                building="building_site" if is_open else goal.building,
+                position=goal.street_position,
+                visible=visible,
+                hidden_reason=reason,
+                sort_key=(
+                    goal.street_position,
+                    KIND_ORDER.index("goal"),
+                    goal.name.casefold(),
+                    goal.pk,
+                ),
+                percent=percents.get(goal.pk) if is_open else None,
             )
         )
 

@@ -448,7 +448,7 @@ def test_town_kind_chips_toggle_and_wrap(live_server, login, player, club, chara
             page.goto(f"{live_server.url}{town}")
 
             chips = page.locator(".wm-kind-chip")
-            assert chips.count() == 6
+            assert chips.count() == 7
 
             # Select the Quest chip: only quest buildings remain.
             page.locator("a.wm-kind-chip").filter(has_text="Quest").click()
