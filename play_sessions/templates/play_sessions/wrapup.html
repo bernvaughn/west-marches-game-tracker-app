@@ -19,7 +19,14 @@
 <p class="text-muted">No loot, XP or points were given.</p>
 {% endfor %}
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
-{# Undo block goes here (part 2). #}
+<details class="mb-3">
+  <summary>Undo this wrap-up</summary>
+  <p class="mt-2">Undo takes back the loot, downtime points and XP this wrap-up gave. Attendance, the recap and map credit stay. If a character already spent the coins or points, nothing changes.</p>
+  <form method="post" action="{% url 'play_sessions:wrapup_undo' club.slug session.pk %}" data-submit-once>
+    {% csrf_token %}{% once_token %}
+    <button type="submit" class="btn btn-danger">Yes, undo the wrap-up</button>
+  </form>
+</details>
 {% else %}
 {% include "ledger/_parcel_picker.html" %}
 

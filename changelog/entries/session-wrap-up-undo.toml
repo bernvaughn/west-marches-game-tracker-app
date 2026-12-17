@@ -1,0 +1,3 @@
+summary = "After wrapping up a session you can undo it with one button. Loot, downtime points and XP are taken back, and a wrapped-up session shows as done on its checklist."
+audience = "gm"
+stories = ["U577"]

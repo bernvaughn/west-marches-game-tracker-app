@@ -50,8 +50,8 @@ def wrapup_status(club, session):
         dict with rows (attendance, recap, loot, newsletter, points),
         done_count, total, all_done, downtime_url, bulk_award_url,
         attendance_url, recap_edit_url. Points has done=None and never
-        shows Done. Newsletter row only appears when newsletter feature
-        is available for the club.
+        counts, unless an active wrap-up marks it done. Newsletter row only appears when the
+        newsletter feature is available for the club.
     """
     attendance_rows = list(session.attendance.values_list("character_id", "played"))
     attendance_done = bool(attendance_rows)
@@ -82,6 +82,9 @@ def wrapup_status(club, session):
         ).exists()
     )
 
+    wrapped = session.wrapups.filter(undone_at__isnull=True).exists()
+    wrapup_url = reverse("play_sessions:wrapup", args=[club.slug, session.pk])
+
     # Newsletter row - only when newsletter feature is available
     newsletter_done = False
     newsletter_url = None
@@ -101,7 +104,7 @@ def wrapup_status(club, session):
         {
             "key": "attendance",
             "label": "Attendance confirmed",
-            "done": attendance_done,
+            "done": attendance_done or wrapped,
             "url": attendance_url,
             "link_done": "Review attendance",
             "link_todo": "Take attendance",
@@ -109,7 +112,7 @@ def wrapup_status(club, session):
         {
             "key": "recap",
             "label": "Recap written",
-            "done": recap_done,
+            "done": recap_done or wrapped,
             "url": recap_edit_url,
             "link_done": "Edit recap",
             "link_todo": "Write recap",
@@ -117,7 +120,7 @@ def wrapup_status(club, session):
         {
             "key": "loot",
             "label": "Award loot",
-            "done": loot_done,
+            "done": loot_done or wrapped,
             "url": bulk_award_url,
             "link_done": "Award loot",
             "link_todo": "Award loot",
@@ -141,16 +144,17 @@ def wrapup_status(club, session):
         {
             "key": "points",
             "label": "Downtime points",
-            "done": None,
+            "done": True if wrapped else None,
             "url": downtime_url,
             "link_done": "Award downtime points",
             "link_todo": "Award downtime points",
         }
     )
 
-    # Count done rows excluding points (which has done=None)
-    done_count = sum(1 for row in rows if row["done"] is True)
-    total = len([row for row in rows if row["done"] is not None])
+    # Points counts only once an active wrap-up marks it done.
+    counted = [row for row in rows if row["done"] is not None]
+    done_count = sum(1 for row in counted if row["done"] is True)
+    total = len(counted)
     all_done = done_count == total
 
     return {
@@ -162,6 +166,7 @@ def wrapup_status(club, session):
         "bulk_award_url": bulk_award_url,
         "attendance_url": attendance_url,
         "recap_edit_url": recap_edit_url,
+        "wrapup_url": wrapup_url,
     }
 
 
