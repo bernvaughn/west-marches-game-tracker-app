@@ -72,6 +72,7 @@ def _downtime_reward_entries(payload):
                 "weight": weight,
                 "chance": _chance(weight, total),
                 "reward": reward,
+                "flavour": entry.get("flavour", ""),
             }
         )
     return out
@@ -111,6 +112,7 @@ def _outcome_rows(entries, item_names):
         rows.append(
             {
                 "label": entry.get("label", ""),
+                "flavour": entry.get("flavour", ""),
                 "weight": weight,
                 "chance": _chance(weight, total),
                 "coins": coins,
