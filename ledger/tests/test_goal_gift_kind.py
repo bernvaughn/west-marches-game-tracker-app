@@ -4,7 +4,7 @@ from django.urls import reverse
 from ledger.services import InsufficientFunds, Line, coin_balance, item_quantities, record
 from tests.html_utils import visible_text
 
-pytestmark = [pytest.mark.story("U522"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U541"), pytest.mark.django_db]
 
 
 def test_goal_gift_lowers_balances(character, item):

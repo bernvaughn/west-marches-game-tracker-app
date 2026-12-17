@@ -3,7 +3,7 @@ import pytest
 from downtime import services
 from downtime.models import DowntimePointEntry
 
-pytestmark = [pytest.mark.story("U522"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U541"), pytest.mark.django_db]
 
 
 def test_gift_lowers_points(character, club, game_master):
