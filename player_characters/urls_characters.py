@@ -21,6 +21,7 @@ from .views import (
     fallen,
     selection,
     stats,
+    todo_badges,
 )
 
 app_name = "characters"
@@ -32,6 +33,7 @@ urlpatterns = [
     path("directory/", characters.DirectoryView.as_view(), name="directory"),
     path("new/", characters.CreateView.as_view(), name="create"),
     path("select/", selection.select, name="select"),
+    path("todo-badges/", todo_badges.todo_badges, name="todo_badges"),
     path("slips/", character_slips.slips, name="slips"),
     path("slips/print/", character_slips.slips_print, name="slips_print"),
     path("<int:pk>/", characters.DetailView.as_view(), name="detail"),

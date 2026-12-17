@@ -9,12 +9,12 @@ from .inventory import coin_summary
 from .junk import junk_rows, junk_value
 
 
-def character_selector_context(character, request=None):
+def character_selector_context(character, request=None, *, with_todo=True):
     """Return a dict of quick stats for a character to show in the selector.
 
-    When ``request`` is provided, includes ``todo`` -- the count of not-done
-    rows on the character's Ready card. When ``request`` is None (e.g., the
-    sole-character ``character_summary`` filter), ``todo`` is 0.
+    When ``request`` is provided and ``with_todo`` is true, includes ``todo``
+    -- the count of not-done rows on the character's Ready card. Otherwise
+    ``todo`` is 0 (the to-do badges load after the page instead).
     """
     # Coins
     coins = coin_summary(character)
@@ -39,9 +39,10 @@ def character_selector_context(character, request=None):
         or 0
     )
 
-    # To-do count from Ready card (only when request is available)
+    # To-do count from Ready card (only when request is available
+    # and the caller asked for it; all_* contexts load badges after the page)
     todo = 0
-    if request is not None:
+    if with_todo and request is not None:
         from accounts.dashboard_ready import todo_count
 
         # Lazy import to avoid cycle: dashboard_ready imports player_characters
@@ -73,7 +74,9 @@ def all_characters_selector_context(request):
 
     characters = list(own_characters(request))
     characters.sort(key=lambda c: (c.is_dead, c.name.lower()))
-    result = [(c, character_selector_context(c, request)) for c in characters]
+    # with_todo=False: the switcher counts load after the page (one fragment
+    # request), so rendering the page never touches build_ready.
+    result = [(c, character_selector_context(c, request, with_todo=False)) for c in characters]
 
     request._wm_selector_ctx_cache = result
     return result

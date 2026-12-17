@@ -29,6 +29,20 @@ def character_summary(character):
     return character_selector_context(character)
 
 
+@register.simple_tag
+def selected_summary(chars_ctx, character):
+    """Return the selector context for ``character`` from the page's list.
+
+    Reuses the context already built for the request (so coins, junk and
+    downtime are worked out once) instead of calculating them a second time.
+    Falls back to a standalone context when the character is not in the list.
+    """
+    for c, ctx in chars_ctx:
+        if c.pk == character.pk:
+            return ctx
+    return character_selector_context(character)
+
+
 @register.simple_tag(takes_context=True)
 def all_selector_context(context):
     """Return list of (character, context) for all owned characters in current club."""
