@@ -28,7 +28,7 @@ def _club_nav_names():
     return _cache["names"]
 
 
-def record(request, url_name, slug):
+def remember(request, url_name, slug):
     """Put ``url_name`` first in this club's list. Write the session only on change."""
     key = session_key(slug)
     current = list(request.session.get(key, []))
@@ -53,7 +53,7 @@ class RecentLinksMiddleware:
         user = getattr(request, "user", None)
         if club is None or user is None or not user.is_authenticated or is_htmx(request):
             return response
-        record(request, match.view_name, club.slug)
+        remember(request, match.view_name, club.slug)
         return response
 
 
