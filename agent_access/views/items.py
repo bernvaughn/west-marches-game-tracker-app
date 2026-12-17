@@ -5,7 +5,6 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_admin_required
-from accounts.plan_limits import LimitReached, require_room
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
 from items.traits import parse_traits
@@ -15,9 +14,16 @@ from ..change_kinds.item import (
     ChangeInvalid,
     clean_proposed_tags,
     tag_rows,
-    tags_for_apply,
 )
 from ..models import ProposedItem
+from ..services.items_decide import (
+    NAME_TAKEN,
+    AlreadyDecided,
+    ItemDecisionError,
+    approve_locked,
+    lock_pending,
+)
+from ..services.items_decide import reject as reject_item
 from ..services.plan_room import flash_limit
 
 FILTERS = ["pending", "approved", "rejected", "all"]
@@ -65,7 +71,7 @@ class ProposedItemForm(forms.ModelForm):
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
         if Item.objects.for_club(self.club).filter(retired=False, name__iexact=name).exists():
-            raise forms.ValidationError("An active item with this name already exists.")
+            raise forms.ValidationError(NAME_TAKEN)
         return name
 
     def save(self, commit=True):
@@ -131,52 +137,40 @@ def proposed_item_approve(request, club_slug, pk):
     form = ProposedItemForm(request.POST, instance=p, club=request.club)
     if p.status == ProposedItem.Status.PENDING and not form.is_valid():
         return _detail(request, p, form)
+    detail = redirect("agent_access:proposed_item_detail", club_slug=club_slug, pk=pk)
     with transaction.atomic():
-        locked = club_queryset(request, ProposedItem).select_for_update().get(pk=pk)
-        if locked.status != ProposedItem.Status.PENDING:
-            messages.info(request, f"This proposal is already {locked.status}.")
-            return redirect("agent_access:proposed_item_detail", club_slug=club_slug, pk=pk)
+        try:
+            locked = lock_pending(request.club, pk)
+        except AlreadyDecided as exc:
+            messages.info(request, exc.message)
+            return detail
         form = ProposedItemForm(request.POST, instance=locked, club=request.club)
         if not form.is_valid():
             return _detail(request, locked, form)
         try:
-            tags = tags_for_apply(request.club, form.cleaned_data["tags"])
-        except ChangeInvalid as exc:
+            locked = approve_locked(
+                request.club, form.save(commit=False), form.cleaned_data["tags"]
+            )
+        except ItemDecisionError as exc:
             transaction.set_rollback(True)
-            form.add_error("tags", str(exc.errors.get("tags") or exc))
-            return _detail(request, locked, form)
-        try:
-            require_room(request.club, "items")
-        except LimitReached as exc:
-            transaction.set_rollback(True)
+            if exc.field == "tags":
+                form.add_error("tags", exc.message)
+                return _detail(request, locked, form)
             flash_limit(request, exc.message)
-            return redirect("agent_access:proposed_item_detail", club_slug=club_slug, pk=pk)
-        locked = form.save()
-        locked.approved_item = Item.objects.create(
-            club=request.club,
-            name=locked.name,
-            description=locked.description,
-            details=locked.details,
-            gm_details=locked.gm_details,
-            value_cp=locked.value_cp,
-        )
-        locked.approved_item.tags.set(tags)
-        locked.status = ProposedItem.Status.APPROVED
-        locked.save()
+            return detail
     messages.success(request, f"Approved. “{locked.name}” is now in the catalogue.")
-    return redirect("agent_access:proposed_item_detail", club_slug=club_slug, pk=pk)
+    return detail
 
 
 @club_admin_required
 @require_POST
 def proposed_item_reject(request, club_slug, pk):
     club_get_object_or_404(request, ProposedItem, pk=pk)
-    with transaction.atomic():
-        locked = club_queryset(request, ProposedItem).select_for_update().get(pk=pk)
-        if locked.status != ProposedItem.Status.PENDING:
-            messages.info(request, f"This proposal is already {locked.status}.")
-        else:
-            locked.status = ProposedItem.Status.REJECTED
-            locked.save(update_fields=["status"])
-            messages.success(request, "Proposal rejected.")
+    try:
+        with transaction.atomic():
+            reject_item(request.club, pk)
+    except AlreadyDecided as exc:
+        messages.info(request, exc.message)
+    else:
+        messages.success(request, "Proposal rejected.")
     return redirect("agent_access:proposed_items", club_slug=club_slug)
