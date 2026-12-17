@@ -214,7 +214,7 @@ _service = LedgerService()
 
 
 def coin_balance(character):
-    if character is None or character.pk is None:
+    if getattr(character, "pk", None) is None:
         return _service.coin_balance(character)
     return memo(("coin_balance", character.pk), lambda: _service.coin_balance(character))
 

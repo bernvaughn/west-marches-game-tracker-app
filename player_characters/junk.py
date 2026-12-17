@@ -29,7 +29,7 @@ def junk_rows(character):
 
     Returns a tuple, because the answer is shared within one request.
     """
-    if character is None or character.pk is None:
+    if getattr(character, "pk", None) is None:
         return _junk_rows(character)
     return memo(("junk_rows", character.pk), lambda: _junk_rows(character))
 
@@ -81,7 +81,7 @@ def get_junk_summary(character):
 
     The mapping is read-only, because it is shared within one request.
     """
-    if character is None or character.pk is None:
+    if getattr(character, "pk", None) is None:
         return _junk_summary(character)
     return memo(("get_junk_summary", character.pk), lambda: _junk_summary(character))
 

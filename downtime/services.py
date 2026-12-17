@@ -66,7 +66,7 @@ def _weighted_pick(rng, entries):
 
 
 def balance(character):
-    if character is None or character.pk is None:
+    if getattr(character, "pk", None) is None:
         return _balance(character)
     return memo(("balance", character.pk), lambda: _balance(character))
 
