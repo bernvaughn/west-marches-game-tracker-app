@@ -1,0 +1,30 @@
+<h2>Likely party</h2>
+
+{% if lineup.cards %}
+  <p class="text-muted">{{ lineup.header }}</p>
+  <ul class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3 list-unstyled">
+    {% for card in lineup.cards %}
+      <li class="col">
+        <div class="card h-100">
+          <div class="card-body">
+            <h3 class="h6">{{ card.player_name }} <small class="text-muted fw-normal">{{ card.level_range }}</small></h3>
+            <ul class="list-unstyled mb-0">
+              {% for entry in card.characters %}
+                <li class="mb-1">
+                  <strong>{{ entry.character.name }}</strong>
+                  <span class="text-muted">{% if entry.class_summary %}{{ entry.class_summary }} · {% endif %}{{ entry.role }} · {{ entry.level_label }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="text-muted">No characters yet for the players who said yes.</p>
+{% endif %}
+{% if lineup.maybe_count %}
+  <p class="small text-muted">{{ lineup.maybe_count }} maybe</p>
+{% endif %}
+<p class="small text-muted">A preview. The GM records who played when they take attendance.</p>
