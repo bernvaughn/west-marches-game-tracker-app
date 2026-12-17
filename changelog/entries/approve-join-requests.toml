@@ -1,0 +1,3 @@
+summary = "Club admins see who asked to join on a new Waiting to join page, linked from People with a count. Approve or decline each person there."
+audience = "admin"
+stories = ["U557"]
