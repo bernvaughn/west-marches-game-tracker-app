@@ -56,3 +56,9 @@ class PlayerItemsConfig(AppConfig):
         )
 
         approvals.register(pending_player_item_reviews)
+
+        from accounts import review_inbox
+
+        from .hooks_inbox import SOURCE
+
+        review_inbox.register(SOURCE)

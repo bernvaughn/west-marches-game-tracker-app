@@ -1,0 +1,3 @@
+summary = "Player item groups that need review now show in the review inbox, and you can leave a group as is from there."
+audience = "admin"
+stories = ["U574"]
