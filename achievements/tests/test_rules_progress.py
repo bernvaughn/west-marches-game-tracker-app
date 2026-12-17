@@ -53,11 +53,7 @@ def test_quest_rules(club, character):
     assert character.achievements.get(key="quests_1").earned_on == date(2025, 1, 1)
     _complete(club, character, 9, start=date(2025, 3, 1))
     services.sync(character)
-    assert (
-        character.achievements.get(key="quests_10").earned_on
-        == date(2025, 1, 1) + timedelta(days=0)
-        or True
-    )
+    assert character.achievements.get(key="quests_10").earned_on == date(2025, 3, 9)
     assert "quests_10" in _keys(character)
 
 
@@ -159,7 +155,7 @@ def test_new_completion_gives_one_notice(club, character, django_capture_on_comm
         _complete(club, character, 1)
     notices = PlayerNotice.objects.all()
     assert notices.count() == 1
-    assert "First quest" in str(notices[0].__dict__)
+    assert "First quest" in notices[0].text
 
 
 def test_credit_m2m_on_visited_tile_gives_discoverer(
