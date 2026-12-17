@@ -202,6 +202,9 @@ def _referenced_js_files():
     for path in _iter_template_files():
         for match in pattern.finditer(path.read_text(encoding="utf-8")):
             referenced.add(match.group(1))
+    from config.static_bundles import GLOBAL_JS
+
+    referenced.update(path.removeprefix("js/") for path, _ in GLOBAL_JS if path.startswith("js/"))
     return referenced
 
 

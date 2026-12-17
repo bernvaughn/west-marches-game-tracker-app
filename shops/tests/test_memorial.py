@@ -135,11 +135,11 @@ def test_living_stall_shows_no_inline_memorial_in_where_to_buy(login, club, play
 
 
 def test_base_links_memorial_css(settings):
-    from django.template.loader import get_template
+    from config.static_bundles import GLOBAL_CSS
 
-    body = get_template("base.html").template.source
-    assert "css/areas/memorial.css" in body
-    assert body.index("css/areas/shops.css") < body.index("css/areas/memorial.css")
+    css_paths = [path for path, _ in GLOBAL_CSS]
+    assert "css/areas/memorial.css" in css_paths
+    assert css_paths.index("css/areas/shops.css") < css_paths.index("css/areas/memorial.css")
 
 
 def test_memorial_css_has_no_raw_hex():
