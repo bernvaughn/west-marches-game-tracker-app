@@ -1,10 +1,12 @@
 import json
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from django.test import Client
+from django.test.testcases import LiveServerThread, ThreadedWSGIServer
 
 from accounts.models import Club, Membership, User
 from agent_access.tokens import create_token
@@ -21,6 +23,29 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from browser_env import use_shared_browser  # noqa: E402
 
 use_shared_browser()
+
+
+class _OneRequestAtATimeServer(ThreadedWSGIServer):
+    """Run one request at a time when the threads share an in-memory SQLite connection.
+
+    The live server hands every thread the same connection. Two requests at once read
+    each other's rows. The lock wraps each request, not each socket: the browser keeps
+    sockets open.
+    """
+
+    def set_app(self, application):
+        if not self.connections_override:
+            return super().set_app(application)
+        lock = threading.Lock()
+
+        def app(environ, start_response):
+            with lock:
+                return application(environ, start_response)
+
+        return super().set_app(app)
+
+
+LiveServerThread.server_class = _OneRequestAtATimeServer
 
 
 @pytest.fixture(autouse=True)

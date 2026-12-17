@@ -1,6 +1,7 @@
 """Browser tests for the failed-request toast (U445)."""
 
 import pytest
+from browser_env import wait_for_expression
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
@@ -75,7 +76,7 @@ def test_failed_request_outside_modal_shows_toast(viewport, transactional_db, li
                 toast.wait_for(timeout=5000)
                 page.locator(".wm-toast-danger .wm-toast-close").first.focus()
                 page.keyboard.press("Enter")
-                page.wait_for_function("document.querySelectorAll('.wm-toast').length === 0")
+                wait_for_expression(page, "document.querySelectorAll('.wm-toast').length === 0")
                 page.unroute("**/__probe__/")
         finally:
             browser.close()

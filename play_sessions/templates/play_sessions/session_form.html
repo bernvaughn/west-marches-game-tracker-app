@@ -10,5 +10,12 @@
 {% include "components/page_header.html" with title=title back_url=back_url back_label="Back to Sessions" %}
 {% endif %}
 <p class="text-muted small mb-3">Times are in {{ club.timezone }}.</p>
-{% include "components/form_layout.html" with form=form submit_label="Save" cancel_url=back_url %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    {% include "components/form_layout.html" with form=form submit_label="Save" cancel_url=back_url %}
+  </div>
+  <aside class="col-lg-5" aria-label="What players want">
+    {% include "play_sessions/_rumour_interest.html" %}
+  </aside>
+</div>
 {% endblock %}

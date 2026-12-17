@@ -11,6 +11,7 @@ from agent_access.mcp.limits import (
     LIMITS,
     MAGIC_TYPES,
     MAX_BUNDLE_CHILDREN,
+    MAX_ENTRY_FLAVOUR,
     MAX_IDEMPOTENCY_KEY,
     MAX_INT,
     MAX_LIMIT,
@@ -163,6 +164,7 @@ def test_limits_table_contains_all_keys():
         "default_list_limit",
         "min_cost",
         "max_entries",
+        "max_entry_flavour",
         "max_entry_items",
         "statuses",
         "change_statuses",
@@ -349,6 +351,7 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
         "default_list_limit",
         "min_cost",
         "max_entries",
+        "max_entry_flavour",
         "max_entry_items",
         "statuses",
         "change_statuses",
@@ -387,3 +390,10 @@ def test_enchantment_limits_match_the_change_kinds():
     assert MAX_ENCHANTMENT_LINES == shop_enchantment_lines.MAX_ENCHANTMENT_LINES
     assert LIMITS["max_choice_label"] == 100
     assert LIMITS["max_enchantment_lines"] == MAX_ENCHANTMENT_LINES
+
+
+@pytest.mark.story("A91")
+def test_max_entry_flavour_matches_model_field():
+    from downtime.models import DowntimeEntry
+
+    assert MAX_ENTRY_FLAVOUR == DowntimeEntry._meta.get_field("flavour").max_length

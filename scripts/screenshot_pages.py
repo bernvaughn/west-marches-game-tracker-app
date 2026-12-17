@@ -483,6 +483,11 @@ EXCLUDED = {
     "play_sessions:recap_edit": "Recap and GM notes edit form; not screenshotted separately - the "
     "session page with a seeded recap is captured via play-sessions-detail and "
     "play-sessions-detail-player at 1280 and 390 px.",
+    "play_sessions:rumour_create": "Plain form; a reviewer captures it by hand.",
+    "play_sessions:rumour_edit": "Plain form; a reviewer captures it by hand.",
+    "play_sessions:rumour_close": "POST only.",
+    "play_sessions:rumour_reopen": "POST only.",
+    "play_sessions:rumour_interest": "POST only.",
     # character_options - admin only, HTMX modals
     "character_options:index": "Admin redirect to species list.",
     "character_options:list": "Admin list with HTMX partials; modals are separate.",
@@ -1059,6 +1064,8 @@ def _build_pages() -> list[Page]:
             "alice",
             _c("play_sessions:session_detail", "play_session.pk"),
         ),
+        P("rumour-board", "gm", _c("play_sessions:rumour_board")),
+        P("rumour-board-player", "alice", _c("play_sessions:rumour_board")),
         P("play-sessions-report", "club_admin", _c("play_sessions:report")),
         P("play-sessions-settings", "club_admin", _c("play_sessions:settings")),
         # map

@@ -3,8 +3,9 @@
 from datetime import date
 
 from django.contrib import messages
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
@@ -12,8 +13,35 @@ from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
 
 from ..forms import SessionForm
-from ..models import PlaySession
+from ..models import PlaySession, Rumour, RumourInterest
 from ..services import cancel_session, create_sessions, update_session
+
+
+def _rumour_interest(club):
+    """Open rumours of the club, most wanted first, then newest. Two queries in total."""
+    interests = (
+        RumourInterest.objects.filter(membership__deactivated_at__isnull=True)
+        .select_related("membership__user")
+        .order_by("membership__user__display_name", "membership__user__email")
+    )
+    return list(
+        Rumour.objects.filter(club=club, closed=False)
+        .select_related("location", "quest")
+        .annotate(
+            interest_count=Count(
+                "interests", filter=Q(interests__membership__deactivated_at__isnull=True)
+            )
+        )
+        .prefetch_related(Prefetch("interests", queryset=interests, to_attr="current_interests"))
+        .order_by("-interest_count", "-created", "-pk")
+    )
+
+
+def _rumour_board_url(club):
+    try:
+        return reverse("play_sessions:rumours", args=[club.slug])
+    except NoReverseMatch:
+        return None
 
 
 def _date_from_query(request):
@@ -68,6 +96,8 @@ def session_create(request, club_slug):
             "title": "New session",
             "session": None,
             "back_url": back_url,
+            "rumours": _rumour_interest(club),
+            "rumour_board_url": _rumour_board_url(club),
         },
     )
 
@@ -101,6 +131,8 @@ def session_edit(request, club_slug, pk):
             "title": "Edit session",
             "session": session,
             "back_url": reverse("play_sessions:session_detail", args=[club.slug, session.pk]),
+            "rumours": _rumour_interest(club),
+            "rumour_board_url": _rumour_board_url(club),
         },
     )
 

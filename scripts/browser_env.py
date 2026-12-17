@@ -63,3 +63,19 @@ def check_browser(pw) -> None:
         )
         print(msg)
         raise
+
+
+def wait_for_expression(page, expression: str, timeout: float = 5.0) -> None:
+    """Poll a JavaScript expression from Python until it is truthy.
+
+    ``page.wait_for_function`` with a plain expression re-evaluates it with
+    ``eval`` on every poll, and the site's CSP blocks that.
+    """
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"Timed out waiting for: {expression}")

@@ -5,6 +5,7 @@ last_printed_at. Printing must still happen when the record POST fails.
 """
 
 import pytest
+from browser_env import wait_for_expression
 from django.test import Client
 from django.urls import reverse
 
@@ -48,7 +49,7 @@ def test_print_sheet_click_prints_once_and_records(
             with page.expect_response(lambda r: r.request.method == "POST") as resp:
                 page.click("[data-print-sheet]")
             assert resp.value.status == 200
-            page.wait_for_function("window.__printCalls >= 1")
+            wait_for_expression(page, "window.__printCalls >= 1")
             page.wait_for_timeout(300)
             assert page.evaluate("window.__printCalls") == 1
             assert errors == []
@@ -78,7 +79,7 @@ def test_print_sheet_prints_when_record_fails(transactional_db, live_server, clu
             page.click('[aria-label="Print"]')
             page.wait_for_selector(".dropdown-menu.show")
             page.click("[data-print-sheet]")
-            page.wait_for_function("window.__printCalls >= 1")
+            wait_for_expression(page, "window.__printCalls >= 1")
             assert page.evaluate("window.__printCalls") == 1
         finally:
             browser.close()

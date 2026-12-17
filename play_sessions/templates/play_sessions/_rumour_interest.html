@@ -1,0 +1,22 @@
+{% comment %}Rumour interest card for the session form. Context: rumours, rumour_board_url (optional).{% endcomment %}
+{% include "components/card_open.html" with title="What players want" id="rumour-interest" %}
+{% if rumours %}
+<ul class="list-unstyled mb-0">
+  {% for rumour in rumours %}
+  <li class="mb-3">
+    <div class="fw-semibold">{{ rumour.text }}</div>
+    {% if rumour.location %}<div class="small text-muted">Location: {{ rumour.location.name }}</div>{% endif %}
+    {% if rumour.quest %}<div class="small text-muted">Quest: {{ rumour.quest.name }}</div>{% endif %}
+    <div class="small">
+      {% if rumour.interest_count %}{{ rumour.interest_count }} want{{ rumour.interest_count|pluralize:"s," }} to go:
+      {% for interest in rumour.current_interests %}{{ interest.membership.user }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      {% else %}Nobody yet{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{% include "components/empty_state.html" with text="No rumours yet." %}
+{% endif %}
+{% if rumour_board_url %}<a href="{{ rumour_board_url }}">Open the rumour board</a>{% endif %}
+{% include "components/card_close.html" %}

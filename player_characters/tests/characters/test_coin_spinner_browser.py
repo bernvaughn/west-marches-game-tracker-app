@@ -10,6 +10,7 @@ motion, aria-live text, replay, htmx swap, modal, coin-only bag, bad JSON.
 from pathlib import Path
 
 import pytest
+from browser_env import wait_for_expression
 from playwright.sync_api import sync_playwright
 
 FIXTURE_ORIGIN = "http://fixture.test"
@@ -453,9 +454,10 @@ def test_aria_live_announces_amount():
             page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
 
             # Wait for live text to be populated
-            page.wait_for_function(
+            wait_for_expression(
+                page,
                 'document.querySelector("[data-wm-live]").textContent.includes("You received")',
-                timeout=5000,
+                timeout=5.0,
             )
             live = page.locator("[data-wm-live]")
             assert "You received 537 gp 3 sp 1 cp." in live.text_content()
@@ -523,9 +525,10 @@ def test_replay_replays_spinner_no_fetch():
             page.click("[data-wm-fanfare-replay]")
 
             # State should go unset (cleared at start of play)
-            page.wait_for_function(
+            wait_for_expression(
+                page,
                 '!document.querySelector("[data-wm-coins]").hasAttribute("data-wm-coins-state")',
-                timeout=5000,
+                timeout=5.0,
             )
 
             # Then state should become settled again
@@ -626,9 +629,10 @@ def test_htmx_swap_builds_and_settles():
             page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
 
             # Live text set
-            page.wait_for_function(
+            wait_for_expression(
+                page,
                 'document.querySelector("[data-wm-live]").textContent.includes("You received")',
-                timeout=5000,
+                timeout=5.0,
             )
         finally:
             browser.close()
@@ -743,9 +747,10 @@ def test_full_page_no_modal_starts_at_once():
             page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
 
             # Live text holds the coin sentence
-            page.wait_for_function(
+            wait_for_expression(
+                page,
                 'document.querySelector("[data-wm-live]").textContent.includes("You received")',
-                timeout=5000,
+                timeout=5.0,
             )
             live = page.locator("[data-wm-live]")
             assert "You received 537 gp 3 sp 1 cp." in live.text_content()
@@ -782,9 +787,10 @@ def test_coin_only_bag_has_replay_and_no_empty_message():
             assert replay.count() > 0
 
             # Live text has coin sentence, no "Nothing was inside."
-            page.wait_for_function(
+            wait_for_expression(
+                page,
                 'document.querySelector("[data-wm-live]").textContent.includes("You received")',
-                timeout=5000,
+                timeout=5.0,
             )
             live = page.locator("[data-wm-live]")
             assert "Nothing was inside." not in live.text_content()
@@ -908,9 +914,10 @@ def test_spinner_script_loads_late():
         # Live text should show the coin sentence via the announce attribute
         # even though the spinner script isn't loaded yet
         live = page.locator("[data-wm-live]")
-        page.wait_for_function(
+        wait_for_expression(
+            page,
             'document.querySelector("[data-wm-live]").textContent.includes("You received")',
-            timeout=5000,
+            timeout=5.0,
         )
         assert "You received 537 gp 3 sp 1 cp." in live.text_content()
         assert "Nothing was inside." not in live.text_content()

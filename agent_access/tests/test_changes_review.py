@@ -654,3 +654,22 @@ def test_detail_unknown_kind_read_only(club_admin, club, login, gm_connection):
     content = response.content.decode()
     assert "Hidden Shop" in content
     assert "Save edits" not in content
+
+
+@pytest.mark.story("A91")
+def test_detail_preview_shows_entry_flavour(club_admin, club, login, gm_connection):
+    conn, _ = gm_connection
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="downtime_action_create",
+        payload={
+            "name": "Bakery shift",
+            "cost": 1,
+            "entries": [{"label": "Coins", "weight": 1, "coins": 10, "flavour": "Warm bread."}],
+        },
+        status="pending",
+    )
+    client = login(club_admin)
+    response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+    assert "Warm bread." in response.content.decode()
