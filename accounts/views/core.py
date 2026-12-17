@@ -22,6 +22,7 @@ from ..ratelimit import (
     login_account_key,
     peek_window,
 )
+from ..recent_links import recent_links
 from ..session_desk import build_session_desk
 from .pins import home_context
 
@@ -202,5 +203,11 @@ def club_home(request, club_slug):
         return redirect("accounts:player_dashboard", club_slug=club.slug)
     session_desk = build_session_desk(request)
     return render(
-        request, "club_home.html", {"session_desk": session_desk, **home_context(request)}
+        request,
+        "club_home.html",
+        {
+            "session_desk": session_desk,
+            "recent": recent_links(request),
+            **home_context(request),
+        },
     )

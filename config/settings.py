@@ -130,6 +130,7 @@ MIDDLEWARE = [
     "accounts.two_factor.TwoFactorMiddleware",
     "accounts.middleware.FeatureMiddleware",
     "sandbox.middleware_access.DemoAccessMiddleware",
+    "accounts.recent_links.RecentLinksMiddleware",
 ]
 
 # Site admins (superusers) must enter an authenticator code once per session.

@@ -5,7 +5,20 @@
 {% include "partials/plan_badge.html" with show_owner=True %}
 {% if session_desk %}{% include "accounts/_session_desk.html" %}{% endif %}
 {% include "accounts/_home_pins.html" %}
-{# Recent links (H2, U573) go here #}
+{% if recent %}
+{% include "components/section_open.html" with title="Recent" icon="clock-history" id="home-recent" %}
+<ol class="list-unstyled">
+  {% for link in recent %}
+  <li>
+    <a class="wm-tool-link" href="{{ link.url }}">
+      {% if link.icon %}{% include "components/icon.html" with name=link.icon %}{% endif %}
+      {{ link.label }}
+    </a>
+  </li>
+  {% endfor %}
+</ol>
+{% include "components/section_close.html" %}
+{% endif %}
 <details class="wm-home-tools">
   <summary>All tools</summary>
   {% for key, heading, icon, links in sections %}
