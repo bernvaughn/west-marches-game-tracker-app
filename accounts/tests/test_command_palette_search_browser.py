@@ -21,7 +21,7 @@ DEMO_PLAYER_EMAIL = "alice@example.com"
 _SESSION = {}
 
 
-def _seed_demo():
+def _seed_demo(email=DEMO_PLAYER_EMAIL):
     """Seed the demo club and log the demo user in server-side."""
     from django.contrib.auth import get_user_model
     from django.core.management import call_command
@@ -29,7 +29,7 @@ def _seed_demo():
 
     call_command("seed_demo", verbosity=0)
     client = Client()
-    client.force_login(get_user_model().objects.get(email=DEMO_PLAYER_EMAIL))
+    client.force_login(get_user_model().objects.get(email=email))
     _SESSION["id"] = client.cookies["sessionid"].value
 
 
@@ -86,6 +86,8 @@ def test_command_palette_search_lists_menu_links_then_records(live_server, viewp
                 timeout=5000
             )
 
+            expect(page.locator(".wm-command-heading").filter(has_text="Actions")).to_have_count(0)
+
             # Every menu row comes before the first result row.
             row_labels = [
                 t.strip() for t in page.locator(".wm-command-item-label").all_text_contents()
@@ -107,6 +109,53 @@ def test_command_palette_search_lists_menu_links_then_records(live_server, viewp
             assert page.url.rstrip(
                 "/"
             ) == f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{aria_pk}".rstrip("/")
+        finally:
+            context.close()
+            browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.story("U571")
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "viewport", [{"width": 390, "height": 800}, {"width": 1280, "height": 800}]
+)
+def test_command_palette_gm_action_opens_adjust(live_server, viewport):
+    """A GM types "award aria", arrows to the loot action and Enter opens adjust."""
+    _seed_demo("gm@example.com")
+    aria_pk = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Aria Windrunner").pk
+
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport=viewport)
+        page = context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            _login(page, live_server)
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
+            page.wait_for_load_state("networkidle")
+
+            _blur(page)
+            _press_ctrl(page, "KeyK")
+            page.locator(".wm-command-palette").wait_for(state="visible", timeout=5000)
+            page.locator(".wm-command-input").press_sequentially("award aria")
+            expect(page.locator(".wm-command-heading").filter(has_text="Actions")).to_be_visible(
+                timeout=5000
+            )
+
+            row_labels = [
+                t.strip() for t in page.locator(".wm-command-item-label").all_text_contents()
+            ]
+            for _ in range(row_labels.index("Award loot to Aria Windrunner")):
+                page.keyboard.press("ArrowDown")
+            with page.expect_navigation():
+                page.keyboard.press("Enter")
+            assert page.url.rstrip("/") == (
+                f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{aria_pk}/adjust"
+            )
         finally:
             context.close()
             browser.close()
