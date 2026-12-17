@@ -10,6 +10,7 @@ from accounts.models import Club, Membership, User
 from play_sessions.models import PlaySession, SessionAttendance
 from play_sessions.report import parse_range, report_rows, sheet_history
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
 
@@ -457,7 +458,7 @@ def test_sheet_history_newest_first(client):
     client.force_login(owner_user)
     url = reverse("characters:detail", kwargs={"club_slug": club.slug, "pk": char.pk})
     response = client.get(url)
-    content = response.content.decode()
+    content = strip_tokens(response)
     new_pos = content.index("New")
     old_pos = content.index("Old")
     assert new_pos < old_pos
