@@ -1,1 +1,59 @@
-/* Town scene styles (slice S7 fills this in). */
+/* Town scene: sky, seasons and session-day bunting. Decorative only. */
+.wm-town-scene {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--wm-border, #ccc);
+  border-radius: 0.75rem;
+  padding: 1.5rem 0.5rem 0.5rem;
+  background: linear-gradient(#cfe6f7, #eaf4fb);
+}
+.wm-town-scene > .wm-street { position: relative; z-index: 1; }
+.wm-town-scene__sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.wm-town-scene__orb {
+  position: absolute; top: 1rem; right: 2rem; width: 2.5rem; height: 2.5rem;
+  border-radius: 50%; background: #ffd95a;
+}
+.wm-town-scene__star {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff;
+}
+.wm-town-scene__star:nth-child(2) { top: 12%; left: 10%; }
+.wm-town-scene__star:nth-child(3) { top: 22%; left: 30%; }
+.wm-town-scene__star:nth-child(4) { top: 8%; left: 52%; }
+.wm-town-scene__star:nth-child(5) { top: 26%; left: 70%; }
+.wm-town-scene__star:nth-child(6) { top: 14%; left: 88%; }
+
+.wm-town-scene--dawn { background: linear-gradient(#ffd9bf, #cfe3f5); }
+.wm-town-scene--dawn .wm-town-scene__orb { background: #ffb98a; }
+.wm-town-scene--day { background: linear-gradient(#bfe0f8, #eaf4fb); }
+.wm-town-scene--dusk { background: linear-gradient(#f59f5a, #7a5aa6); }
+.wm-town-scene--dusk .wm-town-scene__orb { background: #ffe0a8; }
+.wm-town-scene--night { background: linear-gradient(#0f1b3d, #26345f); }
+.wm-town-scene--night .wm-town-scene__orb { background: #e8ecf5; }
+
+.wm-town-scene--winter { box-shadow: inset 0 -0.6rem 0 #f4f8fb; }
+.wm-town-scene--spring { box-shadow: inset 0 -0.6rem 0 #9fd08a; }
+.wm-town-scene--autumn { box-shadow: inset 0 -0.6rem 0 #d9a043; }
+
+.wm-town-scene__bunting {
+  position: absolute; top: 0; left: 0; right: 0; height: 1.1rem; z-index: 2;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, #d64545 0 1rem, #f2c230 1rem 2rem, #3b82c4 2rem 3rem);
+  clip-path: polygon(0 0, 100% 0, 100% 40%, 98% 100%, 96% 40%, 94% 100%, 92% 40%, 90% 100%, 88% 40%, 86% 100%, 84% 40%, 82% 100%, 80% 40%, 78% 100%, 76% 40%, 74% 100%, 72% 40%, 70% 100%, 68% 40%, 66% 100%, 64% 40%, 62% 100%, 60% 40%, 58% 100%, 56% 40%, 54% 100%, 52% 40%, 50% 100%, 48% 40%, 46% 100%, 44% 40%, 42% 100%, 40% 40%, 38% 100%, 36% 40%, 34% 100%, 32% 40%, 30% 100%, 28% 40%, 26% 100%, 24% 40%, 22% 100%, 20% 40%, 18% 100%, 16% 40%, 14% 100%, 12% 40%, 10% 100%, 8% 40%, 6% 100%, 4% 40%, 2% 100%, 0 40%);
+}
+
+/* Night: lighten filler so silhouettes show; signs keep their own opaque colours. */
+.wm-town-scene--night .wm-street-lot--filler .wm-street-link { color: #c9d3ea; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .wm-town-scene--night .wm-town-scene__star { animation: wm-town-twinkle 4s ease-in-out infinite; }
+  @keyframes wm-town-twinkle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+}
+
+@media print {
+  .wm-town-scene__sky, .wm-town-scene__bunting { display: none; }
+  .wm-town-scene { background: none; border: 0; padding: 0; box-shadow: none; }
+}
