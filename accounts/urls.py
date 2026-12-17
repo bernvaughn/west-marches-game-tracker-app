@@ -13,6 +13,7 @@ from .views import (
     inbox,
     passwords,
     people,
+    search,
 )
 
 app_name = "accounts"
@@ -115,4 +116,9 @@ urlpatterns = [
     path("archive/", club_archive.club_archive, name="club_archive"),
     path("archive/restore/", club_archive.club_restore, name="club_restore"),
     path("donate/", core.donate, name="donate"),
+]
+
+# Ctrl+K search (U570): club-scoped JSON results for characters, items, shops, quests and people.
+urlpatterns += [
+    path("search/", search.search, name="search"),
 ]
