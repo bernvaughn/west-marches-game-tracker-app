@@ -12,7 +12,7 @@ def open_work_counts(club, key: str) -> list[tuple[str, int]]:
 
     Args:
         club: Club instance.
-        key: Feature key (one of the ten FEATURES keys).
+        key: Feature key (one of the FEATURES keys).
 
     Returns:
         List of (label, count) tuples. Always returns at least one entry
@@ -39,6 +39,8 @@ def open_work_counts(club, key: str) -> list[tuple[str, int]]:
         return [("No open work", 0)]
     elif key == "multiclassing":
         return _multiclassing_open_work(club)
+    elif key == "goals":
+        return [("No open work", 0)]
     else:
         return [("Unknown feature", 0)]
 

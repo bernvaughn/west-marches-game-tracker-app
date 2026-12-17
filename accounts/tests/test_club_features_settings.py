@@ -24,6 +24,7 @@ FEATURE_KEYS = [
     "pets",
     "graveyard",
     "multiclassing",
+    "goals",
 ]
 
 
@@ -65,7 +66,7 @@ def _features_post_from_form(checked_keys=None, confirm=False):
 
 
 def test_club_admin_get_features_card(club_admin, login, club):
-    """Club admin sees Features card with ten switches and hides text."""
+    """Club admin sees Features card with eleven switches and hides text."""
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
     r = c.get(url)
@@ -74,8 +75,8 @@ def test_club_admin_get_features_card(club_admin, login, club):
     # Features card present with id="features"
     assert 'id="features"' in body
     assert "wm-settings-card--secondary" in body
-    # Ten switches
-    assert body.count('role="switch"') == 10
+    # Eleven switches
+    assert body.count('role="switch"') == 11
     # Each feature has its hides text
     for feature_key in (
         "shops",
@@ -88,6 +89,7 @@ def test_club_admin_get_features_card(club_admin, login, club):
         "pets",
         "graveyard",
         "multiclassing",
+        "goals",
     ):
         from accounts.features import FEATURES_BY_KEY
 
@@ -115,7 +117,7 @@ def test_site_admin_get_features_card(site_admin, login, club):
     assert r.status_code == 200
     body = r.content.decode()
     assert 'id="features"' in body
-    assert body.count('role="switch"') == 10
+    assert body.count('role="switch"') == 11
 
 
 def test_gm_get_settings_403(game_master, login, club):
@@ -742,3 +744,30 @@ def test_full_flow_parse_confirm_card_from_html(club_admin, login, club):
     assert feature_enabled(club, "pets") is True
     for key in [k for k in FEATURE_KEYS if k not in ("shops", "pets")]:
         assert feature_enabled(club, key) is True
+
+
+@pytest.mark.story("A92")
+def test_admin_turns_club_goals_off_and_on(club_admin, login, club):
+    """The card lists Club goals; off needs the confirm step; on saves at once."""
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+    assert "Club goals" in c.get(url).content.decode()
+    others = [k for k in FEATURE_KEYS if k != "goals"]
+
+    r = c.post(url, _features_post_from_form(others))
+    assert r.status_code == 200
+    body = r.content.decode()
+    assert 'id="features-confirm"' in body
+    assert "No open work" in body
+    club.refresh_from_db()
+    assert "goals" not in club.disabled_features
+
+    r = c.post(url, _features_post_from_form(others, confirm=True))
+    assert r.status_code == 302
+    club.refresh_from_db()
+    assert club.disabled_features == ["goals"]
+
+    r = c.post(url, _features_post_from_form(FEATURE_KEYS))
+    assert r.status_code == 302
+    club.refresh_from_db()
+    assert club.disabled_features == []

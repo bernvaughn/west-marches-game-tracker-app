@@ -14,9 +14,11 @@ from accounts.features import (
     enabled_features,
     feature_enabled,
     feature_for_match,
+    feature_for_url_name,
     feature_required,
     feature_toggled,
     set_feature,
+    town_enabled,
 )
 from accounts.models import Club
 
@@ -37,14 +39,15 @@ def test_feature_registry_order():
         "pets",
         "graveyard",
         "multiclassing",
+        "goals",
     ]
     assert FEATURE_KEYS == tuple(expected_order)
 
 
-def test_feature_registry_ten_keys():
-    """Exactly ten features are registered."""
-    assert len(FEATURES) == 10
-    assert len(FEATURE_KEYS) == 10
+def test_feature_registry_eleven_keys():
+    """Exactly eleven features are registered."""
+    assert len(FEATURES) == 11
+    assert len(FEATURE_KEYS) == 11
 
 
 def test_always_on_keys_absent():
@@ -99,7 +102,7 @@ def test_namespaces_exist():
 
 @pytest.mark.django_db
 def test_new_club_default_on(club):
-    """A newly created club has all ten features enabled."""
+    """A newly created club has all eleven features enabled."""
     assert club.disabled_features == []
     enabled = enabled_features(club)
     assert enabled == list(FEATURE_KEYS)
@@ -318,7 +321,7 @@ def test_player_does_not_see_settings_link(club, player, login_client, club_feat
 def test_always_on_urls_never_refused(
     club, club_admin, login_client, club_features_off, url_name, url_kwargs, expect_redirect
 ):
-    """Always-on URLs return 200 (or redirect) even when all ten features are off."""
+    """Always-on URLs return 200 (or redirect) even when all eleven features are off."""
     club_features_off(club, *FEATURE_KEYS)
     client = login_client(club_admin)
     url = reverse(url_name, kwargs={"club_slug": club.slug, **url_kwargs})
@@ -661,3 +664,33 @@ def test_club_for_public_unknown_token_returns_none(club):
     request = factory.get("/")
     result = _club_for_public_resolver(match, request)
     assert result is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("A92")
+def test_goals_on_by_default_and_off_after_set_feature(club):
+    """Club goals is on for a new club and off after set_feature."""
+    assert feature_enabled(club, "goals") is True
+    set_feature(club, "goals", False)
+    club.refresh_from_db()
+    assert feature_enabled(club, "goals") is False
+
+
+@pytest.mark.story("A92")
+def test_goals_index_maps_to_goals_feature():
+    """The goals namespace belongs to the goals feature."""
+    assert feature_for_url_name("goals:index") == "goals"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("A92")
+def test_town_enabled_with_only_goals_on(club):
+    """Town stays open when only goals is on, and closes when goals goes off too."""
+    for key in TOWN_FEATURES:
+        if key != "goals":
+            set_feature(club, key, False)
+    club.refresh_from_db()
+    assert town_enabled(club) is True
+    set_feature(club, "goals", False)
+    club.refresh_from_db()
+    assert town_enabled(club) is False
