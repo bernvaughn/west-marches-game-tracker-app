@@ -3,15 +3,15 @@
  *
  * Listens for the questCompleted, junkChanged and downtimeSpent custom events
  * dispatched on document.body (sent as HX-Trigger headers by the turn-in,
- * sell-junk and downtime-spend change views) and re-fetches the matching card
+ * sell-junk and downtime-spend change views) and re-fetches the to-do (ready) card
  * partial, swapping its outerHTML. Cards are server-rendered on initial load,
  * so they work without JS; auto-refresh is the htmx enhancement.
  */
 (function () {
   const EVENT_CARD = {
-    questCompleted: ["quests"],
-    junkChanged: ["quick_actions"],
-    downtimeSpent: ["downtime"],
+    questCompleted: ["ready"],
+    junkChanged: ["ready"],
+    downtimeSpent: ["ready"],
   };
 
   function refreshCard(key) {
