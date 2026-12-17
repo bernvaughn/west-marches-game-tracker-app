@@ -864,6 +864,7 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     def open_modal() -> None:
         # Centre the row first: at phone width the fixed bottom bar can cover it.
         row.first.evaluate("el => el.scrollIntoView({block: 'center'})")
+        page.wait_for_timeout(600)  # the page scrolls smoothly
         row.first.click(force=True)
         wait_until(lambda: page.locator("#app-modal.show").count() == 1)
         wait_until(
