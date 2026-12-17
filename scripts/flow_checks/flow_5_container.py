@@ -11,6 +11,13 @@ else Chromium; the browser name is printed.
 Seed extras (run with ``manage.py shell -c``): award Aria 5x Explorer's Pack
 via ``ledger.services.record`` so every close control (X, Esc, backdrop, Done)
 can be exercised on its own open, leaving one pack for the stale-open check.
+It also adds "Flow 5 Weapon Cache", a container whose one slot holds the
+enchanted "Longsword +1" (#1015), and awards Aria one.
+
+Sections after the basic walk: favourite star on the pack row, fanfare row
+geometry below the container icon (#1113), the stale second open at both
+widths, no leave-behind after the last pack (the open path leaves nothing,
+#1012) and the enchanted cache reveal.
 
 Run: ``python scripts/flow_checks/flow_5_container.py`` (exit 0 clean, 1 on problems).
 """
@@ -52,10 +59,11 @@ PACK_CONTENTS = [
     ("Hempen rope (50 ft)", 1),
 ]
 
-# Extra rows added to the fresh demo database: 5 Explorer's Packs for Aria.
+# Extra rows added to the fresh demo database: 5 Explorer's Packs and the cache for Aria.
 SEED_EXTRAS = """
 from accounts.models import Club, User
-from items.models import Item
+from items.enchanting import get_or_create_generated_item
+from items.models import ContainerSlot, ContainerSlotOption, Enchantment, Item
 from ledger.services import Line, record
 from player_characters.models import Character
 
@@ -63,10 +71,29 @@ club = Club.objects.get(slug="demo")
 aria = Character.objects.get(club=club, name="Aria Windrunner")
 gm = User.objects.get(email="gm@example.com")
 pack = Item.objects.get(club=club, name="Explorer's Pack")
-lines = [Line(pack, 5)]
-record(aria, "award", lines, note="Flow 5 seed: award Explorer's Packs", actor=gm)
-print("Awarded 5 Explorer's Packs to Aria")
+sword = Item.objects.get(club=club, name="Longsword")
+plus_one = Enchantment.objects.get(club=club, name_pattern="{base} +1")
+generated = get_or_create_generated_item(sword, plus_one)
+cache = Item.objects.create(club=club, name="Flow 5 Weapon Cache", is_container=True)
+slot = ContainerSlot.objects.create(container=cache, chance_pct=100, position=0)
+ContainerSlotOption.objects.create(slot=slot, item=generated, qty_min=1, qty_max=1)
+lines = [Line(pack, 5), Line(cache, 1)]
+record(aria, "award", lines, note="Flow 5 seed: award packs and cache", actor=gm)
+print("Awarded 5 Explorer's Packs and 1 Weapon Cache to Aria")
 """
+
+
+CACHE_NAME = "Flow 5 Weapon Cache"
+ENCHANTED_LABEL = "+1 Longsword +1"
+
+
+def below_and_on_screen(item_box: dict, icon_box: dict, viewport_width: int) -> bool:
+    """True if a reveal item box sits below the icon box and inside the viewport width."""
+    return (
+        item_box["y"] >= icon_box["y"] + icon_box["height"] - 1
+        and item_box["x"] >= -1
+        and item_box["x"] + item_box["width"] <= viewport_width + 1
+    )
 
 
 def contents_text(qty, name):
@@ -214,6 +241,11 @@ class Walker:
         return [el.inner_text() for el in self.reveal_items().all()]
 
 
+def open_form(row):
+    """The Open form on a row. The favourite star form is a second form on the same row."""
+    return row.locator("form:has(button:has-text('Open'))")
+
+
 def pack_row(w: Walker):
     page = w.page
     return (
@@ -251,7 +283,7 @@ def check_sheet_baseline(w: Walker) -> dict:
     # Open button on the pack row: aria-label and tooltip.
     row = pack_row(w)
     open_btn = row.locator("form button:has-text('Open')")
-    w.open_url = row.locator("form").get_attribute("action")
+    w.open_url = open_form(row).get_attribute("action")
     tooltip = open_btn.first.get_attribute("data-bs-original-title") if open_btn.count() else None
     w.ck(
         "Open button present on the pack row",
@@ -265,6 +297,37 @@ def check_sheet_baseline(w: Walker) -> dict:
         and "Open this container" in tooltip,
     )
     return sheet
+
+
+def check_favourite_star(w: Walker) -> None:
+    """Toggle the favourite star on the pack row; check it after a reload each way."""
+    page = w.page
+
+    def star():
+        return pack_row(w).locator(".wm-favorite-btn")
+
+    w.ck("favourite star present on the pack row", "1", star().count(), star().count() == 1)
+    if star().count() != 1:
+        return
+    start = star().get_attribute("aria-pressed")
+    flipped = "false" if start == "true" else "true"
+    for step, want in (("on", flipped), ("off", start)):
+        star().click()
+        page.wait_for_load_state("networkidle")
+        wait_until(lambda want=want: star().get_attribute("aria-pressed") == want, 10, 0.2)
+        w.ck(
+            f"favourite star {step}: aria-pressed flips",
+            want,
+            star().get_attribute("aria-pressed"),
+            star().get_attribute("aria-pressed") == want,
+        )
+        page.reload(wait_until="networkidle")
+        w.ck(
+            f"favourite star {step}: state after reload",
+            want,
+            star().get_attribute("aria-pressed"),
+            star().get_attribute("aria-pressed") == want,
+        )
 
 
 def wait_for_reveal_visible(w: Walker, timeout: float = 10.0) -> bool:
@@ -302,6 +365,19 @@ def check_open_and_reveal(w: Walker) -> int:
     if not wait_for_reveal_visible(w):
         w.ck("reveal rows visible", "all reveal rows visible", "not all visible", False)
     page.wait_for_timeout(600)  # let the reveal animations settle
+
+    # Fanfare row (#1113): reveal items sit below the container icon, inside the viewport.
+    icon = page.locator("#app-modal .wm-fanfare-container-icon")
+    icon_box = icon.first.bounding_box() if icon.count() else None
+    boxes = [el.bounding_box() for el in w.reveal_items().all()]
+    w.ck(
+        "fanfare row: every reveal item below the icon and on screen",
+        "icon present, all items below it, inside the width",
+        f"icon={icon_box} items={len(boxes)}",
+        icon_box is not None
+        and bool(boxes)
+        and all(b and below_and_on_screen(b, icon_box, w.width) for b in boxes),
+    )
 
     # Heading + reveal rows with exact items received (glyphs stripped).
     modal = page.locator("#app-modal .modal-content")
@@ -512,8 +588,8 @@ def check_stale_second_open(w: Walker) -> None:
     """Open the last pack in a second tab, then submit the old form in the first tab."""
     page = w.page
     pack = w.pack_qty()
-    w.ck("stale test: pack on main tab before", "1", pack, pack == 1)
-    if pack != 1:
+    w.ck("stale test: pack on main tab before", ">=1", pack, bool(pack) and pack >= 1)
+    if not pack:
         return
     tab2 = w.ctx.new_page()
     rec2 = lib.Recorder()
@@ -528,19 +604,30 @@ def check_stale_second_open(w: Walker) -> None:
         )
         open_btn = row.locator("form button:has-text('Open')")
         w.ck("stale test: tab2 Open button present", "1", open_btn.count(), open_btn.count() == 1)
-        if open_btn.count():
+        # Tab 2 opens the remaining packs one at a time until the server has none.
+        for n in range(pack):
+            if open_btn.count() != 1:
+                break
             open_btn.first.click()
             tab2_wait = wait_until(lambda: tab2.locator("#app-modal.show").count() > 0, 15, 0.2)
             w.ck(
-                "stale test: tab2 modal opens",
+                f"stale test: tab2 modal opens (pack {n + 1} of {pack})",
                 "modal opens",
                 "open" if tab2_wait else "no modal",
                 bool(tab2_wait),
             )
-            if tab2_wait:
-                tab2.wait_for_timeout(700)
-                tab2.locator("#app-modal .btn-close").first.click()
-                wait_until(lambda: tab2.locator("#app-modal.show").count() == 0, 10, 0.2)
+            if not tab2_wait:
+                break
+            tab2.wait_for_timeout(700)
+            tab2.locator("#app-modal .btn-close").first.click()
+            wait_until(lambda: tab2.locator("#app-modal.show").count() == 0, 10, 0.2)
+            tab2.reload(wait_until="networkidle")
+            row = (
+                tab2.locator("tr")
+                .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
+                .first
+            )
+            open_btn = row.locator("form button:has-text('Open')")
         # pack now 0 on the server; main tab still shows a stale Open button.
         row = pack_row(w)
         open_btn = row.locator("form button:has-text('Open')")
@@ -582,6 +669,66 @@ def check_stale_second_open(w: Walker) -> None:
             )
     finally:
         tab2.close()
+
+
+def check_no_leave_behind(w: Walker) -> None:
+    """The open path leaves nothing behind (#1012 applies to consume only)."""
+    w.page.reload(wait_until="networkidle")
+    sheet = w.read_sheet()
+    names = list(sheet["items"])
+    gone = "Explorer's Pack" not in names or not sheet["items"].get("Explorer's Pack")
+    w.ck(
+        "last pack opened: Explorer's Pack row gone",
+        "gone",
+        sheet["items"].get("Explorer's Pack"),
+        gone,
+    )
+    empties = [n for n in names if n.startswith("Empty")]
+    w.ck("open path leaves no 'Empty ...' item", "none", empties, not empties)
+
+
+def check_enchanted_cache(w: Walker) -> None:
+    """Open the weapon cache: one enchanted slot (#1015), reload shows the sword."""
+    page = w.page
+    row = (
+        page.locator("tr")
+        .filter(has=page.locator(".wm-sheet-item-name").filter(has_text=CACHE_NAME))
+        .first
+    )
+    open_btn = row.locator("form button:has-text('Open')")
+    w.ck("cache Open button present", "1", open_btn.count(), open_btn.count() == 1)
+    if open_btn.count() != 1:
+        return
+    open_btn.first.click()
+    opened = w.wait_for_modal()
+    w.ck("cache Open opens the result modal", "modal shows", opened, opened)
+    if not opened:
+        return
+    wait_until(lambda: w.reveal_items().count() >= 1, 10, 0.2)
+    page.wait_for_timeout(700)
+    labels = [normalize_label(t) for t in w.reveal_labels()]
+    w.ck(
+        "cache reveal: enchanted item received",
+        [ENCHANTED_LABEL],
+        labels,
+        labels == [ENCHANTED_LABEL],
+    )
+    page.locator("#app-modal a:has-text('Done')").first.click()
+    page.wait_for_load_state("networkidle")
+    page.reload(wait_until="networkidle")
+    items = w.read_sheet()["items"]
+    w.ck(
+        "after reload: Longsword +1 is 1",
+        1,
+        items.get("Longsword +1"),
+        items.get("Longsword +1") == 1,
+    )
+    w.ck(
+        "after reload: cache row gone",
+        "gone",
+        items.get(CACHE_NAME),
+        not items.get(CACHE_NAME),
+    )
 
 
 def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> list[str]:
@@ -655,6 +802,7 @@ def run_flow(w: Walker) -> int:
     base = state.get("base")
     if base is None or base["cp"] is None:
         return base["items"].get("Explorer's Pack") if base else None
+    w.section("favourite star", lambda: check_favourite_star(w))
     w.section("open and reveal", lambda: state.setdefault("after_open", check_open_and_reveal(w)))
     w.section(
         "close controls Esc/backdrop/Done",
@@ -663,8 +811,10 @@ def run_flow(w: Walker) -> int:
     pack, close_opens = state["after_close"]
     opens_total = 1 + close_opens  # the initial open + close-control opens
     w.section("reload and ledger", lambda: check_reload_and_ledger(w, base, opens_total))
-    if pack == 1:
+    if pack >= 1:
         w.section("stale second open", lambda: check_stale_second_open(w))
+    w.section("no leave-behind", lambda: check_no_leave_behind(w))
+    w.section("enchanted cache", lambda: check_enchanted_cache(w))
     return w.pack_qty()
 
 

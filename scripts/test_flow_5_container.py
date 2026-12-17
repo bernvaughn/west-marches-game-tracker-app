@@ -1,7 +1,9 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_5_container.py."""
 
 from scripts.flow_checks.flow_5_container import (
+    ENCHANTED_LABEL,
     PACK_CONTENTS,
+    below_and_on_screen,
     expected_reveal_labels,
     inventory_delta,
     parse_reveal_row,
@@ -47,3 +49,15 @@ def test_inventory_delta_empty_when_unchanged():
 
 def test_seed_snippet_compiles():
     assert seed_snippet_compiles()
+
+
+def test_below_and_on_screen_checks_icon_and_width():
+    icon = {"x": 100, "y": 50, "width": 80, "height": 80}
+    ok = {"x": 10, "y": 140, "width": 100, "height": 20}
+    assert below_and_on_screen(ok, icon, 390)
+    assert not below_and_on_screen({**ok, "y": 60}, icon, 390)
+    assert not below_and_on_screen({**ok, "x": 350}, icon, 390)
+
+
+def test_enchanted_label_parses():
+    assert parse_reveal_row(ENCHANTED_LABEL) == (1, "Longsword +1")
