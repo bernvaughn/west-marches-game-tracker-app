@@ -41,11 +41,11 @@ class BaseItemLineFormSet(forms.BaseFormSet):
             seen.add(item.pk)
 
 
-def item_line_formset(items, data=None, *, extra=3, prefix="items", club=None):
+def item_line_formset(items, data=None, *, extra=3, prefix="items", club=None, initial=None):
     factory = formset_factory(
         ItemLineForm, formset=BaseItemLineFormSet, extra=extra, max_num=extra, validate_max=True
     )
-    return factory(data, prefix=prefix, form_kwargs={"items": items, "club": club})
+    return factory(data, prefix=prefix, initial=initial, form_kwargs={"items": items, "club": club})
 
 
 def formset_lines(formset, sign):

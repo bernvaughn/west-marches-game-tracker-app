@@ -9,6 +9,8 @@
 {% include "components/alert.html" with level="warning" title="Archived character." text=character.name|add:" is archived. It cannot act or shop. Your adjustment still saves." %}
 {% endif %}
 {% include "ledger/_recent_changes.html" %}
+{% if parcels %}{% include "ledger/_parcel_picker.html" %}
+{% else %}<p class="wm-form-hint">No loot parcels yet. <a href="{% url 'ledger:parcels' club_slug=request.club.slug %}">Make a loot parcel</a></p>{% endif %}
 <form method="post" class="wm-form" data-submit-once>
   {% csrf_token %}{% once_token %}
   {{ form }}
