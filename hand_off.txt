@@ -1,0 +1,8 @@
+## code
+
+- Plan is ready; files prepared for implementation.
+- Implement `save_wrapup` and `undo_wrapup` in `play_sessions/wrapup.py`.
+- Ensure transactional atomicity and proper error handling.
+- Run migrations and tests to verify functionality.
+- Out of scope: views, forms, permissions, login.
+- Size: large 7 files, 686 lines

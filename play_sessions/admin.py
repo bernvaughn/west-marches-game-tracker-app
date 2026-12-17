@@ -15,51 +15,21 @@ from .models import (
 )
 
 
-class PlayerRSVPInline(admin.TabularInline):
-    model = PlayerRSVP
-    extra = 0
-    show_change_link = True
-    autocomplete_fields = ["member", "answered_by"]
-    readonly_fields = ["answered_at"]
-
-
-class SessionAttendanceInline(admin.TabularInline):
-    model = SessionAttendance
-    extra = 0
-    show_change_link = True
-    autocomplete_fields = ["character", "confirmed_by"]
-    readonly_fields = ["confirmed_at"]
-
-
-class SessionAwardInline(admin.TabularInline):
-    model = SessionAward
-    extra = 0
-    show_change_link = True
-    autocomplete_fields = ["character"]
-    readonly_fields = ["created"]
-
-
-class SessionWrapupInline(admin.TabularInline):
-    model = SessionWrapup
-    extra = 0
-    show_change_link = True
+class SessionWrapupAdmin(admin.ModelAdmin):
+    list_display = ["id", "session", "created_by", "created", "undone_at", "undone_by"]
+    list_filter = ["session__club"]
+    search_fields = ["session__title"]
     readonly_fields = ["created", "undone_at", "undone_by"]
-    autocomplete_fields = ["session"]
+    readonly_fields = ["created", "undone_at", "undone_by"]
+    inlines = []
 
 
-class WrapupXPInline(admin.TabularInline):
-    model = WrapupXP
-    extra = 0
-    show_change_link = True
+class WrapupXPAdmin(admin.ModelAdmin):
+    list_display = ["id", "wrapup", "character", "amount"]
+    list_filter = ["wrapup__session__club"]
+    search_fields = ["character__name"]
     readonly_fields = ["created"]
-    autocomplete_fields = ["wrapup", "character"]
-
-
-class RumourInterestInline(admin.TabularInline):
-    model = RumourInterest
-    extra = 0
-    autocomplete_fields = ["membership"]
-    readonly_fields = ["created"]
+    inlines = []
 
 
 @admin.register(PlaySession)
@@ -71,13 +41,6 @@ class PlaySessionAdmin(admin.ModelAdmin):
     list_select_related = ["club"]
     readonly_fields = ["created", "updated"]
     inlines = [PlayerRSVPInline, SessionAttendanceInline, SessionAwardInline, SessionWrapupInline]
-    date_hierarchy = "starts_at"
-    ordering = ["-starts_at"]
-    fieldsets = (
-        ("Main", {"fields": ("club", "title", "cancelled")}),
-        ("Schedule", {"fields": ("starts_at", "ends_at", "location", "created", "updated")}),
-        ("Notes", {"fields": ("notes", "recap", "gm_notes"), "classes": ("collapse",)}),
-    )
 
 
 @admin.register(PlayerRSVP)
