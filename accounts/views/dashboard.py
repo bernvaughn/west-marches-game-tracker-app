@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 
+from django.db.models import Prefetch, prefetch_related_objects
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -15,9 +16,9 @@ from accounts.dashboard_providers import (
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimePointEntry
-from ledger.models import LedgerEntry
+from ledger.models import LedgerEntry, LedgerLine
 from player_characters.classes import prefetch_classes
-from player_characters.models import Character
+from player_characters.models import Character, CharacterAddedClass
 from player_characters.selection import selected_character
 from player_characters.sheet import xp_progress
 
@@ -31,8 +32,15 @@ LEAD_PROVIDER_KEYS = ("next_session", "ready")
 
 
 def _with_classes(character):
-    """Reload a character with its class rows loaded, so class_summary is query free."""
-    return prefetch_classes(Character.objects.filter(pk=character.pk)).get()
+    """Load the class rows on the character, so class_summary is query free."""
+    prefetch_related_objects(
+        [character],
+        Prefetch(
+            "added_classes",
+            queryset=CharacterAddedClass.objects.select_related("character_class"),
+        ),
+    )
+    return character
 
 
 def _get_dashboard_context(request, club, character, membership):
@@ -97,7 +105,7 @@ def _recent_awards(character, limit=5):
                 LedgerEntry.Kind.REVERSAL,
             ],
         )
-        .prefetch_related("lines__item")
+        .prefetch_related(Prefetch("lines", queryset=LedgerLine.objects.select_related("item")))
         .order_by("-date", "-id")[:limit]
     )
 
