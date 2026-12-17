@@ -46,7 +46,7 @@
     return span;
   }
 
-  function buildChip(pk, name, symbol, value, multi) {
+  function buildChip(pk, name, symbol, value, multi, meta) {
     const chip = document.createElement("div");
     chip.className = "wm-item-picker-chip d-flex align-items-center gap-2 flex-wrap";
     chip.setAttribute("data-item-pk", String(pk));
@@ -57,6 +57,10 @@
     nameEl.className = "fw-medium";
     nameEl.textContent = name;
     chip.appendChild(nameEl);
+
+    if (meta) {
+      chip.appendChild(meta.cloneNode(true));
+    }
 
     const valueEl = document.createElement("span");
     valueEl.className = "wm-item-picker-value";
@@ -90,7 +94,7 @@
     block.className = "wm-item-picker-selected";
     block.setAttribute("aria-live", "polite");
     for (const item of items) {
-      block.appendChild(buildChip(item.pk, item.name, item.symbol, item.value, multi));
+      block.appendChild(buildChip(item.pk, item.name, item.symbol, item.value, multi, item.meta));
     }
     return block;
   }
@@ -103,6 +107,7 @@
       name: btn.dataset.itemName || "",
       symbol: btn.dataset.itemSymbol || "",
       value: btn.dataset.itemValue || "",
+      meta: btn.querySelector(".wm-item-picker-meta"),
     };
   }
 
@@ -126,8 +131,8 @@
     root.dataset.pickerReady = "true";
 
     // Remove noscript fallbacks so they don't become real fields after htmx swap.
-    // Without this, the <noscript><select> inside each picker row submits as a
-    // real field and Django reads the last (empty) value, losing the picked item.
+    // The noscript block now holds only a message ("Turn on JavaScript to search
+    // for items."); chosen items already render as chips outside it.
     root.querySelectorAll("noscript").forEach((n) => n.remove());
 
     const searchWrapper = searchInput.closest(".wm-item-picker-search");
@@ -274,7 +279,7 @@
       searchInput.value = "";
       if (isMulti) {
         ensureSelectedBlock();
-        selectedBlock.appendChild(buildChip(pk, name, symbol, value, true));
+        selectedBlock.appendChild(buildChip(pk, name, symbol, value, true, item.meta));
         // Keep focus in the search box for multi-pick.
         searchInput.focus();
       } else {
@@ -284,7 +289,7 @@
           selectedBlock.remove();
         }
         searchWrapper.hidden = true;
-        selectedBlock = buildSelectedBlock([{ pk, name, symbol, value }], false);
+        selectedBlock = buildSelectedBlock([{ pk, name, symbol, value, meta: item.meta }], false);
         root.insertBefore(selectedBlock, searchWrapper);
         if (qtyField) {
           qtyField.focus();
@@ -314,7 +319,7 @@
       const removed = before.find((id) => !after.includes(id));
       if (added !== undefined) {
         ensureSelectedBlock();
-        selectedBlock.appendChild(buildChip(added, item.name, item.symbol, item.value, true));
+        selectedBlock.appendChild(buildChip(added, item.name, item.symbol, item.value, true, item.meta));
       }
       if (removed !== undefined && selectedBlock) {
         const chip = selectedBlock.querySelector('[data-item-pk="' + String(removed) + '"]');
@@ -405,7 +410,7 @@
         if (!getSelectedIds().includes(item.pk)) {
           addSelectedId(item.pk);
           ensureSelectedBlock();
-          selectedBlock.appendChild(buildChip(item.pk, item.name, item.symbol, item.value, true));
+          selectedBlock.appendChild(buildChip(item.pk, item.name, item.symbol, item.value, true, item.meta));
         }
         searchInput.focus();
       } else {
@@ -480,6 +485,19 @@
     resultsContainer.addEventListener("mousedown", handleResultMousedown);
     resultsContainer.addEventListener("click", handleResultClick);
     document.addEventListener("click", handleClickOutside);
+
+    // Listen for a pick dispatched by another script (e.g. stock_new_item.js)
+    // after a new item is created in a modal. detail = {pk, name}.
+    root.addEventListener("wm:item-picker-pick", (event) => {
+      const { pk, name } = event.detail || {};
+      if (!pk) return;
+      const item = { pk, name, symbol: "", value: "", meta: undefined };
+      if (isMulti) {
+        handleMultiPick(item);
+      } else {
+        selectPickedItem(item);
+      }
+    });
 
     // Opt-in enchanted item flow: reveal the button and wire the panel.
     const enchantedOpenBtn = root.querySelector("[data-enchanted-open]");
