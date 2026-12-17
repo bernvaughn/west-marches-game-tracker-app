@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{% if dead %}This link no longer works{% else %}Join {{ club.name }}{% endif %}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<div class="wm-auth-card">
+  {% if dead %}
+    {% include "components/page_header.html" with title="This link no longer works" %}
+    <div class="alert alert-danger wm-alert" role="alert">
+      {% include "components/icon.html" with name="x-octagon-fill" %}
+      <div>This link no longer works. Ask the club admin for a new one.</div>
+    </div>
+  {% else %}
+    {% include "components/page_header.html" with title="Join {{ club.name }}" subtitle="Ask to join {{ club.name }}." %}
+    <p>{{ member_count }} people play in this club.</p>
+    {% if state == "signed_out" %}
+    <p>Sign in, or make an account first.</p>
+    <div class="wm-form-actions">
+      <a class="btn btn-primary w-100" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a>
+      <a class="btn btn-primary w-100" href="{% url 'join_new_account' token=link.token %}">Make an account</a>
+    </div>
+    {% elif state == "member" %}
+    <div class="alert alert-info" role="status">You are already in this club.</div>
+    <p><a href="{% url 'club_home' club.slug %}">Open {{ club.name }}</a></p>
+    {% elif state == "waiting" %}
+    <div class="alert alert-info" role="status">Your request is waiting for a club admin.</div>
+    {% elif state == "offer" %}
+    <div class="alert alert-info" role="alert">
+      This club invited you. Accept it on your home page.
+      <p><a href="{% url 'home' %}">Go to your home page</a></p>
+    </div>
+    {% else %}
+    <form method="post" action="{% url 'join' token=link.token %}" class="wm-form">
+      {% csrf_token %}
+      <div class="wm-form-actions"><button type="submit" class="btn btn-primary w-100">Ask to join</button></div>
+    </form>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
