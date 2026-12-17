@@ -8,6 +8,7 @@ from django.db import IntegrityError, transaction
 
 from accounts.models import Membership, Message
 from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
+from core.request_memo import request_memo
 from items.enchanting import EnchantingError, eligible_bases, get_or_create_generated_item
 from items.models import Enchantment, Item
 from items.rarity import Rarity
@@ -46,25 +47,29 @@ def entitlement_for_level(template: StartingEquipmentTemplate | None, level: int
     if template is None or level is None or level < 2:
         return {}
 
-    rows = MagicEntitlement.objects.filter(
-        template=template, min_level__lte=level, max_level__gte=level
-    )
-    if not rows.exists():
-        return {}
+    return dict(_entitlement_items(template.pk, level))
 
+
+@request_memo(lambda template_pk, level: ("_entitlement_items", template_pk, level))
+def _entitlement_items(template_pk: int, level: int) -> tuple:
+    """Return ((rarity, count), ...) in MAGIC order, skipping zeros."""
     totals: dict[str, int] = {}
-    for r in rows:
+    for r in MagicEntitlement.objects.filter(
+        template_id=template_pk, min_level__lte=level, max_level__gte=level
+    ):
         totals[r.rarity] = totals.get(r.rarity, 0) + r.count
-
-    # Return in rarity order, skipping zeros
-    return {r: totals[r] for r in MAGIC if r in totals and totals[r] > 0}
+    return tuple((r, totals[r]) for r in MAGIC if r in totals and totals[r] > 0)
 
 
+@request_memo(lambda club: ("active_template", getattr(club, "pk", club)))
 def active_template(club) -> StartingEquipmentTemplate | None:
     """Return the active starting equipment template for a club, or None."""
     return StartingEquipmentTemplate.objects.filter(club=club, is_active=True).first()
 
 
+@request_memo(
+    lambda character: ("magic_claim_done", character.pk, character.club_id, character.level)
+)
 def magic_claim_done(character) -> bool:
     """Return True when the magic starting step is done for this character.
 
@@ -77,7 +82,7 @@ def magic_claim_done(character) -> bool:
     if slots.exists():
         return not slots.filter(state=MagicStartingSlot.State.OPEN).exists()
 
-    template = active_template(character.club)
+    template = active_template(character.club_id)
     entitlement = entitlement_for_level(template, character.level)
     return not entitlement
 

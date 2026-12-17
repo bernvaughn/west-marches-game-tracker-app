@@ -77,7 +77,7 @@ def test_directory_shows_badge_and_sorts_dead_last(club, login, player):
     Character.objects.create(club=club, owner=owner, name="Zora")
     dead = Character.objects.create(club=club, owner=owner, name="Aaron")
     _dead(dead, owner, "2026-10-01")
-    html = login(player).get(u("characters:directory", club)).content.decode()
+    html = strip_tokens(login(player).get(u("characters:directory", club)))
     assert "Died 1 Oct 2026" in html
     # Alpha order would put Aaron first; dead sorts after living.
     assert html.index("Zora") < html.index("Aaron")
@@ -89,7 +89,7 @@ def test_index_shows_badge_and_sorts_dead_last(club, login, club_admin):
     Character.objects.create(club=club, owner=owner, name="Zora")
     dead = Character.objects.create(club=club, owner=owner, name="Aaron")
     _dead(dead, owner, "2026-10-01")
-    html = login(club_admin).get(u("characters:index", club)).content.decode()
+    html = strip_tokens(login(club_admin).get(u("characters:index", club)))
     assert "Died 1 Oct 2026" in html
     assert html.index("Zora") < html.index("Aaron")
 

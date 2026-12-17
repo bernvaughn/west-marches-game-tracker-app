@@ -39,7 +39,7 @@ def test_any_count_up_to_owned_for_stacked(owned, parchment, player):
 def test_over_owned_refused(owned, parchment, player):
     with pytest.raises(JunkError, match="owns only"):
         set_junk(owned, parchment, 8, player)
-    assert junk_rows(owned) == []
+    assert junk_rows(owned) == ()
 
 
 def test_error_uses_unit_name(owned, parchment, player):
@@ -50,7 +50,7 @@ def test_error_uses_unit_name(owned, parchment, player):
 def test_zero_clears_the_mark(owned, parchment, player):
     set_junk(owned, parchment, 3, player)
     set_junk(owned, parchment, 0, player)
-    assert junk_rows(owned) == []
+    assert junk_rows(owned) == ()
     assert JunkMark.objects.count() == 0
 
 

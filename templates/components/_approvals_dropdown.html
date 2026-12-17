@@ -9,6 +9,10 @@
     {% for a in approvals %}
     <li><a class="dropdown-item d-flex justify-content-between gap-3" href="{{ a.url }}">{{ a.label }} <span class="badge text-bg-secondary">{{ a.count }}</span></a></li>
     {% endfor %}
+    {% if request.user.is_superuser or request.membership.is_game_master or request.membership.is_club_admin %}
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="{% url 'accounts:review_inbox' club.slug %}">Open the inbox</a></li>
+    {% endif %}
   </ul>
 </div>
 {% endif %}

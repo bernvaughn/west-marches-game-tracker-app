@@ -3,10 +3,19 @@
 {% block title %}Dashboard - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "partials/plan_badge.html" with show_owner=True %}
-{% include "components/page_header.html" with title="Dashboard" subtitle="Quick actions" %}
-{% include "accounts/_dashboard_header.html" with character=character coin_summary=coin_summary downtime_balance=downtime_balance junk_count=junk_count junk_value=junk_value %}
+{% include "components/page_header.html" with title="Dashboard" subtitle="What to do next" %}
+
+{% if lead_providers %}
+<div class="wm-dashboard-grid wm-dashboard-lead">
+  {% for provider in lead_providers %}
+    {% include provider.template with provider_context=provider.ctx %}
+  {% endfor %}
+</div>
+{% endif %}
 
 {% include "accounts/_dashboard_recent_awards.html" with recent_awards=recent_awards %}
+
+{% include "accounts/_dashboard_header.html" with character=character coin_summary=coin_summary downtime_balance=downtime_balance junk_count=junk_count junk_value=junk_value %}
 
 <div class="wm-dashboard-grid">
   {% for provider in dashboard_providers %}

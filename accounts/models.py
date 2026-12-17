@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from character_options.editions import CLUB_EDITION_CHOICES, DEFAULT_EDITION
 from config import plans
+from core.request_memo import memo
 
 from .scoping import ClubScopedManager, ClubScopedQuerySet
 
@@ -348,6 +349,30 @@ class Membership(models.Model):
         )
 
 
+class NavPin(models.Model):
+    """A link a GM or club admin pinned on the club home (U572).
+
+    One row per (membership, url_name). Pins are per membership, so a GM's
+    pins in club A never show in club B. A row stays in the database when its
+    link becomes invisible; it is just hidden until the link comes back.
+    """
+
+    club_path = "membership__club"
+
+    membership = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="nav_pins")
+    url_name = models.CharField(max_length=100)
+    position = models.PositiveSmallIntegerField(default=0, db_default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["membership", "url_name"], name="unique_nav_pin")
+        ]
+
+    def __str__(self):
+        return f"{self.membership_id} pinned {self.url_name}"
+
+
 class WhitelistEntry(models.Model):
     club_path = "club"
 
@@ -430,8 +455,7 @@ class SiteSettings(models.Model):
 
     @classmethod
     def load(cls):
-        obj, _ = cls.objects.get_or_create(pk=1)
-        return obj
+        return memo(("site_settings",), lambda: cls.objects.get_or_create(pk=1)[0])
 
 
 class SiteFeedback(models.Model):

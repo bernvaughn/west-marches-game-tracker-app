@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from .views import (
     club_archive,
@@ -13,6 +14,8 @@ from .views import (
     inbox,
     passwords,
     people,
+    pins,
+    review_inbox,
     search,
 )
 
@@ -60,7 +63,12 @@ urlpatterns = [
         dashboard_consumables.ConsumableConsumeView.as_view(),
         name="consumable_consume_partial",
     ),
-    path("whitelist/", people.whitelist, name="whitelist"),
+    path("invited/", people.whitelist, name="whitelist"),
+    path(
+        "whitelist/",
+        RedirectView.as_view(pattern_name="accounts:whitelist", permanent=True, query_string=True),
+        name="whitelist_old",
+    ),
     path(
         "members/<int:membership_id>/reset-password/",
         passwords.reset_password,
@@ -116,6 +124,18 @@ urlpatterns = [
     path("archive/", club_archive.club_archive, name="club_archive"),
     path("archive/restore/", club_archive.club_restore, name="club_restore"),
     path("donate/", core.donate, name="donate"),
+    # Review inbox (I0)
+    path("review/", review_inbox.review_inbox, name="review_inbox"),
+    path(
+        "review/preview/<str:source>/<str:item_key>/",
+        review_inbox.review_inbox_preview,
+        name="review_inbox_preview",
+    ),
+    path("review/decide/", review_inbox.review_inbox_decide, name="review_inbox_decide"),
+    # GM home pins (U572)
+    path("home/pins/pin/", pins.pin, name="home_pin"),
+    path("home/pins/unpin/", pins.unpin, name="home_unpin"),
+    path("home/pins/move/", pins.move, name="home_pin_move"),
 ]
 
 # Ctrl+K search (U570): club-scoped JSON results for characters, items, shops, quests and people.

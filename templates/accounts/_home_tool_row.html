@@ -1,0 +1,28 @@
+{% comment %}
+_home_tool_row: one row of the "All tools" list (U572), and the out-of-band
+row swapped in after a pin or unpin.
+
+Context: link (NavLink), can_pin, pinned_names (set of url_names) and oob
+(boolean: render hx-swap-oob so htmx 2 swaps this row into place).
+{% endcomment %}
+<li id="tool-{{ link.url_name|slugify }}"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
+  <a class="wm-tool-link" href="{{ link.url }}">
+    {% if link.icon %}{% include "components/icon.html" with name=link.icon %}{% endif %}
+    {{ link.label }}
+  </a>
+  {% if can_pin %}
+  {% if link.url_name in pinned_names %}
+  <form method="post" action="{% url 'accounts:home_unpin' club.slug %}" hx-post="{% url 'accounts:home_unpin' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
+    {% csrf_token %}
+    <input type="hidden" name="url_name" value="{{ link.url_name }}">
+    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Unpin {{ link.label }}">Unpin</button>
+  </form>
+  {% else %}
+  <form method="post" action="{% url 'accounts:home_pin' club.slug %}" hx-post="{% url 'accounts:home_pin' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
+    {% csrf_token %}
+    <input type="hidden" name="url_name" value="{{ link.url_name }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Pin {{ link.label }}">Pin</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</li>

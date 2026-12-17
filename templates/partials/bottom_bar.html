@@ -1,0 +1,22 @@
+{% load accounts_tags %}
+{% nav_entries as nav %}
+<nav class="wm-bottom-bar no-print d-print-none" aria-label="Bottom bar">
+  <ul class="wm-bottom-bar-list">
+    {% for l in nav.primary %}
+      {% if l.url_name == "accounts:player_dashboard" or l.url_name == "characters:mine" or l.url_name == "shops:index" or l.url_name == "play_sessions:calendar" %}
+    <li>
+      <a class="wm-bottom-bar-link{% if l.active %} active{% endif %}" href="{{ l.url }}"{% if l.active %} aria-current="page"{% endif %}>
+        {% if l.url_name == "accounts:player_dashboard" %}{% include "components/icon.html" with name="house-door" %}{% elif l.icon %}{% include "components/icon.html" with name=l.icon %}{% endif %}
+        <span class="wm-bottom-bar-label">{% if l.url_name == "accounts:player_dashboard" %}Home{% else %}{{ l.label }}{% endif %}</span>
+      </a>
+    </li>
+      {% endif %}
+    {% endfor %}
+    <li>
+      <button type="button" class="wm-bottom-bar-link" data-bs-toggle="offcanvas" data-bs-target="#site-menu" aria-controls="site-menu">
+        {% include "components/icon.html" with name="three-dots" %}
+        <span class="wm-bottom-bar-label">More</span>
+      </button>
+    </li>
+  </ul>
+</nav>

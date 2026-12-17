@@ -7,6 +7,7 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
+from core.request_memo import memo
 from core.services import BaseService, ClubScopedService
 
 from .models import LedgerEntry, LedgerLine
@@ -213,7 +214,9 @@ _service = LedgerService()
 
 
 def coin_balance(character):
-    return _service.coin_balance(character)
+    if getattr(character, "pk", None) is None:
+        return _service.coin_balance(character)
+    return memo(("coin_balance", character.pk), lambda: _service.coin_balance(character))
 
 
 def item_quantities(character):

@@ -1,6 +1,13 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_3_quest.py."""
 
-from scripts.flow_checks.flow_3_quest import coin_texts_equal, first_int, parse_coins, wait_until
+from scripts.flow_checks.flow_3_quest import (
+    coin_texts_equal,
+    fanfare_title,
+    first_int,
+    notice_have_text,
+    parse_coins,
+    wait_until,
+)
 
 
 def test_parse_coins_sums_units_to_copper():
@@ -42,3 +49,22 @@ def test_coin_texts_equal_handles_none():
     assert coin_texts_equal(None, None) is True
     assert coin_texts_equal("5 gp", None) is False
     assert coin_texts_equal(None, "500 cp") is False
+
+
+def test_notice_have_text_mirrors_the_board_row():
+    # Capped at the need, with the real holding shown when it exceeds the need.
+    assert notice_have_text(3, 3, 3, "", short=False) == "3 of 3 Enough"
+    assert (
+        notice_have_text(10, 10, 25, "sheet", short=False) == "10 of 10 sheet (you have 25) Enough"
+    )
+    # Short rows (have < need) show the cap and no "Enough".
+    assert notice_have_text(3, 99, 3, "", short=True) == "3 of 99"
+    assert notice_have_text(0, 5, 0, "", short=True) == "0 of 5"
+
+
+def test_fanfare_title_single_and_multi():
+    assert fanfare_title(["Pelts for the Tanner"]) == "Quest complete: Pelts for the Tanner"
+    assert (
+        fanfare_title(["Maps for the Cartographer", "Torches for the Watch"])
+        == "Quests complete: Maps for the Cartographer, Torches for the Watch"
+    )
