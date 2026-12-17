@@ -900,131 +900,49 @@ def check_result_vs_state(w: Walker, state: dict, sheet_before: dict) -> None:
     w.nav_to("Downtime", re.compile(r"/c/demo/downtime/"))
 
 
-def close_modal_via_button(w: Walker) -> bool:
-    """Close the shared modal via its close button; return whether it closed."""
-    if not w.page.locator("#app-modal.show").count():
-        return True
-    w.page.locator("#app-modal .btn-close").first.click()
-    return wait_until(lambda: w.page.locator("#app-modal.show").count() == 0, 5)
-
-
 def check_spend_2_dashboard(w: Walker) -> None:
-    """7. Spend 2 (dashboard card): confirm modal, Cancel, spend, Close & Refresh."""
+    """7. Spend 2: the to-do row links to the board, then spend there."""
     page = w.page
     w.close_any_modal()
     w.goto(DASHBOARD_PATH, "club home / dashboard")
-    card = page.locator("#dashboard-card-downtime")
-    w.ck(
-        "dashboard: Downtime card present",
-        "card present",
-        card.count() == 1,
-        card.count() == 1,
-    )
-    if not card.count():
+    row_sel = '#dashboard-card-ready a:has-text("Spend points on a downtime action")'
+    row = page.locator(row_sel)
+    w.ck("dashboard: downtime to-do row present", "1 row", row.count(), row.count() == 1)
+    if not row.count():
         return
-    badge = card.locator(".badge").first
+    detail = row.first.inner_text()
     w.ck(
-        "dashboard: card badge shows balance 1",
-        "1",
-        badge.inner_text().strip() if badge.count() else "none",
-        badge.count() and badge.inner_text().strip() == "1",
+        "dashboard: downtime row shows what you can afford",
+        "'you can afford'",
+        detail,
+        "you can afford" in detail,
     )
-    # Target the Bakery row's Spend button specifically.
-    bakery_row = card.locator('li:has-text("Work at a bakery")')
-    spend_btn = bakery_row.locator('button:has-text("Spend")').first
+    href = row.first.get_attribute("href")
+    w.ck("dashboard: downtime row links to the board", PLAY_PATH, href, href == PLAY_PATH)
+    hx_get = row.first.get_attribute("hx-get")
+    w.ck("dashboard: downtime row opens no modal", "no hx-get", hx_get, hx_get is None)
+    w.click_nav(row.first, "dashboard: downtime row opens the board", PLAY_PATH)
+
+    w.spend_bakery()
+    now_has = page.locator("[data-wheel-result]").locator("p:has-text('now has')")
+    bal_modal = (
+        dt_points(now_has.first.inner_text().split("now has")[-1]) if now_has.count() else None
+    )
+    w.ck("spend 2: balance in modal = 0", "0 downtime points", bal_modal, bal_modal == 0)
+    w.close_any_modal()
+    waited = wait_until(lambda: "0 downtime point" in (w.page_balance() or ""), 5)
     w.ck(
-        "dashboard: Bakery Spend button enabled",
-        "enabled",
-        spend_btn.is_enabled(),
-        spend_btn.is_enabled(),
+        "spend 2: #downtime-balance on the board = 0",
+        "0 downtime points",
+        w.page_balance(),
+        waited,
     )
-    if not spend_btn.is_enabled():
-        return
-    # Open confirm modal, check its controls, then close with the close button.
-    spend_btn.click()
-    modal_open = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
+
+    w.goto(DASHBOARD_PATH, "club home / dashboard")
+    gone = page.locator(row_sel).count() == 0
     w.ck(
-        "dashboard: confirm modal opens on Spend",
-        "modal visible",
-        "open" if modal_open else "closed",
-        modal_open,
+        "dashboard: downtime row gone after spend 2", "no row", page.locator(row_sel).count(), gone
     )
-    if modal_open:
-        w.ck(
-            "dashboard: confirm modal has Cancel and Take the job",
-            "both buttons",
-            f"dismiss={page.locator('#app-modal [data-bs-dismiss=modal]').count()} "
-            f"submit={page.locator('#app-modal form button[type=submit]').count()}",
-            page.locator("#app-modal [data-bs-dismiss=modal]").count() >= 1
-            and page.locator("#app-modal form button[type=submit]").count() == 1,
-        )
-        # Escape attempt (recorded honestly; the close button keeps the flow going).
-        # Bootstrap moves focus into the modal on .show(); wait for it, then Escape closes it.
-        time.sleep(0.5)
-        page.keyboard.press("Escape")
-        escape_closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 2)
-        w.ck(
-            "dashboard: Escape closes confirm modal",
-            "modal closed",
-            "closed" if escape_closed else "open",
-            escape_closed,
-        )
-        close_modal_via_button(w)
-        w.ck(
-            "dashboard: balance still 1 after modal close",
-            "card badge 1",
-            card.locator(".badge").first.inner_text().strip(),
-            card.locator(".badge").first.inner_text().strip() == "1",
-        )
-        # Re-open and Cancel -> no spend, balance stays 1.
-        spend_btn.click()
-        wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
-        page.locator('#app-modal button:has-text("Cancel")').click()
-        closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
-        w.ck(
-            "dashboard: Cancel closes modal, balance still 1",
-            "card badge 1",
-            card.locator(".badge").first.inner_text().strip(),
-            closed and card.locator(".badge").first.inner_text().strip() == "1",
-        )
-        # Spend for real: re-open confirm, click Take the job.
-        spend_btn.click()
-        wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
-        page.locator("#app-modal form button[type=submit]").click()
-        wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
-        w.ck(
-            "dashboard: result modal after spend 2",
-            "modal visible",
-            page.locator("#app-modal.show").count() == 1,
-            page.locator("#app-modal.show").count() == 1,
-        )
-        toast = ""
-        if wait_until(lambda: page.locator(".wm-toast .wm-toast-message").count() > 0, 5):
-            toast = page.locator(".wm-toast .wm-toast-message").first.inner_text().strip()
-        w.ck("dashboard: toast shown after spend 2", "toast message", toast, bool(toast))
-        # Close & Refresh: dismisses modal + refreshes the dashboard card.
-        page.locator('#app-modal button:has-text("Close & Refresh")').click()
-        card_refreshed = wait_until(
-            lambda: card.locator(".badge").first.inner_text().strip() == "0", 5
-        )
-        spend_disabled = card.locator('button:has-text("Spend")').first.is_disabled()
-        badge_text = (
-            card.locator(".badge").first.inner_text().strip()
-            if card.locator(".badge").count()
-            else "none"
-        )
-        w.ck(
-            "dashboard: Close & Refresh refreshes card (badge 0, Spend disabled)",
-            "badge 0, Spend disabled",
-            f"badge={badge_text} disabled={spend_disabled}",
-            card_refreshed and spend_disabled,
-        )
-        w.ck(
-            "dashboard: balance 0 after spend 2",
-            "card badge 0",
-            card.locator(".badge").first.inner_text().strip(),
-            card.locator(".badge").first.inner_text().strip() == "0",
-        )
 
 
 def check_out_of_points(w: Walker, state: dict) -> None:
@@ -1212,7 +1130,7 @@ def run_flow(w: Walker) -> None:
         "5. result vs state",
         lambda: check_result_vs_state(w, state, state.get("sheet_before", {})),
     )
-    w.section("7. spend 2 (dashboard card)", lambda: check_spend_2_dashboard(w))
+    w.section("7. spend 2 (to-do row, then board)", lambda: check_spend_2_dashboard(w))
     w.section("8. out of points", lambda: check_out_of_points(w, state))
     w.section("9. request points", lambda: check_request_points(w, state))
     w.section("10. sheet Spend link", lambda: check_sheet_spend_link(w))
