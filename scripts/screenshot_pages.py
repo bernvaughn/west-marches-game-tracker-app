@@ -573,6 +573,7 @@ EXCLUDED = {
     # Play session attendance URLs require a session PK and club context
     "play_sessions:attendance": "Attendance page; requires session PK and club context.",
     "play_sessions:wrapup": "GM wrap-up form; needs a session PK, a reviewer captures it by hand.",
+    "play_sessions:wrapup_undo": "POST only.",
     "play_sessions:rsvp_for": "POST-only RSVP override; requires session PK and club context.",
     "play_sessions:bringing": "POST-only HTMX endpoint; creates an AttendanceHint.",
     # Mail contact/test email (E10, E11)
