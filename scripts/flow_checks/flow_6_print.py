@@ -287,6 +287,17 @@ class Walker:
         gone = wait_until(lambda: self.page.locator("#site-menu.show").count() == 0)
         return self.ck(control, "side menu closed", "closed" if gone else "still open", gone)
 
+    def open_sheet_print_menu(self) -> bool:
+        """Open the Print dropdown in the sheet toolbar (aria-label="Print")."""
+        print_dropdown = self.page.locator('[data-bs-toggle="dropdown"][aria-label="Print"]').first
+        if not print_dropdown.count():
+            return self.ck("sheet: Print dropdown", "present", "missing", False)
+        print_dropdown.click()
+        # Wait for the dropdown menu to appear
+        wait_until(lambda: self.page.locator(".dropdown-menu.show").count() > 0)
+        # Check that the dropdown is visible
+        return self.ck("sheet: Print dropdown menu visible", "visible", "visible", True)
+
     def nav_to(self, label: str, expect_path, menu_label: str | None = None) -> bool:
         """Go to a top-level page with the header shortcut, else through the side menu."""
         link = self.page.locator(f'.wm-shortcuts a.wm-shortcut[aria-label="{label}"]')
@@ -520,6 +531,7 @@ def check_sheet(w: Walker) -> None:
             not has_inline_handler(print_sheet_btn),
         )
         w._reset_print_calls()
+        w.open_sheet_print_menu()
         print_sheet_btn.click()
         # Wait for POST to complete and print to fire
         w.page.wait_for_load_state("networkidle")
@@ -551,7 +563,8 @@ def check_sheet(w: Walker) -> None:
             pack_btn.get_attribute("hx-get") == modal_url,
         )
 
-    # Print item cards link
+    # Print item cards link: open the Print dropdown first
+    w.open_sheet_print_menu()
     w.click_nav(
         w.page.locator('a:has-text("Print item cards")').first,
         "sheet: Print item cards link",
@@ -560,7 +573,8 @@ def check_sheet(w: Walker) -> None:
     # Back to sheet
     w.nav_to("My character", SHEET_PATH_RE)
 
-    # Print slip link
+    # Print slip link: open the Print dropdown first
+    w.open_sheet_print_menu()
     w.click_nav(
         w.page.locator('a:has-text("Print slip")').first,
         "sheet: Print slip link",
