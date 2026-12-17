@@ -34,6 +34,7 @@
     </div>
     <div class="wm-reward-entry-body">
       <div class="wm-reward-field">{{ f.coins.label_tag }}{{ f.coins }}{{ f.coins.errors }}</div>
+      <div class="wm-reward-field">{{ f.flavour.label_tag }}{{ f.flavour }}{{ f.flavour.errors }}</div>
       <h3 class="h6">Items</h3>
       {{ f.nested.management_form }}
       {{ f.nested.non_form_errors }}
