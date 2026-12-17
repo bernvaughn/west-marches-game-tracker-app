@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 
 from accounts.features import feature_enabled
+from core import request_memo
 
 from .models import Character, CharacterAddedClass, CharacterLevelChange
 
@@ -56,6 +57,14 @@ def _added(character):
     return list(character.added_classes.all())
 
 
+def _added_memo(character):
+    """Added classes, read once per GET request. Write paths use `_added`."""
+    if character.pk is None:
+        return tuple(_added(character))
+    key = ("classes._added", character.pk)
+    return request_memo.memo(key, lambda: tuple(_added(character)))
+
+
 def _has_first_class(character):
     return bool(character.char_class) or character.class_option_id is not None
 
@@ -64,7 +73,7 @@ def class_rows(character):
     """Return the character's classes, first class first."""
     if not _has_first_class(character):
         return []
-    added = _added(character)
+    added = _added_memo(character)
     first_level = None
     if character.level is not None:
         first_level = character.level - sum(a.levels for a in added)
@@ -75,7 +84,7 @@ def class_rows(character):
 
 def class_summary(character):
     """Return ``Fighter 3 / Wizard 2``, or ``char_class`` with no added class."""
-    if not _added(character):
+    if not _added_memo(character):
         return character.char_class
     return " / ".join(f"{r.name} {r.level}" for r in class_rows(character))
 
