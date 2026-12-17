@@ -65,12 +65,21 @@ def test_multi_widget_passes_enchanted_kwargs_through(club):
     assert 'data-enchanted-starting="1"' in html
 
 
-def test_no_js_fallback_select_lists_generated_item(club):
+def test_no_js_fallback_shows_message_only(club):
     base = make_base(club)
     enchantment = make_enchantment(club)
     generated = make_generated_item(base, enchantment)
     html = ItemPickerWidget(club=club).render("item", None)
-    assert generated.name in html  # plain <select> inside <noscript>
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    noscript = soup.select_one("noscript")
+    assert noscript is not None
+    assert "Turn on JavaScript to search for items" in noscript.get_text()
+    assert noscript.select_one("select") is None
+    assert noscript.select_one("option") is None
+    # Generated items are not listed in the noscript block; they appear in search results only.
+    assert generated.name not in noscript.get_text()
 
 
 # --- Enchantments list endpoint ----------------------------------------------

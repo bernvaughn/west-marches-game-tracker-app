@@ -23,7 +23,6 @@ class ItemPickerWidget(forms.Widget):
     Widget for picking a single item.
 
     Renders a search box, result list, and hidden input for the selected item ID.
-    Falls back to a plain <select> when JavaScript is disabled.
 
     With ``allow_enchanted=True`` (and a ``club``) the picker also renders an
     "Enchanted item" button that opens a small flow: pick an enchantment, an
@@ -60,12 +59,6 @@ class ItemPickerWidget(forms.Widget):
         context["widget"]["allow_enchanted"] = allow_enchanted
         if self.club:
             context["widget"]["search_url"] = reverse("items:picker_search", args=[self.club.slug])
-            # For no-JS fallback: items excluding retired, unless the current value is retired
-            current_pks = [str(item["pk"]) for item in context["widget"]["selected_items"]]
-            qs = self.club.items.filter(retired=False)
-            if current_pks:
-                qs = qs | self.club.items.filter(pk__in=current_pks)
-            context["widget"]["fallback_items"] = qs.order_by("name")
             if allow_enchanted:
                 context["widget"]["enchantments_url"] = reverse(
                     "items:picker_enchantments", args=[self.club.slug]
@@ -80,8 +73,7 @@ class ItemPickerWidget(forms.Widget):
                 context["widget"]["enchanted_starting_only"] = self.enchanted_starting_only
         else:
             context["widget"]["search_url"] = ""
-            context["widget"]["fallback_items"] = []
-        # Ensure value is string for template comparison in no-JS fallback
+        # Ensure value is a string for template comparison
         context["widget"]["value"] = str(value) if value not in (None, "") else ""
         return context
 
@@ -118,7 +110,7 @@ class ItemPickerWidget(forms.Widget):
         pks = self._parse_value(value)
         if not pks:
             return []
-        items = self.club.items.filter(pk__in=pks)
+        items = self.club.items.filter(pk__in=pks).prefetch_related("tags")
         item_map = {item.pk: item for item in items}
         selected = []
         for pk in pks:
@@ -130,6 +122,8 @@ class ItemPickerWidget(forms.Widget):
                         "name": item.name,
                         "symbol": item.symbol,
                         "value": format_item_value(item),
+                        "rarity": item.get_rarity_display() if item.rarity else "",
+                        "tags": item.sorted_tags,
                     }
                 )
         return selected
