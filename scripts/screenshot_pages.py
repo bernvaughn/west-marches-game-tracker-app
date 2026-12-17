@@ -705,6 +705,7 @@ def _build_pages() -> list[Page]:
         ),
         # accounts
         P("accounts-index", "gm", _c("accounts:index")),
+        P("accounts-search", "alice", _c("accounts:search")),
         P("accounts-whitelist", "gm", _c("accounts:whitelist")),
         P("accounts-reset-password", "gm", _c("accounts:reset_password", "alice_membership.pk")),
         P(
