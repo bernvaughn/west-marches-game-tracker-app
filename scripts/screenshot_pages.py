@@ -474,6 +474,17 @@ EXCLUDED = {
     "character_build:marks": "htmx modal fragment opened from the sheet; a plain GET redirects.",
     "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
     "characters:starting_items_undo": "POST only; redirects to the sheet.",
+    # Invite links stub views (stories U555-U558)
+    "invites:links": "Stub view returning 404 until story U555 lands.",
+    "invites:link_off": "Stub view returning 404 until story U555 lands.",
+    "invites:link_qr": "Stub view returning 404 until story U555 lands.",
+    "invites:requests": "Stub view returning 404 until story U557 lands.",
+    "invites:approve": "Stub view returning 404 until story U557 lands.",
+    "invites:decline": "Stub view returning 404 until story U557 lands.",
+    "join": "Stub view returning 404 until story U556 lands.",
+    "join_new_account": "Stub view returning 404 until story U556 lands.",
+    "offer_accept": "Stub view returning 404 until story U558 lands.",
+    "offer_decline": "Stub view returning 404 until story U558 lands.",
     # archive and unarchive are implemented (U144), archived is implemented (U145)
     "play_sessions:report_csv": "CSV export; no HTML page to screenshot.",
     "mail_public:email_rsvp": "Requires a valid RSVP token; not a demo page.",
