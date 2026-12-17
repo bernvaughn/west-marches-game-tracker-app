@@ -1,16 +1,14 @@
-"""Retake the three home page screenshots from a fresh seeded demo server.
+"""Retake the three images on the home page (Town, quest board, character sheet).
 
 Usage:
     DJANGO_SECURE_SSL_REDIRECT=0 uv run python scripts/landing_screenshots.py \
         [--out static/img/landing] [--timeout 300]
 
-The tool builds a fresh SQLite database in a temp directory, runs `seed_demo`,
-starts the dev server, signs in as the demo player and takes a 1280x800 viewport
-shot of Town, the quest board and a character sheet. It re-encodes each shot as WebP
-in the browser canvas and exits 1 if a file is 200 KB or more.
+The tool builds a fresh SQLite database in a temp directory, runs `seed_demo`, starts
+the dev server, signs in as the demo player and saves a 1280x800 WebP of each page.
+It exits 1 if a page fails or an image stays at 200 KB or more.
 
 Browser setup (no root): see the wiki page `testing/browser-checks-without-root`.
-If /opt/playwright-browsers is missing, set PLAYWRIGHT_BROWSERS_PATH=/opt/pw.
 """
 
 from __future__ import annotations
@@ -27,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# (file name, url name, attributes of the demo objects for the URL arguments)
+# (file name, URL name, attributes of the demo objects used as URL arguments)
 SHOTS = (
     ("town.webp", "shops:index", ()),
     ("quest-board.webp", "quests:index", ()),
@@ -37,24 +35,24 @@ WIDTH, HEIGHT = 1280, 800
 MAX_BYTES = 200_000
 QUALITIES = (0.8, 0.7, 0.6, 0.5)
 
-_TO_WEBP = """async ([b64, quality]) => {
+ENCODE_JS = """async ([b64, q]) => {
   const img = new Image();
   img.src = 'data:image/png;base64,' + b64;
   await img.decode();
   const canvas = document.createElement('canvas');
-  canvas.width = img.width;
-  canvas.height = img.height;
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
   canvas.getContext('2d').drawImage(img, 0, 0);
-  return canvas.toDataURL('image/webp', quality).split(',')[1];
+  return canvas.toDataURL('image/webp', q).split(',')[1];
 }"""
 
 
-def _encode(page, png: bytes) -> bytes:
-    """Re-encode a PNG as WebP, lowering quality until it fits under MAX_BYTES."""
+def encode_webp(page, png: bytes) -> bytes:
+    """Re-encode a PNG as WebP in the browser. Lower the quality until it is small enough."""
     b64 = base64.b64encode(png).decode()
     data = b""
     for quality in QUALITIES:
-        data = base64.b64decode(page.evaluate(_TO_WEBP, [b64, quality]))
+        data = base64.b64decode(page.evaluate(ENCODE_JS, [b64, quality]))
         if len(data) < MAX_BYTES:
             break
     return data
@@ -67,20 +65,18 @@ def main() -> int:
     args = ap.parse_args()
 
     sys.path.insert(0, str(ROOT))
-    if not Path("/opt/playwright-browsers").exists() and Path("/opt/pw").exists():
-        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/opt/pw")
     from scripts.browser_env import check_browser, use_shared_browser
-
-    use_shared_browser()
+    from scripts.screenshot_pages import ROLES, _c, demo_objects, extra_fixtures
     from scripts.screenshots import _free_port, _stop, _wait_for, parse_demo_password
 
+    use_shared_browser()
+    args.out.mkdir(parents=True, exist_ok=True)
     start = time.time()
 
-    def check_time() -> None:
+    def check_time():
         if time.time() - start > args.timeout:
             raise RuntimeError(f"Overall timeout of {args.timeout}s exceeded")
 
-    args.out.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="landing-db-"))
     env = {
         **os.environ,
@@ -90,12 +86,11 @@ def main() -> int:
         "DJANGO_SECURE_SSL_REDIRECT": "0",
     }
     os.environ.update(env)
-    server = None
-    log_file = None
+    server = log_file = None
     failed = 0
-    written = 0
+    written = []
     try:
-        password = ""
+        password = None
         for cmd in ("migrate", "seed_demo"):
             check_time()
             result = subprocess.run(
@@ -112,10 +107,9 @@ def main() -> int:
         import django
 
         django.setup()
-        from scripts.screenshot_pages import ROLES, _c, demo_objects
-
+        extra_fixtures(password)
         demo = demo_objects()
-        urls = {name: _c(view, *attrs)(demo) for name, view, attrs in SHOTS}
+        urls = [(name, _c(url_name, *attrs)(demo)) for name, url_name, attrs in SHOTS]
 
         port = _free_port()
         base = f"http://127.0.0.1:{port}"
@@ -138,35 +132,28 @@ def main() -> int:
             ctx = browser.new_context(
                 viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1
             )
-            login = ctx.new_page()
-            login.goto(f"{base}/accounts/login/", wait_until="networkidle", timeout=10000)
-            login.fill("input[name=username]", ROLES["alice"])
-            login.fill("input[name=password]", password)
-            login.locator("form button[type=submit], form input[type=submit]").first.click()
-            login.wait_for_load_state("networkidle")
-            login.close()
-            for name, _view, _attrs in SHOTS:
+            page = ctx.new_page()
+            page.goto(f"{base}/accounts/login/", wait_until="networkidle", timeout=10000)
+            page.fill("input[name=username]", ROLES["alice"])
+            page.fill("input[name=password]", password)
+            page.locator("form button[type=submit], form input[type=submit]").first.click()
+            page.wait_for_load_state("networkidle")
+            for name, path in urls:
                 check_time()
-                page = ctx.new_page()
-                try:
-                    resp = page.goto(base + urls[name], wait_until="networkidle", timeout=10000)
-                    if resp is None or resp.status != 200:
-                        print(f"FAIL {name} {resp.status if resp else 'none'}")
-                        failed += 1
-                        continue
-                    data = _encode(page, page.screenshot())
-                    if len(data) >= MAX_BYTES:
-                        print(f"FAIL {name} {len(data)} bytes, limit {MAX_BYTES}")
-                        failed += 1
-                        continue
-                    (args.out / name).write_bytes(data)
-                    written += 1
-                    print(f"{name}: {len(data)} bytes")
-                except Exception as exc:
-                    print(f"FAIL {name} {type(exc).__name__}: {exc}")
+                resp = page.goto(base + path, wait_until="networkidle", timeout=10000)
+                if resp is None or resp.status != 200:
+                    print(f"FAIL {name} {resp.status if resp else 'none'}")
                     failed += 1
-                finally:
-                    page.close()
+                    continue
+                data = encode_webp(page, page.screenshot())
+                size = len(data)
+                if size >= MAX_BYTES:
+                    print(f"FAIL {name} is {size} bytes, limit {MAX_BYTES}")
+                    failed += 1
+                    continue
+                (args.out / name).write_bytes(data)
+                written.append(name)
+                print(f"{name}: {size} bytes")
             browser.close()
     finally:
         if server is not None:
@@ -174,7 +161,7 @@ def main() -> int:
         if log_file is not None:
             log_file.close()
         shutil.rmtree(tmp, ignore_errors=True)
-    print(f"Done: {written} images, {failed} failed. Output: {args.out}")
+    print(f"Done: {len(written)} images, {failed} failed. Output: {args.out}")
     return 1 if failed else 0
 
 
