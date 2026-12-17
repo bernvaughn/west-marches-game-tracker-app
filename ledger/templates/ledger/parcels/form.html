@@ -54,7 +54,7 @@
 
     <div class="mb-3">
         <button type="submit" class="btn btn-primary">Save</button>
-        <a href="{% url 'ledger:parcel_list' club.slug %}" class="btn btn-secondary">Cancel</a>
+        <a href="{% url 'ledger:parcels' club.slug %}" class="btn btn-secondary">Cancel</a>
     </div>
 </form>
 
@@ -65,7 +65,7 @@
         {% csrf_token %}
         <p>Awards already given stay.</p>
         <button type="submit" class="btn btn-danger">Delete {{ form.instance.name }}</button>
-        <a href="{% url 'ledger:parcel_list' club.slug %}" class="btn btn-secondary">Cancel</a>
+        <a href="{% url 'ledger:parcels' club.slug %}" class="btn btn-secondary">Cancel</a>
     </form>
 </details>
 {% endif %}

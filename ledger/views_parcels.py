@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -27,19 +28,31 @@ def parcel_create(request, club_slug):
     """Create a new loot parcel."""
     if request.method == "POST":
         form = ParcelForm(request.POST, club=request.club)
-        if form.is_valid():
-            parcel = form.save(commit=False)
-            parcel.club = request.club
-            parcel.created_by = request.user
-            parcel.save()
-            return redirect("ledger:parcels", club_slug=request.club.slug)
+        formset = ParcelLineFormSet(request.POST, prefix="line")
+        formset.club = request.club
+        if form.is_valid() and formset.is_valid():
+            try:
+                check_not_empty(form, formset)
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                parcel = form.save(commit=False)
+                parcel.club = request.club
+                parcel.created_by = request.user
+                parcel.save()
+                formset.instance = parcel
+                formset.save()
+                return redirect("ledger:parcels", club_slug=request.club.slug)
     else:
         form = ParcelForm(club=request.club)
+        formset = ParcelLineFormSet(prefix="line")
+        formset.club = request.club
     return render(
         request,
         "ledger/parcels/form.html",
         {
             "form": form,
+            "formset": formset,
             "club": request.club,
         },
     )
@@ -51,16 +64,27 @@ def parcel_edit(request, club_slug, pk):
     parcel = get_object_or_404(LootParcel, pk=pk, club=request.club)
     if request.method == "POST":
         form = ParcelForm(request.POST, instance=parcel, club=request.club)
-        if form.is_valid():
-            form.save()
-            return redirect("ledger:parcels", club_slug=request.club.slug)
+        formset = ParcelLineFormSet(request.POST, instance=parcel, prefix="line")
+        formset.club = request.club
+        if form.is_valid() and formset.is_valid():
+            try:
+                check_not_empty(form, formset)
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                form.save()
+                formset.save()
+                return redirect("ledger:parcels", club_slug=request.club.slug)
     else:
         form = ParcelForm(instance=parcel, club=request.club)
+        formset = ParcelLineFormSet(instance=parcel, prefix="line")
+        formset.club = request.club
     return render(
         request,
         "ledger/parcels/form.html",
         {
             "form": form,
+            "formset": formset,
             "club": request.club,
         },
     )
@@ -91,18 +115,25 @@ def parcel_form_view(request, pk):
         parcel = None
     if request.method == "POST":
         form = ParcelForm(request.POST, instance=parcel, club=request.club)
-        formset = ParcelLineFormSet(request.POST, instance=parcel)
+        formset = ParcelLineFormSet(request.POST, instance=parcel, prefix="line")
+        formset.club = request.club
         if form.is_valid() and formset.is_valid():
-            with transaction.atomic():
-                form.instance.club = request.club
-                form.instance.created_by = request.user
-                form.save()
-                formset.save()
+            try:
                 check_not_empty(form, formset)
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                with transaction.atomic():
+                    if not parcel:
+                        form.instance.club = request.club
+                        form.instance.created_by = request.user
+                    form.save()
+                    formset.save()
                 return redirect("ledger:parcels", club_slug=request.club.slug)
     else:
         form = ParcelForm(instance=parcel, club=request.club)
-        formset = ParcelLineFormSet(instance=parcel)
+        formset = ParcelLineFormSet(instance=parcel, prefix="line")
+        formset.club = request.club
     return render(
         request,
         "ledger/parcels/form.html",

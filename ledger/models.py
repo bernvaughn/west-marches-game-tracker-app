@@ -105,6 +105,8 @@ class LedgerLine(AppendOnlyModel):
 
 
 class LootParcel(models.Model):
+    club_path = "club"
+
     club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="loot_parcels")
     name = models.CharField(max_length=100)
     coins = models.PositiveIntegerField(default=0, db_default=0)
@@ -116,6 +118,7 @@ class LootParcel(models.Model):
         related_name="+",
     )
     updated = models.DateTimeField(auto_now=True)
+    objects = AppendOnlyManager()
 
     class Meta:
         ordering = ["name", "id"]
@@ -129,7 +132,7 @@ class LootParcel(models.Model):
         return self.name
 
 
-class LootParcelLine(AppendOnlyModel):
+class LootParcelLine(models.Model):
     club_path = "parcel__club"
 
     parcel = models.ForeignKey(LootParcel, on_delete=models.CASCADE, related_name="lines")

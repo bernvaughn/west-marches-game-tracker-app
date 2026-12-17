@@ -2,8 +2,6 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import ModelForm, inlineformset_factory
 
-from items.models import Item
-
 from .models import LootParcel, LootParcelLine
 
 MAX_LINES = 20
@@ -67,12 +65,8 @@ class ParcelLineForm(ModelForm):
 
     def clean_item(self):
         item = self.cleaned_data.get("item")
-        if item:
-            club = getattr(self.instance, "club", None)
-            if club:
-                queryset = Item.objects.for_club(club).filter(pk=item.pk)
-                if not queryset.exists():
-                    raise ValidationError("This item is not available for this club.")
+        if item and item.retired:
+            raise ValidationError("This item is retired and cannot be added.")
         return item
 
     def clean_quantity(self):
@@ -83,13 +77,25 @@ class ParcelLineForm(ModelForm):
 
 
 class BaseParcelLineFormSet(forms.BaseInlineFormSet):
+    def total_form_count(self):
+        count = super().total_form_count()
+        if self.initial_form_count() > count:
+            return self.initial_form_count()
+        return count
+
     def clean(self):
-        """Check for duplicate items in the formset."""
+        """Check for duplicate items and cross-club items in the formset."""
         super().clean()
+        club = getattr(self, "club", None) or getattr(self.instance, "club", None)
         items = []
         for form in self.forms:
-            if form.cleaned_data and form.cleaned_data.get("item"):
-                items.append(form.cleaned_data["item"])
+            if not form.cleaned_data or form.cleaned_data.get("DELETE"):
+                continue
+            item = form.cleaned_data.get("item")
+            if item:
+                items.append(item)
+                if club is not None and item.club_id != club.id:
+                    raise ValidationError(f"Item '{item.name}' is not available for this club.")
         if len(items) != len(set(items)):
             raise ValidationError("Each item can appear only once.")
 
@@ -143,5 +149,5 @@ ParcelLineFormSet = inlineformset_factory(
     max_num=MAX_LINES,
     absolute_max=MAX_LINES,
     can_delete=True,
-    can_delete_extra=False,
 )
+ParcelLineFormSet.prefix = "line"
