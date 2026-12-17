@@ -9,9 +9,10 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from player_characters.models import Character
 
+from .. import invites
 from ..context_processors import clubs as clubs_context
 from ..forms.login import CaseInsensitiveEmailAuthenticationForm
-from ..models import Membership
+from ..models import JoinRequest, Membership
 from ..permissions import club_member_required, is_club_admin, is_game_master
 from ..ratelimit import (
     RateLimitMixin,
@@ -22,6 +23,7 @@ from ..ratelimit import (
     peek_window,
 )
 from ..session_desk import build_session_desk
+from .pins import home_context
 
 
 class RateLimitedLoginView(RateLimitMixin, LoginView):
@@ -155,6 +157,27 @@ def home(request):
             }
         )
     ctx["cards"] = cards
+    invitations = []
+    for o in invites.pending_for_user(request.user).select_related("created_by"):
+        roles = []
+        if o.is_club_admin:
+            roles.append("Club admin")
+        if o.is_game_master:
+            roles.append("Game master")
+        if not roles:
+            roles.append("Player")
+        invitations.append({"offer": o, "roles": roles})
+    ctx["invitations"] = invitations
+    ctx["waiting"] = (
+        JoinRequest.objects.filter(
+            user=request.user,
+            source=JoinRequest.Source.LINK,
+            status=JoinRequest.Status.PENDING,
+            club__archived_at__isnull=True,
+        )
+        .select_related("club")
+        .order_by("created_at")
+    )
     return _no_shared_cache(render(request, "home.html", ctx))
 
 
@@ -178,4 +201,6 @@ def club_home(request, club_slug):
     if not is_game_master(request.user, club) and not is_club_admin(request.user, club):
         return redirect("accounts:player_dashboard", club_slug=club.slug)
     session_desk = build_session_desk(request)
-    return render(request, "club_home.html", {"session_desk": session_desk})
+    return render(
+        request, "club_home.html", {"session_desk": session_desk, **home_context(request)}
+    )

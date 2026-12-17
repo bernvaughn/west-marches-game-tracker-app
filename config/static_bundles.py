@@ -54,6 +54,7 @@ GLOBAL_JS = (
     ("js/htmx_errors.js", ""),
     ("js/submit_once.js", ""),
     ("js/form_error_focus.js", ""),
+    ("js/local_time.js", ""),
     ("js/command_palette.js", ""),
 )
 

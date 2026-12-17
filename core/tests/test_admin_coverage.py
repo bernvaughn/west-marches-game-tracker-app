@@ -21,6 +21,9 @@ from django.contrib import admin as django_admin
 # Django built-ins and third-party models are already excluded by the
 # first-party derivation above and are deliberately not listed.
 LEFT_OUT_ON_PURPOSE = {
+    # ledger: saved by the GM loot parcel pages, not the admin
+    "ledger.LootParcel",
+    "ledger.LootParcelLine",
     # mail: holds message bodies with live tokens, deleted after sending
     "mail.EmailPayload",
     # player_characters: shown as inlines on the Character admin

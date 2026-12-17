@@ -1,7 +1,8 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from accounts.scoping import ClubScopedQuerySet
+from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
 
 
 class AppendOnlyError(Exception):
@@ -101,3 +102,52 @@ class LedgerLine(AppendOnlyModel):
 
     def __str__(self):
         return f"Line {self.pk} of entry {self.entry_id}"
+
+
+class LootParcel(models.Model):
+    club_path = "club"
+
+    club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="loot_parcels")
+    name = models.CharField(max_length=100)
+    coins = models.PositiveIntegerField(default=0, db_default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    updated = models.DateTimeField(auto_now=True)
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["club", "name"], name="ledger_lootparcel_club_name_uniq"
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class LootParcelLine(models.Model):
+    club_path = "parcel__club"
+
+    parcel = models.ForeignKey(LootParcel, on_delete=models.CASCADE, related_name="lines")
+    item = models.ForeignKey("items.Item", models.PROTECT, related_name="+")
+    quantity = models.PositiveIntegerField(default=1, db_default=1)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["parcel", "item"], name="ledger_lootparcelline_parcel_item_uniq"
+            )
+        ]
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"Line {self.pk} of parcel {self.parcel_id}"

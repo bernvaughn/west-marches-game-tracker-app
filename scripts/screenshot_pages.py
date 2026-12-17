@@ -324,6 +324,13 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "ledger:parcels": "GM loot parcel list; the demo has no parcels, capture it by hand.",
+    "ledger:parcel_create": "GM loot parcel form; capture it by hand.",
+    "ledger:parcel_edit": "GM loot parcel form; the demo has no parcels, capture it by hand.",
+    "ledger:parcel_delete": "POST only.",
+    "accounts:home_pin": "POST only.",
+    "accounts:home_unpin": "POST only.",
+    "accounts:home_pin_move": "POST only.",
     "achievements:give": "GM form on a character; a reviewer captures it by hand.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
     "achievements_year:current": "Redirects to the year review page.",
@@ -399,6 +406,7 @@ EXCLUDED = {
     "site_feedback_status": "POST only; site admin changes a report's status.",
     "characters:open_container": "POST only; opens a container from the character sheet via htmx.",
     "characters:select": "POST only.",
+    "characters:todo_badges": "htmx fragment for the character switcher, not a page.",
     "characters:shop_toggle": "POST only.",
     "characters:preview": "JSON endpoint for tooltip preview, not a page.",
     "items:retire": "POST only.",
@@ -486,8 +494,8 @@ EXCLUDED = {
     "invites:decline": "Stub view returning 404 until story U557 lands.",
     "join": "Stub view returning 404 until story U556 lands.",
     "join_new_account": "Stub view returning 404 until story U556 lands.",
-    "offer_accept": "Stub view returning 404 until story U558 lands.",
-    "offer_decline": "Stub view returning 404 until story U558 lands.",
+    "offer_accept": "Email offer page (story U558): GET shows Accept/Decline for the invited user.",
+    "offer_decline": "POST only (story U558).",
     # archive and unarchive are implemented (U144), archived is implemented (U145)
     "play_sessions:report_csv": "CSV export; no HTML page to screenshot.",
     "mail_public:email_rsvp": "Requires a valid RSVP token; not a demo page.",

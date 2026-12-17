@@ -1,13 +1,11 @@
 {% autoescape off %}
-You've been added to {{ club.name }}!
+{{ inviter.display_name|default:inviter.email }} invited you to join {{ club.name }} on Downtime Market.
+{% if roles %}Roles: {{ roles }}.{% endif %}
+{% if offer.character_name %}Character: {{ offer.character_name }}.{% endif %}
+The invitation stays open until {{ offer.expires_at|date:"j M Y" }}.
+{{ accept_url }}
 
-You're now a member of {{ club.name }} on Downtime Market.
-
-You can sign in using your existing Downtime Market account at:
-
-{{ site_url }}
-
-If you didn't expect this, you can safely ignore this email.
+If you did not expect this, you can safely ignore this email.
 
 ---
 {% for line in footer_lines %}
