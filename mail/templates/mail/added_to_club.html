@@ -2,13 +2,10 @@
 {% load i18n %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">You've been added to <strong>{{ club.name }}</strong>!</p>
-
-<p style="margin:0 0 16px 0;">You're now a member of <strong>{{ club.name }}</strong> on Downtime Market.</p>
-
-<p style="margin:0 0 16px 0;">You can sign in using your existing Downtime Market account at:</p>
-
-{% include "mail/email/_button.html" with href=site_url label="Go to Downtime Market" %}
-
-<p style="margin:16px 0 0 0;font-size:13px;color:#6b625a;">If you didn't expect this, you can safely ignore this email.</p>
+<p style="margin:0 0 16px 0;">{{ inviter.display_name|default:inviter.email }} invited you to join <strong>{{ club.name }}</strong> on Downtime Market.</p>
+{% if roles %}<p style="margin:0 0 16px 0;">Roles: {{ roles }}.</p>{% endif %}
+{% if offer.character_name %}<p style="margin:0 0 16px 0;">Character: {{ offer.character_name }}</p>{% endif %}
+<p style="margin:0 0 16px 0;">The invitation stays open until {{ offer.expires_at|date:"j M Y" }}.</p>
+{% include "mail/email/_button.html" with href=accept_url label="See the invitation" %}
+<p style="margin:16px 0 0 0;font-size:13px;color:#6b625a;">If you did not expect this, you can safely ignore this email.</p>
 {% endblock %}

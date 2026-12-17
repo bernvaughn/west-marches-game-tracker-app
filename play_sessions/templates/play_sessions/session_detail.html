@@ -11,8 +11,8 @@
     <dl class="row mb-0">
       <dt class="col-sm-2">Date</dt>
       <dd class="col-sm-10">
-        {{ starts_local|date:"l, j M Y" }} at {{ starts_local|session_time:club }}
-        {% if ends_local %}–{{ ends_local|session_time:club }}{% endif %}
+        {{ starts_local|date:"l, j M Y" }} at {{ starts_local|session_time_html:club }}
+        {% if ends_local %}–{{ ends_local|session_time_html:club }}{% endif %}
       </dd>
 
       {% if session.location %}
