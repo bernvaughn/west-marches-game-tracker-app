@@ -100,7 +100,7 @@ class AccountsConfig(AppConfig):
             30,
             icon="box-arrow-up",
         )
-        reg("club", "Whitelist", "accounts:whitelist", is_admin, 30, icon="person-check")
+        reg("club", "Invited people", "accounts:whitelist", is_admin, 30, icon="person-check")
         reg("club", "Inbox", "accounts:message_inbox", is_admin, 40, icon="inbox")
         reg("club", "Club settings", "accounts:club_settings", is_admin, 50, icon="gear")
 
