@@ -4,17 +4,17 @@ from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
-from downtime.services import DowntimeError
+from downtime.services import DowntimeError, InsufficientPoints
 from ledger.parcels import parcel_from_query, parcels_for
 from ledger.services import LedgerError
 
 from ..models import PlaySession, SessionSettings, SessionWrapup
-from ..wrapup import WrapupError, WrapupExists, save_wrapup
+from ..wrapup import WrapupError, WrapupExists, WrapupNotUndoable, save_wrapup, undo_wrapup
 from ..wrapup_forms import WrapupForm
 
 
@@ -107,3 +107,43 @@ def wrapup(request, club_slug, pk):
         award_points=award_points,
     )
     return render(request, "play_sessions/wrapup.html", context)
+
+
+UNDONE_MESSAGE = (
+    "Wrap-up undone. Loot, downtime points and XP were taken back. "
+    "Attendance, the recap and map credit stay."
+)
+
+
+@admin_or_gm_required
+@require_POST
+def wrapup_undo(request, club_slug, pk):
+    """Take back the awards of the active wrap-up. All or nothing."""
+    session = club_get_object_or_404(request, PlaySession, pk=pk)
+    here = reverse("play_sessions:wrapup", args=[club_slug, pk])
+    try:
+        with transaction.atomic():
+            use_once_token(request)
+            active = session.wrapups.filter(undone_at__isnull=True).first()
+            if active is None:
+                messages.info(request, "Nothing to undo.")
+                return redirect(here)
+            undo_wrapup(active, request.user)
+    except DuplicateSubmit:
+        messages.info(request, DUPLICATE_MESSAGE)
+    except (WrapupNotUndoable, InsufficientPoints) as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, UNDONE_MESSAGE)
+    return redirect(here)
+    try:
+        with transaction.atomic():
+            use_once_token(request)
+            undo_wrapup(active, request.user)
+    except DuplicateSubmit:
+        messages.info(request, DUPLICATE_MESSAGE)
+    except (WrapupNotUndoable, InsufficientPoints) as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, UNDONE_MESSAGE)
+    return redirect(here)

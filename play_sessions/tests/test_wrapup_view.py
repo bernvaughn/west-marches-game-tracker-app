@@ -198,3 +198,107 @@ def test_map_off_hides_map_fields(login, game_master, url, cast, club, club_feat
     assert "locations" in login(game_master).get(url).context["form"].fields
     club_features_off(club, "map")
     assert "locations" not in login(game_master).get(url).context["form"].fields
+
+
+# --- Undo (U577) ---
+
+
+def undo_url(club, session):
+    return reverse("play_sessions:wrapup_undo", args=[club.slug, session.pk])
+
+
+@pytest.fixture
+def wrapped(login, game_master, url, cast, session, club):
+    a, b = cast
+    sword = Item.objects.create(club=club, name="Sword", value_cp=100)
+    data = post_data(
+        cast,
+        **{
+            f"c{a.pk}-coins_gp": "5",
+            f"items_{a.pk}-0-item": str(sword.pk),
+            f"items_{a.pk}-0-quantity": "1",
+            f"c{a.pk}-xp": "100",
+            f"c{a.pk}-points": "2",
+        },
+    )
+    client = login(game_master)
+    client.post(url, data)
+    return client
+
+
+def _msgs(resp):
+    return " ".join(str(m) for m in resp.context["messages"]) if resp.context else ""
+
+
+@pytest.mark.story("U577")
+def test_undo_takes_back_awards_and_keeps_attendance(wrapped, cast, session, club, url):
+    from ledger.services import coin_balance
+
+    a = cast[0]
+    resp = wrapped.post(undo_url(club, session), {"once_token": "undo1"}, follow=True)
+    assert "Wrap-up undone" in _msgs(resp)
+    a.refresh_from_db()
+    assert not a.xp
+    assert coin_balance(a) == 0
+    assert SessionWrapup.objects.get(session=session).undone_at is not None
+    assert SessionAttendance.objects.filter(session=session, played=True).count() == 2
+    session.refresh_from_db()
+    assert session.recap == "We won."
+
+
+@pytest.mark.story("U577")
+def test_undo_blocked_when_coins_spent(wrapped, cast, session, club):
+    from ledger.models import LedgerEntry
+    from ledger.services import Line, record
+
+    a = cast[0]
+    record(a, LedgerEntry.Kind.CONSUMED, [Line(coins=-400)], note="spent")
+    resp = wrapped.post(undo_url(club, session), {"once_token": "undo2"}, follow=True)
+    assert SessionWrapup.objects.get(session=session).undone_at is None
+    a.refresh_from_db()
+    assert a.xp == 100
+    assert "Aria" in _msgs(resp) or "enough" in _msgs(resp)
+
+
+@pytest.mark.story("U577")
+def test_undo_blocked_when_points_spent(wrapped, cast, session, club):
+    from downtime.services import award
+
+    a = cast[0]
+    award(a, -2, kind="remove", by=None, source="test", club=club)
+    resp = wrapped.post(undo_url(club, session), {"once_token": "undo3"}, follow=True)
+    assert SessionWrapup.objects.get(session=session).undone_at is None
+    a.refresh_from_db()
+    assert a.xp == 100
+    assert "Aria" in _msgs(resp)
+
+
+@pytest.mark.story("U577")
+def test_undo_twice_reports_duplicate(wrapped, session, club):
+    wrapped.post(undo_url(club, session), {"once_token": "undo4"})
+    resp = wrapped.post(undo_url(club, session), {"once_token": "undo4"}, follow=True)
+    assert DUPLICATE_MESSAGE in _msgs(resp)
+
+
+@pytest.mark.story("U577")
+def test_save_again_after_undo(wrapped, cast, session, club, url):
+    wrapped.post(undo_url(club, session), {"once_token": "undo5"})
+    wrapped.post(url, post_data(cast, once_token="tok2", **{f"c{cast[0].pk}-xp": "7"}))
+    assert SessionWrapup.objects.filter(session=session).count() == 2
+    assert SessionWrapup.objects.filter(session=session, undone_at__isnull=True).count() == 1
+
+
+@pytest.mark.story("U577")
+def test_undo_access(wrapped, login, player, game_master, session, club, other_club):
+    u = undo_url(club, session)
+    assert login(player).post(u, {"once_token": "x"}).status_code == 403
+    assert login(game_master).get(u).status_code == 405
+    other = PlaySession.objects.create(
+        club=other_club,
+        title="X",
+        starts_at=datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
+    )
+    resp = login(game_master).post(
+        reverse("play_sessions:wrapup_undo", args=[club.slug, other.pk]), {"once_token": "y"}
+    )
+    assert resp.status_code == 404
