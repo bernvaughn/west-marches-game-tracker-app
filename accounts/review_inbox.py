@@ -18,10 +18,10 @@ The InboxItem dataclass is frozen and contains:
 The InboxSource protocol requires:
 - key: str - identifier of the source
 - label: str - display label for the source
-- visible(request) -> bool - whether the source is visible to the requester
-- items(request) -> List[InboxItem] - items in the source
-- preview(request, item_key) -> str - HTML preview of the item
-- decide(request, item_key, action, reason) -> str - decision text
+- visible(request, self) -> bool - whether the source is visible to the requester
+- items(request, self) -> List[InboxItem] - items in the source
+- preview(request, self, item_key) -> str - HTML preview of the item
+- decide(request, self, item_key, action, reason) -> str - decision text
 
 ACTIONS = ("approve", "reject")
 ALREADY_DECIDED = "Someone already decided this one."
@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable, List, Protocol, runtime_checkable, List as ListType
+from typing import Callable, List, Protocol, runtime_checkable, ListType
 
 
 @dataclass(frozen=True)
@@ -54,10 +54,10 @@ class InboxItem:
 class InboxSource(Protocol):
     key: str
     label: str
-    visible(request) -> bool
-    items(request) -> List[InboxItem]
-    preview(request, item_key) -> str
-    decide(request, item_key, action, reason) -> str
+    visible(request, self) -> bool
+    items(request, self) -> List[InboxItem]
+    preview(request, self, item_key) -> str
+    decide(request, self, item_key, action, reason) -> str
 
 
 class InboxDecisionError(Exception):
@@ -91,12 +91,12 @@ class InboxSourceRegistry:
 
     def sources_for(self, request) -> List[InboxSource]:
         """Return visible sources in registration order."""
-        return [source for source in self._sources.values() if source.visible(request)]
+        return [source for source in self._sources.values() if source.visible(request, None)]
 
     def source_for(self, request, key: str) -> InboxSource | None:
         """Return source by key or None if missing or not visible."""
         source = self._sources.get(key)
-        if source and source.visible(request):
+        if source and source.visible(request, None):
             return source
         return None
 
