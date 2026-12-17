@@ -324,6 +324,10 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "ledger:parcels": "GM loot parcel list; the demo has no parcels, capture it by hand.",
+    "ledger:parcel_create": "GM loot parcel form; capture it by hand.",
+    "ledger:parcel_edit": "GM loot parcel form; the demo has no parcels, capture it by hand.",
+    "ledger:parcel_delete": "POST only.",
     "accounts:home_pin": "POST only.",
     "accounts:home_unpin": "POST only.",
     "accounts:home_pin_move": "POST only.",
