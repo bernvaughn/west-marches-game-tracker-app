@@ -154,6 +154,34 @@
   font-size: 0.875rem;
 }
 
+/* Meta (rarity + tags) inside chips and result buttons */
+.wm-item-picker-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+}
+
+.wm-item-picker-meta .badge {
+  font-size: 0.6875rem;
+  padding: 0.25em 0.5em;
+}
+
+.wm-item-picker-meta .wm-trait-pills {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wm-item-picker-meta .wm-trait {
+  padding: 0.125em 0.5em;
+  border-radius: 0.375rem;
+  line-height: 1;
+}
+
 /* 44 px phone tap targets for Change/Remove */
 @media (max-width: 576px) {
   .wm-item-picker-chip .btn {

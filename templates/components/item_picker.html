@@ -12,7 +12,7 @@ Context:
     JSON endpoints for the enchanted flow; the latter two carry a __PK__ placeholder
 - widget.enchanted_rarity / widget.enchanted_starting_only: enchantment filters
 {% endcomment %}
-{% load static coins %}
+{% load static trait_tags %}
 
 {% with widget_id=widget.attrs.id|default:"item_picker_"|add:widget.name|slugify %}
 <div class="wm-item-picker" data-item-picker data-multi="{{ widget.multi|yesno:'true,false' }}"
@@ -44,6 +44,14 @@ Context:
             <span class="wm-item-symbol wm-item-symbol-empty" aria-hidden="true">{% include "components/icon.html" with name="box" %}</span>
           {% endif %}
           <span class="fw-medium">{{ item.name }}</span>
+          {% if item.rarity or item.tags %}
+            <span class="wm-item-picker-meta">
+              {% if item.rarity %}
+                <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.rarity }}</span>
+              {% endif %}
+              {% tag_pills item.tags %}
+            </span>
+          {% endif %}
           <span class="wm-item-picker-value"><span class="small text-muted">{{ item.value }}</span></span>
           {% if not widget.multi %}
             <button type="button" class="btn btn-sm btn-outline-secondary wm-item-picker-change" aria-label="Change {{ item.name }}">Change</button>
@@ -87,7 +95,7 @@ Context:
   ></div>
 
   {% comment %}Enchanted item flow (opt-in). The button stays hidden until
-     item_picker.js reveals it, so no-JS users only ever see the plain select below.{% endcomment %}
+     item_picker.js reveals it, so no-JS users only ever see the chosen chips below.{% endcomment %}
   {% if widget.allow_enchanted %}
     <div class="wm-item-picker-enchanted">
       <button
@@ -100,22 +108,9 @@ Context:
     </div>
   {% endif %}
 
-  {# No-JS fallback: plain select #}
+  {# No-JS fallback: message only #}
   <noscript>
-    <label class="visually-hidden" for="{{ widget_id }}_fallback">Select item</label>
-    <select
-      id="{{ widget_id }}_fallback"
-      name="{{ widget.name }}"
-      class="form-select"
-      {% if widget.multi %}multiple{% endif %}
-    >
-      <option value="">-- Select item --</option>
-      {% for item in widget.fallback_items %}
-        <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" in widget.value|default:"" %}selected{% endif %}>
-          {{ item.name }} {% if item.value_cp %}({{ item.value_cp|coins }}){% endif %}
-        </option>
-      {% endfor %}
-    </select>
+    <p class="small text-muted mb-0">Turn on JavaScript to search for items.</p>
   </noscript>
 </div>
 {% endwith %}
