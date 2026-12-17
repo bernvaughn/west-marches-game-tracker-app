@@ -24,6 +24,7 @@ from accounts.permissions import (
     is_club_admin,
 )
 from accounts.plan_limits import LimitReached, require_room
+from character_options.custom_values import review_states
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
 from player_characters.classes import prefetch_classes
@@ -385,6 +386,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
         if can_view:
             char_ctx = self.get_character_context(character)
             junk_summary = get_junk_summary(character)
+            ctx["custom_review"] = review_states(character)
             ctx["abilities"] = ability_rows(character)
             ctx["ability_groups"] = ability_groups(character)
             ctx["passive_perception"] = passive_perception_label(character.perception_bonus)

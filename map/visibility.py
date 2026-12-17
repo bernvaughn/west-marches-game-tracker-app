@@ -32,11 +32,25 @@ def pick_characters(request, ids, allow_any):
     return base.filter(pk__in=parsed)
 
 
+def revealed_location_ids(hex_map):
+    """Ids of locations on this map that a game master showed to the whole club."""
+    return set(
+        Location.objects.filter(tile__map=hex_map, revealed_to_club=True).values_list(
+            "pk", flat=True
+        )
+    )
+
+
 def visible_positions(hex_map, characters):
     positions = set(
         TileVisit.objects.filter(map=hex_map, character__in=characters).values_list("q", "r")
     )
     positions.add((0, 0))
+    positions.update(
+        Location.objects.filter(tile__map=hex_map, revealed_to_club=True).values_list(
+            "tile__q", "tile__r"
+        )
+    )
     return positions
 
 
@@ -116,7 +130,11 @@ def found_location_ids(characters):
     marked = FoundMark.objects.filter(character__in=characters).values_list(
         "location_id", flat=True
     )
-    return set(credited) | set(marked)
+    club_ids = {c.club_id for c in characters}
+    revealed = Location.objects.filter(
+        revealed_to_club=True, tile__map__club_id__in=club_ids
+    ).values_list("pk", flat=True)
+    return set(credited) | set(marked) | set(revealed)
 
 
 def placeholder_location_ids(hex_map, visible_positions, found_ids):
@@ -145,7 +163,7 @@ def location_reveal(hex_map, view):
     visible = view["visible"]
     if visible is None:
         return None
-    found = found_location_ids(view["picked"])
+    found = found_location_ids(view["picked"]) | revealed_location_ids(hex_map)
     on_visible = {
         pk
         for pk, q, r in Location.objects.filter(tile__map=hex_map).values_list(

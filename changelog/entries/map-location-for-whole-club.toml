@@ -1,0 +1,3 @@
+summary = "A game master can show a map location to the whole club. Every character then sees it and its tile, without finding it first."
+audience = "everyone"
+stories = ["U545"]

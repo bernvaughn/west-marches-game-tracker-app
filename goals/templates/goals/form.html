@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{% if goal %}Edit {{ goal.name }}{% else %}New club goal{% endif %}{% endblock %}
+{% block content %}
+{% if goal %}{% include "components/page_header.html" with title="Edit "|add:goal.name %}{% else %}{% include "components/page_header.html" with title="New club goal" %}{% endif %}
+{% if error_summary %}
+<div class="alert alert-danger wm-alert wm-alert--danger" role="alert" tabindex="-1" data-error-summary>
+  {% include "components/icon.html" with name="x-octagon-fill" %}
+  <div>
+    <span class="wm-alert-title">Fix {{ error_summary|length }} problem{{ error_summary|length|pluralize:",s" }} to save this goal.</span>
+    <ul class="mb-0">
+      {% for message, anchor in error_summary %}
+        <li><a href="{{ anchor }}">{{ message }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+<form method="post" class="wm-form">{% csrf_token %}
+  {% for field in form.visible_fields %}
+    {% if field.name != "coins_needed" and field.name != "points_needed" %}{{ field.as_field_group }}{% endif %}
+  {% endfor %}
+  <h2 id="needs-section">What it needs</h2>
+  {% if locked %}
+  <p class="form-text">Needs are locked after the first gift. You can still change the name, description, building and street position.</p>
+  <ul>
+    {% for need in needs %}<li>{{ need.label }}: {{ need.needed }}</li>{% empty %}<li>No needs.</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="form-text">Set at least one need: coins, an item or downtime points.</p>
+  {% if form.non_field_errors %}
+    <div class="wm-field-error" role="alert">
+      {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
+  {{ form.coins_needed.as_field_group }}
+  {{ form.points_needed.as_field_group }}
+  {{ items.management_form }}
+  {% if items.non_form_errors %}
+    <div class="wm-field-error" role="alert">
+      {% for e in items.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
+  {% for f in items_visible %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
+  {% if items_more %}
+  <details class="wm-quest-more"{% if items_more_open %} open{% endif %}>
+    <summary>Add another item</summary>
+    {% for f in items_more %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
+  </details>
+  {% endif %}
+  {% endif %}
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit">Save</button>
+    {% if goal %}<a class="btn btn-outline-secondary" href="{% url 'goals:detail' club.slug goal.pk %}">Cancel</a>
+    {% else %}<a class="btn btn-outline-secondary" href="{% url 'goals:index' club.slug %}">Cancel</a>{% endif %}
+  </div>
+</form>
+{% endblock %}
