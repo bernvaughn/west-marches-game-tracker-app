@@ -14,8 +14,8 @@ class FixedRng:
     def __init__(self, index):
         self.index = index
 
-    def choices(self, population, weights=None, k=1):
-        return [population[self.index]]
+    def random(self):
+        return 0.0 if self.index == 0 else 0.99
 
 
 def fund(character, n=5):

@@ -12,8 +12,8 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
 class FirstEntryRng:
     """Always picks the first entry, so the spin is not random."""
 
-    def choices(self, population, weights=None, k=1):
-        return [population[0]]
+    def random(self):
+        return 0.0
 
 
 def test_result_body_has_data_wheel_result_and_aria_live(character, action, entries):
@@ -131,6 +131,9 @@ def test_wheel_result_visible_in_modal_body(transactional_db, live_server, width
                 state="visible",
                 timeout=15000,
             )
+            # A close-roll line, when present, is revealed with its text.
+            for line in page.locator("#app-modal [data-wheel-close]").all():
+                assert line.inner_text().startswith("So close!")
 
             # Wait for the smooth scroll to finish: poll the modal body's
             # scrollTop until it has not changed for 300 ms.
