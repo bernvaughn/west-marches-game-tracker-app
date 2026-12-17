@@ -14,8 +14,8 @@ from .views import (
     inbox,
     passwords,
     people,
-    review_inbox,
     pins,
+    review_inbox,
 )
 
 app_name = "accounts"
