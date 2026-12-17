@@ -11,16 +11,17 @@ unsafe-eval).
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import os
 import subprocess
 import sys
 import tempfile
 import time
-import base64
-from django_otp.oath import totp
 from dataclasses import dataclass
 from pathlib import Path
+
+from django_otp.oath import totp
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -193,6 +194,27 @@ def login(page, base_url: str, role: str, password: str | None = None) -> None:
         raise AssertionError(
             f"login as {role!r} ({email}) stayed on /accounts/login/: {error_text}"
         ) from exc
+
+
+def pass_two_factor_setup(page) -> None:
+    """Complete the two-factor setup page for a fresh superuser login.
+
+    Reads the TOTP secret from the <code> element, computes the current
+    code, submits it, and waits for the redirect to complete.
+    Fails with a clear message if the current page is not the setup page.
+    """
+    # Verify we're on the two-factor setup page (may have ?next= query param)
+    if "/accounts/two-factor/setup/" not in page.url:
+        raise AssertionError(f"pass_two_factor_setup called but not on setup page: {page.url}")
+    # Extract secret from the <code> element (format: 'XXXX XXXX XXXX XXXX')
+    secret = page.locator("main code").first.text_content().replace(" ", "")
+    # Add base32 padding and decode
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    # Compute current TOTP code
+    code = f"{totp(key):06d}"
+    page.fill("input[name=token]", code)
+    page.get_by_role("button", name="Confirm and sign in").click()
+    page.wait_for_load_state("networkidle")
 
 
 def poll(page, expression: str, timeout: float = 10, interval: float = 0.1):
