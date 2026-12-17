@@ -9,8 +9,10 @@ cannot disagree about what counts as "upcoming".
 
 from datetime import datetime, time
 
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.urls import reverse
+
+from core.request_memo import memo
 
 from . import core
 from .models import PlayerRSVP, PlaySession
@@ -28,6 +30,21 @@ def _when_text(delta_days: int) -> str:
 
 
 def upcoming_sessions(club, now, membership, limit):
+    """Return the club's upcoming sessions, read once per request.
+
+    ``now`` is not in the memo key: every caller in one request passes
+    ``timezone.now()``. Callers must not change the returned value.
+    """
+    key = (
+        "upcoming_sessions",
+        club.pk,
+        membership.pk if membership is not None else None,
+        limit,
+    )
+    return memo(key, lambda: _upcoming_sessions(club, now, membership, limit))
+
+
+def _upcoming_sessions(club, now, membership, limit):
     """Return the club's upcoming sessions plus ``first_month``.
 
     "Upcoming" means the session's club-local day is today or later, where
@@ -41,8 +58,7 @@ def upcoming_sessions(club, now, membership, limit):
     then id and ``limit`` applies to the whole list.
 
     ``yes_count`` is annotated from ``player_rsvps`` (answer "yes") and the
-    member's own answer is read from ``PlayerRSVP`` in one query for all
-    rows.
+    member's own answer is a subquery annotation on the same query.
 
     Returns ``{"sessions": [...], "first_month": (year, month) | None}``.
     Each session dict holds id, title, local_start, zone_label, gm_name,
@@ -55,9 +71,20 @@ def upcoming_sessions(club, now, membership, limit):
     today = now_local.date()
     start_of_today_utc = core.from_club_local(club, datetime.combine(today, time.min))
 
+    my_answer_sq = (
+        Subquery(
+            PlayerRSVP.objects.filter(session=OuterRef("pk"), member=membership).values("answer")[
+                :1
+            ]
+        )
+        if membership is not None
+        else None
+    )
+    qs = PlaySession.objects.for_club(club)
+    if my_answer_sq is not None:
+        qs = qs.annotate(my_rsvp_answer=my_answer_sq)
     qs = (
-        PlaySession.objects.for_club(club)
-        .filter(Q(starts_at__gte=start_of_today_utc) | Q(ends_at__gte=start_of_today_utc))
+        qs.filter(Q(starts_at__gte=start_of_today_utc) | Q(ends_at__gte=start_of_today_utc))
         .annotate(
             yes_count=Count(
                 "player_rsvps",
@@ -73,14 +100,6 @@ def upcoming_sessions(club, now, membership, limit):
         qs = qs[:limit]
     sessions = list(qs)
 
-    # One query for the member's own answers across all returned rows.
-    my_answers = {}
-    if membership is not None:
-        my_rsvps = PlayerRSVP.objects.filter(
-            session_id__in=[session.pk for session in sessions], member=membership
-        )
-        my_answers = {rsvp.session_id: rsvp.answer for rsvp in my_rsvps}
-
     rows = []
     next_seen = False
     for session in sessions:
@@ -91,7 +110,7 @@ def upcoming_sessions(club, now, membership, limit):
             is_next = False
             when_text = None
         else:
-            my_answer = my_answers.get(session.pk, "none")
+            my_answer = getattr(session, "my_rsvp_answer", None) or "none"
             if not next_seen:
                 next_seen = True
                 is_next = True
