@@ -89,96 +89,98 @@ def save_wrapup(session: PlaySession, by, data: WrapupData) -> SessionWrapup:
 
     # wrapup will be created after played check
 
-    # Attendance: if data.played not empty, save attendance
-    if data.played:
-        played_pks = {c.pk for c, p in data.played.items() if p}
-        save_attendance(session, played_pks, by, club)
-
-    # Read back who played
-    played = set(
-        SessionAttendance.objects.filter(session=session, played=True).values_list(
-            "character_id", flat=True
-        )
-    )
-
-    # Any character in loot, xp, or points not in played raises WrapupError
-    for character in data.loot.keys():
-        if character.pk not in played:
-            raise WrapupError(f"{character} did not play in this session.")
-    for character in data.xp.keys():
-        if character.pk not in played:
-            raise WrapupError(f"{character} did not play in this session.")
-    for character in data.points.keys():
-        if character.pk not in played:
-            raise WrapupError(f"{character} did not play in this session.")
-    if data.map_credits and not played:
-        raise WrapupError("Mark who played first.")
-
-    # Create the SessionWrapup inside a nested atomic()
+    # Do all writes inside a single atomic transaction
     try:
         with transaction.atomic():
+            # Attendance: if data.played not empty, save attendance
+            if data.played:
+                played_pks = {c.pk for c, p in data.played.items() if p}
+                save_attendance(session, played_pks, by, club)
+
+            # Read back who played
+            played = set(
+                SessionAttendance.objects.filter(session=session, played=True).values_list(
+                    "character_id", flat=True
+                )
+            )
+
+            # Any character in loot, xp, or points not in played raises WrapupError
+            for character in data.loot.keys():
+                if character.pk not in played:
+                    raise WrapupError(f"{character} did not play in this session.")
+            for character in data.xp.keys():
+                if character.pk not in played:
+                    raise WrapupError(f"{character} did not play in this session.")
+            for character in data.points.keys():
+                if character.pk not in played:
+                    raise WrapupError(f"{character} did not play in this session.")
+            if data.map_credits and not played:
+                raise WrapupError("Mark who played first.")
+
+            # Create the SessionWrapup
             wrapup = SessionWrapup.objects.create(
                 session=session,
                 created_by=by,
             )
+
+            # Recap
+            if data.recap is not None:
+                session.recap = data.recap
+                session.save(update_fields=["recap", "updated"])
+
+            # Day and note
+            day = to_club_local(club, session.starts_at).date()
+            note = f"Wrap-up: {session.title}"
+
+            # Loot: record_many with one AWARD spec per character
+            loot_entries = []
+            for character, lines in data.loot.items():
+                entries = record_many(
+                    specs=[
+                        {
+                            "kind": "award",
+                            "date": day,
+                            "actor": by,
+                            "club": club,
+                            "character": character,
+                            "lines": lines,
+                            "note": note,
+                        }
+                    ]
+                )
+                loot_entries.extend(entries)
+            if loot_entries:
+                wrapup.ledger_entries.add(*[e.pk for e in loot_entries])
+
+            # Points: per character award_points
+            point_entries = []
+            for character, amount in data.points.items():
+                entries = award_points(
+                    character,
+                    amount,
+                    note=note,
+                    date=day,
+                    by=by,
+                    kind="award",
+                    source=f"wrapup:{wrapup.pk}",
+                    club=club,
+                )
+                point_entries.extend(entries)
+            if point_entries:
+                wrapup.point_entries.add(*[e.pk for e in point_entries])
+
+            # XP: per character create WrapupXP and update Character.xp
+            for character, amount in data.xp.items():
+                WrapupXP.objects.create(wrapup=wrapup, character=character, amount=amount)
+                Character.objects.filter(pk=character.pk).update(xp=Coalesce(F("xp"), 0) + amount)
+
+            # Map: per (location, kind) add_to_credit
+            for location, kind in data.map_credits:
+                characters = Character.objects.filter(pk__in=played)
+                add_to_credit(location, kind, characters, date=day)
+
     except IntegrityError as exc:
         raise WrapupExists("A wrap-up already exists for this session (race condition).") from exc
-
-    # Recap
-    if data.recap is not None:
-        session.recap = data.recap
-        session.save(update_fields=["recap", "updated"])
-
-    # Day and note
-    day = to_club_local(club, session.starts_at).date()
-    note = f"Wrap-up: {session.title}"
-
-    # Loot: record_many with one AWARD spec per character
-    loot_entries = []
-    for character, lines in data.loot.items():
-        entries = record_many(
-            specs=[
-                {
-                    "kind": "award",
-                    "date": day,
-                    "actor": by,
-                    "club": club,
-                    "character": character,
-                    "lines": lines,
-                    "note": note,
-                }
-            ]
-        )
-        loot_entries.extend(entries)
-    if loot_entries:
-        wrapup.ledger_entries.add(*[e.pk for e in loot_entries])
-
-    # Points: per character award_points
-    point_entries = []
-    for character, amount in data.points.items():
-        entries = award_points(
-            character,
-            amount,
-            note=note,
-            date=day,
-            by=by,
-            kind="award",
-            source=f"wrapup:{wrapup.pk}",
-            club=club,
-        )
-        point_entries.extend(entries)
-    if point_entries:
-        wrapup.point_entries.add(*[e.pk for e in point_entries])
-
-    # XP: per character create WrapupXP and update Character.xp
-    for character, amount in data.xp.items():
-        WrapupXP.objects.create(wrapup=wrapup, character=character, amount=amount)
-        Character.objects.filter(pk=character.pk).update(xp=Coalesce(F("xp"), 0) + amount)
-
-    # Map: per (location, kind) add_to_credit
-    for location, kind in data.map_credits:
-        characters = Character.objects.filter(pk__in=played)
-        add_to_credit(location, kind, characters, date=day)
 
     return wrapup
 

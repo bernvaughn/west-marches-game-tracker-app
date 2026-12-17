@@ -39,14 +39,6 @@ class SessionAwardInline(admin.TabularInline):
     readonly_fields = []
 
 
-class SessionWrapupInline(admin.TabularInline):
-    model = SessionWrapup
-    extra = 0
-    show_change_link = True
-    readonly_fields = ["created", "undone_at", "undone_by"]
-    autocomplete_fields = ["session"]
-
-
 class WrapupXPInline(admin.TabularInline):
     model = WrapupXP
     extra = 0
@@ -72,6 +64,15 @@ class SessionWrapupAdmin(admin.ModelAdmin):
     list_select_related = ["session", "created_by", "undone_by"]
     ordering = ["-created"]
 
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(WrapupXP)
 class WrapupXPAdmin(admin.ModelAdmin):
@@ -83,6 +84,15 @@ class WrapupXPAdmin(admin.ModelAdmin):
     list_select_related = ["wrapup", "character"]
     ordering = ["-wrapup__created"]
 
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(PlaySession)
 class PlaySessionAdmin(admin.ModelAdmin):
@@ -92,7 +102,7 @@ class PlaySessionAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club"]
     list_select_related = ["club"]
     readonly_fields = ["created", "updated"]
-    inlines = [PlayerRSVPInline, SessionAttendanceInline, SessionAwardInline, SessionWrapupInline]
+    inlines = [PlayerRSVPInline, SessionAttendanceInline, SessionAwardInline]
     date_hierarchy = "starts_at"
     ordering = ["-starts_at"]
     fieldsets = (
