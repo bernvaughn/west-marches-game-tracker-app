@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Club goals{% endblock %}
+{% block content %}
+{% url 'goals:create' club.slug as create_url %}
+{% if can_manage %}
+{% include "components/page_header.html" with title="Club goals" subtitle="What the club builds together." action_url=create_url action_label="New goal" action_icon="plus-lg" %}
+{% else %}
+{% include "components/page_header.html" with title="Club goals" subtitle="What the club builds together." %}
+{% endif %}
+{% if not open_goals and not finished_goals and not closed_goals %}
+  {% if can_manage %}
+    {% include "components/empty_state.html" with text="No club goals yet." action_url=create_url action_label="New goal" %}
+  {% else %}
+    {% include "components/empty_state.html" with text="No club goals yet." %}
+  {% endif %}
+{% endif %}
+{% if open_goals %}
+<section class="wm-goal-list" aria-labelledby="goals-open">
+  <h2 class="h5" id="goals-open">Open</h2>
+  <ul class="wm-goal-rows">
+    {% for g in open_goals %}
+    <li class="wm-goal-row">
+      <a class="wm-goal-row-name" href="{% url 'goals:detail' club.slug g.pk %}">{{ g.name }}</a>
+      <progress class="wm-goal-bar" max="100" value="{{ g.percent }}" aria-label="{{ g.name }}: {{ g.percent }}% built">{{ g.percent }}%</progress>
+      <span class="wm-goal-row-text">{{ g.percent }}% built</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if finished_goals %}
+<section class="wm-goal-list" aria-labelledby="goals-finished">
+  <h2 class="h5" id="goals-finished">Finished</h2>
+  <ul class="wm-goal-rows">
+    {% for g in finished_goals %}
+    <li class="wm-goal-row">
+      <a class="wm-goal-row-name" href="{% url 'goals:detail' club.slug g.pk %}">{{ g.name }}</a>
+      {% include "components/status_badge.html" with value=g.status text="Finished" %}
+      {% if g.finished_at %}<span class="wm-goal-row-text">Finished {{ g.finished_at|date }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if closed_goals %}
+<section class="wm-goal-list" aria-labelledby="goals-closed">
+  <h2 class="h5" id="goals-closed">Closed</h2>
+  <ul class="wm-goal-rows">
+    {% for g in closed_goals %}
+    <li class="wm-goal-row">
+      <a class="wm-goal-row-name" href="{% url 'goals:detail' club.slug g.pk %}">{{ g.name }}</a>
+      {% include "components/status_badge.html" with value=g.status text="Closed" %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
