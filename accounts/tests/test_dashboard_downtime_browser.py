@@ -139,12 +139,14 @@ def _open_spend_modal(page):
     """Load the downtime spend confirm form into the shared app modal."""
     from django.urls import reverse
 
-    from downtime.models import DowntimeAction
-
     # Playwright's sync API runs an event loop, so Django needs this opt-out for ORM calls.
     with mock.patch.dict(os.environ, {"DJANGO_ALLOW_ASYNC_UNSAFE": "true"}):
+        from accounts.dashboard_ready import affordable_downtime_actions
+        from player_characters.models import Character
+
         club = Club.objects.get(slug=DEMO_CLUB_SLUG)
-        action = DowntimeAction.objects.for_club(club).first()
+        aria = Character.objects.get(name="Aria Windrunner")
+        action = affordable_downtime_actions(club, aria)[0]
     url = reverse("accounts:dashboard_downtime_spend", args=[DEMO_CLUB_SLUG, action.pk])
     page.evaluate(
         """(url) => htmx.ajax("GET", url, {target: "#app-modal .modal-content"})""",
