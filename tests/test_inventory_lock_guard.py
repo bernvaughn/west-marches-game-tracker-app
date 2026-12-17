@@ -754,6 +754,8 @@ SITES: dict[str, str] = {
     "player_characters/views/character_consume::player_consume": "blocked:player_consume",
     # Exempt: admin/GM, system, claim steps, etc.
     "accounts/views/inbox::_apply_grant": "exempt:admin grant via inbox",
+    "play_sessions/wrapup::save_wrapup": "exempt:GM wrap-up awards",
+    "play_sessions/wrapup::undo_wrapup": "exempt:GM wrap-up undo",
     "accounts/views/inbox::_apply_batch_grant": "exempt:admin batch grant via inbox",
     "agent_access/services/confirm::confirm_batch": "exempt:MCP agent batch confirm",
     "agent_access/services/reversal::reverse_batch": "exempt:admin reversal",

@@ -36,22 +36,6 @@ class SessionAwardInline(admin.TabularInline):
     extra = 0
     show_change_link = True
     autocomplete_fields = ["character"]
-    readonly_fields = []
-
-
-class WrapupXPInline(admin.TabularInline):
-    model = WrapupXP
-    extra = 0
-    show_change_link = True
-    readonly_fields = []
-    autocomplete_fields = ["wrapup", "character"]
-
-
-class RumourInterestInline(admin.TabularInline):
-    model = RumourInterest
-    extra = 0
-    autocomplete_fields = ["membership"]
-    readonly_fields = ["created"]
 
 
 @admin.register(SessionWrapup)
@@ -59,10 +43,11 @@ class SessionWrapupAdmin(admin.ModelAdmin):
     list_display = ["id", "session", "created_by", "created", "undone_at", "undone_by"]
     list_filter = ["session__club"]
     search_fields = ["session__title"]
-    readonly_fields = ["created", "undone_at", "undone_by"]
-    inlines = []
     list_select_related = ["session", "created_by", "undone_by"]
     ordering = ["-created"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields] + ["ledger_entries", "point_entries"]
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -79,10 +64,10 @@ class WrapupXPAdmin(admin.ModelAdmin):
     list_display = ["id", "wrapup", "character", "amount"]
     list_filter = ["wrapup__session__club"]
     search_fields = ["character__name"]
-    readonly_fields = []
-    inlines = []
     list_select_related = ["wrapup", "character"]
-    ordering = ["-wrapup__created"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields]
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -201,16 +186,23 @@ class SessionSettingsAdmin(admin.ModelAdmin):
     ordering = ["club__name"]
 
 
+class RumourInterestInline(admin.TabularInline):
+    model = RumourInterest
+    extra = 0
+    autocomplete_fields = ["membership"]
+    readonly_fields = ["created"]
+
+
 @admin.register(Rumour)
 class RumourAdmin(admin.ModelAdmin):
-    list_display = ["id", "club", "text", "created", "closed"]
+    list_display = ["id", "club", "text", "location", "quest", "closed", "created"]
     list_filter = ["closed", "club"]
     search_fields = ["text", "club__name"]
     autocomplete_fields = ["club", "location", "quest", "created_by"]
-    list_select_related = ["club", "location", "quest", "created_by"]
+    list_select_related = ["club", "location", "quest"]
     readonly_fields = ["created"]
-    date_hierarchy = "created"
     ordering = ["-created"]
+    inlines = [RumourInterestInline]
 
 
 @admin.register(RumourInterest)
@@ -219,7 +211,4 @@ class RumourInterestAdmin(admin.ModelAdmin):
     list_filter = ["rumour__club"]
     search_fields = ["rumour__text", "membership__user__email"]
     autocomplete_fields = ["rumour", "membership"]
-    list_select_related = ["rumour", "membership__user"]
     readonly_fields = ["created"]
-    date_hierarchy = "created"
-    ordering = ["-created"]
