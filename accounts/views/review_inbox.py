@@ -15,8 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
 from accounts.apps import is_gm_or_admin
-
-from .review_inbox import (
+from accounts.review_inbox import (
     ALREADY_DECIDED,
     InboxDecisionError,
     source_for,
