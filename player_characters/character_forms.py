@@ -187,6 +187,8 @@ class CharacterForm(forms.ModelForm):
         # page shows these as the "Current" values.
         # Set ability help text and aria-describedby for each ability field.
         for ability_name, _, _ in ABILITIES:
+            if ability_name not in self.fields:
+                continue
             self.fields[ability_name].help_text = ""
             self.fields[ability_name].widget.attrs["aria-describedby"] = ABILITY_HELP_ID
 

@@ -2,6 +2,7 @@
 {% include "components/card_open.html" %}
 
 <div class="wm-wrapup">
+  <p><a class="btn btn-primary" href="{% url 'play_sessions:wrapup' club.slug session.pk %}">Wrap up this session</a></p>
   <div class="wm-wrapup__meter">
     <span class="wm-wrapup__meter-text">{{ wrapup.done_count }} of {{ wrapup.total }} done</span>
     <progress class="wm-desk-meter" role="progressbar" aria-label="{{ wrapup.done_count }} of {{ wrapup.total }} done" aria-valuenow="{{ wrapup.done_count }}" aria-valuemax="{{ wrapup.total }}" value="{{ wrapup.done_count }}" max="{{ wrapup.total }}"></progress>
