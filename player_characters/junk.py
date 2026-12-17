@@ -2,6 +2,9 @@
 
 from dataclasses import dataclass
 
+from types import MappingProxyType
+
+from core.request_memo import memo
 from items.services import StackedPricingService
 from ledger.services import item_quantities
 from shops.selling import sale_total
@@ -23,10 +26,19 @@ class JunkRow:
 
 
 def junk_rows(character):
-    """Marked items with quantity capped at the number owned. Zero rows are left out."""
+    """Marked items with quantity capped at the number owned. Zero rows are left out.
+
+    Returns a tuple, because the answer is shared within one request.
+    """
+    if character is None or character.pk is None:
+        return _junk_rows(character)
+    return memo(("junk_rows", character.pk), lambda: _junk_rows(character))
+
+
+def _junk_rows(character):
     marks = list(JunkMark.objects.filter(character=character).select_related("item"))
     if not marks:
-        return []
+        return ()
     owned = item_quantities(character)
     rows = []
     for mark in marks:
@@ -35,7 +47,7 @@ def junk_rows(character):
         if quantity > 0:
             rows.append(JunkRow(item=mark.item, quantity=quantity, owned=have))
     rows.sort(key=lambda r: (r.item.name, r.item.pk))
-    return rows
+    return tuple(rows)
 
 
 def _base_value(item, qty):
@@ -63,11 +75,19 @@ def get_junk_summary(character):
     Unified junk summary for a character.
 
     Returns a dict with:
-    - rows: list[JunkRow] - all junk rows
+    - rows: tuple[JunkRow] - all junk rows
     - count: int - number of junk item types
     - value: int - total junk value at full price (100% buy percent)
     - value_at_shop: Callable[[Shop], int] - function that returns total value at a specific shop
+
+    The mapping is read-only, because it is shared within one request.
     """
+    if character is None or character.pk is None:
+        return _junk_summary(character)
+    return memo(("get_junk_summary", character.pk), lambda: _junk_summary(character))
+
+
+def _junk_summary(character):
     rows = junk_rows(character)
     count = len(rows)
     value = junk_value(character, rows)
@@ -75,12 +95,14 @@ def get_junk_summary(character):
     def value_at_shop(shop):
         return junk_value_at(character, shop, rows)
 
-    return {
-        "rows": rows,
-        "count": count,
-        "value": value,
-        "value_at_shop": value_at_shop,
-    }
+    return MappingProxyType(
+        {
+            "rows": rows,
+            "count": count,
+            "value": value,
+            "value_at_shop": value_at_shop,
+        }
+    )
 
 
 def set_junk(character, item, quantity, actor):
