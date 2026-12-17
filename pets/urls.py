@@ -1,11 +1,13 @@
 """URLs for the pets app.
 
-Thirteen names matching the design table. Each points at a stub view in its
-slice's own module under ``pets/views/``. Stub views accept ``club_slug`` and
+Thirteen names matching the design table, plus one unnamed redirect from the old
+``corral/`` path. Each points at a stub view in its slice's own module under
+``pets/views/``. Stub views accept ``club_slug`` and
 ``pet_id``; slices must not change this file.
 """
 
 from django.urls import path
+from django.views.generic import RedirectView
 
 from .views.corral import activate, corral, rename, show
 from .views.detail import detail, edit, reassign, remove
@@ -17,7 +19,12 @@ app_name = "pets"
 
 urlpatterns = [
     # Corral slice (views/corral.py)
-    path("corral/", corral, name="corral"),
+    path("mine/", corral, name="corral"),
+    # Old path from before the "Pets" rename. Keeps ?character=.
+    path(
+        "corral/",
+        RedirectView.as_view(pattern_name="pets:corral", permanent=True, query_string=True),
+    ),
     path("<int:pet_id>/activate/", activate, name="activate"),
     path("<int:pet_id>/rename/", rename, name="rename"),
     path("<int:pet_id>/show/", show, name="show"),
