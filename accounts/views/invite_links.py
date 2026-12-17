@@ -1,5 +1,7 @@
 """Invite links and QR codes for club admins (story U555)."""
 
+import io
+
 import segno
 from django import forms
 from django.contrib import messages
@@ -90,9 +92,11 @@ def link_qr(request, club_slug, pk):
     link = club_get_object_or_404(request, ClubInviteLink, pk=pk)
     if not link.is_live():
         raise Http404
-    svg = segno.make(_join_url(request, link)).svg_inline(
-        scale=5, dark="#000", light="#fff", border=2
+    buf = io.BytesIO()
+    segno.make(_join_url(request, link)).save(
+        buf, kind="svg", scale=5, dark="#000", light="#fff", border=2, xmldecl=False
     )
+    svg = buf.getvalue()
     response = HttpResponse(svg, content_type="image/svg+xml")
     add_never_cache_headers(response)
     return response
