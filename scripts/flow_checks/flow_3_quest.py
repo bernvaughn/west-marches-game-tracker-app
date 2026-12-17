@@ -794,180 +794,64 @@ def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[
     )
 
 
-def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
-    """Open the quest turn-in modal from the dashboard quest card.
+def check_dashboard_todo_and_turn_in(w: Walker, pelts_reward: str) -> int:
+    """Check the dashboard to-do row for quests, then turn Pelts in from the board.
 
-    Tests every close path (Escape, header X, Cancel, backdrop), checks the
-    modal shows the reward rows and a coin amount equal to the board amount,
-    then turns in through the modal (single-quest celebration). Returns the
-    copper gained for the sheet check that follows.
+    The "Ready for the next session" list has a "Turn in 3 quests" row that links to the
+    quest board (no modal while two or more are ready). The turn-in itself uses the
+    board's per-notice "Turn in" button (single-quest celebration). Returns the copper
+    gained for the sheet check that follows.
     """
     page = w.page
     gained = parse_coins([pelts_reward]) or 0
     mark = w.rec.mark()
 
     w.goto("/c/demo/", "club home")
-    card = page.locator("#dashboard-card-quests")
-    w.ck("dashboard quest card present", "1", card.count(), card.count() == 1)
-    w.ck(
-        f"dashboard card lists {PELTS} as ready",
-        "1",
-        card.get_by_role("link", name=PELTS, exact=True).count(),
-        card.get_by_role("link", name=PELTS, exact=True).count() == 1,
-    )
-
-    def open_modal() -> None:
-        card.locator("button:has-text('Turn in')").first.click(force=True)
-        wait_until(lambda: page.locator("#app-modal.show").count() == 1)
-        wait_until(
-            lambda: page.locator("#app-modal .modal-content .modal-title").count() > 0,
-            10,
+    card = page.locator("#dashboard-card-ready")
+    row = card.locator(".wm-ready-row").filter(has_text="Turn in 3 quests")
+    w.ck("dashboard to-do row: Turn in 3 quests", "1", row.count(), row.count() == 1)
+    if row.count():
+        w.click_nav(
+            row.locator("a").first, "to-do row 'Turn in 3 quests'", re.compile(r"/c/demo/quests/$")
         )
 
-    def modal_closed() -> bool:
-        return page.locator("#app-modal.show").count() == 0
-
-    def closed_and_unlocked() -> bool:
-        return modal_closed() and not body_scroll_locked(page)
-
-    # Close paths: Escape, header X, Cancel, backdrop. Re-open after each.
-    open_modal()
-    page.keyboard.press("Escape")
-    closed = wait_until(closed_and_unlocked, 10)
-    w.ck(
-        "modal closes with Escape",
-        "closed, no scroll lock",
-        "closed" if closed else "still open or locked",
-        closed,
-    )
-
-    open_modal()
-    page.locator("#app-modal .btn-close").first.click()
-    closed = wait_until(closed_and_unlocked, 10)
-    w.ck(
-        "modal closes with header X",
-        "closed, no scroll lock",
-        "closed" if closed else "still open or locked",
-        closed,
-    )
-
-    open_modal()
-    page.locator("#app-modal button:has-text('Cancel')").first.click()
-    closed = wait_until(closed_and_unlocked, 10)
-    w.ck(
-        "modal closes with Cancel",
-        "closed, no scroll lock",
-        "closed" if closed else "still open or locked",
-        closed,
-    )
-
-    if w.width >= 576:
-        open_modal()
-        page.wait_for_timeout(350)
-        size = page.evaluate("() => ({ w: window.innerWidth, h: window.innerHeight })")
-        page.mouse.click(size["w"] * 0.08, size["h"] * 0.5)
-        closed = wait_until(closed_and_unlocked, 10)
-        w.ck(
-            "modal closes on backdrop click",
-            "closed",
-            "closed" if closed else "still open or locked",
-            closed,
-        )
-    else:
-        w.ck(
-            "modal closes on backdrop click",
-            "skipped (fullscreen modal at this width)",
-            "skipped",
-            True,
-        )
-
-    # Leave the modal open for the content checks.
-    open_modal()
-    content = page.locator("#app-modal .modal-content")
-    title = content.locator(".modal-title").first.inner_text().strip()
-    w.ck(
-        "modal title",
-        f"Turn in: {PELTS}",
-        title,
-        title == f"Turn in: {PELTS}",
-    )
-    table = content.locator("table.wm-data-table")
-    w.ck(
-        "modal requirement table",
-        "visible with Needed / Has / OK",
-        table.is_visible(),
-        table.is_visible(),
-    )
-    rewards = content.locator(".wm-reward-list")
-    reward_text = rewards.inner_text().replace("\n", " ").strip()
-    w.ck(
-        "modal reward rows",
-        f"{pelts_reward} reward row",
-        reward_text,
-        pelts_reward in reward_text,
-    )
-    modal_coin = content.locator(".wm-reward-item .coin").first.inner_text().strip()
-    w.ck(
-        "modal coin amount equals board amount",
-        pelts_reward,
-        modal_coin,
-        coin_texts_equal(modal_coin, pelts_reward),
-    )
-    turnin_button = content.locator("button.btn-primary[type=submit]").first
-    w.ck(
-        "modal turn-in button",
-        "enabled 'Turn in as Aria Windrunner'",
-        f"enabled={turnin_button.is_enabled()} {turnin_button.inner_text().strip()!r}",
-        turnin_button.is_enabled() and "Turn in as Aria Windrunner" in turnin_button.inner_text(),
-    )
-
-    # Turn in through the modal: POST to quests:turn_in, 204, redirect to board.
-    quest_path = page.locator("#app-modal .modal-content form").first.get_attribute("action")
-    w.ck(
-        f"modal turn-in form action: {PELTS}",
-        "quests:turn_in URL",
-        quest_path,
-        quest_path is not None and quest_path.endswith("/turn-in/"),
-    )
+    w.goto(BOARD_PATH, "quest board")
+    button = w.notice(PELTS).locator(".wm-notice-turnin button")
+    w.ck(f"board turn-in button: {PELTS}", "1", button.count(), button.count() == 1)
     with page.expect_response(
-        lambda r: r.request.method == "POST" and r.url.endswith(quest_path)
+        lambda r: r.request.method == "POST" and "/turn-in/" in r.url
     ) as info:
-        turnin_button.click()
+        button.click()
     status = info.value.status
-    w.ck(f"modal turn-in POST: {PELTS}", "2xx/3xx", status, 200 <= status < 400)
+    w.ck(f"board turn-in POST: {PELTS}", "2xx/3xx", status, 200 <= status < 400)
     landed = wait_until(lambda: page.evaluate("location.pathname") == BOARD_PATH, 15)
     page.wait_for_load_state("networkidle")
     w.ck(
-        f"modal turn-in redirects to the board: {PELTS}",
+        f"board turn-in stays on the board: {PELTS}",
         BOARD_PATH,
         page.evaluate("location.pathname"),
         landed,
     )
-    expected_toast = (
-        f"✦ Aria Windrunner completed {PELTS}! Reward: {pelts_reward}, 1 Healing potion"
-    )
+    expected_toast = f"Aria Windrunner completed {PELTS}."
     toast = w.toast_text()
-    w.ck(f"modal turn-in toast: {PELTS}", expected_toast, toast, toast == expected_toast)
-    # Single-quest celebration on the board.
+    w.ck(f"board turn-in toast: {PELTS}", expected_toast, toast, toast == expected_toast)
     check_celebration(w, PELTS, [PELTS], [pelts_reward, "1 Healing potion"])
 
-    # Reload the dashboard and check the card updated (Pelts is exhausted).
+    # Reload the dashboard: the to-do row now counts 2 quests.
     w.goto("/c/demo/", "club home")
     page.wait_for_load_state("networkidle")
-    card = page.locator("#dashboard-card-quests")
-    pelts_still_ready = card.get_by_role("link", name=PELTS, exact=True).count() > 0
+    row = page.locator("#dashboard-card-ready .wm-ready-row").filter(has_text="Turn in 2 quests")
     w.ck(
-        f"dashboard card updated after turn-in: {PELTS}",
-        "Pelts no longer listed as ready",
-        f"pelts_ready={pelts_still_ready}",
-        not pelts_still_ready,
+        "dashboard to-do row after turn-in",
+        "Turn in 2 quests",
+        row.count(),
+        row.count() == 1,
     )
-    # Back on the quest board for the follow-up sections.
-    w.goto("/c/demo/quests/", "quest board")
+    w.goto(BOARD_PATH, "quest board")
 
     new_problems = w.rec.since(mark)
     w.ck(
-        "modal section clean",
+        "dashboard and turn-in section clean",
         "no console or http errors",
         "; ".join(new_problems) if new_problems else "none",
         not new_problems,
@@ -1668,10 +1552,10 @@ def run_flow(w: Walker) -> None:
     w.section("header controls", lambda: check_header_controls(w))
 
     w.section(
-        "dashboard modal turn-in (Pelts)",
+        "dashboard to-do and turn-in (Pelts)",
         lambda: state.setdefault(
             "modal_gained",
-            check_dashboard_modal(w, pelts_reward),
+            check_dashboard_todo_and_turn_in(w, pelts_reward),
         ),
     )
     modal_gained = state.get("modal_gained") or parse_coins([pelts_reward]) or 1000
