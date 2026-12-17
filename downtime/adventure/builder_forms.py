@@ -83,7 +83,9 @@ class ChoiceForm(forms.Form):
         cast(AvailableItemField, self.fields["item_id"]).queryset = available_items(
             club, gate.get("item_id")
         )
-        self.fields["item_id"].widget = ItemPickerWidget(club=club, attrs={"placeholder": "Search items..."})
+        self.fields["item_id"].widget = ItemPickerWidget(
+            club=club, attrs={"placeholder": "Search items..."}
+        )
 
         gate_tag = gate.get("tag")
         match = (
@@ -167,7 +169,9 @@ class RewardItemForm(forms.Form):
         cast(AvailableItemField, self.fields["item_id"]).queryset = available_items(
             club, self.initial.get("item_id")
         )
-        self.fields["item_id"].widget = ItemPickerWidget(club=club, attrs={"placeholder": "Search items..."})
+        self.fields["item_id"].widget = ItemPickerWidget(
+            club=club, attrs={"placeholder": "Search items..."}
+        )
 
     def clean(self):
         data = self.cleaned_data

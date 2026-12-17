@@ -11,8 +11,17 @@ from player_characters.models import Character
 
 from .models import LedgerEntry
 
-
-FIELDS = ("character", "player", "kind", "item", "item_name", "recorded_by", "date_from", "date_to", "downtime")
+FIELDS = (
+    "character",
+    "player",
+    "kind",
+    "item",
+    "item_name",
+    "recorded_by",
+    "date_from",
+    "date_to",
+    "downtime",
+)
 
 
 class LedgerFilterForm(forms.Form):
@@ -78,7 +87,11 @@ class LedgerFilterForm(forms.Form):
         if "item" in v:
             qs = qs.filter(pk__in=LedgerEntry.objects.filter(lines__item=v["item"]).values("pk"))
         if "item_name" in v:
-            qs = qs.filter(pk__in=LedgerEntry.objects.filter(lines__item__name__icontains=v["item_name"]).values("pk"))
+            qs = qs.filter(
+                pk__in=LedgerEntry.objects.filter(
+                    lines__item__name__icontains=v["item_name"]
+                ).values("pk")
+            )
         if "recorded_by" in v:
             qs = qs.filter(created_by=v["recorded_by"])
         if "date_from" in v:

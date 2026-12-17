@@ -116,8 +116,13 @@ def test_required_forms_use_picker_widget():
         "agent_access.forms_batches.LineForm": {"club": club, "line": line},
         "player_characters.forms.ItemLineForm": {"items": Item.objects.none(), "club": club},
         "starting_equipment.forms.LevelCoinsForm": {"club": club},
-        "downtime.adventure.builder_forms.ChoiceForm": {"club": club},
-        "downtime.adventure.builder_forms.RewardItemForm": {"club": club},
+        "downtime.adventure.builder_forms.ChoiceForm": {
+            "data": None,
+            "club": club,
+            "choice": None,
+            "may_add_prompt": True,
+        },
+        "downtime.adventure.builder_forms.RewardItemForm": {"data": None, "club": club},
     }
 
     for module_path, class_name, field_name in REQUIRED_PICKER_FORMS:
