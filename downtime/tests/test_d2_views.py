@@ -258,13 +258,13 @@ def test_topbar_css_has_five_ranks():
     from pathlib import Path
 
     css = Path("static/css/components.css").read_text()
-    # Ranks 2-5 each hide at a width; Dashboard (rank 1) always stays (U121).
-    # Ranks 2-5 hide at progressively smaller widths: Stats, Sessions, Town,
-    # Character leave the bar as it narrows.
-    for i in range(2, 6):
-        assert f".wm-shortcut-rank-{i} {{ display: none; }}" in css
-    assert ".wm-shortcut-rank-1 { display: none; }" not in css
-    assert ".wm-shortcut-rank-6 { display: none; }" not in css
+    # Below 768px all shortcuts hide: the bottom bar takes over (U553).
+    # The old per-rank hiding rules are replaced by one media query.
+    assert "@media (max-width: 767.98px)" in css
+    assert ".site-header .wm-shortcuts { display: none; }" in css
+    # No per-rank display:none rules should exist anymore.
+    for i in range(1, 6):
+        assert f".wm-shortcut-rank-{i} {{ display: none; }}" not in css
 
 
 @pytest.mark.story("D2")

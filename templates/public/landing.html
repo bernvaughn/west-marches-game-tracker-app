@@ -1,13 +1,30 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ APP_NAME }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title=APP_NAME subtitle=APP_TAGLINE %}
-<p>{{ APP_NAME }} is a tracker for open-table club play. A club keeps its characters, shops, quests and ledger in one place.</p>
+<p class="lead">Many players share one world, and each session is a new group drawn from the club.</p>
+<p>{{ APP_NAME }} keeps the club's characters, shops, quests and ledger in one place.</p>
 <p>Players manage their sheets and spend coin. Game masters post quests and run downtime.</p>
 <div class="d-grid gap-2 d-sm-flex mt-4">
   <a class="btn btn-primary" href="{{ demo_url }}">Try the demo</a>
   <a class="btn btn-outline-primary" href="{% url 'plans' %}">See the plans</a>
   <a class="btn btn-outline-secondary" href="{% url 'login' %}">Log in</a>
 </div>
+<section class="mt-5" aria-labelledby="landing-tour-title">
+  <h2 id="landing-tour-title" class="h4">See it in use</h2>
+  <figure class="figure d-block mb-4">
+    <img class="figure-img img-fluid rounded border" src="{% static 'img/landing/town.webp' %}" alt="The demo club's Town page: a night-time street of shops, quest notices and downtime buildings." width="1280" height="800" loading="lazy">
+    <figcaption class="figure-caption">Town: buy gear and sell loot in the club's shops.</figcaption>
+  </figure>
+  <figure class="figure d-block mb-4">
+    <img class="figure-img img-fluid rounded border" src="{% static 'img/landing/quest-board.webp' %}" alt="The demo club's quest board: three notices pinned to a cork board, each ready to turn in." width="1280" height="800" loading="lazy">
+    <figcaption class="figure-caption">Quest board: pick a quest, then turn it in after the session.</figcaption>
+  </figure>
+  <figure class="figure d-block mb-4">
+    <img class="figure-img img-fluid rounded border" src="{% static 'img/landing/character-sheet.webp' %}" alt="A character sheet for Aria Windrunner, a level 5 ranger, with coins and ability scores." width="1280" height="800" loading="lazy">
+    <figcaption class="figure-caption">Character sheet: track your coins, items and level in one place.</figcaption>
+  </figure>
+</section>
 {% endblock %}

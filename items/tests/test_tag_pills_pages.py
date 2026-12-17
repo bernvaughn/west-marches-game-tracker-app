@@ -10,6 +10,7 @@ from items.models import Item
 from items.tests.factories import make_item_tag
 from items.traits import default_color
 from player_characters.item_cards import build_cards
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U361")]
 
@@ -44,7 +45,7 @@ def test_details_body(tagged):
 def test_details_modal_and_page(login, club, player, tagged):
     c = login(player)
     for name in ("items:details_modal", "items:detail"):
-        html = c.get(reverse(name, args=[club.slug, tagged.pk])).content.decode()
+        html = strip_tokens(c.get(reverse(name, args=[club.slug, tagged.pk])))
         assert_pills(html, tagged)
 
 
@@ -56,7 +57,7 @@ def test_item_card(tagged):
 
 
 def test_catalogue(login, club, player, tagged):
-    html = login(player).get(reverse("items:index", args=[club.slug])).content.decode()
+    html = strip_tokens(login(player).get(reverse("items:index", args=[club.slug])))
     assert_pills(html, tagged)
     assert '<div class="no-print">' in html
 

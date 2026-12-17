@@ -206,6 +206,13 @@
 /* Overrides Bootstrap h-100 on the card partials so each card keeps its own height. */
 .wm-dashboard-grid > * { height: auto !important; }
 
+/* Lead cards (next session, then ready-to-do) sit above the awards and the
+   grid. auto-fit lets two cards share a wide row; one card takes full width. */
+.wm-dashboard-lead {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  margin-bottom: var(--wm-space-4);
+}
+
 .wm-dashboard-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--wm-space-3); }
 .wm-dashboard-stat { min-width: 0; }
 .min-width-0 { min-width: 0; }
