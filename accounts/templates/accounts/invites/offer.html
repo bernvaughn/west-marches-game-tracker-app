@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Invitation to {{ offer.club.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Invitation to {{ offer.club.name }}" %}
+{% include "components/card_open.html" with title="Invitation to {{ offer.club.name }}" %}
+{% if state == "open" %}
+<p>{{ offer.created_by.display_name|default:offer.created_by.email }} invited you to join {{ offer.club.name }}.</p>
+<p>Roles: {% for role in roles %}{% if not forloop.first %}, {% endif %}{{ role }}{% endfor %}.</p>
+{% if offer.character_name %}<p>Character: {{ offer.character_name }}</p>{% endif %}
+<p>Answer by {{ offer.expires_at|date:"j M Y" }}.</p>
+<div class="wm-form-actions">
+  <form method="post" action="{% url 'offer_accept' offer.pk %}">{% csrf_token %}<button type="submit" class="btn btn-primary">Accept</button></form>
+  <form method="post" action="{% url 'offer_decline' offer.pk %}">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Decline</button></form>
+</div>
+{% elif state == "expired" %}
+<p>This invitation has expired. Ask a club admin to invite you again.</p>
+{% else %}
+<p>This invitation is no longer open.</p>
+{% endif %}
+{% include "components/card_close.html" %}
+<p><a href="{% url 'home' %}">Back to your clubs</a></p>
+{% endblock %}

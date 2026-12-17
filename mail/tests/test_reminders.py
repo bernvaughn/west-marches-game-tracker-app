@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from accounts.models import Club, Membership, User
+from accounts.models import Club, JoinRequest, Membership, User
 from mail.models import EmailMessage, EmailPreference
 from mail.reminders import send_reminders
 from play_sessions.models import PlayerRSVP, PlaySession
@@ -1421,10 +1421,16 @@ def test_added_to_club_no_html_entities_in_text():
     member_user = User.objects.create_user(
         email="member4@test.com", password="pass12345678", display_name="Member"
     )
-    member_membership = Membership.objects.create(user=member_user, club=club)
+    Membership.objects.create(user=member_user, club=club)
 
     from mail.builders import render_email
 
+    offer = JoinRequest.objects.create(
+        club=club,
+        user=member_user,
+        source=JoinRequest.Source.EMAIL,
+        expires_at=timezone.now() + timedelta(days=14),
+    )
     subject, text, html = render_email(
         "welcome",
         "added_to_club",
@@ -1432,8 +1438,10 @@ def test_added_to_club_no_html_entities_in_text():
             "club": club,
             "site_url": "http://testserver",
             "subject": "Welcome!",
-            "membership": member_membership,
-            "user": member_user,
+            "inviter": member_user,
+            "offer": offer,
+            "accept_url": "http://testserver/invitations/1/accept/",
+            "roles": "Player",
         },
         club,
     )
@@ -1444,6 +1452,8 @@ def test_added_to_club_no_html_entities_in_text():
     assert "&gt;" not in text
     assert "&quot;" not in text
     assert "Bob's & Co" in text
+    assert "invited you to join" in text
+    assert "http://testserver/invitations/1/accept/" in text
 
 
 def test_welcome_no_html_entities_in_text():

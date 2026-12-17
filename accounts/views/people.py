@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
@@ -13,10 +14,10 @@ from mail.service import queue_email
 from mail.tokens import issue, revoke_older
 from player_characters.models import Character
 
-from .. import activity
+from .. import activity, invites
 from ..forms.people import DeactivateForm, RolesForm, WhitelistForm
 from ..htmx import hx_response, is_htmx, render_modal_or_page
-from ..models import Membership, WhitelistEntry
+from ..models import Membership, User, WhitelistEntry
 from ..passwords import get_or_create_member, temporary_password_expired
 from ..permissions import (
     can_see_email,
@@ -158,8 +159,74 @@ def whitelist(request, club_slug):
         messages.info(request, f"{email} is already a member of this club.")
         return redirect("accounts:whitelist", club_slug=request.club.slug)
 
-    send_welcome_link = data.get("send_welcome_link", False)
+    user = User.objects.filter(email__iexact=email).first()
+    if user is not None:
+        # An existing account becomes an offer, not a membership: the person
+        # accepts (or declines) before joining the club.
+        roles = []
+        if data["is_club_admin"]:
+            roles.append("Club admin")
+        if data["is_game_master"]:
+            roles.append("Game master")
+        if not roles:
+            roles.append("Player")
+        try:
+            offer = invites.offer_by_email(
+                request.club,
+                email,
+                created_by=request.user,
+                is_game_master=data["is_game_master"],
+                is_club_admin=data["is_club_admin"],
+                character_name=data["character_name"],
+            )
+        except LimitReached as exc:
+            return _whitelist_page(request, form, plan_notice=exc.message)
+        except invites.InviteError as err:
+            form.add_error("email", err.message)
+            return _whitelist_page(request, form)
 
+        subject, text, html = render_email(
+            "added_to_club",
+            "added_to_club",
+            {
+                "subject": f"{request.club.name} invited you to join",
+                "club": request.club,
+                "inviter": request.user,
+                "offer": offer,
+                "accept_url": request.build_absolute_uri(reverse("offer_accept", args=[offer.pk])),
+                "roles": ", ".join(roles),
+            },
+            request.club,
+        )
+        result = queue_email(
+            kind="welcome",
+            to=user.email,
+            club=request.club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=user,
+        )
+        if result.status == "refused":
+            err = (
+                result.message.last_error
+                if result.message
+                else "Email is disabled or address is suppressed"
+            )
+            messages.warning(request, f"Could not send notification: {err}.")
+        elif result.status == "failed":
+            messages.warning(
+                request,
+                "Could not send notification: "
+                f"{result.message.last_error if result.message else 'Email is disabled'}.",
+            )
+        messages.success(
+            request, f"We asked {email} to join. They will see the invitation when they sign in."
+        )
+        return redirect("accounts:whitelist", club_slug=request.club.slug)
+
+    # New account created - check if we should send welcome link
+    send_welcome_link = data.get("send_welcome_link", False)
     try:
         with transaction.atomic():
             membership, temp = get_or_create_member(
@@ -177,45 +244,6 @@ def whitelist(request, club_slug):
     except LimitReached as exc:
         return _whitelist_page(request, form, plan_notice=exc.message)
 
-    # Existing account added to club - send "added_to_club" email (no link)
-    if temp is None:
-        # Queue the "added to club" email
-        subject, text, html = render_email(
-            "added_to_club",
-            "added_to_club",
-            {
-                "subject": f"You've been added to {request.club.name}",
-                "user": membership.user,
-                "club": request.club,
-            },
-            request.club,
-        )
-        result = queue_email(
-            kind="welcome",
-            to=membership.user.email,
-            club=request.club,
-            subject=subject,
-            text=text,
-            html=html,
-            user=membership.user,
-        )
-        if result.status == "refused":
-            err = (
-                result.message.last_error
-                if result.message
-                else "Email is disabled or address is suppressed"
-            )
-            messages.warning(request, f"Could not send notification: {err}.")
-        elif result.status == "failed":
-            messages.warning(
-                request,
-                "Could not send notification: "
-                f"{result.message.last_error if result.message else 'Email is disabled'}.",
-            )
-        messages.success(request, f"{email} already had an account; added to this club.")
-        return redirect("accounts:whitelist", club_slug=request.club.slug)
-
-    # New account created - check if we should send welcome link
     if send_welcome_link:
         status, message, token = _queue_welcome_email(request.club, membership.user, request)
         if status == "queued":

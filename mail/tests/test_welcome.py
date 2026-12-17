@@ -6,7 +6,7 @@ import pytest
 from django.urls import reverse
 
 from accounts.forms.people import WhitelistForm
-from accounts.models import Club, Membership
+from accounts.models import Club, JoinRequest, Membership
 from accounts.passwords import ComplexityValidator, PasswordHistoryValidator
 from mail.models import EmailMessage, OneTimeToken
 from mail.service import queue_email
@@ -755,10 +755,10 @@ class TestWelcomeResendView:
 
 @pytest.mark.django_db
 class TestExistingAccountAddedToClub:
-    def test_existing_account_gets_added_to_club_email_no_link(
+    def test_existing_account_gets_invitation_email_with_accept_link(
         self, client_with_admin, test_club, test_user, settings_email_on
     ):
-        """Existing account added to club gets 'added_to_club' email with no link."""
+        """Existing account added to club gets an invitation offer, not an instant membership."""
         # User already exists and is member of another club
         other_club = Club.objects.create(name="Other Club", slug="other-club")
         Membership.objects.create(user=test_user, club=other_club)
@@ -782,20 +782,23 @@ class TestExistingAccountAddedToClub:
             reverse("accounts:whitelist", args=[test_club.slug])
         )
 
-        # Check an "added_to_club" kind email was queued (uses welcome kind,
-        # different template). The template used is added_to_club, which has no link
-        messages_qs = EmailMessage.objects.filter(
+        # No instant membership: an email offer is created instead.
+        assert Membership.objects.filter(user=test_user, club=test_club).count() == 0
+        offer = JoinRequest.objects.get(
+            club=test_club, user=test_user, source=JoinRequest.Source.EMAIL
+        )
+        assert offer.status == JoinRequest.Status.PENDING
+
+        # The admin sees the offer message.
+        assert f"We asked {test_user.email} to join." in response.content.decode()
+
+        # The email is an invitation with an accept link.
+        message = EmailMessage.objects.get(
             club=test_club, user=test_user, kind=EmailMessage.Kind.WELCOME
         )
-        assert messages_qs.exists()
-
-        # Check the payload has no welcome link
-        message = messages_qs.first()
-        if hasattr(message, "payload") and message.payload:
-            assert (
-                "welcome" not in message.payload.text.lower()
-                or "sign-in link" not in message.payload.text.lower()
-            )
+        assert message.payload is not None
+        assert message.subject == f"{test_club.name} invited you to join"
+        assert reverse("offer_accept", args=[offer.pk]) in message.payload.text
 
     def test_refused_queue_shows_reason_and_temp_password(
         self, client_with_admin, test_club, settings
