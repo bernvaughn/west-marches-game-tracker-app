@@ -7,6 +7,7 @@ from accounts.models import Membership
 from items.models import Item, ItemTag, RecentItemPick
 from items.picker import record_pick, search_items
 from items.tests.factories import make_coin_bag, make_enchantment, make_generated_item
+from items.widgets import ItemPickerWidget
 from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.django_db]
@@ -175,13 +176,86 @@ def test_endpoint_returns_at_most_30_matches(login, club_admin, club):
     assert content.count('class="wm-item-picker-result"') <= 30
 
 
-def test_no_js_fallback_renders_select(login, club_admin, club, item):
-    """No-JavaScript fallback renders a working plain select."""
+def test_no_js_fallback_shows_message_only(login, club_admin, club, item):
+    """No-JavaScript fallback shows only the message, no select and no other item names."""
+    # Create 5 extra items so the old fallback would have listed them all.
+    for i in range(5):
+        Item.objects.create(club=club, name=f"Other Item {i}", value_cp=100)
+
+    widget = ItemPickerWidget(club=club)
+    html = widget.render("item", item.pk, {"id": "item_picker"})
+
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    noscript = soup.select_one("noscript")
+    assert noscript is not None
+    assert "Turn on JavaScript to search for items" in noscript.get_text()
+    assert noscript.select_one("select") is None
+    assert noscript.select_one("option") is None
+    # No other item name appears in the noscript block.
+    noscript_text = noscript.get_text()
+    for i in range(5):
+        assert f"Other Item {i}" not in noscript_text
+
+
+@pytest.mark.story("U566")
+def test_search_results_show_rarity_and_tags(login, club_admin, club):
+    """Picker search results show rarity, tags and value."""
+    tag = ItemTag.objects.create(club=club, name="Glowing")
+    item = Item.objects.create(club=club, name="Glowing Sword", value_cp=1500, rarity="rare")
+    item.tags.add(tag)
+
     c = login(club_admin)
-    r = c.get(url("picker_search", club))
+    r = c.get(url("picker_search", club) + "?q=Glowing")
     assert r.status_code == 200
-    # The picker search endpoint returns partial results, not the full picker
-    # The fallback select is in the component template, not this endpoint
+    content = r.content.decode()
+    assert "Glowing Sword" in content
+    assert "Rare" in content
+    assert "glowing" in content
+    assert "15 gp" in content
+
+
+@pytest.mark.story("U566")
+def test_reshown_quest_form_keeps_chosen_items(club_admin_client, club):
+    """After a validation error, chosen items come back with name, value, rarity and tags."""
+    req_item = Item.objects.create(club=club, name="Wolf Pelt", value_cp=100, rarity="uncommon")
+    req_tag = ItemTag.objects.create(club=club, name="Hairy")
+    req_item.tags.add(req_tag)
+    rew_item = Item.objects.create(club=club, name="Healing Potion", value_cp=5000, rarity="rare")
+    rew_tag = ItemTag.objects.create(club=club, name="Magic")
+    rew_item.tags.add(rew_tag)
+
+    data = {
+        "name": "",  # missing -> validation error
+        "description": "Test",
+        "req-TOTAL_FORMS": "1",
+        "req-INITIAL_FORMS": "0",
+        "req-MIN_NUM_FORMS": "0",
+        "req-MAX_NUM_FORMS": "1000",
+        "req-0-item": req_item.pk,
+        "req-0-quantity": "2",
+        "rew-TOTAL_FORMS": "1",
+        "rew-INITIAL_FORMS": "0",
+        "rew-MIN_NUM_FORMS": "0",
+        "rew-MAX_NUM_FORMS": "1000",
+        "rew-0-item": rew_item.pk,
+        "rew-0-quantity": "1",
+        "rew-0-coins_pp": "",
+    }
+    response = club_admin_client.post(reverse("quests:create", args=[club.slug]), data)
+    assert response.status_code == 200
+
+    html = response.content.decode()
+    # Both chips show name, value, rarity and tag.
+    assert "Wolf Pelt" in html
+    assert "1 gp" in html
+    assert "Uncommon" in html
+    assert "hairy" in html
+    assert "Healing Potion" in html
+    assert "50 gp" in html
+    assert "Rare" in html
+    assert "magic" in html
 
 
 def test_picker_search_requires_admin_or_gm(login, player, club_admin, club):

@@ -440,7 +440,14 @@ def test_widget_selected_state_shows_selected_item(club):
     context = widget.get_context("item", item.pk, {"id": "item_picker_requirement"})
 
     assert context["widget"]["selected_items"] == [
-        {"pk": item.pk, "name": "Wolf Pelt", "symbol": "🐺", "value": "1 gp"}
+        {
+            "pk": item.pk,
+            "name": "Wolf Pelt",
+            "symbol": "🐺",
+            "value": "1 gp",
+            "rarity": "",
+            "tags": [],
+        }
     ]
 
     html = widget.render("item", item.pk, {"id": "item_picker_requirement"})
@@ -492,8 +499,6 @@ def test_widget_selected_state_includes_retired_current_item(club):
     assert len(context["widget"]["selected_items"]) == 1
     assert context["widget"]["selected_items"][0]["name"] == "Old Pelt"
     assert context["widget"]["selected_items"][0]["value"] == "1 sp"
-    # The fallback select still offers the retired current item
-    assert item in context["widget"]["fallback_items"]
 
 
 @pytest.mark.story("S3")
@@ -513,7 +518,6 @@ def test_widget_without_club_does_not_error_or_leak():
 
     assert context["widget"]["selected_items"] == []
     assert context["widget"]["search_url"] == ""
-    assert context["widget"]["fallback_items"] == []
 
     html = widget.render("item", 5, {"id": "item_picker"})
     assert "wm-item-picker-selected" not in html
@@ -542,20 +546,24 @@ def test_multi_widget_selected_items(club):
     assert '<div class="wm-item-picker-search" hidden>' not in html
 
 
-@pytest.mark.story("S3")
-def test_nojs_fallback_selects_current_item(club, req_item):
-    """The <noscript> select lists club items with the current one selected."""
+@pytest.mark.story("U566")
+def test_nojs_fallback_shows_message_only(club, req_item):
+    """The <noscript> block holds the message and no select; the chip shows the current item."""
     widget = ItemPickerWidget(club=club)
     html = widget.render("item", req_item.pk, {"id": "item_picker"})
 
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(html, "html.parser")
-    select = soup.select_one("noscript select")
-    assert select is not None
-    option = select.find("option", value=str(req_item.pk))
-    assert option is not None
-    assert option.has_attr("selected")
+    noscript = soup.select_one("noscript")
+    assert noscript is not None
+    assert "Turn on JavaScript to search for items" in noscript.get_text()
+    assert noscript.select_one("select") is None
+    assert noscript.select_one("option") is None
+    # The chip shows the current item outside the noscript block.
+    chip = soup.select_one(".wm-item-picker-chip")
+    assert chip is not None
+    assert req_item.name in chip.get_text(" ", strip=True)
 
 
 @pytest.mark.story("S3")
