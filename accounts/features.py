@@ -1,6 +1,6 @@
 """Feature registry for per-club feature toggles.
 
-This module defines the ten togglable features, their metadata, and URL mappings.
+This module defines the eleven togglable features, their metadata, and URL mappings.
 It also provides helper functions and a signal for feature toggle changes.
 """
 
@@ -39,7 +39,7 @@ class Feature:
     requires: tuple[str, ...] = ()
 
 
-# Ordered tuple of all ten features. Order is the display order in settings.
+# Ordered tuple of all eleven features. Order is the display order in settings.
 FEATURES: tuple[Feature, ...] = (
     Feature(
         key="shops",
@@ -122,6 +122,14 @@ FEATURES: tuple[Feature, ...] = (
         url_names=(),
         depends_on="Characters with more than one class keep them",
     ),
+    Feature(
+        key="goals",
+        label="Club goals",
+        hides="Club goals pages, giving to goals, and goal buildings in town",
+        namespaces=("goals",),
+        url_names=(),
+        depends_on="Gifts stay spent; goals and buildings return when on",
+    ),
 )
 
 # Convenience lookups
@@ -130,7 +138,7 @@ FEATURES_BY_KEY: dict[str, Feature] = {f.key: f for f in FEATURES}
 
 
 TOWN_URL_NAME = "shops:index"
-TOWN_FEATURES = ("shops", "quests", "downtime", "map", "graveyard")
+TOWN_FEATURES = ("shops", "quests", "downtime", "map", "graveyard", "goals")
 
 
 def feature_for_url_name(url_name: str) -> str | None:
@@ -273,7 +281,7 @@ def enabled_features(club) -> list[str]:
     """Return the ordered list of enabled feature keys for a club.
 
     Args:
-        club: Club instance, or None (returns all ten keys).
+        club: Club instance, or None (returns all eleven keys).
 
     Returns:
         List of feature keys in display order.

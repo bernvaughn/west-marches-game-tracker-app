@@ -15,7 +15,7 @@ from sandbox.models import DemoSandbox
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U382")]
 
 LOCKED_URLS = ["quests:index", "map:index", "pets:corral", "newsletter:archive"]
-OPEN_KEYS = ["shops", "downtime", "sessions", "stats", "graveyard", "multiclassing"]
+OPEN_KEYS = ["shops", "downtime", "sessions", "stats", "graveyard", "multiclassing", "goals"]
 
 
 def owned_club(plan, slug):
