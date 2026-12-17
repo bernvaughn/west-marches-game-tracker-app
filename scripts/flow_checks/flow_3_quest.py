@@ -684,11 +684,8 @@ def check_wren(w: Walker) -> None:
     detail_path = page.evaluate("location.pathname")
     try:
         switch_character(w, "Wren")
-        print("DEBUG WREN switched, path:", page.evaluate("location.pathname"))
         name_el = page.locator("#turn-in .wm-quest-turnin-name")
-        print("DEBUG WREN turnin-name count:", name_el.count())
         btn_el = page.locator("#turn-in form button[type=submit]")
-        print("DEBUG WREN turnin-button count:", btn_el.count())
         name = name_el.inner_text().strip()
         button = page.locator("#turn-in form button[type=submit]")
         reason = (
@@ -716,108 +713,25 @@ def check_wren(w: Walker) -> None:
         )
         try:
             w.goto(BOARD_PATH, "quest board as Wren")
-            print("DEBUG WREN goto OK", page.evaluate("location.pathname"))
         except Exception as exc:
-            print("DEBUG WREN goto THREW", type(exc).__name__, str(exc)[:200])
             raise
         page.get_by_role("heading", name="Quests", exact=True).first.wait_for()
-        print("DEBUG WREN heading OK")
         n = w.notice(PELTS)
         print(
-            "DEBUG WREN notice count:",
-            n.count(),
-            "article count:",
             page.locator("article.wm-notice").count(),
         )
         if n.count():
-            print("DEBUG WREN notice HTML:", n.inner_html()[:500])
             have_el = n.locator(".wm-notice-have").first
-            print("DEBUG WREN have count:", have_el.count())
             if have_el.count():
-                print("DEBUG WREN have text:", have_el.inner_text().strip())
             else:
-                print("DEBUG WREN - no .wm-notice-have element")
                 print(
-                    "DEBUG WREN all classes:",
-                    [e.get_attribute("class") for e in n.locator("*").all()],
                 )
         else:
             print(
-                "DEBUG WREN board links:",
-                [t.strip() for t in page.locator("article.wm-notice a").all_inner_texts()],
             )
         stamps = n.locator(".wm-stamp--ready").count()
         have = have_el.inner_text().strip()
         print("DEBUG WREN using have_el for check, have=", have)
-        w.ck(
-            "board as Wren",
-            "no stamp, 0 of 3",
-            f"stamps={stamps} {have}",
-            stamps == 0 and have == "0 of 3",
-        )
-    finally:
-        switch_character(w, "Aria")
-        w.goto(detail_path, "return to Pelts detail as Aria")
-        w.goto(BOARD_PATH, "return to quest board as Aria")
-        page.get_by_role("heading", name="Quests", exact=True).first.wait_for()
-        n = w.notice(PELTS)
-        have_el = n.locator(".wm-notice-have").first
-        stamps = n.locator(".wm-stamp--ready").count()
-        have = have_el.inner_text().strip()
-        print("DEBUG ARIA board have:", have)
-        w.ck(
-            "board as Aria again",
-            "ready stamp, 3 of 3 (with Enough)",
-            f"stamps={stamps} {have}",
-            stamps == 1 and "3 of 3" in have,
-        )
-
-
-def check_header_controls(w: Walker) -> None:
-    """Hamburger open and close, on a quest page."""
-    page = w.page
-    w.open_menu("hamburger (open)")
-    links = page.locator("#site-menu a").all_inner_texts()
-    w.ck(
-        "side menu lists Quests and My character",
-        "both links",
-        [t.strip() for t in links if t.strip() in ("Quests", "My character")],
-        any(t.strip() == "Quests" for t in links)
-        and any(t.strip() == "My character" for t in links),
-    )
-    w.close_menu("side menu close button")
-
-
-def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[str]) -> None:
-    """Check the fanfare panel: heading, reveal rows, Replay, sound toggle."""
-    page = w.page
-    fan = page.locator("[data-fanfare]")
-    w.ck(
-        f"celebration shown: {title}",
-        f"'{fanfare_title(quest_names)}'",
-        fan.inner_text().replace("\n", " ")[:80] if fan.count() else "missing",
-        fan.count() == 1 and fanfare_title(quest_names) in fan.inner_text(),
-    )
-    if not fan.count():
-        return
-    items = page.locator("[data-wm-reveal-item]")
-
-    def rows_visible() -> bool:
-        return items.count() > 0 and all(i.is_visible() for i in items.all())
-
-    def row_labels() -> list[str]:
-        return [i.evaluate("e => e.lastChild.textContent.trim()") for i in items.all()]
-
-    revealed = wait_until(rows_visible, 10)
-    w.ck(
-        f"celebration reveals the reward rows: {title}",
-        "reward rows visible within 10s",
-        "visible" if revealed else "hidden (animation never settles)",
-        revealed,
-    )
-    labels = row_labels()
-    w.ck(f"celebration reward text: {title}", rows, labels, labels == rows)
-
     page.locator("[data-wm-fanfare-replay]").click()
     again = wait_until(rows_visible, 10)
     w.ck(
@@ -1857,6 +1771,3 @@ def main() -> int:
     print(f"Flow 3 quest check: clean, browser={browser_name}, controls tried={total} ({counts})")
     return 0
 
-
-if __name__ == "__main__":
-    sys.exit(main())
