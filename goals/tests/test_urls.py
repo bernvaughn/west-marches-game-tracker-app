@@ -25,6 +25,8 @@ def test_all_names_registered():
     assert {p.name for p in urlpatterns} == set(NAMES)
 
 
-@pytest.mark.parametrize("name", [n for n in NAMES if n not in {"create", "edit", "close"}])
+@pytest.mark.parametrize(
+    "name", [n for n in NAMES if n not in {"create", "edit", "close", "rewards"}]
+)
 def test_stub_gives_404_to_a_member(club, player, login, name):
     assert login(player).get(_url(club, name)).status_code == 404
