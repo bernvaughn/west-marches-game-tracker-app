@@ -1,5 +1,7 @@
 """Downtime point services."""
 
+import bisect
+import itertools
 import secrets
 
 from django.db import transaction
@@ -49,6 +51,17 @@ class InsufficientPoints(DowntimeError):
 
 class CharacterBlocked(DowntimeError):
     pass
+
+
+def _weighted_pick(rng, entries):
+    """Return (entry, u): a weighted pick and the roll u in [0, 1) that made it.
+
+    Same arithmetic as `Random.choices(entries, weights, k=1)`, so odds are unchanged.
+    """
+    cum = list(itertools.accumulate(e.weight for e in entries))
+    u = rng.random()
+    index = bisect.bisect(cum, u * cum[-1], 0, len(cum) - 1)
+    return entries[index], u
 
 
 def balance(character):
@@ -135,7 +148,7 @@ def spend(character, action, by, rng=None, *, today=None):
         if balance(character) < action.cost:
             raise InsufficientPoints(f"{character} does not have enough downtime points.")
         rng = rng or secrets.SystemRandom()
-        entry = rng.choices(entries, weights=[e.weight for e in entries], k=1)[0]
+        entry, roll = _weighted_pick(rng, entries)
         DowntimePointEntry.objects.create(
             character=character,
             delta=-action.cost,
@@ -159,7 +172,11 @@ def spend(character, action, by, rng=None, *, today=None):
                 actor=by,
             )
         return DowntimeResult.objects.create(
-            character=character, action=action, entry=entry, ledger_entry=ledger_entry
+            character=character,
+            action=action,
+            entry=entry,
+            ledger_entry=ledger_entry,
+            roll=roll,
         )
 
 
@@ -268,7 +285,7 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
             if not entries:
                 raise DowntimeError("Outcome has no entries.")
             # Weighted pick
-            entry = rng.choices(entries, weights=[e.weight for e in entries], k=1)[0]
+            entry, roll = _weighted_pick(rng, entries)
             # Build path from saved steps
             path = []
             for s in run.steps.all():
@@ -298,6 +315,7 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
                 action=action,
                 entry=entry,
                 ledger_entry=ledger_entry,
+                roll=roll,
                 path=path,
             )
             # Clear current_prompt
@@ -347,7 +365,7 @@ def finish(character, run_id, prompt_id, choice_id, by, rng=None):
         if not entries:
             raise DowntimeError("Outcome has no entries.")
         # Weighted pick
-        entry = rng.choices(entries, weights=[e.weight for e in entries], k=1)[0]
+        entry, roll = _weighted_pick(rng, entries)
         # Build path
         path = []
         for s in run.steps.all():
@@ -384,6 +402,7 @@ def finish(character, run_id, prompt_id, choice_id, by, rng=None):
             action=run.action,
             entry=entry,
             ledger_entry=ledger_entry,
+            roll=roll,
             path=path,
         )
         # Clear current_prompt

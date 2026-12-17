@@ -24,6 +24,8 @@
 /* Hide the result until the deferred script has spun the wheel (only when JS runs). */
 @media (scripting: enabled) { .wm-wheel-result[data-wheel-pending] { visibility: hidden; } }
 /* Particle canvas overlay sitting on top of the wheel svg. */
+.wm-wheel-close { text-align: center; font-weight: 600; margin: .5rem 0 0; }
+.wm-wheel-close:empty { display: none; }
 .wm-wheel-particles { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1; pointer-events: none; z-index: 1; display: block; }
 /* Near-miss slices pulse with a glow once the wheel stops. */
 .wm-wheel-slice-near-miss { animation: wm-near-miss-pulse 500ms ease-in-out both; }
