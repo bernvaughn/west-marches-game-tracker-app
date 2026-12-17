@@ -66,7 +66,7 @@ def test_password_change_is_ours_and_nav_renders(club, club_admin, site_admin, l
 
     assert resolve(reverse("password_change")).func is passwords.password_change
     r = login(club_admin).get(reverse("club_home", args=[club.slug]))
-    assert b"Whitelist" in r.content and b"Site settings" not in r.content
+    assert b"Invited people" in r.content and b"Site settings" not in r.content
     r = login(site_admin).get(reverse("club_home", args=[club.slug]))
     assert b"Site settings" in r.content
 
