@@ -29,7 +29,7 @@ def starting_items_done(character) -> bool:
 
     # Regular claim: either already claimed, or template would grant nothing
     regular_done = character.starting_equipment_claimed or not would_grant(
-        character, active_template(character.club)
+        character, active_template(character.club_id)
     )
 
     # Magic claim
@@ -55,7 +55,7 @@ def open_step(character) -> str | None:
         return None
 
     # Regular step open?
-    template = active_template(character.club)
+    template = active_template(character.club_id)
     regular_claimed = character.starting_equipment_claimed
     regular_would_grant = would_grant(character, template)
 

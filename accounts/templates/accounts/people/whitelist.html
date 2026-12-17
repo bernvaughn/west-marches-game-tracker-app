@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Whitelist{% endblock %}
+{% block title %}Invited people{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Whitelist" subtitle="Emails that may sign in to this club." %}
+{% include "components/page_header.html" with title="Invited people" subtitle="Emails that may sign in to this club." %}
 {% if temp_password %}{% include "accounts/_temp_password.html" %}{% endif %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" with title="Add an email" %}
 {% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
 <div class="wm-whitelist-form">{% include "components/form_layout.html" with form=form submit_label="Add" %}</div>
 {% include "components/card_close.html" %}
-{% include "components/section_open.html" with title="Whitelisted emails" %}
+{% include "components/section_open.html" with title="Invited emails" %}
 {% if entries %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
   <thead><tr><th>Email</th></tr></thead>

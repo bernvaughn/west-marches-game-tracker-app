@@ -10,6 +10,8 @@ from .models import (
     SessionAttendance,
     SessionAward,
     SessionSettings,
+    SessionWrapup,
+    WrapupXP,
 )
 
 
@@ -34,6 +36,47 @@ class SessionAwardInline(admin.TabularInline):
     extra = 0
     show_change_link = True
     autocomplete_fields = ["character"]
+
+
+@admin.register(SessionWrapup)
+class SessionWrapupAdmin(admin.ModelAdmin):
+    list_display = ["id", "session", "created_by", "created", "undone_at", "undone_by"]
+    list_filter = ["session__club"]
+    search_fields = ["session__title"]
+    list_select_related = ["session", "created_by", "undone_by"]
+    ordering = ["-created"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields] + ["ledger_entries", "point_entries"]
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(WrapupXP)
+class WrapupXPAdmin(admin.ModelAdmin):
+    list_display = ["id", "wrapup", "character", "amount"]
+    list_filter = ["wrapup__session__club"]
+    search_fields = ["character__name"]
+    list_select_related = ["wrapup", "character"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields]
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(PlaySession)

@@ -102,9 +102,10 @@ class EntryForm(forms.ModelForm):
         fields = ["label", "weight", "order", "flavour"]
         labels = {"flavour": "Flavour line"}
         widgets = {
-            "flavour": forms.TextInput(
+            "flavour": forms.Textarea(
                 attrs={
-                    "placeholder": "Optional line the player reads, e.g. 'The oven sputters out.'"
+                    "rows": 2,
+                    "placeholder": "Optional line the player reads, e.g. 'The oven sputters out.'",
                 }
             )
         }
@@ -114,6 +115,11 @@ class EntryForm(forms.ModelForm):
         self.fields["weight"].widget.attrs["data-weight"] = ""
         if self.instance.pk:
             self.initial["coins"] = self.instance.coins
+
+    def clean_flavour(self):
+        # A flavour *line* must stay one line, even if a textarea let the
+        # user press Enter.
+        return " ".join(self.cleaned_data["flavour"].split())
 
     def save(self, commit=True):
         self.instance.coins = self.cleaned_data.get("coins") or 0

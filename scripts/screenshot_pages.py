@@ -324,6 +324,9 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "accounts:home_pin": "POST only.",
+    "accounts:home_unpin": "POST only.",
+    "accounts:home_pin_move": "POST only.",
     "achievements:give": "GM form on a character; a reviewer captures it by hand.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
     "achievements_year:current": "Redirects to the year review page.",
@@ -336,6 +339,7 @@ EXCLUDED = {
     "two_factor_setup": "Needs a site admin with no device; capture by hand.",
     "two_factor_verify": "Needs a site admin with a device; capture by hand.",
     "two_factor_new_codes": "Needs a site admin with a device; capture by hand.",
+    "accounts:whitelist_old": "Redirects to the Invited people page.",
     "accounts:club_archive": "Confirm page for archiving a club; a reviewer captures it by hand.",
     "accounts:club_restore": "POST only.",
     "accounts:club_transfer": "Offer form for the club owner; a reviewer captures it by hand.",
@@ -398,6 +402,7 @@ EXCLUDED = {
     "site_feedback_status": "POST only; site admin changes a report's status.",
     "characters:open_container": "POST only; opens a container from the character sheet via htmx.",
     "characters:select": "POST only.",
+    "characters:todo_badges": "htmx fragment for the character switcher, not a page.",
     "characters:shop_toggle": "POST only.",
     "characters:preview": "JSON endpoint for tooltip preview, not a page.",
     "items:retire": "POST only.",

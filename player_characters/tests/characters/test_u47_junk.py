@@ -37,7 +37,7 @@ def test_set_change_unmark(owned, item, player):
     set_junk(owned, item, 2, player)
     assert junk_rows(owned)[0].quantity == 2
     set_junk(owned, item, 0, player)
-    assert junk_rows(owned) == []
+    assert junk_rows(owned) == ()
 
 
 def test_refuses_over_owned_negative_and_cross_club(owned, item, player, foreign_item):
@@ -54,7 +54,7 @@ def test_cap_applies_when_items_leave(owned, item, player):
     record(owned, "adjustment", [Line(item=item, quantity=-3)])
     assert junk_rows(owned)[0].quantity == 2
     record(owned, "adjustment", [Line(item=item, quantity=-2)])
-    assert junk_rows(owned) == []
+    assert junk_rows(owned) == ()
 
 
 def test_values_use_buy_percent_override(club, owned, item, player):
@@ -122,5 +122,5 @@ def test_isolation_of_junk_between_characters(club, login, other_player, owned, 
         club=club, owner=Membership.objects.get(user=other_player, club=club), name="Zed"
     )
     set_junk(owned, item, 1, player)
-    assert junk_rows(other) == []
+    assert junk_rows(other) == ()
     Item.objects.filter(pk=item.pk).exists()

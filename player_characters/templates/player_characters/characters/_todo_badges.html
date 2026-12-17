@@ -1,0 +1,5 @@
+{% for character, count in pairs %}
+<span hx-swap-oob="innerHTML:.wm-todo-slot-{{ character.pk }}">
+  <span class="wm-badge wm-badge--warning">{{ count }} to do</span>
+</span>
+{% endfor %}
