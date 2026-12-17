@@ -27,3 +27,26 @@ def test_wait_for_raises_within_timeout_and_stops_server(tmp_path):
         finally:
             if proc.poll() is None:
                 proc.kill()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U503")
+def test_clipped_check_skips_closed_details():
+    from playwright.sync_api import sync_playwright
+
+    from scripts.screenshots import CLIPPED_JS
+
+    field = (
+        '<input class="form-control" value="A very long value that does not fit" '
+        'style="width:40px; overflow:hidden">'
+    )
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.set_content(f"<details>{field}</details>")
+        closed = page.evaluate(CLIPPED_JS)
+        page.set_content(field)
+        shown = page.evaluate(CLIPPED_JS)
+        browser.close()
+    assert closed == ""
+    assert shown == "input.form-control"
