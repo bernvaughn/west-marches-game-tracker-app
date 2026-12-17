@@ -1,13 +1,38 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_6_print.py."""
 
+import pytest
+
 from scripts.flow_checks.flow_6_print import (
+    class_line,
     count_pdf_pages,
     expected_sections,
     has_inline_handler,
     pack_flags,
     pack_url,
     print_origin,
+    year_from_path,
 )
+
+
+@pytest.mark.story("U358")
+def test_class_line_reads_text_after_level():
+    assert class_line("Level 3 \u00b7 Fighter 2 / Wizard 1 \u00b7 Human \u00b7 she/her") == (
+        "Fighter 2 / Wizard 1"
+    )
+
+
+@pytest.mark.story("U358")
+def test_class_line_handles_whitespace_and_missing_level():
+    assert class_line("Level \u2014\n   \u00b7 Rogue \u00b7 Elf") == "Rogue"
+    assert class_line("Level 2") == ""
+    assert class_line("") == ""
+
+
+@pytest.mark.story("U539")
+def test_year_from_path():
+    assert year_from_path("/c/demo/characters/4/year/2026/") == 2026
+    assert year_from_path("/c/demo/characters/4/year/") is None
+    assert year_from_path("") is None
 
 
 class MockElement:

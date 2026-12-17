@@ -34,7 +34,6 @@ import scripts.flow_check_lib as lib  # noqa: E402
 FLOW = "flow_6_print"
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")
 PRINT_ITEMS_RE = re.compile(r"/c/demo/characters/\d+/print/$")
-PRINT_ITEM_CHOOSE_RE = re.compile(r"/c/demo/characters/\d+/items/\d+/print/$")
 PRINT_ITEM_RE = re.compile(r"/c/demo/characters/\d+/items/\d+/print/")
 SLIPS_PRINT_RE = re.compile(r"/c/demo/characters/slips/print/")
 PACK_PRINT_RE = re.compile(r"/c/demo/characters/\d+/print-session-pack/")
@@ -95,6 +94,20 @@ def has_inline_handler(element) -> bool:
         if val is not None:
             return True
     return False
+
+
+def class_line(header_text: str) -> str:
+    """Return the class text between "Level N ·" and the next "·" of a sheet header line."""
+    parts = [p.strip() for p in re.sub(r"\s+", " ", header_text or "").split("\u00b7")]
+    if len(parts) < 2 or not parts[0].startswith("Level"):
+        return ""
+    return parts[1]
+
+
+def year_from_path(path: str) -> int | None:
+    """Return the year in a year-in-review path, or None."""
+    m = re.search(r"/year/(\d{4})/?$", path or "")
+    return int(m.group(1)) if m else None
 
 
 def count_pdf_pages(data: bytes) -> int:
@@ -288,15 +301,19 @@ class Walker:
         return self.ck(control, "side menu closed", "closed" if gone else "still open", gone)
 
     def open_sheet_print_menu(self) -> bool:
-        """Open the Print dropdown in the sheet toolbar (aria-label="Print")."""
-        print_dropdown = self.page.locator('[data-bs-toggle="dropdown"][aria-label="Print"]').first
-        if not print_dropdown.count():
-            return self.ck("sheet: Print dropdown", "present", "missing", False)
-        print_dropdown.click()
-        # Wait for the dropdown menu to appear
-        wait_until(lambda: self.page.locator(".dropdown-menu.show").count() > 0)
-        # Check that the dropdown is visible
-        return self.ck("sheet: Print dropdown menu visible", "visible", "visible", True)
+        """Open the Print dropdown in the sheet toolbar. Fails if the menu does not show."""
+        toggle = self.page.locator(
+            '.wm-sheet-toolbar [data-bs-toggle="dropdown"][aria-label="Print"]'
+        ).first
+        if not toggle.count():
+            return self.ck("sheet: Print dropdown toggle", "present", "missing", False)
+        toggle.click()
+        shown = wait_until(
+            lambda: self.page.locator(".wm-sheet-toolbar .dropdown-menu.show").count()
+        )
+        return self.ck(
+            "sheet: Print dropdown opens", "menu visible", "visible" if shown else "hidden", shown
+        )
 
     def nav_to(self, label: str, expect_path, menu_label: str | None = None) -> bool:
         """Go to a top-level page with the header shortcut, else through the side menu."""
@@ -562,6 +579,28 @@ def check_sheet(w: Walker) -> None:
             pack_btn.get_attribute("hx-get") or "missing",
             pack_btn.get_attribute("hx-get") == modal_url,
         )
+        w.open_sheet_print_menu()
+        pack_btn.click()
+        modal_shown = wait_until(lambda: w.page.locator("#app-modal.show").count() > 0)
+        w.ck(
+            "sheet: Print session pack opens modal",
+            "modal visible",
+            "visible" if modal_shown else "hidden",
+            modal_shown,
+        )
+        if modal_shown:
+            cancel = w.page.locator("#app-modal.show").get_by_text("Cancel").first
+            if cancel.count():
+                cancel.click()
+                closed = wait_until(lambda: w.page.locator("#app-modal.show").count() == 0)
+                w.ck(
+                    "sheet: pack modal Cancel closes",
+                    "modal closed",
+                    "closed" if closed else "still open",
+                    closed,
+                )
+            else:
+                w.ck("sheet: pack modal Cancel exists", "present", "missing", False)
 
     # Print item cards link: open the Print dropdown first
     w.open_sheet_print_menu()
@@ -583,13 +622,23 @@ def check_sheet(w: Walker) -> None:
     # Back to sheet
     w.nav_to("My character", SHEET_PATH_RE)
 
-    # History link
+    # History link (toolbar) and Full ledger link (ledger box)
+    ledger_re = re.compile(r"/c/demo/ledger/character/\d+/")
     w.click_nav(
-        w.page.locator('a:has-text("History")').first,
+        w.page.locator('.wm-sheet-toolbar a:text-is("History")').first,
         "sheet: History link",
-        re.compile(r"/c/demo/ledger/character/\d+/"),
+        ledger_re,
     )
-    # Back to sheet
+    w.nav_to("My character", SHEET_PATH_RE)
+    full_ledger = w.page.locator('a:text-is("Full ledger")').first
+    if full_ledger.count():
+        w.click_nav(full_ledger, "sheet: Full ledger link", ledger_re)
+    else:
+        w.ck("sheet: Full ledger link", "present", "missing", False)
+    w.nav_to("My character", SHEET_PATH_RE)
+
+    check_achievements_card(w)
+    check_year_review(w)
     w.nav_to("My character", SHEET_PATH_RE)
 
     # Per-item print dropdown: open it and use each option
@@ -663,6 +712,127 @@ def check_sheet(w: Walker) -> None:
                         )
                     w.check_print_media("sheet: dropdown Grid spot print")
                     w.nav_to("My character", SHEET_PATH_RE)
+
+
+def check_achievements_card(w: Walker) -> None:
+    """Achievements card on the sheet (#1410). A player sees no Give or Remove control."""
+    card = w.page.locator("h2.wm-sheet-box-title:text-is('Achievements')").first
+    w.ck(
+        "sheet: Achievements card shows",
+        "present",
+        "present" if card.count() else "missing",
+        card.count() == 1,
+    )
+    if not card.count():
+        return
+    box = card.locator("xpath=ancestor::*[self::section or self::div][1]").first
+    rows = box.locator("li").count()
+    empty = box.get_by_text("No achievements yet.").count()
+    w.ck(
+        "sheet: Achievements card has rows or the empty text",
+        "rows or empty text",
+        f"{rows} rows, {empty} empty",
+        rows > 0 or empty == 1,
+    )
+    give = box.locator('a:text-is("Give an achievement")').count()
+    remove = box.locator('a[aria-label^="Remove "]').count()
+    w.ck(
+        "sheet: player sees no Give or Remove achievement link",
+        "0 and 0",
+        f"{give} and {remove}",
+        give == 0 and remove == 0,
+    )
+    w.ck(
+        "sheet: Achievements card visible in print media",
+        "visible",
+        "visible" if card.is_visible() else "hidden",
+        card.is_visible(),
+    )
+
+
+def check_year_review(w: Walker) -> None:
+    """Year in review print view (#1412): link, year picker, Print, Back to sheet, print media."""
+    w.open_sheet_print_menu()
+    w.click_nav(
+        w.page.locator('.wm-sheet-toolbar a:text-is("Year in review")').first,
+        "sheet: Year in review link",
+        re.compile(r"/c/demo/characters/\d+/year/\d{4}/$"),
+    )
+    path = w.page.evaluate("location.pathname")
+    year = year_from_path(path)
+    title = w.page.locator("h1.wm-year-title").first
+    w.ck(
+        "year review: title names the year",
+        "title with year",
+        title.inner_text().strip() if title.count() else "missing",
+        title.count() == 1 and year is not None and str(year) in title.inner_text(),
+    )
+    for block in ("Coins", "Best find"):
+        w.ck(
+            f"year review: {block} block shows for the owner",
+            "present",
+            "present" if w.page.locator(f"h2:text-is('{block}')").count() else "missing",
+            w.page.locator(f"h2:text-is('{block}')").count() == 1,
+        )
+    print_btn = w.page.locator("[data-wm-print]").first
+    w.ck(
+        "year review: Print button exists",
+        "present",
+        "present" if print_btn.count() else "missing",
+        print_btn.count() == 1,
+    )
+    if print_btn.count():
+        w.ck(
+            "year review: Print has no inline onclick",
+            "no onclick",
+            "has onclick" if has_inline_handler(print_btn) else "none",
+            not has_inline_handler(print_btn),
+        )
+        w._reset_print_calls()
+        print_btn.click()
+        time.sleep(0.5)
+        w._check_print_call("year review: Print", "print_page.js")
+    w.check_print_media("year review: print media")
+    w.check_pdf_pages("year review: PDF")
+    w.check_no_sideways_scroll("year review: no sideways scroll")
+
+    # Reload keeps the same year.
+    w.page.reload(wait_until="networkidle")
+    w.ck(
+        "year review: reload keeps the year",
+        str(year),
+        str(year_from_path(w.page.evaluate("location.pathname"))),
+        year_from_path(w.page.evaluate("location.pathname")) == year,
+    )
+
+    # Year picker: current year is not a link, every other year navigates.
+    current = w.page.locator('.wm-year-picker [aria-current="page"]').first
+    w.ck(
+        "year review: picker marks the current year",
+        str(year),
+        current.inner_text().strip() if current.count() else "missing",
+        current.count() == 1 and current.inner_text().strip() == str(year),
+    )
+    others = w.page.locator(".wm-year-picker a").count()
+    if others:
+        first = w.page.locator(".wm-year-picker a").first
+        target = int(first.inner_text().strip())
+        w.click_nav(first, f"year review: picker link {target}", re.compile(rf"/year/{target}/$"))
+        w.page.reload(wait_until="networkidle")
+        w.ck(
+            "year review: picked year survives reload",
+            str(target),
+            str(year_from_path(w.page.evaluate("location.pathname"))),
+            year_from_path(w.page.evaluate("location.pathname")) == target,
+        )
+    else:
+        w.ck("year review: picker has one year only", "one year", "one year", True)
+
+    w.click_nav(
+        w.page.locator('a:has-text("Back to sheet")').first,
+        "year review: Back to sheet",
+        SHEET_PATH_RE,
+    )
 
 
 def check_item_cards(w: Walker) -> None:
@@ -788,7 +958,14 @@ def check_item_cards(w: Walker) -> None:
 def check_single_item_card(w: Walker) -> None:
     """Single item card print view: layout chooser, Print, Back to sheet, copies switch."""
     # Navigate to the first item's print choose page
+    w.nav_to("My character", SHEET_PATH_RE)
     first_print_link = w.page.locator('[data-bs-toggle="dropdown"][aria-label="Print card"]').first
+    w.ck(
+        "single card: per-item Print card toggle exists",
+        "present",
+        "present" if first_print_link.count() else "missing",
+        first_print_link.count() > 0,
+    )
     if first_print_link.count():
         first_print_link.click()
         wait_until(lambda: w.page.locator(".dropdown-menu.show").count() > 0)
@@ -797,21 +974,12 @@ def check_single_item_card(w: Walker) -> None:
             # This goes to the choose page first
             with w.page.expect_navigation(wait_until="networkidle"):
                 choose_link.click()
-            # Now on print_item_choose page
+            # The dropdown link goes straight to the single card page (no choose page).
             w.ck(
-                "single card: reached choose page",
-                "choose page",
-                "choose page"
-                if PRINT_ITEM_CHOOSE_RE.search(w.page.evaluate("location.pathname"))
-                else "other",
-                PRINT_ITEM_CHOOSE_RE.search(w.page.evaluate("location.pathname")),
-            )
-
-            # Choose Full page (layout=full)
-            w.click_nav(
-                w.page.locator('a:has-text("Full page")').first,
-                "single card: choose Full page",
-                PRINT_ITEM_RE,
+                "single card: dropdown Full page reaches the card page",
+                "card page",
+                w.page.evaluate("location.pathname"),
+                bool(PRINT_ITEM_RE.search(w.page.evaluate("location.pathname"))),
             )
             # Should be on layout=full page
             w.ck(
@@ -819,6 +987,14 @@ def check_single_item_card(w: Walker) -> None:
                 "layout=full",
                 w.page.evaluate("location.search"),
                 "layout=full" in w.page.evaluate("location.search"),
+            )
+
+            full_pages = w.page.locator(".wm-card-page").count()
+            w.ck(
+                "single card: full layout has a wm-card-page (one per page)",
+                "at least 1",
+                f"{full_pages} pages",
+                full_pages >= 1,
             )
 
             # Print button (data-wm-print)
@@ -895,11 +1071,10 @@ def check_single_item_card(w: Walker) -> None:
 
                 # Print media: check full page prints one card per page
                 w.check_print_media("single card")
-                # Check .wm-card-page present
                 w.check_pdf_pages("single card", min_pages=1)
-                pages = w.page.locator(".wm-card-page").count()
+                pages = w.page.locator(".wm-card-sheet").count()
                 w.ck(
-                    "single card: wm-card-page present (one per page)",
+                    "single card: grid layout has a wm-card-sheet",
                     "at least 1",
                     f"{pages} pages",
                     pages >= 1,
@@ -1081,7 +1256,9 @@ def get_sheet_reference(w: Walker, character_id: str) -> dict:
     name = name_el.inner_text().strip() if name_el.count() else ""
     coins = w.get_coins_text()
     inv_count = w.page.locator(".wm-sheet-inventory tbody tr:not(.no-print)").count()
-    return {"name": name, "coins": coins, "inv_count": inv_count}
+    header_p = w.page.locator(".wm-sheet-header p").first
+    cls = class_line(header_p.inner_text()) if header_p.count() else ""
+    return {"name": name, "coins": coins, "inv_count": inv_count, "class": cls}
 
 
 def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
@@ -1126,6 +1303,15 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
             w._reset_print_calls()
             w.post_form(print_form, "pack view: Print submit")
             w._check_print_call("pack view: Print", "print_frame.js")
+
+    pack_p = w.page.locator(".wm-sheet-header p").first
+    pack_class = class_line(pack_p.inner_text()) if pack_p.count() else ""
+    w.ck(
+        "pack view: class line matches the sheet",
+        ref.get("class", ""),
+        pack_class,
+        pack_class == ref.get("class", ""),
+    )
 
     # --- print media checks (fixed: assert element exists before checking hidden) ---
     # Switch to print media
