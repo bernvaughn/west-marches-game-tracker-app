@@ -167,19 +167,20 @@ def town_fixtures(club):
 
     Idempotent: existing rows (and their building and position) are kept.
     A missing row is appended after the club's current last place.
+    Sends one query when both rows exist.
     """
-    fixtures = {}
+    existing = {
+        f.kind: f
+        for f in TownFixture.objects.for_club(club).filter(kind__in=FIXTURE_DEFAULTS)
+    }
     for kind, building in FIXTURE_DEFAULTS.items():
-        fixture, _created = TownFixture.objects.get_or_create(
-            club=club,
-            kind=kind,
-            defaults={
-                "building": building,
-                "street_position": next_street_position(club),
-            },
-        )
-        fixtures[kind] = fixture
-    return [fixtures[kind] for kind in FIXTURE_DEFAULTS]
+        if kind not in existing:
+            existing[kind], _created = TownFixture.objects.get_or_create(
+                club=club,
+                kind=kind,
+                defaults={"building": building, "street_position": next_street_position(club)},
+            )
+    return [existing[kind] for kind in FIXTURE_DEFAULTS]
 
 
 def _quest_visible(club, quest, today):
