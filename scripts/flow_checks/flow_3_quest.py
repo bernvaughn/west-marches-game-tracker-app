@@ -684,7 +684,12 @@ def check_wren(w: Walker) -> None:
     detail_path = page.evaluate("location.pathname")
     try:
         switch_character(w, "Wren")
-        name = page.locator("#turn-in .wm-quest-turnin-name").inner_text().strip()
+        print("DEBUG WREN switched, path:", page.evaluate("location.pathname"))
+        name_el = page.locator("#turn-in .wm-quest-turnin-name")
+        print("DEBUG WREN turnin-name count:", name_el.count())
+        btn_el = page.locator("#turn-in form button[type=submit]")
+        print("DEBUG WREN turnin-button count:", btn_el.count())
+        name = name_el.inner_text().strip()
         button = page.locator("#turn-in form button[type=submit]")
         reason = (
             page.locator("#turn-in-reason").inner_text().strip()
