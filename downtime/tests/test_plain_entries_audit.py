@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.dashboard_providers import DowntimeDashboardProvider
+from accounts.dashboard_ready import affordable_downtime_actions
 from agent_access.change_kinds.downtime_action import entries_snapshot, replace_entries
 from downtime import services
 from downtime.ev import expected_value_cp
@@ -84,9 +84,7 @@ def test_adventure_action_shows_awards_summary(login, player, character, action,
     DowntimeAction.objects.create(club=action.club, name="Empty job")
     assert "Empty job" not in html
     # Dashboard should still not show adventure actions for spend
-    provider = DowntimeDashboardProvider()
-    assert not provider.should_show(None, action.club, character, None)
-    assert provider.get_context(None, action.club, character, None)["actions"] == []
+    assert affordable_downtime_actions(action.club, character) == []
     with pytest.raises(services.DowntimeError, match="has an adventure"):
         services.spend(character, action, player)
 
@@ -151,11 +149,9 @@ def test_dashboard_confirmation_uses_plain_table(
     login, player, character, action, entries, outcome_entry
 ):
     services.award(character, 2)
-    provider = DowntimeDashboardProvider()
-    assert provider.should_show(None, action.club, character, None)
-    actions = provider.get_context(None, action.club, character, None)["actions"]
-    assert [row["action"] for row in actions] == [action]
-    response = login(player).get(actions[0]["spend_url"], HTTP_HX_REQUEST="true")
+    assert affordable_downtime_actions(action.club, character) == [action]
+    spend_url = reverse("accounts:dashboard_downtime_spend", args=[action.club.slug, action.pk])
+    response = login(player).get(spend_url, HTTP_HX_REQUEST="true")
     assert response.status_code == 200
     assert entries[0].label in response.content.decode()
     assert outcome_entry.label not in response.content.decode()

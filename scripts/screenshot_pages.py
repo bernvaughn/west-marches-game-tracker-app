@@ -346,6 +346,9 @@ EXCLUDED = {
     "accounts:whitelist_old": "Redirects to the Invited people page.",
     "accounts:club_archive": "Confirm page for archiving a club; a reviewer captures it by hand.",
     "accounts:club_restore": "POST only.",
+    "accounts:review_inbox": "Empty until sources register; a reviewer captures it by hand.",
+    "accounts:review_inbox_preview": "Fragment loaded by the inbox page.",
+    "accounts:review_inbox_decide": "POST only.",
     "accounts:club_transfer": "Offer form for the club owner; a reviewer captures it by hand.",
     "accounts:club_transfer_cancel": "POST only.",
     "transfer_accept": "POST only.",
@@ -714,6 +717,7 @@ def _build_pages() -> list[Page]:
         ),
         # accounts
         P("accounts-index", "gm", _c("accounts:index")),
+        P("accounts-search", "alice", _c("accounts:search")),
         P("accounts-whitelist", "gm", _c("accounts:whitelist")),
         P("accounts-reset-password", "gm", _c("accounts:reset_password", "alice_membership.pk")),
         P(

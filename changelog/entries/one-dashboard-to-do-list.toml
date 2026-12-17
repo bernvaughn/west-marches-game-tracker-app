@@ -1,0 +1,3 @@
+summary = "The dashboard has one to-do list. Its rows open Sell junk and quest turn-in, and a Buy potions link sits below it."
+audience = "everyone"
+stories = ["U552"]

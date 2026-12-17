@@ -101,7 +101,7 @@ def _notice_text(req, chars, status, decision_note):
     return decision_text(subject, char_names, status, decision_note)
 
 
-approve, decline = create_approve_decline_views(
+FLOW = dict(
     model=DowntimePointRequest,
     open_status=Status.PENDING,
     approved_status=Status.APPROVED,
@@ -111,8 +111,9 @@ approve, decline = create_approve_decline_views(
     cannot_approve_message="This request has no characters. Decline it instead.",
     on_approve=_on_approve,
     notice_text=_notice_text,
-    redirect_name="downtime:requests",
 )
+
+approve, decline = create_approve_decline_views(**FLOW, redirect_name="downtime:requests")
 
 requests_urls = [
     path("requests/", queue, name="requests"),

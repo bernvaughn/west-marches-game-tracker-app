@@ -17,6 +17,9 @@ from player_items.notices import notify_decision
 __all__ = [
     "queue_queryset",
     "RequestFlowError",
+    "AlreadyDecided",
+    "ALREADY_DECIDED_MESSAGE",
+    "decide_request",
     "decide",
     "create_approve_decline_views",
 ]
@@ -53,6 +56,59 @@ class RequestFlowError(Exception):
         self.user_message = message
 
 
+class AlreadyDecided(RequestFlowError):
+    """Raised when the request left the open status before this decision."""
+
+
+ALREADY_DECIDED_MESSAGE = "This request was already decided."
+
+
+def decide_request(
+    request,
+    pk,
+    status,
+    *,
+    model,
+    open_status,
+    approved_status,
+    declined_status,
+    get_object,
+    can_approve,
+    cannot_approve_message,
+    on_approve,
+    notice_text,
+    decision_note="",
+):
+    """Decide one request and return it. Raise RequestFlowError on refusal.
+
+    Raises AlreadyDecided when the request is no longer open. Http404 from
+    get_object propagates. A refusal rolls back the claim.
+    """
+    if status not in (approved_status, declined_status):
+        raise ValueError(f"Unknown decision status {status!r}.")
+    req = get_object(request, pk)
+
+    with transaction.atomic():
+        characters = list(req.characters.all())
+
+        if status == approved_status and not can_approve(req, characters):
+            raise RequestFlowError(cannot_approve_message)
+
+        claimed = model.objects.filter(pk=pk, status=open_status).update(
+            status=status, decided_by=request.membership, decided_at=timezone.now()
+        )
+        if not claimed:
+            raise AlreadyDecided(ALREADY_DECIDED_MESSAGE)
+
+        if status == approved_status:
+            on_approve(req, characters, request)
+
+        text = notice_text(req, characters, status, decision_note)
+        character = characters[0] if len(characters) == 1 else None
+        notify_decision(req.requested_by, character, text)
+    return req
+
+
 def decide(
     request,
     club_slug,
@@ -62,6 +118,7 @@ def decide(
     model,
     open_status,
     approved_status,
+    declined_status,
     get_object,
     can_approve,
     cannot_approve_message,
@@ -69,73 +126,29 @@ def decide(
     notice_text,
     redirect_name,
 ):
-    """Execute the shared decide transaction pattern.
-
-    Flow:
-    1. Get club-scoped object via get_object.
-    2. In transaction.atomic():
-       - Check can_approve precondition only when approving.
-       - Claim the request (update status from open_status to status).
-       - If not claimed (already decided): info message + redirect.
-       - If approved: call on_approve; on RequestFlowError -> rollback + error + redirect.
-       - Build notice text and call notify_decision.
-    3. Success message + redirect.
-
-    Args:
-        request: The HTTP request.
-        club_slug: The club slug for redirect.
-        pk: Primary key of the request.
-        status: Target status (approved or declined).
-        model: The request model class (for the claim update).
-        open_status: The status value representing an open request.
-        approved_status: The status value representing approved.
-        get_object: Callable(request, pk) -> request instance (club-scoped).
-        can_approve: Callable(request_obj, characters) -> bool.
-        cannot_approve_message: Error message when can_approve returns False.
-        on_approve: Callable(request_obj, characters, request) -> None.
-            Called inside transaction when status == approved_status.
-            May raise RequestFlowError to abort with a user message.
-        notice_text: Callable(request_obj, characters, status, decision_note) -> str.
-            Builds the notification text.
-        redirect_name: URL name for redirect (e.g., "downtime:requests").
-
-    Returns:
-        Redirect response.
-    """
-    req = get_object(request, pk)
-
-    with transaction.atomic():
-        characters = list(req.characters.all())
-
-        # Precondition check only when approving
-        if status == approved_status and not can_approve(req, characters):
-            messages.error(request, cannot_approve_message)
-            return redirect(redirect_name, club_slug=club_slug)
-
-        # Claim: atomically update from open_status to target status
-        claimed = model.objects.filter(pk=pk, status=open_status).update(
-            status=status, decided_by=request.membership, decided_at=timezone.now()
+    """View wrapper around decide_request: flash a message and redirect."""
+    try:
+        decide_request(
+            request,
+            pk,
+            status,
+            model=model,
+            open_status=open_status,
+            approved_status=approved_status,
+            declined_status=declined_status,
+            get_object=get_object,
+            can_approve=can_approve,
+            cannot_approve_message=cannot_approve_message,
+            on_approve=on_approve,
+            notice_text=notice_text,
+            decision_note=request.POST.get("decision_note", "").strip(),
         )
-        if not claimed:
-            messages.info(request, "This request was already decided.")
-            return redirect(redirect_name, club_slug=club_slug)
-
-        # Approved path: run the app-specific approval logic
-        if status == approved_status:
-            try:
-                on_approve(req, characters, request)
-            except RequestFlowError as exc:
-                transaction.set_rollback(True)
-                messages.error(request, exc.user_message)
-                return redirect(redirect_name, club_slug=club_slug)
-
-        # Build notice and notify
-        decision_note = request.POST.get("decision_note", "").strip()
-        text = notice_text(req, characters, status, decision_note)
-        character = characters[0] if len(characters) == 1 else None
-        notify_decision(req.requested_by, character, text)
-
-    messages.success(request, f"Request {status}.")
+    except AlreadyDecided as exc:
+        messages.info(request, exc.user_message)
+    except RequestFlowError as exc:
+        messages.error(request, exc.user_message)
+    else:
+        messages.success(request, f"Request {status}.")
     return redirect(redirect_name, club_slug=club_slug)
 
 
@@ -184,6 +197,7 @@ def create_approve_decline_views(
             model=model,
             open_status=open_status,
             approved_status=approved_status,
+            declined_status=declined_status,
             get_object=get_object,
             can_approve=can_approve,
             cannot_approve_message=cannot_approve_message,
@@ -203,6 +217,7 @@ def create_approve_decline_views(
             model=model,
             open_status=open_status,
             approved_status=approved_status,
+            declined_status=declined_status,
             get_object=get_object,
             can_approve=can_approve,
             cannot_approve_message=cannot_approve_message,

@@ -32,9 +32,8 @@ def test_dashboard_leads_with_next_session_and_ready(club, player, character, aw
     ready_index = content.index('id="dashboard-card-ready"')
     awards_index = content.index("Latest awards")
     header_index = content.index("wm-dashboard-header")
-    quests_index = content.index('id="dashboard-card-quests"')
 
-    assert next_index < ready_index < awards_index < header_index < quests_index
+    assert next_index < ready_index < awards_index < header_index
 
     # Each lead card renders once.
     assert content.count('id="dashboard-card-next_session"') == 1
