@@ -104,9 +104,7 @@ class LedgerLine(AppendOnlyModel):
         return f"Line {self.pk} of entry {self.entry_id}"
 
 
-class LootParcel(AppendOnlyModel):
-    club_path = "club"
-
+class LootParcel(models.Model):
     club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="loot_parcels")
     name = models.CharField(max_length=100)
     coins = models.PositiveIntegerField(default=0, db_default=0)

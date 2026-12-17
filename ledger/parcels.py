@@ -31,13 +31,23 @@ class ParcelForm(ModelForm):
             "name": forms.TextInput(attrs={"class": "form-control"}),
         }
 
+    def __init__(self, *args, club=None, **kwargs):
+        self.club = club
+        super().__init__(*args, **kwargs)
+
     def clean_name(self):
         name = self.cleaned_data.get("name")
         if name:
             name = name.strip()
             if not name:
                 raise ValidationError("Parcel name cannot be empty.")
-            return name
+            if self.club is not None:
+                qs = LootParcel.objects.filter(club=self.club, name=name)
+                if self.instance.pk:
+                    qs = qs.exclude(pk=self.instance.pk)
+                if qs.exists():
+                    raise ValidationError("A parcel with this name already exists in this club.")
+        return name
 
     def clean(self):
         cleaned_data = super().clean()

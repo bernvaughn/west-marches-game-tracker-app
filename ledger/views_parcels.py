@@ -32,7 +32,7 @@ def parcel_create(request, club_slug):
             parcel.club = request.club
             parcel.created_by = request.user
             parcel.save()
-            return redirect("ledger:parcel_list", club_slug=request.club.slug)
+            return redirect("ledger:parcels", club_slug=request.club.slug)
     else:
         form = ParcelForm(club=request.club)
     return render(
@@ -53,7 +53,7 @@ def parcel_edit(request, club_slug, pk):
         form = ParcelForm(request.POST, instance=parcel, club=request.club)
         if form.is_valid():
             form.save()
-            return redirect("ledger:parcel_list", club_slug=request.club.slug)
+            return redirect("ledger:parcels", club_slug=request.club.slug)
     else:
         form = ParcelForm(instance=parcel, club=request.club)
     return render(
@@ -72,7 +72,7 @@ def parcel_delete(request, club_slug, pk):
     parcel = get_object_or_404(LootParcel, pk=pk, club=request.club)
     if request.method == "POST":
         parcel.delete()
-        return redirect("ledger:parcel_list", club_slug=request.club.slug)
+        return redirect("ledger:parcels", club_slug=request.club.slug)
     return render(
         request,
         "ledger/parcels/delete.html",
@@ -99,7 +99,7 @@ def parcel_form_view(request, pk):
                 form.save()
                 formset.save()
                 check_not_empty(form, formset)
-                return redirect("ledger:parcel_list", club_slug=request.club.slug)
+                return redirect("ledger:parcels", club_slug=request.club.slug)
     else:
         form = ParcelForm(instance=parcel, club=request.club)
         formset = ParcelLineFormSet(instance=parcel)
