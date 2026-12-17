@@ -170,8 +170,7 @@ def town_fixtures(club):
     Sends one query when both rows exist.
     """
     existing = {
-        f.kind: f
-        for f in TownFixture.objects.for_club(club).filter(kind__in=FIXTURE_DEFAULTS)
+        f.kind: f for f in TownFixture.objects.for_club(club).filter(kind__in=FIXTURE_DEFAULTS)
     }
     for kind, building in FIXTURE_DEFAULTS.items():
         if kind not in existing:
