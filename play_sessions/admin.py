@@ -5,6 +5,8 @@ from .models import (
     AttendanceHint,
     PlayerRSVP,
     PlaySession,
+    Rumour,
+    RumourInterest,
     SessionAttendance,
     SessionAward,
     SessionSettings,
@@ -139,3 +141,31 @@ class SessionSettingsAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club"]
     list_select_related = ["club"]
     ordering = ["club__name"]
+
+
+class RumourInterestInline(admin.TabularInline):
+    model = RumourInterest
+    extra = 0
+    autocomplete_fields = ["membership"]
+    readonly_fields = ["created"]
+
+
+@admin.register(Rumour)
+class RumourAdmin(admin.ModelAdmin):
+    list_display = ["id", "club", "text", "location", "quest", "closed", "created"]
+    list_filter = ["closed", "club"]
+    search_fields = ["text", "club__name"]
+    autocomplete_fields = ["club", "location", "quest", "created_by"]
+    list_select_related = ["club", "location", "quest"]
+    readonly_fields = ["created"]
+    ordering = ["-created"]
+    inlines = [RumourInterestInline]
+
+
+@admin.register(RumourInterest)
+class RumourInterestAdmin(admin.ModelAdmin):
+    list_display = ["id", "rumour", "membership", "created"]
+    list_filter = ["rumour__club"]
+    search_fields = ["rumour__text", "membership__user__email"]
+    autocomplete_fields = ["rumour", "membership"]
+    readonly_fields = ["created"]

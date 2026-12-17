@@ -1,6 +1,6 @@
 # Data model outline (draft)
 
-A plain-language outline of the records each app keeps and how they connect, built from `docs/USER_STORIES.md`. Names are tentative. No code is implied.
+A plain-language outline of the records each app keeps and how they connect, built from `docs/stories/INDEX.md`. Names are tentative. No code is implied.
 
 ## How the pieces connect
 
@@ -192,6 +192,8 @@ A player's email is shown only to club admins (U17). Email is optional and never
   - The single guard for all state checks is `player_characters/life.py`: `can_buy`, `can_sell`, `can_act`, `buy_block_reason`, `sell_block_reason`, `require_can_buy`, `require_can_sell`, `require_can_act`, plus service functions `mark_dead`, `undo_death`, `archive`, `unarchive` that write one history row each in a transaction. The lock helper is `inventory_lock_reason(character)` (order: archived, dead, lock). It has `inventory_lock_url(character)`, `InventoryLocked(LifeError)` with `.url`, and `require_unlocked`. `buy_block_reason` and `sell_block_reason` call it. `act_block_reason` and `can_act` stay life-only, so claims, map and downtime stay open.
 - **Pet**: a character, name, kind, symbol, description, boon text, value in copper, is_active, shown_to_others, status (owned/removed/sold), sale_coins_cp, sale_percent, sale_entry. A character has many pets; at most one active owned pet. Model `pets.Pet`, club-scoped via `character__club`. Pets are now built and fully implemented.
 - **Pet history entry**: append-only log of awarded, copied, renamed, edited, activated, deactivated, shown, hidden, reassigned, removed, sold. Stores who, when, old/new values. Model `pets.PetHistory` (append-only), club-scoped via `pet__character__club`.
+- **Club goal** (`goals.ClubGoal`): a club-set goal with name, building, `street_position` (shares the street position space), coins and downtime points needed, and status (open, finished, closed). **Goal item need** (`GoalItemNeed`) lists the items it needs, one row per item.
+- **Goal gift** (`GoalGift`) and **goal gift item** (`GoalGiftItem`): append-only record of what a character gave. **Goal reward** (`GoalReward`): what a finished goal opened, with exactly one target (shop, quest, downtime action or map location), once per goal. All club-scoped through the goal.
 
 ### starting_equipment
 
@@ -316,6 +318,13 @@ All models are club-scoped with `club_path` set and use `ClubScopedManager`. Chi
 - **PlayerNotice**: a notice for a membership (player) about item resolution. Fields: `membership` (FK), `club`, `character` (nullable), `kind` (item_promoted, item_merged, item_matched, generic), `text`, `created`, `dismissed_at` (nullable). A notice can be dismissed once; dismissing is idempotent.
 
 All three models are club-scoped via `club_path` and `ClubScopedManager` (or `AppendOnlyManager` for PlayerItemChange).
+
+### achievements
+
+- **CharacterAchievement**: one earned achievement. Club-scoped. Fields: `club`, `character`, `key` (blank for a GM-given one), `title`, `note` (GM-given only), `earned_on` (date), `given_by` (nullable Membership), `backfilled` (filled in silently, no notice), `created`. A unique constraint on (`character`, `key`) applies when `key` is not blank. Index on (`club`, `earned_on`). A rule row is never taken away; only a GM-given row can be removed.
+- **AchievementState**: one per character. `known_rules` is a JSON list of the rule keys the character was checked against. A rule key missing from it, or a missing state, makes `sync` store the achievement as backfilled. A new Character gets a state with every current rule key.
+
+Rules live in `achievements/rules/*.py` and register at import time. `achievements.services.sync` runs once per character per transaction, on commit, after a rule trigger record is saved.
 
 ## Demo sandboxes
 

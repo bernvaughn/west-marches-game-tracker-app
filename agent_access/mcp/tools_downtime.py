@@ -81,7 +81,8 @@ def propose_downtime_action(
 
     `entries` is the reward table, defaulting to an empty table. Each entry is:
     {"label", "weight" (>= 1, relative chance), "coins" (>= 0, copper),
-    "items": [{"item_id", "quantity" (>= 1)}]}.
+    "items": [{"item_id", "quantity" (>= 1)}],
+    "flavour" (optional text up to 200 characters, shown to the player under the result)}.
     At most 25 entries and 20 items per entry. An entry with no coins and no
     items is allowed (it pays nothing). Unknown item ids are refused.
     Weight is a relative chance, not a percent.
@@ -90,7 +91,8 @@ def propose_downtime_action(
     "choices": [{"label", "hint", "gate", "goes_to"}]}]}. The first prompt is the
     root. A choice's goes_to is {"prompt": "<local key>"} or {"outcome": {"entries":
     [...]}}. An outcome entry is {"label", "weight", "coins", "items": [{"item_id" or
-    "item_ref", "quantity"}], "shown" (default true; false keeps it secret)}. A gate
+    "item_ref", "quantity"}], "flavour" (optional, up to 200 characters),
+    "shown" (default true; false keeps it secret)}. A gate
     is one of {"item_id"}, {"tag"}, {"ability", "min" 1 to 30}. At most 4 prompts per
     path, 6 choices per prompt, 25 entries per outcome. The whole tree is validated
     and every problem is listed. Inside a bundle use item_ref for a new item.
@@ -163,7 +165,8 @@ def propose_downtime_action_update(
     `entries` replaces the whole reward table when provided; omit it to leave
     the table unchanged, or pass [] to clear it. Each entry is:
     {"label", "weight" (>= 1, relative chance), "coins" (>= 0, copper),
-    "items": [{"item_id", "quantity" (>= 1)}]}.
+    "items": [{"item_id", "quantity" (>= 1)}],
+    "flavour" (optional text up to 200 characters, shown to the player under the result)}.
     At most 25 entries and 20 items per entry. Unknown item ids are refused.
     Weight is a relative chance, not a percent.
 
@@ -171,7 +174,8 @@ def propose_downtime_action_update(
     "choices": [{"label", "hint", "gate", "goes_to"}]}]}. The first prompt is the
     root. A choice's goes_to is {"prompt": "<local key>"} or {"outcome": {"entries":
     [...]}}. An outcome entry is {"label", "weight", "coins", "items": [{"item_id" or
-    "item_ref", "quantity"}], "shown" (default true; false keeps it secret)}. A gate
+    "item_ref", "quantity"}], "flavour" (optional, up to 200 characters),
+    "shown" (default true; false keeps it secret)}. A gate
     is one of {"item_id"}, {"tag"}, {"ability", "min" 1 to 30}. At most 4 prompts per
     path, 6 choices per prompt, 25 entries per outcome. The whole tree is validated
     and every problem is listed. Inside a bundle use item_ref for a new item.

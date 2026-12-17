@@ -79,7 +79,7 @@ def test_dropdown_marks_current_shop_active(login, player, club, two_open):
     first, second = two_open
     html = page(login, player, club, first)
     # current shop is first; check aria-current on its item
-    start = html.index(detail_url(club, first))
+    start = html.index(f'href="{detail_url(club, first)}"')
     end = html.index(">", start)
     item = html[html.rindex("<a", 0, start) : end + 1]
     assert 'aria-current="page"' in item

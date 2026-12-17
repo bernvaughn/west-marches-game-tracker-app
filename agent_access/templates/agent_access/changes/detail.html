@@ -19,6 +19,9 @@
 {% if similar_warning %}
 {% include "components/alert.html" with level="warning" title="Similar item names" text=similar_warning %}
 {% endif %}
+{% for w in kind_warnings %}
+{% include "components/alert.html" with level="warning" title="Edition warning" text=w %}
+{% endfor %}
 
 {% if preview and preview.0 %}
 {% include "components/card_open.html" with title="Preview (as players will see it)" %}

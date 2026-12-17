@@ -4,6 +4,26 @@ from .core import to_club_local
 from .document import apply_selection, empty_document, item, section
 
 
+def achievement_items(club, start_date):
+    """Return items for achievements earned on the club-local day (not backfilled)."""
+    from achievements.models import CharacterAchievement
+
+    rows = (
+        CharacterAchievement.objects.for_club(club)
+        .filter(backfilled=False, earned_on=start_date)
+        .select_related("character")
+        .order_by("character__name", "pk")
+    )
+    items = []
+    for row in rows:
+        title = row.display_title
+        detail = f"{row.character.name} earned {title}"
+        if row.note:
+            detail += f": {row.note}"
+        items.append(item(f"achievement:{row.pk}", title, detail))
+    return items
+
+
 def build(issue):
     """Return the post document for the issue, including recap, deaths, awards, and custom lines."""
     # Get session and club
@@ -95,6 +115,9 @@ def build(issue):
     # Add sections
     doc["sections"].append(section("deaths", "The fallen", death_items))
     doc["sections"].append(section("awards", "Notable awards", award_items))
+    doc["sections"].append(
+        section("achievements", "Achievements", achievement_items(club, start_date))
+    )
 
     # Apply selection (drops and custom lines)
     doc = apply_selection(doc, issue.selection)

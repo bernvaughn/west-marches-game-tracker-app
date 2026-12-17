@@ -114,3 +114,22 @@ def test_assign_club_owners(club, other_club):
     assert _keys(other_club) == _expected("assign_club_owners")
     assert _keys(owned) == set()
     assert _keys(sandbox) == set()
+
+
+def test_seed_subclass_choices_dry_run_records_nothing(club):
+    _run("seed_subclass_choices", "--club", club.slug)
+    assert _keys(club) == set()
+
+
+def test_seed_subclass_choices_one_club(club, other_club):
+    _run("seed_subclass_choices", "--club", club.slug, "--apply")
+    assert _keys(club) == _expected("seed_subclass_choices")
+    assert _keys(other_club) == set()
+    _run("seed_subclass_choices", "--club", club.slug, "--apply")
+    assert _keys(club) == _expected("seed_subclass_choices")
+
+
+def test_seed_subclass_choices_all(club, other_club):
+    _run("seed_subclass_choices", "--all", "--apply")
+    assert _keys(club) == _expected("seed_subclass_choices")
+    assert _keys(other_club) == _expected("seed_subclass_choices")

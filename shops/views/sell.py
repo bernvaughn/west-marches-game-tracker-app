@@ -32,6 +32,7 @@ from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character
 from shops.buy_rules import buy_percent_for, shop_buys
 from shops.forms.sell import SellForm
+from shops.greetings import mark_sale
 from shops.models import Shop
 from shops.selling import sale_total
 from shops.selling import sell as do_sell
@@ -144,6 +145,7 @@ def sell_item(request, club_slug, shop_id, item_id):
                     unit_text = StackedPricingService.unit_label(item, quantity)
                     toast_message = f"Sold {unit_text} to {shop} for {format_coins(total)}."
                     add_recent_shop(request, shop.pk)
+                    mark_sale(request, shop, character)
                     if is_htmx(request):
                         # Do not queue a session message: an HTMX 204/fragment
                         # response never renders the flash slot, so the message

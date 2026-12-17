@@ -3,6 +3,7 @@
 {% block title %}Sessions - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Sessions" subtitle="Club calendar" action_url=add_session_url action_label="Add session" action_icon="plus-lg" %}
+<p><a class="btn btn-sm btn-outline-secondary" href="{% url 'play_sessions:rumour_board' club.slug %}">Rumours</a></p>
 <div class="sessions-nav">
   <a class="sessions-nav-link" href="?month={{ grid.prev_month }}" aria-label="Previous month">&lsaquo;</a>
   <span class="sessions-month">{{ month_name }} {{ year }}</span>

@@ -12,8 +12,8 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
 class FirstEntryRng:
     """Always picks the first entry, so the spin is not random."""
 
-    def choices(self, population, weights=None, k=1):
-        return [population[0]]
+    def random(self):
+        return 0.0
 
 
 def test_result_body_has_data_wheel_result_and_aria_live(character, action, entries):
@@ -121,11 +121,36 @@ def test_wheel_result_visible_in_modal_body(transactional_db, live_server, width
                 timeout=10000,
             )
 
-            # Wait for the spin to finish and the result to be revealed
+            # Wait for the spin to finish and the result to be revealed.
+            # The JS first un-hides the result element and scrolls it into view,
+            # then htmx swaps it for the server copy (outerHTML), which drops
+            # data-result-url. Wait for that swapped element so the boxes below
+            # are measured on a live node that will not be detached under us.
+            page.wait_for_selector(
+                "#app-modal [data-wheel-result]:not([data-result-url]):not([hidden])",
+                state="visible",
+                timeout=15000,
+            )
+            # A close-roll line, when present, is revealed with its text.
+            for line in page.locator("#app-modal [data-wheel-close]").all():
+                assert line.inner_text().startswith("So close!")
+
+            # Wait for the smooth scroll to finish: poll the modal body's
+            # scrollTop until it has not changed for 300 ms.
             _wait_for(
                 page,
-                "document.querySelector('#app-modal [data-wheel-result]') && "
-                "!document.querySelector('#app-modal [data-wheel-result]').hidden",
+                """
+                (() => {
+                  const b = document.querySelector('#app-modal .modal-body');
+                  const now = performance.now();
+                  if (window.__lastTop !== b.scrollTop) {
+                    window.__lastTop = b.scrollTop;
+                    window.__since = now;
+                    return false;
+                  }
+                  return now - window.__since >= 300;
+                })()
+                """,
             )
 
             # Get the bounding boxes of the result element and the modal body

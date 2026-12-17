@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
 from downtime.adventure.limits import GATE_MAX, GATE_MIN
+from downtime.flavour import builtin_line
 from ledger.models import AppendOnlyManager, AppendOnlyModel
 from player_characters.models import ABILITIES
 from shops.buildings import Building
@@ -138,6 +139,7 @@ class DowntimeEntry(models.Model):
     weight = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     coins = models.IntegerField(default=0, validators=[MinValueValidator(0)])
     order = models.PositiveIntegerField(default=0)
+    flavour = models.CharField(max_length=200, blank=True, default="", db_default="")
 
     objects = ClubScopedManager()
 
@@ -190,6 +192,8 @@ class DowntimeResult(models.Model):
         related_name="downtime_result",
     )
     path = models.JSONField(default=list, blank=True)
+    # Drawn position in [0, 1) across the wheel. Filled by the close-roll slice.
+    roll = models.FloatField(null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
     objects = ClubScopedManager()
@@ -199,6 +203,10 @@ class DowntimeResult(models.Model):
 
     def __str__(self):
         return f"{self.character} on {self.action}"
+
+    @property
+    def builtin_flavour(self) -> str:
+        return builtin_line(self.pk)
 
 
 class DowntimePointRequest(models.Model):

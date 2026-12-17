@@ -9,6 +9,7 @@ from __future__ import annotations
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from types import SimpleNamespace
 
 from django.urls import reverse
@@ -323,6 +324,7 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "achievements_year:current": "Redirects to the year review page.",
     "sandbox:landing": "Demo instance only; 404 on the live site.",
     "sandbox:start": "Demo instance only; 404 on the live site.",
     "sandbox:end": "Demo instance only; 404 on the live site.",
@@ -410,6 +412,7 @@ EXCLUDED = {
     "shops:rotation_delete": "POST only.",
     "shops:stock_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:enchanting_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
+    "shops:greeting_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:favorite_toggle": "POST only; htmx endpoint for favorite toggle.",
     "shops:stall_favorite_toggle": "POST only; htmx endpoint for stall favorite toggle.",
     "wishlist:toggle": "POST only; htmx endpoint for wishlist toggle.",
@@ -481,6 +484,11 @@ EXCLUDED = {
     "play_sessions:recap_edit": "Recap and GM notes edit form; not screenshotted separately - the "
     "session page with a seeded recap is captured via play-sessions-detail and "
     "play-sessions-detail-player at 1280 and 390 px.",
+    "play_sessions:rumour_create": "Plain form; a reviewer captures it by hand.",
+    "play_sessions:rumour_edit": "Plain form; a reviewer captures it by hand.",
+    "play_sessions:rumour_close": "POST only.",
+    "play_sessions:rumour_reopen": "POST only.",
+    "play_sessions:rumour_interest": "POST only.",
     # character_options - admin only, HTMX modals
     "character_options:index": "Admin redirect to species list.",
     "character_options:list": "Admin list with HTMX partials; modals are separate.",
@@ -567,6 +575,13 @@ EXCLUDED = {
     "player_items:merge_confirm": "POST only; confirms merge from preview modal.",
     "player_items:dismiss_notice": "POST only; dismisses a player notice via htmx.",
     "player_items:suggest": "HTMX partial endpoint for item suggestions; not a page.",
+    "goals:index": "Stub page; S1 builds the real goals list.",
+    "goals:detail": "Stub page; S1 builds the real goal page.",
+    "goals:create": "Stub page; S2 builds the real create form.",
+    "goals:edit": "Stub page; S2 builds the real edit form.",
+    "goals:close": "Stub page; S2 builds the real close action.",
+    "goals:give": "Stub page; S3 builds the real give action.",
+    "goals:rewards": "Stub page; S4 builds the real rewards page.",
     "pets:activate": "Stub page; P1 builds the real activate action.",
     "pets:rename": "Stub page; P1 builds the real rename action.",
     "pets:show": "Stub page; P1 builds the real show action.",
@@ -723,6 +738,13 @@ def _build_pages() -> list[Page]:
             _c("characters:player_consume", "aria.pk", "owned_item.pk"),
         ),
         P("characters-print-items", "alice", _c("characters:print_items", "aria.pk")),
+        P(
+            "characters-year-review",
+            "alice",
+            lambda d: reverse(
+                "achievements_year:detail", args=[d.slug, d.aria.pk, date.today().year]
+            ),
+        ),
         P("characters-print-session-pack", "alice", _c("characters:print_session_pack", "aria.pk")),
         P("pets-corral", "alice", _c("pets:corral")),
         # downtime
@@ -792,6 +814,7 @@ def _build_pages() -> list[Page]:
         P("shops-manage-create", "gm", _c("shops:manage_create")),
         P("shops-manage-edit", "gm", _c("shops:manage_edit", "caravan.pk")),
         P("shops-stock-add", "gm", _c("shops:stock_add", "caravan.pk")),
+        P("shops-lines", "gm", _c("shops:shop_lines", "caravan.pk")),
         P("shops-buy-entry-add", "gm", _c("shops:buy_entry_add", "caravan.pk")),
         P("shops-buy-tag-entry-add", "gm", _c("shops:buy_tag_entry_add", "caravan.pk")),
         P("shops-enchantment-line-add", "gm", _c("shops:enchantment_line_add", "caravan.pk")),
@@ -1042,6 +1065,8 @@ def _build_pages() -> list[Page]:
             "alice",
             _c("play_sessions:session_detail", "play_session.pk"),
         ),
+        P("rumour-board", "gm", _c("play_sessions:rumour_board")),
+        P("rumour-board-player", "alice", _c("play_sessions:rumour_board")),
         P("play-sessions-report", "club_admin", _c("play_sessions:report")),
         P("play-sessions-settings", "club_admin", _c("play_sessions:settings")),
         # map

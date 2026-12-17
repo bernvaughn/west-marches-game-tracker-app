@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load coins static %}
+{% block title %}{{ character.name }}: {{ review.year }} in review{% endblock %}
+{% block main_class %}wm-year-print{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/print.css' %}">
+<link rel="stylesheet" href="{% static 'css/areas/year-review.css' %}">
+<div class="no-print">
+  {% include "components/page_header.html" with title=character.name subtitle="Year in review" back_url=sheet_url back_label="Back to sheet" %}
+  <div class="wm-toolbar" role="toolbar" aria-label="Year in review actions">
+    <button type="button" class="btn btn-sm btn-primary wm-print-btn" data-wm-print>{% include "components/icon.html" with name="printer" %} Print</button>
+  </div>
+  <p class="wm-print-hint text-muted">If your browser still prints a header or footer, turn off Headers and footers in the print dialog.</p>
+  <nav aria-label="Years" class="wm-year-picker">
+    {% for y in years %}{% if y == review.year %}<span class="btn btn-sm btn-primary" aria-current="page">{{ y }}</span>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'achievements_year:detail' club.slug character.pk y %}">{{ y }}</a>{% endif %}{% endfor %}
+  </nav>
+</div>
+
+<h1 class="h3 wm-year-title">{{ character.name }}: {{ review.year }} in review</h1>
+<div class="wm-year-grid">
+  {% if review.show_private %}
+  <section class="wm-year-block" aria-labelledby="yr-coins">
+    <h2 id="yr-coins" class="h5">Coins</h2>
+    <p>Earned: <strong>{% if review.coins_earned %}{{ review.coins_earned|coins }}{% else %}None this year{% endif %}</strong></p>
+    <p>Spent: <strong>{% if review.coins_spent %}{{ review.coins_spent|coins }}{% else %}None this year{% endif %}</strong></p>
+  </section>
+  <section class="wm-year-block" aria-labelledby="yr-find">
+    <h2 id="yr-find" class="h5">Best find</h2>
+    {% if review.best_find %}<p><strong>{{ review.best_find.name }}</strong>{% if review.best_find.rarity %} ({{ review.best_find.get_rarity_display }}){% endif %}{% if review.best_find.value_cp %}<br>Worth {{ review.best_find.value_cp|coins }}{% endif %}</p>{% else %}<p>None this year</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if review.tile_count is not None %}
+  <section class="wm-year-block" aria-labelledby="yr-places">
+    <h2 id="yr-places" class="h5">Places visited</h2>
+    <p>Map tiles explored: <strong>{{ review.tile_count }}</strong></p>
+    {% if review.place_names %}<ul>{% for n in review.place_names %}<li>{{ n }}</li>{% endfor %}</ul>{% elif not review.tile_count %}<p>None this year</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if review.sessions is not None %}
+  <section class="wm-year-block" aria-labelledby="yr-sessions">
+    <h2 id="yr-sessions" class="h5">Sessions played: {{ review.sessions|length }}</h2>
+    {% if review.sessions %}<ul>{% for title, day in review.sessions %}<li>{{ title }} <span class="text-muted">{{ day|date:"j M" }}</span></li>{% endfor %}</ul>{% else %}<p>None this year</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if review.quests is not None %}
+  <section class="wm-year-block" aria-labelledby="yr-quests">
+    <h2 id="yr-quests" class="h5">Quests done: {{ review.quests|length }}</h2>
+    {% if review.quests %}<ul>{% for c in review.quests %}<li>{{ c.quest.name }} <span class="text-muted">{{ c.date|date:"j M" }}</span></li>{% endfor %}</ul>{% else %}<p>None this year</p>{% endif %}
+  </section>
+  {% endif %}
+  <section class="wm-year-block" aria-labelledby="yr-ach">
+    <h2 id="yr-ach" class="h5">Achievements</h2>
+    {% if review.achievements %}<ul>{% for a in review.achievements %}<li><strong>{{ a.display_title }}</strong> <span class="text-muted">{{ a.earned_on|date:"j M" }}</span>{% if a.note %}<br>{{ a.note }}{% endif %}</li>{% endfor %}</ul>{% else %}<p>None this year</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

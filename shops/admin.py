@@ -9,6 +9,7 @@ from .models import (
     ShopDepartment,
     ShopEnchantment,
     ShopStock,
+    ShopVisit,
     TownFixture,
 )
 
@@ -47,6 +48,13 @@ class ShopAdmin(admin.ModelAdmin):
                     "sell_percent",
                     "buy_percent",
                 )
+            },
+        ),
+        (
+            "Shopkeeper lines",
+            {
+                "fields": ("lines_first", "lines_return", "lines_sale", "lines_low_stock"),
+                "classes": ("collapse",),
             },
         ),
         (
@@ -131,3 +139,14 @@ class ShopBuyTagEntryAdmin(admin.ModelAdmin):
     ordering = ["shop", "tag"]
     autocomplete_fields = ["shop", "tag"]
     list_select_related = ["shop", "tag"]
+
+
+@admin.register(ShopVisit)
+class ShopVisitAdmin(admin.ModelAdmin):
+    list_display = ["character", "shop", "first_seen", "last_seen"]
+    list_filter = ["shop__club"]
+    search_fields = ["character__name", "shop__name"]
+    autocomplete_fields = ["character", "shop"]
+    readonly_fields = ["first_seen"]
+    list_select_related = ["character", "shop"]
+    ordering = ["-last_seen"]

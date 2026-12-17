@@ -1,0 +1,4 @@
+summary = "An agent can now propose a feat for 2014 rules, 2024 rules or both. A 2014 and a 2024 feat can share a name."
+audience = "admin"
+stories = ["A84", "A85", "A89"]
+agent_tools = ["propose_feat", "propose_feat_update"]

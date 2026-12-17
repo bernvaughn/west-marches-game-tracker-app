@@ -32,10 +32,8 @@ def test_payload_matches_weights(result, entries):
         assert s["angle"] == pytest.approx(e.weight / 4 * 360)
     for a, b in zip(p["slices"], p["slices"][1:], strict=False):
         assert a["end"] == pytest.approx(b["start"])
-    mid = (p["slices"][p["chosen"]]["start"] + p["slices"][p["chosen"]]["end"]) / 2
-    assert (p["final_rotation"] + mid) % 360 == pytest.approx(0, abs=0.01) or (
-        p["final_rotation"] + mid
-    ) % 360 == pytest.approx(360, abs=0.01)
+    chosen = p["slices"][p["chosen"]]
+    assert chosen["start"] <= (-p["final_rotation"]) % 360 <= chosen["end"]
 
 
 def test_single_entry_is_full_circle(character, action):

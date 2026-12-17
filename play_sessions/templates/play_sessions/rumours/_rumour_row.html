@@ -1,0 +1,36 @@
+<li class="list-group-item" id="rumour-{{ r.pk }}">
+  <p class="mb-1">{{ r.text }}</p>
+  {% if r.place_name %}
+  <p class="small mb-1">Place:
+    {% if r.place_url %}<a href="{{ r.place_url }}">{{ r.place_name }}</a>{% else %}{{ r.place_name }}{% endif %}
+  </p>
+  {% elif r.place_hidden %}
+  <p class="small text-muted mb-1">Somewhere you have not found yet</p>
+  {% endif %}
+  {% if r.quest_name %}
+  <p class="small mb-1">Quest:
+    {% if r.quest_url %}<a href="{{ r.quest_url }}">{{ r.quest_name }}</a>{% else %}{{ r.quest_name }}{% endif %}
+  </p>
+  {% endif %}
+  {% if can_manage %}
+  <p class="small text-muted mb-2">{{ r.count }} interested{% if r.names %}: {{ r.names|join:", " }}{% endif %}</p>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'play_sessions:rumour_edit' club.slug r.pk %}">Edit</a>
+    <form method="post" action="{% url 'play_sessions:rumour_close' club.slug r.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Close</button>
+    </form>
+  </div>
+  {% else %}
+  <form method="post" action="{% url 'play_sessions:rumour_interest' club.slug r.pk %}">
+    {% csrf_token %}
+    {% if r.wanted %}
+    <input type="hidden" name="want" value="0">
+    <button type="submit" class="btn btn-sm btn-primary" aria-pressed="true">You want to go there – undo</button>
+    {% else %}
+    <input type="hidden" name="want" value="1">
+    <button type="submit" class="btn btn-sm btn-outline-primary" aria-pressed="false">I want to go there</button>
+    {% endif %}
+  </form>
+  {% endif %}
+</li>

@@ -106,7 +106,9 @@ INSTALLED_APPS = [
     "newsletter",
     "player_items",
     "pets",
+    "goals",
     "sandbox",
+    "achievements",
 ]
 
 MIDDLEWARE = [
@@ -419,10 +421,17 @@ if DEMO_MODE:
         f" PRAGMA max_page_count={DEMO_MAX_DB_MB * 256};"
     )
 
-# Django drops INFO messages by default. The club transfer log must reach the server log.
+# Warnings and errors from every module reach the console, so the server log shows them.
+# The club transfer log also keeps its INFO lines. It does not propagate, so no line prints twice.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"mail.hooks_transfer": {"handlers": ["console"], "level": "INFO"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        "mail.hooks_transfer": {"handlers": ["console"], "level": "INFO", "propagate": False}
+    },
 }
+
+# Optional mail heartbeat: the mail worker sends a plain GET to this URL. Empty means off.
+MAIL_HEARTBEAT_URL = os.environ.get("MAIL_HEARTBEAT_URL", "").strip()

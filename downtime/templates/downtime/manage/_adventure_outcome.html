@@ -7,7 +7,7 @@
         <tbody>
           {% for reward, chance in reward_rows %}
             <tr>
-              <th scope="row"><a href="?prompt={{ prompt.key|urlencode }}&amp;choice={{ choice_index }}&amp;entry={{ forloop.counter0 }}">{{ reward.label }}</a></th>
+              <th scope="row"><a href="?prompt={{ prompt.key|urlencode }}&amp;choice={{ choice_index }}&amp;entry={{ forloop.counter0 }}">{{ reward.label }}</a>{% if reward.flavour %}<div class="small text-muted fst-italic">{{ reward.flavour }}</div>{% endif %}</th>
               <td>{{ chance|floatformat:1 }}%</td>
               <td>{{ reward.shown|yesno:"Yes,No" }}</td>
             </tr>

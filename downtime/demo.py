@@ -72,9 +72,19 @@ def seed_actions(club):
         ("The baker's thanks", 1, 500, [(bread, 2)]),
         ("The golden rolling pin", 1, 0, [(rolling_pin, 1)]),
     ]
+    flavours = {
+        "Burnt loaf, no pay": "The oven sputters out. The baker sighs and waves you off.",
+        "A day wage": "A quiet day of kneading. Honest work.",
+        "The golden rolling pin": "The baker presses it into your hands, eyes damp with pride.",
+    }
     for order, (label, weight, coins, items) in enumerate(table):
         entry = DowntimeEntry.objects.create(
-            action=action, label=label, weight=weight, coins=coins, order=order
+            action=action,
+            label=label,
+            weight=weight,
+            coins=coins,
+            order=order,
+            flavour=flavours.get(label, ""),
         )
         for item, quantity in items:
             DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=quantity)
@@ -175,6 +185,7 @@ def seed_adventure(club):
             weight=1,
             coins=0,
             order=0,
+            flavour="The ford is quiet. Nothing follows you across.",
         )
 
         # Outcome D.
@@ -185,6 +196,7 @@ def seed_adventure(club):
             weight=1,
             coins=0,
             order=0,
+            flavour="Stones tumble loose under your hands.",
         )
 
         # Outcome E: weighted table for Rope path (mirrors outcome_a).

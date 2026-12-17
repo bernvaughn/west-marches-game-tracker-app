@@ -99,7 +99,8 @@ def test_query_count_flat(login, player, club, open_shop, character, django_asse
     # +2 for item tags prefetch and view-mode helper in stock fragment.
     # +1 for offers_enchanting (the Remove enchantment button).
     # +1 for recording the member's visit (at most once an hour).
-    with django_assert_max_num_queries(67):
+    # +10 for the greeting: low stock, club zone, visit lookup and the visit save.
+    with django_assert_max_num_queries(77):
         card(client, club, open_shop, query="?view=table")
 
 

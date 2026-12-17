@@ -230,18 +230,24 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     "entries": (
         "Reward entries",
         "List of reward table entries. Each: label, weight (relative chance, >=1), "
-        "coins (copper, >=0), items (item_id + qty). Weight is relative chance, not a percent.",
+        "coins (copper, >=0), items (item_id + qty), flavour (optional, up to 200 characters). "
+        "Weight is relative chance, not a percent.",
         None,
     ),
     "adventure": (
         "Adventure",
         "Optional prompts with choices. The first prompt is the root; goes_to names a local "
         "prompt key or an outcome table. A gate is item_id, tag, or ability with min 1 to 30. "
-        "Entries default to shown; shown false is secret. Weight is relative chance and coins "
-        "are copper. Bundles may use item_ref for new items.",
+        "Entries default to shown; shown false is secret. Entries take an optional flavour. "
+        "Weight is relative chance and coins are copper. Bundles may use item_ref for new items.",
         None,
     ),
     "label": ("Label", "Short label for this reward entry.", None),
+    "flavour": (
+        "Flavour",
+        "Optional line the player reads under the result, up to 200 characters.",
+        None,
+    ),
     "weight": (
         "Weight (relative chance)",
         "Relative chance weight for this entry (1 or more).",

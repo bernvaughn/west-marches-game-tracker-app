@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Configure shared browser environment before importing Playwright
 sys.path.insert(0, str(ROOT))
-from scripts.browser_env import check_browser, use_shared_browser  # noqa: E402
+from scripts.browser_env import check_browser, use_shared_browser, wait_for_expression  # noqa: E402
 
 use_shared_browser()
 HEIGHTS = {1920: 1080, 1280: 800, 992: 800, 768: 1024, 390: 844, 320: 640}
@@ -54,6 +54,8 @@ CLIPPED_JS = """() => {
     if (el.closest('svg') || el.closest('.navbar')) continue;
     // Screen-reader-only text is clipped to 1px on purpose.
     if (el.classList.contains('wm-skip-link') || el.classList.contains('visually-hidden')) continue;
+    // Content in a closed <details> is not shown, so nobody sees it clipped.
+    if (el.checkVisibility && !el.checkVisibility()) continue;
     const st = getComputedStyle(el);
     if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 &&
         /(auto|scroll|hidden|clip)/.test(st.overflowX)) {
@@ -141,8 +143,8 @@ def _act(page, action):
         page.locator(f"{MODAL_OPENERS[action]}:visible").first.click()
     page.locator(f"{MODAL_SELECTORS[action]}:visible").first.click()
     page.wait_for_selector("#app-modal.show")
-    page.wait_for_function(
-        "document.querySelector('#app-modal .modal-content').children.length > 0"
+    wait_for_expression(
+        page, "document.querySelector('#app-modal .modal-content').children.length > 0"
     )
     page.wait_for_timeout(500)
 

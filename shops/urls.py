@@ -5,6 +5,7 @@ from .views import (
     buy,
     disenchant,
     enchant,
+    lines,
     manage,
     manage_buy_list,
     manage_enchantments,
@@ -20,6 +21,9 @@ urlpatterns = [
     path("<int:shop_id>/", browse.ShopDetailView.as_view(), name="detail"),
     path("<int:shop_id>/stock/", browse.StockFragmentView.as_view(), name="stock_fragment"),
     path(
+        "<int:shop_id>/greeting/", browse.GreetingFragmentView.as_view(), name="greeting_fragment"
+    ),
+    path(
         "<int:shop_id>/enchanting/",
         browse.EnchantingFragmentView.as_view(),
         name="enchanting_fragment",
@@ -30,6 +34,7 @@ urlpatterns = [
         browse.FavoriteToggleView.as_view(),
         name="stall_favorite_toggle",
     ),
+    path("<int:shop_id>/lines/", lines.shop_lines, name="shop_lines"),
     path("<int:shop_id>/buy/<int:stock_id>/", buy.buy, name="buy"),
     path("<int:shop_id>/enchant/<int:line_id>/", enchant.enchant, name="enchant"),
     path(

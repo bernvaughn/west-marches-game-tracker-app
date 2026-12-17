@@ -2,6 +2,8 @@
 
 import math
 
+from downtime.ev import entry_value_cp
+
 COLOURS = [
     "var(--wm-shop-ocean-deep)",
     "var(--wm-shop-forest-deep)",
@@ -17,6 +19,9 @@ RADIUS = 100
 SHORT_MAX = 12
 LABEL_RADIUS = 62
 NEUTRAL = "var(--wm-neutral)"
+CLOSE_FRACTION = 0.15
+EDGE_MARGIN = 0.02
+SECRET_NEIGHBOUR = "something better"
 
 
 def label_font_size(n):
@@ -78,7 +83,9 @@ def wheel_payload(result):
         return None
     entry = result.entry
     entries = list(
-        entry.outcome.entries.all() if entry.outcome_id else result.action.plain_entries()
+        entry.outcome.entries.prefetch_related("items__item")
+        if entry.outcome_id
+        else result.action.plain_entries().prefetch_related("items__item")
     )
     ids = [e.pk for e in entries]
     if result.entry_id not in ids:
@@ -113,10 +120,41 @@ def wheel_payload(result):
     chosen = ids.index(result.entry_id)
     n = len(slices)
     s = slices[chosen]
+    landing = None
+    if result.roll is not None and s["start"] <= result.roll * 360 < s["end"]:
+        landing = result.roll * 360
+    if landing is None:
+        final_rotation = round((-(s["start"] + s["end"]) / 2) % 360, 3)
+    else:
+        margin = EDGE_MARGIN * s["angle"]
+        shown = min(max(landing, s["start"] + margin), s["end"] - margin)
+        final_rotation = round((-shown) % 360, 3)
     return {
         "chosen": chosen,
-        "final_rotation": round((-(s["start"] + s["end"]) / 2) % 360, 3),
+        "final_rotation": final_rotation,
         "slices": slices,
-        "near_miss": {"prev": (chosen - 1) % n, "next": (chosen + 1) % n},
+        "has_roll": landing is not None,
+        "close": _close(entries, slices, chosen, landing),
         "label_size": label_font_size(n),
     }
+
+
+def _close(entries, slices, chosen, landing):
+    """Return the better neighbour the roll nearly landed on, or None."""
+    n = len(slices)
+    if landing is None or n < 2:
+        return None
+    s = slices[chosen]
+    limit = CLOSE_FRACTION * s["angle"]
+    if landing - s["start"] < limit:
+        index = (chosen - 1) % n
+        side = "prev"
+    elif s["end"] - landing < limit:
+        index = (chosen + 1) % n
+        side = "next"
+    else:
+        return None
+    if entry_value_cp(entries[index]) <= entry_value_cp(entries[chosen]):
+        return None
+    label = SECRET_NEIGHBOUR if slices[index]["secret"] else slices[index]["label"]
+    return {"side": side, "index": index, "neighbour_label": label}

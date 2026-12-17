@@ -129,6 +129,14 @@ class RewardForm(forms.Form):
     label = forms.CharField(label="Reward label", max_length=200)
     weight = forms.IntegerField(min_value=1, max_value=MAX_INT, initial=1)
     coins = CoinsField(required=False)
+    flavour = forms.CharField(
+        label="Flavour line",
+        max_length=200,
+        required=False,
+        widget=forms.TextInput(
+            attrs={"placeholder": "Optional line the player reads, e.g. 'The oven sputters out.'"}
+        ),
+    )
     shown = forms.BooleanField(label="Show to players", required=False, initial=True)
     position = forms.IntegerField(
         min_value=1, help_text="Position in the outcome table, starting at 1."

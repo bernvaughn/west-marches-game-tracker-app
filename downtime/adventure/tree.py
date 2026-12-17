@@ -369,6 +369,7 @@ def _upsert_entries(
             entry.weight = entry_data.get("weight", 1)
             entry.coins = entry_data.get("coins", 0)
             entry.shown = entry_data.get("shown", True)
+            entry.flavour = entry_data.get("flavour", "")
             entry.order = order_idx
             entry.save(using=action._state.db)
             payload_entry_ids.add(entry_id)
@@ -384,6 +385,7 @@ def _upsert_entries(
                 weight=entry_data.get("weight", 1),
                 coins=entry_data.get("coins", 0),
                 shown=entry_data.get("shown", True),
+                flavour=entry_data.get("flavour", ""),
                 order=order_idx,
             )
             payload_entry_ids.add(entry.id)
@@ -570,6 +572,8 @@ def tree_to_dict(action: DowntimeAction, include_secret: bool = True) -> dict[st
                             for item in entry.items.all()
                         ],
                     }
+                    if entry.flavour:
+                        entry_dict["flavour"] = entry.flavour
                     entries_data.append(entry_dict)
 
                 # Even if all entries are filtered out (secret-only outcome), keep the outcome
