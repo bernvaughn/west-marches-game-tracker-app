@@ -1,1 +1,36 @@
-{# Reward card: slice S4 fills this in. #}
+{% if reward_can_pick or reward_opened %}
+<section class="card wm-goal-rewards" aria-labelledby="goal-rewards-title">
+  <div class="card-body">
+    {% if reward_can_pick %}
+    <h2 class="h5" id="goal-rewards-title">Pick what opens</h2>
+    <p class="text-muted small">Only the GM sees this. Each pick opens today for the whole club.</p>
+    {% if reward_waiting %}
+    <form method="post" action="{{ reward_url }}">
+      {% csrf_token %}
+      {% for w in reward_waiting %}
+      <label class="wm-goal-reward-row">
+        <input type="checkbox" name="pick" value="{{ w.key }}" class="wm-goal-reward-check">
+        <span>
+          <span class="wm-goal-reward-name">{{ w.label }}: {{ w.name }}</span>
+          <span class="wm-goal-reward-hint text-muted small">{{ w.hint }}</span>
+        </span>
+      </label>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary wm-goal-reward-submit">Open picked rewards</button>
+    </form>
+    {% else %}
+    <p class="text-muted">Nothing is waiting to open. A closed shop, an upcoming quest or downtime action, or a hidden map location shows here.</p>
+    {% endif %}
+    {% endif %}
+    {% if reward_opened %}
+    <h2 class="h5{% if reward_can_pick %} mt-4{% endif %}"{% if not reward_can_pick %} id="goal-rewards-title"{% endif %}>What it opened</h2>
+    <ul class="wm-goal-reward-opened list-unstyled mb-0">
+      {% for r in reward_opened %}
+      <li>{{ r.label }}: {% if r.url %}<a href="{{ r.url }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}
+        <span class="text-muted small">Opened {{ r.opened_at|date }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
