@@ -2,10 +2,12 @@ from django.urls import path
 
 from .views import (
     club_transfer,
+    club_offers,
     clubs,
     core,
     design,
     feedback,
+    join,
     passwords,
     public,
     site_accounts,
@@ -15,6 +17,10 @@ from .views import (
 from .views.core import donate
 
 urlpatterns = [
+    path("join/<str:token>/", join.join, name="join"),
+    path("join/<str:token>/new-account/", join.join_new_account, name="join_new_account"),
+    path("invitations/<int:pk>/accept/", club_offers.offer_accept, name="offer_accept"),
+    path("invitations/<int:pk>/decline/", club_offers.offer_decline, name="offer_decline"),
     path("about/", public.about, name="about"),
     path("plans/", public.plans, name="plans"),
     path("changelog/", public.changelog, name="changelog"),
