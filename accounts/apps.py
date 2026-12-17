@@ -1,79 +1,131 @@
-"""Accounts app configuration."""
-
 from django.apps import AppConfig
 
 
-def is_admin(user, club=None):
-    """Return True if user is a club admin or site admin.
-
-    Args:
-        user: Django user instance
-        club: Club instance (optional). If None, checks if user is site admin.
-
-    Returns:
-        bool: True if user is admin, False otherwise
-    """
-    if user.is_superuser:
-        return True
-    if club is not None and hasattr(club, "owner") and club.owner.is_superuser:
-        return True
-    return False
+def is_admin(r):
+    return bool(r.user.is_superuser or (r.membership and r.membership.is_club_admin))
 
 
-def is_gm(user, club=None):
-    """Return True if user is a game master.
-
-    Args:
-        user: Django user instance
-        club: Club instance (optional). If None, checks if user is site admin.
-
-    Returns:
-        bool: True if user is GM, False otherwise
-    """
-    if user.is_superuser:
-        return True
-    if club is not None and hasattr(club, "owner") and club.owner.is_superuser:
-        return True
-    return False
+def is_gm(r):
+    return bool(r.user.is_superuser or (r.membership and r.membership.is_game_master))
 
 
-def is_gm_or_admin(user, club=None):
-    """Return True if user is a game master or club admin.
-
-    Args:
-        user: Django user instance
-        club: Club instance (optional). If None, checks if user is site admin.
-
-    Returns:
-        bool: True if user is GM or admin, False otherwise
-    """
-    return is_gm(user, club) or is_admin(user, club)
+def is_gm_or_admin(r):
+    return bool(
+        r.user.is_superuser
+        or (r.membership and (r.membership.is_game_master or r.membership.is_club_admin))
+    )
 
 
-def is_member(user, club=None):
-    """Return True if user is a member of the club.
+def is_member(r):
+    return r.membership is not None
 
-    Args:
-        user: Django user instance
-        club: Club instance (optional). If None, checks if user is authenticated.
 
-    Returns:
-        bool: True if user is a member, False otherwise
-    """
-    if not user.is_authenticated:
-        return False
-    if club is not None and hasattr(club, "owner"):
-        membership = (
-            hasattr(club, "membership_set") and club.membership_set.filter(user=user).exists()
+def not_admin(r):
+    return not is_admin(r)
+
+
+def not_gm_or_admin(r):
+    return not is_gm_or_admin(r)
+
+
+def has_donate_url(r):
+    from django.conf import settings
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    from .models import SiteSettings
+
+    donate_url = SiteSettings.load().donate_url
+    return bool(
+        donate_url
+        and url_has_allowed_host_and_scheme(
+            donate_url, allowed_hosts=settings.ALLOWED_HOSTS, require_https=True
         )
-        return membership
-    return True
+    )
 
 
 class AccountsConfig(AppConfig):
-    default_auto_field = "django.db.models.BigAutoField"
     name = "accounts"
 
     def ready(self):
-        # Import signals to register app configurations
-        import accounts.signals  # noqa: F401
+        from wishlist.providers import WishlistDashboardProvider
+
+        from . import approvals, navigation
+        from .approval_providers import open_messages
+        from .dashboard_providers import (
+            ConsumablesDashboardProvider,
+            DowntimeDashboardProvider,
+            HeaderDashboardProvider,
+            MapDashboardProvider,
+            MessagesDashboardProvider,
+            MyMessagesDashboardProvider,
+            NoticesDashboardProvider,
+            PlayerShopDashboardProvider,
+            QuestsDashboardProvider,
+            QuickActionsProvider,
+            register_provider,
+        )
+        from .dashboard_ready import ReadyDashboardProvider
+        from .ratelimit import clear_login_failures
+        from .signals import password_set
+
+        password_set.connect(clear_login_failures, dispatch_uid="accounts.clear_login_failures")
+        approvals.register(open_messages)
+        register_provider(QuickActionsProvider())
+        reg = navigation.register
+        reg(
+            "home",
+            "Dashboard",
+            "accounts:player_dashboard",
+            is_member,
+            5,
+            icon="speedometer2",
+            shortcut_order=0,
+            shortcut_label="Dashboard",
+            also_current=("club_home",),
+        )
+        reg("club", "People", "accounts:index", None, 10, icon="people")
+        reg(
+            "club",
+            "Message the admins",
+            "accounts:message_new",
+            is_member,
+            20,
+            icon="chat-left-text",
+        )
+        reg(
+            "items",
+            "Request stock",
+            "accounts:stock_request_new",
+            is_member,
+            30,
+            icon="box-arrow-up",
+        )
+        reg("club", "Invited people", "accounts:whitelist", is_admin, 30, icon="person-check")
+        reg("club", "Inbox", "accounts:message_inbox", is_admin, 40, icon="inbox")
+        reg("club", "Club settings", "accounts:club_settings", is_admin, 50, icon="gear")
+
+        # Account links (visible to all authenticated users, not club-specific)
+        reg("account", "Your clubs", "home", lambda r: True, 10, icon="houses", club_required=False)
+        reg(
+            "account",
+            "Change password",
+            "password_change",
+            lambda r: True,
+            20,
+            icon="key",
+            club_required=False,
+        )
+        reg("account", "Donate", "donate", has_donate_url, 30, icon="heart", club_required=False)
+
+        # Register built-in dashboard providers
+        register_provider(HeaderDashboardProvider())
+        register_provider(ReadyDashboardProvider())
+        register_provider(QuestsDashboardProvider())
+        register_provider(NoticesDashboardProvider())
+        register_provider(DowntimeDashboardProvider())
+        register_provider(MapDashboardProvider())
+        register_provider(MessagesDashboardProvider())
+        register_provider(MyMessagesDashboardProvider())
+        register_provider(PlayerShopDashboardProvider())
+        register_provider(ConsumablesDashboardProvider())
+        register_provider(WishlistDashboardProvider())
