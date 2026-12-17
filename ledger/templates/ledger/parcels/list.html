@@ -1,0 +1,53 @@
+{% extends "ledger/base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Loot Parcels for {{ club.name }}</h1>
+</div>
+<div class="mb-3">
+    <a href="{% url 'ledger:parcel_create' club.slug %}" class="btn btn-primary">
+        New Parcel
+    </a>
+</div>
+
+{% if parcels %}
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Coins</th>
+                <th>Created By</th>
+                <th>Updated</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for parcel in parcels %}
+            <tr>
+                <td>{{ parcel.name }}</td>
+                <td>{{ parcel.coins }}</td>
+                <td>{{ parcel.created_by.get_full_name|default:"" }}</td>
+                <td>{{ parcel.updated|date:"M d, Y" }}</td>
+                <td>
+                    <a href="{% url 'ledger:parcel_edit' club.slug parcel.id %}" class="btn btn-sm btn-outline-secondary">
+                        Edit
+                    </a>
+                    <form action="{% url 'ledger:parcel_delete' club.slug parcel.id %}" method="post" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            Delete
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="text-center">
+    <p>No parcels found. <a href="{% url 'ledger:parcel_create' club.slug %}">Create one</a>.</p>
+</div>
+{% endif %}
+{% endblock %}
