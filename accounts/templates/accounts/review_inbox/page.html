@@ -1,69 +1,19 @@
 {% extends "base.html" %}
-
+{% load static %}
+{% block title %}Review inbox · {{ APP_NAME }}{% endblock %}
 {% block content %}
-<div class="container my-5">
-    <h1 class="mb-4">{{ page_header }}</h1>
-
-    <div class="row g-3">
-        <div class="col-12 col-lg-5">
-            <div id="inbox-list" class="list-group">
-                {% if items %}
-                    {% for item in items %}
-                        <a class="list-group-item list-group-item-action"
-                           data-inbox-row
-                           href="{{ item.open_url }}"
-                           data-preview-url="{% url 'accounts:review_inbox_preview' item.source item.item_key %}"
-                           data-item-key="{{ item.item_key }}"
-                           data-quick-approve="{{ item.quick_approve|yesno:'True,False' }}"
-                           data-quick-reject="{{ item.quick_reject|yesno:'True,False' }}">
-                            <h5 class="mb-1">{{ item.title }}</h5>
-                            <small class="text-muted">{{ item.who }}</small>
-                            <br>
-                            <small class="text-muted">{{ item.source_label }} • {{ item.created|date:"M d, Y" }}</small>
-                        </a>
-                    {% endfor %}
-                {% else %}
-                    <div class="list-group-item text-center">
-                        Nothing is waiting for you.
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-
-        <div class="col-12 col-lg-7">
-            <div id="inbox-preview" class="mt-4">
-                {% if preview_html %}
-                    {{ preview_html|safe }}
-                {% else %}
-                    <div class="alert alert-info">
-                        Nothing is selected.
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
-    <div class="mt-4">
-        <ul class="nav nav-tabs" id="inbox-tabs">
-            <li class="nav-item">
-                <a class="nav-link active" href="#" id="all-tab">All</a>
-            </li>
-            {% for source in visible_sources %}
-                <li class="nav-item">
-                    <a class="nav-link {% if source_filter == source.key %}active{% endif %}"
-                       href="?source={{ source.key }}">{{ source.label }} ({{ source_counts[source.key] }})</a>
-                </li>
-            {% endfor %}
-        </ul>
-    </div>
-
-    <div id="inbox-hint" class="mt-4 text-muted" aria-live="polite">
-        <p>Use <kbd>j</kbd>/<kbd>k</kbd> to move, <kbd>a</kbd> to approve, <kbd>r</kbd> to reject, and <kbd>o</kbd> to open.</p>
-    </div>
+{% include "components/page_header.html" with title="Review inbox" subtitle="Everything waiting for a yes or no, oldest first." %}
+<nav class="mb-3" aria-label="Filter by source">
+  <a class="btn btn-sm {% if not source_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounts:review_inbox' club.slug %}">All ({{ total }})</a>
+  {% for source, count in source_counts %}
+  <a class="btn btn-sm {% if source_filter == source.key %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounts:review_inbox' club.slug %}?source={{ source.key }}">{{ source.label }} ({{ count }})</a>
+  {% endfor %}
+</nav>
+<p class="text-muted small mb-2">j/k move, a approve, r reject, o open</p>
+<p id="inbox-hint" class="small text-muted" aria-live="polite"></p>
+<div class="row g-3">
+  <div class="col-12 col-lg-5" id="inbox-list">{% include "accounts/review_inbox/_list.html" %}</div>
+  <div class="col-12 col-lg-7" id="inbox-preview"></div>
 </div>
-
-{% endblock %}
-
-{% block extra_js %}
 <script src="{% static 'js/review_inbox.js' %}" defer></script>
 {% endblock %}

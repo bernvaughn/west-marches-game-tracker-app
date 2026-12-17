@@ -1,157 +1,146 @@
-"""Review inbox views.
-
-This module contains the views for the review inbox functionality.
-"""
+"""Review inbox views: one list of waiting items from every registered source."""
 
 from __future__ import annotations
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils.translation import gettext_lazy as _
+from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
 from accounts.apps import is_gm_or_admin
+from accounts.htmx import is_htmx, set_hx_headers
 from accounts.review_inbox import (
+    ACTIONS,
     ALREADY_DECIDED,
+    OPEN_PAGE,
     InboxDecisionError,
     source_for,
     sources_for,
 )
 
+REASON_MAX = 500
 
-@login_required
-def review_inbox(request):
-    """Review inbox list view."""
+
+def _gate(request):
     if not is_gm_or_admin(request):
-        raise Http404(_("Not authorized"))
+        raise Http404("Not found")
 
-    source_filter = request.GET.get("source")
-    if source_filter:
-        source = source_for(request, source_filter)
-        if not source:
-            raise Http404(_("Source not found"))
 
-    # Get visible sources in registration order
-    visible_sources = sources_for(request)
-
-    # Collect items from all visible sources
+def _collect(request, source_key):
+    """Return (sources, items, counts) for the chosen filter. Items are oldest first."""
+    sources = sources_for(request)
+    counts = []
     items = []
-    for source in visible_sources:
-        items.extend(source.items(request))
+    for source in sources:
+        found = source.items(request)
+        counts.append((source, len(found)))
+        if not source_key or source.key == source_key:
+            items.extend(found)
+    items.sort(key=lambda i: (i.created, i.source, i.item_key))
+    return counts, items
 
-    # Sort by created date, then source, then item_key
-    items.sort(key=lambda item: (item.created, source_filter or "", item.item_key))
 
-    # Count items per source for filter links
-    source_counts = {}
-    for source in visible_sources:
-        count = sum(1 for item in source.items(request))
-        source_counts[source.key] = count
-
-    context = {
-        "items": items,
-        "source_filter": source_filter,
-        "visible_sources": visible_sources,
-        "source_counts": source_counts,
+def _list_context(request, source_key):
+    counts, items = _collect(request, source_key)
+    labels = {s.key: s.label for s, _n in counts}
+    rows = [(item, labels.get(item.source, item.source)) for item in items]
+    return {
+        "source_counts": counts,
+        "rows": rows,
+        "total": sum(n for _s, n in counts),
+        "source_filter": source_key,
     }
-    return render(request, "accounts/templates/accounts/review_inbox/page.html", context)
+
+
+def _filter_key(request, value):
+    value = (value or "").strip()
+    if value and source_for(request, value) is None:
+        raise Http404("Not found")
+    return value
 
 
 @login_required
-def review_inbox_preview(request, source: str, item_key: str):
-    """Preview view for a specific item."""
-    if not is_gm_or_admin(request):
-        raise Http404(_("Not authorized"))
-
-    source_obj = source_for(request, source)
-    if not source_obj:
-        raise Http404(_("Source not found"))
-
-    item = None
-    for item_candidate in source_obj.items(request):
-        if item_candidate.item_key == item_key:
-            item = item_candidate
-            break
-
-    if not item:
-        raise Http404(_("Item not found"))
-
-    try:
-        html = source_obj.preview(request, item_key)
-    except InboxDecisionError:
-        raise Http404(_("Item not found")) from None
-
-    context = {
-        "item": item,
-        "source": source_obj,
-        "html": html,
-    }
-    return render(request, "accounts/templates/accounts/review_inbox/_preview.html", context)
-
-
-@require_POST
-@login_required
-def review_inbox_decide(request, source: str, item_key: str):
-    """Decide view for a specific item."""
-    if not is_gm_or_admin(request):
-        raise Http404(_("Not authorized"))
-
-    source_obj = source_for(request, source)
-    if not source_obj:
-        raise Http404(_("Source not found"))
-
-    item = None
-    for item_candidate in source_obj.items(request):
-        if item_candidate.item_key == item_key:
-            item = item_candidate
-            break
-
-    if not item:
-        # Show "already decided" toast and return list
-        messages.warning(request, ALREADY_DECIDED)
-        return redirect(reverse("accounts:review_inbox") + f"?source={source}")
-
-    action = request.POST.get("action")
-    reason = request.POST.get("reason", "").strip()[:500]
-
-    if action not in ("approve", "reject"):
-        messages.error(request, _("Invalid action"))
-        return redirect(reverse("accounts:review_inbox") + f"?source={source}")
-
-    # Check quick flags
-    if action == "approve" and not item.quick_approve:
-        messages.warning(request, _("Quick approve is not allowed for this item"))
-        return redirect(reverse("accounts:review_inbox") + f"?source={source}")
-
-    if action == "reject" and not item.quick_reject:
-        messages.warning(request, _("Quick reject is not allowed for this item"))
-        return redirect(reverse("accounts:review_inbox") + f"?source={source}")
-
-    try:
-        with transaction.atomic():
-            text = source_obj.decide(request, item_key, action, reason)
-    except InboxDecisionError as e:
-        messages.warning(request, e.message)
-        return redirect(reverse("accounts:review_inbox") + f"?source={source}")
-
-    # Return refreshed list with toast
-    return render(
-        request,
-        "accounts/templates/accounts/review_inbox/_list.html",
-        {
-            "items": [item for item in source_obj.items(request)],  # Re-fetch sorted items
-            "source_filter": source,
-            "visible_sources": sources_for(request),
-            "source_counts": {
-                s.key: sum(1 for i in s.items(request)) for s in sources_for(request)
-            },
-            "toast": {
-                "type": "success" if action == "approve" else "warning",
-                "message": text,
-            },
-        },
+def review_inbox(request, club_slug):
+    _gate(request)
+    source_key = _filter_key(request, request.GET.get("source"))
+    ctx = _list_context(request, source_key)
+    template = (
+        "accounts/review_inbox/_list.html"
+        if is_htmx(request)
+        else "accounts/review_inbox/page.html"
     )
+    return render(request, template, ctx)
+
+
+def _find_item(source, request, item_key):
+    for item in source.items(request):
+        if item.item_key == item_key:
+            return item
+    return None
+
+
+@login_required
+def review_inbox_preview(request, club_slug, source, item_key):
+    _gate(request)
+    src = source_for(request, source)
+    if src is None:
+        raise Http404("Not found")
+    item = _find_item(src, request, item_key)
+    if item is None:
+        raise Http404("Not found")
+    try:
+        html = src.preview(request, item_key)
+    except InboxDecisionError as exc:
+        raise Http404(str(exc)) from exc
+    ctx = {
+        "item": item,
+        "source": src,
+        "html": mark_safe(html),  # noqa: S308 - the source returns safe HTML
+        "source_filter": _filter_key(request, request.GET.get("filter")),
+    }
+    return render(request, "accounts/review_inbox/_preview.html", ctx)
+
+
+@login_required
+@require_POST
+def review_inbox_decide(request, club_slug):
+    _gate(request)
+    action = request.POST.get("action", "")
+    if action not in ACTIONS:
+        return HttpResponseBadRequest("Unknown action")
+    src = source_for(request, request.POST.get("source", ""))
+    if src is None:
+        raise Http404("Not found")
+    item_key = request.POST.get("item_key", "")
+    reason = request.POST.get("reason", "").strip()[:REASON_MAX]
+    source_key = _filter_key(request, request.POST.get("filter"))
+
+    toast_type = "warning"
+    item = _find_item(src, request, item_key)
+    if item is None:
+        text = ALREADY_DECIDED
+    elif not (item.quick_approve if action == "approve" else item.quick_reject):
+        text = OPEN_PAGE
+    else:
+        try:
+            with transaction.atomic():
+                text = src.decide(request, item_key, action, reason)
+            toast_type = "success"
+        except InboxDecisionError as exc:
+            text = str(exc)
+
+    if is_htmx(request):
+        response = render(
+            request, "accounts/review_inbox/_list.html", _list_context(request, source_key)
+        )
+        return set_hx_headers(response, trigger={"toast": {"message": text, "type": toast_type}})
+    flash = messages.success if toast_type == "success" else messages.warning
+    flash(request, text)
+    url = reverse("accounts:review_inbox", kwargs={"club_slug": club_slug})
+    if source_key:
+        url += f"?source={source_key}"
+    return redirect(url)

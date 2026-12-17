@@ -1,146 +1,139 @@
-"""Keyboard navigation for the review inbox.
+/* Review inbox keys: j/k move, a approve, r reject, o open. */
+(function () {
+  "use strict";
 
-This script handles keyboard navigation for the review inbox page.
-It listens for keydown events and performs actions based on the keys pressed.
-"""
+  function init() {
+    var list = document.getElementById("inbox-list");
+    var pane = document.getElementById("inbox-preview");
+    if (!list || !pane || list.dataset.inboxReady) return;
+    list.dataset.inboxReady = "1";
+    var index = -1;
 
-import { jQuery } from 'jquery'
+    function rows() {
+      return Array.prototype.slice.call(list.querySelectorAll("[data-inbox-row]"));
+    }
 
-document.addEventListener('DOMContentLoaded', function () {
-    // Wait for the DOM to be ready
-    const $ = jQuery;
+    function hint(text) {
+      var el = document.getElementById("inbox-hint");
+      if (el) el.textContent = text;
+    }
 
-    // Track the currently selected row
-    let selectedRow = null;
+    function select(i, load) {
+      var all = rows();
+      all.forEach(function (r) {
+        r.classList.remove("active");
+        r.removeAttribute("aria-current");
+      });
+      if (!all.length) {
+        index = -1;
+        pane.innerHTML = "";
+        pane.dataset.settledKey = "";
+        return;
+      }
+      index = Math.max(0, Math.min(i, all.length - 1));
+      var row = all[index];
+      row.classList.add("active");
+      row.setAttribute("aria-current", "true");
+      row.scrollIntoView({ block: "nearest" });
+      hint("");
+      if (load !== false && window.htmx) {
+        window.htmx.ajax("GET", row.dataset.previewUrl, { target: "#inbox-preview", swap: "innerHTML" });
+      }
+    }
 
-    // Listen for keydown events in the capture phase
-    window.addEventListener('keydown', function (e) {
-        // Skip if modifier keys are pressed or if we're in an IME composition
-        if (e.ctrlKey || e.metaKey || e.altKey || e.ime) {
-            return;
-        }
+    function current() {
+      return index >= 0 ? rows()[index] : null;
+    }
 
-        // Skip if focus is in an input, textarea, select, or contenteditable
-        const target = e.target;
-        if (target && (target.tagName === 'INPUT' || 
-                      target.tagName === 'TEXTAREA' || 
-                      target.tagName === 'SELECT' || 
-                      (target.contentEditable !== 'false' && target.contentEditable !== 'inherit'))) {
-            // Special case: in #inbox-reason, Escape blurs the box
-            if (e.key === 'Escape' && $('#inbox-reason').is(':focus')) {
-                $('#inbox-reason').blur();
-                return;
-            }
-            return;
-        }
+    function previewMatches(row) {
+      var card = pane.querySelector("[data-preview-key]");
+      // htmx binds the new forms when the swap settles, so wait for that too.
+      return (
+        !!card &&
+        card.dataset.previewKey === row.dataset.itemKey &&
+        pane.dataset.settledKey === row.dataset.itemKey
+      );
+    }
 
-        // Handle arrow keys for navigation
-        if (e.key === 'ArrowDown' || e.key === 'j') {
+    function isTyping(t) {
+      if (!t || !t.tagName) return false;
+      var tag = t.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable;
+    }
+
+    window.addEventListener(
+      "keydown",
+      function (e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+        if (document.querySelector(".modal.show")) return;
+        if (isTyping(e.target)) {
+          if (e.target.id === "inbox-reason" && e.key === "Escape") {
             e.preventDefault();
-            moveSelection(1);
-        } else if (e.key === 'ArrowUp' || e.key === 'k') {
-            e.preventDefault();
-            moveSelection(-1);
-        } else if (e.key === 'Enter' && $('#inbox-reason').is(':focus')) {
-            // Submit reject form
-            $('#inbox-reason').closest('form').submit();
-        } else if (e.key === 'o') {
-            // Open the selected row
-            if (selectedRow) {
-                window.location.href = selectedRow.href;
-            }
-        } else if (e.key === 'a' || e.key === 'A') {
-            // Approve the selected row
-            if (selectedRow) {
-                submitAction('approve');
-            } else {
-                // Show hint if no row is selected
-                $('#inbox-hint').text('Select a row first (j/k) to approve');
-            }
-        } else if (e.key === 'r' || e.key === 'R') {
-            // Focus the reason box
-            if (selectedRow) {
-                $('#inbox-reason').focus();
-            } else {
-                $('#inbox-hint').text('Select a row first (j/k) to reject');
-            }
-        } else if (e.key === 'Escape') {
-            // Leave reason box if focused
-            if ($('#inbox-reason').is(':focus')) {
-                $('#inbox-reason').blur();
-            }
+            e.target.blur();
+          }
+          return;
         }
-    }, true); // capture phase
-
-    function moveSelection(delta) {
-        const rows = $('.list-group-item[data-inbox-row]');
-        if (rows.length === 0) return;
-
-        let index = -1;
-        rows.each(function (i, row) {
-            if (selectedRow === row) {
-                index = i;
-            }
-        });
-
-        index += delta;
-        if (index < 0) index = 0;
-        if (index >= rows.length) index = rows.length - 1;
-
-        selectedRow = rows.eq(index)[0];
-        rows.removeClass('active');
-        $(selectedRow).addClass('active');
-        $(selectedRow).attr('aria-current', 'true');
-
-        // Scroll the selected row into view
-        selectedRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-        // Load preview
-        loadPreview(selectedRow);
-    }
-
-    function loadPreview(row) {
-        const previewUrl = $(row).data('preview-url');
-        if (previewUrl) {
-            $.ajax({
-                url: previewUrl,
-                success: function (data) {
-                    $('#inbox-preview').html(data);
-                },
-                error: function () {
-                    $('#inbox-preview').html('<div class="alert alert-danger">Error loading preview</div>');
-                }
-            });
-        } else {
-            $('#inbox-preview').html('<div class="alert alert-info">No preview available</div>');
+        var row = current();
+        var key = e.key;
+        if (key === "j" || key === "ArrowDown") {
+          e.preventDefault();
+          select(index + 1);
+        } else if (key === "k" || key === "ArrowUp") {
+          e.preventDefault();
+          select(index < 0 ? 0 : index - 1);
+        } else if (key === "a" || key === "r") {
+          e.preventDefault();
+          if (!row) return;
+          var approve = key === "a";
+          if (row.dataset[approve ? "quickApprove" : "quickReject"] !== "1") {
+            hint("This one needs more than yes or no. Press o to open its page.");
+            return;
+          }
+          if (!previewMatches(row)) {
+            hint("The preview is still loading. Try again.");
+            return;
+          }
+          if (approve) {
+            var btn = document.querySelector("#inbox-approve button[type=submit]");
+            if (btn) btn.click();
+          } else {
+            var reason = document.getElementById("inbox-reason");
+            if (reason) reason.focus();
+          }
+        } else if (key === "o") {
+          if (!row) return;
+          e.preventDefault();
+          window.location.href = row.getAttribute("href");
         }
-    }
+      },
+      true
+    );
 
-    function submitAction(action) {
-        const row = selectedRow;
-        if (!row) return;
-
-        const form = $(row).closest('form') || $('#inbox-approve');
-        if (action === 'approve') {
-            form.submit();
-        } else if (action === 'reject') {
-            // Ensure reason is filled
-            if (!$('#inbox-reason').val().trim()) {
-                $('#inbox-hint').text('Please enter a reason for rejection');
-                return;
-            }
-            form.submit();
-        }
-    }
-
-    // Initialize: select the first row on load
-    $(document).ready(function () {
-        const firstRow = $('.list-group-item[data-inbox-row]').first();
-        if (firstRow.length) {
-            selectedRow = firstRow[0];
-            $(selectedRow).addClass('active');
-            $(selectedRow).attr('aria-current', 'true');
-            loadPreview(selectedRow);
-        }
+    list.addEventListener("click", function (e) {
+      var row = e.target.closest("[data-inbox-row]");
+      if (!row) return;
+      e.preventDefault();
+      select(rows().indexOf(row));
     });
-});
+
+    document.body.addEventListener("htmx:afterSettle", function (e) {
+      if (e.detail && e.detail.target === pane) {
+        var card = pane.querySelector("[data-preview-key]");
+        pane.dataset.settledKey = card ? card.dataset.previewKey : "";
+      }
+    });
+
+    document.body.addEventListener("htmx:afterSwap", function (e) {
+      if (e.detail && e.detail.target && e.detail.target.id === "inbox-list") {
+        if (pane.contains(document.activeElement)) document.activeElement.blur();
+        select(index);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

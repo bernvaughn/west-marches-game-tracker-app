@@ -62,65 +62,34 @@ class InboxSource(Protocol):
 
 
 class InboxDecisionError(Exception):
-    """Exception raised when a decision cannot be made."""
-
-    def __init__(self, message: str):
-        self.message = message
-        super().__init__(message)
+    """A source refused a decision. Its text is the toast text."""
 
 
-class InboxSourceRegistry:
-    """Registry of inbox sources."""
-
-    def __init__(self):
-        self._sources: dict[str, InboxSource] = {}
-        self._source_order: list[str] = []
-
-    def register(self, source: InboxSource) -> InboxSource:
-        """Register a source. Idempotent - registering the same key again is a no-op."""
-        if source.key in self._sources:
-            return self._sources[source.key]
-        self._sources[source.key] = source
-        self._source_order.append(source.key)
-        return source
-
-    def unregister(self, key: str) -> None:
-        """Unregister a source by key (for test fixtures)."""
-        if key in self._sources:
-            del self._sources[key]
-            self._source_order = [k for k in self._source_order if k != key]
-
-    def sources_for(self, request) -> list[InboxSource]:
-        """Return visible sources in registration order."""
-        return [source for source in self._sources.values() if source.visible(request)]
-
-    def source_for(self, request, key: str) -> InboxSource | None:
-        """Return source by key or None if missing or not visible."""
-        source = self._sources.get(key)
-        if source and source.visible(request):
-            return source
-        return None
+_sources: dict[str, InboxSource] = {}
 
 
-# Global registry instance
-_sources_registry = InboxSourceRegistry()
+def register(source: InboxSource) -> InboxSource:
+    """Register a source. Registering the same object again is a no-op."""
+    existing = _sources.get(source.key)
+    if existing is not None and existing is not source:
+        raise ValueError(f"A different inbox source already uses the key {source.key!r}.")
+    _sources[source.key] = source
+    return source
 
 
-def register_source(source: InboxSource) -> InboxSource:
-    """Register a source with the global registry."""
-    return _sources_registry.register(source)
-
-
-def unregister_source(key: str) -> None:
-    """Unregister a source by key."""
-    _sources_registry.unregister(key)
+def unregister(key: str) -> None:
+    """Remove a source by key (for test fixtures)."""
+    _sources.pop(key, None)
 
 
 def sources_for(request) -> list[InboxSource]:
-    """Return visible sources in registration order."""
-    return _sources_registry.sources_for(request)
+    """Return the sources visible to this request, in registration order."""
+    return [s for s in _sources.values() if s.visible(request)]
 
 
 def source_for(request, key: str) -> InboxSource | None:
-    """Return source by key or None if missing or not visible."""
-    return _sources_registry.source_for(request, key)
+    """Return the source with this key, or None if missing or not visible."""
+    source = _sources.get(key)
+    if source is not None and source.visible(request):
+        return source
+    return None
