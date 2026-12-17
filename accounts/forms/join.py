@@ -1,0 +1,65 @@
+"""Sign-up form for people who join a club through an invite link."""
+
+from django import forms
+from django.contrib.auth import password_validation
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+
+from accounts.models import User
+from accounts.passwords import save_password_history
+
+
+class JoinSignUpForm(forms.Form):
+    """Create an account from an invite link: email, display name, password twice."""
+
+    email = forms.EmailField(
+        max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+    display_name = forms.CharField(max_length=100)
+    password1 = forms.CharField(widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    password2 = forms.CharField(widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise ValidationError("You already have an account. Sign in instead.")
+        return email
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get("password1")
+        password2 = cleaned_data.get("password2")
+
+        if password1 and password2 and password1 != password2:
+            self.add_error("password2", "The two passwords do not match.")
+
+        if password1 and not self.errors.get("password1"):
+            user = User(
+                email=cleaned_data.get("email") or "",
+                display_name=cleaned_data.get("display_name") or "",
+            )
+            try:
+                password_validation.validate_password(password1, user=user)
+            except ValidationError as exc:
+                self.add_error("password2", exc.messages)
+        return cleaned_data
+
+    def save(self):
+        """Create the user and record the password in history.
+
+        Returns the new user, or None when an email race loses and the error
+        is already on the form.
+        """
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    self.cleaned_data["email"],
+                    password=self.cleaned_data["password1"],
+                    display_name=self.cleaned_data["display_name"],
+                )
+                save_password_history(user, self.cleaned_data["password1"])
+        except IntegrityError:
+            self.add_error("email", "You already have an account. Sign in instead.")
+            return None
+        return user
