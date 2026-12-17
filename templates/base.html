@@ -1,4 +1,4 @@
-{% load static accounts_tags %}<!doctype html>
+{% load static accounts_tags static_bundles %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -7,47 +7,13 @@
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'favicon.ico' %}" sizes="32x32">
   <link rel="stylesheet" href="{% static 'vendor/bootswatch-5.3.3/journal/bootstrap.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
-  <link rel="stylesheet" href="{% static 'css/nav_roles.css' %}">
-  <link rel="stylesheet" href="{% static 'css/components.css' %}">
-  <link rel="stylesheet" href="{% static 'css/coins.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/accounts.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/quests.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/characters.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/build_skills.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/build_features.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/build_choices.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/build_history.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/catalogue.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/agent.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/shops.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/goals.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/town_scene.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/memorial.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/containers.css' %}">
-  <link rel="stylesheet" href="{% static 'css/areas/downtime.css' %}">
-  <link rel="stylesheet" href="{% static 'css/sessions.css' %}">
-  <link rel="stylesheet" href="{% static 'css/item_picker.css' %}">
-  <link rel="stylesheet" href="{% static 'css/print.css' %}" media="print">
+  {% bundled_css %}
   {# htmx 2.0.4, vendored #}
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
   <script src="{% static 'htmx.min.js' %}" defer></script>
   <script src="{% static 'vendor/bootstrap-5.3.3/js/bootstrap.bundle.min.js' %}" defer></script>
-  <script src="{% static 'js/modal.js' %}" defer></script>
-  <script src="{% static 'pets/corral.js' %}" defer></script>
-  <script src="{% static 'js/print_frame.js' %}" defer></script>
-  <script src="{% static 'js/tooltips.js' %}" defer></script>
-  <script src="{% static 'js/toast.js' %}" defer></script>
-  <script src="{% static 'js/shortcuts.js' %}" defer></script>
-  <script src="{% static 'js/menu_search.js' %}" defer></script>
-  <script src="{% static 'js/container_open.js' %}" defer></script>
-  <script src="{% static 'js/print_page.js' %}" defer></script>
-  <script src="{% static 'js/clipboard.js' %}" defer></script>
-  <script src="{% static 'js/item_picker.js' %}" defer></script>
-  <script src="{% static 'js/htmx_errors.js' %}" defer></script>
-  <script src="{% static 'js/submit_once.js' %}" defer></script>
+  {% bundled_js %}
 {% keyboard_shortcuts as kb %}
-  <script src="{% static 'js/form_error_focus.js' %}" defer></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if club %}{% endif %}>
 <div id="wm-keyboard-shortcuts-data" data-shortcuts="{{ kb|json_script_unescaped }}" class="d-none"></div>
