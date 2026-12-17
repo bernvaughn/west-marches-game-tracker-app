@@ -103,7 +103,7 @@ def test_sold_out_shop_own_page_has_switcher_with_aria_current(
 ):
     """The sold-out shop's own page renders with switcher marking itself current."""
     html = login(player).get(detail_url(club, sold_out_shop)).content.decode()
-    start = html.index(reverse("shops:detail", args=[club.slug, sold_out_shop.id]))
+    start = html.index(f'href="{reverse("shops:detail", args=[club.slug, sold_out_shop.id])}"')
     end = html.index(">", start)
     item_tag = html[html.rindex("<a", 0, start) : end + 1]
     assert 'aria-current="page"' in item_tag
