@@ -49,6 +49,28 @@
     </a>
   </li>
   {% endwith %}
+{% elif lot.kind == "goal" %}
+  {% with goal=lot.place.obj %}
+  <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
+    <a class="wm-street-link" href="{% url 'goals:detail' club.slug goal.id %}"
+       aria-label="{% if goal.status == 'open' %}Club goal: {{ goal.name }}, {{ lot.place.percent }}% built{% else %}Club project: {{ goal.name }}, built by the club{% endif %}"
+       title="{{ goal.name }}" data-wm-tooltip>
+      {% include "shops/_building.html" with key=lot.building %}
+      <span class="wm-street-sign">
+        {% if goal.status == "open" %}
+          {% include "shops/browse/_town_kind_sign.html" with kind_icon="hammer" kind_label="Club goal" sign_color=lot.place_kind.sign_color %}
+          <span class="wm-street-name">{{ goal.name }}</span>
+          <progress class="wm-goal-meter" value="{{ lot.place.percent }}" max="100" aria-hidden="true"></progress>
+          <span class="wm-goal-meter-text">{{ lot.place.percent }}% built</span>
+        {% else %}
+          {% include "shops/browse/_town_kind_sign.html" with kind_icon="trophy" kind_label="Club project" sign_color=lot.place_kind.sign_color %}
+          <span class="wm-street-name">{{ goal.name }}</span>
+          <span class="wm-goal-built">Built by the club</span>
+        {% endif %}
+      </span>
+    </a>
+  </li>
+  {% endwith %}
 {% elif lot.is_blank %}
   {% include "shops/browse/_street_filler.html" with key=lot.shape %}
 {% else %}
