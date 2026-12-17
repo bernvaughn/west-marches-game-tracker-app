@@ -40,7 +40,7 @@ def test_three_shown_pets_list_sorted_with_owner_names(club, player, other_playe
     response = client.get(_url(club))
     assert response.status_code == 200
 
-    content = response.content.decode()
+    content = strip_tokens(response)
     assert content.index("Apple") < content.index("Nibbles") < content.index("Zippy")
     assert "Aria" in content
     assert "Bran" in content
