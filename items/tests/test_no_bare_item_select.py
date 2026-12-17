@@ -15,6 +15,7 @@ Forms covered by S2-S6 (must use ItemPickerWidget):
 Additional forms fixed in S7:
 - player_characters.forms.ItemLineForm
 - accounts.views.inbox uses item_line_formset (which uses ItemLineForm)
+- downtime.adventure.builder_forms.ChoiceForm, downtime.adventure.builder_forms.RewardItemForm
 """
 
 import ast
@@ -48,6 +49,9 @@ REQUIRED_PICKER_FORMS = [
     ("player_characters.forms", "ItemLineForm", "item"),
     # Starting equipment level coins
     ("starting_equipment.forms", "LevelCoinsForm", "coin_bag"),
+    # S7: Downtime adventure builder forms
+    ("downtime.adventure.builder_forms", "ChoiceForm", "item_id"),
+    ("downtime.adventure.builder_forms", "RewardItemForm", "item_id"),
 ]
 
 
@@ -112,6 +116,8 @@ def test_required_forms_use_picker_widget():
         "agent_access.forms_batches.LineForm": {"club": club, "line": line},
         "player_characters.forms.ItemLineForm": {"items": Item.objects.none(), "club": club},
         "starting_equipment.forms.LevelCoinsForm": {"club": club},
+        "downtime.adventure.builder_forms.ChoiceForm": {"club": club},
+        "downtime.adventure.builder_forms.RewardItemForm": {"club": club},
     }
 
     for module_path, class_name, field_name in REQUIRED_PICKER_FORMS:

@@ -11,14 +11,16 @@ from player_characters.models import Character
 
 from .models import LedgerEntry
 
-FIELDS = ("character", "player", "kind", "item", "recorded_by", "date_from", "date_to", "downtime")
+
+FIELDS = ("character", "player", "kind", "item", "item_name", "recorded_by", "date_from", "date_to", "downtime")
 
 
 class LedgerFilterForm(forms.Form):
     character = forms.ModelChoiceField(Character.objects.none(), required=False)
     player = forms.ModelChoiceField(Membership.objects.none(), required=False)
     kind = forms.ChoiceField(choices=[("", "Any kind"), *LedgerEntry.Kind.choices], required=False)
-    item = forms.ModelChoiceField(Item.objects.none(), required=False)
+    item = forms.ModelChoiceField(Item.objects.none(), required=False, widget=forms.HiddenInput)
+    item_name = forms.CharField(label="Item name", max_length=100, required=False)
     recorded_by = forms.ModelChoiceField(get_user_model().objects.none(), required=False)
     date_from = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
     date_to = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
@@ -31,6 +33,7 @@ class LedgerFilterForm(forms.Form):
         self.fields["player"].queryset = Membership.objects.filter(club=club).select_related("user")
         self.fields["player"].label_from_instance = lambda m: m.user.display_name or m.user.email
         self.fields["item"].queryset = Item.objects.for_club(club).order_by("name", "id")
+        self.fields["item_name"].widget.attrs["placeholder"] = "Part of a name"
         users = get_user_model().objects.filter(
             Q(memberships__club=club)
             | Q(pk__in=LedgerEntry.objects.for_club(club).values("created_by"))
@@ -74,6 +77,8 @@ class LedgerFilterForm(forms.Form):
             qs = qs.filter(kind=v["kind"])
         if "item" in v:
             qs = qs.filter(pk__in=LedgerEntry.objects.filter(lines__item=v["item"]).values("pk"))
+        if "item_name" in v:
+            qs = qs.filter(pk__in=LedgerEntry.objects.filter(lines__item__name__icontains=v["item_name"]).values("pk"))
         if "recorded_by" in v:
             qs = qs.filter(created_by=v["recorded_by"])
         if "date_from" in v:
@@ -89,3 +94,8 @@ class LedgerFilterForm(forms.Form):
         for name, value in self._values().items():
             q[name] = value.pk if hasattr(value, "pk") else str(value)
         return q.urlencode()
+
+    @property
+    def chosen_item(self):
+        """Return the selected Item or None."""
+        return self._values().get("item")
