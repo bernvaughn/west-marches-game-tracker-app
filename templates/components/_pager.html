@@ -2,7 +2,7 @@
 {% if page_obj.paginator.num_pages <= 1 %}
 {% else %}
 <nav class="wm-pager no-print" aria-label="Pages of {{ noun }}">
-  <span class="wm-pager-count">Showing {{ start_index|intcomma }}-{{ end_index|intcomma }} of {{ count|intcomma }} {{ noun }}</span>
+  <span class="wm-pager-count">Showing {{ page_obj.start_index|intcomma }}-{{ page_obj.end_index|intcomma }} of {{ page_obj.paginator.count|intcomma }} {{ noun }}</span>
   <ul class="pagination flex-wrap">
     {% if page_obj.has_previous %}
       <li class="page-item">

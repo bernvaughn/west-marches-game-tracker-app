@@ -1,13 +1,12 @@
-from fractions import Fraction
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db import transaction
-from django.db.models import Q, F
-from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.db.models import F
-from django.db.models.functions.comparison import Cast as CastExpression
+from django.db.models import F, Q
+from django.db.models.fields import FloatField
+from django.db.models.functions import Cast
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -56,7 +55,6 @@ from ..services import (
     delete_or_retire,
 )
 from ..usage import ownership_counts
-from ..weights import weight_per_unit_key
 from .tags import BULK_TAG_LIMIT
 
 
@@ -69,7 +67,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         no_weight = request.GET.get("no_weight") == "1"
         q = request.GET.get("q", "").strip()[:200]
         weight_sort = request.GET.get("weight", "")
-        
+
         # Build base queryset with filters that don't depend on pagination
         items = self.get_club_queryset(Item)
         if not show_retired:
@@ -123,22 +121,18 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         # Annotate for database-level weight sorting
         if weight_sort == "asc":
             items = items.annotate(
-                per_unit=CastExpression("weight_hundredth_lb", FloatField()) / F("weight_units")
+                per_unit=Cast("weight_hundredth_lb", FloatField()) / F("weight_units")
             ).order_by(F("per_unit").asc(nulls_last=True), "name", "pk")
         elif weight_sort == "desc":
             items = items.annotate(
-                per_unit=CastExpression("weight_hundredth_lb", FloatField()) / F("weight_units")
+                per_unit=Cast("weight_hundredth_lb", FloatField()) / F("weight_units")
             ).order_by(F("per_unit").desc(nulls_last=True), "name", "pk")
         else:
             items = items.order_by("name", "pk")
         items = items.prefetch_related("tags")
         items = list(items)
-        for_sale = available_item_ids(request.club, timezone.localdate(), [i.pk for i in []])  # placeholder, will be updated below
         show_counts = is_admin or is_gm
-        counts = ownership_counts(request.club, [i.pk for i in []]) if show_counts else {}
-        # Compute page-only counts after we have the paginated items
-        # We'll do this after paginator is set up
-        
+
         # Build filter parts: magic_type, no_weight, validated tags, q
         filter_parts = []
         if magic_type:
@@ -179,7 +173,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
             )
             tag_options = tag_options | selected_retired
         tag_options = tag_options.distinct()
-        
+
         # Pagination setup
         PAGE_SIZE = 50
         paginator = Paginator(items, PAGE_SIZE)
@@ -194,6 +188,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         # Compute page-only counts
         ids = [i.pk for i in page_items]
         counts = ownership_counts(request.club, ids) if show_counts else {}
+        for_sale = available_item_ids(request.club, timezone.localdate(), ids)
         for i in page_items:
             i.for_sale = i.pk in for_sale
             own = counts.get(i.pk)
@@ -210,7 +205,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
             )
             tag_options = tag_options | selected_retired
         tag_options = tag_options.distinct()
-        
+
         return render(
             request,
             "items/index.html",
@@ -247,9 +242,11 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 "bulk_tag_limit": BULK_TAG_LIMIT,
                 "table_cols": 6 + (2 if show_counts else 0) + (1 if is_admin else 0),
                 "page_obj": page_obj,
-                "page_range": list(page_obj.paginator.get_elided_page_range(
-                    page_obj.number, on_each_side=2, on_ends=1
-                )),
+                "page_range": list(
+                    page_obj.paginator.get_elided_page_range(
+                        page_obj.number, on_each_side=2, on_ends=1
+                    )
+                ),
             },
         )
 
