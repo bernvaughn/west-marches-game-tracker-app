@@ -14,7 +14,7 @@
   <tbody>
   {% for entry in preview.entries %}
     <tr>
-      <td>{{ entry.label }}</td>
+      <td>{{ entry.label }}{% if entry.flavour %}<br><em class="text-muted small">{{ entry.flavour }}</em>{% endif %}</td>
       <td>{{ entry.weight }}</td>
       <td>{{ entry.chance }}%</td>
       <td>{{ entry.reward|default:"—" }}</td>
@@ -45,7 +45,7 @@
       <tbody>
       {% for row in choice.rows %}
         <tr>
-          <td>{{ row.label }}</td>
+          <td>{{ row.label }}{% if row.flavour %}<br><em class="text-muted small">{{ row.flavour }}</em>{% endif %}</td>
           <td>{{ row.weight }}</td>
           <td>{{ row.chance }}%</td>
           <td>{{ row.coins_text|default:"—" }}</td>

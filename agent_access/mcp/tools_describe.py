@@ -230,8 +230,9 @@ ADVENTURE_RULE = (
     "adventure: {prompts: [{key, text, choices: [{label, hint, gate, goes_to}]}]}. "
     "The first prompt is the root. key is a local name used by goes_to. goes_to is "
     '{"prompt": key} or {"outcome": {"entries": [...]}}. An outcome entry has label, '
-    "weight (relative chance, 1 or more), coins (copper), items [{item_id, quantity}] "
-    "and shown (default true; false hides it from non-admin readers). A choice has at "
+    "weight (relative chance, 1 or more), coins (copper), items [{item_id, quantity}], "
+    "flavour (optional, up to 200 characters) and shown (default true; false hides it from "
+    "non-admin readers). A choice has at "
     "most one gate: {item_id}, {tag} or {ability, min 1 to 30}. Limits: 4 prompts per "
     "path, 6 choices per prompt, 25 entries per outcome. No loops or merged paths. "
     "Every problem is listed at once by validate and by the proposal refusal. An "
