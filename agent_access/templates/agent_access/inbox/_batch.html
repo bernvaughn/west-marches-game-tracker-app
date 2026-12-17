@@ -1,0 +1,19 @@
+<p class="text-muted mb-2">{{ batch.date|date:"Y-m-d" }} · {{ batch.connection.proposed_by_label }}</p>
+{% if batch.source_notes %}<p>{{ batch.source_notes|linebreaksbr }}</p>{% endif %}
+{% if batch.has_archived %}
+<p class="text-warning">This batch includes an archived character. Open it to confirm.</p>
+{% endif %}
+<table class="table table-sm">
+  <thead><tr><th>Character</th><th>What</th><th>Qty</th><th>Note</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.line.character.name }}{% if row.line.character.is_archived %} <span class="badge text-bg-secondary">archived</span>{% endif %}{% if row.line.character.is_dead %} <span class="badge text-bg-dark">dead</span>{% endif %}</td>
+      <td>{% if row.name %}{{ row.name }}{% elif row.line.item %}{{ row.line.item.name }}{% elif row.line.proposed_item %}{{ row.line.proposed_item.name }}{% elif row.coins %}{{ row.coins }}{% endif %}</td>
+      <td>{% if row.line.quantity %}{{ row.line.quantity }}{% endif %}</td>
+      <td>{{ row.line.note }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if more %}<p class="text-muted">and {{ more }} more</p>{% endif %}
