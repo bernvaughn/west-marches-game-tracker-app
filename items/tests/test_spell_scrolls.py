@@ -512,6 +512,7 @@ def test_page_shows_attribution_and_urls(client, club_admin, club):
     assert SRD_ATTRIBUTION in body
     assert SRD_SOURCE_URL in body
     assert SRD_LICENSE_URL in body
+    assert "text-break" in body.split(SRD_ATTRIBUTION[:20])[0].rsplit("<p", 1)[1]
 
 
 def test_spell_scroll_fireball_and_fire_bolt_no_warning(client, club_admin, club):
