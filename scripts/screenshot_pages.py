@@ -399,6 +399,7 @@ EXCLUDED = {
     "site_feedback_status": "POST only; site admin changes a report's status.",
     "characters:open_container": "POST only; opens a container from the character sheet via htmx.",
     "characters:select": "POST only.",
+    "characters:todo_badges": "htmx fragment for the character switcher, not a page.",
     "characters:shop_toggle": "POST only.",
     "characters:preview": "JSON endpoint for tooltip preview, not a page.",
     "items:retire": "POST only.",

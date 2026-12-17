@@ -431,8 +431,8 @@ def test_preview_json_todo_zero_for_dead(login, club, player, dead_char):
 
 
 @pytest.mark.story("S1")
-def test_topbar_selector_shows_coins_and_todo(login, club, player, incomplete_char):
-    """Top-bar selector HTML shows coin total and 'N to do' for incomplete character."""
+def test_topbar_selector_shows_coins_and_todo_slot(login, club, player, incomplete_char):
+    """Top-bar selector has a to-do slot and one badge loader; the fragment shows the count."""
     # Need a second character to make the dropdown appear
     membership = Membership.objects.get(user=player, club=club)
     Character.objects.create(
@@ -440,14 +440,23 @@ def test_topbar_selector_shows_coins_and_todo(login, club, player, incomplete_ch
     )
     client = login(player)
     html = client.get(f"/c/{club.slug}/characters/directory/").content.decode()
-    # Incomplete character has todo > 0 (missing class/species + stats)
-    assert "to do" in html
     assert "Incomplete" in html
+    # The badge loads after the page: a slot keeps its space
+    assert f"wm-todo-slot-{incomplete_char.pk}" in html
+    fragment_url = reverse("characters:todo_badges", args=[club.slug])
+    assert html.count(f'hx-get="{fragment_url}"') == 1
+    assert "data-wm-quiet-errors" in html
+    assert 'hx-trigger="load"' in html
+    assert 'hx-swap="none"' in html
+    # The fragment fills the slot with the real count
+    fragment = client.get(fragment_url).content.decode()
+    assert "to do" in fragment
+    assert f"wm-todo-slot-{incomplete_char.pk}" in fragment
 
 
 @pytest.mark.story("S1")
 def test_topbar_selector_no_badge_when_todo_zero(login, club, player, complete_char):
-    """No 'to do' badge when todo is 0."""
+    """Complete character keeps an empty slot; the fragment sends it no badge."""
     # Need a second character to make the dropdown appear (also complete)
     membership = Membership.objects.get(user=player, club=club)
     Character.objects.create(
@@ -471,8 +480,12 @@ def test_topbar_selector_no_badge_when_todo_zero(login, club, player, complete_c
     )
     client = login(player)
     html = client.get(f"/c/{club.slug}/characters/directory/").content.decode()
-    # Complete character has no info rows -> todo=0
-    assert "to do" not in html
+    # Complete character has no info rows -> todo=0, slot keeps the space
+    assert f"wm-todo-slot-{complete_char.pk}" in html
+    # The fragment sends nothing for a complete character
+    fragment_url = reverse("characters:todo_badges", args=[club.slug])
+    fragment = client.get(fragment_url).content.decode()
+    assert f"wm-todo-slot-{complete_char.pk}" not in fragment
 
 
 @pytest.mark.story("S1")
@@ -488,6 +501,8 @@ def test_topbar_selector_dead_no_todo_badge(login, club, player, dead_char):
     # The dead character should have todo=0, so no 'to do' badge
     # Find the dead character's row - it should not contain 'to do'
 
+    # Dead characters get no slot at all
+    assert f"wm-todo-slot-{dead_char.pk}" not in html
     # Check that the dead character's row doesn't have 'to do'
     # The row contains the name and life badge but not 'to do'
     dead_section = html[html.find("DeadAria") : html.find("DeadAria") + 200]
@@ -550,15 +565,16 @@ def test_query_bound_per_character(django_assert_max_num_queries, club, player):
     )
 
     # Measure queries with 1 character
-    # Measured: ~10 queries (own_characters + build_ready via todo_count for S1)
+    # To-dos no longer count here: own_characters plus per-character coins,
+    # junk and downtime only.
     with django_assert_max_num_queries(25):
         from player_characters.selector_context import all_characters_selector_context
 
         request = type("Request", (), {"club": club, "membership": membership})()
         all_characters_selector_context(request)
 
-    # Add 2 more characters (total 3): each living character costs ~10 queries
-    # for build_ready via todo_count (S1 Switch menu). Bound: ~30 + margin.
+    # Add 2 more characters (total 3): each living character costs coins, junk
+    # and downtime queries only; to-dos load after the page. Bound: ~30 + margin.
     for i in range(1, 3):
         Character.objects.create(
             club=club,
