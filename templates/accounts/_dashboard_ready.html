@@ -3,6 +3,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
 <div
   id="dashboard-card-ready"
   class="wm-dashboard-section wm-ready card wm-card-raised h-100 no-print"
+  {% if not provider_context.rows and not provider_context.session and not provider_context.has_potions %}hidden{% endif %}
   data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'ready' %}"
 >
   <div class="card-header d-flex align-items-center justify-content-between py-2">
@@ -44,6 +45,11 @@ progress meter and a small celebration when every row is done.{% endcomment %}
             <a
               href="{{ row.url }}"
               class="text-decoration-none stretched-link d-flex flex-column align-items-start"
+              {% if row.modal_url %}
+              hx-get="{{ row.modal_url }}"
+              hx-target="#app-modal .modal-content"
+              data-app-modal
+              {% endif %}
             >
               <span>{{ row.label }}</span>
               {% if row.detail %}<small class="text-muted">{{ row.detail }}</small>{% endif %}
@@ -58,6 +64,16 @@ progress meter and a small celebration when every row is done.{% endcomment %}
       </li>
       {% endfor %}
     </ul>
+    {% if provider_context.has_potions %}
+    <div class="px-3 py-2 small">
+      <a
+        href="{% url 'accounts:quick_action_buy_potions' club.slug %}"
+        hx-get="{% url 'accounts:quick_action_buy_potions' club.slug %}"
+        hx-target="#app-modal .modal-content"
+        data-app-modal
+      >Buy potions</a>
+    </div>
+    {% endif %}
     {% if provider_context.celebrate %}
     <div class="wm-ready-banner" role="status">
       Ready for {% if provider_context.session_title %}{{ provider_context.session_title }}{% else %}the next session{% endif %}

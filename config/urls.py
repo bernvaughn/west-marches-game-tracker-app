@@ -14,6 +14,7 @@ use_site_login(admin.site)
 club_patterns = [
     path("", account_views.club_home, name="club_home"),
     path("accounts/", include("accounts.urls")),
+    path("invites/", include("accounts.urls_invites")),
     path("characters/", include("player_characters.urls_characters")),
     path("characters/", include("character_build.urls")),
     path("characters/", include("player_items.urls")),

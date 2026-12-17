@@ -49,28 +49,26 @@ class AccountsConfig(AppConfig):
     def ready(self):
         from wishlist.providers import WishlistDashboardProvider
 
-        from . import approvals, navigation
+        from . import approvals, navigation, review_inbox
         from .approval_providers import open_messages
         from .dashboard_providers import (
             ConsumablesDashboardProvider,
-            DowntimeDashboardProvider,
             HeaderDashboardProvider,
             MapDashboardProvider,
             MessagesDashboardProvider,
             MyMessagesDashboardProvider,
             NoticesDashboardProvider,
             PlayerShopDashboardProvider,
-            QuestsDashboardProvider,
-            QuickActionsProvider,
             register_provider,
         )
         from .dashboard_ready import ReadyDashboardProvider
+        from .inbox_source import SOURCE as message_inbox_source
         from .ratelimit import clear_login_failures
         from .signals import password_set
 
         password_set.connect(clear_login_failures, dispatch_uid="accounts.clear_login_failures")
         approvals.register(open_messages)
-        register_provider(QuickActionsProvider())
+        review_inbox.register(message_inbox_source)
         reg = navigation.register
         reg(
             "home",
@@ -100,8 +98,9 @@ class AccountsConfig(AppConfig):
             30,
             icon="box-arrow-up",
         )
-        reg("club", "Whitelist", "accounts:whitelist", is_admin, 30, icon="person-check")
+        reg("club", "Invited people", "accounts:whitelist", is_admin, 30, icon="person-check")
         reg("club", "Inbox", "accounts:message_inbox", is_admin, 40, icon="inbox")
+        reg("club", "Review inbox", "accounts:review_inbox", is_gm_or_admin, 35, icon="inboxes")
         reg("club", "Club settings", "accounts:club_settings", is_admin, 50, icon="gear")
 
         # Account links (visible to all authenticated users, not club-specific)
@@ -120,9 +119,7 @@ class AccountsConfig(AppConfig):
         # Register built-in dashboard providers
         register_provider(HeaderDashboardProvider())
         register_provider(ReadyDashboardProvider())
-        register_provider(QuestsDashboardProvider())
         register_provider(NoticesDashboardProvider())
-        register_provider(DowntimeDashboardProvider())
         register_provider(MapDashboardProvider())
         register_provider(MessagesDashboardProvider())
         register_provider(MyMessagesDashboardProvider())

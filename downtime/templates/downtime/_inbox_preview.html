@@ -1,0 +1,10 @@
+<dl class="row mb-0">
+  <dt class="col-sm-3">Asked by</dt>
+  <dd class="col-sm-9">{{ req.requested_by.user.display_name }}</dd>
+  <dt class="col-sm-3">Characters</dt>
+  <dd class="col-sm-9">{% for c in characters %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</dd>
+  <dt class="col-sm-3">Points</dt>
+  <dd class="col-sm-9">{{ req.points }}</dd>
+  <dt class="col-sm-3">Note</dt>
+  <dd class="col-sm-9">{% if req.note %}{{ req.note|linebreaksbr }}{% else %}No note{% endif %}</dd>
+</dl>

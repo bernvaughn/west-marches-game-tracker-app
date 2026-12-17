@@ -1,0 +1,11 @@
+<p class="text-muted mb-2">{{ kind_label }} · {{ change.connection.proposed_by_label|default:"Agent" }}</p>
+<p>{{ summary }}</p>
+{% if change.note %}<p><strong>Note:</strong> {{ change.note|linebreaksbr }}</p>{% endif %}
+{% if preview and preview.0 %}
+  {% include preview.0 with change=change preview=preview.1 %}
+{% endif %}
+{% if children %}
+<ul>
+  {% for child in children %}<li>{{ child.kind }}{% if child.name %}: {{ child.name }}{% endif %}</li>{% endfor %}
+</ul>
+{% endif %}

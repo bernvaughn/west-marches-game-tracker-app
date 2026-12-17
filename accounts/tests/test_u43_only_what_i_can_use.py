@@ -11,7 +11,7 @@ NOT_FOR_YOU = ("Agent tools are for game masters.", "Only club members can send 
 
 
 def tile_hrefs(body):
-    return re.findall(r'wm-area-card"><a[^>]*href="([^"]+)"', body)
+    return re.findall(r'class="wm-tool-link"[^>]*href="([^"]+)"', body)
 
 
 def main_content(html: str) -> str:

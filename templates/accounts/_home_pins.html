@@ -1,0 +1,67 @@
+{% comment %}
+_home_pins: the Pinned / Suggested section of the GM home (U572).
+
+Context (from home_context): pins, suggested, sections, pinned_names,
+can_pin, max_pins.  Plus error (shown as a banner) and oob_link (the tool
+row to swap out-of-band after a pin or unpin).
+{% endcomment %}
+{% load accounts_tags %}
+
+{% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
+
+{% include "components/section_open.html" with title=section_title icon="pushpin" id="home-pinned" %}
+
+{% if pins %}
+<ol class="list-unstyled">
+  {% for pin in pins %}
+  <li>
+    <a class="wm-tool-link" href="{{ pin.url }}">
+      {% if pin.icon %}{% include "components/icon.html" with name=pin.icon %}{% endif %}
+      {{ pin.label }}
+    </a>
+    {% if not forloop.first %}
+    <form method="post" action="{% url 'accounts:home_pin_move' club.slug %}" hx-post="{% url 'accounts:home_pin_move' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="url_name" value="{{ pin.url_name }}">
+      <input type="hidden" name="direction" value="up">
+      <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Move {{ pin.label }} up">Move up</button>
+    </form>
+    {% endif %}
+    {% if not forloop.last %}
+    <form method="post" action="{% url 'accounts:home_pin_move' club.slug %}" hx-post="{% url 'accounts:home_pin_move' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="url_name" value="{{ pin.url_name }}">
+      <input type="hidden" name="direction" value="down">
+      <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Move {{ pin.label }} down">Move down</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'accounts:home_unpin' club.slug %}" hx-post="{% url 'accounts:home_unpin' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="url_name" value="{{ pin.url_name }}">
+      <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Unpin {{ pin.label }}">Unpin</button>
+    </form>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<ul class="list-unstyled">
+  {% for shortcut, link in suggested %}
+  <li>
+    <a class="wm-tool-link" href="{{ link.url }}">
+      {% if link.icon %}{% include "components/icon.html" with name=link.icon %}{% endif %}
+      {{ link.label }}
+    </a>
+    <kbd class="wm-shortcut-key">{{ shortcut.keys.0 }}</kbd>
+  </li>
+  {% endfor %}
+</ul>
+{% if can_pin %}
+<p class="wm-section-lead">Pin links from All tools below.</p>
+{% endif %}
+{% endif %}
+
+{% include "components/section_close.html" %}
+
+{% if oob_link is not None %}
+{% include "accounts/_home_tool_row.html" with link=oob_link can_pin=can_pin pinned_names=pinned_names oob=True %}
+{% endif %}

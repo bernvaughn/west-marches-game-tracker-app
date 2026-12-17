@@ -32,3 +32,9 @@ class DowntimeConfig(AppConfig):
             80,
             icon="hourglass-split",
         )
+
+        from accounts import review_inbox
+
+        from .hooks_inbox import SOURCE
+
+        review_inbox.register(SOURCE)

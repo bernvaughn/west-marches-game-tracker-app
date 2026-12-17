@@ -17,7 +17,7 @@
       {% else %}
         {{ quest.name }}
       {% endif %}
-    <{{ heading|default:"h2" }}>
+    </{{ heading|default:"h2" }}>
   {% endif %}
   {% if quest.description %}<p class="wm-notice-desc">{% if large %}{{ quest.description|linebreaksbr }}{% else %}{{ quest.description|truncatechars:140 }}{% endif %}</p>{% endif %}
   <dl class="wm-notice-info">
