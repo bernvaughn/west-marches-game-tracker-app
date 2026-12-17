@@ -702,7 +702,20 @@ def check_wren(w: Walker) -> None:
             "'Back to Town' as Wren",
             SHOP_PATH_RE,
         )
-        w.goto(BOARD_PATH, "quest board as Wren")
+        try:
+            w.goto(BOARD_PATH, "quest board as Wren")
+            print("DEBUG WREN goto OK", page.evaluate("location.pathname"))
+        except Exception as exc:
+            print("DEBUG WREN goto THREW", type(exc).__name__, str(exc)[:200])
+            raise
+        page.get_by_role("heading", name="Quests", exact=True).first.wait_for()
+        print("DEBUG WREN heading OK")
+        n = w.notice(PELTS)
+        print("DEBUG WREN notice count:", n.count(), "article count:", page.locator("article.wm-notice").count())
+        if n.count():
+            print("DEBUG WREN have:", n.locator(".wm-notice-have").first.inner_text().strip())
+        else:
+            print("DEBUG WREN board links:", [t.strip() for t in page.locator("article.wm-notice a").all_inner_texts()])
         stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
         have = w.notice(PELTS).locator(".wm-notice-have").first.inner_text().strip()
         w.ck(
@@ -1290,6 +1303,12 @@ def check_goals_player(w: Walker, before: dict) -> dict:
     w.ck("give form present", "1", give.count(), give.count() == 1)
     if not give.count():
         return before
+    # Own baseline: read holdings right before the gift, because "turn in all"
+    # ran earlier in this flow and already changed Aria's coins and parchment.
+    goal_path = page.evaluate("location.pathname")
+    w.nav_to("Character", SHEET_PATH_RE, "My character")
+    baseline = w.read_sheet()
+    w.goto(goal_path, "back to goal page")
     # Give a small amount of coins and one parchment.
     coins_cp = give.locator('input[name="coins_cp"]').first  # cp subfield of the CoinsField
     parchment_qty = give.locator('input[name^="item_"]').first
@@ -1322,15 +1341,15 @@ def check_goals_player(w: Walker, before: dict) -> dict:
     after_sheet = w.read_sheet()
     w.ck(
         "sheet coins after goal gift",
-        f"{before['cp']} - 50 = {before['cp'] - 50} cp",
+        f"{baseline['cp']} - 50 = {baseline['cp'] - 50} cp",
         f"{after_sheet['cp']} cp ({after_sheet['coins_text']})",
-        after_sheet["cp"] == before["cp"] - 50,
+        after_sheet["cp"] == baseline["cp"] - 50,
     )
     w.ck(
         "sheet parchment after goal gift",
-        "24 (was 25)",
+        f"{baseline['items']['Parchment']} - 1",
         after_sheet["items"].get("Parchment"),
-        after_sheet["items"].get("Parchment") == 24,
+        after_sheet["items"].get("Parchment") == baseline["items"]["Parchment"] - 1,
     )
     return after_sheet
 
@@ -1588,14 +1607,14 @@ def check_gm_goals(w: Walker) -> None:
         status is not None and 200 <= status < 400,
     )
     page.wait_for_load_state("networkidle")
-    goal_row = page.locator("a.wm-goal-row-name").filter(has_text="GM Flow Check Goal").first
+    created = page.locator("h1").first.inner_text().strip()
     w.ck(
         "GM goal created",
-        "goal on the list",
-        goal_row.count(),
-        goal_row.count() == 1,
+        "on the new goal's detail page",
+        created,
+        created == "GM Flow Check Goal",
     )
-    if not goal_row.count():
+    if created != "GM Flow Check Goal":
         return
     w.click_nav(
         page.get_by_role("link", name="Edit").first,
