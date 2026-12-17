@@ -1,5 +1,8 @@
 """Tests for the item list paging functionality."""
 
+import html
+import re
+
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -54,25 +57,6 @@ def test_pagination_and_counts(login, club, player, item):
     assert "<html" in html  # basic page check
     # Check that we see the pager with correct counts (101 items total including fixture)
     assert "Showing 1-50 of 101 items" in html
-
-
-def test_pagination_keep_filters(login, club, player, other_player, item):
-    """Test that pagination preserves filters."""
-    c = login(player)
-    # Apply a tag filter
-    tag = ItemTag.objects.create(club=club, name="Magic", retired=False)
-    # Create another item with the tag
-    item2 = Item.objects.create(club=club, name="Magic Item", value_cp=10)
-    item2.tags.add(tag)
-    # Filter by tag
-    r = c.get(index(club) + "?tag=" + str(tag.pk))
-    html = r.content.decode()
-    # Should still show filtered items
-    assert "Magic Item" in html
-    # Check that pagination still works - look for table rows
-    assert "<tr>" in html  # still has table rows
-    # Check that count is correct for filtered items
-    assert "1 item" in html or "items" in html
 
 
 def test_pagination_last_page(login, club, player, item):
@@ -193,54 +177,6 @@ def test_ownership_counts_filtered_by_page(login, club, admin_user, item):
     assert "Held" in html
 
 
-def test_weight_sorting_across_pages(login, club, player, item):
-    """Test that weight sorting works across pages."""
-    c = login(player)
-    # Create items with different weights
-    for i in range(100):
-        Item.objects.create(
-            club=club,
-            name=f"Weighty Item {i}",
-            value_cp=100,
-            weight_hundredth_lb=i,  # weight in hundredths of a pound
-            weight_units=1,
-        )
-    # Sort by weight ascending
-    r = c.get(index(club) + "?weight=asc")
-    html = r.content.decode()
-    # Debug: check for pager
-    print(f"Pager in weight sort: {'Showing' in html}")
-    # Check that weight sorting is applied
-    assert 'aria-sort="ascending"' in html
-    # Check that items are ordered by weight (low to high)
-    # This is a basic check - in practice we'd need to parse the HTML
-    assert "Weighty Item 0" in html  # should appear early if sorted ascending
-    # Check second page maintains sorting
-    r2 = c.get(index(club) + "?weight=asc&page=2")
-    html2 = r2.content.decode()
-    assert 'aria-sort="ascending"' in html2
-
-
-def test_tag_filter_with_pagination(login, club, player, item):
-    """Test that tag filtering works with pagination."""
-    c = login(player)
-    # Create two items with different tags
-    item_a = Item.objects.create(club=club, name="Item A", value_cp=10)
-    item_b = Item.objects.create(club=club, name="Item B", value_cp=20)
-    tag_a = ItemTag.objects.create(club=club, name="Tag A", retired=False)
-    tag_b = ItemTag.objects.create(club=club, name="Tag B", retired=False)
-    # Assign tags
-    item_a.tags.add(tag_a)
-    item_b.tags.add(tag_b)
-
-    # Filter by Tag A
-    r = c.get(index(club) + f"?tag={tag_a.pk}")
-    html = r.content.decode()
-    # Should only show Item A
-    assert "Item A" in html
-    assert "Item B" not in html
-
-
 def test_tag_label_renders(login, club, player, item):
     c = login(player)
     tag = ItemTag.objects.create(club=club, name="Tag A", retired=False)
@@ -258,3 +194,117 @@ def test_available_item_ids_page_only_for_stalls(club, player, item):
     make_stall(club, player, "Stall B", b)
     assert available_item_ids(club, TODAY, item_ids=[a.pk]) == {a.pk}
     assert available_item_ids(club, TODAY) == {a.pk, b.pk}
+
+
+NAME_RE = re.compile(r'aria-label="Details for ([^"]+)"')
+
+
+def names(resp):
+    return [html.unescape(n) for n in NAME_RE.findall(resp.content.decode())]
+
+
+def pager_hrefs(resp):
+    nav = resp.content.decode().split('class="wm-pager', 1)[1].split("</nav>")[0]
+    return [html.unescape(h) for h in re.findall(r'<a class="page-link" href="([^"]+)"', nav)]
+
+
+def make_numbered(club, n, **kw):
+    Item.objects.bulk_create(
+        [Item(club=club, name=f"Thing {i:04d}", value_cp=1, **kw) for i in range(n)]
+    )
+
+
+def test_gm_page_with_1000_items_is_small(login, club, game_master):
+    make_numbered(club, 1000, weight_hundredth_lb=150, weight_units=1)
+    r = login(game_master).get(index(club))
+    assert len(r.content) < 150_000
+    assert len(names(r)) == 50
+    assert "Showing 1-50 of 1,000 items" in r.content.decode()
+
+
+def test_page_two_lists_next_fifty_in_name_order(login, club, player):
+    make_numbered(club, 120)
+    c = login(player)
+    assert names(c.get(index(club) + "?page=2")) == [f"Thing {i:04d}" for i in range(50, 100)]
+
+
+def test_pager_links_are_well_formed_and_keep_filters(login, club, player):
+    tag = ItemTag.objects.create(club=club, name="Magic")
+    make_numbered(club, 120)
+    for it in Item.objects.all():
+        it.tags.add(tag)
+    c = login(player)
+    url = index(club) + f"?tag={tag.pk}&q=Thing&weight=asc"
+    r = c.get(url)
+    hrefs = pager_hrefs(r)
+    assert hrefs
+    for h in hrefs:
+        assert h.startswith("?") and not h.startswith("??")
+        assert f"tag={tag.pk}" in h and "q=Thing" in h and "weight=asc" in h
+    nxt = [h for h in hrefs if "page=2" in h][0]
+    r2 = c.get(index(club) + nxt)
+    assert names(r2) == [f"Thing {i:04d}" for i in range(50, 100)]
+    assert any("page=1" in h for h in pager_hrefs(r2))
+
+
+def test_filters_across_pages(login, club, player):
+    tag = ItemTag.objects.create(club=club, name="Magic")
+    make_numbered(club, 120)
+    for it in Item.objects.filter(name__gte="Thing 0010"):
+        it.tags.add(tag)
+    c = login(player)
+    r = c.get(index(club) + f"?tag={tag.pk}&page=2")
+    assert names(r) == [f"Thing {i:04d}" for i in range(60, 110)]
+    assert len(names(c.get(index(club) + "?q=Thing&page=3"))) == 20
+
+
+def test_weight_sort_across_pages(login, club, player):
+    # per-unit weights: 'Stack' = 0.10 lb each (200 / 20 units), others rise by name
+    Item.objects.create(
+        club=club, name="Stack", value_cp=1, weight_hundredth_lb=200, weight_units=20
+    )
+    Item.objects.bulk_create(
+        [
+            Item(club=club, name=f"W {i:03d}", value_cp=1, weight_hundredth_lb=100 + i)
+            for i in range(59)
+        ]
+        + [Item(club=club, name=f"Z none {i}", value_cp=1) for i in range(2)]
+        + [Item(club=club, name="W tie", value_cp=1, weight_hundredth_lb=100)]
+    )
+    c = login(player)
+    page1 = names(c.get(index(club) + "?weight=asc"))
+    page2 = names(c.get(index(club) + "?weight=asc&page=2"))
+    assert page1[0] == "Stack"
+    assert page1[1:3] == ["W 000", "W tie"]
+    assert page2[-2:] == ["Z none 0", "Z none 1"]
+    desc = names(c.get(index(club) + "?weight=desc"))
+    assert desc[0] == "W 058"
+
+
+def test_links_and_form_hold_no_page(login, club, admin_user):
+    make_numbered(club, 120, weight_hundredth_lb=5)
+    c = login(admin_user)
+    html_ = c.get(index(club) + "?page=2&weight=asc&retired=1").content.decode()
+    head = html_.split('class="wm-pager', 1)[0]
+    hrefs = re.findall(r'href="([^"]*)"', head)
+    assert hrefs and not [h for h in hrefs if "page=" in h]
+    assert 'name="page"' not in head
+
+
+def test_spell_scroll_tag_link_filters(login, club, player):
+    tag = ItemTag.objects.create(club=club, name="Scroll")
+    a = Item.objects.create(club=club, name="Aaa", value_cp=1)
+    Item.objects.create(club=club, name="Bbb", value_cp=1)
+    a.tags.add(tag)
+    assert names(login(player).get(index(club) + f"?tag={tag.pk}")) == ["Aaa"]
+
+
+def test_bulk_tag_redirects_to_same_page(login, club, admin_user):
+    tag = ItemTag.objects.create(club=club, name="Scroll")
+    a = Item.objects.create(club=club, name="Aaa", value_cp=1)
+    nxt = index(club) + f"?tag={tag.pk}&page=2"
+    r = login(admin_user).post(
+        reverse("items:bulk_tag", args=[club.slug]),
+        {"items": str(a.pk), "tag": str(tag.pk), "next": nxt},
+    )
+    assert r.status_code == 302 and r.url == nxt
