@@ -15,10 +15,14 @@ checked against a baseline read from the character sheet before the turn-in:
 * Pelts for the Tanner: 3 Wolf pelts are handed in, +1000 cp and 1 Healing
   potion are paid.
 * Maps for the Cartographer: 10 Parchment are handed in (25 -> 15), +500 cp.
-* Torches for the Watch: 4 Torches are handed in, +300 cp. Aria is seeded with
-  4 torches so this quest is ready too: "Turn in all" only shows while two or
-  more quests are ready, so a third ready quest lets the sweep be clicked for
-  real instead of merely observed.
+* Torches for the Watch: 4 Torches are handed in, +300 cp.
+
+The dashboard to-do row "Turn in 1 quest" opens the turn-in modal only while
+exactly one quest is ready. So the seed holds Maps (it needs 30 sheets) and
+Torches (it needs 40 torches) back. Right after the modal turn-in,
+``RELEASE_EXTRAS`` sets Maps back to 10 sheets and Torches back to 4 torches.
+Then two quests are ready, so
+"Turn in all" can be clicked for real instead of merely observed.
 
 Coins are stored in copper (1 gp = 100 cp); the board and the sheet show
 1000 cp as "10 gp".
@@ -64,13 +68,16 @@ TORCH_QTY = 4
 # Quest requirement quantities seeded by SEED_EXTRAS (mirrors the SQL it runs).
 NEED_PELTS = 3
 NEED_MAPS = 10
+MAPS_HELD = 30
+NEED_TORCHES = 4
+TORCHES_HELD = 40
 NEED_PACK = 99
 
 # Extra rows added to the fresh demo database so every board control exists:
 # a pack-paying quest no one can complete (the "Preview contents" toggle and a
 # not-ready notice), an ended quest (the "Taken down" toggle, alongside the one
-# seed_demo seeds), 4 torches for Aria so "Torches for the Watch" is ready, a
-# rumour linked to the Maps quest, and an open club goal with a coin and a
+# seed_demo seeds), Maps and Torches requirements raised (so both are held back
+# until RELEASE_EXTRAS), a rumour linked to the Maps quest, and an open club goal with a coin and a
 # parchment need. None of this touches Aria's starting coins.
 SEED_EXTRAS = """
 from datetime import timedelta
@@ -113,10 +120,11 @@ old = Quest.objects.create(
 )
 QuestReward.objects.create(quest=old, item=None, coins=100, quantity=0)
 
-torch = Item.objects.get(club=club, name="Torch")
-record(aria, "award", [Line(torch, 4)], note="Demo: torches for the watch", actor=gm)
-
 maps = Quest.objects.get(club=club, name="Maps for the Cartographer")
+QuestRequirement.objects.filter(quest=maps).update(quantity=30)
+QuestRequirement.objects.filter(quest__club=club, quest__name="Torches for the Watch").update(
+    quantity=40
+)
 Rumour.objects.create(
     club=club, text="Flow check rumour: fresh maps wanted by the cartographer.",
     quest=maps, created_by=gm,
@@ -131,6 +139,21 @@ goal = ClubGoal.objects.create(
 )
 GoalItemNeed.objects.create(goal=goal, item=parchment, quantity=2)
 print(pack_item.name, old.name, goal.name)
+"""
+
+# Run after the Pelts turn-in: Maps needs 10 sheets and Torches 4 torches again,
+# so Maps and Torches are both ready (Aria has 25 sheets and 5 torches).
+RELEASE_EXTRAS = """
+from accounts.models import Club
+from quests.models import QuestRequirement
+
+club = Club.objects.get(slug="demo")
+QuestRequirement.objects.filter(
+    quest__club=club, quest__name="Maps for the Cartographer"
+).update(quantity=10)
+QuestRequirement.objects.filter(
+    quest__club=club, quest__name="Torches for the Watch"
+).update(quantity=4)
 """
 
 SHEET_JS = """() => {
@@ -220,6 +243,8 @@ class Walker:
         # Highest quantity seen per item on any sheet read: proves a row that is
         # absent later was present before.
         self.seen_max: dict[str, int] = {}
+        # Environment of the demo server's database; set by run_width.
+        self.env: dict[str, str] = {}
 
     # -- logging ---------------------------------------------------------
 
@@ -330,7 +355,7 @@ def check_sheet_baseline(w: Walker) -> dict:
     items = sheet["items"]
     w.ck(
         "baseline: Aria's coins, pelts, potions, parchment, torches read from the sheet",
-        "coins>0, Wolf pelt=3, Healing potion=2, Parchment=25, Torch=4",
+        "coins>0, Wolf pelt=3, Healing potion=2, Parchment=25, torches=5",
         f"{sheet['coins_text']} pelts={items.get('Wolf pelt')} "
         f"potions={items.get('Healing potion')} parchment={items.get('Parchment')} "
         f"torches={items.get('Torch')}",
@@ -339,7 +364,7 @@ def check_sheet_baseline(w: Walker) -> dict:
         and items.get("Wolf pelt") == 3
         and items.get("Healing potion") == 2
         and items.get("Parchment") == 25
-        and items.get("Torch", 0) >= 4,
+        and items.get("Torch") == 5,
     )
     # "First quest" is not earned yet: no quest completions.
     w.ck(
@@ -381,11 +406,11 @@ def check_board(w: Walker) -> dict:
             "unit": "",
         },
         MAPS: {
-            "text": "10 of 10 sheet",
-            "bar": ("10", "10"),
-            "ready": True,
+            "text": "25 of 30 sheet",
+            "bar": ("25", "30"),
+            "ready": False,
             "have": 25,
-            "need": 10,
+            "need": 30,
             "unit": "sheet",
         },
         PACK: {
@@ -534,13 +559,13 @@ def check_board(w: Walker) -> dict:
             page.locator("h1").first.inner_text().strip() == "Quests",
         )
 
-    # "Turn in all ready quests (N)": present while two or more are ready.
-    turn_in_all = page.locator(".wm-board-turnin-all button").first
+    # "Turn in all ready quests (N)": only while two or more are ready. Only Pelts is.
+    turn_in_all = page.locator(".wm-board-turnin-all button")
     w.ck(
-        "'Turn in all ready quests' button present",
-        f"button shows 3 ready ({PELTS}, {MAPS}, {TORCHES})",
-        turn_in_all.inner_text().strip() if turn_in_all.count() else "missing",
-        turn_in_all.count() == 1 and "Turn in all ready quests (3)" in turn_in_all.inner_text(),
+        "'Turn in all ready quests' button absent while only Pelts is ready",
+        "absent",
+        turn_in_all.count(),
+        turn_in_all.count() == 0,
     )
     return {PELTS: reward_coin, MAPS: maps_coin}
 
@@ -794,8 +819,21 @@ def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[
     )
 
 
+def release_held_quests(w: Walker) -> None:
+    """Make Maps and Torches ready: Maps needs 10 sheets and Torches 4 torches again."""
+    subprocess.run(
+        [sys.executable, "manage.py", "shell", "-c", RELEASE_EXTRAS],
+        cwd=ROOT,
+        env=w.env,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    w.ck("held quests released", "Maps needs 10 sheets, Torches needs 4", "done", True)
+
+
 def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
-    """Open the quest turn-in modal from the dashboard quest card.
+    """Open the quest turn-in modal from the dashboard to-do row "Turn in 1 quest".
 
     Tests every close path (Escape, header X, Cancel, backdrop), checks the
     modal shows the reward rows and a coin amount equal to the board amount,
@@ -807,17 +845,26 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     mark = w.rec.mark()
 
     w.goto("/c/demo/", "club home")
-    card = page.locator("#dashboard-card-quests")
-    w.ck("dashboard quest card present", "1", card.count(), card.count() == 1)
+    card = page.locator("#dashboard-card-ready")
+    row = card.locator('a:has-text("Turn in 1 quest")')
+    w.ck("dashboard 'Turn in 1 quest' row present", "1", row.count(), row.count() == 1)
+    row_text = row.first.inner_text() if row.count() else ""
+    w.ck(f"to-do row shows {PELTS}", PELTS, row_text, PELTS in row_text)
+    href = (row.first.get_attribute("href") if row.count() else "") or ""
+    hx_get = (row.first.get_attribute("hx-get") if row.count() else "") or ""
+    quest_match = re.search(r"/c/demo/quests/(\d+)/$", href)
+    w.ck("to-do row links to the quest page", "/c/demo/quests/<id>/", href, quest_match)
     w.ck(
-        f"dashboard card lists {PELTS} as ready",
-        "1",
-        card.get_by_role("link", name=PELTS, exact=True).count(),
-        card.get_by_role("link", name=PELTS, exact=True).count() == 1,
+        "to-do row opens the turn-in modal",
+        "hx-get ends with quest_turnin/<id>/",
+        hx_get,
+        bool(quest_match) and hx_get.endswith(f"quest_turnin/{quest_match.group(1)}/"),
     )
 
     def open_modal() -> None:
-        card.locator("button:has-text('Turn in')").first.click(force=True)
+        # Centre the row first: at phone width the fixed bottom bar can cover it.
+        row.first.evaluate("el => el.scrollIntoView({block: 'center'})")
+        row.first.click(force=True)
         wait_until(lambda: page.locator("#app-modal.show").count() == 1)
         wait_until(
             lambda: page.locator("#app-modal .modal-content .modal-title").count() > 0,
@@ -951,17 +998,27 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     # Single-quest celebration on the board.
     check_celebration(w, PELTS, [PELTS], [pelts_reward, "1 Healing potion"])
 
-    # Reload the dashboard and check the card updated (Pelts is exhausted).
+    # Details: the quest page the row links to (a click on the row opens the modal).
+    if quest_match:
+        w.goto(href, "quest page from the to-do row")
+        h1 = page.locator("h1").first.inner_text().strip()
+        w.ck("to-do row 'Details' page heading", PELTS, h1, h1 == PELTS)
+
+    # Release Maps and Torches, then the to-do row covers both and opens no modal.
+    release_held_quests(w)
     w.goto("/c/demo/", "club home")
     page.wait_for_load_state("networkidle")
-    card = page.locator("#dashboard-card-quests")
-    pelts_still_ready = card.get_by_role("link", name=PELTS, exact=True).count() > 0
-    w.ck(
-        f"dashboard card updated after turn-in: {PELTS}",
-        "Pelts no longer listed as ready",
-        f"pelts_ready={pelts_still_ready}",
-        not pelts_still_ready,
-    )
+    row = page.locator('#dashboard-card-ready a:has-text("Turn in 2 quests")')
+    w.ck("dashboard row reads 'Turn in 2 quests'", "1", row.count(), row.count() == 1)
+    if row.count():
+        href2 = row.first.get_attribute("href")
+        w.ck("two-quest row links to the board", BOARD_PATH, href2, href2 == BOARD_PATH)
+        w.ck(
+            "two-quest row has no modal",
+            "no hx-get",
+            row.first.get_attribute("hx-get"),
+            row.first.get_attribute("hx-get") is None,
+        )
     # Back on the quest board for the follow-up sections.
     w.goto("/c/demo/quests/", "quest board")
 
@@ -1771,6 +1828,7 @@ def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
         )
         with lib.run_server(env) as server:
             w = Walker(browser, server.base_url, width, height)
+            w.env = env
             try:
                 run_flow(w)
             except Exception as exc:
