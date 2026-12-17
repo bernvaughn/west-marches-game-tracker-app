@@ -15,15 +15,18 @@ passes it on. Rules, from the feature design:
 * A subclass choice shows only when its class has an active subclass for the edition,
   or when a subclass is already picked.
 * A slot is pending when it has no pick and has something to pick.
+* The build is memoised per GET request. Its dict fields are read-only.
 """
 
 from dataclasses import dataclass, field
+from types import MappingProxyType
 
 from django.db.models import Prefetch, Q
 
 from character_options import rules
 from character_options.editions import club_edition, edition_q
 from character_options.models import Feat, FeatureOption, OptionFeature, Subclass
+from core import request_memo
 from player_characters.classes import class_rows
 from player_characters.sheet import ability_modifier, format_modifier
 
@@ -164,6 +167,23 @@ def _subclass_choice_shown(feature, subclasses, picks_by_slot):
 
 
 def load_build(character):
+    """Return the character's build, loaded once per GET request."""
+    if character.pk is None:
+        return _load_build(character)
+    key = (
+        "load_build",
+        character.pk,
+        character.level,
+        character.class_option_id,
+        character.char_class,
+        character.species_option_id,
+        character.background_option_id,
+        character.rules_edition,
+    )
+    return request_memo.memo(key, lambda: _load_build(character))
+
+
+def _load_build(character):
     """Load a snapshot of the character's build in about six queries."""
     levels = tuple(class_levels(character))
     total = total_level(character)
@@ -260,11 +280,11 @@ def load_build(character):
         total=total,
         features=tuple(active),
         slots=slots,
-        picks=picks_by_slot,
+        picks=MappingProxyType(picks_by_slot),
         marks=marks,
-        subclasses={cid: tuple(subs) for cid, subs in subclasses.items()},
+        subclasses=MappingProxyType({cid: tuple(subs) for cid, subs in subclasses.items()}),
         feats=feats,
-        chosen_subclasses=chosen,
+        chosen_subclasses=MappingProxyType(chosen),
     )
 
 
