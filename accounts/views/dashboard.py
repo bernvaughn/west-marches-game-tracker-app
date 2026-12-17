@@ -25,6 +25,10 @@ from player_characters.sheet import xp_progress
 # Dashboard Context Building (Uses Unified Provider System)
 # =============================================================================
 
+# Providers whose cards lead the dashboard, before awards and the character
+# header. Kept in display order; the rest keep their provider order in the grid.
+LEAD_PROVIDER_KEYS = ("next_session", "ready")
+
 
 def _with_classes(character):
     """Reload a character with its class rows loaded, so class_summary is query free."""
@@ -57,10 +61,20 @@ def _get_dashboard_context(request, club, character, membership):
 
     recent = _recent_awards(character)
 
+    # Pull the lead providers out of the grid so they render first, in the
+    # LEAD_PROVIDER_KEYS order. The rest keep their provider order in the grid.
+    lead_providers = [
+        provider for key in LEAD_PROVIDER_KEYS for provider in providers if provider["key"] == key
+    ]
+    dashboard_providers = [
+        provider for provider in providers if provider["key"] not in LEAD_PROVIDER_KEYS
+    ]
+
     return {
         "character": character,
         "membership": membership,
-        "dashboard_providers": providers,
+        "lead_providers": lead_providers,
+        "dashboard_providers": dashboard_providers,
         "xp_progress": xp_progress(character),
         "recent_awards": recent,
         **header_ctx,

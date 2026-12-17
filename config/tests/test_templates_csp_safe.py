@@ -202,30 +202,15 @@ def _referenced_js_files():
     for path in _iter_template_files():
         for match in pattern.finditer(path.read_text(encoding="utf-8")):
             referenced.add(match.group(1))
+    from config.static_bundles import GLOBAL_JS
+
+    referenced.update(path.removeprefix("js/") for path, _ in GLOBAL_JS if path.startswith("js/"))
     return referenced
 
 
 #: JS files that are loaded by other scripts (not directly by templates).
 #: These are exempt from the "every static/js file must be referenced" test.
-#: Files that are now part of the JS bundle are also exempt.
-_JS_ALLOW_LIST = frozenset(
-    {
-        "clipboard.js",
-        "command_palette.js",
-        "container_open.js",
-        "form_error_focus.js",
-        "htmx_errors.js",
-        "item_picker.js",
-        "menu_search.js",
-        "modal.js",
-        "print_frame.js",
-        "print_page.js",
-        "shortcuts.js",
-        "submit_once.js",
-        "toast.js",
-        "tooltips.js",
-    }
-)
+_JS_ALLOW_LIST = frozenset()
 
 #: Templates with known Alpine expressions that need eval but are being
 #: fixed by a sibling task. These are excluded from the Alpine eval check

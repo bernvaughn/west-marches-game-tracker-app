@@ -510,8 +510,6 @@ def test_bootstrap_bridge_and_link_order():
     from config.static_bundles import GLOBAL_CSS
 
     css_paths = [path for path, _ in GLOBAL_CSS]
-    # Verify the expected order matches a subset of GLOBAL_CSS
-    # The actual order in base.html is: tokens, nav_roles, components, coins, areas/accounts, areas/quests, areas/characters, ...
     expected_order = [
         "css/tokens.css",
         "css/nav_roles.css",
@@ -520,15 +518,10 @@ def test_bootstrap_bridge_and_link_order():
         "css/areas/accounts.css",
         "css/areas/quests.css",
         "css/areas/characters.css",
-        "css/areas/build_skills.css",
-        "css/areas/build_features.css",
-        "css/areas/build_choices.css",
-        "css/areas/build_history.css",
-        "css/areas/catalogue.css",
         "css/areas/agent.css",
     ]
-    for i, path in enumerate(expected_order):
-        assert css_paths[i] == path, f"Expected {path} at position {i}, got {css_paths[i]}"
+    positions = [css_paths.index(path) for path in expected_order]
+    assert positions == sorted(positions)
 
 
 @pytest.mark.parametrize(

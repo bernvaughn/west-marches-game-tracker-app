@@ -1,6 +1,7 @@
 """Test settings optimized for speed."""
 
 import os
+from pathlib import Path
 
 # Set test environment variables BEFORE importing base settings
 os.environ.setdefault("DJANGO_DEBUG", "1")
@@ -41,7 +42,7 @@ DATABASES = {
 }
 
 # Use a separate static root for tests so they don't interfere with real static files.
-STATIC_ROOT = BASE_DIR / ".test-staticfiles"
+STATIC_ROOT = Path(__file__).resolve().parent.parent / ".test-staticfiles"
 
 
 # Disable migrations for faster test setup

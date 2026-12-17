@@ -1,0 +1,144 @@
+"""Guided first character: two short steps that end on the starting gear."""
+
+from django.contrib import messages
+from django.shortcuts import redirect, render
+from django.utils.decorators import method_decorator
+from django.views import View
+
+from accounts.mixins import ClubContextMixin, ClubScopedMixin, PermissionMixin
+from accounts.permissions import club_member_required
+from accounts.plan_limits import LimitReached, require_room
+from sandbox.conf import demo_mode
+from sandbox.player_rules import existing_character
+
+from ..character_forms import CharacterForm
+from .characters import finish_new_character
+
+
+class GuidedCharacterForm(CharacterForm):
+    """Name, pronouns, class, species and background for the guided steps.
+
+    Class, species and background are optional, so the same form validates
+    step 1 data alone. The declared ``alignment`` field stays (nothing renders
+    it and nothing saves it), because ``_match_saved_dropdowns`` loops over
+    it.
+    """
+
+    class Meta(CharacterForm.Meta):
+        fields = ["name", "char_class", "species", "background", "pronouns"]
+
+    def __init__(self, *args, club, **kwargs):
+        kwargs["choose_owner"] = False
+        super().__init__(*args, club=club, **kwargs)
+
+
+def _demo_repeat(club, membership):
+    """In demo mode a visitor keeps one character: the existing one, or None."""
+    if not demo_mode():
+        return None
+    if membership is None:
+        return None
+    return existing_character(club, membership)
+
+
+def _step1_context(form):
+    return {"form": form}
+
+
+def _step2_context(form, name, pronouns, plan_notice=None):
+    return {
+        "form": form,
+        "name": name,
+        "pronouns": pronouns,
+        "plan_notice": plan_notice,
+    }
+
+
+@method_decorator(club_member_required, name="dispatch")
+class GuidedStep1View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
+    """Step 1 of 3: name and pronouns."""
+
+    def get(self, request, club_slug):
+        if self.membership is None:
+            return redirect("characters:create", club_slug=self.club.slug)
+        if (repeat := _demo_repeat(self.club, self.membership)) is not None:
+            messages.info(request, "The demo allows one character. Here is yours.")
+            return redirect("characters:detail", club_slug=self.club.slug, pk=repeat.pk)
+        form = GuidedCharacterForm(
+            club=self.club,
+            initial={
+                "name": request.GET.get("name", ""),
+                "pronouns": request.GET.get("pronouns", ""),
+            },
+        )
+        return render(
+            request,
+            "player_characters/characters/guided_step1.html",
+            _step1_context(form),
+        )
+
+
+@method_decorator(club_member_required, name="dispatch")
+class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
+    """Step 2 of 3: class, species and background, then create the character."""
+
+    def get(self, request, club_slug):
+        if self.membership is None:
+            return redirect("characters:create", club_slug=self.club.slug)
+        if (repeat := _demo_repeat(self.club, self.membership)) is not None:
+            messages.info(request, "The demo allows one character. Here is yours.")
+            return redirect("characters:detail", club_slug=self.club.slug, pk=repeat.pk)
+        form = GuidedCharacterForm(request.GET, club=self.club)
+        if form.errors.get("name"):
+            # The name came back blank or too long: show step 1 with the error.
+            return render(
+                request,
+                "player_characters/characters/guided_step1.html",
+                _step1_context(form),
+            )
+        name = form.cleaned_data.get("name", "")
+        pronouns = form.cleaned_data.get("pronouns", "")
+        return render(
+            request,
+            "player_characters/characters/guided_step2.html",
+            _step2_context(form, name, pronouns),
+        )
+
+    def post(self, request, club_slug):
+        if self.membership is None:
+            return redirect("characters:create", club_slug=self.club.slug)
+        if (repeat := _demo_repeat(self.club, self.membership)) is not None:
+            messages.info(request, "The demo allows one character. Here is yours.")
+            return redirect("characters:detail", club_slug=self.club.slug, pk=repeat.pk)
+        form = GuidedCharacterForm(request.POST, club=self.club)
+        if form.is_valid():
+            try:
+                require_room(self.club, "characters")
+            except LimitReached as exc:
+                return render(
+                    request,
+                    "player_characters/characters/guided_step2.html",
+                    _step2_context(
+                        form,
+                        form.data.get("name", ""),
+                        form.data.get("pronouns", ""),
+                        plan_notice=exc.message,
+                    ),
+                )
+            character = form.save(commit=False)
+            character.owner = self.membership
+            character.level = 1
+            character.save()
+            return finish_new_character(request, self.club, character)
+        if form.errors.get("name"):
+            # A bad name belongs on step 1.
+            return render(
+                request,
+                "player_characters/characters/guided_step1.html",
+                _step1_context(form),
+            )
+        return render(
+            request,
+            "player_characters/characters/guided_step2.html",
+            _step2_context(form, form.data.get("name", ""), form.data.get("pronouns", "")),
+        )

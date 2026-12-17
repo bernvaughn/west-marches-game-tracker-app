@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static character_tags %}
+{% block title %}New character{% endblock %}
+{% block content %}
+{% url 'characters:mine' club.slug as back_url %}
+{% include "components/page_header.html" with title="New character" back_url=back_url back_label="Back to my characters" %}
+<p class="wm-guided-progress">Step 1 of 3: Name</p>
+<div class="progress wm-guided-bar">
+  <div class="progress-bar" role="progressbar" aria-valuenow="1" aria-valuemin="1" aria-valuemax="3" aria-label="Step 1 of 3"></div>
+</div>
+<form method="get" action="{% url 'characters:guided_details' club.slug %}" class="wm-form wm-sheet-box wm-sheet-details">
+  {{ form.non_field_errors }}
+  <div class="wm-sheet-header-fields">
+    {{ form.name.as_field_group }}
+    {{ form.pronouns.as_field_group }}
+    {{ form.pronouns_freetext.as_field_group }}
+    {% include "player_characters/characters/_other_flag.html" with field_name="pronouns" %}
+  </div>
+  <div class="wm-form-actions mt-3">
+    <button class="btn btn-primary" type="submit">Next</button>
+    <a class="btn btn-outline-secondary" href="{% url 'characters:create' club.slug %}">Use the full form</a>
+  </div>
+</form>
+<p class="wm-guided-note mt-3">Abilities and combat can wait. Your to-do list asks for them later.</p>
+{% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>{% endblock %}
+{% endblock %}
