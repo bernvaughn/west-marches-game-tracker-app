@@ -2,8 +2,9 @@
 {% block title %}Invitation to {{ offer.club.name }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Invitation to {{ offer.club.name }}" %}
-{% include "components/card_open.html" with title="Invitation to {{ offer.club.name }}" %}
+{% with heading="Invitation to "|add:offer.club.name %}
+{% include "components/page_header.html" with title=heading %}
+{% include "components/card_open.html" with title=heading %}
 {% if state == "open" %}
 <p>{{ offer.created_by.display_name|default:offer.created_by.email }} invited you to join {{ offer.club.name }}.</p>
 <p>Roles: {% for role in roles %}{% if not forloop.first %}, {% endif %}{{ role }}{% endfor %}.</p>
@@ -20,4 +21,5 @@
 {% endif %}
 {% include "components/card_close.html" %}
 <p><a href="{% url 'home' %}">Back to your clubs</a></p>
+{% endwith %}
 {% endblock %}

@@ -130,7 +130,12 @@ def test_get_accept_page_owner_and_others(club, club_admin, other_user, login):
     # Owner gets 200.
     resp = login(other_user).get(url)
     assert resp.status_code == 200
-    assert "Invitation to" in resp.content.decode()
+    html = resp.content.decode()
+    assert f"Invitation to {club.name}" in html
+    assert "{{" not in html
+    assert (
+        "<h1" in html and f"Invitation to {club.name}" in html.split("<h1", 1)[1].split("</h1>")[0]
+    )
     assert offer.status == JoinRequest.Status.PENDING
 
 
