@@ -5,27 +5,23 @@ This module contains the views for the review inbox functionality.
 
 from __future__ import annotations
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import Http404
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
-from django.views.decorators.require import require_slash
 
-from django.contrib import messages
-from django.db import transaction
+from accounts.apps import is_gm_or_admin
 
 from .review_inbox import (
-    InboxItem,
-    InboxSource,
-    InboxSourceRegistry,
+    ALREADY_DECIDED,
     InboxDecisionError,
-    register_source,
-    sources_for,
     source_for,
+    sources_for,
 )
-from accounts.apps import is_gm_or_admin
 
 
 @login_required
@@ -88,7 +84,7 @@ def review_inbox_preview(request, source: str, item_key: str):
     try:
         html = source_obj.preview(request, item_key)
     except InboxDecisionError:
-        raise Http404(_("Item not found"))
+        raise Http404(_("Item not found")) from None
 
     context = {
         "item": item,
@@ -117,7 +113,7 @@ def review_inbox_decide(request, source: str, item_key: str):
 
     if not item:
         # Show "already decided" toast and return list
-        messages.warning(request, InboxDecisionError(ALREADY_DECIDED).message)
+        messages.warning(request, ALREADY_DECIDED)
         return redirect(reverse("accounts:review_inbox") + f"?source={source}")
 
     action = request.POST.get("action")
@@ -160,19 +156,3 @@ def review_inbox_decide(request, source: str, item_key: str):
             },
         },
     )
-
-
-def render(request, template_name, context, **extra_context):
-    """Helper to render a template with additional context."""
-    from django.template.loader import render_to_string
-    from django.http import HttpResponse
-    from django.views.decorators.http import require_slash
-
-    # For HTMX responses
-    if "htmx" in request.META.get("HTTP_ACCEPT", ""):
-        html = render_to_string(template_name, context)
-        response = HttpResponse(html)
-        response["HX-Trigger"] = extra_context.get("toast", {})
-        return response
-
-    return render(request, template_name, context, **extra_context)

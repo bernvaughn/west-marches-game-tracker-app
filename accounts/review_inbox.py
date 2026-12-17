@@ -2,7 +2,7 @@
 
 This module defines the InboxItem dataclass and InboxSource protocol that
 sources must implement to integrate with the review inbox. Sources should
-re-check 'still waiting' under `select_for_update`, reuse the existing
+re-check "still waiting" under `select_for_update`, reuse the existing
 decision code, and set quick flags to False when yes or no is not enough.
 
 The InboxItem dataclass is frozen and contains:
@@ -18,15 +18,10 @@ The InboxItem dataclass is frozen and contains:
 The InboxSource protocol requires:
 - key: str - identifier of the source
 - label: str - display label for the source
-- visible(request, self) -> bool - whether the source is visible to the requester
-- items(request, self) -> List[InboxItem] - items in the source
-- preview(request, self, item_key) -> str - HTML preview of the item
-- decide(request, self, item_key, action, reason) -> str - decision text
-
-ACTIONS = ("approve", "reject")
-ALREADY_DECIDED = "Someone already decided this one."
-NOT_FOUND = "This item does not exist."
-OPEN_PAGE = "This one needs more than yes or no. Press o to open its page."
+- visible(request) -> bool - whether the source is visible to the requester
+- items(request) -> list[InboxItem] - items in the source
+- preview(request, item_key) -> str - HTML preview of the item
+- decide(request, item_key, action, reason) -> str - decision text
 
 InboxDecisionError is raised for "already decided", "not found" and refusals.
 """
@@ -35,7 +30,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable, List, Protocol, runtime_checkable, ListType
+from typing import Protocol, runtime_checkable
+
+ACTIONS = ("approve", "reject")
+ALREADY_DECIDED = "Someone already decided this one."
+NOT_FOUND = "This item does not exist."
+OPEN_PAGE = "This one needs more than yes or no. Press o to open its page."
 
 
 @dataclass(frozen=True)
@@ -54,10 +54,11 @@ class InboxItem:
 class InboxSource(Protocol):
     key: str
     label: str
-    visible(request, self) -> bool
-    items(request, self) -> List[InboxItem]
-    preview(request, self, item_key) -> str
-    decide(request, self, item_key, action, reason) -> str
+
+    def visible(self, request) -> bool: ...
+    def items(self, request) -> list[InboxItem]: ...
+    def preview(self, request, item_key) -> str: ...
+    def decide(self, request, item_key, action, reason) -> str: ...
 
 
 class InboxDecisionError(Exception):
@@ -73,7 +74,7 @@ class InboxSourceRegistry:
 
     def __init__(self):
         self._sources: dict[str, InboxSource] = {}
-        self._source_order: List[str] = []
+        self._source_order: list[str] = []
 
     def register(self, source: InboxSource) -> InboxSource:
         """Register a source. Idempotent - registering the same key again is a no-op."""
@@ -89,14 +90,14 @@ class InboxSourceRegistry:
             del self._sources[key]
             self._source_order = [k for k in self._source_order if k != key]
 
-    def sources_for(self, request) -> List[InboxSource]:
+    def sources_for(self, request) -> list[InboxSource]:
         """Return visible sources in registration order."""
-        return [source for source in self._sources.values() if source.visible(request, None)]
+        return [source for source in self._sources.values() if source.visible(request)]
 
     def source_for(self, request, key: str) -> InboxSource | None:
         """Return source by key or None if missing or not visible."""
         source = self._sources.get(key)
-        if source and source.visible(request, None):
+        if source and source.visible(request):
             return source
         return None
 
@@ -115,7 +116,7 @@ def unregister_source(key: str) -> None:
     _sources_registry.unregister(key)
 
 
-def sources_for(request) -> List[InboxSource]:
+def sources_for(request) -> list[InboxSource]:
     """Return visible sources in registration order."""
     return _sources_registry.sources_for(request)
 

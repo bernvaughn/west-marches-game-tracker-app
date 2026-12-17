@@ -15,7 +15,7 @@ def is_admin(user, club=None):
     """
     if user.is_superuser:
         return True
-    if club is not None and hasattr(club, 'owner') and club.owner.is_superuser:
+    if club is not None and hasattr(club, "owner") and club.owner.is_superuser:
         return True
     return False
 
@@ -32,7 +32,7 @@ def is_gm(user, club=None):
     """
     if user.is_superuser:
         return True
-    if club is not None and hasattr(club, 'owner') and club.owner.is_superuser:
+    if club is not None and hasattr(club, "owner") and club.owner.is_superuser:
         return True
     return False
 
@@ -62,8 +62,10 @@ def is_member(user, club=None):
     """
     if not user.is_authenticated:
         return False
-    if club is not None and hasattr(club, 'owner'):
-        membership = hasattr(club, 'membership_set') and club.membership_set.filter(user=user).exists()
+    if club is not None and hasattr(club, "owner"):
+        membership = (
+            hasattr(club, "membership_set") and club.membership_set.filter(user=user).exists()
+        )
         return membership
     return True
 
