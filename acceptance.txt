@@ -1,0 +1,13 @@
+## code
+- [x] The PR is open and links the task.
+
+## review
+- [ ] save_wrapup writes attendance, recap, loot, XP, points and map credit in one transaction, for played characters of the session's club only.
+- [ ] A second save for the same session raises WrapupExists; after an undo a new save works.
+- [ ] undo_wrapup writes REVERSAL ledger entries linked by reverses, REMOVE point entries and subtracts XP; balances return to the start.
+- [ ] Undo after a character spent the coins, items or points changes nothing and names the character; a character from another club is refused.
+- [ ] makemigrations --check is clean.
+
+## verify
+- [ ] CI is green.
+- [ ] The PR is merged.
