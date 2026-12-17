@@ -136,14 +136,3 @@ def wrapup_undo(request, club_slug, pk):
     else:
         messages.success(request, UNDONE_MESSAGE)
     return redirect(here)
-    try:
-        with transaction.atomic():
-            use_once_token(request)
-            undo_wrapup(active, request.user)
-    except DuplicateSubmit:
-        messages.info(request, DUPLICATE_MESSAGE)
-    except (WrapupNotUndoable, InsufficientPoints) as exc:
-        messages.error(request, str(exc))
-    else:
-        messages.success(request, UNDONE_MESSAGE)
-    return redirect(here)
