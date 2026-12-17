@@ -1,12 +1,11 @@
 from django.db import transaction
-from django.http import JsonResponse, redirect, render
-from django.shortcuts import get_object_or_404
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.permissions import admin_or_gm_required
 
-from .forms import ParcelForm, ParcelLineFormSet, check_not_empty
 from .models import LootParcel
-from .utils import parcel_prefill, parcels_for
+from .parcels import ParcelForm, ParcelLineFormSet, check_not_empty, parcel_prefill, parcels_for
 
 
 @admin_or_gm_required

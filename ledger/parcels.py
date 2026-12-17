@@ -126,11 +126,12 @@ def parcel_from_query(request):
 ParcelLineFormSet = inlineformset_factory(
     LootParcel,
     LootParcelLine,
+    form=ParcelLineForm,
     formset=BaseParcelLineFormSet,
+    fields=["item", "quantity"],
     extra=MAX_LINES,
     max_num=MAX_LINES,
     absolute_max=MAX_LINES,
     can_delete=True,
     can_delete_extra=False,
-    prefix="line",
 )

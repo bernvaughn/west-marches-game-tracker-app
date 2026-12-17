@@ -94,7 +94,7 @@ class LedgerLine(AppendOnlyModel):
     club_path = "entry__club"
 
     entry = models.ForeignKey(LedgerEntry, on_delete=models.PROTECT, related_name="lines")
-    item = models.ForeignKey("items.Item", models.PROTECT, related_name="+")
+    item = models.ForeignKey("items.Item", null=True, blank=True, on_delete=models.PROTECT)
     quantity = models.IntegerField(default=0)
     coins = models.IntegerField(default=0)
 
