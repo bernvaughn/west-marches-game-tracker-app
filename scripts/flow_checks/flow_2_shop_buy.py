@@ -2090,23 +2090,30 @@ def check_history(
 
 
 def check_dashboard_sell_junk(w: Walker) -> None:
-    """Dashboard quick action 'Sell junk': open it, cancel, and click once. Log it."""
+    """Dashboard to-do row 'Sell junk': open it, cancel, and click once. Log it."""
     page = w.page
     w.goto("/c/demo/", "club home / dashboard")
-    page.locator("#dashboard-card-quick_actions").first.wait_for(timeout=10000)
+    page.locator("#dashboard-card-ready").first.wait_for(timeout=10000)
 
     # Check if "Sell junk" quick action is present (only when has_junk).
-    sell_junk_btn = page.locator('#dashboard-card-quick_actions button:has-text("Sell junk")')
+    sell_junk_btn = page.locator('#dashboard-card-ready a:has-text("junk item")')
     w.ck(
-        "dashboard 'Sell junk' quick action",
+        "dashboard 'Sell junk' to-do row",
         "present when has_junk",
         sell_junk_btn.count(),
         sell_junk_btn.count() > 0,
     )
     if sell_junk_btn.count() == 0:
         return
+    hx_get = sell_junk_btn.first.get_attribute("hx-get") or ""
+    w.ck(
+        "dashboard 'Sell junk' row hx-get",
+        "contains quick_action_sell_junk",
+        hx_get,
+        "quick_action_sell_junk" in hx_get,
+    )
 
-    # Open it (it's an htmx modal trigger).
+    # Open it (the row is an htmx modal trigger).
     sell_junk_btn.first.click()
     opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
     w.ck("dashboard 'Sell junk' opens modal", "modal opens", opened, opened)

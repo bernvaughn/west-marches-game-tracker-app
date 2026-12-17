@@ -17,15 +17,15 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 BUDGETS = {
-    "player_sheet": 220,
-    "player_town": 158,
-    "player_shops": 132,
-    "player_shop": 117,
-    "player_quests": 91,
-    "player_downtime": 138,
-    "gm_items": 53,
-    "gm_quest_form": 50,
-    "gm_shop": 53,
+    "player_sheet": 60,
+    "player_town": 67,
+    "player_shops": 40,
+    "player_shop": 40,
+    "player_quests": 40,
+    "player_downtime": 71,
+    "gm_items": 41,
+    "gm_quest_form": 32,
+    "gm_shop": 42,
 }
 
 ITEM_TARGET = 1000

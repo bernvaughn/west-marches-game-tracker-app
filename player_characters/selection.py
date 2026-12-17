@@ -49,11 +49,6 @@ def selected_character(request):
     if len(owned) == 1:
         chosen = owned[0]
     elif owned:
-        stored = (
-            SelectedCharacter.objects.filter(membership=request.membership)
-            .values_list("character_id", flat=True)
-            .first()
-        )
         chosen = next((c for c in owned if c.pk == stored), None)
         if chosen is None:
             chosen = next((c for c in owned if not c.is_dead), None)

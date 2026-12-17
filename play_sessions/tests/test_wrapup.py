@@ -508,3 +508,25 @@ def test_session_page_and_desk_share_wrapup_status(client, wrapup_club_and_sessi
     # Both pages show the same done state.
     assert b"Review attendance" in session_resp.content
     assert b"Review attendance" in desk_resp.content
+
+
+@pytest.mark.story("U577")
+def test_active_wrapup_marks_rows_done_and_undone_does_not(wrapup_club_and_session):
+    from django.utils import timezone
+
+    from play_sessions.hooks_wrapup import wrapup_status
+    from play_sessions.models import SessionWrapup
+
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    before = wrapup_status(club, session)
+    assert not before["rows"][0]["done"]
+    wrap = SessionWrapup.objects.create(session=session, created_by=gm.user)
+    keys = {"attendance", "recap", "loot", "points"}
+    after = wrapup_status(club, session)
+    assert {r["key"] for r in after["rows"] if r["done"] is True} >= keys
+    assert after["wrapup_url"]
+    wrap.undone_at = timezone.now()
+    wrap.save()
+    again = wrapup_status(club, session)
+    assert not again["rows"][0]["done"]
+    assert [r["done"] for r in again["rows"] if r["key"] == "points"] == [None]
