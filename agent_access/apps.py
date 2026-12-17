@@ -13,6 +13,14 @@ class AgentAccessConfig(AppConfig):
         approvals.register(pending_changes)
         approvals.register(pending_proposed_items)
 
+        from accounts import review_inbox
+
+        from .hooks_inbox import BATCHES, CHANGES, ITEMS
+
+        review_inbox.register(BATCHES)
+        review_inbox.register(CHANGES)
+        review_inbox.register(ITEMS)
+
         from accounts import navigation
         from accounts.apps import is_admin, is_gm, is_gm_or_admin
 

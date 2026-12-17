@@ -3,6 +3,7 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Invited people" subtitle="Emails that may sign in to this club." %}
+<p><a class="btn btn-outline-secondary" href="{% url 'invites:links' club.slug %}">Invite links</a></p>
 {% if temp_password %}{% include "accounts/_temp_password.html" %}{% endif %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" with title="Add an email" %}

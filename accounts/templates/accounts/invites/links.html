@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Invite links{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'accounts:whitelist' club.slug as back %}
+{% include "components/page_header.html" with title="Invite links" subtitle="People who open a live link can ask to join. You approve them." back_url=back back_label="Invited people" %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Make a link" %}
+{% if links_enabled %}
+{% include "components/form_layout.html" with form=form submit_label="Make link" %}
+{% else %}
+<div class="alert alert-info mb-0">Invite links are off in the demo.</div>
+{% endif %}
+{% include "components/card_close.html" %}
+{% include "components/section_open.html" with title="Your links" %}
+{% if links %}
+<ul class="list-group mb-3">{% for link in links %}
+  <li class="list-group-item">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <strong>{{ link.label|default:"No label" }}</strong>
+      <span>{% if link.state == "live" %}<span class="badge text-bg-success">Live</span>{% elif link.state == "expired" %}<span class="badge text-bg-secondary">Expired</span>{% else %}<span class="badge text-bg-dark">Off</span>{% endif %}</span>
+    </div>
+    <div class="text-muted small mb-2">Expires {{ link.expires_at|date }}</div>
+    {% if link.state == "live" %}
+    <input type="text" class="form-control form-control-sm font-monospace w-100 mb-2 min-width-0" id="invite-link-{{ link.pk }}" value="{{ link.join_url }}" readonly data-select-on-focus aria-label="Invite link{% if link.label %} {{ link.label }}{% endif %}">
+    <div class="d-flex flex-wrap gap-2 align-items-start">
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-copy-target="#invite-link-{{ link.pk }}">Copy</button>
+      <details><summary class="btn btn-sm btn-outline-secondary">QR code</summary>
+        <img src="{% url 'invites:link_qr' club.slug link.pk %}" loading="lazy" width="200" height="200" alt="QR code for the invite link{% if link.label %} {{ link.label }}{% endif %}">
+      </details>
+      <form method="post" action="{% url 'invites:link_off' club.slug link.pk %}" hx-post="{% url 'invites:link_off' club.slug link.pk %}" hx-confirm="Switch off this link? People who open it will see that it no longer works.">
+        {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Switch off</button>
+      </form>
+    </div>
+    {% endif %}
+  </li>{% endfor %}
+</ul>
+{% else %}
+{% include "components/empty_state.html" with text="No links yet." icon="link" %}
+{% endif %}
+{% include "components/section_close.html" %}
+</div>
+{% endblock %}
