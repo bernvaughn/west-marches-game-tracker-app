@@ -47,7 +47,7 @@ def _get_visible_location(request, pk, is_editor):
     discovered = LocationCredit.objects.filter(
         location=location, kind=LocationCredit.Kind.DISCOVERED, characters__isnull=False
     )
-    if not discovered.exists():
+    if not location.revealed_to_club and not discovered.exists():
         raise Http404
     return location
 
