@@ -14,17 +14,15 @@ class Ownership:
     held: int
 
 
-def ownership_counts(club):
+def ownership_counts(club, item_ids=None):
     """{item_id: Ownership} for items some character owns. Retired items are included.
 
     One query. Items nobody owns are absent; callers treat them as (0, 0).
     """
-    rows = (
-        LedgerLine.objects.filter(entry__character__club=club, item__isnull=False)
-        .values("item_id", "entry__character_id")
-        .annotate(q=Sum("quantity"))
-        .filter(q__gt=0)
-    )
+    qs = LedgerLine.objects.filter(entry__character__club=club, item__isnull=False)
+    if item_ids is not None:
+        qs = qs.filter(item_id__in=item_ids)
+    rows = qs.values("item_id", "entry__character_id").annotate(q=Sum("quantity")).filter(q__gt=0)
     characters, held = defaultdict(int), defaultdict(int)
     for row in rows:
         characters[row["item_id"]] += 1

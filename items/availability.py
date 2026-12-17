@@ -45,7 +45,7 @@ def _open_stock(club, today):
     )
 
 
-def _stall_quantities(club, item=None):
+def _stall_quantities(club, item=None, item_ids=None):
     """{(character_id, item_id): quantity} listed by open stalls.
 
     Bulk form of player_characters.player_shop.listed_rows:
@@ -57,6 +57,8 @@ def _stall_quantities(club, item=None):
     ).select_related("character__owner", "item")
     if item is not None:
         marks = marks.filter(item=item)
+    if item_ids is not None:
+        marks = marks.filter(item_id__in=item_ids)
     marks = list(marks)
     if not marks:
         return {}, {}
@@ -79,9 +81,12 @@ def _stall_quantities(club, item=None):
     return result, chars
 
 
-def available_item_ids(club, today):
-    ids = set(_open_stock(club, today).values_list("item_id", flat=True))
-    quantities, _ = _stall_quantities(club)
+def available_item_ids(club, today, item_ids=None):
+    stock = _open_stock(club, today)
+    if item_ids is not None:
+        stock = stock.filter(item_id__in=item_ids)
+    ids = set(stock.values_list("item_id", flat=True))
+    quantities, _ = _stall_quantities(club, item_ids=item_ids)
     return ids | {item_id for _, item_id in quantities}
 
 
