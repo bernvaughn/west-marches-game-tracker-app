@@ -98,6 +98,7 @@ class AccountsConfig(AppConfig):
         )
         reg("club", "Invited people", "accounts:whitelist", is_admin, 30, icon="person-check")
         reg("club", "Inbox", "accounts:message_inbox", is_admin, 40, icon="inbox")
+        reg("club", "Review inbox", "accounts:review_inbox", is_gm_or_admin, 35, icon="inboxes")
         reg("club", "Club settings", "accounts:club_settings", is_admin, 50, icon="gear")
 
         # Account links (visible to all authenticated users, not club-specific)
