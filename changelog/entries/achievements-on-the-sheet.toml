@@ -1,0 +1,3 @@
+summary = "Your character sheet has an Achievements card with dates and notes. A game master can give an achievement by hand with a short note."
+audience = "everyone"
+stories = ["U536", "U537"]

@@ -8,3 +8,11 @@ class AchievementsConfig(AppConfig):
         from . import signals
 
         signals.connect()
+
+        from player_characters.sheet_sections import register_sheet_section
+
+        from . import views
+
+        register_sheet_section(
+            "achievements", 40, "achievements/_sheet_card.html", views.sheet_context
+        )

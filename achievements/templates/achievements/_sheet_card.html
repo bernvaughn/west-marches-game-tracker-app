@@ -1,0 +1,20 @@
+<h2 class="wm-sheet-box-title">Achievements</h2>
+{% for group in achievement_groups %}
+<h3 class="h6">{{ group.label }}</h3>
+<ul class="wm-sheet-ledger">
+  {% for row in group.rows %}
+    <li>
+      <span class="wm-sheet-date">{{ row.earned_on|date }}</span>
+      <strong>{{ row.title }}</strong>{% if row.text %}: {{ row.text }}{% endif %}
+      {% if row.remove_url %}
+        <a class="btn btn-sm btn-outline-danger" href="{{ row.remove_url }}" aria-label="Remove {{ row.title }}">Remove</a>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>
+{% empty %}
+<p class="wm-sheet-note">No achievements yet.</p>
+{% endfor %}
+{% if can_give %}
+<p class="mt-2"><a class="btn btn-sm btn-outline-secondary" href="{{ give_url }}">Give an achievement</a></p>
+{% endif %}

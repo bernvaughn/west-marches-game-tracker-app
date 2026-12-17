@@ -324,6 +324,8 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "achievements:give": "GM form on a character; a reviewer captures it by hand.",
+    "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
     "achievements_year:current": "Redirects to the year review page.",
     "sandbox:landing": "Demo instance only; 404 on the live site.",
     "sandbox:start": "Demo instance only; 404 on the live site.",

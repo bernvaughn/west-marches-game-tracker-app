@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load once %}
+{% block title %}Give an achievement{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Give an achievement" back_url=sheet_url back_label="Back to the sheet" %}
+<form method="post" class="wm-form" data-submit-once>
+  {% csrf_token %}
+  {% once_token %}
+  {{ form.non_field_errors }}
+  <p class="wm-sheet-note">For {{ character.name }}. The owner gets a notice. No coins, items or XP are given.</p>
+  {% for field in form.visible_fields %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="wm-required" aria-hidden="true">*</span>{% endif %}</label>
+    {{ field }}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    {{ field.errors }}
+  </div>
+  {% endfor %}
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit">Give achievement</button>
+    <a class="btn btn-outline-secondary" href="{{ sheet_url }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
