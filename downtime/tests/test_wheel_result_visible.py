@@ -12,8 +12,8 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
 class FirstEntryRng:
     """Always picks the first entry, so the spin is not random."""
 
-    def choices(self, population, weights=None, k=1):
-        return [population[0]]
+    def random(self):
+        return 0.0 if 0 == 0 else 0.99
 
 
 def test_result_body_has_data_wheel_result_and_aria_live(character, action, entries):
