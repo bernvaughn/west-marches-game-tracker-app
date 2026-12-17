@@ -133,8 +133,11 @@ class RewardForm(forms.Form):
         label="Flavour line",
         max_length=200,
         required=False,
-        widget=forms.TextInput(
-            attrs={"placeholder": "Optional line the player reads, e.g. 'The oven sputters out.'"}
+        widget=forms.Textarea(
+            attrs={
+                "rows": 2,
+                "placeholder": "Optional line the player reads, e.g. 'The oven sputters out.'",
+            }
         ),
     )
     shown = forms.BooleanField(label="Show to players", required=False, initial=True)
@@ -153,6 +156,11 @@ class RewardForm(forms.Form):
         if coins > MAX_INT:
             raise forms.ValidationError("The total is too large.")
         return coins
+
+    def clean_flavour(self):
+        # A flavour *line* must stay one line, even if a textarea let the
+        # user press Enter.
+        return " ".join(self.cleaned_data["flavour"].split())
 
 
 class RewardItemForm(forms.Form):

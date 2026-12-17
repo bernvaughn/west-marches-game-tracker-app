@@ -111,10 +111,12 @@ def test_js_checks_reduced_motion_and_never_rolls():
 
 
 def test_base_html_loads_both_includes():
-    path = Path(__file__).resolve().parent.parent.parent.parent / "templates" / "base.html"
-    raw = path.read_text()
-    assert "css/areas/containers.css" in raw
-    assert "js/container_open.js" in raw
+    from config.static_bundles import GLOBAL_CSS, GLOBAL_JS
+
+    css_paths = [path for path, _ in GLOBAL_CSS]
+    js_paths = [path for path, _ in GLOBAL_JS]
+    assert "css/areas/containers.css" in css_paths
+    assert "js/container_open.js" in js_paths
 
 
 def test_container_open_skips_replay_button_inside_fanfare():

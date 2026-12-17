@@ -58,6 +58,30 @@ def test_plain_form_is_club_scoped(login, club, club_admin, other_club_action):
     assert r.status_code == 404
 
 
+def test_plain_edit_renders_textarea(login, club, club_admin, action):
+    body = login(club_admin).get(url("action_edit", club, action.pk)).content.decode()
+    assert "<textarea" in body
+    assert 'maxlength="200"' in body
+    assert "The oven sputters out." in body
+
+
+def test_plain_edit_joins_newlines(login, club, club_admin, action):
+    entry = DowntimeEntry.objects.create(action=action, label="Bread", weight=1, order=0)
+    client = login(club_admin)
+    data = form_data(
+        **{
+            "entries-INITIAL_FORMS": "1",
+            "entries-0-id": str(entry.pk),
+            "entries-0-label": "Bread",
+            "entries-0-flavour": "Warm and golden.\nSecond line.",
+            "entries-0-items-TOTAL_FORMS": "0",
+        }
+    )
+    assert client.post(url("action_edit", club, action.pk), data).status_code == 302
+    entry.refresh_from_db()
+    assert entry.flavour == "Warm and golden. Second line."
+
+
 def _builder_reward(client, base, label, **fields):
     page = client.get(f"{base}&entry=new")
     assert page.status_code == 200
@@ -120,6 +144,27 @@ def test_builder_refuses_long_flavour(login, club_admin, action):
     r = _builder_reward(client, outcome, "Apple", flavour="x" * 201)
     assert r.status_code == 200
     assert r.context["reward_form"].errors["flavour"]
+
+
+def test_builder_renders_textarea(login, club_admin, action):
+    client = login(club_admin)
+    base, outcome = _builder_outcome(client, action)
+    page = client.get(f"{outcome}&entry=new")
+    assert page.status_code == 200
+    assert b"<textarea" in page.content
+    assert b'maxlength="200"' in page.content
+    assert b"The oven sputters out." in page.content
+
+
+def test_builder_joins_newlines(login, club_admin, action):
+    client = login(club_admin)
+    base, outcome = _builder_outcome(client, action)
+    r = _builder_reward(client, outcome, "Apple", flavour="Crisp and sweet.\nSecond line.")
+    assert r.status_code == 302, r.context and r.context.get("problems")
+    page = client.get(base)
+    r = client.post(base, {"operation": "save", "revision": page.context["revision"]})
+    assert r.status_code == 302
+    assert DowntimeEntry.objects.get(label="Apple").flavour == "Crisp and sweet. Second line."
 
 
 def test_demo_outcomes_have_flavour():

@@ -1,0 +1,3 @@
+summary = "The People page and the side menu now say Invited people instead of Whitelist. Old Whitelist links still work."
+audience = "admin"
+stories = ["U560"]
