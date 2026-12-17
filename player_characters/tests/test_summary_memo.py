@@ -5,6 +5,7 @@ import pytest
 from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 from accounts.models import Membership, SiteSettings
 from core import request_memo as rm
@@ -83,20 +84,22 @@ def test_map_card_works_out_uncredited_tiles_once(
     assert seen == [character.pk]
 
 
+def page_text(response):
+    return " ".join(strip_tags(response.content.decode()).split())
+
+
 def test_sale_shows_new_coins_and_junk_on_next_get(login, player, club, character, town_setup):
     shop, torch = town_setup
     client = login(player)
     url = reverse("accounts:player_dashboard", args=[club.slug])
-    assert client.get(url).status_code == 200
-    assert get_junk_summary(character)["count"] == 2
-    coins_before = coin_balance(character)
+    before = page_text(client.get(url))
+    assert "5 gp" in before and "5 gp 2 sp" not in before
+    assert "Junk 2" in before
     sell = reverse("shops:sell_junk", args=[club.slug, shop.pk])
     client.post(sell, {"item": [torch.pk], f"qty_{torch.pk}": 1})
-    assert coin_balance(character) > coins_before
-    assert get_junk_summary(character)["count"] == 1
-    after = client.get(url)
-    assert after.status_code == 200
-    assert get_junk_summary(character)["count"] == 1
+    after = page_text(client.get(url))
+    assert "5 gp 2 sp 5 cp" in after
+    assert "Junk 1" in after and "Junk 2" not in after
 
 
 def make_other(club, player):
