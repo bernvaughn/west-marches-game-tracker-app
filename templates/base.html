@@ -49,6 +49,7 @@
   <script src="{% static 'js/submit_once.js' %}" defer></script>
 {% keyboard_shortcuts as kb %}
   <script src="{% static 'js/form_error_focus.js' %}" defer></script>
+  <script src="{% static 'js/local_time.js' %}" defer></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% if user.is_authenticated and club %}wm-has-bottom-bar{% endif %}">
 <div id="wm-keyboard-shortcuts-data" data-shortcuts="{{ kb|json_script_unescaped }}" class="d-none"></div>
