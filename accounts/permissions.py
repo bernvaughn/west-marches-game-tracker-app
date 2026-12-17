@@ -3,13 +3,23 @@ from functools import wraps
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 
+from core.request_memo import memo
+
 from .models import Membership
 
 
-def _membership(user, club):
-    if not user.is_authenticated or club is None:
+def membership_in(user, club_id):
+    """Return the user's current membership in a club, read once per request."""
+    if not user.is_authenticated or club_id is None:
         return None
-    return Membership.objects.current().filter(user=user, club=club).first()
+    return memo(
+        ("membership", user.pk, club_id),
+        lambda: Membership.objects.current().filter(user=user, club_id=club_id).first(),
+    )
+
+
+def _membership(user, club):
+    return membership_in(user, None if club is None else club.pk)
 
 
 def is_club_admin(user, club):

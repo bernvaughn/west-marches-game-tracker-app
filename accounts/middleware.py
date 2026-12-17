@@ -6,6 +6,8 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
+from core.request_memo import memo
+
 from . import activity
 from .models import Club, Membership
 from .passwords import temporary_password_expired
@@ -73,6 +75,7 @@ class ClubMiddleware:
                 )
         if membership is not None:
             activity.touch(membership)
+        memo(("membership", request.user.pk, club.pk), lambda: membership)
         return None
 
 

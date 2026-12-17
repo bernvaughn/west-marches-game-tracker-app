@@ -12,6 +12,7 @@ from django.utils.text import Truncator
 from accounts.features import feature_enabled
 from accounts.models import Message
 from accounts.scoping import club_queryset
+from core.request_memo import memo
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction
 from items.magic_types import MagicType
@@ -366,6 +367,14 @@ class MessagesDashboardProvider(BaseDashboardProvider):
         }
 
 
+def _uncredited_tiles(club, character):
+    """Uncredited tiles, worked out once per request for the map card."""
+    return memo(
+        ("get_uncredited_tiles", club.pk, character.pk),
+        lambda: get_uncredited_tiles(club, character),
+    )
+
+
 class MapDashboardProvider(BaseDashboardProvider):
     """Map section with Request map credit shortcut for uncredited visits."""
 
@@ -374,7 +383,7 @@ class MapDashboardProvider(BaseDashboardProvider):
     template = "accounts/_dashboard_map.html"
 
     def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        result = get_uncredited_tiles(club, character)
+        result = _uncredited_tiles(club, character)
 
         # Build map items for the template (always show all maps)
         all_maps = HexMap.objects.for_club(club).order_by("name")
@@ -413,7 +422,7 @@ class MapDashboardProvider(BaseDashboardProvider):
         }
 
     def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        result = get_uncredited_tiles(club, character)
+        result = _uncredited_tiles(club, character)
         return result.total_uncredited > 0
 
 

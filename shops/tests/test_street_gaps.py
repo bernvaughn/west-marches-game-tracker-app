@@ -6,6 +6,7 @@ from django.urls import reverse
 from shops.models import Rotation, Shop
 from shops.services import ordered_shops
 from shops.views.browse import street_lots
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
 
@@ -74,7 +75,7 @@ def test_admin_and_rotations_same_order(login, club_admin, club):
     open_shop(club, "Alpha", street_position=1)
     open_shop(club, "Early", street_position=0)
     client = login(club_admin)
-    html = client.get(reverse("shops:manage_list", args=[club.slug])).content.decode()
+    html = strip_tokens(client.get(reverse("shops:manage_list", args=[club.slug])))
     assert html.index("Early") < html.index("Alpha") < html.index("beta")
     form = RotationForm(club=club)
     assert [s.name for s in form.fields["shops"].queryset] == ["Early", "Alpha", "beta"]

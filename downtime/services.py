@@ -9,6 +9,7 @@ from django.db.models import Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from core.request_memo import memo
 from downtime.adventure.awards import action_awards, choice_awards
 from downtime.adventure.gates import gate_state
 from downtime.models import (
@@ -65,6 +66,12 @@ def _weighted_pick(rng, entries):
 
 
 def balance(character):
+    if getattr(character, "pk", None) is None:
+        return _balance(character)
+    return memo(("balance", character.pk), lambda: _balance(character))
+
+
+def _balance(character):
     return DowntimePointEntry.objects.filter(character=character).aggregate(
         total=Coalesce(Sum("delta"), 0)
     )["total"]
