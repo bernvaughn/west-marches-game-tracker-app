@@ -48,6 +48,7 @@ def test_get_live_link_signed_out(club, club_admin):
     assert response.status_code == 200
     body = response.content.decode()
     assert club.name in body
+    assert "{{" not in body
     assert "Sign in" in body
     assert "Make an account" in body
     assert reverse("login") + "?next=" in body

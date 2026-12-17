@@ -10,7 +10,7 @@
       <div>This link no longer works. Ask the club admin for a new one.</div>
     </div>
   {% else %}
-    {% include "components/page_header.html" with title="Join {{ club.name }}" subtitle="Ask to join {{ club.name }}." %}
+    {% with heading="Join "|add:club.name %}{% include "components/page_header.html" with title=heading subtitle="Ask to join this club." %}{% endwith %}
     <p>{{ member_count }} people play in this club.</p>
     {% if state == "signed_out" %}
     <p>Sign in, or make an account first.</p>

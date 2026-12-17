@@ -3,7 +3,7 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 <div class="wm-auth-card">
-  {% include "components/page_header.html" with title="Join {{ club.name }}" subtitle="Make an account, then ask to join." %}
+  {% with heading="Join "|add:club.name %}{% include "components/page_header.html" with title=heading subtitle="Make an account, then ask to join." %}{% endwith %}
   <form method="post" class="wm-form">
     {% csrf_token %}
     {% include "forms/field.html" with field=form.email %}
