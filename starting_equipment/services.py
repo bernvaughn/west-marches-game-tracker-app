@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from django.db import transaction
-from django.db.models import Q
 
+from core.request_memo import request_memo
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import record as ledger_record
 from player_characters import life
@@ -77,10 +77,70 @@ class StartingEquipmentResult:
 
 
 # ---------------------------------------------------------------------------
+# Memoised read loaders (one load per template or entry per request)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _TemplateEntries:
+    """The class and background entries of one template, as read-only tuples."""
+
+    class_entries: tuple
+    background_entries: tuple
+
+
+@request_memo(lambda template: ("_template_entries", template.pk))
+def _template_entries(template: "StartingEquipmentTemplate") -> _TemplateEntries:
+    return _TemplateEntries(
+        class_entries=tuple(template.class_entries.all()),
+        background_entries=tuple(template.background_entries.all()),
+    )
+
+
+@request_memo(lambda template: ("_has_level_coins", template.pk))
+def _has_level_coins(template: "StartingEquipmentTemplate") -> bool:
+    return template.level_coins.exists()
+
+
+@request_memo(lambda template, level: ("_level_coins_row", template.pk, level))
+def _level_coins_row(template: "StartingEquipmentTemplate", level: int):
+    return template.level_coins.filter(level=level).first()
+
+
+@request_memo(lambda entry: ("_entry_lines", entry._meta.model_name, entry.pk))
+def _entry_lines(entry) -> tuple:
+    return tuple(entry.lines.select_related("item").order_by("id"))
+
+
+def _character_template_key(name: str):
+    def key(character, template):
+        return (
+            name,
+            character.pk,
+            character.club_id,
+            character.level,
+            character.class_option_id,
+            character.background_option_id,
+            character.char_class,
+            character.background,
+            getattr(template, "pk", None),
+            getattr(template, "club_id", None),
+        )
+
+    return key
+
+
+# ---------------------------------------------------------------------------
 # Reason messages
 # ---------------------------------------------------------------------------
 
 
+def _has_grantable_lines(entry) -> bool:
+    """True if the entry has a fixed line, or a choice line in a named group."""
+    return any(not line.is_choice or line.choice_group for line in _entry_lines(entry))
+
+
+@request_memo(_character_template_key("would_grant"))
 def would_grant(
     character: "Character",
     template: "StartingEquipmentTemplate | None",
@@ -115,24 +175,19 @@ def would_grant(
         if class_entry.coins_cp > 0:
             return True
         # Check if any non-choice lines exist
-        if class_entry.lines.filter(is_choice=False).exists():
-            return True
-        # Check choice groups - they grant the first line by default
-        if class_entry.lines.filter(is_choice=True, choice_group__gt="").exists():
+        if _has_grantable_lines(class_entry):
             return True
 
     # Check background equipment
     if bg_entry is not None:
         if bg_entry.coins_cp > 0:
             return True
-        if bg_entry.lines.filter(is_choice=False).exists():
-            return True
-        if bg_entry.lines.filter(is_choice=True, choice_group__gt="").exists():
+        if _has_grantable_lines(bg_entry):
             return True
 
     # Check level coins or coin bag
     if character_level > 1:
-        level_row = template.level_coins.filter(level=character_level).first()
+        level_row = _level_coins_row(template, character_level)
         if level_row and (level_row.coins_cp > 0 or level_row.coin_bag_id):
             return True
 
@@ -249,11 +304,8 @@ def explain_starting_equipment(
         return reasons
 
     # 1. Empty template short-circuits everything else.
-    if not (
-        template.class_entries.exists()
-        or template.background_entries.exists()
-        or template.level_coins.exists()
-    ):
+    entries = _template_entries(template)
+    if not (entries.class_entries or entries.background_entries or _has_level_coins(template)):
         reasons.append(Reason("empty_template", _empty_template_message()))
         return reasons
 
@@ -268,15 +320,16 @@ def explain_starting_equipment(
         reasons.append(Reason("class_custom", _class_custom_message(character)))
     else:
         # class_option is set: look for an entry covering the character's level.
-        qs = template.class_entries.filter(class_option_id=class_option_id)
-        if not qs.exists():
+        matching = [e for e in entries.class_entries if e.class_option_id == class_option_id]
+        if not matching:
             reasons.append(Reason("class_no_entry", _class_no_entry_message(character)))
         else:
-            covered = qs.filter(
-                Q(min_level__lte=character_level) & Q(max_level__gte=character_level)
-            ).exists()
+            covered = any(e.min_level <= character_level <= e.max_level for e in matching)
             if not covered:
-                ranges = [f"levels {e.min_level}-{e.max_level}" for e in qs.order_by("min_level")]
+                ranges = [
+                    f"levels {e.min_level}-{e.max_level}"
+                    for e in sorted(matching, key=lambda e: e.min_level)
+                ]
                 reasons.append(
                     Reason(
                         "class_level_not_covered",
@@ -292,11 +345,8 @@ def explain_starting_equipment(
     elif background_text and background_option_id is None:
         reasons.append(Reason("background_custom", _background_custom_message(character)))
     else:
-        if (
-            background_option_id is not None
-            and not template.background_entries.filter(
-                background_option_id=background_option_id
-            ).exists()
+        if background_option_id is not None and not any(
+            e.background_option_id == background_option_id for e in entries.background_entries
         ):
             reasons.append(Reason("background_no_entry", _background_no_entry_message(character)))
 
@@ -319,27 +369,35 @@ def _matched_entries(character: "Character", template: "StartingEquipmentTemplat
     Pure: no writes. Either entry may be None when there is no match.
     """
     character_level = character.level or 1
+    entries = _template_entries(template)
     class_entry = None
-    if character.class_option:
-        class_entry = (
-            template.class_entries.filter(class_option=character.class_option)
-            .filter(
-                Q(min_level__lte=character_level) & Q(max_level__gte=character_level),
-            )
-            .first()
+    if character.class_option_id is not None:
+        class_entry = next(
+            (
+                e
+                for e in entries.class_entries
+                if e.class_option_id == character.class_option_id
+                and e.min_level <= character_level <= e.max_level
+            ),
+            None,
         )
     bg_entry = None
-    if character.background_option:
-        bg_entry = template.background_entries.filter(
-            background_option=character.background_option,
-        ).first()
+    if character.background_option_id is not None:
+        bg_entry = next(
+            (
+                e
+                for e in entries.background_entries
+                if e.background_option_id == character.background_option_id
+            ),
+            None,
+        )
     return class_entry, bg_entry
 
 
 def _choice_groups_for_lines(source: str, lines) -> list[ChoiceGroup]:
     """Group choice lines by choice_group slug, ordered by line id."""
     by_group: dict[str, list] = {}
-    for line in lines.select_related("item").order_by("id"):
+    for line in lines:
         if not line.is_choice or not line.choice_group:
             continue
         by_group.setdefault(line.choice_group, []).append(line)
@@ -361,9 +419,9 @@ def _choice_groups_for_entries(class_entry, bg_entry) -> list[ChoiceGroup]:
     """Return the choice groups for a class and/or background entry."""
     groups: list[ChoiceGroup] = []
     if class_entry is not None:
-        groups.extend(_choice_groups_for_lines("class", class_entry.lines.all()))
+        groups.extend(_choice_groups_for_lines("class", _entry_lines(class_entry)))
     if bg_entry is not None:
-        groups.extend(_choice_groups_for_lines("background", bg_entry.lines.all()))
+        groups.extend(_choice_groups_for_lines("background", _entry_lines(bg_entry)))
     return groups
 
 

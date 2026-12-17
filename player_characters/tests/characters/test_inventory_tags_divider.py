@@ -7,6 +7,7 @@ from items.models import Item, ItemTag
 from ledger.services import Line, record
 from player_characters.models import FavoriteItem
 from player_items.models import PlayerItem
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
 
@@ -55,7 +56,7 @@ def test_tag_queries_do_not_grow_with_items(club, login, player, character, item
 @pytest.mark.story("U362")
 def test_divider_between_favourite_and_other(club, login, player, owned, item):
     FavoriteItem.objects.create(character=owned, item=item)
-    html = sheet(login, player, club, owned).content.decode()
+    html = strip_tokens(sheet(login, player, club, owned))
     assert html.count(DIVIDER) == 1
     assert html.index("Rope") < html.index(DIVIDER) < html.index("Bow")
 
