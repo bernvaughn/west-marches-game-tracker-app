@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - {{ club.name }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title=title back_url=cancel_url back_label="Rumour board" %}
+
+{% include "components/form_layout.html" with form=form submit_label="Save" cancel_url=cancel_url %}
+{% endblock %}

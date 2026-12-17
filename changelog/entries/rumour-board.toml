@@ -1,0 +1,3 @@
+summary = "Game masters can post rumours on a new board linked from the Sessions page, and players can mark the ones they want to chase."
+audience = "everyone"
+stories = ["U521", "U522"]
