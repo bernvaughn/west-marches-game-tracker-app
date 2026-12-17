@@ -88,6 +88,11 @@ urlpatterns = [
     ),
     path("<int:pk>/preview/", selection.character_preview, name="preview"),
     path("bulk-award/", character_adjust.bulk_award, name="bulk_award"),
+    path(
+        "bulk-award/loot/<int:item_pk>/",
+        character_adjust.bulk_award_loot,
+        name="bulk_award_loot",
+    ),
     # Death and archive (C1 stubs)
     path("<int:pk>/death/", character_death.death, name="death"),
     path("<int:pk>/death/undo/", character_death.death_undo, name="death_undo"),

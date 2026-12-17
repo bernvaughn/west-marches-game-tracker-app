@@ -1,0 +1,66 @@
+"""Browser test: the wrap-up screen works by keyboard at phone and desktop width.
+
+Run with: pytest -m browser play_sessions/tests/test_wrapup_browser.py
+"""
+
+from datetime import UTC, datetime
+
+import pytest
+from django.test import Client
+from playwright.sync_api import expect, sync_playwright
+
+from accounts.models import Membership
+from ledger.models import LootParcel
+from play_sessions.models import PlayerRSVP, PlaySession
+from player_characters.models import Character
+
+pytestmark = [
+    pytest.mark.browser,
+    pytest.mark.story("U576"),
+    pytest.mark.django_db(transaction=True),
+]
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_wrapup_by_keyboard(club, game_master, player, other_player, live_server, width):
+    session = PlaySession.objects.create(
+        club=club,
+        title="Raid",
+        starts_at=datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
+        ends_at=datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
+    )
+    for user, name in ((player, "Aria"), (other_player, "Bram")):
+        m = Membership.objects.get(user=user, club=club)
+        PlayerRSVP.objects.create(session=session, member=m, answer="yes")
+        Character.objects.create(club=club, owner=m, name=name)
+    LootParcel.objects.create(club=club, name="Cave", coins=500)
+
+    client = Client()
+    client.force_login(game_master)
+    cookie = client.cookies["sessionid"].value
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": cookie, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{club.slug}/sessions/{session.pk}/wrap-up/")
+            page.select_option("#parcel-picker", label="Cave")
+            page.focus("#parcel-picker")
+            page.get_by_role("button", name="Fill from parcel").focus()
+            page.keyboard.press("Enter")
+            page.wait_for_load_state("networkidle")
+            gp = page.locator("input[name$='-coins_gp']")
+            assert gp.count() == 2
+            for i in range(2):
+                expect(gp.nth(i)).to_have_value("5")
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            for box in page.locator("input[type=checkbox][name$='-played']").all():
+                box.check()
+            save = page.get_by_role("button", name="Save wrap-up")
+            save.focus()
+            page.keyboard.press("Enter")
+            expect(page.get_by_role("heading", name="Wrapped up")).to_be_visible()
+        finally:
+            browser.close()

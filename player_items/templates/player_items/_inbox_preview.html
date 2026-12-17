@@ -1,0 +1,28 @@
+<dl class="row mb-2">
+  <dt class="col-sm-3">Total quantity</dt>
+  <dd class="col-sm-9">{{ group.total_quantity }}</dd>
+  <dt class="col-sm-3">Characters</dt>
+  <dd class="col-sm-9">{{ group.holder_count }}</dd>
+  <dt class="col-sm-3">Open items</dt>
+  <dd class="col-sm-9">{{ group.open_count }}</dd>
+  <dt class="col-sm-3">First added</dt>
+  <dd class="col-sm-9">{{ group.first_date|date:"Y-m-d" }}</dd>
+  <dt class="col-sm-3">Last added</dt>
+  <dd class="col-sm-9">{{ group.last_date|date:"Y-m-d" }}</dd>
+</dl>
+<table class="table table-sm mb-0">
+  <thead>
+    <tr><th>Character</th><th>Written as</th><th>Qty</th><th>Status</th><th>Added</th></tr>
+  </thead>
+  <tbody>
+    {% for item in group.items %}
+      <tr>
+        <td>{{ item.character.name }}</td>
+        <td>{{ item.name }}</td>
+        <td>{{ item.quantity }}</td>
+        <td>{{ item.get_review_display }}</td>
+        <td>{{ item.created|date:"Y-m-d" }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

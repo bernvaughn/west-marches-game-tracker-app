@@ -13,8 +13,9 @@ from django.views.decorators.http import require_POST
 from accounts.htmx import render_modal_or_page
 from accounts.permissions import club_admin_required
 
-from ..grouping import OPEN, group_by_name_key
+from ..grouping import group_by_name_key
 from ..models import PlayerItem
+from ..services import leave_group_as_is
 
 SORT_FIELDS = {
     "name": "display_name",
@@ -98,11 +99,7 @@ def leave_as_is(request, club_slug):
     club = request.club
     name_key = request.POST.get("name_key", "")
     if name_key:
-        updated = (
-            PlayerItem.objects.for_club(club)
-            .filter(name_key=name_key, review=OPEN)
-            .update(review="left_as_is")
-        )
+        updated = leave_group_as_is(club, name_key)
         if updated:
             messages.success(request, "Group left as is.")
     return redirect("player_items:review", club_slug=club.slug)
