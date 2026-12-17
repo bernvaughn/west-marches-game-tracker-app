@@ -37,8 +37,12 @@ def selected_summary(chars_ctx, character):
     downtime are worked out once) instead of calculating them a second time.
     Falls back to a standalone context when the character is not in the list.
     """
+    pk = getattr(character, "pk", None)
+    if pk is None:
+        # A view may reuse the name ``selected_character`` for a filter value.
+        return {}
     for c, ctx in chars_ctx:
-        if c.pk == character.pk:
+        if c.pk == pk:
             return ctx
     return character_selector_context(character)
 

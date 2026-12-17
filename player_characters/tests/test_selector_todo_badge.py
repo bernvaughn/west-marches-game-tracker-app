@@ -187,3 +187,10 @@ def test_sole_character_summary_worked_out_once(login, club, player, character):
         response = client.get(reverse("characters:directory", args=[club.slug]))
     assert response.status_code == 200
     assert m.call_count == 1
+
+
+@pytest.mark.story("U564")
+def test_selected_summary_ignores_non_character_value():
+    from player_characters.templatetags.character_tags import selected_summary
+
+    assert selected_summary([], 7) == {}
