@@ -31,6 +31,9 @@
 <p>{% if show_retired %}<a href="{% url 'items:index' club.slug %}{{ hide_retired_qs }}">Hide retired</a>
   {% else %}<a href="{% url 'items:index' club.slug %}?retired=1{{ retired_qs }}">Show retired</a>{% endif %}</p>
 {% endif %}
+{% if is_admin %}
+<p class="small text-muted">Select all ticks the items on this page.</p>
+{% endif %}
 <form method="get" class="wm-items-filter mb-3 no-print">
   {% if show_retired %}<input type="hidden" name="retired" value="1">{% endif %}
   {% if weight_sort %}<input type="hidden" name="weight" value="{{ weight_sort }}">{% endif %}
@@ -51,7 +54,7 @@
       <legend class="form-label">Tags</legend>
       {% for t in tag_options %}
       <div class="form-check form-check-inline">
-        <input type="checkbox" name="tag" value="{{ t.pk }}" id="id_tag_{{ t.pk }}" class="form-check-input"{% if t.pk in selected_tag_ids %} checked{% endif %}>
+        <input type="checkbox" name="tag" value="{{ t.pk }}" id="id_tag_{{ t.pk }}" class="form-check-input"{% if t.pk in selected_tag_ids %} checked{% endif %}
         <label class="form-check-label" for="id_tag_{{ t.pk }}">{{ t.name }}</label>
       </div>
       {% endfor %}
@@ -105,6 +108,7 @@
   </tbody>
 </table></div>
 {% if is_admin %}</form>{% endif %}
+{% include "components/_pager.html" with page_obj=page_obj page_range=page_range noun="items" %}
 {% endblock %}
 {% block extra_scripts %}{% if is_admin %}
 <script src="{% static 'js/check_all.js' %}" defer></script>

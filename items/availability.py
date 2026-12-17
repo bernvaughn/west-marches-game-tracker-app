@@ -79,8 +79,10 @@ def _stall_quantities(club, item=None):
     return result, chars
 
 
-def available_item_ids(club, today):
+def available_item_ids(club, today, item_ids=None):
     ids = set(_open_stock(club, today).values_list("item_id", flat=True))
+    if item_ids is not None:
+        ids = ids & set(item_ids)
     quantities, _ = _stall_quantities(club)
     return ids | {item_id for _, item_id in quantities}
 

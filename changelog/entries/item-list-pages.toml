@@ -1,0 +1,3 @@
+summary = "The item list now shows 50 items per page with a pager that preserves search, filters, tags, and weight sort."
+audience = "gm"
+stories = ["U565"]

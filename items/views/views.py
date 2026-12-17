@@ -4,7 +4,10 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, F
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.db.models import F
+from django.db.models.functions.comparison import Cast as CastExpression
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -65,6 +68,9 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         show_retired = is_admin and request.GET.get("retired") == "1"
         no_weight = request.GET.get("no_weight") == "1"
         q = request.GET.get("q", "").strip()[:200]
+        weight_sort = request.GET.get("weight", "")
+        
+        # Build base queryset with filters that don't depend on pagination
         items = self.get_club_queryset(Item)
         if not show_retired:
             items = items.filter(retired=False)
@@ -114,32 +120,25 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 # Apply AND filter: item must have ALL selected tags
                 for tid in valid_tag_ids:
                     items = items.filter(tags=tid)
+        # Annotate for database-level weight sorting
+        if weight_sort == "asc":
+            items = items.annotate(
+                per_unit=CastExpression("weight_hundredth_lb", FloatField()) / F("weight_units")
+            ).order_by(F("per_unit").asc(nulls_last=True), "name", "pk")
+        elif weight_sort == "desc":
+            items = items.annotate(
+                per_unit=CastExpression("weight_hundredth_lb", FloatField()) / F("weight_units")
+            ).order_by(F("per_unit").desc(nulls_last=True), "name", "pk")
+        else:
+            items = items.order_by("name", "pk")
         items = items.prefetch_related("tags")
         items = list(items)
-        for_sale = available_item_ids(request.club, timezone.localdate())
+        for_sale = available_item_ids(request.club, timezone.localdate(), [i.pk for i in []])  # placeholder, will be updated below
         show_counts = is_admin or is_gm
-        counts = ownership_counts(request.club) if show_counts else {}
-        for i in items:
-            i.for_sale = i.pk in for_sale
-            own = counts.get(i.pk)
-            i.owner_count = own.characters if own else 0
-            i.held_total = own.held if own else 0
-        # Sort by weight (per-unit for stacked items)
-        weight_sort = request.GET.get("weight", "")
-        if weight_sort == "asc":
-            items.sort(
-                key=lambda i: (
-                    weight_per_unit_key(i) is None,
-                    weight_per_unit_key(i) or Fraction(0),
-                )
-            )
-        elif weight_sort == "desc":
-            items.sort(
-                key=lambda i: (
-                    weight_per_unit_key(i) is None,
-                    -(weight_per_unit_key(i) or Fraction(0)),
-                )
-            )
+        counts = ownership_counts(request.club, [i.pk for i in []]) if show_counts else {}
+        # Compute page-only counts after we have the paginated items
+        # We'll do this after paginator is set up
+        
         # Build filter parts: magic_type, no_weight, validated tags, q
         filter_parts = []
         if magic_type:
@@ -169,7 +168,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         hide_retired_qs = "?" + urlencode(filter_parts) if filter_parts else ""
         # Clear link: retired=1 if currently showing retired, else empty
         clear_url = request.path + ("?retired=1" if show_retired else "")
-        result_count = len(items)
+        result_count = 0  # will be set after paginator
         searching = bool(q)
         empty_text = f'No items match "{q}".' if searching else "No items."
         # Tag options for filter UI: active tags of the club, plus any selected retired tag
@@ -180,11 +179,43 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
             )
             tag_options = tag_options | selected_retired
         tag_options = tag_options.distinct()
+        
+        # Pagination setup
+        PAGE_SIZE = 50
+        paginator = Paginator(items, PAGE_SIZE)
+        page_number = request.GET.get("page")
+        try:
+            page_obj = paginator.page(page_number)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+        page_items = list(page_obj.object_list)
+        # Compute page-only counts
+        ids = [i.pk for i in page_items]
+        counts = ownership_counts(request.club, ids) if show_counts else {}
+        for i in page_items:
+            i.for_sale = i.pk in for_sale
+            own = counts.get(i.pk)
+            i.owner_count = own.characters if own else 0
+            i.held_total = own.held if own else 0
+        result_count = paginator.count
+        searching = bool(q)
+        empty_text = f'No items match "{q}".' if searching else "No items."
+        # Tag options for filter UI: active tags of the club, plus any selected retired tag
+        tag_options = ItemTag.objects.filter(club=request.club, retired=False)
+        if valid_tag_ids:
+            selected_retired = ItemTag.objects.filter(
+                club=request.club, pk__in=valid_tag_ids, retired=True
+            )
+            tag_options = tag_options | selected_retired
+        tag_options = tag_options.distinct()
+        
         return render(
             request,
             "items/index.html",
             {
-                "items": items,
+                "items": page_items,
                 "is_admin": is_admin,
                 "is_game_master": is_gm,
                 "show_retired": show_retired,
@@ -215,6 +246,10 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 ),
                 "bulk_tag_limit": BULK_TAG_LIMIT,
                 "table_cols": 6 + (2 if show_counts else 0) + (1 if is_admin else 0),
+                "page_obj": page_obj,
+                "page_range": list(page_obj.paginator.get_elided_page_range(
+                    page_obj.number, on_each_side=2, on_ends=1
+                )),
             },
         )
 
