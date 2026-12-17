@@ -501,18 +501,34 @@ def test_character_switch_submits_on_change_with_noscript_fallback():
 def test_bootstrap_bridge_and_link_order():
     css = (ROOT / "static/css/tokens.css").read_text()
     assert "--bs-primary:" in css and "--bs-link-color-rgb:" in css
+    # Check that bootswatch comes before bundled_css in base.html
     base = (ROOT / "templates/base.html").read_text()
-    order = [
-        "bootswatch-5.3.3/journal",
+    bootswatch_pos = base.index("bootswatch-5.3.3/journal")
+    bundled_pos = base.index("{% bundled_css %}")
+    assert bootswatch_pos < bundled_pos
+    # Check that GLOBAL_CSS order is preserved
+    from config.static_bundles import GLOBAL_CSS
+
+    css_paths = [path for path, _ in GLOBAL_CSS]
+    # Verify the expected order matches a subset of GLOBAL_CSS
+    # The actual order in base.html is: tokens, nav_roles, components, coins, areas/accounts, areas/quests, areas/characters, ...
+    expected_order = [
         "css/tokens.css",
+        "css/nav_roles.css",
         "css/components.css",
+        "css/coins.css",
         "css/areas/accounts.css",
+        "css/areas/quests.css",
         "css/areas/characters.css",
+        "css/areas/build_skills.css",
+        "css/areas/build_features.css",
+        "css/areas/build_choices.css",
+        "css/areas/build_history.css",
         "css/areas/catalogue.css",
         "css/areas/agent.css",
     ]
-    positions = [base.index(x) for x in order]
-    assert positions == sorted(positions)
+    for i, path in enumerate(expected_order):
+        assert css_paths[i] == path, f"Expected {path} at position {i}, got {css_paths[i]}"
 
 
 @pytest.mark.parametrize(

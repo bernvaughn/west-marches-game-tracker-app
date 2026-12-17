@@ -47,5 +47,6 @@ class VersionedStaticFilesStorage(StaticFilesStorage):
         if dry_run:
             return
         from config.static_bundles import build_bundles
+
         for name in build_bundles(self):
             yield name, name, True

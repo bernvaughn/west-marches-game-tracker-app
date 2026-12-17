@@ -1,16 +1,18 @@
 from django import template
 from django.conf import settings
 from django.contrib.staticfiles.storage import staticfiles_storage
-from django.utils.html import format_html, format_html_join
+from django.utils.html import format_html
 
-from config.static_bundles import CSS_BUNDLE, JS_BUNDLE, GLOBAL_CSS, GLOBAL_JS
+from config.static_bundles import CSS_BUNDLE, GLOBAL_CSS, GLOBAL_JS, JS_BUNDLE
 
 register = template.Library()
+
 
 @register.simple_tag
 def _use_bundle(name):
     """Check if a bundle exists and DEBUG is off."""
     return not settings.DEBUG and staticfiles_storage.exists(name)
+
 
 @register.simple_tag
 def bundled_css():
@@ -24,9 +26,10 @@ def bundled_css():
                 links.append(f'<link rel="stylesheet" href="{storage.url(path)}" media="{media}">')
             else:
                 links.append(f'<link rel="stylesheet" href="{storage.url(path)}">')
-        return format_html_join('', links)
+        return format_html("{}", "".join(links))
     else:
-        return format_html('<link rel="stylesheet" href="{}" />'.format(storage.url(CSS_BUNDLE)))
+        return format_html('<link rel="stylesheet" href="{}" />', storage.url(CSS_BUNDLE))
+
 
 @register.simple_tag
 def bundled_js():
@@ -36,6 +39,6 @@ def bundled_js():
         scripts = []
         for path, _ in GLOBAL_JS:
             scripts.append(f'<script src="{storage.url(path)}" defer></script>')
-        return format_html_join('', scripts)
+        return format_html("{}", "".join(scripts))
     else:
-        return format_html('<script src="{}" defer></script>'.format(storage.url(JS_BUNDLE)))
+        return format_html('<script src="{}" defer></script>', storage.url(JS_BUNDLE))

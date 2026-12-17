@@ -3,9 +3,8 @@
 import os
 import posixpath
 import re
-from django.contrib.staticfiles.storage import staticfiles_storage
-from django.core.files.base import ContentFile
 
+from django.core.files.base import ContentFile
 
 # Constants for the bundle file names
 CSS_BUNDLE = "bundles/site.css"
@@ -89,6 +88,9 @@ def build_bundles(storage):
         file_handle = storage.open(path)
         content = file_handle.read()
         file_handle.close()
+        # Ensure content is a string
+        if isinstance(content, bytes):
+            content = content.decode("utf-8")
 
         # Wrap print media parts if needed
         if media == "print":
@@ -102,7 +104,12 @@ def build_bundles(storage):
             quote = match.group(1)
             value = match.group(2).strip()
             # Skip URLs that are absolute, CDN, data, or external
-            if value.startswith('/') or value.startswith('#') or value.startswith('data:') or '://' in value:
+            if (
+                value.startswith("/")
+                or value.startswith("#")
+                or value.startswith("data:")
+                or "://" in value
+            ):
                 return match.group(0)
             # Resolve relative to the part's directory (the CSS file's directory)
             part_dir = os.path.dirname(path)
@@ -116,39 +123,48 @@ def build_bundles(storage):
         content = re.sub(url_pattern, replace_url, content)
 
         # Save the modified file back
-        storage.save(path, ContentFile(content))
+        storage.save(path, ContentFile(content.encode("utf-8")))
 
     # Process JS files
     for path, _ in GLOBAL_JS:
         file_handle = storage.open(path)
         content = file_handle.read()
         file_handle.close()
+        # Ensure content is a string
+        if isinstance(content, bytes):
+            content = content.decode("utf-8")
 
         # Prepend comment indicating the file path
         content = f"/* {path} */\n" + content
 
         # Append semicolon and newline at the end
-        if not content.endswith(';\n'):
-            content += ';\n'
+        if not content.endswith(";\n"):
+            content += ";\n"
 
-        storage.save(path, ContentFile(content))
+        storage.save(path, ContentFile(content.encode("utf-8")))
 
     # Create the CSS bundle by concatenating all CSS parts in order
     css_parts = []
     for path, _ in GLOBAL_CSS:
         file_handle = storage.open(path)
-        css_parts.append(file_handle.read())
+        content = file_handle.read()
         file_handle.close()
-    css_bundle_content = ''.join(css_parts)
-    storage.save(CSS_BUNDLE, ContentFile(css_bundle_content))
+        if isinstance(content, bytes):
+            content = content.decode("utf-8")
+        css_parts.append(content)
+    css_bundle_content = "".join(css_parts)
+    storage.save(CSS_BUNDLE, ContentFile(css_bundle_content.encode("utf-8")))
 
     # Create the JS bundle by concatenating all JS parts in order
     js_parts = []
     for path, _ in GLOBAL_JS:
         file_handle = storage.open(path)
-        js_parts.append(file_handle.read())
+        content = file_handle.read()
         file_handle.close()
-    js_bundle_content = ''.join(js_parts)
-    storage.save(JS_BUNDLE, ContentFile(js_bundle_content))
+        if isinstance(content, bytes):
+            content = content.decode("utf-8")
+        js_parts.append(content)
+    js_bundle_content = "".join(js_parts)
+    storage.save(JS_BUNDLE, ContentFile(js_bundle_content.encode("utf-8")))
 
     return [CSS_BUNDLE, JS_BUNDLE]

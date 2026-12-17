@@ -238,8 +238,7 @@ def test_rendered_wheel_has_font_size_on_labels(login, club, player, character, 
 
 def test_base_html_includes_downtime_css(rf):
     """base.html links the downtime.css area stylesheet."""
-    from django.template.loader import render_to_string
+    from config.static_bundles import GLOBAL_CSS
 
-    request = rf.get("/")
-    html = render_to_string("base.html", {}, request=request)
-    assert "css/areas/downtime.css" in html
+    css_paths = [path for path, _ in GLOBAL_CSS]
+    assert "css/areas/downtime.css" in css_paths

@@ -43,6 +43,7 @@ DATABASES = {
 # Use a separate static root for tests so they don't interfere with real static files.
 STATIC_ROOT = BASE_DIR / ".test-staticfiles"
 
+
 # Disable migrations for faster test setup
 class DisableMigrations:
     def __contains__(self, item):

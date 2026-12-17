@@ -43,7 +43,7 @@ A daily timer (`downtime-cleanup.timer`) clears old rows at 04:15.
 Deploy flow:
 1. Publish a GitHub release with a tag such as `v0.1.0`.
 2. The workflow streams `deploy/deploy.sh` from that tag onto the Droplet over SSH.
-3. The script backs up the database. It builds a new release folder, migrates with the new code, and switches `current` to it. Then it restarts gunicorn and the mail worker.
+3. The script backs up the database. It builds a new release folder, migrates with the new code, runs `collectstatic` (which builds the CSS and JS bundles via `VersionedStaticFilesStorage.post_process`), and switches `current` to it. Then it restarts gunicorn and the mail worker.
 4. The script checks that `/healthz` answers `ok`, and that `/accounts/login/` answers 200 and shows the tag in its footer.
 5. If a check fails, the script switches `current` back to the previous release by itself and exits with 1. It never restores the database.
 6. If the build or the migration fails, nothing switches and nothing restarts. The old release stays live.
