@@ -16,8 +16,8 @@ class PetsConfig(AppConfig):
         from pets.sheet import sheet_context
 
         reg = navigation.register
-        # Character group: the player's active pet corral.
-        reg("character", "Corral", "pets:corral", is_member, 55, icon="bullseye")
+        # Character group: the player's own pets page.
+        reg("character", "My pets", "pets:corral", is_member, 55, icon="bullseye")
         # Club group: shared view of all pets, then GM-only management.
         reg("club", "Pets", "pets:shared", is_member, 55, icon="people")
         reg("club", "Manage pets", "pets:manage", is_gm_or_admin, 60, icon="gear")
