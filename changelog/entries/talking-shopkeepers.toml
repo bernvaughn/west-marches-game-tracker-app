@@ -1,0 +1,3 @@
+summary = "Shopkeepers now greet you in the shop banner, with a different line for a first visit, a return visit, a sale and low stock."
+audience = "everyone"
+stories = ["U528"]

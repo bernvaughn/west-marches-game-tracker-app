@@ -1,0 +1,13 @@
+.wm-year-picker { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+.wm-year-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.wm-year-block { border: 1px solid var(--bs-border-color, #ccc); border-radius: 0.5rem; padding: 0.75rem 1rem; min-width: 0; overflow-wrap: anywhere; }
+.wm-year-block ul { padding-left: 1.1rem; margin-bottom: 0; }
+@media (min-width: 576px) { .wm-year-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 992px) { .wm-year-grid { grid-template-columns: repeat(3, 1fr); } }
+@media print {
+  @page { margin: 12mm; }
+  .wm-year-print { padding: 0 !important; max-width: none; }
+  .wm-year-print, .wm-year-print * { color: black !important; box-shadow: none !important; }
+  .wm-year-grid { grid-template-columns: repeat(2, 1fr); }
+  .wm-year-block { break-inside: avoid; page-break-inside: avoid; border-color: black; }
+}

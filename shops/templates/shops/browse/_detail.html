@@ -2,12 +2,18 @@
 {% include "components/page_header.html" with title=shop.name %}
 {% if not is_open %}<p class="wm-shop-closed">{% include "components/badge.html" with status="warning" text="Closed" %}</p>{% endif %}
 {% if leave_notice %}<p class="{% if leave_notice.closing_soon %}wm-shop-closing-soon{% else %}wm-shop-leave-note{% endif %}" role="status">{{ leave_notice.label }}{% if leave_notice.closing_soon %} (until {{ leave_notice.date_text }}){% endif %}</p>{% endif %}
-<div class="wm-shop-banner wm-shop-banner--{{ shop.color }}">
+<div class="wm-shop-banner wm-shop-banner--{{ shop.color }}{% if greeting %} wm-shop-banner--greets{% endif %}">
   <figure class="wm-shop-keeper-figure">
     {% if shop.keeper_description %}<button type="button" class="wm-shop-keeper-name wm-shop-keeper-toggle" aria-controls="keeper-about" aria-expanded="true">{{ shop.keeper_name|default:"Shopkeeper" }}</button>
     {% elif shop.keeper_name %}<figcaption class="wm-shop-keeper-name">{{ shop.keeper_name }}</figcaption>{% endif %}
     <img class="wm-shop-silhouette" src="{% static 'shops/silhouettes/'|add:shop.silhouette|add:'.svg' %}" alt="" height="160">
   </figure>
+  {% if greeting %}
+  <div class="wm-shop-greeting">
+    <div id="shop-greeting" class="wm-shop-greeting-bubble" aria-live="polite" hx-get="{% url 'shops:greeting_fragment' club.slug shop.id %}" hx-trigger="shopStockChanged from:body" hx-swap="innerHTML">{% include "shops/browse/_greeting.html" %}</div>
+    {% if can_edit_lines %}<a class="wm-shop-greeting-edit" href="{% url 'shops:shop_lines' club.slug shop.id %}">Edit lines</a>{% endif %}
+  </div>
+  {% endif %}
   {% if shop.description or shop.keeper_description %}
   <div class="wm-shop-about">
     {% if shop.description %}<div id="shop-about" class="wm-shop-about-box">{{ shop.description|linebreaks }}</div>{% endif %}

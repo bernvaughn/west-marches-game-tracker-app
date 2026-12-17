@@ -9,6 +9,7 @@ from __future__ import annotations
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from types import SimpleNamespace
 
 from django.urls import reverse
@@ -325,6 +326,7 @@ def demo_objects() -> SimpleNamespace:
 EXCLUDED = {
     "achievements:give": "GM form on a character; a reviewer captures it by hand.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
+    "achievements_year:current": "Redirects to the year review page.",
     "sandbox:landing": "Demo instance only; 404 on the live site.",
     "sandbox:start": "Demo instance only; 404 on the live site.",
     "sandbox:end": "Demo instance only; 404 on the live site.",
@@ -412,6 +414,7 @@ EXCLUDED = {
     "shops:rotation_delete": "POST only.",
     "shops:stock_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:enchanting_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
+    "shops:greeting_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:favorite_toggle": "POST only; htmx endpoint for favorite toggle.",
     "shops:stall_favorite_toggle": "POST only; htmx endpoint for stall favorite toggle.",
     "wishlist:toggle": "POST only; htmx endpoint for wishlist toggle.",
@@ -737,6 +740,13 @@ def _build_pages() -> list[Page]:
             _c("characters:player_consume", "aria.pk", "owned_item.pk"),
         ),
         P("characters-print-items", "alice", _c("characters:print_items", "aria.pk")),
+        P(
+            "characters-year-review",
+            "alice",
+            lambda d: reverse(
+                "achievements_year:detail", args=[d.slug, d.aria.pk, date.today().year]
+            ),
+        ),
         P("characters-print-session-pack", "alice", _c("characters:print_session_pack", "aria.pk")),
         P("pets-corral", "alice", _c("pets:corral")),
         # downtime
