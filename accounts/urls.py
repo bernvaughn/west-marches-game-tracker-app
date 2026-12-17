@@ -16,6 +16,7 @@ from .views import (
     people,
     pins,
     review_inbox,
+    search,
 )
 
 app_name = "accounts"
@@ -135,4 +136,9 @@ urlpatterns = [
     path("home/pins/pin/", pins.pin, name="home_pin"),
     path("home/pins/unpin/", pins.unpin, name="home_unpin"),
     path("home/pins/move/", pins.move, name="home_pin_move"),
+]
+
+# Ctrl+K search (U570): club-scoped JSON results for characters, items, shops, quests and people.
+urlpatterns += [
+    path("search/", search.search, name="search"),
 ]
