@@ -14,6 +14,7 @@ from player_characters.life import (
 )
 from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character
+from shops.greetings import mark_sale
 from shops.models import Shop
 from shops.services import is_open, open_shops
 from shops.services.junk_selling import (
@@ -88,6 +89,7 @@ def sell_junk(request, club_slug, shop_id):
         error, posted, entries = sell_junk_post(request, character, shop, request.POST)
         if error is None and entries is not None:
             add_recent_shop(request, shop.pk)
+            mark_sale(request, shop, character)
             shop_url = reverse("shops:detail", args=[club_slug, shop.pk])
             return htmx_or_redirect(request, shop_url, trigger="junkChanged")
         if error:

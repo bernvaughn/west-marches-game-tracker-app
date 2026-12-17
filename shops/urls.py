@@ -21,6 +21,9 @@ urlpatterns = [
     path("<int:shop_id>/", browse.ShopDetailView.as_view(), name="detail"),
     path("<int:shop_id>/stock/", browse.StockFragmentView.as_view(), name="stock_fragment"),
     path(
+        "<int:shop_id>/greeting/", browse.GreetingFragmentView.as_view(), name="greeting_fragment"
+    ),
+    path(
         "<int:shop_id>/enchanting/",
         browse.EnchantingFragmentView.as_view(),
         name="enchanting_fragment",
