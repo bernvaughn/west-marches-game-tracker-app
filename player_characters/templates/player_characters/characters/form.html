@@ -35,6 +35,7 @@
     <div class="wm-sheet-grid mt-3">
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-abilities">
         <h2 class="wm-sheet-box-title" id="form-abilities">Abilities</h2>
+        <p class="form-text mt-0 mb-2" id="{{ form.ability_help_id }}">{{ form.ability_help }}</p>
         <div class="wm-ability-groups">
           {% for group_name, fields in form.ability_groups %}
           <fieldset class="wm-ability-group">
