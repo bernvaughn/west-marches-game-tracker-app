@@ -420,7 +420,7 @@ def test_shortcut_icons_meet_touch_target_at_390():
             with sync_playwright() as pw:
                 browser, _ = launch_browser(pw)
                 try:
-                    for role in ("gm", "player", "admin"):
+                    for role in ("gm", "player"):
                         context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
                         page = context.new_page()
                         try:

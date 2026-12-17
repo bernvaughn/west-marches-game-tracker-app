@@ -45,7 +45,9 @@ def bar_labels(body):
 
 def test_bar_shows_five_items_in_order(login, club, player):
     body = home(login, player, club)
-    assert body.count('<nav class="wm-bottom-bar no-print d-print-none" aria-label="Bottom bar">') == 1
+    assert (
+        body.count('<nav class="wm-bottom-bar no-print d-print-none" aria-label="Bottom bar">') == 1
+    )
     assert bar_labels(body) == [label for label, _url in BAR_ITEMS] + ["More"]
     b = bar(body)
     for label, url_name in BAR_ITEMS:
@@ -76,7 +78,7 @@ def test_dashboard_marks_home_active(login, club, player):
     body = home(login, player, club)
     b = bar(body)
     href = 'href="{}"'.format(reverse("accounts:player_dashboard", args=[club.slug]))
-    a_start = b.index('<a ', b.index(href) - 60)
+    a_start = b.index("<a ", b.index(href) - 60)
     chunk = b[a_start : a_start + 120]
     assert 'aria-current="page"' in chunk
     assert 'class="wm-bottom-bar-link active"' in chunk
