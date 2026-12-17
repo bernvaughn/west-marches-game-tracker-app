@@ -1,0 +1,90 @@
+/* Bottom bar for phones (U553). Shown below 768 px on signed-in club pages;
+   hidden at wider widths and in print. Body padding pushes page content and
+   the footer up so nothing hides under the bar. */
+:root {
+  --wm-bottom-bar-h: 3.5rem;
+}
+
+.wm-bottom-bar {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .wm-bottom-bar {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 1030;
+    height: var(--wm-bottom-bar-h);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--wm-border);
+    background: var(--wm-surface-raised);
+  }
+
+  .wm-bottom-bar-list {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    height: 100%;
+  }
+  .wm-bottom-bar-list > li {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .wm-bottom-bar-link {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wm-space-1);
+    width: 100%;
+    min-height: var(--wm-size-touch);
+    font-size: var(--wm-text-xs);
+    color: var(--wm-text);
+    text-decoration: none;
+  }
+
+  .wm-bottom-bar-link .wm-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .wm-bottom-bar-link:focus-visible {
+    outline: var(--wm-focus-outline);
+    outline-offset: 2px;
+    border-radius: var(--wm-radius-md, 0.375rem);
+  }
+
+  .wm-bottom-bar-link.active {
+    color: var(--wm-accent);
+  }
+
+  .wm-bottom-bar-link.active::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    border-top: 3px solid var(--wm-accent);
+  }
+
+  body.wm-has-bottom-bar {
+    padding-bottom: calc(var(--wm-bottom-bar-h) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .wm-has-bottom-bar .wm-toast-container,
+  .wm-has-bottom-bar .wm-choices-savebar {
+    bottom: calc(var(--wm-bottom-bar-h) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media print {
+  .wm-bottom-bar {
+    display: none !important;
+  }
+}
