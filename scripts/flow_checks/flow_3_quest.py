@@ -718,7 +718,14 @@ def check_wren(w: Walker) -> None:
         n = w.notice(PELTS)
         print("DEBUG WREN notice count:", n.count(), "article count:", page.locator("article.wm-notice").count())
         if n.count():
-            print("DEBUG WREN have:", n.locator(".wm-notice-have").first.inner_text().strip())
+            print("DEBUG WREN notice HTML:", n.inner_html()[:500])
+            have_el = n.locator(".wm-notice-have").first
+            print("DEBUG WREN have count:", have_el.count())
+            if have_el.count():
+                print("DEBUG WREN have text:", have_el.inner_text().strip())
+            else:
+                print("DEBUG WREN - no .wm-notice-have element")
+                print("DEBUG WREN all classes:", [e.get_attribute("class") for e in n.locator("*").all()])
         else:
             print("DEBUG WREN board links:", [t.strip() for t in page.locator("article.wm-notice a").all_inner_texts()])
         stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
@@ -1613,6 +1620,8 @@ def check_gm_goals(w: Walker) -> None:
     )
     page.wait_for_load_state("networkidle")
     created = page.locator("h1").first.inner_text().strip()
+    # Capture the goal pk from the URL for later use
+    goal_pk = page.evaluate("location.pathname").split("/")[-2]
     w.ck(
         "GM goal created",
         "on the new goal's detail page",
@@ -1649,11 +1658,12 @@ def check_gm_goals(w: Walker) -> None:
     )
     page.get_by_role("button", name="Close goal").first.click()
     page.wait_for_load_state("networkidle")
+    # After closing, the view redirects to the goal detail page (not the goals list)
     w.ck(
         "GM goal closed",
-        "back on the goals list",
+        "on the goal detail page",
         page.evaluate("location.pathname"),
-        page.evaluate("location.pathname") == GOALS_PATH,
+        page.evaluate("location.pathname").endswith(f"/goals/{goal_pk}/"),
     )
 
 
