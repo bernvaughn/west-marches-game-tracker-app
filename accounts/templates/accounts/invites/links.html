@@ -14,27 +14,27 @@
 {% include "components/card_close.html" %}
 {% include "components/section_open.html" with title="Your links" %}
 {% if links %}
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Label</th><th>State</th><th>Expires</th><th>Actions</th></tr></thead>
-  <tbody>{% for link in links %}
-  <tr>
-    <td>{{ link.label|default:"No label" }}</td>
-    <td>{% if link.state == "live" %}<span class="badge text-bg-success">Live</span>{% elif link.state == "expired" %}<span class="badge text-bg-secondary">Expired</span>{% else %}<span class="badge text-bg-dark">Off</span>{% endif %}</td>
-    <td>{{ link.expires_at|date }}</td>
-    <td>{% if link.state == "live" %}
-      <div class="d-flex flex-wrap gap-2 align-items-center">
-        <input type="text" class="form-control form-control-sm font-monospace w-auto" id="invite-link-{{ link.pk }}" value="{{ link.join_url }}" readonly data-select-on-focus aria-label="Invite link{% if link.label %} {{ link.label }}{% endif %}">
-        <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-copy-target="#invite-link-{{ link.pk }}">Copy</button>
-        <form method="post" action="{% url 'invites:link_off' club.slug link.pk %}" hx-post="{% url 'invites:link_off' club.slug link.pk %}" hx-confirm="Switch off this link? People who open it will see that it no longer works.">
-          {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Switch off</button>
-        </form>
-      </div>
-      <details class="mt-2"><summary>QR code</summary>
+<ul class="list-group mb-3">{% for link in links %}
+  <li class="list-group-item">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <strong>{{ link.label|default:"No label" }}</strong>
+      <span>{% if link.state == "live" %}<span class="badge text-bg-success">Live</span>{% elif link.state == "expired" %}<span class="badge text-bg-secondary">Expired</span>{% else %}<span class="badge text-bg-dark">Off</span>{% endif %}</span>
+    </div>
+    <div class="text-muted small mb-2">Expires {{ link.expires_at|date }}</div>
+    {% if link.state == "live" %}
+    <input type="text" class="form-control form-control-sm font-monospace w-100 mb-2" style="min-width:0" id="invite-link-{{ link.pk }}" value="{{ link.join_url }}" readonly data-select-on-focus aria-label="Invite link{% if link.label %} {{ link.label }}{% endif %}">
+    <div class="d-flex flex-wrap gap-2 align-items-start">
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-copy-target="#invite-link-{{ link.pk }}">Copy</button>
+      <details><summary class="btn btn-sm btn-outline-secondary">QR code</summary>
         <img src="{% url 'invites:link_qr' club.slug link.pk %}" loading="lazy" width="200" height="200" alt="QR code for the invite link{% if link.label %} {{ link.label }}{% endif %}">
       </details>
-    {% else %}<span class="text-muted">None</span>{% endif %}</td>
-  </tr>{% endfor %}</tbody>
-</table></div>
+      <form method="post" action="{% url 'invites:link_off' club.slug link.pk %}" hx-post="{% url 'invites:link_off' club.slug link.pk %}" hx-confirm="Switch off this link? People who open it will see that it no longer works.">
+        {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Switch off</button>
+      </form>
+    </div>
+    {% endif %}
+  </li>{% endfor %}
+</ul>
 {% else %}
 {% include "components/empty_state.html" with text="No links yet." icon="link" %}
 {% endif %}
