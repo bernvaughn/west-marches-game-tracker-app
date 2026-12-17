@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static character_tags %}
+{% block title %}New character{% endblock %}
+{% block content %}
+{% url 'characters:mine' club.slug as back_url %}
+{% include "components/page_header.html" with title="New character" back_url=back_url back_label="Back to my characters" %}
+<p class="wm-guided-progress">Step 2 of 3: Class and background</p>
+<div class="progress wm-guided-bar">
+  <div class="progress-bar" role="progressbar" aria-valuenow="2" aria-valuemin="1" aria-valuemax="3" aria-label="Step 2 of 3"></div>
+</div>
+{% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
+<form method="post" class="wm-form wm-sheet-box wm-sheet-details">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <input type="hidden" name="name" value="{{ name }}">
+  <input type="hidden" name="pronouns" value="{{ pronouns }}">
+  <div class="wm-sheet-header-fields">
+    <p class="wm-guided-character-name mt-2 mb-3">Creating <strong>{{ name }}</strong></p>
+    {{ form.char_class.as_field_group }}
+    {{ form.char_class_freetext.as_field_group }}
+    {% include "player_characters/characters/_other_flag.html" with field_name="char_class" %}
+    {{ form.species.as_field_group }}
+    {{ form.background.as_field_group }}
+    {{ form.background_freetext.as_field_group }}
+    {% include "player_characters/characters/_other_flag.html" with field_name="background" %}
+  </div>
+  <div class="wm-form-actions mt-3">
+    <button class="btn btn-primary" type="submit">Create character</button>
+    <a class="btn btn-outline-secondary" href="{% url 'characters:guided' club.slug %}?name={{ name|urlencode }}&pronouns={{ pronouns|urlencode }}">Back</a>
+    <a class="btn btn-outline-secondary" href="{% url 'characters:create' club.slug %}">Use the full form</a>
+  </div>
+</form>
+<p class="wm-guided-note mt-3">Abilities and combat can wait. Your to-do list asks for them later.</p>
+{% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>{% endblock %}
+{% endblock %}
