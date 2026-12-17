@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static coins %}
+{% block title %}{{ goal.name }}{% endblock %}
+{% block content %}
+<header class="wm-page-header">
+  <nav class="wm-breadcrumbs" aria-label="Breadcrumb"><ol>
+    <li><a href="{% url 'goals:index' club.slug %}">Club goals</a></li>
+    <li><span aria-current="page">{{ goal.name }}</span></li>
+  </ol></nav>
+</header>
+{% load accounts_tags %}{% flash_messages %}
+<div class="wm-goal-layout">
+  <div class="wm-goal-main">
+    <div class="wm-goal-head">
+      <img class="wm-goal-art" src="{% static 'shops/buildings/'|add:art|add:'.svg' %}" alt="">
+      <div class="wm-goal-title">
+        <h1>{{ goal.name }}</h1>
+        {% if is_open %}{% include "components/status_badge.html" with value="open" text=badge_text %}
+        {% else %}{% include "components/status_badge.html" with value=goal.status text=goal.get_status_display %}{% endif %}
+        <p class="wm-goal-by">Set by {% if goal.created_by and goal.created_by.display_name %}GM {{ goal.created_by.display_name }}{% else %}a GM{% endif %}.</p>
+      </div>
+    </div>
+    {% if goal.description %}<p class="wm-goal-desc">{{ goal.description|linebreaksbr }}</p>{% endif %}
+    {% if can_manage %}
+    <div class="wm-goal-actions no-print">
+      <a class="btn btn-outline-secondary" href="{% url 'goals:edit' club.slug goal.pk %}">Edit</a>
+      {% if is_open %}<a class="btn btn-outline-danger" href="{% url 'goals:close' club.slug goal.pk %}">Close</a>{% endif %}
+    </div>
+    {% endif %}
+
+    {% include "components/card_open.html" with title="What it needs" %}
+    {% if needs %}
+    <ul class="wm-goal-needs">
+      {% for row in needs %}{% with need=row.need %}
+      <li class="wm-goal-need">
+        <div class="wm-goal-need-line">
+          <span class="wm-goal-need-label">{{ need.label }}{% if need.met %} {% include "components/icon.html" with name="check-circle-fill" label="Met" %}{% endif %}</span>
+          <span class="wm-goal-need-count">{% if need.kind == "coins" %}{{ need.given|coins_text }} of {{ need.needed|coins_text }}{% else %}{{ need.given }} of {{ need.needed }}{% endif %}</span>
+        </div>
+        <progress class="wm-goal-bar{% if need.met %} wm-goal-bar--met{% endif %}" max="100" value="{{ row.pct }}" aria-label="{{ need.label }}: {{ row.pct }}%">{{ row.pct }}%</progress>
+      </li>
+      {% endwith %}{% endfor %}
+    </ul>
+    {% else %}<p class="mb-0">This goal needs nothing.</p>{% endif %}
+    {% include "components/card_close.html" %}
+
+    {% include "components/card_open.html" with title=helped_title %}
+    {% if helpers %}
+    <ul class="wm-goal-helpers">
+      {% for h in helpers %}
+      <li>
+        <strong>{{ h.character.name }}</strong>
+        <span class="wm-goal-helper-gave">{% if h.coins %}{{ h.coins|coins_text }}{% endif %}{% for item, qty in h.items %}{% if h.coins or not forloop.first %}, {% endif %}{{ qty }} {{ item.name }}{% endfor %}{% if h.points %}{% if h.coins or h.items %}, {% endif %}{{ h.points }} downtime point{{ h.points|pluralize }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="mb-0">Nobody has given yet.</p>{% endif %}
+    {% include "components/card_close.html" %}
+  </div>
+  <aside class="wm-goal-side">
+    {% include "goals/_give_card.html" %}
+    {% include "goals/_reward_card.html" %}
+  </aside>
+</div>
+{% endblock %}
