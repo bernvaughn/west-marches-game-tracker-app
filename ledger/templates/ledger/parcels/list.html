@@ -8,15 +8,15 @@
 <p><a href="{% url 'ledger:parcel_create' club.slug %}" class="btn btn-primary">New parcel</a></p>
 
 {% if parcels %}
-<div class="table-responsive">
+<div class="table-responsive position-relative">
   <table class="table">
     <thead>
-      <tr><th>Name</th><th>Coins per character</th><th>Items</th><th>Updated</th><th></th></tr>
+      <tr><th>Name</th><th>Coins per character</th><th>Items</th><th>Updated</th></tr>
     </thead>
     <tbody>
       {% for parcel in parcels %}
       <tr>
-        <th scope="row">{{ parcel.name }}</th>
+        <th scope="row"><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}">{{ parcel.name }}</a><br><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}" class="btn btn-sm btn-outline-secondary mt-1">Edit<span class="visually-hidden"> {{ parcel.name }}</span></a></th>
         <td>{% if parcel.coins %}{{ parcel.coins|coins }}{% else %}None{% endif %}</td>
         <td>
           {% for line in parcel.lines.all %}
@@ -24,7 +24,6 @@
           {% empty %}None{% endfor %}
         </td>
         <td>{{ parcel.updated|date:"j M Y" }}</td>
-        <td><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}" class="btn btn-sm btn-outline-secondary">Edit<span class="visually-hidden"> {{ parcel.name }}</span></a></td>
       </tr>
       {% endfor %}
     </tbody>
