@@ -98,3 +98,12 @@ def test_detail_notice_and_turn_in(login, player, quest, character, item, give):
     assert "Edit quest" not in body
     c.post(reverse("quests:turn_in", args=["club-a", quest.pk]))
     assert Quest.objects.get(pk=quest.pk).completions.count() == 1
+
+
+@pytest.mark.story("U46")
+def test_notice_heading_is_closed(login, player, quest, character, item, give):
+    """Each notice heading closes after the quest name: no stray open h2."""
+    c = login(player)
+    give(character, item, 2)
+    body = _index(c)
+    assert body.count("<h2") == body.count("</h2>")
