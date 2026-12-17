@@ -19,7 +19,13 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright
 
-from scripts.flow_check_lib import fresh_demo_db, launch_browser, login, run_server
+from scripts.flow_check_lib import (
+    fresh_demo_db,
+    launch_browser,
+    login,
+    pass_two_factor_setup,
+    run_server,
+)
 
 # Widths that must show no horizontal scroll on the top bar. The bug spans
 # 1200-1299 px for the game master, so that band is included.
@@ -220,6 +226,8 @@ def test_topbar_fits_without_sideways_scroll():
                         page = context.new_page()
                         try:
                             login(page, server.base_url, role, env.get("DEMO_PASSWORD"))
+                            if role == "admin":
+                                pass_two_factor_setup(page)
                             for width in WIDTHS:
                                 page.set_viewport_size({"width": width, "height": HEIGHT})
                                 page.goto(
@@ -405,6 +413,8 @@ def test_shortcut_icons_meet_touch_target_at_390():
                         page = context.new_page()
                         try:
                             login(page, server.base_url, role)
+                            if role == "admin":
+                                pass_two_factor_setup(page)
                             page.goto(
                                 f"{server.base_url}{SHOPS_URL}",
                                 wait_until="networkidle",
