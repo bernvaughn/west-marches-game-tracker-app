@@ -1,9 +1,10 @@
 from django import forms
 from django.contrib import messages
 from django.db import transaction
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.html import format_html
+from django.views.decorators.http import require_safe
 
 from accounts import activity
 from accounts.permissions import admin_or_gm_required
@@ -238,6 +239,7 @@ def _render_bulk_award(
         player_status,
         "owner_id",
     )
+    previews = _picked_loot_previews(club, post) if club else {}
     for character in characters:
         prefix = f"items_{character.pk}"
         # Determine how many rows to show: at least 3, or the posted TOTAL_FORMS (clamped)
@@ -263,6 +265,7 @@ def _render_bulk_award(
                 line_item, line_qty = parcel_prefill["lines"][i]
                 item_id, quantity = str(line_item.pk), str(line_qty)
             picker_html = picker_widget.render(name, item_id)
+            loot_rows = previews.get(int(item_id)) if item_id.isdigit() else None
             item_rows.append(
                 {
                     "index": i,
@@ -271,6 +274,7 @@ def _render_bulk_award(
                     "quantity": quantity,
                     "value_override": value_override,
                     "picker_html": picker_html,
+                    "loot_rows": loot_rows,
                 }
             )
 
@@ -296,12 +300,6 @@ def _render_bulk_award(
                 "coins_form": coins_form,
             }
         )
-    # Build loot previews for container items (view is admin_or_gm_required, so unmasked)
-    loot_previews = {}
-    for item in items:
-        if item.is_container:
-            loot_previews[item.pk] = loot_preview(item, True)
-
     # Render an empty picker widget for the JS row template.
     # Uses placeholders that JS replaces with real name/id per row.
     empty_picker_html = ""
@@ -320,7 +318,9 @@ def _render_bulk_award(
     enchantments_url = ""
     enchantment_bases_url = ""
     enchantment_resolve_url = ""
+    loot_url = ""
     if club:
+        loot_url = reverse("characters:bulk_award_loot", args=[club.slug, 0])
         enchantments_url = reverse("items:picker_enchantments", args=[club.slug])
         enchantment_bases_url = _pk_url_template("items:picker_enchantment_bases", club)
         enchantment_resolve_url = _pk_url_template("items:picker_enchantment_resolve", club)
@@ -335,7 +335,7 @@ def _render_bulk_award(
             "character_data": character_data,
             "items": items,
             "club": club,
-            "loot_previews": loot_previews,
+            "loot_url": loot_url,
             "prefill_session": prefill_session,
             "empty_picker_html": empty_picker_html,
             "enchantments_url": enchantments_url,
@@ -344,6 +344,27 @@ def _render_bulk_award(
         },
         status=status,
     )
+
+
+def _picked_loot_previews(club, post):
+    """Loot previews for the containers picked in a posted bulk award form."""
+    pks = {
+        int(value)
+        for key, value in post.items()
+        if key.startswith("items_") and key.endswith("-item_id") and value.isdigit()
+    }
+    if not pks:
+        return {}
+    containers = Item.objects.for_club(club).filter(pk__in=pks, is_container=True)
+    return {item.pk: loot_preview(item, True) for item in containers}
+
+
+@admin_or_gm_required
+@require_safe
+def bulk_award_loot(request, club_slug, item_pk):
+    """Return one container's loot preview for a bulk award row."""
+    item = get_object_or_404(Item.objects.for_club(request.club), pk=item_pk, is_container=True)
+    return render(request, "components/loot_rows.html", {"rows": loot_preview(item, True)})
 
 
 @admin_or_gm_required

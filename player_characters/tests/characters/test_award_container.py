@@ -40,16 +40,13 @@ def _bulk_payload(character, item, qty):
     }
 
 
-def test_bulk_award_page_has_preview_template_per_container(
+def test_bulk_award_page_embeds_no_preview_template(
     login, club, game_master, character, diplomats_pack, item
 ):
     body = login(game_master).get(reverse("characters:bulk_award", args=[club.slug]))
     body = body.content.decode()
-    assert f'<template id="loot-preview-{diplomats_pack.pk}">' in body
-    assert f'id="loot-preview-{item.pk}"' not in body
-    # Bulk award is GM-only, so the preview shows real names.
-    assert "Fine clothes" in body
-    assert "Sealed letter" in body
+    assert "loot-preview-" not in body
+    assert "Fine clothes" not in body
     # One preview slot under each item row.
     assert body.count('class="col-12 wm-loot-slot"') == 3
 
