@@ -172,7 +172,7 @@ def test_yes_count_annotated_and_one_query_for_all_answers():
 
     with CaptureQueriesContext(connection) as ctx:
         result = upcoming_sessions(club, now, membership, 10)
-    assert len(ctx.captured_queries) == 2  # sessions + one bulk member-answer query
+    assert len(ctx.captured_queries) == 1  # sessions, with the member's answer as a subquery
 
     rows = {s["id"]: s for s in result["sessions"]}
     assert rows[s1.pk]["yes_count"] == 2

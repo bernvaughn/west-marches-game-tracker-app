@@ -5,9 +5,10 @@ Pure functions with no request or template code.
 
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 
+from core.request_memo import memo
 from play_sessions.core import to_club_local
 from play_sessions.models import PlaySession, SessionAttendance
 
@@ -31,8 +32,15 @@ def ended_sessions(club, now):
 
 
 def latest_ended_session(club, now):
-    """Return the most recent ended session for a club, or None."""
-    return ended_sessions(club, now).order_by("-starts_at", "-id").first()
+    """Return the most recent ended session for a club, or None.
+
+    Read once per request. ``now`` is not in the memo key: every caller in
+    one request passes ``timezone.now()``.
+    """
+    return memo(
+        ("latest_ended_session", club.pk),
+        lambda: ended_sessions(club, now).order_by("-starts_at", "-id").first(),
+    )
 
 
 def played_sessions(character, now):
@@ -40,7 +48,7 @@ def played_sessions(character, now):
 
     Ordered by session starts_at, then id.
     """
-    ended = ended_sessions(character.club, now).values_list("pk", flat=True)
+    ended = ended_sessions(character.club_id, now).values_list("pk", flat=True)
     return (
         SessionAttendance.objects.filter(character=character, session__in=ended, played=True)
         .select_related("session")
@@ -48,7 +56,7 @@ def played_sessions(character, now):
     )
 
 
-def streak_stats(character, now):
+def streak_stats(character, now, played=None):
     """Return (current_streak, best_streak) for a character.
 
     The current streak walks the ended, non-cancelled sessions from oldest to
@@ -58,26 +66,26 @@ def streak_stats(character, now):
     are skipped entirely and do not break the streak.
     Cancelled sessions are excluded entirely and never break the streak.
     Best is the longest run over all history.
+
+    ``played`` is an optional set of session ids the character played on
+    ended sessions. ``build`` passes it to skip one query.
     """
     if character is None:
         return 0, 0
 
-    ended = ended_sessions(character.club, now)
-    session_ids = list(ended.order_by("starts_at", "id").values_list("pk", flat=True))
-
-    # Sessions where attendance has been taken (at least one SessionAttendance row exists)
-    attendance_taken_session_ids = set(
-        SessionAttendance.objects.filter(session__in=ended)
-        .values_list("session_id", flat=True)
-        .distinct()
+    ended = ended_sessions(character.club_id, now).annotate(
+        attendance_taken=Exists(SessionAttendance.objects.filter(session=OuterRef("pk")))
     )
+    ended_rows = list(ended.order_by("starts_at", "id").values_list("pk", "attendance_taken"))
+    attendance_taken_session_ids = {pk for pk, taken in ended_rows if taken}
+    session_ids = [pk for pk, _ in ended_rows]
 
-    # Sessions the character played (played=True)
-    played = set(
-        SessionAttendance.objects.filter(
-            character=character, session__in=ended, played=True
-        ).values_list("session_id", flat=True)
-    )
+    if played is None:
+        played = set(
+            SessionAttendance.objects.filter(
+                character=character, session__in=ended, played=True
+            ).values_list("session_id", flat=True)
+        )
 
     current = 0
     best = 0
@@ -112,35 +120,35 @@ def build(club, membership, character, now):
     if session is None:
         return None
 
-    # Check if attendance has been taken for this session
-    attendance_pending = not SessionAttendance.objects.filter(session=session).exists()
+    # One query for the session's attendance rows. Order by pk so the
+    # fallback picks the same row as before.
+    attendance = list(
+        SessionAttendance.objects.filter(session=session).select_related("character").order_by("pk")
+    )
+    attendance_pending = not attendance
 
-    # Check if the member played at this session with any character
-    member_played = SessionAttendance.objects.filter(
-        session=session, character__owner=membership, played=True
-    ).select_related("character")
+    member_pk = membership.pk if membership is not None else None
+    member_played = [a for a in attendance if a.played and a.character.owner_id == member_pk]
 
     # Prefer the selected character if they played
     played_as = None
     if character:
-        played_attendance = member_played.filter(character=character).first()
-        if played_attendance:
-            played_as = character.name
-    if played_as is None:
+        for a in member_played:
+            if a.character_id == character.pk:
+                played_as = character.name
+                break
+    if played_as is None and member_played:
         # Fall back to any character the member played
-        first_played = member_played.first()
-        if first_played:
-            played_as = first_played.character.name
+        played_as = member_played[0].character.name
 
-    # Tally: count of sessions the selected character played
-    if character:
-        tally = played_sessions(character, now).count()
-    else:
-        tally = 0
+    played_list = list(played_sessions(character, now)) if character else []
+    tally = len(played_list)
 
     # Streak: consecutive played sessions counting back from the newest ended one
     if character:
-        current_streak, best_streak = streak_stats(character, now)
+        current_streak, best_streak = streak_stats(
+            character, now, {a.session_id for a in played_list}
+        )
     else:
         current_streak, best_streak = 0, 0
 
@@ -148,7 +156,6 @@ def build(club, membership, character, now):
     streak_is_best = current_streak >= STREAK_MIN and current_streak == best_streak
 
     # Milestones
-    played_list = list(played_sessions(character, now)) if character else []
     milestones = []
     for count, label in MILESTONES:
         earned = tally >= count

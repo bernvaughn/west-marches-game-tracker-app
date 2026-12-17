@@ -65,9 +65,9 @@ def can_manage_sessions(user, club):
     """
     if user.is_superuser:
         return True
-    from accounts.models import Membership
+    from accounts.permissions import membership_in
 
-    membership = Membership.objects.current().filter(user=user, club=club).first()
+    membership = membership_in(user, club.pk)
     if not membership:
         return False
     return membership.is_club_admin or membership.is_game_master
