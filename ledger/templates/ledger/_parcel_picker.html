@@ -1,0 +1,22 @@
+<form method="get">
+    {% for key, values in request.GET.lists %}
+        {% if key != "parcel" %}
+            {% for value in values %}
+                <input type="hidden" name="{{ key }}" value="{{ value }}">
+            {% endfor %}
+        {% endif %}
+    {% endfor %}
+    <div class="mb-3">
+        <label for="parcel-picker" class="form-label">Loot parcel</label>
+        <select id="parcel-picker" name="parcel" class="form-select">
+            <option value=""{% if not selected_parcel %} selected{% endif %}>Choose a parcel</option>
+            {% for parcel in parcels %}
+                <option value="{{ parcel.id }}" {% if selected_parcel and parcel.id == selected_parcel.id %}selected{% endif %}>
+                    {{ parcel.name }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+    <p class="text-small text-muted">The parcel fills the form. Change anything before you save.</p>
+    <button type="submit" class="btn btn-primary">Fill from parcel</button>
+</form>

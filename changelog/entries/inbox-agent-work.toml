@@ -1,0 +1,3 @@
+summary = "Agent batches, proposed changes and proposed items now show in the review inbox, where you can preview, approve or reject them."
+audience = "gm"
+stories = ["U574"]

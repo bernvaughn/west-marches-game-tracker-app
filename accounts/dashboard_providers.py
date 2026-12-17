@@ -3,7 +3,6 @@
 from abc import ABC
 from typing import TYPE_CHECKING
 
-from django.db.models import Count
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone
@@ -12,8 +11,8 @@ from django.utils.text import Truncator
 from accounts.features import feature_enabled
 from accounts.models import Message
 from accounts.scoping import club_queryset
+from core.request_memo import memo
 from downtime import services as downtime_services
-from downtime.models import DowntimeAction
 from items.magic_types import MagicType
 from items.models import Item
 from ledger.models import LedgerEntry
@@ -26,8 +25,6 @@ from player_characters.life import inventory_lock_reason, inventory_lock_url
 from player_characters.player_shop import listed_rows
 from player_characters.sheet import coin_summary
 from player_items.models import PlayerNotice
-from quests.models import Quest, QuestCompletion
-from shops.services import has_healing_potions
 
 if TYPE_CHECKING:
     from player_characters.models import Character
@@ -36,10 +33,7 @@ if TYPE_CHECKING:
 # Provider-to-feature map: provider key -> feature key.
 # Providers not listed here are always on.
 PROVIDER_FEATURES: dict[str, str] = {
-    "quick_actions": "shops",
     "player_shop": "shops",
-    "quests": "quests",
-    "downtime": "downtime",
     "map": "map",
     "next_session": "sessions",
     "last_session": "sessions",
@@ -134,30 +128,6 @@ class HeaderDashboardProvider(BaseDashboardProvider):
 # =============================================================================
 
 
-class QuickActionsProvider(BaseDashboardProvider):
-    """Provides 'Quick actions' section: Sell junk and Buy potions buttons with HTMX modals."""
-
-    key = "quick_actions"
-    order = 1
-    template = "accounts/_dashboard_quick_actions.html"
-
-    def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        today = timezone.localdate()
-        summary = get_junk_summary(character)
-        has_junk = summary["count"] > 0
-        has_potions = has_healing_potions(club, today)
-        return {
-            "has_junk": has_junk,
-            "has_potions": has_potions,
-            "junk_count": summary["count"] if has_junk else 0,
-        }
-
-    def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        # Always render so the partial endpoint returns 200 for the HTMX refresh.
-        # The template sets `hidden` when empty, so the target stays in the DOM.
-        return True
-
-
 class NoticesDashboardProvider(BaseDashboardProvider):
     """Undismissed notices for the membership (item promote/merge/match)."""
 
@@ -177,46 +147,6 @@ class NoticesDashboardProvider(BaseDashboardProvider):
         # Always render so the card stays in the DOM after the last dismiss.
         # The template sets `hidden` when there are no notices on load.
         return True
-
-
-class DowntimeDashboardProvider(BaseDashboardProvider):
-    """Provides 'Downtime' section with spend buttons for available actions."""
-
-    key = "downtime"
-    order = 4
-    template = "accounts/_dashboard_downtime.html"
-
-    def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        today = timezone.localdate()
-        downtime_balance = downtime_services.balance(character)
-
-        live_actions = DowntimeAction.objects.for_club(club).live_on(today).with_plain_entries()
-
-        actions = []
-        for action in live_actions:
-            reason = ""
-            if downtime_balance < action.cost:
-                reason = "Not enough downtime points."
-            spend_url = reverse("accounts:dashboard_downtime_spend", args=[club.slug, action.pk])
-            actions.append(
-                {
-                    "action": action,
-                    "cost": action.cost,
-                    "reason": reason,
-                    "affordable": not reason,
-                    "spend_url": spend_url,
-                }
-            )
-
-        return {
-            "downtime_balance": downtime_balance,
-            "actions": actions,
-        }
-
-    def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        today = timezone.localdate()
-        live_actions = DowntimeAction.objects.for_club(club).live_on(today)
-        return live_actions.with_plain_entries().exists()
 
 
 class ConsumablesDashboardProvider(BaseDashboardProvider):
@@ -279,71 +209,6 @@ class ConsumablesDashboardProvider(BaseDashboardProvider):
 # =============================================================================
 
 
-class QuestsDashboardProvider(BaseDashboardProvider):
-    """Ready-to-turn-in quests."""
-
-    key = "quests"
-    order = 3
-    template = "accounts/_dashboard_quests.html"
-
-    def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        today = timezone.localdate()
-
-        quests_qs = (
-            Quest.objects.for_club(club)
-            .prefetch_related("requirements__item", "rewards__item")
-            .annotate(done=Count("completions"))
-        )
-
-        have = available_items(character)
-        my_completions = {
-            row["quest"]: row["n"]
-            for row in QuestCompletion.objects.filter(character=character)
-            .values("quest")
-            .annotate(n=Count("id"))
-        }
-
-        ready_quests = []
-        for q in quests_qs:
-            if not q.is_live_on(today):
-                continue
-            if q.max_completions is not None and q.done >= q.max_completions:
-                continue
-            if (
-                q.max_per_character is not None
-                and my_completions.get(q.pk, 0) >= q.max_per_character
-            ):
-                continue
-            reqs = list(q.requirements.all())
-            if reqs and all(have.get(r.item_id, 0) >= r.quantity for r in reqs):
-                ready_quests.append(q)
-
-        quest_items = []
-        for q in ready_quests:
-            quest_items.append(
-                {
-                    "label": q.name,
-                    "url": reverse("quests:detail", args=[club.slug, q.pk]),
-                    "icon": "check-circle",
-                    "subtext": "Ready to turn in",
-                }
-            )
-        if not quest_items:
-            quest_items.append(
-                {
-                    "label": "Quest board",
-                    "url": reverse("quests:index", args=[club.slug]),
-                    "icon": "journal-text",
-                    "subtext": "Browse available quests",
-                }
-            )
-
-        return {
-            "ready_quests": ready_quests,
-            "quest_items": quest_items,
-        }
-
-
 class MessagesDashboardProvider(BaseDashboardProvider):
     """Message admins and unread count (for admin messages)."""
 
@@ -366,6 +231,14 @@ class MessagesDashboardProvider(BaseDashboardProvider):
         }
 
 
+def _uncredited_tiles(club, character):
+    """Uncredited tiles, worked out once per request for the map card."""
+    return memo(
+        ("get_uncredited_tiles", club.pk, character.pk),
+        lambda: get_uncredited_tiles(club, character),
+    )
+
+
 class MapDashboardProvider(BaseDashboardProvider):
     """Map section with Request map credit shortcut for uncredited visits."""
 
@@ -374,7 +247,7 @@ class MapDashboardProvider(BaseDashboardProvider):
     template = "accounts/_dashboard_map.html"
 
     def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        result = get_uncredited_tiles(club, character)
+        result = _uncredited_tiles(club, character)
 
         # Build map items for the template (always show all maps)
         all_maps = HexMap.objects.for_club(club).order_by("name")
@@ -413,7 +286,7 @@ class MapDashboardProvider(BaseDashboardProvider):
         }
 
     def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        result = get_uncredited_tiles(club, character)
+        result = _uncredited_tiles(club, character)
         return result.total_uncredited > 0
 
 

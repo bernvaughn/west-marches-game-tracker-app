@@ -1,0 +1,3 @@
+summary = "Game masters can save loot parcels, such as \"Goblin cave\", with coins and items to reuse for awards."
+audience = "gm"
+stories = ["U578"]

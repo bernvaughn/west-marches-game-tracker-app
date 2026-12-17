@@ -347,9 +347,6 @@ def test_decline_offer_and_pending_for_user(club, other_club, club_admin):
 def test_stub_urls_resolve_and_404(club, club_admin_client):
     kw = {"club_slug": club.slug}
     names = [
-        ("invites:links", kw),
-        ("invites:link_off", {**kw, "pk": 1}),
-        ("invites:link_qr", {**kw, "pk": 1}),
         ("invites:requests", kw),
         ("invites:approve", {**kw, "pk": 1}),
         ("invites:decline", {**kw, "pk": 1}),
@@ -359,4 +356,8 @@ def test_stub_urls_resolve_and_404(club, club_admin_client):
         ("offer_decline", {"pk": 1}),
     ]
     for name, args in names:
-        assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 404, name
+        if name == "offer_decline":
+            # Story U558: offer_decline is real now, but POST only.
+            assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 405, name
+        else:
+            assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 404, name

@@ -1,0 +1,37 @@
+<div class="card" data-preview-key="{{ item.item_key }}">
+  <div class="card-body">
+    <h2 class="h5 card-title">{{ item.title }}</h2>
+    <p class="small text-muted">{{ item.who }} · {{ source.label }} · {{ item.created|date:"j M Y" }}</p>
+    <div class="mb-3">{{ html }}</div>
+    <p><a href="{{ item.open_url }}">Open the full page</a></p>
+    {% if item.quick_approve %}
+    <form id="inbox-approve" class="mb-2" method="post" action="{% url 'accounts:review_inbox_decide' club.slug %}"
+          hx-post="{% url 'accounts:review_inbox_decide' club.slug %}" hx-target="#inbox-list" hx-swap="innerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="source" value="{{ source.key }}">
+      <input type="hidden" name="item_key" value="{{ item.item_key }}">
+      <input type="hidden" name="action" value="approve">
+      <input type="hidden" name="filter" value="{{ source_filter }}">
+      <button type="submit" class="btn btn-success">Approve</button>
+    </form>
+    {% endif %}
+    {% if item.quick_reject %}
+    <form id="inbox-reject" method="post" action="{% url 'accounts:review_inbox_decide' club.slug %}"
+          hx-post="{% url 'accounts:review_inbox_decide' club.slug %}" hx-target="#inbox-list" hx-swap="innerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="source" value="{{ source.key }}">
+      <input type="hidden" name="item_key" value="{{ item.item_key }}">
+      <input type="hidden" name="action" value="reject">
+      <input type="hidden" name="filter" value="{{ source_filter }}">
+      <label class="form-label" for="inbox-reason">Reason (optional)</label>
+      <div class="input-group">
+        <input type="text" id="inbox-reason" name="reason" class="form-control" maxlength="500">
+        <button type="submit" class="btn btn-danger">Reject</button>
+      </div>
+    </form>
+    {% endif %}
+    {% if not item.quick_approve or not item.quick_reject %}
+    <p class="small text-muted mt-3">This one needs more than yes or no. Press o to open its page.</p>
+    {% endif %}
+  </div>
+</div>

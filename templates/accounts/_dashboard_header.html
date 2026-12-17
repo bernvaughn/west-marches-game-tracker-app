@@ -36,7 +36,7 @@
                   <span class="flex-grow-1">{{ c.name }}</span>
                   {% include "player_characters/characters/_life_badge.html" with character=c %}
                   {% if ctx.coins %}<span class="small text-muted">{{ ctx.coins }}</span>{% endif %}
-                  {% if ctx.todo > 0 %}<span class="wm-badge wm-badge--warning">{{ ctx.todo }} to do</span>{% endif %}
+                  {% if not c|is_dead %}<span class="wm-todo-slot-{{ c.pk }}"><span class="wm-badge wm-badge--warning invisible" aria-hidden="true">0 to do</span></span>{% endif %}
                 </button>
               </form>
             </li>

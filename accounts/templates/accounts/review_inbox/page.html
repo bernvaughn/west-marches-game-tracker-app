@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Review inbox · {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Review inbox" subtitle="Everything waiting for a yes or no, oldest first." %}
+<nav class="mb-3" aria-label="Filter by source">
+  <a class="btn btn-sm {% if not source_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounts:review_inbox' club.slug %}">All ({{ total }})</a>
+  {% for source, count in source_counts %}
+  <a class="btn btn-sm {% if source_filter == source.key %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounts:review_inbox' club.slug %}?source={{ source.key }}">{{ source.label }} ({{ count }})</a>
+  {% endfor %}
+</nav>
+<p class="text-muted small mb-2">j/k move, a approve, r reject, o open</p>
+<p id="inbox-hint" class="small text-muted" aria-live="polite"></p>
+<div class="row g-3">
+  <div class="col-12 col-lg-5" id="inbox-list">{% include "accounts/review_inbox/_list.html" %}</div>
+  <div class="col-12 col-lg-7" id="inbox-preview"></div>
+</div>
+<script src="{% static 'js/review_inbox.js' %}" defer></script>
+{% endblock %}

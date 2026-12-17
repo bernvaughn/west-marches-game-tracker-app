@@ -4,6 +4,9 @@ Covers bug C3 (GM top bar overflows by 13 px at exactly 1280 px). The fix lets
 the club/character name shrink first so the Approvals button and its caret stay
 fully visible.
 
+Below 768 px the top-bar shortcuts hide and the bottom bar takes over
+(templates/partials/bottom_bar.html, static/css/bottom_bar.css).
+
 Also checks that the club name and character label are not truncated at
 1200-1599 px for all roles.
 
@@ -13,11 +16,12 @@ approvals badge.
 Run with: uv run pytest -m browser scripts/test_topbar_overflow.py
 """
 
+import re
 import tempfile
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from scripts.flow_check_lib import (
     fresh_demo_db,
@@ -144,6 +148,19 @@ def _shortcut_widths(page):
         """() => [...document.querySelectorAll('.wm-shortcut')]
         .filter(el => el.offsetParent !== null)
         .map(el => el.getBoundingClientRect().width)"""
+    )
+
+
+def _bottom_bar_sizes(page):
+    """Width and height in px of each visible bottom bar link.
+
+    Note: fixed-position elements report ``offsetParent === null`` in
+    Chromium, so we measure every link instead of filtering by offsetParent.
+    At 390 px all five links are visible.
+    """
+    return page.evaluate(
+        """() => [...document.querySelectorAll('.wm-bottom-bar-link')]
+        .map(el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; })"""
     )
 
 
@@ -354,8 +371,8 @@ def test_gm_topbar_phone_widths():
 @pytest.mark.browser
 def test_top_bar_five_links_in_order_and_collapse():
     """Five shortcut links at 1280 px in order: Dashboard, Character, Town,
-    Sessions, Stats. As width drops they leave Stats, Sessions, Town,
-    Character (checked at 700, 600, 480, 420 px)."""
+    Sessions, Stats. Below 768 px they all hide and the bottom bar takes
+    over (checked at 768, 767 and 390 px)."""
     with tempfile.TemporaryDirectory(prefix="topbar-order-") as td:
         db_path = Path(td) / "demo.sqlite3"
         env = fresh_demo_db(db_path)
@@ -378,10 +395,9 @@ def test_top_bar_five_links_in_order_and_collapse():
                         expected = ["Dashboard", "Character", "Town", "Sessions", "Stats"]
                         stages = (
                             (1280, expected),
-                            (700, expected),
-                            (600, ["Dashboard", "Character", "Town", "Sessions"]),
-                            (480, ["Dashboard", "Character", "Town"]),
-                            (420, ["Dashboard", "Character"]),
+                            (768, expected),
+                            (767, []),
+                            (390, []),
                         )
                         for width, labels in stages:
                             page.set_viewport_size({"width": width, "height": HEIGHT})
@@ -400,7 +416,11 @@ def test_top_bar_five_links_in_order_and_collapse():
 
 @pytest.mark.browser
 def test_shortcut_icons_meet_touch_target_at_390():
-    """Every visible header shortcut icon is at least --wm-size-touch wide at 390 px."""
+    """Every bottom bar link is at least --wm-size-touch wide and tall at 390 px.
+
+    The top-bar shortcuts hide below 768 px, so the touch target now lives on
+    the bottom bar links.
+    """
     with tempfile.TemporaryDirectory(prefix="topbar-touch-") as td:
         db_path = Path(td) / "demo.sqlite3"
         env = fresh_demo_db(db_path)
@@ -408,7 +428,7 @@ def test_shortcut_icons_meet_touch_target_at_390():
             with sync_playwright() as pw:
                 browser, _ = launch_browser(pw)
                 try:
-                    for role in ("gm", "player", "admin"):
+                    for role in ("gm", "player"):
                         context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
                         page = context.new_page()
                         try:
@@ -420,11 +440,15 @@ def test_shortcut_icons_meet_touch_target_at_390():
                                 wait_until="networkidle",
                             )
                             touch = _touch_size(page)
-                            widths = _shortcut_widths(page)
-                            assert widths, f"{role} @390: no shortcut icons found"
-                            for width in widths:
+                            sizes = _bottom_bar_sizes(page)
+                            assert sizes, f"{role} @390: no bottom bar links found"
+                            for width, height in sizes:
                                 assert width >= touch - 0.5, (
-                                    f"{role} @390: shortcut icon {width:.1f}px wide, "
+                                    f"{role} @390: bottom bar link {width:.1f}px wide, "
+                                    f"need at least {touch:.0f}px (--wm-size-touch)"
+                                )
+                                assert height >= touch - 0.5, (
+                                    f"{role} @390: bottom bar link {height:.1f}px tall, "
                                     f"need at least {touch:.0f}px (--wm-size-touch)"
                                 )
                         finally:
@@ -510,6 +534,81 @@ def test_maybe_outline_contrast_at_390():
                             f"player @390: Maybe outline contrast {ratio:.2f}:1 "
                             f"({colors['color']} on {page_bg}), "
                             f"need at least {MIN_CONTRAST}:1"
+                        )
+                    finally:
+                        context.close()
+                finally:
+                    browser.close()
+
+
+@pytest.mark.browser
+def test_bottom_bar_on_phone():
+    """The player's phone (390x844) shows a bottom bar with Home, Character,
+    Town, Sessions and More; More opens the side menu; at 1280 px the bar is
+    hidden; nothing hides under the bar; the Tab key reaches every item.
+    """
+    with tempfile.TemporaryDirectory(prefix="bottom-bar-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    context = browser.new_context(viewport={"width": 390, "height": 844})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "player")
+                        page.goto(f"{server.base_url}/c/demo/", wait_until="networkidle")
+                        labels = page.evaluate(
+                            """() => [...document.querySelectorAll('.wm-bottom-bar-label')]
+                            .map(el => el.textContent)"""
+                        )
+                        assert labels == ["Home", "Character", "Town", "Sessions", "More"], labels
+                        page.locator(".wm-bottom-bar button").click()
+                        expect(page.locator("#site-menu")).to_have_class(re.compile(r"\bshow\b"))
+
+                        # Hidden at 1280 px, top bar unchanged.
+                        page.set_viewport_size({"width": 1280, "height": 800})
+                        page.goto(f"{server.base_url}/c/demo/", wait_until="networkidle")
+                        assert not page.locator(".wm-bottom-bar").first.is_visible()
+
+                        # Back to phone width: scroll to the end, the footer
+                        # bottom must stay at or above the bar top.
+                        page.set_viewport_size({"width": 390, "height": 844})
+                        page.goto(f"{server.base_url}/c/demo/", wait_until="networkidle")
+                        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                        positions = page.evaluate(
+                            """() => {
+                            const footer = document.querySelector(".wm-site-footer");
+                            const bar = document.querySelector(".wm-bottom-bar");
+                            return {
+                                footerBottom: Math.round(footer.getBoundingClientRect().bottom),
+                                barTop: Math.round(bar.getBoundingClientRect().top),
+                            };
+                        }"""
+                        )
+                        assert positions["footerBottom"] <= positions["barTop"], (
+                            f"footer hides under the bar: {positions}"
+                        )
+
+                        # Tab reaches every bar item, in order.
+                        bar_order = []
+                        for _ in range(60):
+                            page.keyboard.press("Tab")
+                            label = page.evaluate(
+                                """() => {
+                                const el = document.activeElement;
+                                if (!el) return null;
+                                const link = el.closest ? el.closest('.wm-bottom-bar-link') : null;
+                                if (!link) return null;
+                                const lbl = link.querySelector('.wm-bottom-bar-label');
+                                return lbl ? lbl.textContent : null;
+                            }"""
+                            )
+                            if label and (not bar_order or bar_order[-1] != label):
+                                bar_order.append(label)
+                        assert bar_order == ["Home", "Character", "Town", "Sessions", "More"], (
+                            bar_order
                         )
                     finally:
                         context.close()

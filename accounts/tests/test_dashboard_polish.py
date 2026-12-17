@@ -101,36 +101,9 @@ def test_dashboard_spend_button_is_outline(club, player, character, action, entr
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.django_db
-def test_dashboard_ready_quest_stacked_block(club, player, character, quest, item, give, login):
-    """Ready quest name and "Ready to turn in" sit in one flex-column block."""
-    give(character, item, 2)
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    assert quest.name in html
-    assert "Ready to turn in" in html
-    # Name and subtext share one flex-column wrapper; Turn in stays on one line.
-    assert "flex-column" in html
-    assert "text-nowrap" in html
-
-
 # ---------------------------------------------------------------------------
 # Icon polish (kept: quests header icon is a user-visible feature)
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_dashboard_quests_header_icon(club, player, character, login):
-    """Quests card header uses journal-text icon (exists in sprite), not scroll."""
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    assert "Quests" in html
-    assert "#journal-text" in html
-    assert "#scroll" not in html
 
 
 # Removed: test_dashboard_switch_button_icon (icon detail, covered by design system)

@@ -501,17 +501,26 @@ def test_character_switch_submits_on_change_with_noscript_fallback():
 def test_bootstrap_bridge_and_link_order():
     css = (ROOT / "static/css/tokens.css").read_text()
     assert "--bs-primary:" in css and "--bs-link-color-rgb:" in css
+    # Check that bootswatch comes before bundled_css in base.html
     base = (ROOT / "templates/base.html").read_text()
-    order = [
-        "bootswatch-5.3.3/journal",
+    bootswatch_pos = base.index("bootswatch-5.3.3/journal")
+    bundled_pos = base.index("{% bundled_css %}")
+    assert bootswatch_pos < bundled_pos
+    # Check that GLOBAL_CSS order is preserved
+    from config.static_bundles import GLOBAL_CSS
+
+    css_paths = [path for path, _ in GLOBAL_CSS]
+    expected_order = [
         "css/tokens.css",
+        "css/nav_roles.css",
         "css/components.css",
+        "css/coins.css",
         "css/areas/accounts.css",
+        "css/areas/quests.css",
         "css/areas/characters.css",
-        "css/areas/catalogue.css",
         "css/areas/agent.css",
     ]
-    positions = [base.index(x) for x in order]
+    positions = [css_paths.index(path) for path in expected_order]
     assert positions == sorted(positions)
 
 

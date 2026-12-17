@@ -1,14 +1,36 @@
 {% extends "base.html" %}
-{% load accounts_tags play_sessions_tags %}
 {% block title %}Home - {{ club.name }}{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title=club.name subtitle="Pick an area." %}
+{% include "components/page_header.html" with title=club.name subtitle="Your pinned links and all tools." %}
 {% include "partials/plan_badge.html" with show_owner=True %}
 {% if session_desk %}{% include "accounts/_session_desk.html" %}{% endif %}
-{% nav_entries as nav %}
-{% for key, heading, icon, links in nav|menu_sections %}{% if key != "account" and key != "siteadmin" %}
-{% include "components/section_open.html" with title=heading icon=icon %}
-<div class="wm-card-grid">{% for link in links %}{% include "accounts/_area_card.html" %}{% endfor %}</div>
+{% include "accounts/_home_pins.html" %}
+{% if recent %}
+{% include "components/section_open.html" with title="Recent" icon="clock-history" id="home-recent" %}
+<ol class="list-unstyled">
+  {% for link in recent %}
+  <li>
+    <a class="wm-tool-link" href="{{ link.url }}">
+      {% if link.icon %}{% include "components/icon.html" with name=link.icon %}{% endif %}
+      {{ link.label }}
+    </a>
+  </li>
+  {% endfor %}
+</ol>
 {% include "components/section_close.html" %}
-{% endif %}{% endfor %}
+{% endif %}
+<details class="wm-home-tools">
+  <summary>All tools</summary>
+  {% for key, heading, icon, links in sections %}
+  <h3>
+    {% if icon %}{% include "components/icon.html" with name=icon %}{% endif %}
+    {{ heading }}
+  </h3>
+  <ul class="list-unstyled">
+    {% for link in links %}
+    {% include "accounts/_home_tool_row.html" with link=link can_pin=can_pin pinned_names=pinned_names %}
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</details>
 {% endblock %}

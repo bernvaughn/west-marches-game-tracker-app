@@ -228,8 +228,12 @@ def test_dashboard_header_switch_menu_lists_other_character(
     assert "Wren" in dropdown
     # Should show coins
     assert "12 gp" in dropdown
-    # Should show 'N to do' for incomplete character
-    assert "to do" in dropdown
+    # The to-do badge loads after the page: a slot keeps its space
+    assert f"wm-todo-slot-{second_char.pk}" in dropdown
+    # The fragment fills the slot with Wren's count
+    fragment = c.get(reverse("characters:todo_badges", args=[club.slug])).content.decode()
+    assert f"wm-todo-slot-{second_char.pk}" in fragment
+    assert "to do" in fragment
 
 
 @pytest.mark.story("S1")
@@ -251,7 +255,8 @@ def test_dashboard_header_switch_menu_dead_no_count(club, player, dead_char, log
     assert resp.status_code == 200
     content = resp.content.decode()
 
-    # Dead character should show life badge but no 'to do'
+    # Dead character shows life badge but no slot and no 'to do'
+    assert f"wm-todo-slot-{dead_char.pk}" not in content
     dead_section = content[content.find("DeadAria") : content.find("DeadAria") + 200]
     assert "Died" in dead_section  # life badge
     assert "to do" not in dead_section

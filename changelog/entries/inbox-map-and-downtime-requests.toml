@@ -1,0 +1,3 @@
+summary = "Map requests and downtime point requests now show in the review inbox. You can approve or reject them there."
+audience = "gm"
+stories = ["U574"]

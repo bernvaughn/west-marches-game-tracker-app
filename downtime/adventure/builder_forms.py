@@ -9,6 +9,7 @@ from django.forms import formset_factory
 from agent_access.mcp.limits import MAX_ENTRY_ITEMS, MAX_INT
 from downtime.adventure.limits import GATE_MAX, GATE_MIN
 from items.models import Item, ItemTag, normalize_tag_name, tag_named
+from items.widgets import ItemPickerWidget
 from ledger.coins import CoinsField
 from player_characters.models import ABILITIES
 
@@ -82,6 +83,10 @@ class ChoiceForm(forms.Form):
         cast(AvailableItemField, self.fields["item_id"]).queryset = available_items(
             club, gate.get("item_id")
         )
+        self.fields["item_id"].widget = ItemPickerWidget(
+            club=club, attrs={"placeholder": "Search items..."}
+        )
+
         gate_tag = gate.get("tag")
         match = (
             Q(pk__in=tag_named(ItemTag.objects.filter(club=club), gate_tag).values("pk"))
@@ -133,8 +138,11 @@ class RewardForm(forms.Form):
         label="Flavour line",
         max_length=200,
         required=False,
-        widget=forms.TextInput(
-            attrs={"placeholder": "Optional line the player reads, e.g. 'The oven sputters out.'"}
+        widget=forms.Textarea(
+            attrs={
+                "rows": 2,
+                "placeholder": "Optional line the player reads, e.g. 'The oven sputters out.'",
+            }
         ),
     )
     shown = forms.BooleanField(label="Show to players", required=False, initial=True)
@@ -154,6 +162,11 @@ class RewardForm(forms.Form):
             raise forms.ValidationError("The total is too large.")
         return coins
 
+    def clean_flavour(self):
+        # A flavour *line* must stay one line, even if a textarea let the
+        # user press Enter.
+        return " ".join(self.cleaned_data["flavour"].split())
+
 
 class RewardItemForm(forms.Form):
     item_id = AvailableItemField(label="Item", queryset=Item.objects.none(), required=False)
@@ -163,6 +176,9 @@ class RewardItemForm(forms.Form):
         super().__init__(*args, **kwargs)
         cast(AvailableItemField, self.fields["item_id"]).queryset = available_items(
             club, self.initial.get("item_id")
+        )
+        self.fields["item_id"].widget = ItemPickerWidget(
+            club=club, attrs={"placeholder": "Search items..."}
         )
 
     def clean(self):

@@ -10,6 +10,7 @@ from .models import (
     JoinRequest,
     Membership,
     Message,
+    NavPin,
     PasswordHistory,
     SiteFeedback,
     SiteSettings,
@@ -148,3 +149,14 @@ class JoinRequestAdmin(ReadOnlyAdmin):
     list_filter = ["source", "status"]
     search_fields = ["club__name", "user__email"]
     ordering = ["-created_at"]
+
+
+@admin.register(NavPin)
+class NavPinAdmin(ReadOnlyAdmin):
+    """A member's pinned home links (read-only log)."""
+
+    list_display = ["membership", "url_name", "position"]
+    list_filter = ["membership__club"]
+    search_fields = ["membership__user__email", "url_name"]
+    autocomplete_fields = ["membership"]
+    ordering = ["membership", "position"]

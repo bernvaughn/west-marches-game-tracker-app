@@ -14,7 +14,7 @@
     <div class="sessions-list-row{% if s.cancelled %} sessions-list-row--cancelled{% endif %}">
       <a class="sessions-title" href="{% url 'play_sessions:session_detail' club.slug s.pk %}">{{ s.title }}</a>
       <span class="sessions-time">
-        {{ s.local_start|session_time:club }}
+        {{ s.local_start|session_time_html:club }}
       </span>
       <span class="sessions-yes">{{ s.yes_count }} yes</span>
       {% if s.cancelled %}

@@ -72,13 +72,13 @@ def test_dashboard_hides_quests_card_when_quests_off(
     client = login(player)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-quests" not in resp.content.decode()
+    assert "Turn in 1 quest" not in resp.content.decode()
 
     set_feature(club, "quests", True)
     club.refresh_from_db()
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-quests" in resp.content.decode()
+    assert "Turn in 1 quest" in resp.content.decode()
 
 
 @pytest.mark.story("U229")
@@ -95,18 +95,21 @@ def test_dashboard_hides_downtime_card_when_downtime_off(
         start_date=timezone.localdate() - timedelta(days=1),
     )
     DowntimeEntry.objects.create(action=action, label="Bread", weight=3, coins=10, order=0)
+    from downtime import services as downtime_services
+
+    downtime_services.award(character, 1, note="test", by=player)
 
     club_features_off(club, "downtime")
     client = login(player)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-downtime" not in resp.content.decode()
+    assert "Spend points on a downtime action" not in resp.content.decode()
 
     set_feature(club, "downtime", True)
     club.refresh_from_db()
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-downtime" in resp.content.decode()
+    assert "Spend points on a downtime action" in resp.content.decode()
 
 
 @pytest.mark.story("U229")
@@ -167,13 +170,13 @@ def test_dashboard_hides_quick_actions_when_shops_off(
     client = login(player)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-quick_actions" not in resp.content.decode()
+    assert "Sell 1 junk item" not in resp.content.decode()
 
     set_feature(club, "shops", True)
     club.refresh_from_db()
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-quick_actions" in resp.content.decode()
+    assert "Sell 1 junk item" in resp.content.decode()
 
 
 @pytest.mark.story("U229")
@@ -323,6 +326,9 @@ def test_build_ready_skips_downtime_row_when_downtime_off(
         start_date=timezone.localdate() - timedelta(days=1),
     )
     DowntimeEntry.objects.create(action=action, label="Bread", weight=3, coins=10, order=0)
+    from downtime import services as downtime_services
+
+    downtime_services.award(character, 1, note="test", by=player)
 
     club_features_off(club, "downtime")
     club.refresh_from_db()

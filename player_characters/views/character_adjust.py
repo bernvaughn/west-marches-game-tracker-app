@@ -14,6 +14,7 @@ from items.models import Item
 from items.unit_notes import with_unit_summary
 from items.widgets import ItemPickerWidget, _pk_url_template
 from ledger.coins import CoinsField
+from ledger.parcels import MAX_LINES, parcel_from_query, parcel_prefill, parcels_for
 from ledger.services import (
     LedgerError,
     Line,
@@ -81,6 +82,31 @@ def _handle(request, character, form, formset, sign, kind):
     return True
 
 
+def _parcel_context(request):
+    """Return the picker context and the parcel prefill (GET only).
+
+    A POST never reads the parcel, so a parcel id cannot change what is saved.
+    """
+    parcel = None if request.method == "POST" else parcel_from_query(request)
+    return {
+        "parcels": list(parcels_for(request.club)),
+        "selected_parcel": parcel,
+    }, (parcel_prefill(parcel) if parcel else None)
+
+
+def _adjust_rows(request, prefill):
+    """Return how many item rows the adjust page needs."""
+    if request.method == "POST":
+        try:
+            posted = int(request.POST.get("items-TOTAL_FORMS", 3))
+        except (TypeError, ValueError):
+            return 3
+        return max(3, min(MAX_LINES, posted))
+    if prefill:
+        return max(3, len(prefill["lines"]))
+    return 3
+
+
 def _save_once(request, save):
     """Use the one-time token and run ``save`` in one block.
 
@@ -100,8 +126,19 @@ def adjust(request, club_slug, pk):
     items = Item.objects.for_club(request.club).filter(retired=False)
     stacked_units = items.filter(is_stacked=True).values("name", "unit_name")
     post = request.method == "POST"
-    form = AdjustForm(request.POST if post else None)
-    formset = item_line_formset(items, request.POST if post else None, club=request.club)
+    parcel_ctx, prefill = _parcel_context(request)
+    form_initial = {"coins": prefill["coins"]} if prefill else None
+    line_initial = (
+        [{"item": item.pk, "quantity": qty} for item, qty in prefill["lines"]] if prefill else None
+    )
+    form = AdjustForm(request.POST if post else None, initial=form_initial)
+    formset = item_line_formset(
+        items,
+        request.POST if post else None,
+        extra=_adjust_rows(request, prefill),
+        club=request.club,
+        initial=line_initial,
+    )
     if post:
 
         def save():
@@ -127,6 +164,7 @@ def adjust(request, club_slug, pk):
             "formset": formset,
             "recent": recent_changes(character),
             "stacked_units": stacked_units,
+            **parcel_ctx,
         },
     )
 
@@ -187,6 +225,7 @@ def _render_bulk_award(
     prefill_pks=None,
     prefill_session=None,
     status=200,
+    parcel_prefill=None,
 ):
     """Re-render the bulk-award form, keeping checkboxes and posted values."""
     character_data = []
@@ -202,7 +241,7 @@ def _render_bulk_award(
     for character in characters:
         prefix = f"items_{character.pk}"
         # Determine how many rows to show: at least 3, or the posted TOTAL_FORMS (clamped)
-        total_forms = 3
+        total_forms = max(3, len(parcel_prefill["lines"])) if parcel_prefill else 3
         if f"{prefix}-TOTAL_FORMS" in post:
             try:
                 total_forms_raw = post.get(f"{prefix}-TOTAL_FORMS", 3) or 3
@@ -220,6 +259,9 @@ def _render_bulk_award(
             value_override = post.get(f"{prefix}-{i}-value_override", "")
             # Render the picker widget for this row
             name = f"{prefix}-{i}-item_id"
+            if parcel_prefill and not post and i < len(parcel_prefill["lines"]):
+                line_item, line_qty = parcel_prefill["lines"][i]
+                item_id, quantity = str(line_item.pk), str(line_qty)
             picker_html = picker_widget.render(name, item_id)
             item_rows.append(
                 {
@@ -240,7 +282,10 @@ def _render_bulk_award(
 
         # Build coins form for this character (bound if POST, else unbound)
         coins_prefix = f"award_{character.pk}"
-        coins_form = BulkCoinsForm(post if post else None, prefix=coins_prefix)
+        coins_initial = {"coins": parcel_prefill["coins"]} if parcel_prefill else None
+        coins_form = BulkCoinsForm(
+            post if post else None, prefix=coins_prefix, initial=coins_initial
+        )
 
         character_data.append(
             {
@@ -280,10 +325,12 @@ def _render_bulk_award(
         enchantment_bases_url = _pk_url_template("items:picker_enchantment_bases", club)
         enchantment_resolve_url = _pk_url_template("items:picker_enchantment_resolve", club)
 
+    parcel_ctx, _ = _parcel_context(request)
     return render(
         request,
         "player_characters/characters/bulk_award.html",
         {
+            **parcel_ctx,
             "form": form,
             "character_data": character_data,
             "items": items,
@@ -442,4 +489,7 @@ def bulk_award(request, club_slug):
         filter_qs += f"&date_to={shared_date}&kind=award"
         return redirect(f"{ledger_url}{filter_qs}")
 
-    return _render_bulk_award(request, form, club, items, prefill_pks, prefill_session)
+    _, prefill = _parcel_context(request)
+    return _render_bulk_award(
+        request, form, club, items, prefill_pks, prefill_session, parcel_prefill=prefill
+    )
