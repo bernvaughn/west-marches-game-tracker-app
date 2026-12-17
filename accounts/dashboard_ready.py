@@ -8,17 +8,16 @@ at most one small done-evidence query. Results are cached on the request
 because the dashboard view calls ``should_show`` then ``get_context``.
 """
 
+from django.db.models import Count
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.dashboard_providers import (
-    BaseDashboardProvider,
-    DowntimeDashboardProvider,
-    QuestsDashboardProvider,
-)
+from accounts.dashboard_providers import BaseDashboardProvider
 from accounts.features import enabled_features
-from downtime.models import DowntimePointEntry
+from downtime import services as downtime_services
+from downtime.models import DowntimeAction, DowntimePointEntry
 from ledger.models import LedgerEntry
+from ledger.services import available_items
 from play_sessions.last_session import latest_ended_session
 from play_sessions.upcoming import upcoming_sessions
 from player_characters import life
@@ -26,6 +25,8 @@ from player_characters.junk import get_junk_summary
 from player_characters.models import ABILITIES
 from player_characters.player_shop import listed_rows
 from player_characters.sheet import xp_progress
+from quests.models import Quest, QuestCompletion
+from shops.services import has_healing_potions
 from starting_equipment.models import StartingEquipmentTemplate
 
 _CACHE_ATTR = "_wm_ready_context_cache"
@@ -47,6 +48,43 @@ def _since_date(club, now):
         return None
     end = session.ends_at or session.starts_at
     return end.date()
+
+
+def ready_quests(club, character):
+    """Live quests the character can turn in now (all requirements held)."""
+    today = timezone.localdate()
+    quests_qs = (
+        Quest.objects.for_club(club)
+        .prefetch_related("requirements__item")
+        .annotate(done=Count("completions"))
+    )
+    have = available_items(character)
+    my_completions = {
+        row["quest"]: row["n"]
+        for row in QuestCompletion.objects.filter(character=character)
+        .values("quest")
+        .annotate(n=Count("id"))
+    }
+    ready = []
+    for q in quests_qs:
+        if not q.is_live_on(today):
+            continue
+        if q.max_completions is not None and q.done >= q.max_completions:
+            continue
+        if q.max_per_character is not None and my_completions.get(q.pk, 0) >= q.max_per_character:
+            continue
+        reqs = list(q.requirements.all())
+        if reqs and all(have.get(r.item_id, 0) >= r.quantity for r in reqs):
+            ready.append(q)
+    return ready
+
+
+def affordable_downtime_actions(club, character):
+    """Live downtime actions the character can pay for now."""
+    today = timezone.localdate()
+    balance = downtime_services.balance(character)
+    live = DowntimeAction.objects.for_club(club).live_on(today).with_plain_entries()
+    return [a for a in live if a.cost <= balance]
 
 
 def _quests_done_since(character, since_date):
@@ -203,33 +241,39 @@ def build_ready(request, club, character, membership, now):
 
     # --- Quests to turn in -----------------------------------------------
     if "quests" in enabled:
-        ready_quests = QuestsDashboardProvider().get_context(request, club, character, membership)[
-            "ready_quests"
-        ]
-        has_pending_quests = bool(ready_quests)
+        pending_quests = ready_quests(club, character)
+        has_pending_quests = bool(pending_quests)
         quests_done = (
             since_date is not None
             and not has_pending_quests
             and _quests_done_since(character, since_date)
         )
         if has_pending_quests or quests_done:
-            n = len(ready_quests) if has_pending_quests else 0
+            n = len(pending_quests) if has_pending_quests else 0
+            quest_url = reverse("quests:index", args=[club.slug])
+            quest_modal = None
+            quest_detail = None
+            if n == 1:
+                only = pending_quests[0]
+                quest_url = reverse("quests:detail", args=[club.slug, only.pk])
+                quest_modal = reverse("accounts:dashboard_quest_turnin", args=[club.slug, only.pk])
+                quest_detail = only.name
             rows.append(
                 {
                     "key": "quests",
                     "label": f"Turn in {n} quest{'s' if n != 1 else ''}"
                     if has_pending_quests
                     else "Turned in quests",
-                    "detail": None,
-                    "url": "#dashboard-card-quests",
+                    "detail": quest_detail,
+                    "url": quest_url,
+                    "modal_url": quest_modal,
                     "done": quests_done,
                 }
             )
 
     # --- Downtime points to spend ----------------------------------------
     if "downtime" in enabled:
-        downtime_ctx = DowntimeDashboardProvider().get_context(request, club, character, membership)
-        affordable = [a for a in downtime_ctx["actions"] if a["affordable"]]
+        affordable = affordable_downtime_actions(club, character)
         has_affordable = bool(affordable)
         downtime_done = (
             since_date is not None
@@ -245,7 +289,8 @@ def build_ready(request, club, character, membership, now):
                         "Spend points on a downtime action" if has_affordable else "Spent points"
                     ),
                     "detail": f"{n} you can afford" if has_affordable else None,
-                    "url": "#dashboard-card-downtime",
+                    "url": reverse("downtime:play", args=[club.slug]),
+                    "modal_url": None,
                     "done": downtime_done,
                 }
             )
@@ -296,12 +341,14 @@ def build_ready(request, club, character, membership, now):
             else:  # sold_done
                 label = "Sold junk"
                 done = True
+            junk_url = reverse("accounts:quick_action_sell_junk", args=[club.slug])
             rows.append(
                 {
                     "key": "junk",
                     "label": label,
                     "detail": None,
-                    "url": "#dashboard-card-quick_actions",
+                    "url": junk_url,
+                    "modal_url": junk_url if pending else None,
                     "done": done,
                 }
             )
@@ -357,6 +404,9 @@ def build_ready(request, club, character, membership, now):
                 "done": False,
             }
         )
+
+    for row in rows:
+        row.setdefault("modal_url", None)
 
     done_count = sum(1 for row in rows if row["done"])
     total = len(rows)
@@ -428,10 +478,13 @@ class ReadyDashboardProvider(BaseDashboardProvider):
     template = "accounts/_dashboard_ready.html"
 
     def get_context(self, request, club, character, membership):
-        return _get_cached(request, club, character, membership, timezone.now())
+        cached = _get_cached(request, club, character, membership, timezone.now())
+        has_potions = "shops" in set(enabled_features(club)) and has_healing_potions(
+            club, timezone.localdate()
+        )
+        return {**cached, "has_potions": has_potions}
 
     def should_show(self, request, club, character, membership):
-        result = _get_cached(request, club, character, membership, timezone.now())
-        # Show when there is something to do, or when an upcoming session
-        # exists but nothing applies (the player is already ready).
-        return bool(result["rows"]) or result["session"] is not None
+        # Always render so the partial endpoint returns 200 for the refresh.
+        # The template sets `hidden` when there is nothing to show.
+        return character is not None

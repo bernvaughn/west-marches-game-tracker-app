@@ -1,5 +1,6 @@
 """Tests for the Ready-for-the-next-session dashboard card (story U173)."""
 
+import re
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -155,17 +156,15 @@ def downtime_entries(downtime_action):
 @pytest.mark.story("U173")
 def test_provider_attributes(club, player, character, login):
     provider = get_provider("ready")
-    quick_actions = get_provider("quick_actions")
 
     assert provider.key == "ready"
-    assert provider.order < quick_actions.order
+    assert get_provider("quick_actions") is None
     assert provider.template == "accounts/_dashboard_ready.html"
 
     _upcoming_session(club)
     content = _dashboard_get(login, player, club).content.decode()
     assert 'id="dashboard-card-ready"' in content
-    assert 'id="dashboard-card-quests"' in content
-    assert content.index('id="dashboard-card-ready"') < content.index('id="dashboard-card-quests"')
+    assert 'id="dashboard-card-quests"' not in content
 
 
 # ---------------------------------------------------------------------------
@@ -177,16 +176,13 @@ def test_provider_attributes(club, player, character, login):
 @pytest.mark.story("U173")
 def test_hidden_when_no_session_and_no_rows(club, player, character, login):
     content = _dashboard_get(login, player, club).content.decode()
-    assert 'id="dashboard-card-ready"' not in content
-
-    provider = get_provider("ready")
-    assert not provider.should_show(
-        _provider_request(club, player), club, character, _membership(player, club)
-    )
+    root = re.search(r'<div\s+id="dashboard-card-ready"[^>]*>', content)
+    assert root and re.search(r"\shidden\s*(>|\s)", root.group(0))
 
     c = login(player)
     resp = c.get(reverse("accounts:dashboard_partial", args=[club.slug, "ready"]))
-    assert resp.status_code == 404
+    assert resp.status_code == 200
+    assert re.search(r"\shidden\s*(>|\s)", re.search(r"<div[^>]*>", resp.content.decode()).group(0))
 
 
 # ---------------------------------------------------------------------------
@@ -873,7 +869,7 @@ def test_dashboard_partial_ready(club, player, character, login):
     resp = c.get(reverse("accounts:dashboard_partial", args=[club.slug, "ready"]))
     assert resp.status_code == 200
 
-    # Hidden -> 404 for a club with no session and no rows.
+    # An empty card still returns 200 (hidden root) so htmx can swap it.
     club2 = Club.objects.create(name="Empty", slug="empty")
     user2 = User.objects.create_user("e@example.com", password="pw", display_name="E")
     membership2 = Membership.objects.create(user=user2, club=club2)
@@ -897,7 +893,8 @@ def test_dashboard_partial_ready(club, player, character, login):
     )
     c.force_login(user2)
     resp = c.get(reverse("accounts:dashboard_partial", args=[club2.slug, "ready"]))
-    assert resp.status_code == 404
+    assert resp.status_code == 200
+    assert " hidden" in resp.content.decode().split(">")[0] + resp.content.decode().split(">")[1]
 
 
 # ---------------------------------------------------------------------------

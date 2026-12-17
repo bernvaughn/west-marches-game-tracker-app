@@ -1,12 +1,6 @@
 """Browser regression test for the dashboard Downtime result modal.
 
 Covers:
-- The wheel spins in the dashboard result modal (downtime_wheel.js is loaded on
-  the dashboard).
-- "Close & Refresh" uses a valid CSS target (#dashboard-card-downtime) instead of
-  the invalid `:contains()` selector, so the Downtime card reloads and its badge
-  shows the new balance after a spend.
-- No page errors are raised while clicking through the flow.
 - Switching the acting character on the dashboard persists after reload.
 - Tooltip race: hover close button, mouseout, then dispose before callback.
 - Tooltip race: swap during tooltip show (show callback path).
@@ -21,6 +15,7 @@ from unittest import mock
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
+from accounts.models import Club
 from conftest import csp_violations
 
 DEMO_CLUB_SLUG = "demo"
@@ -59,48 +54,6 @@ def _login(page, live_server):
     page.context.add_cookies(
         [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": live_server.url}]
     )
-
-
-@pytest.mark.browser
-@pytest.mark.django_db
-def test_dashboard_downtime_spend_reloads_card_and_wheel_spins(live_server):
-    """Spending downtime from the dashboard reloads the card and spins the wheel."""
-    _seed_demo()
-
-    errors = []
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        page = context.new_page()
-        page.on("pageerror", lambda err: errors.append(str(err)))
-        try:
-            _login(page, live_server)
-
-            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
-            page.wait_for_load_state("networkidle")
-
-            # Downtime card: Aria starts with 2 points from seed_demo.
-            page.wait_for_selector("#dashboard-card-downtime", timeout=5000)
-            card = page.locator("#dashboard-card-downtime")
-            assert card.locator(".badge").inner_text() == "2"
-
-            # Spend one point on "Work at a bakery" -> confirm modal opens.
-            card.locator('button:has-text("Spend")').click()
-            page.wait_for_selector("#app-modal .modal-content form", timeout=5000)
-            page.locator("#app-modal .modal-content button:has-text('Take the job')").click()
-
-            # Result modal opens and the wheel starts (data-started is set).
-            page.wait_for_selector("[data-downtime-wheel][data-started]", timeout=5000)
-
-            # Close & Refresh: modal closes and the Downtime card reloads with the new balance.
-            page.locator("#app-modal .modal-content button:has-text('Close & Refresh')").click()
-            page.wait_for_selector("#dashboard-card-downtime .badge:has-text('1')", timeout=5000)
-            assert card.locator(".badge").inner_text() == "1"
-        finally:
-            context.close()
-            browser.close()
-
-    assert not errors, f"Unexpected page errors: {errors}"
 
 
 @pytest.mark.browser
@@ -182,6 +135,24 @@ def test_dashboard_switch_character(live_server, client):
     assert not errors, f"Unexpected page errors: {errors}"
 
 
+def _open_spend_modal(page):
+    """Load the downtime spend confirm form into the shared app modal."""
+    from django.urls import reverse
+
+    from downtime.models import DowntimeAction
+
+    # Playwright's sync API runs an event loop, so Django needs this opt-out for ORM calls.
+    with mock.patch.dict(os.environ, {"DJANGO_ALLOW_ASYNC_UNSAFE": "true"}):
+        club = Club.objects.get(slug=DEMO_CLUB_SLUG)
+        action = DowntimeAction.objects.for_club(club).first()
+    url = reverse("accounts:dashboard_downtime_spend", args=[DEMO_CLUB_SLUG, action.pk])
+    page.evaluate(
+        """(url) => htmx.ajax("GET", url, {target: "#app-modal .modal-content"})""",
+        url,
+    )
+    page.wait_for_selector("#app-modal .modal-content form", timeout=5000)
+
+
 def _run_tooltip_race_test(live_server, viewport_width, setup_fn, race_fn, test_name):
     """Helper to run a tooltip race test and assert no errors.
 
@@ -247,9 +218,7 @@ def test_dashboard_downtime_tooltip_hide_race_no_error(live_server):
     """
 
     def setup(page):
-        page.wait_for_selector("#dashboard-card-downtime", timeout=5000)
-        page.locator('button:has-text("Spend")').click()
-        page.wait_for_selector("#app-modal .modal-content form", timeout=5000)
+        _open_spend_modal(page)
         close_btn = page.locator("#app-modal .btn-close")
         close_btn.hover()
         page.wait_for_selector(".tooltip.show", timeout=3000)
@@ -302,9 +271,7 @@ def test_dashboard_downtime_tooltip_show_race_no_error(live_server):
     """
 
     def setup(page):
-        page.wait_for_selector("#dashboard-card-downtime", timeout=5000)
-        page.locator('button:has-text("Spend")').click()
-        page.wait_for_selector("#app-modal .modal-content form", timeout=5000)
+        _open_spend_modal(page)
         close_btn = page.locator("#app-modal .btn-close")
         close_btn.hover()
         return close_btn
