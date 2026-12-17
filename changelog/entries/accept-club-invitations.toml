@@ -1,0 +1,3 @@
+summary = "Adding someone to a club by email now sends them an invitation they accept or decline first, instead of adding them at once."
+audience = "everyone"
+stories = ["U558"]

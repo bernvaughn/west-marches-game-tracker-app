@@ -4,7 +4,8 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from accounts import passwords
-from accounts.models import Membership, User, WhitelistEntry
+from accounts.models import JoinRequest, Membership, User, WhitelistEntry
+from mail.models import EmailMessage
 from player_characters.models import Character
 
 
@@ -75,15 +76,34 @@ def test_whitelist_neither_role(club, club_admin, login):
     assert not m.is_club_admin and not m.is_game_master
 
 
-@pytest.mark.story("U1")
-def test_existing_user_from_other_club_only_added(club, club_admin, club_b_member, login):
-    resp = login(club_admin).post(wl(club), {"email": club_b_member.email}, follow=True)
+@pytest.mark.story("U558")
+def test_existing_user_from_other_club_gets_offer_not_membership(
+    club, club_admin, club_b_member, login
+):
+    resp = login(club_admin).post(
+        wl(club),
+        {
+            "email": club_b_member.email,
+            "display_name": "B Member",
+            "is_game_master": "on",
+            "character_name": "Borin",
+        },
+        follow=True,
+    )
+    assert resp.status_code == 200
     assert User.objects.filter(email=club_b_member.email).count() == 1
-    assert Membership.objects.filter(user=club_b_member).count() == 2
-    club_b_member.refresh_from_db()
-    assert club_b_member.check_password("pw")
-    assert "temp-password" not in resp.content.decode()
-    assert "already had an account" in resp.content.decode()
+    assert Membership.objects.filter(user=club_b_member, club=club).count() == 0
+    assert not Character.objects.filter(club=club, owner__user=club_b_member).exists()
+    offer = JoinRequest.objects.get(club=club, user=club_b_member, source=JoinRequest.Source.EMAIL)
+    assert offer.status == JoinRequest.Status.PENDING
+    assert offer.is_game_master
+    assert offer.character_name == "Borin"
+    assert f"We asked {club_b_member.email} to join." in resp.content.decode()
+    messages_qs = EmailMessage.objects.filter(
+        club=club, user=club_b_member, kind=EmailMessage.Kind.WELCOME
+    )
+    assert messages_qs.count() == 1
+    assert reverse("offer_accept", args=[offer.pk]) in messages_qs.first().payload.text
 
 
 @pytest.mark.story("U1")

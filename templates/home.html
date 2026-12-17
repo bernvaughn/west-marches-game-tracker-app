@@ -4,6 +4,33 @@
 {% include "components/page_header.html" with title="Your clubs" subtitle="Pick a club to open it." %}
 {% if user.is_superuser %}<p class="wm-toolbar no-print"><a class="btn btn-outline-secondary" href="{% url 'site_clubs' %}">Clubs</a> <a class="btn btn-outline-secondary" href="{% url 'site_accounts' %}">Accounts</a> <a class="btn btn-outline-secondary" href="{% url 'site_settings' %}">Site settings</a></p>{% endif %}
 {% load club_transfers %}{% club_transfer_offers %}
+{% if invitations %}
+<section class="wm-narrow-block mb-3" aria-labelledby="invitations-heading">
+  <h2 id="invitations-heading">Invitations</h2>
+  {% for invitation in invitations %}
+  {% include "components/card_open.html" with title=invitation.offer.club.name %}
+  <p>{{ invitation.offer.created_by.display_name|default:invitation.offer.created_by.email }} invited you to join {{ invitation.offer.club.name }}.</p>
+  <p>Roles: {% for role in invitation.roles %}{% if not forloop.first %}, {% endif %}{{ role }}{% endfor %}.</p>
+  {% if invitation.offer.character_name %}<p>Character: {{ invitation.offer.character_name }}</p>{% endif %}
+  <p>Answer by {{ invitation.offer.expires_at|date:"j M Y" }}.</p>
+  <div class="wm-form-actions">
+    <form method="post" action="{% url 'offer_accept' invitation.offer.pk %}">{% csrf_token %}<button type="submit" class="btn btn-primary">Accept</button></form>
+    <form method="post" action="{% url 'offer_decline' invitation.offer.pk %}">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Decline</button></form>
+  </div>
+  {% include "components/card_close.html" %}
+  {% endfor %}
+</section>
+{% endif %}
+{% if waiting %}
+<section class="wm-narrow-block mb-3" aria-labelledby="waiting-heading">
+  <h2 id="waiting-heading">Waiting for approval</h2>
+  <ul class="list-unstyled">
+    {% for join_request in waiting %}
+    <li>{{ join_request.club.name }} — asked {{ join_request.created_at|date:"j M Y" }}. A club admin will answer.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if cards %}
 <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
   {% for card in cards %}
