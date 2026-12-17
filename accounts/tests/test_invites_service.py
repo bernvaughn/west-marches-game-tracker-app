@@ -360,4 +360,3 @@ def test_stub_urls_resolve_and_404(club, club_admin_client):
     ]
     for name, args in names:
         assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 404, name
-
