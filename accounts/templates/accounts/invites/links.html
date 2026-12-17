@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Invite links{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'accounts:whitelist' club.slug as back %}
+{% include "components/page_header.html" with title="Invite links" subtitle="People who open a live link can ask to join. You approve them." back_url=back back_label="Invited people" %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Make a link" %}
+{% if links_enabled %}
+{% include "components/form_layout.html" with form=form submit_label="Make link" %}
+{% else %}
+<div class="alert alert-info mb-0">Invite links are off in the demo.</div>
+{% endif %}
+{% include "components/card_close.html" %}
+{% include "components/section_open.html" with title="Your links" %}
+{% if links %}
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+  <thead><tr><th>Label</th><th>State</th><th>Expires</th><th>Actions</th></tr></thead>
+  <tbody>{% for link in links %}
+  <tr>
+    <td>{{ link.label|default:"No label" }}</td>
+    <td>{% if link.state == "live" %}<span class="badge text-bg-success">Live</span>{% elif link.state == "expired" %}<span class="badge text-bg-secondary">Expired</span>{% else %}<span class="badge text-bg-dark">Off</span>{% endif %}</td>
+    <td>{{ link.expires_at|date }}</td>
+    <td>{% if link.state == "live" %}
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" class="form-control form-control-sm font-monospace w-auto" id="invite-link-{{ link.pk }}" value="{{ link.join_url }}" readonly data-select-on-focus aria-label="Invite link{% if link.label %} {{ link.label }}{% endif %}">
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-copy-target="#invite-link-{{ link.pk }}">Copy</button>
+        <form method="post" action="{% url 'invites:link_off' club.slug link.pk %}" hx-post="{% url 'invites:link_off' club.slug link.pk %}" hx-confirm="Switch off this link? People who open it will see that it no longer works.">
+          {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Switch off</button>
+        </form>
+      </div>
+      <details class="mt-2"><summary>QR code</summary>
+        <img src="{% url 'invites:link_qr' club.slug link.pk %}" loading="lazy" width="200" height="200" alt="QR code for the invite link{% if link.label %} {{ link.label }}{% endif %}">
+      </details>
+    {% else %}<span class="text-muted">None</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+{% include "components/empty_state.html" with text="No links yet." icon="link" %}
+{% endif %}
+{% include "components/section_close.html" %}
+</div>
+{% endblock %}
