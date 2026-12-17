@@ -32,6 +32,7 @@ from agent_access.mcp.limits import (
     MAX_NAME,
     MAX_OPTION_NAME,
     MAX_STARTING_LINES,
+    MAX_SUBCLASS_FEATURES,
     PLAYER_ENCHANTING_RULE,
     STACKED_PRICE_RULE,
     STARTING_EQUIPMENT_RULE,
@@ -108,6 +109,10 @@ ENCHANTMENT_FIELD_LIMITS = {
     ("propose_shop_stock", "enchantment_lines"): ("max_enchantment_lines", MAX_ENCHANTMENT_LINES),
 }
 BUILD_FIELD_LIMITS = {**BUILD_FIELD_LIMITS, **ENCHANTMENT_FIELD_LIMITS}
+BUILD_FIELD_LIMITS[("propose_subclass", "features")] = (
+    "max_subclass_features",
+    MAX_SUBCLASS_FEATURES,
+)
 
 CHARACTER_BUILD_RULE = (
     "Subclasses, feats and features build a character. Read them with list_subclasses, "
@@ -123,7 +128,12 @@ CHARACTER_BUILD_RULE = (
     "subclass choice. list_option_features returns subclasses for it, so a description "
     "need not name them. options replaces the whole list of a feature. "
     "Each row has an edition: empty means both editions, else 2014 or 2024. A 2014 "
-    "and a 2024 row can share a name. A row an agent creates is for both editions. "
+    "and a 2024 row can share a name. An agent sets edition 2014, 2024 or both. Left out, "
+    "a new subclass, feat or option is for both editions, a new feature takes its "
+    "source's edition, and an update keeps the edition. A both row clashes with every "
+    "edition. A subclass or feature must have an edition its source covers. "
+    "propose_subclass takes up to "
+    f"{MAX_SUBCLASS_FEATURES} features in one proposal. "
     "A first subclass of a class with no subclass choice adds that feature too. A "
     "character sees the choice only when the class has an active subclass for the "
     "character's edition. "
@@ -276,8 +286,8 @@ def describe_all(ctx) -> dict[str, Any]:
                     limit_key, limit_value = BUILD_FIELD_LIMITS[(name, field_name)]
                 if limit_value is not None:
                     field_info["limit"] = {"key": limit_key, "value": limit_value}
-            elif (name, field_name) in ENCHANTMENT_FIELD_LIMITS:
-                limit_key, limit_value = ENCHANTMENT_FIELD_LIMITS[(name, field_name)]
+            elif (name, field_name) in BUILD_FIELD_LIMITS:
+                limit_key, limit_value = BUILD_FIELD_LIMITS[(name, field_name)]
                 field_info["limit"] = {"key": limit_key, "value": limit_value}
 
             # Attach unit info from field_help UNITS map

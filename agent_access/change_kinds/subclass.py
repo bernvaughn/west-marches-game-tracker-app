@@ -5,10 +5,20 @@ the club admin pages. Nothing is ever deleted on apply. Only a club admin's
 connection may propose them.
 """
 
+from django.db import transaction
 from django.db.models import Max
 
-from . import register
+from character_options.editions import BOTH, clash_q, covers, edition_label
+
+from . import option_feature, register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .edition_names import (
+    clash_message,
+    clean_edition,
+    hidden_pick_count,
+    pending_payloads,
+    state_matches,
+)
 
 KIND_CREATE = "subclass_create"
 LABEL_CREATE = "Add subclass"
@@ -26,6 +36,7 @@ def subclass_fields(sub) -> dict:
         "subclass_id": sub.pk,
         "class_id": sub.character_class_id,
         "name": sub.name,
+        "edition": sub.edition,
         "description": sub.description,
         "sort_order": sub.sort_order,
         "is_active": sub.is_active,
@@ -58,21 +69,40 @@ def _unknown(raw, allowed, errors):
         errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
 
-def _name_taken(class_id, name, exclude_pk=None) -> bool:
-    from character_options.editions import BOTH, clash_q
+def _clash(class_id, name, edition, exclude_pk=None):
+    """Return the first subclass of the class that clashes with `name` in `edition`, or None."""
     from character_options.models import Subclass
 
-    # An update checks against its own edition; a new agent row is "both".
-    edition = BOTH
     qs = Subclass.objects.filter(character_class_id=class_id, name__iexact=name)
     if exclude_pk is not None:
-        edition = Subclass.objects.filter(pk=exclude_pk).values_list("edition", flat=True).first()
         qs = qs.exclude(pk=exclude_pk)
-    return qs.filter(clash_q(edition or BOTH)).exists()
+    return qs.filter(clash_q(edition)).first()
 
 
-def _taken_message(name) -> str:
-    return f"A subclass named {name} already exists in this class."
+def _taken_message(name, edition) -> str:
+    return clash_message("subclass", name, "in this class", edition)
+
+
+def _raise_if_taken(class_id, name, edition, exclude_pk=None) -> None:
+    row = _clash(class_id, name, edition, exclude_pk)
+    if row is not None:
+        msg = _taken_message(name, row.edition)
+        raise ChangeInvalid(msg, errors={"name": msg})
+
+
+def _coverage_errors(klass, edition, errors, features=()):
+    """Refuse an edition the class, or one of the current features, does not cover."""
+    if not covers(klass.edition, edition):
+        label = edition_label(klass.edition)
+        errors["edition"] = f"This class is for {label}. Its subclasses must be for {label}."
+        return
+    bad = [f.name for f in features if not covers(edition, f.edition)]
+    if bad:
+        shown = ", ".join(bad[:3]) + (" and more" if len(bad) > 3 else "")
+        errors["edition"] = (
+            f"These features are not for {edition_label(edition)}: {shown}. "
+            "Change or remove them first."
+        )
 
 
 def _check_name(raw, errors):
@@ -116,10 +146,48 @@ def _sort_text(value) -> str:
 # --- create ---
 
 
+def _clean_features(club, raw, edition, errors) -> list[dict]:
+    """Clean the nested features; add every error to `errors`."""
+    from agent_access.mcp.limits import MAX_SUBCLASS_FEATURES
+
+    if not isinstance(raw, list):
+        errors["features"] = "Features must be a list."
+        return []
+    if len(raw) > MAX_SUBCLASS_FEATURES:
+        errors["features"] = f"A subclass takes at most {MAX_SUBCLASS_FEATURES} features."
+        return []
+    cleaned = []
+    for i, item in enumerate(raw):
+        try:
+            fields = option_feature.clean_nested_feature(club, None, item, edition)
+        except ChangeInvalid as exc:
+            name = item.get("name") if isinstance(item, dict) else None
+            label = f" ({name})" if isinstance(name, str) and name.strip() else ""
+            for key, message in (exc.errors or {"feature": str(exc)}).items():
+                errors[f"features[{i}].{key}"] = f"Feature {i + 1}{label}: {message}"
+            continue
+        cleaned.append(fields)
+    seen = []
+    for j, fields in enumerate(cleaned):
+        name = fields["name"].strip().lower()
+        for other_name, other_edition in seen:
+            if (
+                other_name == name
+                and BOTH in (fields["edition"], other_edition)
+                or (other_name == name and fields["edition"] == other_edition)
+            ):
+                errors[f"features[{j}].name"] = (
+                    f"Feature {j + 1} ({fields['name']}): two features named {fields['name']} "
+                    "clash in one edition."
+                )
+        seen.append((name, fields["edition"]))
+    return cleaned
+
+
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"class_id", "name", "description", "sort_order"}, errors)
+    _unknown(raw, {"class_id", "name", "description", "sort_order", "edition", "features"}, errors)
     class_id = raw.get("class_id")
     klass = None
     if not _is_whole(class_id):
@@ -128,21 +196,31 @@ def validate_create(club, raw: dict) -> dict:
         klass = _find_class(club, class_id)
         if klass is None:
             errors["class_id"] = f"No class with id {class_id} in this club."
+    edition = clean_edition(raw.get("edition"), errors)
+    if edition is not None and klass is not None:
+        _coverage_errors(klass, edition, errors)
     name = _check_name(raw.get("name"), errors)
-    if name and klass is not None and _name_taken(klass.pk, name):
-        errors["name"] = _taken_message(name)
+    if name and klass is not None and edition is not None:
+        row = _clash(klass.pk, name, edition)
+        if row is not None:
+            errors["name"] = _taken_message(name, row.edition)
     description = None
     if "description" in raw:
         description = _check_description(raw["description"], errors)
     if "sort_order" in raw:
         _check_sort(raw["sort_order"], errors)
+    features = []
+    if raw.get("features") is not None and edition is not None:
+        features = _clean_features(club, raw["features"], edition, errors)
     if errors:
         _fail(errors)
-    cleaned = {"class_id": class_id, "name": name}
+    cleaned = {"class_id": class_id, "name": name, "edition": edition}
     if description is not None:
         cleaned["description"] = description
     if "sort_order" in raw:
         cleaned["sort_order"] = raw["sort_order"]
+    if features:
+        cleaned["features"] = features
     return cleaned
 
 
@@ -151,7 +229,7 @@ def snapshot_create(club, cleaned: dict) -> dict:
 
 
 def apply_create(change, actor):
-    from character_options.models import Subclass
+    from character_options.models import FeatureOption, OptionFeature, Subclass
     from character_options.services import ensure_subclass_choice
 
     payload = change.effective_payload
@@ -160,45 +238,97 @@ def apply_create(change, actor):
         msg = f"No class with id {payload['class_id']} in this club."
         raise ChangeInvalid(msg, errors={"class_id": msg})
     name = payload["name"]
-    if _name_taken(klass.pk, name):
-        msg = _taken_message(name)
-        raise ChangeInvalid(msg, errors={"name": msg})
+    edition = payload.get("edition", BOTH)
+    if "edition" in payload:
+        errors = {}
+        _coverage_errors(klass, edition, errors)
+        if errors:
+            raise ChangeInvalid(errors["edition"], errors=errors)
+    _raise_if_taken(klass.pk, name, edition)
     sort_order = payload.get("sort_order")
     if sort_order is None:
         top = Subclass.objects.filter(character_class=klass).aggregate(m=Max("sort_order"))["m"]
         sort_order = (top or 0) + 10
-    sub = Subclass.objects.create(
-        club=change.club,
-        character_class=klass,
-        name=name,
-        description=payload.get("description", ""),
-        sort_order=sort_order,
-        is_srd=False,
-    )
-    ensure_subclass_choice(klass)
-    change.applied = subclass_fields(sub)
+    created = []
+    with transaction.atomic():
+        sub = Subclass.objects.create(
+            club=change.club,
+            character_class=klass,
+            name=name,
+            edition=edition,
+            description=payload.get("description", ""),
+            sort_order=sort_order,
+            is_srd=False,
+        )
+        ensure_subclass_choice(klass)
+        for item in payload.get("features") or []:
+            fields = {k: item[k] for k in option_feature._SCALAR_KEYS if k in item}
+            fields["edition"] = item.get("edition", edition)
+            option_feature._recheck(change, sub, fields)
+            feature_sort = item.get("sort_order")
+            if feature_sort is None:
+                feature_sort = option_feature._next_sort("subclasses", sub)
+            feature = OptionFeature.objects.create(
+                club=change.club,
+                subclass=sub,
+                **{k: v for k, v in fields.items() if k != "sort_order"},
+                sort_order=feature_sort,
+            )
+            for i, opt in enumerate(item.get("options") or []):
+                FeatureOption.objects.create(
+                    feature=feature,
+                    name=opt["name"],
+                    description=opt["description"],
+                    sort_order=i,
+                )
+            created.append(feature)
+    change.applied = {
+        **subclass_fields(sub),
+        "features": [option_feature.feature_fields(f) for f in created],
+    }
     change.target = sub
     return sub
 
 
 def undo_create(change, actor) -> None:
-    from character_options.services import pick_usage
+    from character_options import services
 
     from ..models import ProposedChange
 
     if change.status != ProposedChange.Status.APPROVED:
         raise ChangeNotUndoable("Only approved changes can be undone")
-    sub = find_subclass(change.club, (change.applied or {}).get("subclass_id"))
+    applied = change.applied or {}
+    sub = find_subclass(change.club, applied.get("subclass_id"))
     if sub is None:
         raise ChangeNotUndoable("The subclass no longer exists")
-    if subclass_fields(sub) != change.applied:
+    stored = {k: v for k, v in applied.items() if k != "features"}
+    if not state_matches(subclass_fields(sub), stored):
         raise ChangeNotUndoable("The subclass was edited after it was added")
-    picks, history = pick_usage(sub)
-    if picks or history:
-        raise ChangeNotUndoable("Characters have picked this subclass")
-    if sub.features.exists():
-        raise ChangeNotUndoable("The subclass has features. Remove them first.")
-    sub.delete()
+    added = {f["feature_id"]: f for f in applied.get("features", [])}
+    features = list(sub.features.all())
+    if any(f.pk not in added for f in features):
+        raise ChangeNotUndoable("The subclass has features this change did not add")
+    for feature in features:
+        current = option_feature.feature_fields(feature)
+        if not state_matches(current, option_feature._state(added[feature.pk])):
+            raise ChangeNotUndoable(f"The feature {feature.name} was edited after it was added")
+    picked = [("the subclass", sub)] + [(f"the feature {f.name}", f) for f in features]
+    for feature in features:
+        picked += [(f"the option {o.name}", o) for o in feature.options.all()]
+    for what, obj in picked:
+        picks, history = services.pick_usage(obj)
+        if picks or history:
+            raise ChangeNotUndoable(f"Characters have picked {what}")
+    with transaction.atomic():
+        for feature in features:
+            feature.delete()
+        sub.delete()
+
+
+def _features_text(features) -> str:
+    if not features:
+        return "—"
+    return "1 feature" if len(features) == 1 else f"{len(features)} features"
 
 
 def diff_create(change) -> list[DiffRow]:
@@ -207,9 +337,11 @@ def diff_create(change) -> list[DiffRow]:
     rows = [
         DiffRow("Class", "—", fmt_value(klass.name if klass else payload.get("class_id"))),
         DiffRow("Name", "—", fmt_value(payload.get("name"))),
+        DiffRow("Edition", "—", edition_label(payload.get("edition", BOTH))),
         DiffRow("Description", "—", fmt_value(payload.get("description"))),
         DiffRow("Sort order", "—", _sort_text(payload.get("sort_order"))),
         DiffRow("Active", "—", "Yes"),
+        DiffRow("Features", "—", _features_text(payload.get("features"))),
     ]
     if klass is not None and not klass.features.filter(choice_kind="subclass").exists():
         rows.append(DiffRow("Subclass choice", "—", f"{klass.name} Subclass at level 3"))
@@ -218,7 +350,7 @@ def diff_create(change) -> list[DiffRow]:
 
 # --- update ---
 
-_UPDATE_FIELDS = ("name", "description", "sort_order", "is_active")
+_UPDATE_FIELDS = ("name", "edition", "description", "sort_order", "is_active")
 
 
 def validate_update(club, raw: dict) -> dict:
@@ -234,15 +366,27 @@ def validate_update(club, raw: dict) -> dict:
         if sub is None:
             errors["subclass_id"] = f"No subclass with id {subclass_id} in this club."
     if not any(f in raw for f in _UPDATE_FIELDS):
-        errors["fields"] = "Give at least one of name, description, sort_order or is_active."
+        errors["fields"] = (
+            "Give at least one of name, edition, description, sort_order or is_active."
+        )
 
     values = {}
     if "name" in raw:
         name = _check_name(raw["name"], errors)
         if name is not None:
             values["name"] = name
-            if sub is not None and _name_taken(sub.character_class_id, name, sub.pk):
-                errors["name"] = _taken_message(name)
+    if "edition" in raw:
+        edition = clean_edition(raw["edition"], errors)
+        if edition is not None:
+            values["edition"] = edition
+            if sub is not None:
+                _coverage_errors(sub.character_class, edition, errors, list(sub.features.all()))
+    if sub is not None and ("name" in values or "edition" in values) and "name" not in errors:
+        new_name = values.get("name", sub.name)
+        new_edition = values.get("edition", sub.edition)
+        row = _clash(sub.character_class_id, new_name, new_edition, sub.pk)
+        if row is not None and "edition" not in errors:
+            errors["name"] = _taken_message(new_name, row.edition)
     if "description" in raw:
         description = _check_description(raw["description"], errors)
         if description is not None:
@@ -284,12 +428,16 @@ def apply_update(change, actor):
     sub = find_subclass(change.club, payload["subclass_id"])
     if sub is None:
         raise ChangeInvalid(f"No subclass with id {payload['subclass_id']}.")
-    if subclass_fields(sub) != change.before:
+    if not state_matches(subclass_fields(sub), change.before):
         raise ChangeInvalid(CHANGED_MESSAGE)
-    name = payload.get("name")
-    if name is not None and _name_taken(sub.character_class_id, name, sub.pk):
-        msg = _taken_message(name)
-        raise ChangeInvalid(msg, errors={"name": msg})
+    edition = payload.get("edition", sub.edition)
+    if "edition" in payload:
+        errors = {}
+        _coverage_errors(sub.character_class, edition, errors, list(sub.features.all()))
+        if errors:
+            raise ChangeInvalid(errors["edition"], errors=errors)
+    if "name" in payload or "edition" in payload:
+        _raise_if_taken(sub.character_class_id, payload.get("name", sub.name), edition, sub.pk)
     _save_fields(sub, payload)
     change.applied = subclass_fields(sub)
     change.target = sub
@@ -304,11 +452,19 @@ def undo_update(change, actor) -> None:
     sub = find_subclass(change.club, change.effective_payload["subclass_id"])
     if sub is None:
         raise ChangeNotUndoable("The subclass no longer exists")
-    if subclass_fields(sub) != change.applied:
+    if not state_matches(subclass_fields(sub), change.applied):
         raise ChangeNotUndoable("The subclass was edited after it was approved")
     before = change.before
-    if _name_taken(sub.character_class_id, before["name"], sub.pk):
-        raise ChangeNotUndoable(f"The old name is now taken. {_taken_message(before['name'])}")
+    old_edition = before.get("edition", sub.edition)
+    clash = _clash(sub.character_class_id, before["name"], old_edition, sub.pk)
+    if clash is not None:
+        message = _taken_message(before["name"], clash.edition)
+        raise ChangeNotUndoable(f"The old name is now taken. {message}")
+    if "edition" in before:
+        errors = {}
+        _coverage_errors(sub.character_class, old_edition, errors, list(sub.features.all()))
+        if errors:
+            raise ChangeNotUndoable(errors["edition"])
     _save_fields(sub, before)
 
 
@@ -321,6 +477,15 @@ def diff_update(change) -> list[DiffRow]:
         DiffRow("Class", fmt_value(klass.name if klass else None), fmt_value(klass and klass.name)),
         DiffRow("Name", fmt_value(old_name), fmt_value(payload.get("name", old_name))),
     ]
+    if "edition" in payload:
+        old = before.get("edition")
+        rows.append(
+            DiffRow(
+                "Edition",
+                edition_label(old) if "edition" in before else "—",
+                edition_label(payload["edition"]),
+            )
+        )
     if "description" in payload:
         rows.append(
             DiffRow(
@@ -340,6 +505,76 @@ def diff_update(change) -> list[DiffRow]:
     return rows
 
 
+def _pending_entry(kind, payload, club):
+    """Return (class_id, lowercase name, edition, subclass_id) of a pending change, or None."""
+    if kind == KIND_CREATE:
+        if not isinstance(payload.get("name"), str):
+            return None
+        return (
+            payload.get("class_id"),
+            payload["name"].strip().lower(),
+            payload.get("edition", BOTH),
+            None,
+        )
+    if "name" not in payload and "edition" not in payload:
+        return None
+    sub = find_subclass(club, payload.get("subclass_id"))
+    if sub is None:
+        return None
+    name = payload.get("name", sub.name)
+    return sub.character_class_id, name.strip().lower(), payload.get("edition", sub.edition), sub.pk
+
+
+def pending_clash(club, cleaned, exclude_ids) -> dict:
+    """Refuse a subclass name that another pending proposal adds in a clashing edition."""
+    kind = KIND_UPDATE if "subclass_id" in cleaned else KIND_CREATE
+    ours = _pending_entry(kind, cleaned, club)
+    if ours is None:
+        return {}
+    class_id, name, edition, sub_id = ours
+    for _pk, other_kind, payload in pending_payloads(club, (KIND_CREATE, KIND_UPDATE), exclude_ids):
+        other = _pending_entry(other_kind, payload, club)
+        if other is None:
+            continue
+        o_class, o_name, o_edition, o_sub = other
+        if sub_id is not None and o_sub == sub_id:
+            continue
+        if o_class != class_id or o_name != name:
+            continue
+        if BOTH in (edition, o_edition) or edition == o_edition:
+            label = edition_label(o_edition)
+            label = label.lower() if o_edition == BOTH else label
+            return {
+                "name": (
+                    f"A pending proposal already adds a subclass named {name} in this class "
+                    f"for {label}."
+                )
+            }
+    return {}
+
+
+def warnings(change) -> list[str]:
+    """Warn when a pending edition change hides a subclass from characters who picked it."""
+    from ..models import ProposedChange
+
+    payload = change.effective_payload or {}
+    if change.status != ProposedChange.Status.PENDING or "edition" not in payload:
+        return []
+    sub = find_subclass(change.club, payload.get("subclass_id"))
+    new = payload["edition"]
+    if sub is None or new == BOTH:
+        return []
+    count = hidden_pick_count(sub, new)
+    if count <= 0:
+        return []
+    other = "2014" if new == "2024" else "2024"
+    who = "1 character" if count == 1 else f"{count} characters"
+    return [
+        f"{who} on {other} rules picked this. They keep it, "
+        f"but new {other} characters will not see it."
+    ]
+
+
 register(
     ChangeKind(
         key=KIND_CREATE,
@@ -350,6 +585,7 @@ register(
         undo=undo_create,
         diff=diff_create,
         club_admin_only=True,
+        pending_clash=pending_clash,
     )
 )
 
@@ -364,5 +600,7 @@ register(
         undo=undo_update,
         diff=diff_update,
         club_admin_only=True,
+        pending_clash=pending_clash,
+        warnings=warnings,
     )
 )

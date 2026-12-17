@@ -54,6 +54,8 @@ CLIPPED_JS = """() => {
     if (el.closest('svg') || el.closest('.navbar')) continue;
     // Screen-reader-only text is clipped to 1px on purpose.
     if (el.classList.contains('wm-skip-link') || el.classList.contains('visually-hidden')) continue;
+    // Content in a closed <details> is not shown, so nobody sees it clipped.
+    if (el.checkVisibility && !el.checkVisibility()) continue;
     const st = getComputedStyle(el);
     if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 &&
         /(auto|scroll|hidden|clip)/.test(st.overflowX)) {

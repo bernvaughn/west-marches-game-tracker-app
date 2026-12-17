@@ -10,7 +10,7 @@ from map.models import HexMap, Location, Tile
 from quests.models import Quest
 from shops.models import Shop
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U531")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U540")]
 
 
 @pytest.fixture

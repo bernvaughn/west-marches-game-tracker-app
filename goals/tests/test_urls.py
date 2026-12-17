@@ -3,7 +3,7 @@ from django.urls import reverse
 
 from goals.urls import urlpatterns
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U531")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U540")]
 
 NAMES = {
     "index": False,

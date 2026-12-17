@@ -4,7 +4,7 @@ from goals.progress import goal_helpers, goal_is_full, goal_needs, goal_percent
 from items.models import Item
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U534")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U543")]
 
 
 @pytest.fixture
