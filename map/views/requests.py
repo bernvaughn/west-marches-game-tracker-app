@@ -268,7 +268,7 @@ def _notice_text(req, chars, status, decision_note):
     return f"Your {kind_label} request for {name_str} was {status}."
 
 
-approve, decline = create_approve_decline_views(
+FLOW = dict(
     model=MapRequest,
     open_status=MapRequest.Status.REQUESTED,
     approved_status=MapRequest.Status.APPROVED,
@@ -278,8 +278,9 @@ approve, decline = create_approve_decline_views(
     cannot_approve_message="This request cannot be approved. Decline it instead.",
     on_approve=_on_approve,
     notice_text=_notice_text,
-    redirect_name="map:requests",
 )
+
+approve, decline = create_approve_decline_views(**FLOW, redirect_name="map:requests")
 
 
 # Bulk kinds that can be approved together in one modal. VISIT requests keep
