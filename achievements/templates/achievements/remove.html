@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Remove an achievement{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Remove this achievement?" back_url=sheet_url back_label="Back to the sheet" %}
+<p><strong>{{ row.title }}</strong>: {{ row.note }}</p>
+<p class="wm-sheet-note">{{ character.name }} loses this achievement. This cannot be undone.</p>
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  <div class="wm-form-actions">
+    <button class="btn btn-danger" type="submit">Remove</button>
+    <a class="btn btn-outline-secondary" href="{{ sheet_url }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
