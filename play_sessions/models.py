@@ -301,3 +301,83 @@ class RumourInterest(models.Model):
 
     def __str__(self):
         return f"{self.membership} wants {self.rumour}"
+
+
+# New models for wrap-up functionality
+class SessionWrapup(AppendOnlyModel):
+    """A single wrap-up record for a play session."""
+    
+    club_path = "session__club"
+
+    session = models.ForeignKey(
+        PlaySession,
+        on_delete=models.PROTECT,
+        related_name="wrapups",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+    undone_at = models.DateTimeField(null=True, blank=True)
+    undone_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    ledger_entries = models.ManyToManyField(
+        "ledger.LedgerEntry",
+        blank=True,
+        related_name="+",
+    )
+    point_entries = models.ManyToManyField(
+        "downtime.DowntimePointEntry",
+        blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["-created", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session"],
+                condition=Q(undone_at__isnull=True),
+                name="one_active_wrapup_per_session",
+            ),
+        ]
+
+    @property
+    def is_active(self):
+        return self.undone_at is None
+
+
+class WrapupXP(models.Model):
+    """XP award for a character for a given wrap-up."""
+    
+    club_path = "wrapup__session__club"
+
+    wrapup = models.ForeignKey(
+        SessionWrapup,
+        on_delete=models.CASCADE,
+        related_name="xp_awards",
+    )
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    amount = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["wrapup", "character"],
+                name="unique_wrapup_character_xp",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.character} gets {self.amount} XP from {self.wrapup}"
