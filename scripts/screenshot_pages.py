@@ -324,6 +324,9 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "accounts:home_pin": "POST only.",
+    "accounts:home_unpin": "POST only.",
+    "accounts:home_pin_move": "POST only.",
     "achievements:give": "GM form on a character; a reviewer captures it by hand.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
     "achievements_year:current": "Redirects to the year review page.",

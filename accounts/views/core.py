@@ -22,6 +22,7 @@ from ..ratelimit import (
     peek_window,
 )
 from ..session_desk import build_session_desk
+from .pins import home_context
 
 
 class RateLimitedLoginView(RateLimitMixin, LoginView):
@@ -178,4 +179,6 @@ def club_home(request, club_slug):
     if not is_game_master(request.user, club) and not is_club_admin(request.user, club):
         return redirect("accounts:player_dashboard", club_slug=club.slug)
     session_desk = build_session_desk(request)
-    return render(request, "club_home.html", {"session_desk": session_desk})
+    return render(
+        request, "club_home.html", {"session_desk": session_desk, **home_context(request)}
+    )
