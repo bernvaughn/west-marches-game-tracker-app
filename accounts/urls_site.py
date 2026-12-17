@@ -1,8 +1,8 @@
 from django.urls import path
 
 from .views import (
-    club_transfer,
     club_offers,
+    club_transfer,
     clubs,
     core,
     design,
