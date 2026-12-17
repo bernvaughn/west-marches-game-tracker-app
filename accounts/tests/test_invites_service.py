@@ -356,8 +356,11 @@ def test_stub_urls_resolve_and_404(club, club_admin_client):
         ("offer_decline", {"pk": 1}),
     ]
     for name, args in names:
-        if name == "offer_decline":
+        if name in {"offer_decline", "invites:approve", "invites:decline"}:
             # Story U558: offer_decline is real now, but POST only.
             assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 405, name
+        elif name == "invites:requests":
+            # Story U557: the join queue page is real now.
+            assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 200, name
         else:
             assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 404, name
