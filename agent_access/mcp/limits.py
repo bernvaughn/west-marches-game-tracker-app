@@ -126,6 +126,7 @@ MIN_COST = 1
 
 # Reward table limits for downtime action entries.
 MAX_ENTRIES = 25
+MAX_ENTRY_FLAVOUR = 200
 MAX_ENTRY_ITEMS = 20
 MAX_INT = 2_147_483_647
 
@@ -241,6 +242,7 @@ LIMITS = {
     "default_list_limit": DEFAULT_LIST_LIMIT,
     "min_cost": MIN_COST,
     "max_entries": MAX_ENTRIES,
+    "max_entry_flavour": MAX_ENTRY_FLAVOUR,
     "max_entry_items": MAX_ENTRY_ITEMS,
     "statuses": STATUSES,
     "change_statuses": CHANGE_STATUSES,

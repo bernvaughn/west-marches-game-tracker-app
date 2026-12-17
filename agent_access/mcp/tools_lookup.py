@@ -510,6 +510,7 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
             {
                 "entry_id": entry.pk,
                 "label": entry.label,
+                "flavour": entry.flavour,
                 "weight": entry.weight,
                 "chance_pct": round(pct, 2),
                 "coins": entry.coins,
