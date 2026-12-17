@@ -88,7 +88,7 @@ def test_reward_item_saves_and_reopens_with_name(outcome, club):
     client, _, target = outcome
     chosen = Item.objects.create(club=club, name="Ruby Ring")
     change(client, f"{target}&entry=new", "reward", **reward_fields(chosen.pk))
-    assert b"Ruby Ring" in client.get(target).content
+    assert b"Ruby Ring" in client.get(f"{target}&entry=0").content
 
 
 def test_validation_error_keeps_chosen_gate_item(login, club_admin, action, club):
