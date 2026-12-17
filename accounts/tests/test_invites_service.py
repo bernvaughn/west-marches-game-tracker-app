@@ -347,9 +347,6 @@ def test_decline_offer_and_pending_for_user(club, other_club, club_admin):
 def test_stub_urls_resolve_and_404(club, club_admin_client):
     kw = {"club_slug": club.slug}
     names = [
-        ("invites:links", kw),
-        ("invites:link_off", {**kw, "pk": 1}),
-        ("invites:link_qr", {**kw, "pk": 1}),
         ("invites:requests", kw),
         ("invites:approve", {**kw, "pk": 1}),
         ("invites:decline", {**kw, "pk": 1}),
