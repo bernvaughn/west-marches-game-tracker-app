@@ -9,6 +9,7 @@ from django.forms import formset_factory
 from agent_access.mcp.limits import MAX_ENTRY_ITEMS, MAX_INT
 from downtime.adventure.limits import GATE_MAX, GATE_MIN
 from items.models import Item, ItemTag, normalize_tag_name, tag_named
+from items.widgets import ItemPickerWidget
 from ledger.coins import CoinsField
 from player_characters.models import ABILITIES
 
@@ -82,6 +83,10 @@ class ChoiceForm(forms.Form):
         cast(AvailableItemField, self.fields["item_id"]).queryset = available_items(
             club, gate.get("item_id")
         )
+        self.fields["item_id"].widget = ItemPickerWidget(
+            club=club, attrs={"placeholder": "Search items..."}
+        )
+
         gate_tag = gate.get("tag")
         match = (
             Q(pk__in=tag_named(ItemTag.objects.filter(club=club), gate_tag).values("pk"))
@@ -171,6 +176,9 @@ class RewardItemForm(forms.Form):
         super().__init__(*args, **kwargs)
         cast(AvailableItemField, self.fields["item_id"]).queryset = available_items(
             club, self.initial.get("item_id")
+        )
+        self.fields["item_id"].widget = ItemPickerWidget(
+            club=club, attrs={"placeholder": "Search items..."}
         )
 
     def clean(self):
