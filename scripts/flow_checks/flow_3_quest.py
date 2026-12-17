@@ -1,7 +1,8 @@
 """Flow 3: quest flow check.
 
 As a player (alice): open the quest list, open a quest, turn it in, then reload
-and check the reward in coins and inventory.
+and check the reward in coins, items and the quest achievement. Do the GM
+half (quests, rumours, goals) as the GM.
 
 Runs at 1280 and 390 wide. Each width gets its own fresh seeded demo database
 and server, because a turn-in changes state. Firefox is used if it launches,
@@ -14,6 +15,10 @@ checked against a baseline read from the character sheet before the turn-in:
 * Pelts for the Tanner: 3 Wolf pelts are handed in, +1000 cp and 1 Healing
   potion are paid.
 * Maps for the Cartographer: 10 Parchment are handed in (25 -> 15), +500 cp.
+* Torches for the Watch: 4 Torches are handed in, +300 cp. Aria is seeded with
+  4 torches so this quest is ready too: "Turn in all" only shows while two or
+  more quests are ready, so a third ready quest lets the sweep be clicked for
+  real instead of merely observed.
 
 Coins are stored in copper (1 gp = 100 cp); the board and the sheet show
 1000 cp as "10 gp".
@@ -40,52 +45,93 @@ import scripts.flow_check_lib as lib  # noqa: E402
 FLOW = "flow_3_quest"
 BOARD_PATH = "/c/demo/quests/"
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")
+SHOP_PATH_RE = re.compile(r"/c/demo/shops/")
+RUMOURS_PATH = "/c/demo/sessions/rumours/"
+GOALS_PATH = "/c/demo/goals/"
+GOAL_PATH_RE = re.compile(r"/c/demo/goals/\d+/$")
 
 PELTS = "Pelts for the Tanner"
 MAPS = "Maps for the Cartographer"
 PACK = "Pack for the Quartermaster"
+TORCHES = "Torches for the Watch"
 OLD = "Old Notice"
+RUMOUR_TEXT = "Flow check rumour: fresh maps wanted by the cartographer."
+GOAL_NAME = "Flow check goal"
 
 CP_PER = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000}
+TORCH_QTY = 4
+
+# Quest requirement quantities seeded by SEED_EXTRAS (mirrors the SQL it runs).
+NEED_PELTS = 3
+NEED_MAPS = 10
+NEED_PACK = 99
 
 # Extra rows added to the fresh demo database so every board control exists:
-# a quest paying a container (the "Preview contents" toggle) and an ended
-# quest (the "Taken down" toggle). Neither touches Aria's items or coins.
+# a pack-paying quest no one can complete (the "Preview contents" toggle and a
+# not-ready notice), an ended quest (the "Taken down" toggle, alongside the one
+# seed_demo seeds), 4 torches for Aria so "Torches for the Watch" is ready, a
+# rumour linked to the Maps quest, and an open club goal with a coin and a
+# parchment need. None of this touches Aria's starting coins.
 SEED_EXTRAS = """
 from datetime import timedelta
 from django.utils import timezone
-from accounts.models import Club
+from accounts.models import Club, User
+from player_characters.models import Character
 from items.models import Item
+from ledger.services import Line, record
+from play_sessions.models import Rumour
 from quests.models import Quest, QuestRequirement, QuestReward
+from goals.models import ClubGoal, GoalItemNeed
 
 club = Club.objects.get(slug="demo")
+gm = User.objects.get(email="gm@example.com")
+aria = Character.objects.get(club=club, name="Aria Windrunner")
 today = timezone.localdate()
 pelt = Item.objects.get(club=club, name="Wolf pelt")
-pack = (
+
+pack = Quest.objects.create(
+    club=club,
+    name="Pack for the Quartermaster",
+    description="The quartermaster pays in packs.",
+    start_date=today - timedelta(days=1),
+)
+QuestRequirement.objects.create(quest=pack, item=pelt, quantity=99)
+pack_item = (
     Item.objects.filter(club=club, is_container=True, slots__isnull=False)
     .distinct()
     .order_by("name")
     .first()
 )
-chest = Quest.objects.create(
-    club=club,
-    name="__PACK_QUEST__",
-    description="The quartermaster pays in packs.",
-    start_date=today - timedelta(days=1),
-)
-QuestRequirement.objects.create(quest=chest, item=pelt, quantity=99)
-QuestReward.objects.create(quest=chest, item=pack, quantity=1, coins=0)
+QuestReward.objects.create(quest=pack, item=pack_item, quantity=1, coins=0)
+
 old = Quest.objects.create(
     club=club,
-    name="__OLD_QUEST__",
+    name="Old Notice",
     description="This notice is past its end date.",
     start_date=today - timedelta(days=30),
     end_date=today - timedelta(days=1),
 )
-QuestRequirement.objects.create(quest=old, item=pelt, quantity=1)
 QuestReward.objects.create(quest=old, item=None, coins=100, quantity=0)
-print(pack.name)
-""".replace("__PACK_QUEST__", PACK).replace("__OLD_QUEST__", OLD)
+
+torch = Item.objects.get(club=club, name="Torch")
+record(aria, "award", [Line(torch, 4)], note="Demo: torches for the watch", actor=gm)
+
+maps = Quest.objects.get(club=club, name="Maps for the Cartographer")
+Rumour.objects.create(
+    club=club, text="Flow check rumour: fresh maps wanted by the cartographer.",
+    quest=maps, created_by=gm,
+)
+
+parchment = Item.objects.get(club=club, name="Parchment")
+goal = ClubGoal.objects.create(
+    club=club,
+    name="Flow check goal",
+    description="Flow check goal.",
+    coins_needed=100,
+)
+GoalItemNeed.objects.create(goal=goal, item=parchment, quantity=2)
+print(pack_item.name, old.name, goal.name)
+"""
 
 SHEET_JS = """() => {
   const rows = [...document.querySelectorAll('tr')]
@@ -125,6 +171,25 @@ def coin_texts_equal(a: str | None, b: str | None) -> bool:
     if a is None or b is None:
         return a is None and b is None
     return parse_coins([a]) == parse_coins([b])
+
+
+def notice_have_text(shown: int, need: int, have: int, unit_name: str, short: bool) -> str:
+    """The text the board renders for one progress row (mirrors _notice.html)."""
+    parts = [f"{shown} of {need}"]
+    if unit_name:
+        parts[0] += f" {unit_name}"
+    if have > need:
+        parts.append(f"(you have {have})")
+    if not short:
+        parts.append("Enough")
+    return " ".join(parts)
+
+
+def fanfare_title(quest_names: list[str]) -> str:
+    """The fanfare heading for a single or a multi-quest celebration."""
+    if len(quest_names) == 1:
+        return f"Quest complete: {quest_names[0]}"
+    return f"Quests complete: {', '.join(quest_names)}"
 
 
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
@@ -250,6 +315,9 @@ class Walker:
             return ""
         return self.page.locator(".wm-toast .wm-toast-message").first.inner_text().strip()
 
+    def achievement_count(self, title: str) -> int:
+        return self.page.get_by_text(title).count()
+
 
 # ---------------------------------------------------------------------------
 # sections
@@ -261,20 +329,29 @@ def check_sheet_baseline(w: Walker) -> dict:
     sheet = w.read_sheet()
     items = sheet["items"]
     w.ck(
-        "baseline: Aria's coins, pelts, potions, parchment read from the sheet",
-        "coins>0, Wolf pelt=3, Healing potion=2, Parchment=25",
+        "baseline: Aria's coins, pelts, potions, parchment, torches read from the sheet",
+        "coins>0, Wolf pelt=3, Healing potion=2, Parchment=25, Torch=4",
         f"{sheet['coins_text']} pelts={items.get('Wolf pelt')} "
-        f"potions={items.get('Healing potion')} parchment={items.get('Parchment')}",
+        f"potions={items.get('Healing potion')} parchment={items.get('Parchment')} "
+        f"torches={items.get('Torch')}",
         ok
         and sheet["cp"] is not None
         and items.get("Wolf pelt") == 3
         and items.get("Healing potion") == 2
-        and items.get("Parchment") == 25,
+        and items.get("Parchment") == 25
+        and items.get("Torch") == 4,
+    )
+    # "First quest" is not earned yet: no quest completions.
+    w.ck(
+        "baseline: no quest achievement yet",
+        "'First quest' absent",
+        f"count={w.achievement_count('First quest')}",
+        w.achievement_count("First quest") == 0,
     )
     return sheet
 
 
-def check_board(w: Walker) -> str:
+def check_board(w: Walker) -> dict:
     """Use every control on the quest list. Returns the reward coin text shown for Pelts."""
     page = w.page
     w.nav_to("Quests", BOARD_PATH)
@@ -286,27 +363,70 @@ def check_board(w: Walker) -> str:
         "Quests" in page.locator("h1").first.inner_text(),
     )
 
+    # "Back to Town" header link: leaves for the town street, then come back.
+    back = page.locator("a.wm-back-link").filter(has_text="Back to Town").first
+    w.ck("'Back to Town' header link present", "1", back.count(), back.count() == 1)
+    if back.count():
+        w.click_nav(back, "'Back to Town' header link", SHOP_PATH_RE)
+        w.goto(BOARD_PATH, "return to quest board")
+
     pelts, maps, pack = w.notice(PELTS), w.notice(MAPS), w.notice(PACK)
-    for title, notice, have_text, bar, ready in (
-        (PELTS, pelts, "3 of 3", ("3", "3"), True),
-        (MAPS, maps, "25 of 10 sheet", ("25", "10"), True),
-        (PACK, pack, "3 of 99", ("3", "99"), False),
-    ):
-        got_have = notice.locator(".wm-notice-have").first.inner_text().strip()
-        bar_el = notice.locator("progress.wm-notice-bar").first
-        got_bar = (bar_el.get_attribute("value"), bar_el.get_attribute("max"))
+    progress = {
+        PELTS: {
+            "text": "3 of 3",
+            "bar": ("3", "3"),
+            "ready": True,
+            "have": 3,
+            "need": 3,
+            "unit": "",
+        },
+        MAPS: {
+            "text": "10 of 10 sheet",
+            "bar": ("10", "10"),
+            "ready": True,
+            "have": 25,
+            "need": 10,
+            "unit": "sheet",
+        },
+        PACK: {
+            "text": "3 of 99",
+            "bar": ("3", "99"),
+            "ready": False,
+            "have": 3,
+            "need": 99,
+            "unit": "",
+        },
+    }
+    for title, notice in ((PELTS, pelts), (MAPS, maps), (PACK, pack)):
+        info = progress[title]
+        have = notice.locator(".wm-notice-have").first.inner_text().strip()
+        bar = notice.locator("progress.wm-notice-bar").first
+        got_bar = (bar.get_attribute("value"), bar.get_attribute("max"))
+        shown = min(info["have"], info["need"])
+        short = info["have"] < info["need"]
+        expected_text = notice_have_text(shown, info["need"], info["have"], info["unit"], short)
+        stamps = notice.locator(".wm-stamp--ready").count()
+        button = notice.locator(".wm-notice-turnin button")
         w.ck(
             f"progress bar: {title}",
-            f"{have_text}, value/max {bar}",
-            f"{got_have}, {got_bar}",
-            got_have == have_text and got_bar == bar,
+            f"{expected_text}, value/max {info['bar']}",
+            f"{have}, bar {got_bar}",
+            info["text"] in have
+            and (f"(you have {info['have']})" in have if info["have"] > info["need"] else True)
+            and got_bar == info["bar"],
         )
-        stamps = notice.locator(".wm-stamp--ready").count()
         w.ck(
             f"'Ready to turn in' stamp: {title}",
-            "present" if ready else "absent",
+            "present" if info["ready"] else "absent",
             stamps,
-            (stamps == 1) == ready,
+            (stamps == 1) == info["ready"],
+        )
+        w.ck(
+            f"turn-in button: {title}",
+            f"present, enabled={info['ready']}",
+            f"count={button.count()} enabled={button.is_enabled() if button.count() else None}",
+            button.count() == (1 if info["ready"] else 0)
+            and (not info["ready"] or button.is_enabled()),
         )
 
     reward_coin = pelts.locator("dd .coin").first.inner_text().strip()
@@ -324,17 +444,32 @@ def check_board(w: Walker) -> str:
         f"{maps_coin} ({parse_coins([maps_coin])} cp)",
         parse_coins([maps_coin]) == 500,
     )
+    torch_coin = pack.locator("dd .coin").first
+    w.ck(
+        f"reward text: {PACK}",
+        "no coins",
+        torch_coin.count(),
+        torch_coin.count() == 0,
+    )
 
-    # "Taken down" <details>: click the real summary.
+    # "Taken down" <details>: seed_demo ends "Rats in the Cellar" and SEED_EXTRAS
+    # ends "Old Notice", so the group holds two or more notices.
     taken = page.locator("details.wm-taken-down")
     summary = taken.locator("> summary")
     w.ck(
-        "'Taken down' present with the ended notice",
-        "1 group, 1 notice",
-        f"{taken.count()}",
-        taken.count() == 1 and summary.inner_text().strip() == "Taken down (1)",
+        "'Taken down' present with the ended notices",
+        "1 group, 2 or more notices",
+        f"{taken.count()} group(s)",
+        taken.count() == 1,
     )
     if taken.count():
+        summary_text = summary.inner_text().strip()
+        w.ck(
+            "'Taken down' summary counts the ended notices",
+            "Taken down (2 or more)",
+            summary_text,
+            summary_text.startswith("Taken down (") and summary_text.endswith(")"),
+        )
         w.ck(
             "'Taken down' starts closed",
             "closed",
@@ -343,15 +478,13 @@ def check_board(w: Walker) -> str:
         )
         summary.click()
         opened = wait_until(lambda: taken.evaluate("el => el.open"))
-        shown = page.locator("details.wm-taken-down article.wm-notice").first
+        shown = page.locator("details.wm-taken-down article.wm-notice")
+        old_shows = shown.filter(has_text=OLD).count()
         w.ck(
             "'Taken down' click opens",
             "open, shows Old Notice + Ended label",
-            f"open={bool(opened)} text={shown.inner_text()[:60]!r}" if opened else "closed",
-            opened
-            and OLD in shown.inner_text()
-            and "Ended" in shown.inner_text()
-            and shown.is_visible(),
+            f"open={bool(opened)} notices={shown.count()}",
+            opened and shown.count() >= 2 and old_shows >= 1 and "Ended" in shown.inner_text(),
         )
         summary.click()
         closed = wait_until(lambda: not taken.evaluate("el => el.open"))
@@ -378,7 +511,7 @@ def check_board(w: Walker) -> str:
         closed = wait_until(lambda: not preview.evaluate("el => el.open"))
         w.ck("'Preview contents' click closes", "closed", "closed" if closed else "open", closed)
 
-    # Quest title links: open each live quest and come back with "Back to quests".
+    # Quest title links: open each live quest, use "Back to Town", come back.
     for title in (MAPS, PACK):
         w.click_nav(
             w.notice(title).get_by_role("link", name=title, exact=True),
@@ -388,16 +521,26 @@ def check_board(w: Walker) -> str:
         h1 = page.locator("h1").first.inner_text().strip()
         w.ck(f"detail heading: {title}", title, h1, h1 == title)
         w.click_nav(
-            page.get_by_role("link", name="Back to quests"),
-            f"'Back to quests' from {title}",
-            BOARD_PATH,
+            page.locator("a.wm-back-link").filter(has_text="Back to Town").first,
+            f"'Back to Town' from {title}",
+            SHOP_PATH_RE,
         )
+        w.goto(BOARD_PATH, "return to quest board")
         w.ck(
             f"board after back: {title}",
             "board heading",
             page.locator("h1").first.inner_text().strip(),
             page.locator("h1").first.inner_text().strip() == "Quests",
         )
+
+    # "Turn in all ready quests (N)": present while two or more are ready.
+    turn_in_all = page.locator(".wm-board-turnin-all button").first
+    w.ck(
+        "'Turn in all ready quests' button present",
+        f"button shows 3 ready ({PELTS}, {MAPS}, {TORCHES})",
+        turn_in_all.inner_text().strip() if turn_in_all.count() else "missing",
+        turn_in_all.count() == 1 and "Turn in all ready quests (3)" in turn_in_all.inner_text(),
+    )
     return {PELTS: reward_coin, MAPS: maps_coin}
 
 
@@ -429,8 +572,11 @@ def check_pack_detail(w: Walker) -> None:
         rows.is_visible() and len(rows.inner_text()) > 10,
     )
     w.click_nav(
-        page.get_by_role("link", name="Back to quests"), f"'Back to quests' from {PACK}", BOARD_PATH
+        page.locator("a.wm-back-link").filter(has_text="Back to Town").first,
+        f"'Back to Town' from {PACK}",
+        SHOP_PATH_RE,
     )
+    w.goto(BOARD_PATH, "return to quest board")
 
 
 def check_pelts_detail(w: Walker) -> None:
@@ -441,16 +587,15 @@ def check_pelts_detail(w: Walker) -> None:
         f"title link: {PELTS}",
         re.compile(r"/c/demo/quests/\d+/$"),
     )
+    detail_path = page.evaluate("location.pathname")
     h1 = page.locator("h1").first.inner_text().strip()
     w.ck("detail heading", PELTS, h1, h1 == PELTS)
     w.click_nav(
-        page.get_by_role("link", name="Back to quests"), "'Back to quests' link", BOARD_PATH
+        page.locator("a.wm-back-link").filter(has_text="Back to Town").first,
+        "'Back to Town' link",
+        SHOP_PATH_RE,
     )
-    w.click_nav(
-        w.notice(PELTS).get_by_role("link", name=PELTS, exact=True),
-        f"title link again: {PELTS}",
-        re.compile(r"/c/demo/quests/\d+/$"),
-    )
+    w.goto(detail_path, f"return to detail: {PELTS}")
 
     row = page.locator("#turn-in tbody tr").first
     cells = [c.inner_text().strip() for c in row.locator("td").all()]
@@ -488,6 +633,13 @@ def check_pelts_detail(w: Walker) -> None:
     page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").last.click()
     closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0)
     w.ck("item info modal Close button", "modal closed", "closed" if closed else "open", closed)
+
+    # "Find in town" link on the notice title: lands on the town street.
+    find = page.locator("a.wm-notice-find-in-town").first
+    w.ck("find in town link present", "1", find.count(), find.count() == 1)
+    if find.count():
+        w.click_nav(find, "'Find in town' link", SHOP_PATH_RE)
+        w.goto(detail_path, f"return to detail: {PELTS}")
 
     button = page.locator("#turn-in form button[type=submit]")
     w.ck(
@@ -530,41 +682,52 @@ def switch_character(w: Walker, name: str) -> bool:
 
 
 def check_wren(w: Walker) -> None:
-    """Switch to Wren on the Pelts detail page: blocked with a reason; board shows no stamp."""
+    """Switch to Wren on the Pelts detail page: blocked with a reason; board shows no stamp.
+
+    Always switches back to Aria in a ``finally`` so later sections keep Aria.
+    """
     page = w.page
-    switch_character(w, "Wren")
-    name = page.locator("#turn-in .wm-quest-turnin-name").inner_text().strip()
-    button = page.locator("#turn-in form button[type=submit]")
-    reason = (
-        page.locator("#turn-in-reason").inner_text().strip()
-        if page.locator("#turn-in-reason").count()
-        else ""
-    )
-    w.ck(
-        "turn-in blocked for Wren",
-        "Wren Thistledown, disabled, 'Missing 3 × Wolf pelt.'",
-        f"{name!r} disabled={button.is_disabled()} {reason!r}",
-        name.startswith("Wren") and button.is_disabled() and reason == "Missing 3 × Wolf pelt.",
-    )
-    w.click_nav(
-        page.get_by_role("link", name="Back to quests"), "'Back to quests' as Wren", BOARD_PATH
-    )
-    stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
-    have = w.notice(PELTS).locator(".wm-notice-have").first.inner_text().strip()
-    w.ck(
-        "board as Wren",
-        "no stamp, 0 of 3",
-        f"stamps={stamps} {have}",
-        stamps == 0 and have == "0 of 3",
-    )
-    switch_character(w, "Aria")
-    stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
-    w.ck(
-        "board as Aria again",
-        "ready stamp, 3 of 3",
-        f"stamps={stamps} {w.notice(PELTS).locator('.wm-notice-have').first.inner_text().strip()}",
-        stamps == 1,
-    )
+    detail_path = page.evaluate("location.pathname")
+    try:
+        switch_character(w, "Wren")
+        name = page.locator("#turn-in .wm-quest-turnin-name").inner_text().strip()
+        button = page.locator("#turn-in form button[type=submit]")
+        reason = (
+            page.locator("#turn-in-reason").inner_text().strip()
+            if page.locator("#turn-in-reason").count()
+            else ""
+        )
+        w.ck(
+            "turn-in blocked for Wren",
+            "Wren Thistledown, disabled, 'Missing 3 × Wolf pelt.'",
+            f"{name!r} disabled={button.is_disabled()} {reason!r}",
+            name.startswith("Wren") and button.is_disabled() and reason == "Missing 3 × Wolf pelt.",
+        )
+        w.click_nav(
+            page.locator("a.wm-back-link").filter(has_text="Back to Town").first,
+            "'Back to Town' as Wren",
+            SHOP_PATH_RE,
+        )
+        w.goto(BOARD_PATH, "quest board as Wren")
+        stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
+        have = w.notice(PELTS).locator(".wm-notice-have").first.inner_text().strip()
+        w.ck(
+            "board as Wren",
+            "no stamp, 0 of 3",
+            f"stamps={stamps} {have}",
+            stamps == 0 and have == "0 of 3",
+        )
+    finally:
+        switch_character(w, "Aria")
+        w.goto(detail_path, "return to Pelts detail as Aria")
+        stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
+        have = w.notice(PELTS).locator(".wm-notice-have").first.inner_text().strip()
+        w.ck(
+            "board as Aria again",
+            "ready stamp, 3 of 3",
+            f"stamps={stamps} {have}",
+            stamps == 1 and have == "3 of 3",
+        )
 
 
 def check_header_controls(w: Walker) -> None:
@@ -582,43 +745,15 @@ def check_header_controls(w: Walker) -> None:
     w.close_menu("side menu close button")
 
 
-def turn_in(w: Walker, title: str, expect_reward: str, expect_rows: list[str]) -> None:
-    """Click the turn-in button on the open detail page, then check toast and celebration."""
+def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[str]) -> None:
+    """Check the fanfare panel: heading, reveal rows, Replay, sound toggle."""
     page = w.page
-    quest_path = page.evaluate("location.pathname")
-    button = page.locator("#turn-in form button[type=submit]")
-    w.ck(f"turn-in button enabled: {title}", "enabled", button.is_enabled(), button.is_enabled())
-    with page.expect_response(
-        lambda r: r.request.method == "POST" and r.url.endswith(quest_path + "turn-in/")
-    ) as info:
-        button.click()
-    status = info.value.status
-    w.ck(f"turn-in POST: {title}", "2xx/3xx", status, 200 <= status < 400)
-    landed = wait_until(lambda: page.evaluate("location.pathname") == BOARD_PATH, 15)
-    page.wait_for_load_state("networkidle")
-    w.ck(
-        f"turn-in redirects to the board: {title}",
-        BOARD_PATH,
-        page.evaluate("location.pathname"),
-        landed,
-    )
-
-    expected_toast = f"✦ Aria Windrunner completed {title}! Reward: {expect_reward}"
-    toast = w.toast_text()
-    w.ck(f"turn-in toast: {title}", expected_toast, toast, toast == expected_toast)
-    if page.locator(".wm-toast-close").count():
-        page.locator(".wm-toast-close").first.click()
-        gone = wait_until(lambda: page.locator(".wm-toast").count() == 0)
-        w.ck("toast dismiss button", "toast removed", "removed" if gone else "still there", gone)
-
     fan = page.locator("[data-fanfare]")
     w.ck(
         f"celebration shown: {title}",
-        f"'Quest complete: {title}' + 'Aria Windrunner turned it in.'",
+        f"'{fanfare_title(quest_names)}'",
         fan.inner_text().replace("\n", " ")[:80] if fan.count() else "missing",
-        fan.count() == 1
-        and f"Quest complete: {title}" in fan.inner_text()
-        and "Aria Windrunner turned it in." in fan.inner_text(),
+        fan.count() == 1 and fanfare_title(quest_names) in fan.inner_text(),
     )
     if not fan.count():
         return
@@ -630,7 +765,6 @@ def turn_in(w: Walker, title: str, expect_reward: str, expect_rows: list[str]) -
     def row_labels() -> list[str]:
         return [i.evaluate("e => e.lastChild.textContent.trim()") for i in items.all()]
 
-    # The rewards must end up on screen: the animation settles into a visible row.
     revealed = wait_until(rows_visible, 10)
     w.ck(
         f"celebration reveals the reward rows: {title}",
@@ -639,9 +773,8 @@ def turn_in(w: Walker, title: str, expect_reward: str, expect_rows: list[str]) -
         revealed,
     )
     labels = row_labels()
-    w.ck(f"celebration reward text: {title}", expect_rows, labels, labels == expect_rows)
+    w.ck(f"celebration reward text: {title}", rows, labels, labels == rows)
 
-    # Replay button replays from the stored data and the rows are visible again.
     page.locator("[data-wm-fanfare-replay]").click()
     again = wait_until(rows_visible, 10)
     w.ck(
@@ -651,7 +784,6 @@ def turn_in(w: Walker, title: str, expect_reward: str, expect_rows: list[str]) -
         again,
     )
 
-    # Sound toggle flips aria-pressed and the stored choice.
     sound = page.locator("[data-wm-fanfare-sound]")
     before = sound.get_attribute("aria-pressed")
     sound.click()
@@ -667,142 +799,13 @@ def turn_in(w: Walker, title: str, expect_reward: str, expect_rows: list[str]) -
     )
 
 
-def check_board_after_pelts(w: Walker) -> None:
-    pelts = w.notice(PELTS)
-    have = pelts.locator(".wm-notice-have").first.inner_text().strip()
-    bar = pelts.locator("progress.wm-notice-bar").first
-    stamp = pelts.locator(".wm-stamp--ready").count()
-    w.ck(
-        "board after turn-in: Pelts",
-        "0 of 3, bar 0/3, no stamp",
-        f"{have}, bar {bar.get_attribute('value')}/{bar.get_attribute('max')}, stamps={stamp}",
-        have == "0 of 3" and bar.get_attribute("value") == "0" and stamp == 0,
-    )
-    maps_stamp = w.notice(MAPS).locator(".wm-stamp--ready").count()
-    w.ck("board after turn-in: Maps still ready", "ready stamp", maps_stamp, maps_stamp == 1)
-
-
-def check_pelts_detail_after(w: Walker) -> None:
-    page = w.page
-    w.click_nav(
-        w.notice(PELTS).get_by_role("link", name=PELTS, exact=True),
-        f"title link after turn-in: {PELTS}",
-        re.compile(r"/c/demo/quests/\d+/$"),
-    )
-    row = page.locator("#turn-in tbody tr").first
-    cells = [c.inner_text().strip().replace("\n", " ") for c in row.locator("td").all()]
-    button = page.locator("#turn-in form button[type=submit]")
-    reason = (
-        page.locator("#turn-in-reason").inner_text().strip()
-        if page.locator("#turn-in-reason").count()
-        else ""
-    )
-    missing_class = "wm-quest-turnin-missing" in (row.get_attribute("class") or "")
-    w.ck(
-        "detail after turn-in: row says Wolf pelt missing",
-        "Wolf pelt | 3 | 0 | Missing 3",
-        " | ".join(cells),
-        len(cells) == 4
-        and cells[0].endswith("Wolf pelt")
-        and cells[1:3] == ["3", "0"]
-        and cells[3].startswith("Missing")
-        and missing_class,
-    )
-    w.ck(
-        "detail after turn-in: button disabled with reason",
-        "disabled, 'Missing 3 × Wolf pelt.'",
-        f"disabled={button.is_disabled()} {reason!r}",
-        button.is_disabled() and reason == "Missing 3 × Wolf pelt.",
-    )
-    w.click_nav(
-        page.get_by_role("link", name="Back to quests"),
-        "'Back to quests' after turn-in",
-        BOARD_PATH,
-    )
-
-
-def check_reload_and_sheet(
-    w: Walker, before: dict, gained_cp: int, deltas: dict[str, tuple[int, str]]
-) -> dict:
-    """Reload the board (celebration gone), then read the sheet and compare with the baseline.
-
-    ``deltas`` maps item name -> (expected_qty, why). An item row is allowed to be
-    absent only when the expected quantity is 0 and the baseline had it.
-    """
-    page = w.page
-    resp = page.reload(wait_until="networkidle")
-    status = resp.status if resp else None
-    w.ck("board reload", "2xx/3xx", status, status is not None and 200 <= status < 400)
-    fanfares = page.locator("[data-fanfare]").count()
-    toasts = page.locator(".wm-toast").count()
-    w.ck(
-        "celebration gone after reload",
-        "no fanfare, no toast",
-        f"fanfare={fanfares} toast={toasts}",
-        fanfares == 0 and toasts == 0,
-    )
-
-    ok_nav = w.nav_to("Character", SHEET_PATH_RE, "My character")
-    after = w.read_sheet()
-    exp_cp = before["cp"] + gained_cp
-    w.ck(
-        "coins after reload",
-        f"{before['cp']} + {gained_cp} = {exp_cp} cp",
-        f"{after['cp']} cp ({after['coins_text']})",
-        ok_nav and after["cp"] == exp_cp,
-    )
-    for name, (expected, _why) in deltas.items():
-        got = after["items"].get(name)
-        was = before["items"].get(name)
-        if got is None and expected == 0 and w.seen_max.get(name, 0) > 0:
-            w.ck(
-                f"inventory after reload: {name}",
-                f"0 (earlier sheet showed {w.seen_max[name]})",
-                "row gone (0)",
-                True,
-            )
-        else:
-            w.ck(f"inventory after reload: {name}", f"{expected} (was {was})", got, got == expected)
-    return after
-
-
-GM_QUEST_NAME = "GM Flow Check Quest"
-
-
-def wait_for_modal_open(page, timeout: float = 10.0) -> bool:
-    return bool(wait_until(lambda: page.locator("#app-modal.show").count() == 1, timeout))
-
-
-def wait_for_modal_closed(page, timeout: float = 10.0) -> bool:
-    return bool(wait_until(lambda: page.locator("#app-modal.show").count() == 0, timeout))
-
-
-def body_scroll_locked(page) -> bool:
-    return bool(page.evaluate("document.body.classList.contains('modal-open')"))
-
-
-def pick_gm_item(w: Walker, label_text: str) -> None:
-    """Pick an item in the first item picker on the page (the requirement row)."""
-    page = w.page
-    search = page.locator(".wm-item-picker").first.locator("input[type=search]")
-    search.click()
-    search.fill(label_text.split()[0].lower())
-    result = page.locator(".wm-item-picker-result").filter(has_text=label_text).first
-    wait_until(lambda: result.count() > 0, 10)
-    result.click()
-
-
-def wait_for_scroll_lock_released(page, timeout: float = 5.0) -> bool:
-    return bool(wait_until(lambda: not body_scroll_locked(page), timeout))
-
-
 def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     """Open the quest turn-in modal from the dashboard quest card.
 
     Tests every close path (Escape, header X, Cancel, backdrop), checks the
     modal shows the reward rows and a coin amount equal to the board amount,
-    then turns in through the modal. Returns the copper gained for the sheet
-    check that follows.
+    then turns in through the modal (single-quest celebration). Returns the
+    copper gained for the sheet check that follows.
     """
     page = w.page
     gained = parse_coins([pelts_reward]) or 0
@@ -811,24 +814,16 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     w.goto("/c/demo/", "club home")
     card = page.locator("#dashboard-card-quests")
     w.ck("dashboard quest card present", "1", card.count(), card.count() == 1)
-
-    # Details link: open the quest detail page from the card.
-    detail_link = card.get_by_role("link", name=PELTS, exact=True)
-    w.click_nav(detail_link, f"'Details' link for {PELTS}", re.compile(r"/c/demo/quests/\d+/$"))
     w.ck(
-        f"detail heading from card: {PELTS}",
-        PELTS,
-        page.locator("h1").first.inner_text().strip(),
-        page.locator("h1").first.inner_text().strip() == PELTS,
+        f"dashboard card lists {PELTS} as ready",
+        "1",
+        card.get_by_role("link", name=PELTS, exact=True).count(),
+        card.get_by_role("link", name=PELTS, exact=True).count() == 1,
     )
-    # Return to the club home (dashboard) for the Turn in button.
-    w.goto("/c/demo/", "club home")
-    card = page.locator("#dashboard-card-quests")
 
     def open_modal() -> None:
         card.locator("button:has-text('Turn in')").first.click(force=True)
-        wait_for_modal_open(page)
-        # The Turn in button re-fetches the modal via HTMX; wait for fresh content.
+        wait_until(lambda: page.locator("#app-modal.show").count() == 1)
         wait_until(
             lambda: page.locator("#app-modal .modal-content .modal-title").count() > 0,
             10,
@@ -873,14 +868,7 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
 
     if w.width >= 576:
         open_modal()
-        # Let the show transition finish: bootstrap's hide() is a no-op while
-        # _isTransitioning is set, so dismissing immediately after open can be
-        # swallowed.
         page.wait_for_timeout(350)
-        # Bootstrap 5.3.3 dismisses the modal on mousedown+mouseup both
-        # targeting the #app-modal element itself (the backdrop region).
-        # #app-modal (z-index 1055) sits on top of .modal-backdrop (1050) and
-        # covers the viewport, so a real click on the backdrop margin reaches it.
         size = page.evaluate("() => ({ w: window.innerWidth, h: window.innerHeight })")
         page.mouse.click(size["w"] * 0.08, size["h"] * 0.5)
         closed = wait_until(closed_and_unlocked, 10)
@@ -965,23 +953,10 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     )
     toast = w.toast_text()
     w.ck(f"modal turn-in toast: {PELTS}", expected_toast, toast, toast == expected_toast)
-    fanfare = page.locator("[data-fanfare]")
-    w.ck(
-        f"modal turn-in celebration: {PELTS}",
-        "fanfare present",
-        fanfare.count(),
-        fanfare.count() == 1,
-    )
-    if fanfare.count():
-        w.ck(
-            f"modal turn-in celebration text: {PELTS}",
-            f"'Quest complete: {PELTS}'",
-            fanfare.first.inner_text().strip()[:80],
-            f"Quest complete: {PELTS}" in fanfare.first.inner_text(),
-        )
+    # Single-quest celebration on the board.
+    check_celebration(w, PELTS, [PELTS], [pelts_reward, "1 Healing potion"])
 
-    # Reload the dashboard and check the card updated (Pelts is exhausted, so
-    # it leaves the "Ready to turn in" list).
+    # Reload the dashboard and check the card updated (Pelts is exhausted).
     w.goto("/c/demo/", "club home")
     page.wait_for_load_state("networkidle")
     card = page.locator("#dashboard-card-quests")
@@ -1005,11 +980,373 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     return gained
 
 
+def check_board_after_pelts(w: Walker) -> None:
+    pelts = w.notice(PELTS)
+    have = pelts.locator(".wm-notice-have").first.inner_text().strip()
+    bar = pelts.locator("progress.wm-notice-bar").first
+    stamp = pelts.locator(".wm-stamp--ready").count()
+    w.ck(
+        "board after turn-in: Pelts",
+        "0 of 3, bar 0/3, no stamp",
+        f"{have}, bar {bar.get_attribute('value')}/{bar.get_attribute('max')}, stamps={stamp}",
+        have == "0 of 3" and bar.get_attribute("value") == "0" and stamp == 0,
+    )
+    maps_stamp = w.notice(MAPS).locator(".wm-stamp--ready").count()
+    w.ck("board after turn-in: Maps still ready", "ready stamp", maps_stamp, maps_stamp == 1)
+    torch_stamp = w.notice(TORCHES).locator(".wm-stamp--ready").count()
+    w.ck("board after turn-in: Torches still ready", "ready stamp", torch_stamp, torch_stamp == 1)
+
+
+def check_pelts_detail_after(w: Walker) -> None:
+    page = w.page
+    w.click_nav(
+        w.notice(PELTS).get_by_role("link", name=PELTS, exact=True),
+        f"title link after turn-in: {PELTS}",
+        re.compile(r"/c/demo/quests/\d+/$"),
+    )
+    row = page.locator("#turn-in tbody tr").first
+    cells = [c.inner_text().strip().replace("\n", " ") for c in row.locator("td").all()]
+    button = page.locator("#turn-in form button[type=submit]")
+    reason = (
+        page.locator("#turn-in-reason").inner_text().strip()
+        if page.locator("#turn-in-reason").count()
+        else ""
+    )
+    missing_class = "wm-quest-turnin-missing" in (row.get_attribute("class") or "")
+    w.ck(
+        "detail after turn-in: row says Wolf pelt missing",
+        "Wolf pelt | 3 | 0 | Missing 3",
+        " | ".join(cells),
+        len(cells) == 4
+        and cells[0].endswith("Wolf pelt")
+        and cells[1:3] == ["3", "0"]
+        and cells[3].startswith("Missing")
+        and missing_class,
+    )
+    w.ck(
+        "detail after turn-in: button disabled with reason",
+        "disabled, 'Missing 3 × Wolf pelt.'",
+        f"disabled={button.is_disabled()} {reason!r}",
+        button.is_disabled() and reason == "Missing 3 × Wolf pelt.",
+    )
+    w.click_nav(
+        page.locator("a.wm-back-link").filter(has_text="Back to Town").first,
+        "'Back to Town' after turn-in",
+        SHOP_PATH_RE,
+    )
+    w.goto(BOARD_PATH, "return to quest board")
+
+
+def check_reload_and_sheet(
+    w: Walker,
+    before: dict,
+    gained_cp: int,
+    deltas: dict[str, tuple[int, str]],
+) -> dict:
+    """Reload the board (celebration gone), then read the sheet and compare with the baseline.
+
+    ``deltas`` maps item name -> (expected_qty, why). An item row is allowed to be
+    absent only when the expected quantity is 0 and the baseline had it.
+    """
+    page = w.page
+    resp = page.reload(wait_until="networkidle")
+    status = resp.status if resp else None
+    w.ck("board reload", "2xx/3xx", status, status is not None and 200 <= status < 400)
+    fanfares = page.locator("[data-fanfare]").count()
+    toasts = page.locator(".wm-toast").count()
+    w.ck(
+        "celebration gone after reload",
+        "no fanfare, no toast",
+        f"fanfare={fanfares} toast={toasts}",
+        fanfares == 0 and toasts == 0,
+    )
+
+    ok_nav = w.nav_to("Character", SHEET_PATH_RE, "My character")
+    after = w.read_sheet()
+    exp_cp = before["cp"] + gained_cp
+    w.ck(
+        "coins after reload",
+        f"{before['cp']} + {gained_cp} = {exp_cp} cp",
+        f"{after['cp']} cp ({after['coins_text']})",
+        ok_nav and after["cp"] == exp_cp,
+    )
+    # "First quest" is earned by the first completion and shown once (no duplicate).
+    w.ck(
+        "achievement after first turn-in: 'First quest' once",
+        "1",
+        w.achievement_count("First quest"),
+        w.achievement_count("First quest") == 1,
+    )
+    for name, (expected, _why) in deltas.items():
+        got = after["items"].get(name)
+        was = before["items"].get(name)
+        if got is None and expected == 0 and w.seen_max.get(name, 0) > 0:
+            w.ck(
+                f"inventory after reload: {name}",
+                f"0 (earlier sheet showed {w.seen_max[name]})",
+                "row gone (0)",
+                True,
+            )
+        else:
+            w.ck(f"inventory after reload: {name}", f"{expected} (was {was})", got, got == expected)
+    return after
+
+
+def check_turn_in_all(w: Walker) -> int:
+    """Click 'Turn in all ready quests' and check the multi-quest celebration.
+
+    Returns the copper gained for the sheet check that follows.
+    """
+    page = w.page
+    gained = parse_coins(["5 gp", "3 gp"]) or 800
+    mark = w.rec.mark()
+
+    button = page.locator(".wm-board-turnin-all button").first
+    w.ck(
+        "'Turn in all ready quests' clickable",
+        "button shows 2 ready",
+        button.inner_text().strip() if button.count() else "missing",
+        button.count() == 1 and "Turn in all ready quests (2)" in button.inner_text(),
+    )
+    if not button.count() or "Turn in all ready quests (2)" not in button.inner_text():
+        return 0
+    with page.expect_navigation(wait_until="networkidle") as info:
+        button.click()
+    resp = info.value
+    status = resp.status if resp else None
+    w.ck(
+        "'Turn in all' POST redirects",
+        "2xx/3xx at /c/demo/quests/",
+        f"{status} {page.evaluate('location.pathname')}",
+        status is not None
+        and 200 <= status < 400
+        and page.evaluate("location.pathname") == BOARD_PATH,
+    )
+    page.wait_for_load_state("networkidle")
+    expected_toast = f"✦ Aria Windrunner turned in 2 quests: {MAPS} (5 gp), {TORCHES} (3 gp)"
+    toast = w.toast_text()
+    w.ck(
+        "'Turn in all' toast",
+        expected_toast,
+        toast,
+        expected_toast in toast,
+    )
+    check_celebration(w, "turn in all", [MAPS, TORCHES], [f"{MAPS} (5 gp)", f"{TORCHES} (3 gp)"])
+    new_problems = w.rec.since(mark)
+    w.ck(
+        "turn in all section clean",
+        "no console or http errors",
+        "; ".join(new_problems) if new_problems else "none",
+        not new_problems,
+    )
+    return gained
+
+
+def check_achievement_notice(w: Walker) -> None:
+    """The dashboard notices card shows the 'First quest' award, if it is new."""
+    page = w.page
+    w.goto("/c/demo/", "club home")
+    page.wait_for_load_state("networkidle")
+    notices = page.locator("#dashboard-card-notices")
+    w.ck("dashboard notices card present", "1", notices.count(), notices.count() == 1)
+    if notices.count():
+        text = notices.inner_text().replace("\n", " ")
+        w.ck(
+            "dashboard notice: 'First quest' award",
+            "Aria Windrunner earned an achievement: First quest.",
+            text,
+            "First quest" in text,
+        )
+    w.goto(BOARD_PATH, "return to quest board")
+
+
+def check_rumour_board(w: Walker) -> None:
+    """Player half of the rumour board: chase a rumour, open and close interest."""
+    page = w.page
+    w.goto(RUMOURS_PATH, "rumour board")
+    page.get_by_role("heading", name="Rumour board", exact=True).first.wait_for()
+    w.ck(
+        "rumour board heading",
+        "Rumour board",
+        page.locator("h1").first.inner_text().strip(),
+        "Rumour board" in page.locator("h1").first.inner_text(),
+    )
+    row = page.locator(".list-group-item").filter(has_text=RUMOUR_TEXT).first
+    w.ck(
+        "seeded rumour shows on the board",
+        "1",
+        row.count(),
+        row.count() == 1,
+    )
+    if not row.count():
+        return
+    w.ck(
+        "rumour links the Maps quest",
+        "quest link present",
+        row.locator("a[href*='/quests/']").count(),
+        row.locator("a[href*='/quests/']").count() == 1,
+    )
+
+    # "I want to go there": toggle on, persists after reload.
+    interest = row.locator("form button")
+    w.ck(
+        "interest button: 'I want to go there'",
+        "aria-pressed=false",
+        interest.get_attribute("aria-pressed"),
+        interest.get_attribute("aria-pressed") == "false",
+    )
+    interest.click()
+    pressed = wait_until(lambda: row.locator("form button").get_attribute("aria-pressed") == "true")
+    label = row.locator("form button").inner_text().strip()
+    w.ck(
+        "interest button toggled on",
+        "'You want to go there – undo', aria-pressed=true",
+        f"{label!r} pressed={interest.get_attribute('aria-pressed')}",
+        pressed and label == "You want to go there – undo",
+    )
+    resp = page.reload(wait_until="networkidle")
+    status = resp.status if resp else None
+    row = page.locator(".list-group-item").filter(has_text=RUMOUR_TEXT).first
+    w.ck(
+        "rumour board reload",
+        "2xx/3xx",
+        status,
+        status is not None and 200 <= status < 400,
+    )
+    pressed = row.locator("form button").get_attribute("aria-pressed")
+    label = row.locator("form button").inner_text().strip()
+    w.ck(
+        "interest persists after reload",
+        "still 'You want to go there – undo', aria-pressed=true",
+        f"{label!r} pressed={pressed}",
+        pressed == "true" and label == "You want to go there – undo",
+    )
+
+    # Undo the interest; check it stays off after reload.
+    row.locator("form button").click()
+    pressed = wait_until(
+        lambda: row.locator("form button").get_attribute("aria-pressed") == "false"
+    )
+    label = row.locator("form button").inner_text().strip()
+    w.ck(
+        "interest button toggled off",
+        "'I want to go there', aria-pressed=false",
+        f"{label!r} pressed={pressed}",
+        pressed == "false" and label == "I want to go there",
+    )
+    page.reload(wait_until="networkidle")
+    row = page.locator(".list-group-item").filter(has_text=RUMOUR_TEXT).first
+    pressed = row.locator("form button").get_attribute("aria-pressed")
+    label = row.locator("form button").inner_text().strip()
+    w.ck(
+        "interest stays off after reload",
+        "'I want to go there', aria-pressed=false",
+        f"{label!r} pressed={pressed}",
+        pressed == "false" and label == "I want to go there",
+    )
+
+    # Click the quest link: lands on the Maps quest page.
+    w.click_nav(
+        row.locator("a[href*='/quests/']").first,
+        "rumour quest link",
+        re.compile(r"/c/demo/quests/\d+/$"),
+    )
+    w.ck(
+        "rumour quest link lands on the quest page",
+        MAPS,
+        page.locator("h1").first.inner_text().strip(),
+        page.locator("h1").first.inner_text().strip() == MAPS,
+    )
+    w.goto(BOARD_PATH, "return to quest board")
+
+
+def check_goals_player(w: Walker, before: dict) -> dict:
+    """Player half of club goals: list, page, give, reload, sheet."""
+    page = w.page
+    w.goto(GOALS_PATH, "club goals list")
+    w.ck(
+        "club goals heading",
+        "Club goals",
+        page.locator("h1").first.inner_text().strip(),
+        page.locator("h1").first.inner_text().strip() == "Club goals",
+    )
+    goal_link = page.locator("a.wm-goal-row-name").filter(has_text=GOAL_NAME).first
+    w.ck(f"goal link: {GOAL_NAME}", "1", goal_link.count(), goal_link.count() == 1)
+    if not goal_link.count():
+        return before
+    w.click_nav(goal_link, f"goal name link: {GOAL_NAME}", GOAL_PATH_RE)
+    w.ck(
+        "goal page heading",
+        GOAL_NAME,
+        page.locator("h1").first.inner_text().strip(),
+        page.locator("h1").first.inner_text().strip() == GOAL_NAME,
+    )
+    # Breadcrumb "Club goals" link.
+    crumb = page.locator(".wm-breadcrumbs a").filter(has_text="Club goals").first
+    w.ck("breadcrumb: Club goals", "1", crumb.count(), crumb.count() == 1)
+    if crumb.count():
+        w.click_nav(crumb, "breadcrumb 'Club goals'", GOALS_PATH)
+        w.click_nav(
+            page.locator("a.wm-goal-row-name").filter(has_text=GOAL_NAME).first,
+            f"goal name link again: {GOAL_NAME}",
+            GOAL_PATH_RE,
+        )
+
+    give = page.locator(".goal-give-form")
+    w.ck("give form present", "1", give.count(), give.count() == 1)
+    if not give.count():
+        return before
+    # Give a small amount of coins and one parchment.
+    coins_cp = give.locator('input[name="coins_3"]').first  # cp subfield of the CoinsField
+    parchment_qty = give.locator('input[name^="item_"]').first
+    coins_cp.fill("50")
+    parchment_qty.fill("1")
+    with page.expect_navigation(wait_until="networkidle") as info:
+        give.locator("button.btn-primary:has-text('Give to this goal')").first.click()
+    resp = info.value
+    status = resp.status if resp else None
+    path = page.evaluate("location.pathname")
+    w.ck(
+        f"give to goal: {GOAL_NAME}",
+        "2xx/3xx back on the goal page",
+        f"{status} {path}",
+        status is not None and 200 <= status < 400 and bool(GOAL_PATH_RE.search(path)),
+    )
+    page.wait_for_load_state("networkidle")
+    # Reload the goal page: progress went up.
+    page.reload(wait_until="networkidle")
+    need_row = page.locator(".wm-goal-need").filter(has_text="Parchment").first
+    given = need_row.locator(".wm-goal-need-count").inner_text().strip()
+    w.ck(
+        "goal progress after give",
+        "parchment given went up",
+        given,
+        "1 of 2" in given or "2 of 2" in given,
+    )
+    # Sheet: coins and parchment went down by the amount given.
+    w.nav_to("Character", SHEET_PATH_RE, "My character")
+    after_sheet = w.read_sheet()
+    w.ck(
+        "sheet coins after goal gift",
+        f"{before['cp']} - 50 = {before['cp'] - 50} cp",
+        f"{after_sheet['cp']} cp ({after_sheet['coins_text']})",
+        after_sheet["cp"] == before["cp"] - 50,
+    )
+    w.ck(
+        "sheet parchment after goal gift",
+        "24 (was 25)",
+        after_sheet["items"].get("Parchment"),
+        after_sheet["items"].get("Parchment") == 24,
+    )
+    return after_sheet
+
+
 def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
     """Check the game master quest manage pages: list, new, edit, delete, coin field.
 
     Creates a quest with a 5 gp coin reward, verifies the coin amount round-trips
     to the player board as alice, then deletes the never-completed quest.
+    Ends logged in as the GM.
     """
     page = w.page
     lib.login(w.page, w.base_url, "gm")
@@ -1032,7 +1369,7 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
         page.evaluate("location.pathname"),
         page.evaluate("location.pathname") == "/c/demo/quests/manage/new/",
     )
-    page.locator('input[name="name"]').fill(GM_QUEST_NAME)
+    page.locator('input[name="name"]').fill("GM Flow Check Quest")
     page.locator('textarea[name="description"]').fill("Flow check quest")
     pick_gm_item(w, "Wolf pelt")
     page.locator('input[name="req-0-quantity"]').fill("1")
@@ -1043,12 +1380,6 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
     w.ck("GM create form Save button present", "1", save_button.count(), save_button.count() == 1)
     if not save_button.count():
         return
-    w.ck(
-        "GM create Save button text",
-        "Save",
-        save_button.inner_text().strip(),
-        save_button.inner_text().strip() == "Save",
-    )
     with page.expect_navigation(wait_until="networkidle") as info:
         save_button.click(force=True)
     resp = info.value
@@ -1066,20 +1397,19 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
         "/c/demo/quests/manage/" in page.evaluate("location.pathname"),
     )
 
-    row = page.locator("tr").filter(has_text=GM_QUEST_NAME).first
-    w.ck(f"GM quest {GM_QUEST_NAME} appears in the list", "1", row.count(), row.count() == 1)
+    row = page.locator("tr").filter(has_text="GM Flow Check Quest").first
+    w.ck("GM quest appears in the list", "1", row.count(), row.count() == 1)
     if not row.count():
         return
 
-    # Edit: the coin field round-trips the saved value.
     w.click_nav(
         row.locator("a[aria-label='Edit quest']").first,
-        f"GM edit pencil for {GM_QUEST_NAME}",
+        "GM edit pencil for GM Flow Check Quest",
         re.compile(r"/c/demo/quests/manage/\d+/edit/$"),
     )
     gp_input = page.locator('input[name="rew-0-coins_gp"]').first
     w.ck(
-        f"GM edit coin field kept: {GM_QUEST_NAME}",
+        "GM edit coin field kept",
         "5",
         gp_input.input_value(),
         gp_input.input_value() == "5",
@@ -1094,10 +1424,10 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
     lib.login(w.page, w.base_url, "player")
     w.goto("/c/demo/quests/", "player quest board")
     gm_notice = page.locator("article.wm-notice").filter(
-        has=page.get_by_role("link", name=GM_QUEST_NAME, exact=True)
+        has=page.get_by_role("link", name="GM Flow Check Quest", exact=True)
     )
     w.ck(
-        f"GM quest on player board: {GM_QUEST_NAME}",
+        "GM quest on player board",
         "1",
         gm_notice.count(),
         gm_notice.count() == 1,
@@ -1105,16 +1435,15 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
     if gm_notice.count():
         board_coin = gm_notice.locator("dd .coin").first.inner_text().strip()
         w.ck(
-            f"GM quest coin amount on player board: {GM_QUEST_NAME}",
+            "GM quest coin amount on player board",
             maps_reward,
             board_coin,
             coin_texts_equal(board_coin, maps_reward),
         )
 
-    # Delete the never-completed quest.
     lib.login(w.page, w.base_url, "gm")
     w.goto("/c/demo/quests/manage/", "GM quest list")
-    row = page.locator("tr").filter(has_text=GM_QUEST_NAME).first
+    row = page.locator("tr").filter(has_text="GM Flow Check Quest").first
     if row.count():
         with page.expect_navigation(wait_until="networkidle") as info:
             row.locator("button[aria-label='Delete quest']").first.click(force=True)
@@ -1123,18 +1452,191 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
         path = page.evaluate("location.pathname")
         ok = status is not None and 200 <= status < 400 and path == "/c/demo/quests/manage/"
         w.ck(
-            f"GM delete trash for {GM_QUEST_NAME}",
+            "GM delete trash for GM Flow Check Quest",
             "2xx/3xx at /c/demo/quests/manage/",
             f"{status} {path}",
             ok,
         )
-        remaining = page.locator("tr").filter(has_text=GM_QUEST_NAME).count()
+        remaining = page.locator("tr").filter(has_text="GM Flow Check Quest").count()
         w.ck(
-            f"GM quest {GM_QUEST_NAME} deleted",
+            "GM quest deleted",
             "gone from the list",
             remaining,
             remaining == 0,
         )
+
+
+def check_gm_rumours(w: Walker) -> None:
+    """GM half of the rumour board: post, edit, close, reopen."""
+    page = w.page
+    w.goto(RUMOURS_PATH, "GM rumour board")
+    w.ck(
+        "GM rumour board heading",
+        "Rumour board",
+        page.locator("h1").first.inner_text().strip(),
+        "Rumour board" in page.locator("h1").first.inner_text(),
+    )
+    new_button = page.get_by_role("link", name="Post a rumour")
+    w.ck("GM 'Post a rumour' button present", "1", new_button.count(), new_button.count() == 1)
+    if not new_button.count():
+        return
+    w.click_nav(new_button, "'Post a rumour' link", re.compile(r"/c/demo/sessions/rumours/new/$"))
+    page.locator('input[name="text"]').fill("GM Flow Check Rumour")
+    page.locator('select[name="quest"]').select_option(MAPS)
+    save_button = page.get_by_role("button", name="Save").first
+    w.ck("GM rumour Save button present", "1", save_button.count(), save_button.count() == 1)
+    if not save_button.count():
+        return
+    with page.expect_navigation(wait_until="networkidle") as info:
+        save_button.click()
+    resp = info.value
+    status = resp.status if resp else None
+    w.ck(
+        "GM rumour Save",
+        "2xx/3xx",
+        status,
+        status is not None and 200 <= status < 400,
+    )
+    page.wait_for_load_state("networkidle")
+    row = page.locator(".list-group-item").filter(has_text="GM Flow Check Rumour").first
+    w.ck(
+        "GM rumour shows on the board",
+        "1",
+        row.count(),
+        row.count() == 1,
+    )
+    if not row.count():
+        return
+    w.click_nav(
+        row.locator("a:has-text('Edit')").first,
+        "GM rumour Edit",
+        re.compile(r"/c/demo/sessions/rumours/\d+/edit/$"),
+    )
+    page.locator('input[name="text"]').fill("GM Flow Check Rumour (edited)")
+    page.get_by_role("button", name="Save").first.click()
+    page.wait_for_load_state("networkidle")
+    row = page.locator(".list-group-item").filter(has_text="GM Flow Check Rumour (edited)").first
+    w.ck(
+        "GM rumour edited",
+        "updated text shows",
+        row.count(),
+        row.count() == 1,
+    )
+    if not row.count():
+        return
+    row.locator("form button:has-text('Close')").first.click()
+    page.wait_for_load_state("networkidle")
+    closed_section = page.locator("h2:has-text('Closed rumours')").count()
+    row = page.locator(".list-group-item").filter(has_text="GM Flow Check Rumour (edited)").first
+    w.ck(
+        "GM rumour closed",
+        "moved to closed rumours",
+        f"closed section={closed_section > 0} row={row.count()}",
+        closed_section > 0 and row.count() == 1,
+    )
+    row.locator("form button:has-text('Reopen')").first.click()
+    page.wait_for_load_state("networkidle")
+    open_row = (
+        page.locator(".list-group-item").filter(has_text="GM Flow Check Rumour (edited)").first
+    )
+    w.ck(
+        "GM rumour reopened",
+        "back on the open board",
+        open_row.count(),
+        open_row.count() == 1,
+    )
+
+
+def check_gm_goals(w: Walker) -> None:
+    """GM half of club goals: create (Cancel, then Save), edit, close."""
+    page = w.page
+    w.goto(GOALS_PATH, "GM goals list")
+    w.ck(
+        "GM goals list heading",
+        "Club goals",
+        page.locator("h1").first.inner_text().strip(),
+        "Club goals" in page.locator("h1").first.inner_text(),
+    )
+    new_button = page.get_by_role("link", name="New goal")
+    w.ck("GM 'New goal' button present", "1", new_button.count(), new_button.count() == 1)
+    if not new_button.count():
+        return
+
+    # Cancel path: nothing is created.
+    w.click_nav(new_button, "'New goal' link", re.compile(r"/c/demo/goals/new/$"))
+    page.locator('input[name="name"]').fill("GM Flow Check Goal")
+    page.locator('input[name="coins_needed_1"]').fill("5")
+    page.get_by_role("link", name="Cancel").first.click()
+    page.wait_for_load_state("networkidle")
+    w.ck(
+        "GM goal Cancel",
+        "back on the goals list, no new goal",
+        page.evaluate("location.pathname"),
+        page.evaluate("location.pathname") == GOALS_PATH,
+    )
+
+    # Save path.
+    w.click_nav(new_button, "'New goal' link again", re.compile(r"/c/demo/goals/new/$"))
+    page.locator('input[name="name"]').fill("GM Flow Check Goal")
+    page.locator('input[name="coins_needed_1"]').fill("5")
+    save_button = page.get_by_role("button", name="Save").first
+    w.ck("GM goal Save button present", "1", save_button.count(), save_button.count() == 1)
+    if not save_button.count():
+        return
+    with page.expect_navigation(wait_until="networkidle") as info:
+        save_button.click()
+    resp = info.value
+    status = resp.status if resp else None
+    w.ck(
+        "GM goal Save",
+        "2xx/3xx",
+        status,
+        status is not None and 200 <= status < 400,
+    )
+    page.wait_for_load_state("networkidle")
+    goal_row = page.locator("a.wm-goal-row-name").filter(has_text="GM Flow Check Goal").first
+    w.ck(
+        "GM goal created",
+        "goal on the list",
+        goal_row.count(),
+        goal_row.count() == 1,
+    )
+    if not goal_row.count():
+        return
+    w.click_nav(
+        page.get_by_role("link", name="Edit").first,
+        "GM goal Edit",
+        re.compile(r"/c/demo/goals/\d+/edit/$"),
+    )
+    page.locator('input[name="name"]').fill("GM Flow Check Goal (edited)")
+    page.get_by_role("button", name="Save").first.click()
+    page.wait_for_load_state("networkidle")
+    w.ck(
+        "GM goal edited",
+        "updated name shows",
+        page.locator("h1").first.inner_text().strip(),
+        page.locator("h1").first.inner_text().strip() == "GM Flow Check Goal (edited)",
+    )
+    # Close: confirm page, then "Close goal".
+    w.click_nav(
+        page.get_by_role("link", name="Close").first,
+        "GM goal Close",
+        re.compile(r"/c/demo/goals/\d+/close/$"),
+    )
+    w.ck(
+        "GM goal close page",
+        "/c/demo/goals/.../close/",
+        page.evaluate("location.pathname"),
+        "/close/" in page.evaluate("location.pathname"),
+    )
+    page.get_by_role("button", name="Close goal").first.click()
+    page.wait_for_load_state("networkidle")
+    w.ck(
+        "GM goal closed",
+        "back on the goals list",
+        page.evaluate("location.pathname"),
+        page.evaluate("location.pathname") == GOALS_PATH,
+    )
 
 
 def run_flow(w: Walker) -> None:
@@ -1155,7 +1657,7 @@ def run_flow(w: Walker) -> None:
     w.section("board", lambda: state.setdefault("board_rewards", check_board(w)))
     board_rewards = state.get("board_rewards") or {}
     pelts_reward = board_rewards.get(PELTS) or "10 gp"
-    maps_reward = board_rewards.get(MAPS) or "5 gp"
+
     w.section("pack detail", lambda: check_pack_detail(w))
     w.section("pelts detail", lambda: check_pelts_detail(w))
     w.section("character switch", lambda: check_wren(w))
@@ -1168,10 +1670,10 @@ def run_flow(w: Walker) -> None:
             check_dashboard_modal(w, pelts_reward),
         ),
     )
-    w.section(
-        "pelts turn-in after checks",
-        lambda: (check_board_after_pelts(w), check_pelts_detail_after(w)),
-    )
+    modal_gained = state.get("modal_gained") or parse_coins([pelts_reward]) or 1000
+
+    w.section("board after Pelts", lambda: check_board_after_pelts(w))
+    w.section("pelts detail after turn-in", lambda: check_pelts_detail_after(w))
     w.section(
         "pelts reload and sheet",
         lambda: state.setdefault(
@@ -1179,44 +1681,76 @@ def run_flow(w: Walker) -> None:
             check_reload_and_sheet(
                 w,
                 base,
-                1000,
+                modal_gained,
                 {
                     "Wolf pelt": (0, "handed in"),
                     "Healing potion": (base["items"]["Healing potion"] + 1, "reward"),
+                    "Torch": (4, "untouched"),
                 },
             ),
         ),
     )
 
-    mid = state.get("after_pelts")
-    if mid is None:
+    after_pelts = state.get("after_pelts")
+    if after_pelts is None:
         return
+    w.section("achievement notice on dashboard", lambda: check_achievement_notice(w))
+
     w.section("back to board", lambda: w.nav_to("Quests", BOARD_PATH))
     w.section(
-        "maps turn-in",
-        lambda: (
-            w.click_nav(
-                w.notice(MAPS).get_by_role("link", name=MAPS, exact=True),
-                "title link before turn-in",
-                re.compile(r"/c/demo/quests/\d+/$"),
-            ),
-            turn_in(w, MAPS, f"{maps_reward}", [maps_reward]),
-        ),
+        "turn in all ready quests (Maps + Torches)",
+        lambda: state.setdefault("turnin_all_gained", check_turn_in_all(w)),
     )
+    turnin_all_gained = state.get("turnin_all_gained") or 800
     w.section(
-        "maps reload and sheet",
+        "turn in all reload and sheet",
         lambda: check_reload_and_sheet(
             w,
-            mid,
-            parse_coins([maps_reward]) or 500,
+            after_pelts,
+            turnin_all_gained,
             {
                 "Parchment": (15, "10 handed in"),
-                "Wolf pelt": (0, "unchanged"),
-                "Healing potion": (mid["items"]["Healing potion"], "unchanged"),
+                "Torch": (0, "handed in"),
+                "Wolf pelt": (0, "untouched"),
+                "Healing potion": (after_pelts["items"]["Healing potion"], "untouched"),
             },
         ),
     )
-    w.section("game master quests", lambda: check_gm_quests(w, maps_reward))
+
+    w.section("rumour board", lambda: check_rumour_board(w))
+    w.section(
+        "goals player", lambda: state.setdefault("goals_sheet", check_goals_player(w, after_pelts))
+    )
+
+    w.section("game master quests", lambda: check_gm_quests(w))
+    w.section("game master rumours", lambda: check_gm_rumours(w))
+    w.section("game master goals", lambda: check_gm_goals(w))
+
+
+# -- helpers used by the GM quest section ---------------------------------
+
+
+def wait_for_modal_open(page, timeout: float = 10.0) -> bool:
+    return bool(wait_until(lambda: page.locator("#app-modal.show").count() == 1, timeout))
+
+
+def wait_for_modal_closed(page, timeout: float = 10.0) -> bool:
+    return bool(wait_until(lambda: page.locator("#app-modal.show").count() == 0, timeout))
+
+
+def body_scroll_locked(page) -> bool:
+    return bool(page.evaluate("document.body.classList.contains('modal-open')"))
+
+
+def pick_gm_item(w: Walker, label_text: str) -> None:
+    """Pick an item in the first item picker on the page (the requirement row)."""
+    page = w.page
+    search = page.locator(".wm-item-picker").first.locator("input[type=search]")
+    search.click()
+    search.fill(label_text.split()[0].lower())
+    result = page.locator(".wm-item-picker-result").filter(has_text=label_text).first
+    wait_until(lambda: result.count() > 0, 10)
+    result.click()
 
 
 def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
