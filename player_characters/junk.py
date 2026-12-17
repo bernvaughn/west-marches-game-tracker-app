@@ -1,7 +1,6 @@
 """Junk marks (U47): items a character set aside to sell in one go."""
 
 from dataclasses import dataclass
-
 from types import MappingProxyType
 
 from core.request_memo import memo

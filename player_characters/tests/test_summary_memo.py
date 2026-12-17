@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
 
-from accounts.models import Membership
+from accounts.models import Membership, SiteSettings
 from core import request_memo as rm
 from downtime import services as downtime_services
 from downtime.models import DowntimePointEntry
@@ -23,6 +23,8 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U562")]
 
 @pytest.fixture
 def town_setup(club, player, character, item):
+    # SiteSettings.load() creates its row on first use, and that write clears the memo.
+    SiteSettings.load()
     torch = Item.objects.create(club=club, name="Torch", value_cp=50)
     record(character, "award", [Line(coins=500), Line(item=item, quantity=2)])
     record(character, "award", [Line(item=torch, quantity=1)])
@@ -85,8 +87,7 @@ def test_sale_shows_new_coins_and_junk_on_next_get(login, player, club, characte
     shop, torch = town_setup
     client = login(player)
     url = reverse("accounts:player_dashboard", args=[club.slug])
-    before = client.get(url)
-    assert before.context is None or True
+    assert client.get(url).status_code == 200
     assert get_junk_summary(character)["count"] == 2
     coins_before = coin_balance(character)
     sell = reverse("shops:sell_junk", args=[club.slug, shop.pk])
@@ -99,7 +100,7 @@ def test_sale_shows_new_coins_and_junk_on_next_get(login, player, club, characte
 
 
 def make_other(club, player):
-    user = type(player).objects.create_user(username="other", password="x")
+    user = type(player).objects.create_user(email="other@example.com", password="x")
     owner = Membership.objects.create(user=user, club=club)
     return Character.objects.create(club=club, owner=owner, name="Bryn")
 
@@ -122,9 +123,8 @@ def test_two_characters_never_share_a_value(club, player, character, item, town_
         return HttpResponse()
 
     rm.RequestMemoMiddleware(view)(RequestFactory().get("/"))
-    assert out[character.pk] == (500, [1], 2, 3) or out[character.pk][0] == 500
+    assert out[character.pk] == (500, [1, 1], 2, 3)
     assert out[other.pk] == (7, [5], 1, 9)
-    assert out[character.pk][3] == 3
 
 
 def test_memoised_junk_values_are_read_only(club, player, character, town_setup):
