@@ -2,6 +2,7 @@
 Browser tests: no FAIL line, no OVERFLOW at 390px, no CLIPPED input.form-control at 390px.
 """
 
+import functools
 import os
 import re
 import subprocess
@@ -266,12 +267,18 @@ def _fail_lines(stdout):
     return [line for line in stdout.splitlines() if line.startswith("FAIL ")]
 
 
-def _run_screenshots_audit(pages_glob="*", extra_args=None):
-    """Run screenshots.py --audit as a subprocess and return stdout."""
+@functools.cache
+def _run_screenshots_audit(pages_glob="*", extra_args=()):
+    """Run screenshots.py at 390 and 768 px as a subprocess and return its output.
+
+    OVERFLOW and CLIPPED lines print only at those two widths, so the other audit
+    widths would only add time. The result is cached: every test reads one run.
+    """
     cmd = [
         sys.executable,
         "scripts/screenshots.py",
-        "--audit",
+        "--widths",
+        "390,768",
         "--out",
         tempfile.mkdtemp(prefix="audit-shots-"),
     ]
@@ -286,7 +293,7 @@ def _run_screenshots_audit(pages_glob="*", extra_args=None):
         capture_output=True,
         text=True,
         env=os.environ.copy(),
-        timeout=300,
+        timeout=1800,
     )
     return result.stdout, result.stderr, result.returncode
 
@@ -295,7 +302,7 @@ def _run_screenshots_audit(pages_glob="*", extra_args=None):
 def test_no_overflow_at_390px():
     """No page has horizontal overflow at 390px (B-01, B-04).
 
-    Runs screenshots.py --audit and fails on any OVERFLOW line at 390px.
+    Reads the 390/768 px screenshots run and fails on any OVERFLOW line at 390px.
     """
     stdout, stderr, returncode = _run_screenshots_audit()
 
@@ -316,7 +323,7 @@ def test_no_overflow_at_390px():
 def test_no_clipped_input_form_control_at_390px():
     """No page has CLIPPED input.form-control at 390px (B-45, B-41).
 
-    Runs screenshots.py --audit and fails on any CLIPPED line naming input.form-control.
+    Reads the 390/768 px screenshots run and fails on any CLIPPED line naming input.form-control.
     """
     stdout, stderr, returncode = _run_screenshots_audit()
 

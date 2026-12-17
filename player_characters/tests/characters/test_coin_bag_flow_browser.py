@@ -16,6 +16,7 @@ polling via page.evaluate because the CSP blocks wait_for_function).
 import time
 
 import pytest
+from browser_env import wait_for_expression
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
@@ -159,9 +160,10 @@ def _assert_live_reachable(page):
 
 
 def _assert_live_and_text(page):
-    page.wait_for_function(
+    wait_for_expression(
+        page,
         f'document.querySelector("{LIVE}").textContent.includes({LIVE_TEXT_EXPECTED!r})',
-        timeout=10000,
+        timeout=10.0,
     )
     live = page.locator(LIVE)
     assert LIVE_TEXT_EXPECTED in live.text_content()
