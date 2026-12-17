@@ -22,6 +22,7 @@ class DowntimePointEntry(AppendOnlyModel):
         REMOVE = "remove", "Remove"
         SPEND = "spend", "Spend"
         REQUEST = "request", "Request"
+        GIFT = "gift", "Club goal gift"
 
     character = models.ForeignKey(
         "player_characters.Character",
