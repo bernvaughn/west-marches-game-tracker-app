@@ -96,7 +96,7 @@ def test_sort_weight_descending_puts_heaviest_first(login, club_admin, club, wei
     light, medium, heavy, no_weight = weighted_items
     c = login(club_admin)
     r = c.get(url("index", club) + "?weight=desc")
-    content = r.content.decode()
+    content = strip_tokens(r)
     # Order should be: Anvil (20.0), Sword (3.0), Feather (0.05), Ghost (—)
     anvil_pos = content.index("Anvil")
     sword_pos = content.index("Sword")
@@ -178,7 +178,7 @@ def test_sort_stability_preserves_name_order_for_ties(login, club_admin, club):
     Item.objects.create(club=club, name="Middle", weight_hundredth_lb=100)
     c = login(club_admin)
     r = c.get(url("index", club) + "?weight=asc")
-    content = r.content.decode()
+    content = strip_tokens(r)
     aardvark_pos = content.index("Aardvark")
     middle_pos = content.index("Middle")
     zebra_pos = content.index("Zebra")
