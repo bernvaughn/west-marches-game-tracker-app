@@ -318,7 +318,9 @@ def test_sheet_shows_full_note_pill_when_short(club, login, player, owned, item)
     set_note(owned, item, "Do not lose this.", player)
     body = login(player).get(sheet_url(club, owned)).content.decode()
     assert "Do not lose this." in body
-    assert "…" not in body
+    # the note pill is not clipped; other UI (command palette) may have an ellipsis
+    pill = body.split('<a class="wm-note-pill"')[1].split("</a>")[0]
+    assert "…" not in pill
 
 
 @pytest.mark.story("U314")

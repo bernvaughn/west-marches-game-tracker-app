@@ -1,5 +1,7 @@
 /* Command Palette (Contract): Client-side only, indexes nav entries.
-   Activated with Cmd/Ctrl+K. Searches navigation entries from the side menu.
+   Activated with Cmd/Ctrl+K. Searches navigation entries from the side menu
+   and, when a search URL is present, club records (characters, items, shops,
+   quests and people) from the accounts:search JSON endpoint.
 */
 // Register before Alpine starts: alpine.min.js queues Alpine.start() in a
 // microtask that runs right after it executes, before DOMContentLoaded.
@@ -10,6 +12,17 @@ document.addEventListener("alpine:init", function () {
     console.warn("Alpine.js not loaded; command palette disabled");
     return;
   }
+
+  const MIN_QUERY_LENGTH = 2;
+  const SEARCH_DEBOUNCE_MS = 200;
+
+  const KIND_LABELS = {
+    character: "Characters",
+    item: "Items",
+    shop: "Shops",
+    quest: "Quests",
+    person: "People",
+  };
 
   // Collect navigation entries from the side menu
   function collectNavEntries() {
@@ -39,27 +52,41 @@ document.addEventListener("alpine:init", function () {
     return {
       open: false,
       query: "",
+      searchUrl: "",
       entries: [],
+      results: [],
       filtered: [],
       selectedIndex: 0,
+      timer: null,
+      controller: null,
 
       get listHtml() {
-        return this.filtered
-          .map((entry, index) => {
-            const selected = index === this.selectedIndex;
-            const group = entry.group
-              ? '<span class="wm-command-item-group">' + escapeHtml(entry.group) + "</span>"
-              : "";
-            return (
-              '<div class="wm-command-item' +
-              (selected ? " wm-command-item-selected" : "") +
-              '" role="option" aria-selected="' + selected +
-              '" data-index="' + index + '">' +
-              '<span class="wm-command-item-label">' + escapeHtml(entry.label) + "</span>" +
-              group + "</div>"
-            );
-          })
-          .join("");
+        let html = "";
+        this.filtered.forEach((entry, index) => {
+          // A kind heading before the first row of each result kind.
+          // Headings have no data-index, so arrow/click indexes count rows only.
+          const previous = this.filtered[index - 1];
+          if (entry.kind && (!previous || previous.kind !== entry.kind)) {
+            html +=
+              '<div class="wm-command-heading small text-muted px-3 pt-2" role="presentation">' +
+              escapeHtml(entry.group) +
+              "</div>";
+          }
+          const selected = index === this.selectedIndex;
+          // Results show their detail (rarity, "Closed", …); menu entries show their menu group.
+          const groupText = entry.kind ? entry.detail : entry.group;
+          const group = groupText
+            ? '<span class="wm-command-item-group">' + escapeHtml(groupText) + "</span>"
+            : "";
+          html +=
+            '<div class="wm-command-item' +
+            (selected ? " wm-command-item-selected" : "") +
+            '" role="option" aria-selected="' + selected +
+            '" data-index="' + index + '">' +
+            '<span class="wm-command-item-label">' + escapeHtml(entry.label) + "</span>" +
+            group + "</div>";
+        });
+        return html;
       },
 
       get paletteClass() {
@@ -79,7 +106,9 @@ document.addEventListener("alpine:init", function () {
       },
 
       init() {
+        this.searchUrl = this.$el.dataset.searchUrl || "";
         this.entries = collectNavEntries();
+        this.results = [];
         this.filtered = [...this.entries];
 
         // Keyboard navigation while the palette is open.
@@ -111,6 +140,8 @@ document.addEventListener("alpine:init", function () {
       openPalette() {
         this.open = true;
         this.query = "";
+        this.results = [];
+        this.clearTimer();
         this.filtered = [...this.entries];
         this.selectedIndex = 0;
         this.$nextTick(() => {
@@ -126,6 +157,8 @@ document.addEventListener("alpine:init", function () {
       closePalette() {
         this.open = false;
         this.query = "";
+        this.results = [];
+        this.clearTimer();
         if (this.$refs.input) this.$refs.input.value = "";
         this.selectedIndex = 0;
         document.body.style.overflow = "";
@@ -133,7 +166,68 @@ document.addEventListener("alpine:init", function () {
 
       onInput(event) {
         this.query = event.target.value;
+        this.clearTimer();
+        const q = this.query.trim();
+        if (this.searchUrl && q.length >= MIN_QUERY_LENGTH) {
+          this.timer = setTimeout(() => this.fetchResults(), SEARCH_DEBOUNCE_MS);
+        } else {
+          this.results = [];
+        }
         this.filterEntries();
+      },
+
+      clearTimer() {
+        if (this.timer) {
+          clearTimeout(this.timer);
+          this.timer = null;
+        }
+        if (this.controller) {
+          this.controller.abort();
+          this.controller = null;
+        }
+      },
+
+      fetchResults() {
+        const q = this.query.trim();
+        if (!this.searchUrl || q.length < MIN_QUERY_LENGTH) {
+          return;
+        }
+        const sentQuery = q;
+        const url = this.searchUrl + "?q=" + encodeURIComponent(q);
+        const controller = new AbortController();
+        if (this.controller) {
+          this.controller.abort();
+        }
+        this.controller = controller;
+        fetch(url, {
+          credentials: "same-origin",
+          headers: {Accept: "application/json"},
+          signal: controller.signal,
+        })
+          .then((response) => {
+            if (!response.ok) {
+              return null;
+            }
+            return response.json();
+          })
+          .then((data) => {
+            // Ignore aborted or superseded fetches, and responses for a
+            // query the user has already changed away from.
+            if (!data || this.controller !== controller || this.query.trim() !== sentQuery) {
+              return;
+            }
+            this.results = (data.results || []).map((r) => ({
+              label: r.label,
+              url: r.url,
+              group: KIND_LABELS[r.kind] || "",
+              detail: r.detail || "",
+              kind: r.kind,
+            }));
+            this.filterEntries();
+          })
+          .catch(() => {
+            // Keep the menu links and show no error.
+          });
       },
 
       itemIndex(event) {
@@ -153,15 +247,14 @@ document.addEventListener("alpine:init", function () {
 
       filterEntries() {
         const q = this.query.toLowerCase().trim();
-        if (!q) {
-          this.filtered = [...this.entries];
-        } else {
-          this.filtered = this.entries.filter(
-            (e) =>
-              e.label.toLowerCase().includes(q) ||
-              e.group.toLowerCase().includes(q)
-          );
-        }
+        const menu = !q
+          ? [...this.entries]
+          : this.entries.filter(
+              (e) =>
+                e.label.toLowerCase().includes(q) ||
+                e.group.toLowerCase().includes(q)
+            );
+        this.filtered = [...menu, ...this.results];
         this.selectedIndex = 0;
       },
 

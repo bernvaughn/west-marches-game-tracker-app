@@ -75,8 +75,8 @@ def test_dashboard_sell_junk_nothing_ticked_shows_error(live_server, club, width
             page.goto(f"{live_server.url}/c/{club.slug}/accounts/dashboard/")
             page.wait_for_load_state("networkidle")
 
-            # Open the Sell junk quick-action modal.
-            page.locator('button[aria-label="Sell all junk items"]').first.click()
+            # Open the Sell junk modal from the to-do row.
+            page.locator("#dashboard-card-ready a:has-text('junk item')").first.click()
             expect(page.locator("#app-modal .modal-content")).to_be_visible(timeout=5000)
 
             # Every row is ticked by default: untick them all.
@@ -105,3 +105,36 @@ def test_dashboard_sell_junk_nothing_ticked_shows_error(live_server, club, width
 
     # Nothing was sold: coins are unchanged.
     assert available_coins(character) == before_coins
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.parametrize("width", [1280, 390])
+def test_todo_sell_row_sells_and_card_reloads(live_server, club, width):
+    """Sell from the to-do row: the modal frame survives and the card drops the row."""
+    user, shop, character, item = _seed(club)
+    session_id = _session_id(user)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": width, "height": 800})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(f"{live_server.url}/c/{club.slug}/accounts/dashboard/")
+            page.wait_for_load_state("networkidle")
+
+            row = page.locator("#dashboard-card-ready a:has-text('junk item')").first
+            row.click()
+            expect(page.locator("#app-modal .modal-content")).to_be_visible(timeout=5000)
+            page.locator('#app-modal button[type="submit"]:has-text("Sell ticked items")').click()
+            page.wait_for_selector("#app-modal .modal-dialog > .modal-content", timeout=5000)
+
+            page.keyboard.press("Escape")
+            expect(page.locator("#dashboard-card-ready a:has-text('junk item')")).to_have_count(
+                0, timeout=5000
+            )
+        finally:
+            browser.close()
