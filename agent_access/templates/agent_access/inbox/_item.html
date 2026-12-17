@@ -1,0 +1,8 @@
+<h3 class="h5">{{ p.name }}</h3>
+{% if value_text %}<p class="text-muted mb-2">Value: {{ value_text }}</p>{% endif %}
+{% if p.description %}<p>{{ p.description|linebreaksbr }}</p>{% endif %}
+{% if tag_rows %}
+<p>{% for t in tag_rows %}<span class="badge text-bg-secondary me-1">{{ t.name }}{% if t.new %} (new){% endif %}</span>{% endfor %}</p>
+{% endif %}
+{% if p.details %}<p>{{ p.details|linebreaksbr }}</p>{% endif %}
+{% if p.gm_details %}<p><strong>GM-only details:</strong> {{ p.gm_details|linebreaksbr }}</p>{% endif %}
