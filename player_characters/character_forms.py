@@ -15,6 +15,9 @@ from .models import (
     Character,
 )
 
+ABILITY_HELP = "Whole number from 1 to 30. Leave blank until you choose."
+ABILITY_HELP_ID = "ability-help"
+
 
 class _OwnerChoice(forms.ModelChoiceField):
     def label_from_instance(self, obj):
@@ -145,6 +148,14 @@ class CharacterForm(forms.ModelForm):
             groups.append((group_name, [self[field] for field in fields]))
         return groups
 
+    @property
+    def ability_help_id(self):
+        return ABILITY_HELP_ID
+
+    @property
+    def ability_help(self):
+        return ABILITY_HELP
+
     def __init__(self, *args, club, choose_owner=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
@@ -174,6 +185,11 @@ class CharacterForm(forms.ModelForm):
 
         # The record as saved, before the dropdowns are matched below. The edit
         # page shows these as the "Current" values.
+        # Set ability help text and aria-describedby for each ability field.
+        for ability_name, _, _ in ABILITIES:
+            self.fields[ability_name].help_text = ""
+            self.fields[ability_name].widget.attrs["aria-describedby"] = ABILITY_HELP_ID
+
         self.saved_values = dict(self.initial)
         self._match_saved_dropdowns()
 
