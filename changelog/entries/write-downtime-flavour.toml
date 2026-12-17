@@ -1,0 +1,3 @@
+summary = "Game masters can write a short flavour line for each downtime outcome, in the reward table and the adventure builder. Players read it with their result."
+audience = "gm"
+stories = ["U526"]

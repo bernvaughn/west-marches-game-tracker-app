@@ -99,7 +99,15 @@ class EntryForm(forms.ModelForm):
 
     class Meta:
         model = DowntimeEntry
-        fields = ["label", "weight", "order"]
+        fields = ["label", "weight", "order", "flavour"]
+        labels = {"flavour": "Flavour line"}
+        widgets = {
+            "flavour": forms.TextInput(
+                attrs={
+                    "placeholder": "Optional line the player reads, e.g. 'The oven sputters out.'"
+                }
+            )
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
