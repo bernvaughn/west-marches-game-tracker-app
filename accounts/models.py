@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from character_options.editions import CLUB_EDITION_CHOICES, DEFAULT_EDITION
 from config import plans
+from core.request_memo import memo
 
 from .scoping import ClubScopedManager, ClubScopedQuerySet
 
@@ -337,8 +338,7 @@ class SiteSettings(models.Model):
 
     @classmethod
     def load(cls):
-        obj, _ = cls.objects.get_or_create(pk=1)
-        return obj
+        return memo(("site_settings",), lambda: cls.objects.get_or_create(pk=1)[0])
 
 
 class SiteFeedback(models.Model):
