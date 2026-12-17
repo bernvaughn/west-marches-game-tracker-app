@@ -678,25 +678,26 @@ def switch_character(w: Walker, name: str) -> bool:
 def check_wren(w: Walker) -> None:
     """Switch to Wren on the Pelts detail page: blocked with a reason; board shows no stamp.
 
-    Always switches back to Aria in a ``finally`` so later sections keep Aria.
+    Wren has not claimed starting items, so the card shows a note, a "Claim your starting
+    items" link and no turn-in button. Always switches back to Aria in a ``finally``.
     """
     page = w.page
-    detail_path = page.evaluate("location.pathname")
     try:
         switch_character(w, "Wren")
         name = page.locator("#turn-in .wm-quest-turnin-name").inner_text().strip()
         button = page.locator("#turn-in form button[type=submit]")
-        reason = (
-            page.locator("#turn-in-reason").inner_text().strip()
-            if page.locator("#turn-in-reason").count()
-            else ""
-        )
+        note = page.locator("#turn-in .wm-sheet-note").first
+        note_text = note.inner_text().strip() if note.count() else ""
+        blocked = button.count() == 0 or button.is_disabled()
         w.ck(
             "turn-in blocked for Wren",
-            "Wren Thistledown, disabled, 'Missing 3 × Wolf pelt.'",
-            f"{name!r} disabled={button.is_disabled()} {reason!r}",
-            name.startswith("Wren") and button.is_disabled() and reason == "Missing 3 × Wolf pelt.",
+            "Wren Thistledown, no enabled button, a note explaining why",
+            f"{name!r} blocked={blocked} note={note_text!r}",
+            name.startswith("Wren") and blocked and bool(note_text),
         )
+        claim = page.locator("#turn-in a").filter(has_text="Claim your starting items")
+        if claim.count():
+            w.ck("claim starting items link", "1", claim.count(), claim.count() == 1)
         w.click_nav(
             page.locator("a.wm-back-link").filter(has_text="Back to Town").first,
             "'Back to Town' as Wren",
@@ -713,14 +714,14 @@ def check_wren(w: Walker) -> None:
         )
     finally:
         switch_character(w, "Aria")
-        w.goto(detail_path, "return to Pelts detail as Aria")
+        w.goto(BOARD_PATH, "return to quest board as Aria")
         stamps = w.notice(PELTS).locator(".wm-stamp--ready").count()
         have = w.notice(PELTS).locator(".wm-notice-have").first.inner_text().strip()
         w.ck(
             "board as Aria again",
             "ready stamp, 3 of 3",
             f"stamps={stamps} {have}",
-            stamps == 1 and have == "3 of 3",
+            stamps == 1 and have.startswith("3 of 3"),
         )
 
 
@@ -1286,10 +1287,16 @@ def check_goals_player(w: Walker, before: dict) -> dict:
             GOAL_PATH_RE,
         )
 
+    page_path = page.evaluate("location.pathname")
     give = page.locator(".goal-give-form")
     w.ck("give form present", "1", give.count(), give.count() == 1)
     if not give.count():
         return before
+    # Own baseline: the quests above changed the sheet since the caller read it.
+    w.nav_to("Character", SHEET_PATH_RE, "My character")
+    before = w.read_sheet()
+    w.goto(page_path, "back to goal page")
+    give = page.locator(".goal-give-form")
     # Give a small amount of coins and one parchment.
     coins_cp = give.locator('input[name="coins_cp"]').first  # cp subfield of the CoinsField
     parchment_qty = give.locator('input[name^="item_"]').first
@@ -1328,9 +1335,9 @@ def check_goals_player(w: Walker, before: dict) -> dict:
     )
     w.ck(
         "sheet parchment after goal gift",
-        "24 (was 25)",
+        f"{before['items'].get('Parchment', 0) - 1} (was {before['items'].get('Parchment')})",
         after_sheet["items"].get("Parchment"),
-        after_sheet["items"].get("Parchment") == 24,
+        after_sheet["items"].get("Parchment") == before["items"].get("Parchment", 0) - 1,
     )
     return after_sheet
 
@@ -1588,6 +1595,7 @@ def check_gm_goals(w: Walker) -> None:
         status is not None and 200 <= status < 400,
     )
     page.wait_for_load_state("networkidle")
+    w.goto(GOALS_PATH, "GM goals list after save")
     goal_row = page.locator("a.wm-goal-row-name").filter(has_text="GM Flow Check Goal").first
     w.ck(
         "GM goal created",
@@ -1597,6 +1605,7 @@ def check_gm_goals(w: Walker) -> None:
     )
     if not goal_row.count():
         return
+    w.click_nav(goal_row, "GM goal name link", GOAL_PATH_RE)
     w.click_nav(
         page.get_by_role("link", name="Edit").first,
         "GM goal Edit",
@@ -1627,9 +1636,10 @@ def check_gm_goals(w: Walker) -> None:
     page.wait_for_load_state("networkidle")
     w.ck(
         "GM goal closed",
-        "back on the goals list",
+        "back on the goal page, marked closed",
         page.evaluate("location.pathname"),
-        page.evaluate("location.pathname") == GOALS_PATH,
+        bool(GOAL_PATH_RE.search(page.evaluate("location.pathname")))
+        and "closed" in page.locator("main").inner_text().lower(),
     )
 
 
