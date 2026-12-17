@@ -1,0 +1,3 @@
+summary = "Club admins get a Custom values page that lists species, classes and backgrounds players typed, and can add each as an option, use an existing one or keep it as custom."
+audience = "admin"
+stories = ["U517"]

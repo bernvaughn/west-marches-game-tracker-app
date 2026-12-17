@@ -1,0 +1,3 @@
+summary = "When a club goal is finished, the GM can pick which closed shops, upcoming quests and actions, or hidden map locations it opens for the whole club."
+audience = "gm"
+stories = ["U544"]

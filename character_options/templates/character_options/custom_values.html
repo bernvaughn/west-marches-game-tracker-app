@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Custom values - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Custom values" subtitle=club.name %}
+
+{% include "character_options/_options_nav.html" with active="custom" %}
+
+<p class="text-muted">Players typed these species, classes and backgrounds with "Other". Add one as an option, use an existing option, or keep it as custom for one character. Adding or using an option links every waiting sheet in the club.</p>
+
+{% if needing %}
+<section class="mb-4" aria-labelledby="needs-features-heading">
+  <h2 class="h5" id="needs-features-heading">Add features</h2>
+  <ul class="list-group">
+    {% for row in needing %}
+    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+      <span>{{ row.kind_label }} <strong>{{ row.option.name }}</strong> has no features yet.</span>
+      <span class="d-flex gap-2">
+        <a class="btn btn-sm btn-primary" href="{% url 'character_options:feature_list' club.slug row.kind row.option.pk %}">Add features</a>
+        <form method="post" action="{% url 'character_options:custom_dismiss' club.slug %}">
+          {% csrf_token %}
+          <input type="hidden" name="kind" value="{{ row.kind }}">
+          <input type="hidden" name="option" value="{{ row.option.pk }}">
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Dismiss</button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% for group in groups %}
+<section class="card mb-3" aria-label="{{ group.kind_label }} {{ group.display }}">
+  <div class="card-body">
+    <h2 class="h5">{{ group.kind_label }}: {{ group.display }}</h2>
+    <ul class="mb-3">
+      {% for character in group.characters %}
+      <li class="d-flex justify-content-between align-items-center gap-2">
+        <span><a href="{% url 'characters:detail' club.slug character.pk %}">{{ character.name }}</a> &middot; {{ character.owner.user.display_name }}</span>
+        <form method="post" action="{% url 'character_options:custom_keep' club.slug %}">
+          {% csrf_token %}
+          <input type="hidden" name="kind" value="{{ group.kind }}">
+          <input type="hidden" name="character" value="{{ character.pk }}">
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Keep custom</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{% url 'character_options:custom_add' club.slug %}" class="row g-2 mb-2">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="{{ group.kind }}">
+      <input type="hidden" name="key" value="{{ group.key }}">
+      {{ group.add_form.non_field_errors }}
+      <div class="col-md-5">
+        {{ group.add_form.name.errors }}
+        <label class="form-label" for="add-name-{{ group.kind }}-{{ forloop.counter }}">Official name</label>
+        <input class="form-control" id="add-name-{{ group.kind }}-{{ forloop.counter }}" name="name" maxlength="60" required value="{{ group.add_form.name.value|default_if_none:group.display }}">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="add-edition-{{ group.kind }}-{{ forloop.counter }}">Edition</label>
+        <select class="form-select" id="add-edition-{{ group.kind }}-{{ forloop.counter }}" name="edition">
+          {% for value, label in group.add_form.fields.edition.choices %}
+          <option value="{{ value }}"{% if value == group.add_form.edition.value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex align-items-end">
+        <button class="btn btn-primary" type="submit">Add as option</button>
+      </div>
+    </form>
+    {% if group.options %}
+    <form method="post" action="{% url 'character_options:custom_match' club.slug %}" class="row g-2">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="{{ group.kind }}">
+      <input type="hidden" name="key" value="{{ group.key }}">
+      <div class="col-md-9">
+        <label class="form-label" for="use-{{ group.kind }}-{{ forloop.counter }}">Use existing option</label>
+        <select class="form-select" id="use-{{ group.kind }}-{{ forloop.counter }}" name="option">
+          {% for option in group.options %}
+          <option value="{{ option.pk }}"{% if group.suggested and group.suggested.pk == option.pk %} selected{% endif %}>{{ option.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex align-items-end">
+        <button class="btn btn-outline-primary" type="submit">Use existing</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% empty %}
+{% if not needing %}<p>No custom values are waiting.</p>{% endif %}
+{% endfor %}
+{% endblock %}

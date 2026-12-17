@@ -42,7 +42,22 @@ class LocationForm(forms.ModelForm):
 
     class Meta:
         model = Location
-        fields = ["name", "color", "symbol", "player_notes", "gm_notes", "target_band"]
+        fields = [
+            "name",
+            "color",
+            "symbol",
+            "player_notes",
+            "gm_notes",
+            "target_band",
+            "revealed_to_club",
+        ]
+        help_texts = {
+            "revealed_to_club": (
+                "Every character in the club sees this location and its tile, "
+                "without finding it first."
+            )
+        }
+        labels = {"revealed_to_club": "Shown to the whole club"}
 
 
 class EncounterForm(forms.ModelForm):

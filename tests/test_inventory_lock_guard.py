@@ -763,6 +763,7 @@ SITES: dict[str, str] = {
     "items/services::convert_to_stacked": "exempt:admin item conversion",
     "items/services_rename/merge_items::_merge_items": "exempt:admin merge items",
     "player_items/resolve::resolve": "exempt:player item resolve",
+    "goals/giving::give": "exempt:club goal gifts are not shop actions",
     "player_characters/views/character_adjust::_handle": "exempt:admin/GM adjust",
     "player_characters/views/character_adjust::bulk_award": "exempt:admin/GM bulk award",
     "starting_equipment/magic::pick_item_for_slot": "exempt:magic claim step",

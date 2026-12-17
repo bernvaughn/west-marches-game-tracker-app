@@ -91,7 +91,48 @@ def options_needing_features(club):
 
 
 def pending_total(club):
-    return len(pending_groups(club)) + len(options_needing_features(club))
+    """Count pending groups and options needing features, with few queries."""
+    kept = set(
+        CustomValueReview.objects.for_club(club)
+        .filter(outcome=CustomValueReview.Outcome.KEPT)
+        .values_list("kind", "character_id", "value_key")
+    )
+    total = 0
+    for slug, kind in KINDS.items():
+        keys = set()
+        rows = (
+            Character.objects.for_club(club)
+            .filter(**{f"{kind.character_fk_field}__isnull": True})
+            .exclude(**{kind.character_text_field: ""})
+            .values_list("pk", kind.character_text_field)
+        )
+        for pk, text in rows:
+            key = value_key(text)
+            if key and (slug, pk, key) not in kept:
+                keys.add(key)
+        total += len(keys)
+    added = (
+        CustomValueReview.objects.for_club(club)
+        .filter(outcome=CustomValueReview.Outcome.ADDED, prompt_dismissed=False)
+        .values_list("kind", "species_id", "character_class_id", "background_id")
+        .distinct()
+    )
+    options = {}
+    for slug, sp, cl, bg in added:
+        option_id = {"species": sp, "classes": cl, "backgrounds": bg}[slug]
+        if option_id:
+            options[(slug, option_id)] = _REVIEW_FK[slug]
+    if options:
+        with_features = set(
+            OptionFeature.objects.for_club(club)
+            .exclude(choice_kind="subclass")
+            .values_list("species_id", "character_class_id", "background_id")
+        )
+        for (slug, option_id), _field in options.items():
+            index = {"species": 0, "classes": 1, "backgrounds": 2}[slug]
+            if not any(row[index] == option_id for row in with_features):
+                total += 1
+    return total
 
 
 def add_and_link(club, kind_slug, key, name, edition, by):

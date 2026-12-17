@@ -119,6 +119,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.request_memo.RequestMemoMiddleware",
     "config.middleware.HtmxLoginRedirectMiddleware",
     "django_otp.middleware.OTPMiddleware",
     "sandbox.middleware_limits.DemoLimitsMiddleware",
