@@ -10,7 +10,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 
 from accounts.features import feature_enabled
-from accounts.htmx import render_modal_or_page, set_hx_headers
+from accounts.htmx import is_htmx, render_modal_or_page, set_hx_headers
 from accounts.mixins import (
     CharacterContextMixin,
     ClubContextMixin,
@@ -28,6 +28,7 @@ from shops.buildings import FILLER_SHAPES
 from shops.buy_rules import buy_terms
 from shops.disenchant import removable_rows
 from shops.enchant_lines import enchant_price, live_lines, offers_enchanting
+from shops.greetings import greeting_for, record_visit
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.services import (
     closing_soon_on,
@@ -504,6 +505,11 @@ class ShopDetailView(
         context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         context.update(_inventory_context(character, shop))
         context["view_mode"] = view_mode
+        # An htmx GET (the inventory refresh) must not eat the sale flag
+        # before the greeting fragment reads it.
+        context["greeting"] = greeting_for(request, shop, character, consume=not is_htmx(request))
+        context["can_edit_lines"] = is_admin or self.is_game_master(request.user, self.club)
+        record_visit(shop, character)
         response = render_modal_or_page(
             request, "shops/browse/_detail_fragment.html", "shops/browse/detail.html", context
         )
@@ -532,6 +538,15 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         context["view_mode"] = view_mode
         response = render(request, "shops/browse/_stock.html", context)
         return remember_view(request, response)
+
+
+@method_decorator(club_member_required, name="dispatch")
+class GreetingFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
+    def get(self, request, club_slug, shop_id):
+        is_admin = self.is_club_admin(request.user, self.club)
+        shop, _open_now = _load_shop(self, shop_id, is_admin)
+        greeting = greeting_for(request, shop, selected_character(request), consume=True)
+        return render(request, "shops/browse/_greeting.html", {"shop": shop, "greeting": greeting})
 
 
 @method_decorator(club_member_required, name="dispatch")

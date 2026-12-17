@@ -820,3 +820,17 @@
   .wm-shop-enchanting-table td.num small { white-space: normal; display: block; }
   .wm-shop-enchanting-table td.actions .wm-sheet-note { white-space: normal; max-width: 7rem; margin: 0; }
 }
+
+/* Shopkeeper greeting bubble (U528) */
+.wm-shop-greeting { grid-area: greeting; align-self: center; justify-self: start; display: flex; flex-direction: column; gap: var(--wm-space-1); max-width: 32rem; margin-top: var(--wm-space-3); }
+.wm-shop-greeting-bubble { position: relative; background: var(--wm-surface-raised); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-md); padding: var(--wm-space-2) var(--wm-space-3); overflow-wrap: anywhere; font-style: italic; }
+.wm-shop-greeting-bubble::before { content: ""; position: absolute; top: -7px; left: var(--wm-space-4); width: 12px; height: 12px; background: var(--wm-surface-raised); border-left: 1px solid var(--wm-border); border-top: 1px solid var(--wm-border); transform: rotate(45deg); }
+.wm-shop-greeting-text { quotes: none; }
+.wm-shop-greeting-edit { font-size: var(--wm-text-sm); }
+.wm-shop-banner--greets { grid-template-areas: "keeper actions" "greeting greeting" "about about"; }
+@media (min-width: 576px) {
+  .wm-shop-banner--greets { grid-template-areas: "keeper greeting actions" "keeper about actions"; }
+  .wm-shop-greeting { margin-top: 0; }
+  .wm-shop-greeting-bubble::before { top: 50%; left: -7px; margin-top: -6px; border: 0; border-left: 1px solid var(--wm-border); border-bottom: 1px solid var(--wm-border); }
+}
+@media print { .wm-shop-greeting { display: none; } }

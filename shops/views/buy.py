@@ -17,6 +17,7 @@ from player_characters.life import LifeError, buy_block_reason
 from player_characters.selection import selected_character
 from shops.buying import buy as buy_service
 from shops.forms.buy import BuyForm
+from shops.greetings import mark_sale
 from shops.models import Shop, ShopStock
 from shops.services import PriceChanged, ShopError, format_vs_base_text, is_open, sell_price
 from shops.views.browse import _confirm_modal_context, _parse_quantity, add_recent_shop
@@ -98,6 +99,7 @@ def buy(request, club_slug, shop_id, stock_id):
             else:
                 messages.success(request, entry.note)
                 add_recent_shop(request, shop.pk)
+                mark_sale(request, shop, character)
                 return htmx_or_redirect(
                     request,
                     reverse("shops:detail", kwargs={"club_slug": club_slug, "shop_id": shop.pk}),
