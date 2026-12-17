@@ -1,11 +1,13 @@
 """Tests for email layout and styling."""
 
 import re
+from datetime import timedelta
 
 import pytest
+from django.utils import timezone
 
 from accounts.design_tokens import contrast_ratio
-from accounts.models import Club, Membership, User
+from accounts.models import Club, JoinRequest, Membership, User
 from mail.builders import render_email
 from mail.builders_email_change import (
     build_confirm_email,
@@ -163,6 +165,13 @@ def test_welcome_email_layout():
 def test_added_to_club_email_layout():
     """Test added_to_club email uses shared layout."""
     club, user, membership = _make_club_and_user()
+    offer = JoinRequest.objects.create(
+        club=club,
+        user=user,
+        source=JoinRequest.Source.EMAIL,
+        character_name="Borin",
+        expires_at=timezone.now() + timedelta(days=14),
+    )
 
     subject, text, html = render_email(
         "added_to_club",
@@ -170,7 +179,11 @@ def test_added_to_club_email_layout():
         {
             "club": club,
             "site_url": "https://example.com",
-            "subject": "You've been added to Test Club",
+            "subject": "Test Club invited you to join",
+            "inviter": user,
+            "offer": offer,
+            "accept_url": "https://example.com/invitations/1/accept/",
+            "roles": "Player",
         },
         club,
     )
@@ -178,9 +191,13 @@ def test_added_to_club_email_layout():
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
     _assert_contrast_pairs()
-    assert 'href="https://example.com"' in html
-    assert "Go to Downtime Market" in html
-    assert "You've been added to <strong>Test Club</strong>!" in html
+    assert 'href="https://example.com/invitations/1/accept/"' in html
+    assert "See the invitation" in html
+    assert "invited you to join <strong>Test Club</strong>" in html
+    assert "The invitation stays open until" in html
+    assert "Roles: Player" in html
+    assert "Character: Borin" in html
+    assert "If you did not expect this" in html
 
 
 def test_password_reset_email_layout():
@@ -462,7 +479,14 @@ def test_all_emails_have_title():
         render_email(
             "added_to_club",
             "added_to_club",
-            {"club": club, "site_url": "https://example.com", "subject": "Added"},
+            {
+                "club": club,
+                "site_url": "https://example.com",
+                "subject": "Added",
+                "inviter": user,
+                "accept_url": "https://example.com/invitations/1/accept/",
+                "roles": "Player",
+            },
             club,
         ),
         render_email(

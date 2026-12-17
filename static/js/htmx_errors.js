@@ -81,6 +81,11 @@ const TOAST_COPY = {
 /** Show a toast when a request outside the modal fails. */
 function showErrorToast(evt) {
   const detail = evt.detail || {};
+  const elt = detail.elt;
+  // Badge placeholders opt out: a failed badge fetch shows nothing.
+  if (elt && elt.closest && elt.closest("[data-wm-quiet-errors]")) {
+    return;
+  }
   const target = detail.target;
   if (target && target.matches && target.matches("#app-modal .modal-content")) {
     return;
@@ -90,7 +95,6 @@ function showErrorToast(evt) {
   }
   const status = detail.xhr ? detail.xhr.status : 0;
   if (evt.type !== "htmx:sendError" && status === 400) {
-    const elt = detail.elt;
     if (elt && elt.closest && elt.closest("[data-swap-on-400]")) {
       return;
     }

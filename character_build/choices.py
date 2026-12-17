@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from accounts.models import Membership
+from accounts.permissions import membership_in
 from character_options import rules
 from player_characters import life
 
@@ -238,7 +238,7 @@ def restore_pick(character, feature, slot):
 
 
 def _membership(user, character):
-    return Membership.objects.current().filter(user=user, club_id=character.club_id).first()
+    return membership_in(user, character.club_id)
 
 
 def _is_staff(membership):
