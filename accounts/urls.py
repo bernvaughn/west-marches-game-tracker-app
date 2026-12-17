@@ -15,6 +15,7 @@ from .views import (
     passwords,
     people,
     review_inbox,
+    pins,
 )
 
 app_name = "accounts"
@@ -130,4 +131,8 @@ urlpatterns = [
         name="review_inbox_preview",
     ),
     path("review/decide/", review_inbox.review_inbox_decide, name="review_inbox_decide"),
+    # GM home pins (U572)
+    path("home/pins/pin/", pins.pin, name="home_pin"),
+    path("home/pins/unpin/", pins.unpin, name="home_unpin"),
+    path("home/pins/move/", pins.move, name="home_pin_move"),
 ]
