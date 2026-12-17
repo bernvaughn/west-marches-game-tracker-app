@@ -1,0 +1,3 @@
+summary = "Game masters and club admins can set a club goal with coins, items and downtime points to collect, edit it, and close it."
+audience = "gm"
+stories = ["U540"]

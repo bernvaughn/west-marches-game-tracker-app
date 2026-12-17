@@ -245,7 +245,15 @@ def test_town_fixture_unique_per_club_and_kind(club):
 
 def test_kind_registry_agrees_with_street_kinds():
     assert kind_feature_agrees_with_street_kinds()
-    assert KIND_ORDER == ("shop", "quest", "downtime", "cartographer", "graveyard", "stall")
+    assert KIND_ORDER == (
+        "shop",
+        "quest",
+        "downtime",
+        "goal",
+        "cartographer",
+        "graveyard",
+        "stall",
+    )
     assert KINDS["quest"].default_building == "guild_hall"
     assert KINDS["downtime"].default_building == "inn"
     assert KINDS["cartographer"].default_building == "tower"

@@ -758,7 +758,7 @@ def test_admin_turns_club_goals_off_and_on(club_admin, login, club):
     assert r.status_code == 200
     body = r.content.decode()
     assert 'id="features-confirm"' in body
-    assert "No open work" in body
+    assert "Open goals" in body
     club.refresh_from_db()
     assert "goals" not in club.disabled_features
 

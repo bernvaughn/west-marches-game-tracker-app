@@ -30,6 +30,7 @@ from shops.disenchant import removable_rows
 from shops.enchant_lines import enchant_price, live_lines, offers_enchanting
 from shops.greetings import greeting_for, record_visit
 from shops.models import FavoriteShop, Shop, ShopStock
+from shops.scenery import town_scene
 from shops.services import (
     closing_soon_on,
     is_open,
@@ -291,10 +292,22 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 lot.is_favorite = lot.shop.pk in favorite_shop_ids
             elif lot.stall is not None:
                 lot.is_favorite = lot.stall.pk in favorite_stall_ids
+        scene = town_scene(self.club, timezone.now())
+        subtitle = f"{scene.label}."
+        if scene.bunting:
+            subtitle += " Session day: the bunting is up."
+        header_links = []
+        if feature_enabled(self.club, "goals"):
+            header_links.append(
+                {"url": reverse("goals:index", args=[self.club.slug]), "label": "Club goals"}
+            )
         return render(
             request,
             "shops/browse/index.html",
             {
+                "scene": scene,
+                "subtitle": subtitle,
+                "header_links": header_links,
                 "has_buildings": any(not lot.is_blank for lot in lots),
                 "lots": lots,
                 "recent_shop_ids": recent_shop_ids,

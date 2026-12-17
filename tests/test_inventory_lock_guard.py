@@ -754,6 +754,8 @@ SITES: dict[str, str] = {
     "player_characters/views/character_consume::player_consume": "blocked:player_consume",
     # Exempt: admin/GM, system, claim steps, etc.
     "accounts/views/inbox::_apply_grant": "exempt:admin grant via inbox",
+    "play_sessions/wrapup::save_wrapup": "exempt:GM wrap-up awards",
+    "play_sessions/wrapup::undo_wrapup": "exempt:GM wrap-up undo",
     "accounts/views/inbox::_apply_batch_grant": "exempt:admin batch grant via inbox",
     "agent_access/services/confirm::confirm_batch": "exempt:MCP agent batch confirm",
     "agent_access/services/reversal::reverse_batch": "exempt:admin reversal",
@@ -763,6 +765,7 @@ SITES: dict[str, str] = {
     "items/services::convert_to_stacked": "exempt:admin item conversion",
     "items/services_rename/merge_items::_merge_items": "exempt:admin merge items",
     "player_items/resolve::resolve": "exempt:player item resolve",
+    "goals/giving::give": "exempt:club goal gifts are not shop actions",
     "player_characters/views/character_adjust::_handle": "exempt:admin/GM adjust",
     "player_characters/views/character_adjust::bulk_award": "exempt:admin/GM bulk award",
     "starting_equipment/magic::pick_item_for_slot": "exempt:magic claim step",

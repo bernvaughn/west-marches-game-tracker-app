@@ -59,7 +59,7 @@ def corral(request, club_slug):
     if character.is_dead or character.is_archived:
         read_only_reason = act_block_reason(character)
     elif not is_owner:
-        read_only_reason = "You are viewing another character's corral."
+        read_only_reason = "You are viewing another character's pets."
     else:
         read_only_reason = ""
 

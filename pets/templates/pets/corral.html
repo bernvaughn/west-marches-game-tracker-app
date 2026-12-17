@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load accounts_tags coins %}
-{% block title %}Corral · {{ club.name }}{% endblock %}
+{% block title %}Pets · {{ club.name }}{% endblock %}
 
 {% block content %}
-{% include "components/page_header.html" with title="Corral" subtitle=character.name %}
+{% include "components/page_header.html" with title="Pets" subtitle=character.name %}
 {% if read_only_reason %}
 <div class="alert alert-info wm-alert" role="status">
   {% include "components/icon.html" with name="info-circle-fill" %}

@@ -40,7 +40,7 @@ def open_work_counts(club, key: str) -> list[tuple[str, int]]:
     elif key == "multiclassing":
         return _multiclassing_open_work(club)
     elif key == "goals":
-        return [("No open work", 0)]
+        return _goals_open_work(club)
     else:
         return [("Unknown feature", 0)]
 
@@ -113,6 +113,13 @@ def _downtime_open_work(club) -> list[tuple[str, int]]:
     return [
         ("Pending downtime requests", pending_count),
     ]
+
+
+def _goals_open_work(club) -> list[tuple[str, int]]:
+    """Goals still taking gifts."""
+    from goals.models import ClubGoal
+
+    return [("Open goals", ClubGoal.objects.for_club(club).filter(status="open").count())]
 
 
 def _map_open_work(club) -> list[tuple[str, int]]:

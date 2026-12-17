@@ -31,7 +31,7 @@ from shops.town import slot_gap, town_places
 from shops.views.browse import STREET_ROW, street_lots, street_stalls
 from shops.views.manage_enchantments import line_rows
 
-PLACE_KINDS = ("shop", "quest", "downtime", "cartographer", "graveyard")
+PLACE_KINDS = ("shop", "quest", "downtime", "goal", "cartographer", "graveyard")
 
 
 def _back(club_slug, shop):
@@ -66,7 +66,7 @@ def street_settings(request, club_slug):
 def street_editor(request, club_slug):
     """Drag-and-drop grid to set the club's place street order visually.
 
-    Lists shops, quests, downtime actions, cartographer and graveyard in one
+    Lists shops, quests, downtime actions, club goals, cartographer and graveyard in one
     list. Admin can add/remove blank lots before each place.
     """
     club = request.club
@@ -87,7 +87,7 @@ def street_editor(request, club_slug):
     today = timezone.localdate()
 
     if request.method == "POST":
-        # Parse ordered place keys (shop:12, quest:3, downtime:5, cartographer, graveyard)
+        # Parse ordered place keys (shop:12, quest:3, downtime:5, goal:2, cartographer, graveyard)
         # Backward compatibility: shop_order uses bare shop IDs
         raw = request.POST.getlist("place_order")
         if not raw:

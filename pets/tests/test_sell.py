@@ -549,7 +549,7 @@ class TestSellView:
 
         assert response.status_code == 200
         # Redirected to corral
-        assert "corral" in response.request["PATH_INFO"]
+        assert response.request["PATH_INFO"] == reverse("pets:corral", args=[club.slug])
         # Success message
         messages = list(response.context["messages"])
         assert len(messages) == 1

@@ -5,9 +5,12 @@ from core.admin_safety import DeleteBlockedByHistoryMixin
 
 from .models import (
     Club,
+    ClubInviteLink,
     ClubTransfer,
+    JoinRequest,
     Membership,
     Message,
+    NavPin,
     PasswordHistory,
     SiteFeedback,
     SiteSettings,
@@ -127,3 +130,33 @@ class ClubTransferAdmin(ReadOnlyAdmin):
     list_filter = ["status"]
     search_fields = ["club_name", "from_owner__email", "to_owner__email"]
     ordering = ["-created_at"]
+
+
+@admin.register(ClubInviteLink)
+class ClubInviteLinkAdmin(ReadOnlyAdmin):
+    """Invite links clubs have made."""
+
+    list_display = ["club", "label", "created_by", "created_at", "expires_at", "disabled_at"]
+    search_fields = ["club__name", "label"]
+    ordering = ["-created_at"]
+
+
+@admin.register(JoinRequest)
+class JoinRequestAdmin(ReadOnlyAdmin):
+    """Requests to join a club and email offers."""
+
+    list_display = ["club", "user", "source", "status", "created_at", "decided_at"]
+    list_filter = ["source", "status"]
+    search_fields = ["club__name", "user__email"]
+    ordering = ["-created_at"]
+
+
+@admin.register(NavPin)
+class NavPinAdmin(ReadOnlyAdmin):
+    """A member's pinned home links (read-only log)."""
+
+    list_display = ["membership", "url_name", "position"]
+    list_filter = ["membership__club"]
+    search_fields = ["membership__user__email", "url_name"]
+    autocomplete_fields = ["membership"]
+    ordering = ["membership", "position"]

@@ -42,3 +42,11 @@ class VersionedStaticFilesStorage(StaticFilesStorage):
         if version and "?" not in url:
             url += f"?v={version}"
         return url
+
+    def post_process(self, paths, dry_run=False, **options):
+        if dry_run:
+            return
+        from config.static_bundles import build_bundles
+
+        for name in build_bundles(self):
+            yield name, name, True

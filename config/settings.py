@@ -119,6 +119,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.request_memo.RequestMemoMiddleware",
     "config.middleware.HtmxLoginRedirectMiddleware",
     "django_otp.middleware.OTPMiddleware",
     "sandbox.middleware_limits.DemoLimitsMiddleware",
@@ -269,6 +270,11 @@ RATELIMIT_PASSWORD_ATTEMPTS = int(os.environ.get("RATELIMIT_PASSWORD_ATTEMPTS", 
 RATELIMIT_PASSWORD_WINDOW = int(os.environ.get("RATELIMIT_PASSWORD_WINDOW", "3600"))  # seconds
 RATELIMIT_WHITELIST_ATTEMPTS = int(os.environ.get("RATELIMIT_WHITELIST_ATTEMPTS", "30"))
 RATELIMIT_WHITELIST_WINDOW = int(os.environ.get("RATELIMIT_WHITELIST_WINDOW", "3600"))  # seconds
+# Invite links: asking to join a club, and signing up through a link.
+RATELIMIT_JOIN_ATTEMPTS = int(os.environ.get("RATELIMIT_JOIN_ATTEMPTS", "20"))
+RATELIMIT_JOIN_WINDOW = int(os.environ.get("RATELIMIT_JOIN_WINDOW", "3600"))  # seconds
+RATELIMIT_SIGNUP_ATTEMPTS = int(os.environ.get("RATELIMIT_SIGNUP_ATTEMPTS", "5"))
+RATELIMIT_SIGNUP_WINDOW = int(os.environ.get("RATELIMIT_SIGNUP_WINDOW", "3600"))  # seconds
 RATELIMIT_EMAIL_CHANGE_ATTEMPTS = int(os.environ.get("RATELIMIT_EMAIL_CHANGE_ATTEMPTS", "3"))
 RATELIMIT_EMAIL_CHANGE_WINDOW = int(
     os.environ.get("RATELIMIT_EMAIL_CHANGE_WINDOW", "3600")

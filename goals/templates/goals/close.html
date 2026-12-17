@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Close {{ goal.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Close "|add:goal.name %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Before you close" %}
+<ul>
+  <li>The goal stops taking gifts.</li>
+  <li>Gifts stay spent. Nobody gets coins, items or points back.</li>
+  <li>The goal leaves the Town street.</li>
+</ul>
+<form method="post" class="wm-form-actions">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-danger">Close goal</button>
+  <a class="btn btn-outline-secondary" href="{% url 'goals:detail' club.slug goal.pk %}">Cancel</a>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

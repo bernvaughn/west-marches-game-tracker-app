@@ -101,7 +101,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         key="pets",
         label="Pets",
-        hides="Corral, shared pets page, pet awards, selling pets, and the sheet pet panel",
+        hides="Your pets page, the club pets page, pet awards, selling pets, and the sheet panel",
         namespaces=("pets",),
         url_names=(),
         depends_on="Pets, histories and sale percentage are kept when off",

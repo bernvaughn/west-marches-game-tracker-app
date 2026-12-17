@@ -1,3 +1,4 @@
+import secrets
 from datetime import timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -6,10 +7,12 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Now
 from django.utils import timezone
 
 from character_options.editions import CLUB_EDITION_CHOICES, DEFAULT_EDITION
 from config import plans
+from core.request_memo import memo
 
 from .scoping import ClubScopedManager, ClubScopedQuerySet
 
@@ -202,6 +205,97 @@ class ClubTransfer(models.Model):
         super().save(*args, **kwargs)
 
 
+def new_token():
+    return secrets.token_urlsafe(24)
+
+
+class ClubInviteLink(models.Model):
+    club_path = "club"
+
+    club = models.ForeignKey("Club", on_delete=models.CASCADE, related_name="invite_links")
+    token = models.CharField(max_length=64, unique=True, default=new_token)
+    label = models.CharField(max_length=100, blank=True, default="", db_default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now, db_default=Now())
+    expires_at = models.DateTimeField()
+    disabled_at = models.DateTimeField(null=True, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Invite link for club {self.club_id} ({self.label or self.pk})"
+
+    def is_live(self, now=None):
+        now = now or timezone.now()
+        return self.disabled_at is None and self.expires_at > now
+
+
+class JoinRequest(models.Model):
+    club_path = "club"
+
+    class Source(models.TextChoices):
+        LINK = "link", "Invite link"
+        EMAIL = "email", "Email offer"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        EXPIRED = "expired", "Expired"
+
+    club = models.ForeignKey("Club", on_delete=models.CASCADE, related_name="join_requests")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="join_requests"
+    )
+    source = models.CharField(
+        max_length=10, choices=Source.choices, default=Source.LINK, db_default=Source.LINK
+    )
+    link = models.ForeignKey(
+        ClubInviteLink, null=True, blank=True, on_delete=models.SET_NULL, related_name="requests"
+    )
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING, db_default=Status.PENDING
+    )
+    is_game_master = models.BooleanField(default=False, db_default=False)
+    is_club_admin = models.BooleanField(default=False, db_default=False)
+    character_name = models.CharField(max_length=200, blank=True, default="", db_default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now, db_default=Now())
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["club", "status"], name="joinrequest_club_status_idx")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["club", "user"],
+                condition=models.Q(status="pending"),
+                name="joinrequest_one_pending",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} to club {self.club_id} ({self.source}, {self.status})"
+
+    def is_expired(self, now=None):
+        now = now or timezone.now()
+        return self.expires_at is not None and self.expires_at <= now
+
+
 class MembershipQuerySet(ClubScopedQuerySet):
     def current(self):
         """Memberships that have not been deactivated."""
@@ -253,6 +347,30 @@ class Membership(models.Model):
                 "deactivated_note",
             ]
         )
+
+
+class NavPin(models.Model):
+    """A link a GM or club admin pinned on the club home (U572).
+
+    One row per (membership, url_name). Pins are per membership, so a GM's
+    pins in club A never show in club B. A row stays in the database when its
+    link becomes invisible; it is just hidden until the link comes back.
+    """
+
+    club_path = "membership__club"
+
+    membership = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="nav_pins")
+    url_name = models.CharField(max_length=100)
+    position = models.PositiveSmallIntegerField(default=0, db_default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["membership", "url_name"], name="unique_nav_pin")
+        ]
+
+    def __str__(self):
+        return f"{self.membership_id} pinned {self.url_name}"
 
 
 class WhitelistEntry(models.Model):
@@ -337,8 +455,7 @@ class SiteSettings(models.Model):
 
     @classmethod
     def load(cls):
-        obj, _ = cls.objects.get_or_create(pk=1)
-        return obj
+        return memo(("site_settings",), lambda: cls.objects.get_or_create(pk=1)[0])
 
 
 class SiteFeedback(models.Model):

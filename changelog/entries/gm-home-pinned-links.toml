@@ -1,0 +1,3 @@
+summary = "The GM home now shows a short Pinned list and a collapsible All tools list instead of a tile for every navigation link. GMs and club admins can pin up to 12 links, reorder them, and the list is per club membership."
+audience = "gm"
+stories = ["U572"]

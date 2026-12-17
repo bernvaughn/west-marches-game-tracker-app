@@ -21,7 +21,9 @@ from .views import (
     fallen,
     selection,
     stats,
+    todo_badges,
 )
+from .views.character_guided import GuidedStep1View, GuidedStep2View
 
 app_name = "characters"
 urlpatterns = [
@@ -31,7 +33,10 @@ urlpatterns = [
     path("fallen/", fallen.fallen, name="fallen"),
     path("directory/", characters.DirectoryView.as_view(), name="directory"),
     path("new/", characters.CreateView.as_view(), name="create"),
+    path("new/guided/", GuidedStep1View.as_view(), name="guided"),
+    path("new/guided/details/", GuidedStep2View.as_view(), name="guided_details"),
     path("select/", selection.select, name="select"),
+    path("todo-badges/", todo_badges.todo_badges, name="todo_badges"),
     path("slips/", character_slips.slips, name="slips"),
     path("slips/print/", character_slips.slips_print, name="slips_print"),
     path("<int:pk>/", characters.DetailView.as_view(), name="detail"),

@@ -26,7 +26,7 @@
           <span class="flex-grow-1">{{ c.name }}</span>
           {% include "player_characters/characters/_life_badge.html" with character=c %}
           {% if ctx.coins %}<span class="small text-muted">{{ ctx.coins }}</span>{% endif %}
-          {% if ctx.todo > 0 %}<span class="wm-badge wm-badge--warning">{{ ctx.todo }} to do</span>{% endif %}
+          {% if not c|is_dead %}<span class="wm-todo-slot-{{ c.pk }}"><span class="wm-badge wm-badge--warning invisible" aria-hidden="true">0 to do</span></span>{% endif %}
           {% feature_on "downtime" %}{% if ctx.downtime > 0 %}<span class="wm-badge wm-badge--success">DT {{ ctx.downtime }}</span>{% endif %}{% endfeature_on %}
           {% if c == selected_character %}<span class="visually-hidden">(current)</span>{% endif %}
         </a>
@@ -35,14 +35,15 @@
     </ul>
   </div>
   <noscript><button type="submit" class="btn btn-sm btn-outline-primary">Switch</button></noscript>
+  <!-- One request per page fills every to-do slot (top bar and Town header) after load. -->
+  <span hidden data-wm-quiet-errors hx-get="{% url 'characters:todo_badges' club.slug %}" hx-trigger="load" hx-swap="none"></span>
 </form>
 {% elif selected_character %}
-{% with ctx=selected_character|character_summary %}
+{% selected_summary chars_ctx selected_character as ctx %}
 <span class="navbar-text character-name">
   Acting as {{ selected_character.name }}{% include "player_characters/characters/_life_badge.html" with character=selected_character compact=True %}
   {% if ctx.coins %} · {{ ctx.coins }}{% endif %}
   {% if ctx.junk_qty > 0 %} · <span class="wm-badge wm-badge--warning">Junk {{ ctx.junk_qty }}</span>{% endif %}
   {% feature_on "downtime" %}{% if ctx.downtime > 0 %} · <span class="wm-badge wm-badge--success">DT {{ ctx.downtime }}</span>{% endif %}{% endfeature_on %}
 </span>
-{% endwith %}
 {% else %}<span class="navbar-text character-name">No character</span>{% endif %}
