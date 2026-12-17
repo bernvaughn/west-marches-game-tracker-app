@@ -743,10 +743,21 @@ def check_achievements_card(w: Walker) -> None:
         give == 0 and remove == 0,
     )
     w.ck(
-        "sheet: Achievements card visible in print media",
+        "sheet: Achievements card visible on screen",
         "visible",
         "visible" if card.is_visible() else "hidden",
         card.is_visible(),
+    )
+    # The sheet hides every section in print; the year in review prints achievements.
+    w.page.emulate_media(media="print")
+    time.sleep(0.3)
+    hidden_in_print = not card.is_visible()
+    w.page.emulate_media(media="screen")
+    w.ck(
+        "sheet: Achievements card hidden in print media (year review prints it)",
+        "hidden",
+        "hidden" if hidden_in_print else "visible",
+        hidden_in_print,
     )
 
 
