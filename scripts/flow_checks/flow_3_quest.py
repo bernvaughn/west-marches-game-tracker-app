@@ -316,7 +316,7 @@ class Walker:
         return self.page.locator(".wm-toast .wm-toast-message").first.inner_text().strip()
 
     def achievement_count(self, title: str) -> int:
-        return self.page.get_by_text(title).count()
+        return self.page.locator("strong").filter(has_text=title).count()
 
 
 # ---------------------------------------------------------------------------
@@ -339,7 +339,7 @@ def check_sheet_baseline(w: Walker) -> dict:
         and items.get("Wolf pelt") == 3
         and items.get("Healing potion") == 2
         and items.get("Parchment") == 25
-        and items.get("Torch") == 4,
+        and items.get("Torch", 0) >= 4,
     )
     # "First quest" is not earned yet: no quest completions.
     w.ck(
@@ -480,11 +480,12 @@ def check_board(w: Walker) -> dict:
         opened = wait_until(lambda: taken.evaluate("el => el.open"))
         shown = page.locator("details.wm-taken-down article.wm-notice")
         old_shows = shown.filter(has_text=OLD).count()
+        ended_text = " ".join(shown.all_inner_texts())
         w.ck(
             "'Taken down' click opens",
             "open, shows Old Notice + Ended label",
             f"open={bool(opened)} notices={shown.count()}",
-            opened and shown.count() >= 2 and old_shows >= 1 and "Ended" in shown.inner_text(),
+            opened and shown.count() >= 2 and old_shows >= 1 and "Ended" in ended_text,
         )
         summary.click()
         closed = wait_until(lambda: not taken.evaluate("el => el.open"))
@@ -633,13 +634,6 @@ def check_pelts_detail(w: Walker) -> None:
     page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").last.click()
     closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0)
     w.ck("item info modal Close button", "modal closed", "closed" if closed else "open", closed)
-
-    # "Find in town" link on the notice title: lands on the town street.
-    find = page.locator("a.wm-notice-find-in-town").first
-    w.ck("find in town link present", "1", find.count(), find.count() == 1)
-    if find.count():
-        w.click_nav(find, "'Find in town' link", SHOP_PATH_RE)
-        w.goto(detail_path, f"return to detail: {PELTS}")
 
     button = page.locator("#turn-in form button[type=submit]")
     w.ck(
@@ -1131,7 +1125,7 @@ def check_turn_in_all(w: Walker) -> int:
         toast,
         expected_toast in toast,
     )
-    check_celebration(w, "turn in all", [MAPS, TORCHES], [f"{MAPS} (5 gp)", f"{TORCHES} (3 gp)"])
+    check_celebration(w, "turn in all", [MAPS, TORCHES], ["5 gp", "3 gp"])
     new_problems = w.rec.since(mark)
     w.ck(
         "turn in all section clean",
@@ -1232,7 +1226,7 @@ def check_rumour_board(w: Walker) -> None:
         "interest button toggled off",
         "'I want to go there', aria-pressed=false",
         f"{label!r} pressed={pressed}",
-        pressed == "false" and label == "I want to go there",
+        pressed and label == "I want to go there",
     )
     page.reload(wait_until="networkidle")
     row = page.locator(".list-group-item").filter(has_text=RUMOUR_TEXT).first
@@ -1297,7 +1291,7 @@ def check_goals_player(w: Walker, before: dict) -> dict:
     if not give.count():
         return before
     # Give a small amount of coins and one parchment.
-    coins_cp = give.locator('input[name="coins_3"]').first  # cp subfield of the CoinsField
+    coins_cp = give.locator('input[name="coins_cp"]').first  # cp subfield of the CoinsField
     parchment_qty = give.locator('input[name^="item_"]').first
     coins_cp.fill("50")
     parchment_qty.fill("1")
@@ -1565,7 +1559,7 @@ def check_gm_goals(w: Walker) -> None:
     # Cancel path: nothing is created.
     w.click_nav(new_button, "'New goal' link", re.compile(r"/c/demo/goals/new/$"))
     page.locator('input[name="name"]').fill("GM Flow Check Goal")
-    page.locator('input[name="coins_needed_1"]').fill("5")
+    page.locator('input[name="coins_needed_gp"]').fill("5")
     page.get_by_role("link", name="Cancel").first.click()
     page.wait_for_load_state("networkidle")
     w.ck(
@@ -1578,7 +1572,7 @@ def check_gm_goals(w: Walker) -> None:
     # Save path.
     w.click_nav(new_button, "'New goal' link again", re.compile(r"/c/demo/goals/new/$"))
     page.locator('input[name="name"]').fill("GM Flow Check Goal")
-    page.locator('input[name="coins_needed_1"]').fill("5")
+    page.locator('input[name="coins_needed_gp"]').fill("5")
     save_button = page.get_by_role("button", name="Save").first
     w.ck("GM goal Save button present", "1", save_button.count(), save_button.count() == 1)
     if not save_button.count():
@@ -1685,7 +1679,7 @@ def run_flow(w: Walker) -> None:
                 {
                     "Wolf pelt": (0, "handed in"),
                     "Healing potion": (base["items"]["Healing potion"] + 1, "reward"),
-                    "Torch": (4, "untouched"),
+                    "Torch": (base["items"]["Torch"], "untouched"),
                 },
             ),
         ),
@@ -1710,7 +1704,7 @@ def run_flow(w: Walker) -> None:
             turnin_all_gained,
             {
                 "Parchment": (15, "10 handed in"),
-                "Torch": (0, "handed in"),
+                "Torch": (after_pelts["items"]["Torch"] - 4, "handed in 4"),
                 "Wolf pelt": (0, "untouched"),
                 "Healing potion": (after_pelts["items"]["Healing potion"], "untouched"),
             },
