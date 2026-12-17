@@ -304,9 +304,9 @@ class RumourInterest(models.Model):
 
 
 # New models for wrap-up functionality
-class SessionWrapup(AppendOnlyModel):
+class SessionWrapup(models.Model):
     """A single wrap-up record for a play session."""
-    
+
     club_path = "session__club"
 
     session = models.ForeignKey(
@@ -349,6 +349,9 @@ class SessionWrapup(AppendOnlyModel):
             ),
         ]
 
+    def __str__(self):
+        return f"Wrap-up for {self.session}"
+
     @property
     def is_active(self):
         return self.undone_at is None
@@ -356,7 +359,7 @@ class SessionWrapup(AppendOnlyModel):
 
 class WrapupXP(models.Model):
     """XP award for a character for a given wrap-up."""
-    
+
     club_path = "wrapup__session__club"
 
     wrapup = models.ForeignKey(

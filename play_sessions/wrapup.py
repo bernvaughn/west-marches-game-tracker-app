@@ -1,104 +1,259 @@
 """Service layer for managing session wrap-ups and XP awards."""
 
-from django.db import transaction
-from django.db.models import Q
+from dataclasses import dataclass, field
 
-from accounts.scoping import ClubScopedManager
+from django.db import IntegrityError, transaction
+from django.db.models import F
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+from accounts.features import feature_enabled
+from downtime.services import award as award_points
+from ledger.services import InsufficientFunds, Line, record_many
+from map.models import Location, LocationCredit
+from map.services import add_to_credit
+from play_sessions.core import to_club_local
+from play_sessions.models import PlaySession, SessionAttendance, SessionWrapup, WrapupXP
+from play_sessions.services_attendance import save_attendance
 from player_characters.models import Character
-from play_sessions.models import PlaySession, SessionWrapup, WrapupXP
-from ledger.models import LedgerEntry
-from downtime.models import DowntimePointEntry
 
 
+class WrapupError(Exception):
+    """Base exception for wrap-up errors."""
+
+
+class WrapupExists(WrapupError):
+    """Raised when a wrap-up already exists for the session."""
+
+
+class WrapupNotUndoable(WrapupError):
+    """Raised when a wrap-up cannot be undone."""
+
+
+@dataclass
 class WrapupData:
     """Container for data needed to perform a wrap-up."""
 
-    def __init__(
-        self,
-        session: PlaySession,
-        character: Character,
-        points: int,
-        ledger_entry_ids: list[int] | None = None,
-        point_entry_ids: list[int] | None = None,
-    ):
-        self.session = session
-        self.character = character
-        self.points = points
-        self.ledger_entry_ids = ledger_entry_ids or []
-        self.point_entry_ids = point_entry_ids or []
+    played: dict[Character, bool] = field(default_factory=dict)
+    recap: str | None = None
+    loot: dict[Character, list[Line]] = field(default_factory=dict)
+    xp: dict[Character, int] = field(default_factory=dict)
+    points: dict[Character, int] = field(default_factory=dict)
+    map_credits: list[tuple[Location, str]] = field(default_factory=list)
 
-    def save(self) -> SessionWrapup:
-        """Save the wrap-up data in a single atomic transaction."""
-        if SessionWrapup.objects.filter(
-            session=self.session, undone_at__isnull=True
-        ).exists():
-            raise ValueError("WrapupExists")
 
+def save_wrapup(session: PlaySession, by, data: WrapupData) -> SessionWrapup:
+    """Atomic service function to save a wrap-up."""
+    if session.cancelled:
+        raise WrapupError("Cannot wrap up a cancelled session.")
+
+    # Lock session row; refuse an active wrap-up
+    session = PlaySession.objects.select_for_update().get(pk=session.pk)
+    if session.wrapups.filter(undone_at__isnull=True).exists():
+        raise WrapupExists("A wrap-up already exists for this session.")
+
+    # Validate before any write
+    club = session.club
+    for character in data.played.keys():
+        if character.club_id != club.id:
+            raise WrapupError(f"Character {character} is not in the session's club.")
+    for character, lines in data.loot.items():
+        if character.club_id != club.id:
+            raise WrapupError(f"Character {character} is not in the session's club.")
+        for line in lines:
+            if line.item and line.item.club_id != club.id:
+                raise WrapupError(f"Item {line.item} is not in the session's club.")
+    for location, kind in data.map_credits:
+        if location.tile.map.club_id != club.id:
+            raise WrapupError(f"Location {location} is not in the session's club.")
+        if kind not in LocationCredit.Kind.values:
+            raise WrapupError(f"Invalid map credit kind: {kind}")
+
+    # Loot lines, XP and points must be positive (0 entries dropped, negative raises)
+    for _character, lines in data.loot.items():
+        for line in lines:
+            if line.coins is not None and line.coins <= 0 and line.item is None:
+                raise WrapupError("Loot coins must be positive.")
+            if line.item and line.quantity is not None and line.quantity <= 0:
+                raise WrapupError("Loot quantity must be positive.")
+    for _character, amount in data.xp.items():
+        if amount <= 0:
+            raise WrapupError("XP amount must be positive.")
+    for _character, amount in data.points.items():
+        if amount <= 0:
+            raise WrapupError("Points amount must be positive.")
+
+    # Points given while downtime feature is off raises WrapupError
+    if data.points and not feature_enabled(club, "downtime"):
+        raise WrapupError("Downtime is off in this club.")
+
+    # wrapup will be created after played check
+
+    # Attendance: if data.played not empty, save attendance
+    if data.played:
+        played_pks = {c.pk for c, p in data.played.items() if p}
+        save_attendance(session, played_pks, by, club)
+
+    # Read back who played
+    played = set(
+        SessionAttendance.objects.filter(session=session, played=True).values_list(
+            "character_id", flat=True
+        )
+    )
+
+    # Any character in loot, xp, or points not in played raises WrapupError
+    for character in data.loot.keys():
+        if character.pk not in played:
+            raise WrapupError(f"{character} did not play in this session.")
+    for character in data.xp.keys():
+        if character.pk not in played:
+            raise WrapupError(f"{character} did not play in this session.")
+    for character in data.points.keys():
+        if character.pk not in played:
+            raise WrapupError(f"{character} did not play in this session.")
+    if data.map_credits and not played:
+        raise WrapupError("Mark who played first.")
+
+    # Create the SessionWrapup inside a nested atomic()
+    try:
         with transaction.atomic():
             wrapup = SessionWrapup.objects.create(
-                session=self.session,
-                created_by=self.character.gm,  # Assuming character has a gm attribute
+                session=session,
+                created_by=by,
             )
-            # Add ledger entries
-            if self.ledger_entry_ids:
-                wrapup.ledger_entries.add(*self.ledger_entry_ids)
-            # Add point entries
-            if self.point_entry_ids:
-                wrapup.point_entries.add(*self.point_entry_ids)
-            # Award XP
-            WrapupXP.objects.create(
-                wrapup=wrapup,
-                character=self.character,
-                amount=self.points,
-            )
-        return wrapup
+    except IntegrityError as exc:
+        raise WrapupExists("A wrap-up already exists for this session (race condition).") from exc
 
-    def undo(self) -> None:
-        """Undo the wrap-up, reversing awards and creating ledger entries."""
-        wrapup = SessionWrapup.objects.select_related("session").get(
-            session=self.session, undone_at__isnull=True
+    # Recap
+    if data.recap is not None:
+        session.recap = data.recap
+        session.save(update_fields=["recap", "updated"])
+
+    # Day and note
+    day = to_club_local(club, session.starts_at).date()
+    note = f"Wrap-up: {session.title}"
+
+    # Loot: record_many with one AWARD spec per character
+    loot_entries = []
+    for character, lines in data.loot.items():
+        entries = record_many(
+            specs=[
+                {
+                    "kind": "award",
+                    "date": day,
+                    "actor": by,
+                    "club": club,
+                    "character": character,
+                    "lines": lines,
+                    "note": note,
+                }
+            ]
         )
-        with transaction.atomic():
-            # Create reversal ledger entries for points
-            for point_entry in wrapup.point_entries.all():
-                LedgerEntry.objects.create(
-                    session=wrapup.session,
-                    character=wrapup.character,
-                    change=point_entry.points,
-                    description=f"Reversal of {point_entry.points} points from wrap-up",
+        loot_entries.extend(entries)
+    if loot_entries:
+        wrapup.ledger_entries.add(*[e.pk for e in loot_entries])
+
+    # Points: per character award_points
+    point_entries = []
+    for character, amount in data.points.items():
+        entries = award_points(
+            character,
+            amount,
+            note=note,
+            date=day,
+            by=by,
+            kind="award",
+            source=f"wrapup:{wrapup.pk}",
+            club=club,
+        )
+        point_entries.extend(entries)
+    if point_entries:
+        wrapup.point_entries.add(*[e.pk for e in point_entries])
+
+    # XP: per character create WrapupXP and update Character.xp
+    for character, amount in data.xp.items():
+        WrapupXP.objects.create(wrapup=wrapup, character=character, amount=amount)
+        Character.objects.filter(pk=character.pk).update(xp=Coalesce(F("xp"), 0) + amount)
+
+    # Map: per (location, kind) add_to_credit
+    for location, kind in data.map_credits:
+        characters = Character.objects.filter(pk__in=played)
+        add_to_credit(location, kind, characters, date=day)
+
+    return wrapup
+
+
+def undo_wrapup(wrapup: SessionWrapup, by) -> SessionWrapup:
+    """Undo a wrap-up, reversing awards in one transaction."""
+    wrapup = SessionWrapup.objects.select_for_update().get(pk=wrapup.pk)
+    if wrapup.undone_at is not None:
+        raise WrapupNotUndoable("This wrap-up is already undone.")
+
+    session = wrapup.session
+    club = session.club
+
+    with transaction.atomic():
+        # XP check first: lock the XP characters
+        xp_awards = list(
+            wrapup.xp_awards.select_related("character")
+            .select_for_update()
+            .order_by("character__pk")
+        )
+        for xp_award in xp_awards:
+            character = xp_award.character
+            if (character.xp or 0) < xp_award.amount:
+                raise WrapupNotUndoable(f"{character} has less XP than this wrap-up gave.")
+
+        # Ledger: model on agent_access/services/reversal.py:reverse_batch
+        # We'll reuse ledger.services.record_many with REVERSAL kind.
+        # Prefetch ledger entries with lines
+        ledger_entries = list(wrapup.ledger_entries.prefetch_related("lines__item").order_by("id"))
+        reversal_specs = []
+        for entry in ledger_entries:
+            reversal_lines = []
+            for line in entry.lines.all():
+                if line.coins is not None and line.coins != 0:
+                    reversal_lines.append(Line(coins=-line.coins))
+                if line.item and line.quantity is not None and line.quantity != 0:
+                    reversal_lines.append(Line(item=line.item, quantity=-line.quantity))
+            if reversal_lines:
+                reversal_specs.append(
+                    {
+                        "kind": "reversal",
+                        "date": timezone.now().date(),
+                        "actor": by,
+                        "club": club,
+                        "character": entry.character,
+                        "lines": reversal_lines,
+                        "reverses": entry,
+                        "note": f"Undo wrap-up: {session.title}",
+                    }
                 )
-            # Remove point entries
-            wrapup.point_entries.all().delete()
-            # Subtract XP
-            wrapup.character.xp -= wrapup.xp_awards.aggregate(total=models.Sum('amount'))['total']
-            # Undo wrap-up
-            wrapup.undone_at = wrapup.undone_at or wrapup.created
-            wrapup.undone_by = wrapup.created_by
-            wrapup.save()
-            # Delete wrap-up record
-            wrapup.delete()
+        if reversal_specs:
+            try:
+                record_many(specs=reversal_specs)
+            except InsufficientFunds as exc:
+                raise WrapupNotUndoable(str(exc)) from exc
 
+        # Points: per point entry, award negative amount with kind="remove"
+        point_entries = list(wrapup.point_entries.select_related("character").order_by("id"))
+        for entry in point_entries:
+            award_points(
+                entry.character,
+                -entry.delta,
+                kind="remove",
+                by=by,
+                source=f"wrapup:{wrapup.pk}",
+                club=club,
+            )
 
-def save_wrapup(
-    session: PlaySession,
-    character: Character,
-    points: int,
-    ledger_entry_ids: list[int] | None = None,
-    point_entry_ids: list[int] | None = None,
-) -> SessionWrapup:
-    """Atomic service function to save a wrap-up."""
-    return WrapupData(
-        session=session,
-        character=character,
-        points=points,
-        ledger_entry_ids=ledger_entry_ids,
-        point_entry_ids=point_entry_ids,
-    ).save()
+        # XP: subtract amount
+        for xp_award in xp_awards:
+            Character.objects.filter(pk=xp_award.character.pk).update(xp=F("xp") - xp_award.amount)
 
+        # Stamp undone
+        wrapup.undone_at = timezone.now()
+        wrapup.undone_by = by
+        wrapup.save(update_fields=["undone_at", "undone_by"])
 
-def undo_wrapup(session: PlaySession, character: Character) -> None:
-    """Undo a wrap-up for a character in a session."""
-    wrapup = SessionWrapup.objects.select_related("session").get(
-        session=session, undone_at__isnull=True, character=character
-    )
-    wrapup.undo()
+    return wrapup

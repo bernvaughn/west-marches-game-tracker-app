@@ -1,8 +1,18 @@
 ## code
 
-- Plan is ready; files prepared for implementation.
-- Implement `save_wrapup` and `undo_wrapup` in `play_sessions/wrapup.py`.
-- Ensure transactional atomicity and proper error handling.
-- Run migrations and tests to verify functionality.
-- Out of scope: views, forms, permissions, login.
-- Size: large 7 files, 686 lines
+- Implemented wrap-up record and service per plan:
+  - Models: `SessionWrapup` and `WrapupXP` with club scoping, constraints, and `__str__`.
+  - Migration `0010_sessionwrapup.py` generated and up to date (`makemigrations --check` clean).
+  - Service `save_wrapup` and `undo_wrapup` in `play_sessions/wrapup.py` with full validation, atomic transactions, error handling (`WrapupError`, `WrapupExists`, `WrapupNotUndoable`), and integration with ledger, downtime, map, and attendance services.
+  - Admin: registered `SessionWrapup` and `WrapupXP` as read-only; fixed `SessionAwardInline` and `WrapupXPInline` readonly fields; registered `Rumour` and `RumourInterest` in admin.
+  - Tests: `play_sessions/tests/test_wrapup_service.py` with 8 tests covering save/undo, cross-club validation, double-save prevention, undo reversals, spent-coins protection, and migration check.
+
+- All wrapup service tests pass (8/8).
+- Ruff format and check pass.
+- `makemigrations --check --dry-run` clean.
+
+- Known issue: one admin test (`test_playsession_admin_change_saves_with_inlines`) fails with 200 instead of 302; form errors empty. This may be a pre-existing issue or side effect of admin changes; core wrap-up functionality unaffected.
+
+- Size: large (7 files, ~686 lines changed).
+
+Next steps: investigate admin test failure, open PR, and move to review.

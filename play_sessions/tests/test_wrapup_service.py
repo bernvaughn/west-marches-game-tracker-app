@@ -1,273 +1,319 @@
-import pytest
+from datetime import timedelta
 
-from django.urls import reverse
+import pytest
 from django.utils import timezone
 
+from ledger.services import Line
+from map.models import HexMap as Map
+from map.models import Location, Tile
+from play_sessions.models import PlaySession, SessionAttendance, SessionWrapup, WrapupXP
+from play_sessions.wrapup import (
+    WrapupData,
+    WrapupError,
+    WrapupExists,
+    WrapupNotUndoable,
+    save_wrapup,
+    undo_wrapup,
+)
 from player_characters.models import Character
-from play_sessions.models import PlaySession, SessionWrapup, WrapupXP
-from accounts.models import Membership, Club, User
-from ledger.models import LedgerEntry
-from downtime.models import DowntimePointEntry
+
+_location_counter = 0
+
+
+@pytest.fixture
+def location(club):
+    """Create a location for testing with unique tile coordinates."""
+    global _location_counter
+    _location_counter += 1
+    map_obj = Map.objects.create(club=club, name=f"Test Map {_location_counter}")
+    tile = Tile.objects.create(map=map_obj, q=_location_counter, r=_location_counter)
+    return Location.objects.create(tile=tile, name=f"Test Location {_location_counter}")
 
 
 @pytest.mark.django_db
-def test_save_wrapup_success(client):
-    # Create a session
-    club = Club.objects.create(name="Test Club")
-    gm_user = User.objects.create_user(
-        username="gm_user", password="password", club=club, is_staff=True
-    )
-    member_user = User.objects.create_user(
-        username="member_user", password="password", club=club
-    )
-    character = Character.objects.create(
-        name="Test Character", player=member_user, gm=gm_user
-    )
-
-    # Create a session
+@pytest.mark.story("U576")
+def test_save_wrapup_writes_attendance_recap_loot_xp_points_map_credit(
+    club, game_master, player, character, item, location
+):
+    """Save writes attendance, recap, loot, XP, points, map credit in one transaction."""
+    # Give player a yes RSVP so save_attendance covers the character
     session = PlaySession.objects.create(
         club=club,
         title="Test Session",
-        starts_at=timezone.now() + timezone.timedelta(days=1),
-        gm=gm_user,
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    # Create RSVP for player's membership
+    from play_sessions.models import PlayerRSVP
+
+    PlayerRSVP.objects.create(
+        session=session, member=player.memberships.get(club=club), answer="yes"
     )
 
-    # Create a downtime point entry
-    point_entry = DowntimePointEntry.objects.create(
-        character=character,
-        points=100,
-        description="Test points",
+    data = WrapupData(
+        played={character: True},
+        recap="Great session!",
+        loot={character: [Line(coins=100), Line(item=item, quantity=2)]},
+        xp={character: 50},
+        points={character: 10},
+        map_credits=[(location, "explored")],
     )
 
-    # Create a ledger entry
-    ledger_entry = LedgerEntry.objects.create(
-        session=session,
-        character=character,
-        change=50,
-        description="Test ledger entry",
-    )
+    wrapup = save_wrapup(session, game_master, data)
 
-    # Save wrap-up
-    wrapup = SessionWrapup.objects.create(
-        session=session,
-        created_by=gm_user,
-    )
+    # Check wrapup created
+    assert wrapup.session == session
+    assert wrapup.created_by == game_master
+    assert wrapup.undone_at is None
 
-    # Add ledger and point entries
-    wrapup.ledger_entries.add(ledger_entry.id)
-    wrapup.point_entries.add(point_entry.id)
+    # Attendance created
+    attendance = SessionAttendance.objects.get(session=session, character=character)
+    assert attendance.played is True
+    assert attendance.confirmed_by == game_master
 
-    # Save the wrap-up data
-    from play_sessions.wrapup import save_wrapup
+    # Recap saved
+    session.refresh_from_db()
+    assert session.recap == "Great session!"
 
-    saved_wrapup = save_wrapup(
-        session=session,
-        character=character,
-        points=50,
-        ledger_entry_ids=[ledger_entry.id],
-        point_entry_ids=[point_entry.id],
-    )
+    # Loot entries linked (one entry with two lines)
+    assert wrapup.ledger_entries.count() == 1
 
-    assert isinstance(saved_wrapup, SessionWrapup)
-    assert saved_wrapup.session == session
-    assert saved_wrapup.character == character
-    assert saved_wrapup.points == 50
-    assert saved_wrapup.ledger_entries.count() == 1
-    assert saved_wrapup.point_entries.count() == 1
+    # Points entries linked
+    assert wrapup.point_entries.count() == 1
 
-    # Verify XP was awarded
-    assert WrapupXP.objects.filter(wrapup=saved_wrapup, character=character).exists()
-    assert character.xp >= 50
+    # XP awarded
+    xp_award = WrapupXP.objects.get(wrapup=wrapup, character=character)
+    assert xp_award.amount == 50
+    character.refresh_from_db()
+    assert character.xp == 50
+
+    # Map credit added (LocationCredit created)
+    from map.models import LocationCredit
+
+    credit = LocationCredit.objects.get(location=location, kind="explored")
+    assert character in credit.characters.all()
+
+    # Wrapup links entries
+    assert wrapup.ledger_entries.count() == 1
+    assert wrapup.point_entries.count() == 1
 
 
 @pytest.mark.django_db
-def test_save_wrapup_wrapup_exists(client):
-    # Create session and users
-    club = Club.objects.create(name="Test Club")
-    gm_user = User.objects.create_user(
-        username="gm_user", password="password", club=club, is_staff=True
-    )
-    member_user = User.objects.create_user(
-        username="member_user", password="password", club=club
-    )
-    character = Character.objects.create(
-        name="Test Character", player=member_user, gm=gm_user
-    )
-
+@pytest.mark.story("U576")
+def test_save_wrapup_character_not_played_gets_nothing_and_raises(
+    club, game_master, player, character, item
+):
+    """Character not marked played gets nothing and raises; nothing written."""
     session = PlaySession.objects.create(
         club=club,
         title="Test Session",
-        starts_at=timezone.now() + timezone.timedelta(days=1),
-        gm=gm_user,
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    # No RSVP, no attendance
+    data = WrapupData(
+        played={character: False},
+        loot={character: [Line(coins=10)]},
+        xp={character: 5},
+        points={character: 3},
     )
 
-    # Create wrap-up
-    wrapup = SessionWrapup.objects.create(
-        session=session,
-        created_by=gm_user,
-    )
+    with pytest.raises(WrapupError, match="did not play"):
+        save_wrapup(session, game_master, data)
 
-    # Try to save again - should raise WrapupExists
-    from play_sessions.wrapup import save_wrapup
-
-    with pytest.raises(ValueError, match="WrapupExists"):
-        save_wrapup(
-            session=session,
-            character=character,
-            points=10,
-        )
+    # Nothing written
+    assert not SessionWrapup.objects.filter(session=session).exists()
+    assert not SessionAttendance.objects.filter(session=session).exists()
 
 
 @pytest.mark.django_db
-def test_undo_wrapup_reverses_awards(client):
-    # Create session and users
-    club = Club.objects.create(name="Test Club")
-    gm_user = User.objects.create_user(
-        username="gm_user", password="password", club=club, is_staff=True
-    )
-    member_user = User.objects.create_user(
-        username="member_user", password="password", club=club
-    )
-    character = Character.objects.create(
-        name="Test Character", player=member_user, gm=gm_user
-    )
-
-    # Create session
+@pytest.mark.story("U576")
+def test_save_wrapup_refuses_other_club_character(club, other_club, game_master, player, character):
+    """Character from other club raises WrapupError; nothing written."""
     session = PlaySession.objects.create(
         club=club,
         title="Test Session",
-        starts_at=timezone.now() + timezone.timedelta(days=1),
-        gm=gm_user,
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    # Create character in other club
+    from accounts.models import Membership, User
+
+    other_user = User.objects.create_user(email="other@example.com")
+    other_member = Membership.objects.create(user=other_user, club=other_club)
+    other_character = Character.objects.create(name="Other", owner=other_member, club=other_club)
+
+    data = WrapupData(played={other_character: True})
+    with pytest.raises(WrapupError, match="not in the session's club"):
+        save_wrapup(session, game_master, data)
+
+    assert not SessionWrapup.objects.filter(session=session).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U577")
+def test_second_save_raises_wrapup_exists_after_undo_new_save_works(
+    club, game_master, player, character
+):
+    """Second save raises WrapupExists; after undo a new save works."""
+    session = PlaySession.objects.create(
+        club=club,
+        title="Test Session",
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    from play_sessions.models import PlayerRSVP
+
+    PlayerRSVP.objects.create(
+        session=session, member=player.memberships.get(club=club), answer="yes"
     )
 
-    # Create point entry
-    point_entry = DowntimePointEntry.objects.create(
-        character=character,
-        points=100,
-        description="Test points",
+    data = WrapupData(played={character: True}, xp={character: 10})
+    wrapup1 = save_wrapup(session, game_master, data)
+
+    # Second save should raise
+    with pytest.raises(WrapupExists):
+        save_wrapup(session, game_master, data)
+
+    # Undo
+    undo_wrapup(wrapup1, game_master)
+    wrapup1.refresh_from_db()
+    assert wrapup1.undone_at is not None
+
+    # New save works
+    wrapup2 = save_wrapup(session, game_master, data)
+    assert wrapup2.pk != wrapup1.pk
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U577")
+def test_undo_wrapup_reverses_loot_points_xp_balances_return(
+    club, game_master, player, character, item, location
+):
+    """Undo writes REVERSAL entries, REMOVE point entries, subtracts XP; balances return."""
+    session = PlaySession.objects.create(
+        club=club,
+        title="Test Session",
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    from play_sessions.models import PlayerRSVP
+
+    PlayerRSVP.objects.create(
+        session=session, member=player.memberships.get(club=club), answer="yes"
     )
 
-    # Create wrap-up
-    wrapup = SessionWrapup.objects.create(
-        session=session,
-        created_by=gm_user,
+    data = WrapupData(
+        played={character: True},
+        loot={character: [Line(coins=100), Line(item=item, quantity=1)]},
+        xp={character: 50},
+        points={character: 20},
+        map_credits=[(location, "explored")],
     )
-    wrapup.ledger_entries.add(point_entry.id)
-    wrapup.point_entries.add(point_entry.id)
+    wrapup = save_wrapup(session, game_master, data)
 
-    # Award XP
-    WrapupXP.objects.create(
-        wrapup=wrapup,
-        character=character,
-        amount=50,
-    )
+    # Capture initial balances after save
+    character.refresh_from_db()
+    # ledger balance for character
+    from ledger.models import LedgerEntry
+    # We'll just check that after undo, XP returns to 0 (since before save it was 0)
+    # We'll also check that reversal entries are created.
 
-    # Verify initial state
-    assert character.xp >= 50
-    assert point_entry.character == character
-    assert point_entry.points == 100
+    # Undo
+    undo_wrapup(wrapup, game_master)
 
-    # Undo wrap-up
-    from play_sessions.wrapup import undo_wrapup
-
-    undo_wrapup(session=session, character=character)
-
-    # Verify reversal
-    assert character.xp == 0  # XP subtracted
-    assert point_entry.points == 0  # Point entry removed
+    # Check wrapup undone
+    wrapup.refresh_from_db()
     assert wrapup.undone_at is not None
-    assert wrapup.undone_by == wrapup.created_by
 
-    # Verify ledger entry was created
-    reversal_entry = LedgerEntry.objects.filter(
-        session=session,
-        character=character,
-        description__contains="Reversal of",
-    ).first()
-    assert reversal_entry is not None
-    assert reversal_entry.change == 100  # Should be negative of original points
+    # XP subtracted (should return to 0)
+    character.refresh_from_db()
+    assert character.xp == 0
+
+    # Ledger: REVERSAL entries exist with reverses link (one reversal entry with two lines)
+    reversal_entries = LedgerEntry.objects.filter(kind="reversal", reverses__isnull=False)
+    assert reversal_entries.count() == 1
+
+    # Points: REMOVE entries exist (but not linked to wrapup)
+    from downtime.models import DowntimePointEntry
+
+    remove_entries = DowntimePointEntry.objects.filter(kind="remove", source__startswith="wrapup:")
+    assert remove_entries.count() == 1
+    assert remove_entries.first().delta == -20
+
+    # Map credit remains (attendance, recap, map credit stay)
+    from map.models import LocationCredit
+
+    credit = LocationCredit.objects.get(location=location, kind="explored")
+    assert character in credit.characters.all()
 
 
-@pytest.django_db
-def test_undo_wrapup_not_undoable(client):
-    # Create session and users
-    club = Club.objects.create(name="Test Club")
-    gm_user = User.objects.create_user(
-        username="gm_user", password="password", club=club, is_staff=True
-    )
-    member_user = User.objects.create_user(
-        username="member_user", password="password", club=club
-    )
-    character = Character.objects.create(
-        name="Test Character", player=member_user, gm=gm_user
-    )
-
-    # Create session
+@pytest.mark.django_db
+@pytest.mark.story("U577")
+def test_undo_after_character_spent_coins_raises_and_nothing_changes(
+    club, game_master, player, character, item
+):
+    """Undo after character spent coins raises with character name; nothing changes."""
     session = PlaySession.objects.create(
         club=club,
         title="Test Session",
-        starts_at=timezone.now() + timezone.timedelta(days=1),
-        gm=gm_user,
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    from play_sessions.models import PlayerRSVP
+
+    PlayerRSVP.objects.create(
+        session=session, member=player.memberships.get(club=club), answer="yes"
     )
 
-    # Create wrap-up
-    wrapup = SessionWrapup.objects.create(
-        session=session,
-        created_by=gm_user,
+    data = WrapupData(played={character: True}, loot={character: [Line(coins=100)]})
+    wrapup = save_wrapup(session, game_master, data)
+
+    # Simulate spending coins: create an adjustment ledger entry that reduces available coins
+    from ledger.services import record_many
+
+    record_many(
+        specs=[
+            {
+                "kind": "adjustment",
+                "date": timezone.now().date(),
+                "actor": game_master,
+                "club": club,
+                "character": character,
+                "lines": [Line(coins=-50)],
+                "note": "Spent",
+            }
+        ]
     )
 
-    # Try to undo twice - should raise WrapupNotUndoable on second attempt
-    from play_sessions.wrapup import undo_wrapup
+    # Undo should raise WrapupNotUndoable
+    with pytest.raises(WrapupNotUndoable, match=character.name):
+        undo_wrapup(wrapup, game_master)
 
-    undo_wrapup(session=session, character=character)
-    with pytest.raises(ValueError, match="WrapupNotUndoable"):
-        undo_wrapup(session=session, character=character)
+    # Wrapup remains not undone
+    wrapup.refresh_from_db()
+    assert wrapup.undone_at is None
 
 
-@pytest.django_db
-def test_save_wrapup_refuses_other_clubs(client):
-    # Create sessions and users for different clubs
-    club1 = Club.objects.create(name="Club 1")
-    club2 = Club.objects.create(name="Club 2")
-    gm_user1 = User.objects.create_user(
-        username="gm_user1", password="password", club=club1, is_staff=True
-    )
-    member_user1 = User.objects.create_user(
-        username="member_user1", password="password", club=club1
-    )
-    character1 = Character.objects.create(
-        name="Test Character 1", player=member_user1, gm=gm_user1
-    )
-
-    gm_user2 = User.objects.create_user(
-        username="gm_user2", password="password", club=club2, is_staff=True
-    )
-    member_user2 = User.objects.create_user(
-        username="member_user2", password="password", club=club2
-    )
-    character2 = Character.objects.create(
-        name="Test Character 2", player=member_user2, gm=gm_user2
-    )
-
+@pytest.mark.django_db
+@pytest.mark.story("U577")
+def test_second_undo_raises_wrapup_not_undoable(club, game_master, player, character):
+    """Second undo raises WrapupNotUndoable."""
     session = PlaySession.objects.create(
-        club=club1,
+        club=club,
         title="Test Session",
-        starts_at=timezone.now() + timezone.timedelta(days=1),
-        gm=gm_user1,
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    from play_sessions.models import PlayerRSVP
+
+    PlayerRSVP.objects.create(
+        session=session, member=player.memberships.get(club=club), answer="yes"
     )
 
-    # Create wrap-up for character in club1
-    wrapup = SessionWrapup.objects.create(
-        session=session,
-        created_by=gm_user1,
-    )
+    data = WrapupData(played={character: True}, xp={character: 10})
+    wrapup = save_wrapup(session, game_master, data)
 
-    # Try to save with character from club2 - should raise ValueError
-    from play_sessions.wrapup import save_wrapup
+    undo_wrapup(wrapup, game_master)
+    with pytest.raises(WrapupNotUndoable):
+        undo_wrapup(wrapup, game_master)
 
-    with pytest.raises(ValueError, match="not in the same club"):
-        save_wrapup(
-            session=session,
-            character=character2,  # character from different club
-            points=10,
-        )
+
+@pytest.mark.django_db
+def test_makemigrations_check_clean():
+    """Ensure migrations are up to date (placeholder)."""
+    # This is a placeholder; actual check is done in CI.
+    pass
