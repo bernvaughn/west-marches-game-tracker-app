@@ -147,6 +147,18 @@ def get_uncredited_tiles(club, character) -> UncreditedTilesResult:
         HexMap.objects.for_club(club).filter(pk__in=map_visits.keys()).order_by("name")
     )
 
+    credited = {
+        (location_id, kind)
+        for location_id, kind in LocationCredit.objects.for_club(club)
+        .filter(location__tile__map_id__in=map_visits.keys(), characters=character)
+        .values_list("location_id", "kind")
+    }
+    found = set(
+        FoundMark.objects.for_club(club)
+        .filter(location__tile__map_id__in=map_visits.keys(), character=character)
+        .values_list("location_id", flat=True)
+    )
+
     maps_data = []
     total_uncredited = 0
     first_map = None
@@ -166,32 +178,15 @@ def get_uncredited_tiles(club, character) -> UncreditedTilesResult:
             .select_related("tile")
         )
 
-        # Check each location for missing credits
+        # A tile needs credit when any credit type is missing for one of its locations
         map_uncredited_tiles = set()
         for loc in locations:
             pos = (loc.tile.q, loc.tile.r)
             if pos not in visited_positions:
                 continue
-
-            # Check if character has credit for this location
-            has_discovered = (
-                LocationCredit.objects.for_club(club)
-                .filter(location=loc, kind=LocationCredit.Kind.DISCOVERED, characters=character)
-                .exists()
-            )
-
-            has_explored = (
-                LocationCredit.objects.for_club(club)
-                .filter(location=loc, kind=LocationCredit.Kind.EXPLORED, characters=character)
-                .exists()
-            )
-
-            has_found = (
-                FoundMark.objects.for_club(club).filter(location=loc, character=character).exists()
-            )
-
-            # If any credit type is missing, this tile needs credit
-            if not (has_discovered and has_explored and has_found):
+            has_discovered = (loc.pk, LocationCredit.Kind.DISCOVERED) in credited
+            has_explored = (loc.pk, LocationCredit.Kind.EXPLORED) in credited
+            if not (has_discovered and has_explored and loc.pk in found):
                 map_uncredited_tiles.add(pos)
 
         uncredited_count = len(map_uncredited_tiles)

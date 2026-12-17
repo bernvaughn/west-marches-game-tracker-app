@@ -103,9 +103,9 @@ def pick_line(shop, case, character, today):
 
 def record_visit(shop, character):
     if character is not None:
-        ShopVisit.objects.update_or_create(
-            character=character, shop=shop, defaults={"last_seen": timezone.now()}
-        )
+        now = timezone.now()
+        if not ShopVisit.objects.filter(character=character, shop=shop).update(last_seen=now):
+            ShopVisit.objects.create(character=character, shop=shop, last_seen=now)
 
 
 def greeting_for(request, shop, character, *, consume=True):
