@@ -240,35 +240,42 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             if not can_pick:
                 character.owner = self.membership
             character.save()
-            if demo_mode():
-                grant_starting_points(character, request.user)
-            template = StartingEquipmentTemplate.objects.filter(
-                club=self.club, is_active=True
-            ).first()
-            if needs_choices(character, template):
-                # Something to decide: send the player to pick before granting gear.
-                messages.success(request, f"Created {character.name}.")
-                return redirect(
-                    "starting_equipment:choices",
-                    club_slug=self.club.slug,
-                    character_pk=character.pk,
-                )
-            result = claim_starting_equipment(character, template, request.user)
-            messages.success(request, f"Created {character.name}.")
-            for reason in result.reasons:
-                messages.warning(request, reason.message)
-            if result.entry is not None:
-                return redirect(
-                    "characters:starting_reveal",
-                    club_slug=self.club.slug,
-                    pk=character.pk,
-                )
-            return redirect("characters:detail", club_slug=self.club.slug, pk=character.pk)
+            return finish_new_character(request, self.club, character)
         return render(
             request,
             "player_characters/characters/form.html",
             {"form": form, "title": "New character"},
         )
+
+
+def finish_new_character(request, club, character):
+    """Grant demo points, apply starting equipment and redirect to the next step.
+
+    Exactly what the tail of ``CreateView.post`` used to do, so the guided
+    steps and the full form finish identically.
+    """
+    if demo_mode():
+        grant_starting_points(character, request.user)
+    template = StartingEquipmentTemplate.objects.filter(club=club, is_active=True).first()
+    if needs_choices(character, template):
+        # Something to decide: send the player to pick before granting gear.
+        messages.success(request, f"Created {character.name}.")
+        return redirect(
+            "starting_equipment:choices",
+            club_slug=club.slug,
+            character_pk=character.pk,
+        )
+    result = claim_starting_equipment(character, template, request.user)
+    messages.success(request, f"Created {character.name}.")
+    for reason in result.reasons:
+        messages.warning(request, reason.message)
+    if result.entry is not None:
+        return redirect(
+            "characters:starting_reveal",
+            club_slug=club.slug,
+            pk=character.pk,
+        )
+    return redirect("characters:detail", club_slug=club.slug, pk=character.pk)
 
 
 @method_decorator(club_member_required, name="dispatch")

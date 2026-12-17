@@ -466,6 +466,8 @@ EXCLUDED = {
     "shops:sell_junk_pick": "HTMX partial endpoint for shop picker modal.",
     "characters:bulk_award": "GM-only page for bulk awarding loot to multiple characters.",
     "characters:favorite": "POST only; toggles item favorite on character sheet.",
+    "characters:guided": "Guided first character step 1 (name/pronouns).",
+    "characters:guided_details": "Guided first character step 2 (class/species/background).",
     "accounts:message_detail": "Read-only message detail page; requires specific message PK.",
     "play_sessions:rsvp_set": "POST only; set RSVP answer for a session.",
     # C1 death and archive stub views
