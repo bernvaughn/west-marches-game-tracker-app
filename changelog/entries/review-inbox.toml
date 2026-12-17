@@ -1,0 +1,3 @@
+summary = "Game masters have a Review inbox page for waiting requests. You can approve and reject with the keyboard. The queues join the inbox in the next releases."
+audience = "gm"
+stories = ["U574", "U575"]

@@ -15,6 +15,7 @@ from .views import (
     passwords,
     people,
     pins,
+    review_inbox,
 )
 
 app_name = "accounts"
@@ -122,6 +123,14 @@ urlpatterns = [
     path("archive/", club_archive.club_archive, name="club_archive"),
     path("archive/restore/", club_archive.club_restore, name="club_restore"),
     path("donate/", core.donate, name="donate"),
+    # Review inbox (I0)
+    path("review/", review_inbox.review_inbox, name="review_inbox"),
+    path(
+        "review/preview/<str:source>/<str:item_key>/",
+        review_inbox.review_inbox_preview,
+        name="review_inbox_preview",
+    ),
+    path("review/decide/", review_inbox.review_inbox_decide, name="review_inbox_decide"),
     # GM home pins (U572)
     path("home/pins/pin/", pins.pin, name="home_pin"),
     path("home/pins/unpin/", pins.unpin, name="home_unpin"),

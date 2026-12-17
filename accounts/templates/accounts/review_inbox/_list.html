@@ -1,0 +1,17 @@
+{% if rows %}
+<div class="list-group" role="list">
+  {% for item, label in rows %}
+  <a class="list-group-item list-group-item-action" role="listitem" data-inbox-row
+     href="{{ item.open_url }}"
+     data-preview-url="{% url 'accounts:review_inbox_preview' club.slug item.source item.item_key %}?filter={{ source_filter|urlencode }}"
+     data-item-key="{{ item.item_key }}"
+     data-quick-approve="{{ item.quick_approve|yesno:'1,0' }}"
+     data-quick-reject="{{ item.quick_reject|yesno:'1,0' }}">
+    <span class="fw-semibold">{{ item.title }}</span>
+    <span class="d-block small text-muted">{{ item.who }} · {{ label }} · {{ item.created|date:"j M Y" }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p class="text-muted">Nothing is waiting for you.</p>
+{% endif %}
