@@ -106,6 +106,7 @@ def test_new_character_state_knows_every_rule(club, player):
 def test_trigger_runs_one_sync_and_one_notice(
     club, character, monkeypatch, django_capture_on_commit_callbacks
 ):
+    transaction.get_connection().run_on_commit.clear()  # the fixture saved the character
     calls = []
     real = services.sync
     monkeypatch.setattr(services, "sync", lambda c, **kw: calls.append(c.pk) or real(c, **kw))
