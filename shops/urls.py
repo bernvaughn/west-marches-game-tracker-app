@@ -5,6 +5,7 @@ from .views import (
     buy,
     disenchant,
     enchant,
+    lines,
     manage,
     manage_buy_list,
     manage_enchantments,
@@ -30,6 +31,7 @@ urlpatterns = [
         browse.FavoriteToggleView.as_view(),
         name="stall_favorite_toggle",
     ),
+    path("<int:shop_id>/lines/", lines.shop_lines, name="shop_lines"),
     path("<int:shop_id>/buy/<int:stock_id>/", buy.buy, name="buy"),
     path("<int:shop_id>/enchant/<int:line_id>/", enchant.enchant, name="enchant"),
     path(

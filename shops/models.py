@@ -5,6 +5,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager
 from shops.buildings import Building
@@ -48,6 +49,10 @@ class Shop(models.Model):
     description = models.TextField(blank=True)
     keeper_name = models.CharField(max_length=200, blank=True)
     keeper_description = models.TextField(blank=True)
+    lines_first = models.TextField(blank=True, db_default="")
+    lines_return = models.TextField(blank=True, db_default="")
+    lines_sale = models.TextField(blank=True, db_default="")
+    lines_low_stock = models.TextField(blank=True, db_default="")
     sell_percent = models.PositiveIntegerField(default=100)
     buy_percent = models.PositiveIntegerField(default=50)
     buy_mode = models.CharField(max_length=16, choices=BuyMode.choices, default=BuyMode.EVERYTHING)
@@ -317,3 +322,32 @@ class FavoriteShop(models.Model):
 
     def __str__(self):
         return f"{self.character} -> {self.content_object}"
+
+
+class ShopVisit(models.Model):
+    """When a character first and last saw a shop.
+
+    Nothing writes rows yet; the greeting slice records full page views.
+    """
+
+    club_path = "shop__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.CASCADE, related_name="shop_visits"
+    )
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="visits")
+    first_seen = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField(default=timezone.now)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["character", "shop"], name="unique_shop_visit_per_character"
+            )
+        ]
+        ordering = ["-last_seen"]
+
+    def __str__(self):
+        return f"{self.character} at {self.shop}"
