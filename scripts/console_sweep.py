@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Configure shared browser environment before importing Playwright
 sys.path.insert(0, str(ROOT))
-from scripts.browser_env import check_browser, use_shared_browser  # noqa: E402
+from scripts.browser_env import check_browser, use_shared_browser, wait_for_expression  # noqa: E402
 
 use_shared_browser()
 
@@ -82,9 +82,10 @@ def _wait_modal(page, problems, label, what) -> bool:
     """Wait for the shared modal to show content, then close it with Escape."""
     try:
         page.wait_for_selector("#app-modal.show", timeout=5000)
-        page.wait_for_function(
+        wait_for_expression(
+            page,
             "document.querySelector('#app-modal .modal-content').children.length > 0",
-            timeout=5000,
+            timeout=5.0,
         )
     except Exception as exc:
         problems.append(f"{label}: {what} did not open: {type(exc).__name__}")

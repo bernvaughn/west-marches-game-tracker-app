@@ -15,6 +15,7 @@ Run with: uv run pytest -m browser accounts/tests/test_command_palette_browser.p
 """
 
 import pytest
+from browser_env import wait_for_expression
 from playwright.sync_api import sync_playwright
 
 DEMO_CLUB_SLUG = "demo"
@@ -142,7 +143,7 @@ def test_command_palette_opens_lists_entries_and_closes(live_server):
             # A query with no match shows the empty message.
             page.locator(".wm-command-input").fill("")
             page.locator(".wm-command-input").press_sequentially("zzzzqqq")
-            page.wait_for_function("document.querySelectorAll('.wm-command-item').length === 0")
+            wait_for_expression(page, "document.querySelectorAll('.wm-command-item').length === 0")
             assert page.locator(".wm-command-empty").is_visible()
             assert "zzzzqqq" in page.locator(".wm-command-empty").inner_text()
 
