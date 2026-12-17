@@ -69,8 +69,8 @@
     function finish() {
       if (done) return;
       done = true;
-      fetchResult(result);
       nearMiss(data);
+      fetchResult(result);
       burst(data);
       playDing();
     }
@@ -177,10 +177,10 @@
         // Reveal result after modal has layout.
         var modal = fig.closest(".modal");
         if (modal && !modal.classList.contains("show")) {
-          modal.addEventListener("shown.bs.modal", function () { fetchResult(result); revealClose(fig); }, { once: true });
+          modal.addEventListener("shown.bs.modal", function () { revealClose(fig); fetchResult(result); }, { once: true });
         } else {
-          fetchResult(result);
           revealClose(fig);
+          fetchResult(result);
         }
         return;
       }
