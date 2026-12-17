@@ -49,7 +49,7 @@ class AccountsConfig(AppConfig):
     def ready(self):
         from wishlist.providers import WishlistDashboardProvider
 
-        from . import approvals, navigation
+        from . import approvals, navigation, review_inbox
         from .approval_providers import open_messages
         from .dashboard_providers import (
             ConsumablesDashboardProvider,
@@ -62,11 +62,13 @@ class AccountsConfig(AppConfig):
             register_provider,
         )
         from .dashboard_ready import ReadyDashboardProvider
+        from .inbox_source import SOURCE as message_inbox_source
         from .ratelimit import clear_login_failures
         from .signals import password_set
 
         password_set.connect(clear_login_failures, dispatch_uid="accounts.clear_login_failures")
         approvals.register(open_messages)
+        review_inbox.register(message_inbox_source)
         reg = navigation.register
         reg(
             "home",
