@@ -5,7 +5,7 @@ from django.test import RequestFactory
 from core import request_memo as rm
 from items.models import Item, ItemTag
 
-pytestmark = pytest.mark.story("U549")
+pytestmark = pytest.mark.story("U562")
 
 
 def run(method, view):

@@ -1,1 +1,31 @@
-{# Give card: slice S3 fills this in. #}
+{% if give and give.open %}
+  <section class="card goal-give" aria-labelledby="goal-give-title">
+    <div class="card-body">
+      <h2 class="h5 goal-give-title" id="goal-give-title">
+        Give{% if give.character %} from {{ give.character.name }}{% endif %}
+      </h2>
+      {% if give.off_reason %}
+        <p class="goal-give-off mb-0">{{ give.off_reason }}</p>
+      {% else %}
+        {% if give.summary %}<p class="goal-give-summary">{{ give.summary }}</p>{% endif %}
+        <form method="post" action="{{ give.action }}" class="goal-give-form">
+          {% csrf_token %}
+          {{ give.form.character }}
+          {% for field in give.form.visible_fields %}
+            <div class="goal-give-field">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              <p class="goal-give-help" id="{{ field.auto_id }}_help">{{ field.help_text }}</p>
+            </div>
+          {% endfor %}
+          {% if give.points_note %}<p class="goal-give-note">{{ give.points_note }}</p>{% endif %}
+          <p class="goal-give-warning" role="note">What you give is spent. It cannot be taken back or moved to another character.</p>
+          <button type="submit" class="btn btn-primary">Give to this goal</button>
+        </form>
+      {% endif %}
+      {% if give.off_reason and give.points_note %}
+        <p class="goal-give-note">{{ give.points_note }}</p>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}

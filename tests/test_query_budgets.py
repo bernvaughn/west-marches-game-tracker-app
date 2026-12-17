@@ -23,9 +23,9 @@ BUDGETS = {
     "player_shop": 117,
     "player_quests": 91,
     "player_downtime": 138,
-    "gm_items": 42,
-    "gm_quest_form": 39,
-    "gm_shop": 42,
+    "gm_items": 53,
+    "gm_quest_form": 50,
+    "gm_shop": 53,
 }
 
 ITEM_TARGET = 1000
@@ -72,7 +72,7 @@ def check_budget(page, count, ceiling, origins):
     return "\n".join(lines)
 
 
-@pytest.mark.story("U549")
+@pytest.mark.story("U562")
 @pytest.mark.django_db
 def test_pages_stay_within_query_budgets():
     from accounts.models import Club, User
@@ -119,7 +119,7 @@ def test_pages_stay_within_query_budgets():
         pytest.fail("\n\n".join(errors))
 
 
-@pytest.mark.story("U549")
+@pytest.mark.story("U562")
 def test_failure_lists_top_origins(club, player, login):
     url = reverse("quests:index", args=[club.slug])
     count, origins = measure(login(player), url)

@@ -92,4 +92,4 @@ def test_custom_values_show_a_badge_in_the_header(club, login, player, character
     character.save()
     content = login(player).get(detail_url(club, character)).content.decode()
     assert "Hedge Knight" in content
-    assert 'wm-badge--warning">custom</span>' in content
+    assert 'wm-badge--warning">waiting for admin review</span>' in content
