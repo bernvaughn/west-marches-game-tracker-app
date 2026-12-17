@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Join {{ club.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<div class="wm-auth-card">
+  {% include "components/page_header.html" with title="Join {{ club.name }}" subtitle="Make an account, then ask to join." %}
+  <form method="post" class="wm-form">
+    {% csrf_token %}
+    {% include "forms/field.html" with field=form.email %}
+    {% if form.email.errors %}
+    <p><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Already have an account? Sign in</a></p>
+    {% endif %}
+    {% include "forms/field.html" with field=form.display_name %}
+    {% include "forms/field.html" with field=form.password1 %}
+    {% include "forms/field.html" with field=form.password2 %}
+    <div class="wm-form-actions"><button type="submit" class="btn btn-primary w-100">Make my account</button></div>
+  </form>
+  {% if not form.email.errors %}
+  <p class="wm-auth-links"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Already have an account? Sign in</a></p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,283 @@
+"""Join a club from an invite link (story U556)."""
+
+from datetime import timedelta
+
+import pytest
+from django.core.cache import cache
+from django.test import Client, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts import invites
+from accounts.models import ClubInviteLink, JoinRequest, Membership, User
+
+pytestmark = pytest.mark.django_db
+
+JOIN_CACHE_SETTINGS = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "join-view-tests",
+    }
+}
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    cache.clear()
+
+
+def make_link(club, admin, **kwargs):
+    return invites.create_link(club, created_by=admin, **kwargs)
+
+
+def join_url(token):
+    return reverse("join", args=[token])
+
+
+def new_account_url(token):
+    return reverse("join_new_account", args=[token])
+
+
+# --- GET: live and dead links ---
+
+
+@pytest.mark.story("U556")
+def test_get_live_link_signed_out(club, club_admin):
+    link = make_link(club, club_admin)
+    response = Client().get(join_url(link.token))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert club.name in body
+    assert "Sign in" in body
+    assert "Make an account" in body
+    assert reverse("login") + "?next=" in body
+    assert new_account_url(link.token) in body
+
+
+@pytest.mark.story("U556")
+@pytest.mark.parametrize("how", ["unknown", "disabled", "expired"])
+def test_get_dead_link_shows_plain_message(club, club_admin, how):
+    if how == "unknown":
+        response = Client().get(join_url("no-such-token"))
+    else:
+        link = make_link(club, club_admin)
+        if how == "disabled":
+            invites.disable_link(link)
+        else:
+            ClubInviteLink.objects.filter(pk=link.pk).update(
+                expires_at=timezone.now() - timedelta(days=1)
+            )
+        response = Client().get(join_url(link.token))
+    assert response.status_code == 404
+    assert (
+        "This link no longer works. Ask the club admin for a new one." in response.content.decode()
+    )
+
+
+@pytest.mark.story("U556")
+def test_get_dead_link_in_demo_mode(club, club_admin, settings):
+    link = make_link(club, club_admin)
+    settings.DEMO_MODE = True
+    response = Client().get(join_url(link.token))
+    assert response.status_code == 302
+    assert response.url == "/demo/"
+    assert JoinRequest.objects.count() == 0
+
+
+@pytest.mark.story("U556")
+def test_post_to_dead_link_makes_no_request(club, club_admin):
+    link = make_link(club, club_admin)
+    invites.disable_link(link)
+    Client().post(join_url(link.token))
+    assert JoinRequest.objects.count() == 0
+
+
+# --- Signed in: ask to join ---
+
+
+@pytest.mark.story("U556")
+def test_signed_in_asks_to_join(club, club_admin, login):
+    link = make_link(club, club_admin)
+    joiner = User.objects.create_user("joiner@example.com", password="pw", display_name="Joiner")
+    client = login(joiner)
+    response = client.post(join_url(link.token))
+    assert response.status_code == 302
+    assert response.url == join_url(link.token)
+    requests = JoinRequest.objects.filter(club=club, user=joiner)
+    assert requests.count() == 1
+    request = requests.first()
+    assert request.status == JoinRequest.Status.PENDING
+    assert request.source == JoinRequest.Source.LINK
+    assert request.link == link
+    assert not Membership.objects.filter(club=club, user=joiner).exists()
+
+    # A second POST still gives a single row.
+    client.post(join_url(link.token))
+    assert JoinRequest.objects.filter(club=club, user=joiner).count() == 1
+
+    response = client.get(join_url(link.token))
+    assert response.status_code == 200
+    assert "Your request is waiting for a club admin." in response.content.decode()
+
+
+@pytest.mark.story("U556")
+def test_member_sees_club_link(club, club_admin, player, login):
+    client = login(player)
+    response = client.get(join_url(make_link(club, club_admin).token))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "You are already in this club." in body
+    assert reverse("club_home", args=[club.slug]) in body
+
+
+@pytest.mark.story("U556")
+def test_email_offer_pending_shows_home_page_text(club, club_admin, login):
+    user = User.objects.create_user("invitee@example.com", password="pw", display_name="Invitee")
+    invites.offer_by_email(club, user.email, created_by=club_admin)
+    link = make_link(club, club_admin)
+    client = login(user)
+    response = client.get(join_url(link.token))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "This club invited you. Accept it on your home page." in body
+    assert reverse("home") in body
+
+
+# --- Sign up through the link ---
+
+
+@pytest.mark.story("U556")
+def test_sign_up_valid_post(club, club_admin):
+    link = make_link(club, club_admin)
+    client = Client()
+    response = client.post(
+        new_account_url(link.token),
+        {
+            "email": "newbie@example.com",
+            "display_name": "Newbie",
+            "password1": "Abcd1234!",
+            "password2": "Abcd1234!",
+        },
+    )
+    assert response.status_code == 302
+    assert response.url == join_url(link.token)
+    user = User.objects.get(email="newbie@example.com")
+    assert "_auth_user_id" in client.session
+    requests = JoinRequest.objects.filter(club=club, user=user)
+    assert requests.count() == 1
+    assert requests.first().source == JoinRequest.Source.LINK
+    assert not Membership.objects.filter(club=club, user=user).exists()
+
+
+@pytest.mark.story("U556")
+def test_sign_up_existing_email(club, club_admin):
+    link = make_link(club, club_admin)
+    User.objects.create_user("taken@example.com", password="pw")
+    before = User.objects.count()
+    response = Client().post(
+        new_account_url(link.token),
+        {
+            "email": "TAKEN@EXAMPLE.COM",
+            "display_name": "Taken",
+            "password1": "Abcd1234!",
+            "password2": "Abcd1234!",
+        },
+    )
+    assert response.status_code == 200
+    assert User.objects.count() == before
+    assert JoinRequest.objects.count() == 0
+    assert "You already have an account. Sign in instead." in response.content.decode()
+    assert reverse("login") + "?next=" in response.content.decode()
+
+
+@pytest.mark.story("U556")
+def test_sign_up_weak_password_and_mismatch(club, club_admin):
+    link = make_link(club, club_admin)
+    client = Client()
+    response = client.post(
+        new_account_url(link.token),
+        {
+            "email": "weak@example.com",
+            "display_name": "Weak",
+            "password1": "Password1",
+            "password2": "Password1",
+        },
+    )
+    assert response.status_code == 200
+    assert "Password must contain at least one special character." in response.content.decode()
+    assert not User.objects.filter(email="weak@example.com").exists()
+
+    response = client.post(
+        new_account_url(link.token),
+        {
+            "email": "mismatch@example.com",
+            "display_name": "Mismatch",
+            "password1": "Abcd1234!",
+            "password2": "Abcd1234?",
+        },
+    )
+    assert response.status_code == 200
+    assert "The two passwords do not match." in response.content.decode()
+    assert not User.objects.filter(email="mismatch@example.com").exists()
+
+
+@pytest.mark.story("U556")
+def test_sign_up_get_when_signed_in_redirects(club, club_admin, login):
+    link = make_link(club, club_admin)
+    client = login(club_admin)
+    response = client.get(new_account_url(link.token))
+    assert response.status_code == 302
+    assert response.url == join_url(link.token)
+
+
+# --- Rate limits ---
+
+
+@pytest.mark.story("U556")
+@override_settings(CACHES=JOIN_CACHE_SETTINGS, RATELIMIT_JOIN_ATTEMPTS=2)
+def test_join_post_rate_limited(club, club_admin, login):
+    link = make_link(club, club_admin)
+    joiner = User.objects.create_user("joiner@example.com", password="pw")
+    client = login(joiner)
+    url = join_url(link.token)
+    for _ in range(2):
+        response = client.post(url)
+        assert response.status_code == 302, response.content.decode()
+    response = client.post(url)
+    assert response.status_code == 429
+    assert "Too many attempts" in response.content.decode()
+    # GETs do not count
+    response = client.get(url)
+    assert response.status_code == 200
+
+
+@pytest.mark.story("U556")
+@override_settings(CACHES=JOIN_CACHE_SETTINGS, RATELIMIT_SIGNUP_ATTEMPTS=2)
+def test_signup_post_rate_limited(club, club_admin):
+    link = make_link(club, club_admin)
+    client = Client()
+    url = new_account_url(link.token)
+    for i in range(2):
+        response = client.post(
+            url,
+            {
+                "email": f"signup{i}@example.com",
+                "display_name": "Sign",
+                "password1": "Abcd1234!",
+                "password2": "Abcd1234!",
+            },
+        )
+        assert response.status_code == 302, response.content.decode()
+    response = client.post(
+        url,
+        {
+            "email": "third@example.com",
+            "display_name": "Third",
+            "password1": "Abcd1234!",
+            "password2": "Abcd1234!",
+        },
+    )
+    assert response.status_code == 429
+    # GETs do not count (fresh client, the previous one is signed in)
+    response = Client().get(url)
+    assert response.status_code == 200
