@@ -51,7 +51,9 @@
       </section>
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-abilities">
         <h2 class="wm-sheet-box-title" id="form-abilities">Abilities</h2>
+        {% if form.ability_inputs %}
         <p class="form-text mt-0 mb-2" id="{{ form.ability_help_id }}">{{ form.ability_help }}</p>
+        <p class="form-text mt-0 mb-2">{{ form.ability_input_help }}{% if character %} <a href="{% url 'character_build:abilities' club.slug character.pk %}">Ability scores page</a>{% endif %}</p>
         <div class="wm-ability-groups">
           {% for group_name, fields in form.ability_groups %}
           <fieldset class="wm-ability-group">
@@ -64,6 +66,21 @@
           </fieldset>
           {% endfor %}
         </div>
+        {% else %}
+        <p class="form-text mt-0 mb-2" id="{{ form.ability_help_id }}">Method: {{ form.ability_method_label }}.{% if character %} <a href="{% url 'character_build:abilities' club.slug character.pk %}">Set or change scores on the Ability scores page</a>{% else %} Set your scores from the to-do row after you save.{% endif %}</p>
+        <div class="wm-ability-groups">
+          {% for group_name, rows in form.ability_base_groups %}
+          <div class="wm-ability-group">
+            <h3 class="wm-ability-group-title">{{ group_name }}</h3>
+            <dl class="wm-ability-fields">
+              {% for label, text in rows %}
+              <div><dt>{{ label }}</dt><dd>{{ text }}</dd></div>
+              {% endfor %}
+            </dl>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
       </section>
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-combat">
         <h2 class="wm-sheet-box-title" id="form-combat">Combat</h2>

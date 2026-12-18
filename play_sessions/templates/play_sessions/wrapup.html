@@ -2,11 +2,11 @@
 {% load once static %}
 {% block title %}Wrap up {{ session.title }} - {{ club.name }}{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Wrap up this session" back_url=back_url back_label=session.title %}
+{% include "components/page_header.html" with title="Wrap up this session" back_url=back_url back_label="Back to "|add:session.title %}
 
 {% if summary %}
 <h2 class="h5">Wrapped up</h2>
-<p>Saved by {{ summary.by }} on {{ summary.when|date:"j M Y, H:i" }}.</p>
+<p>Saved by {{ summary.by }} on {{ summary.when|date:"DATETIME_FORMAT" }}.</p>
 {% for r in summary.rows %}
 <div class="mb-2">
   <strong>{{ r.character.name }}</strong>:
@@ -16,7 +16,7 @@
   {% if r.points %} {{ r.points }} downtime points{% endif %}
 </div>
 {% empty %}
-<p class="text-muted">No loot, XP or points were given.</p>
+{% include "components/empty_state.html" with text="No loot, XP or points were given." compact=True %}
 {% endfor %}
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 <details class="mb-3">
@@ -35,8 +35,7 @@
   {% for row in form.rows %}<span data-who-chip="{{ row.character.pk }}" {% if not row.is_played %}hidden{% endif %}>{% include "components/character_chip.html" with name=row.character.name %}</span>{% endfor %}
 </div>
 {% else %}
-<p>No one is marked as played yet.</p>
-<p><a class="btn btn-primary" href="{{ attendance_url }}">Take attendance</a></p>
+{% include "components/empty_state.html" with text="No one is marked as played yet. Take attendance, then wrap up." icon="people" action_url=attendance_url action_label="Take attendance" %}
 {% endif %}
 
 <form method="post" class="wm-form" data-submit-once>

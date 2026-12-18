@@ -23,7 +23,7 @@
 <h3 class="wm-sheet-subtitle">Last changes</h3>
 <ul class="wm-build-rows">
   {% for c in changes %}
-  <li class="wm-build-row wm-number-line"><span class="wm-build-name">{{ c.get_action_display }}</span><span class="wm-build-mod">{% if c.old_amount is not None %}{{ c.old_amount }}{% else %}none{% endif %} to {% if c.new_amount is not None %}{{ c.new_amount }}{% else %}none{% endif %}</span><span class="wm-build-src">{{ c.note }}{% if c.by %} by {{ c.by.user }}{% endif %}, {{ c.at|date:"Y-m-d H:i" }}</span></li>
+  <li class="wm-build-row wm-number-line"><span class="wm-build-name">{{ c.get_action_display }}</span><span class="wm-build-mod">{% if c.old_amount is not None %}{{ c.old_amount }}{% else %}none{% endif %} to {% if c.new_amount is not None %}{{ c.new_amount }}{% else %}none{% endif %}</span><span class="wm-build-src">{{ c.note }}{% if c.by %} by {{ c.by.user }}{% endif %}, {{ c.at|date:"DATETIME_FORMAT" }}</span></li>
   {% endfor %}
 </ul>
 {% endif %}

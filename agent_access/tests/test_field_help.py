@@ -377,6 +377,9 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "coins_round_cp",
         "leaves_behind_item_id",
         "leaves_behind_qty",
+        "armor_base_ac",
+        "armor_dex",
+        "ac_bonus",
         "note",
         "idempotency_key",
     }

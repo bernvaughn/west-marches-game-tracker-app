@@ -1,0 +1,3 @@
+summary = "The item, downtime action, wrap-up and Invites pages now have a Back to link, and the item rarity field explains the two rarity scales."
+audience = "gm"
+stories = ["U639", "U660", "U661", "U662"]
