@@ -9,7 +9,10 @@ from accounts.models import Membership
 from core.once import DUPLICATE_MESSAGE
 from items.models import Item
 from ledger.models import LootParcel, LootParcelLine
+from map.models import HexMap as Map
+from map.models import Location, LocationCredit, Tile
 from play_sessions.models import PlayerRSVP, PlaySession, SessionAttendance, SessionWrapup
+from play_sessions.wrapup_forms import give_sentence
 from player_characters.models import Character
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U576")]
@@ -32,7 +35,9 @@ def cast(club, session, player, other_player):
     for user, name in ((player, "Aria"), (other_player, "Bram")):
         m = Membership.objects.get(user=user, club=club)
         PlayerRSVP.objects.create(session=session, member=m, answer="yes")
-        chars.append(Character.objects.create(club=club, owner=m, name=name))
+        char = Character.objects.create(club=club, owner=m, name=name)
+        SessionAttendance.objects.create(session=session, character=char, played=True)
+        chars.append(char)
     return chars
 
 
@@ -76,7 +81,7 @@ def test_other_club_session_404(login, game_master, club, other_club):
 
 
 def test_rows_and_preticked(login, game_master, url, cast, session):
-    SessionAttendance.objects.create(session=session, character=cast[0], played=True)
+    SessionAttendance.objects.filter(character=cast[1]).update(played=False)
     resp = login(game_master).get(url)
     rows = resp.context["form"].rows
     assert {r.character.name for r in rows} == {"Aria", "Bram"}
@@ -302,3 +307,85 @@ def test_undo_access(wrapped, login, player, game_master, session, club, other_c
         reverse("play_sessions:wrapup_undo", args=[club.slug, other.pk]), {"once_token": "y"}
     )
     assert resp.status_code == 404
+
+
+@pytest.fixture
+def location(club):
+    tile_map = Map.objects.create(club=club, name="Test Map")
+    tile = Tile.objects.create(map=tile_map, q=1, r=1)
+    return Location.objects.create(tile=tile, name="Old Mill")
+
+
+@pytest.mark.story("U648")
+def test_who_played_lists_marked_characters(login, game_master, url, cast):
+    SessionAttendance.objects.filter(character=cast[1]).update(played=False)
+    html = login(game_master).get(url).content.decode()
+    assert "Who played (<span data-who-count>1</span>)" in html
+    assert f'data-who-chip="{cast[1].pk}" hidden' in html
+    assert f'data-who-chip="{cast[0].pk}" hidden' not in html
+
+
+@pytest.mark.story("U648")
+def test_locations_are_checkboxes_and_credit(login, game_master, url, cast, location):
+    html = login(game_master).get(url).content.decode()
+    assert 'type="checkbox" name="locations"' in html
+    resp = login(game_master).post(
+        url, post_data(cast, locations=str(location.pk), credit_kind="explored")
+    )
+    assert resp.status_code == 302
+    assert LocationCredit.objects.filter(location=location, kind="explored").exists()
+
+
+@pytest.mark.story("U648")
+def test_nobody_marked_disables_form(login, game_master, url, club, session, player):
+    m = Membership.objects.get(user=player, club=club)
+    Character.objects.create(club=club, owner=m, name="Aria")
+    html = login(game_master).get(url).content.decode()
+    assert "<fieldset disabled" in html
+    assert "No one is marked as played yet." in html
+    assert reverse("play_sessions:attendance", args=[club.slug, session.pk]) in html
+
+
+@pytest.mark.story("U648")
+def test_rsvp_yes_without_attendance_is_not_marked(login, game_master, url, cast, session):
+    SessionAttendance.objects.all().delete()
+    html = login(game_master).get(url).content.decode()
+    assert "<fieldset disabled" in html
+    resp = login(game_master).post(url, post_data(cast))
+    assert resp.status_code == 200
+    assert "No one is marked as played yet. Take attendance first." in resp.content.decode()
+    assert not SessionWrapup.objects.exists()
+
+
+@pytest.mark.story("U648")
+def test_give_sentence_parts():
+    assert give_sentence([], [], 0, 0) == "This will give no XP, points, loot or map credit."
+    assert (
+        give_sentence([300, 300], [2, 2], 1, 1) == "This will give 300 XP each to 2 characters, "
+        "2 downtime points each, coins or items to 1 character, and map credit for 1 location."
+    )
+    assert give_sentence([100, 200], [], 0, 0) == (
+        "This will give 300 XP in total to 2 characters."
+    )
+    assert give_sentence([], [1], 0, 2) == (
+        "This will give 1 downtime point each to 1 character and map credit for 2 locations."
+    )
+
+
+@pytest.mark.story("U648")
+def test_give_text_on_page(login, game_master, url, cast, location):
+    a, b = cast
+    data = post_data(
+        cast,
+        xp_all="300",
+        points_all="2",
+        locations=str(location.pk),
+        **{f"c{a.pk}-coins_gp": "5", f"c{b.pk}-xp": "abc"},
+    )
+    data["once_token"] = ""
+    resp = login(game_master).post(url, data)
+    assert resp.status_code == 200
+    assert resp.context["give_text"] == (
+        "This will give 300 XP each to 2 characters, 2 downtime points each, "
+        "coins or items to 1 character, and map credit for 1 location."
+    )
