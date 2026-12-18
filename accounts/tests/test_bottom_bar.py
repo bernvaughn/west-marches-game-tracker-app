@@ -135,7 +135,8 @@ def test_more_tab_computed_style_matches_home(login, club, player, live_server, 
     # Use Playwright to inspect computed styles
 
     # Get the session cookie for login
-    session_id = login  # login fixture provides the sessionid cookie value
+    client = login(player)
+    session_id = client.cookies["sessionid"].value
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -145,11 +146,15 @@ def test_more_tab_computed_style_matches_home(login, club, player, live_server, 
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
         page = context.new_page()
         try:
-            # Navigate to the club home page
-            page.goto(f"{live_server.url}/home/{club.slug}/", wait_until="networkidle")
+            # Navigate to the club home page (URL is /c/<club_slug>/)
+            page.goto(f"{live_server.url}/c/{club.slug}/", wait_until="networkidle")
 
             # Wait for the page to load
             page.wait_for_load_state("networkidle")
+
+            # Verify theme took effect
+            theme = page.evaluate("() => document.documentElement.dataset.bsTheme")
+            assert theme == color_scheme
 
             # Get the More button element
             more_button = page.locator(".wm-bottom-bar button.wm-bottom-bar-link")
@@ -168,7 +173,8 @@ def test_more_tab_computed_style_matches_home(login, club, player, live_server, 
 
             # Assertions
             # More button should have transparent background (rgba(0, 0, 0, 0) or transparent)
-            assert more_bg in ("rgba(0, 0, 0, 0)", "transparent") or more_bg.startswith("rgba(255")
+            # NOT white - that would be a real color, not transparent
+            assert more_bg in ("rgba(0, 0, 0, 0)", "transparent")
             assert home_bg == more_bg  # same background color
             assert more_border == "0px" and home_border == "0px"  # both have no border
             assert more_color == home_color  # same text color
