@@ -32,6 +32,7 @@ class EmailMessage(models.Model):
         NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
         CLUB_TRANSFER = "club_transfer", "Club transfer"
         CALENDAR_RESET = "calendar_reset", "Calendar link reset"
+        REWARD_REQUEST = "reward_request", "Reward request"
         JOIN_CONFIRM = "join_confirm", "Join email confirm"
         JOIN_APPROVED = "join_approved", "Join approved"
 
