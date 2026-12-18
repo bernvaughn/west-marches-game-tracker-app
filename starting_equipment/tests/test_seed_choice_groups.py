@@ -43,8 +43,6 @@ CLASSES_WITH_CHOICES = [
     "Warlock",
     "Wizard",
 ]
-# Backgrounds where the PHB lets the player pick a tool/instrument/gaming set.
-BACKGROUNDS_WITH_CHOICES = {"Artisan", "Entertainer", "Soldier"}
 
 ALL_ENTRIES = [("class", name, data) for name, data in CLASS_EQUIPMENT.items()] + [
     ("background", name, data) for name, data in BACKGROUND_EQUIPMENT.items()
@@ -94,9 +92,10 @@ def test_every_class_has_choice_groups():
         assert _groups(CLASS_EQUIPMENT[class_name]["items"]), class_name
 
 
-def test_backgrounds_with_choice_groups():
+def test_no_2014_background_has_choice_groups():
+    """Only Acolyte, the SRD 5.1 background, has items, and it has no choices."""
     with_groups = {name for name, data in BACKGROUND_EQUIPMENT.items() if _groups(data["items"])}
-    assert with_groups == BACKGROUNDS_WITH_CHOICES
+    assert with_groups == set()
 
 
 @pytest.mark.parametrize(
@@ -137,11 +136,6 @@ def test_seeded_template_has_choice_groups(club):
         groups = Counter(entry.lines.filter(is_choice=True).values_list("choice_group", flat=True))
         assert groups, class_name
         assert all(group and n >= 2 for group, n in groups.items()), (class_name, groups)
-    for bg_name in BACKGROUNDS_WITH_CHOICES:
-        entry = StartingEquipmentBackgroundEntry.objects.get(
-            template__club=club, background_option__name=bg_name
-        )
-        assert entry.lines.filter(is_choice=True).count() >= 2, bg_name
 
 
 @pytest.mark.django_db
@@ -240,18 +234,6 @@ def test_cleric_claim_gets_one_of_each(club, player):
     assert granted["Priest's Pack"] == 1 and "Explorer's Pack" not in granted
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("bg_name", sorted(BACKGROUNDS_WITH_CHOICES))
-def test_claim_grants_one_option_per_background_group(club, player, bg_name):
-    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
-    granted = _claim(club, player, "Fighter", bg_name)
-    expected = _expected_grant(CLASS_EQUIPMENT["Fighter"]["items"])
-    expected += _expected_grant(BACKGROUND_EQUIPMENT[bg_name]["items"])
-    assert granted == expected
-    for options in _groups(BACKGROUND_EQUIPMENT[bg_name]["items"]).values():
-        assert [name for name in options if name in granted] == [options[0]]
-
-
 # ---------------------------------------------------------------------------
 # Upgrading an existing (pre-choice-group) template with --force
 # ---------------------------------------------------------------------------
@@ -278,10 +260,6 @@ def _downgrade_to_old_style(club):
                 line.is_choice = False
                 line.choice_group = ""
                 line.save()
-    old_tools = Item.objects.create(club=club, name="Artisan's Tools", value_cp=2000)
-    StartingEquipmentBackgroundLine.objects.filter(
-        background_entry__template__club=club, item__name="Woodcarver's Tools (Artisan's Tools)"
-    ).update(item=old_tools)
 
 
 def _lines_as_data(entry_lines):
@@ -318,10 +296,7 @@ def test_force_upgrades_old_style_template(club, player):
         )
         assert _lines_as_data(entry.lines) == _data_as_lines(data["items"]), bg_name
 
-    # The stale generic tools line is gone, so an Artisan gets exactly one tool.
-    granted = _claim(club, player, "Cleric", "Artisan")
-    tools = {name: qty for name, qty in granted.items() if name.endswith("(Artisan's Tools)")}
-    assert tools == {"Woodcarver's Tools (Artisan's Tools)": 1}
+    granted = _claim(club, player, "Cleric", "Acolyte")
     assert granted["Mace"] == 1 and "Warhammer" not in granted
 
     # A second forced run is stable.
@@ -429,7 +404,7 @@ def test_every_renamed_family_appears(club):
 
 @pytest.mark.django_db
 def test_instruments_share_one_record(club):
-    """Bard, Entertainer, and Guard share one record per instrument."""
+    """Bard shares one record per instrument."""
     seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
     instrument_names = [
@@ -456,82 +431,25 @@ def test_instruments_share_one_record(club):
 
 
 @pytest.mark.django_db
-def test_drum_only_in_entertainer(club):
-    """Drum is in the Entertainer's choice group, not in the Bard's."""
+def test_drum_not_in_the_2014_bard_group(club):
+    """The 2014 Bard has no Drum; no 2014 background has an instrument group."""
     seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
-    # Bard has no Drum in its instrument group
     bard_entry = StartingEquipmentClassEntry.objects.get(
         template__club=club, class_option__name="Bard"
     )
     bard_instruments = bard_entry.lines.filter(choice_group="instrument").values_list(
         "item__name", flat=True
     )
-    assert "Drum (Musical Instrument)" not in bard_instruments
     assert set(bard_instruments) == {
         "Lute (Musical Instrument)",
         "Flute (Musical Instrument)",
         "Lyre (Musical Instrument)",
         "Horn (Musical Instrument)",
     }
-
-    # Entertainer has Drum
-    ent_entry = StartingEquipmentBackgroundEntry.objects.get(
-        template__club=club, background_option__name="Entertainer"
-    )
-    ent_instruments = ent_entry.lines.filter(choice_group="instrument").values_list(
-        "item__name", flat=True
-    )
-    assert "Drum (Musical Instrument)" in ent_instruments
-    assert set(ent_instruments) == {
-        "Lute (Musical Instrument)",
-        "Flute (Musical Instrument)",
-        "Lyre (Musical Instrument)",
-        "Horn (Musical Instrument)",
-        "Drum (Musical Instrument)",
-    }
-
-
-@pytest.mark.django_db
-def test_farmer_and_scribe_share_artisan_records(club):
-    """Farmer's Carpenter and Scribe's Calligrapher are the Artisan's records."""
-    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
-
-    # Farmer's line item == Artisan's Carpenter line item
-    farmer_entry = StartingEquipmentBackgroundEntry.objects.get(
-        template__club=club, background_option__name="Farmer"
-    )
-    farmer_tool = farmer_entry.lines.first().item
-    assert farmer_tool.name == "Carpenter's Tools (Artisan's Tools)"
-
-    artisan_entry = StartingEquipmentBackgroundEntry.objects.get(
-        template__club=club, background_option__name="Artisan"
-    )
-    artisan_carpenter = (
-        artisan_entry.lines.filter(item__name="Carpenter's Tools (Artisan's Tools)").first().item
-    )
-    assert farmer_tool.pk == artisan_carpenter.pk
-
-    # Scribe's line item == Artisan's Calligrapher line item
-    scribe_entry = StartingEquipmentBackgroundEntry.objects.get(
-        template__club=club, background_option__name="Scribe"
-    )
-    scribe_tool = scribe_entry.lines.first().item
-    assert scribe_tool.name == "Calligrapher's Supplies (Artisan's Tools)"
-
-    artisan_calligrapher = (
-        artisan_entry.lines.filter(item__name="Calligrapher's Supplies (Artisan's Tools)")
-        .first()
-        .item
-    )
-    assert scribe_tool.pk == artisan_calligrapher.pk
-
-    # Exactly one record each
-    assert Item.objects.filter(club=club, name="Carpenter's Tools (Artisan's Tools)").count() == 1
-    assert (
-        Item.objects.filter(club=club, name="Calligrapher's Supplies (Artisan's Tools)").count()
-        == 1
-    )
+    assert not StartingEquipmentBackgroundEntry.objects.filter(
+        template__club=club, lines__choice_group="instrument"
+    ).exists()
 
 
 @pytest.mark.django_db
@@ -558,33 +476,6 @@ def test_choice_slugs_and_order_unchanged(club):
     # First instrument is Lute (default)
     first_instrument = bard_entry.lines.filter(choice_group="instrument").order_by("id").first()
     assert first_instrument.item.name == "Lute (Musical Instrument)"
-
-    # Entertainer: instrument
-    ent_entry = StartingEquipmentBackgroundEntry.objects.get(
-        template__club=club, background_option__name="Entertainer"
-    )
-    ent_groups = get_groups(ent_entry)
-    assert ent_groups == ["instrument"]
-    first_ent_instrument = ent_entry.lines.filter(choice_group="instrument").order_by("id").first()
-    assert first_ent_instrument.item.name == "Lute (Musical Instrument)"
-
-    # Artisan: tools
-    art_entry = StartingEquipmentBackgroundEntry.objects.get(
-        template__club=club, background_option__name="Artisan"
-    )
-    art_groups = get_groups(art_entry)
-    assert art_groups == ["tools"]
-    first_tool = art_entry.lines.filter(choice_group="tools").order_by("id").first()
-    assert first_tool.item.name == "Woodcarver's Tools (Artisan's Tools)"
-
-    # Soldier: gaming_set
-    sol_entry = StartingEquipmentBackgroundEntry.objects.get(
-        template__club=club, background_option__name="Soldier"
-    )
-    sol_groups = get_groups(sol_entry)
-    assert sol_groups == ["gaming_set"]
-    first_gaming = sol_entry.lines.filter(choice_group="gaming_set").order_by("id").first()
-    assert first_gaming.item.name == "Dice (Gaming Set)"
 
     # Wizard/Sorcerer/Warlock: focus (first is Crystal)
     for class_name in ["Wizard", "Sorcerer", "Warlock"]:
