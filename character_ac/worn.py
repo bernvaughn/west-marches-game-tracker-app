@@ -2,8 +2,11 @@
 
 from dataclasses import dataclass, field, replace
 
+from django.db.models import Sum
+
 from core import request_memo
 from ledger import services as ledger_services
+from ledger.models import LedgerLine
 
 from .models import CharacterAc, WornItem
 
@@ -37,9 +40,12 @@ def _compute(character):
     if getattr(character, "pk", None) is None:
         return Worn()
     row = CharacterAc.objects.filter(character=character).first()
-    method = row.method if row is not None else CharacterAc.Method.HAND
     marks = tuple(WornItem.objects.filter(character=character).select_related("item"))
-    held = ledger_services.item_quantities(character)
+    return _assemble(row, marks, ledger_services.item_quantities(character))
+
+
+def _assemble(row, marks, held):
+    method = row.method if row is not None else CharacterAc.Method.HAND
     held_ids = frozenset(item_id for item_id, qty in held.items() if qty >= 1)
     armor_item = shield_item = None
     bonuses = []
@@ -76,3 +82,33 @@ def loader(character, state):
     """Return the worn state when the character works AC out, else None."""
     worn = worn_state(character, build=state)
     return worn if worn.method == CharacterAc.Method.WORKED else None
+
+
+def preload_worn(characters):
+    """Seed the request memo with the worn state of many characters in three queries.
+
+    Does nothing outside a request memo. Each seeded state equals ``_compute``.
+    """
+    if not request_memo.is_active():
+        return
+    chars = [c for c in characters if c.pk is not None]
+    if not chars:
+        return
+    rows = {r.character_id: r for r in CharacterAc.objects.filter(character__in=chars)}
+    marks = {}
+    for mark in WornItem.objects.filter(character__in=chars).select_related("item"):
+        marks.setdefault(mark.character_id, []).append(mark)
+    totals = {}
+    lines = (
+        LedgerLine.objects.filter(entry__character__in=chars, item__isnull=False)
+        .values("entry__character_id", "item_id")
+        .annotate(total=Sum("quantity"))
+    )
+    for line in lines:
+        if line["total"]:
+            totals.setdefault(line["entry__character_id"], {})[line["item_id"]] = line["total"]
+    for character in chars:
+        held = totals.get(character.pk, {})
+        request_memo.memo(("item_quantities", character.pk), lambda held=held: held)
+        state = _assemble(rows.get(character.pk), tuple(marks.get(character.pk, ())), held)
+        request_memo.memo(("worn_state", character.pk), lambda state=state: state)

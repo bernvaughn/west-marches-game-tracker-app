@@ -7,6 +7,7 @@ Our server sends nothing to Improved Initiative; the browser posts the form.
 
 import json
 
+from character_ac import worn
 from character_build import build, numbers
 from player_characters import sheet
 
@@ -104,6 +105,7 @@ def picker_rows(club, session, *, numbers=True):
     characters = active_characters(club, session)
     if numbers:
         build.preload_builds(characters)
+        worn.preload_worn(characters)
     worked = worked_ac_ids(characters) if numbers else set()
     for character in characters:
         answer = answers.get(character.owner_id)
