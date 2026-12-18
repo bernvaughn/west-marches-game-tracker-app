@@ -1,3 +1,29 @@
+/* Sessions theme: campaign table (docs/design/AREA_THEMES.md). Roles live only here;
+   agenda.css uses them with var(). */
+.wm-theme-sessions {
+  --wm-area-surface: #f5ecda;
+  --wm-area-panel: #fbf5e8;
+  --wm-area-text: #2a2218;
+  --wm-area-muted: #5e5140;
+  --wm-area-accent: #7a4a0c;
+  --wm-area-frame: #5a3a22;
+  --wm-area-on-frame: #f7ecd6;
+  --wm-area-texture: #ddcba6;
+  --wm-area-trim: #e8a93a;
+}
+
+[data-bs-theme="dark"] .wm-theme-sessions {
+  --wm-area-surface: #1c1712;
+  --wm-area-panel: #27201a;
+  --wm-area-text: #f1e6cf;
+  --wm-area-muted: #c9b998;
+  --wm-area-accent: #f2c063;
+  --wm-area-frame: #ad8350;
+  --wm-area-on-frame: #1c1712;
+  --wm-area-texture: #3a2e22;
+  --wm-area-trim: #f2c063;
+}
+
 /* Sessions calendar (P3): month grid and phone list. Colours come from tokens only. */
 .sessions-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--wm-space-2); }
 .sessions-month { margin: 0; font-size: 1.125rem; font-weight: 600; }
@@ -43,8 +69,8 @@
 .coming-up-when { color: var(--wm-text-muted); font-size: var(--wm-text-sm); line-height: 1.5; overflow-wrap: anywhere; }
 .coming-up-when-text { color: var(--wm-text-muted); }
 .coming-up-gm, .coming-up-yes, .coming-up-answer { font-size: var(--wm-text-sm); color: var(--wm-text-muted); }
-.coming-up-badge { font-size: var(--wm-text-xs); font-weight: 700; padding: var(--wm-space-1); border-radius: var(--wm-radius-md); background: var(--wm-accent); color: #fff; }
-.coming-up-badge--next { background: var(--wm-accent); color: #fff; }
+.coming-up-badge { font-size: var(--wm-text-xs); font-weight: 700; padding: var(--wm-space-1); border-radius: var(--wm-radius-md); background: var(--wm-accent); color: var(--wm-on-accent); }
+.coming-up-badge--next { background: var(--wm-accent); color: var(--wm-on-accent); }
 @media (max-width: 575.98px) {
   .sessions-nav-link {
     min-width: 44px;
@@ -192,9 +218,108 @@
 .last-session-milestone.earned { background: var(--wm-accent-bg); color: var(--wm-accent); }
 .last-session-milestone.locked { background: var(--wm-surface-sunken); color: var(--wm-text-muted); opacity: .6; }
 .last-session-milestone-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; border-radius: .25rem; background: currentColor; color: var(--wm-surface); font-size: var(--wm-text-xxs); }
-.last-session-milestone.earned .last-session-milestone-badge { background: var(--wm-accent); color: #fff; }
+.last-session-milestone.earned .last-session-milestone-badge { background: var(--wm-accent); color: var(--wm-on-accent); }
 .last-session-milestone.locked .last-session-milestone-badge { background: var(--wm-border); color: var(--wm-text-muted); }
-.last-session-new-badge { font-size: var(--wm-text-xxs); font-weight: 700; padding: .125rem .375rem; border-radius: .25rem; background: var(--wm-warning); color: #fff; text-transform: uppercase; letter-spacing: .025em; }
+.last-session-new-badge { font-size: var(--wm-text-xxs); font-weight: 700; padding: .125rem .375rem; border-radius: .25rem; background: var(--wm-warning); color: var(--wm-on-accent); text-transform: uppercase; letter-spacing: .025em; }
 .last-session-next-milestone { font-size: var(--wm-text-xs); }
 @media print { .last-session { display: none !important; } }
 @media (max-width: 575.98px) { .wm-alert-action { display: inline-flex; align-items: center; min-height: 44px; } }
+
+/* ---- Campaign table theme ---- */
+.wm-campaign-table {
+  --bs-body-color: var(--wm-area-text);
+  --bs-secondary-color: var(--wm-area-muted);
+  --bs-card-bg: var(--wm-area-panel);
+  --bs-border-color: var(--wm-area-texture);
+  position: relative;
+  color: var(--wm-area-text);
+  background:
+    linear-gradient(to right, var(--wm-area-texture) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(to bottom, var(--wm-area-texture) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--wm-area-surface);
+  border: 12px solid var(--wm-area-frame);
+  border-radius: var(--wm-radius-md);
+  padding: var(--wm-space-3);
+  margin-bottom: var(--wm-space-4);
+}
+.wm-campaign-candle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8rem;
+  height: 8rem;
+  pointer-events: none;
+  opacity: .35;
+  background: radial-gradient(circle at top right, var(--wm-area-trim), transparent 70%);
+}
+.wm-campaign-table .sessions-nav {
+  position: relative;
+  background: var(--wm-area-panel);
+  padding: var(--wm-space-2);
+  border-radius: var(--wm-radius-md);
+}
+.wm-campaign-table .sessions-nav-link { color: var(--wm-area-text); border-color: var(--wm-area-texture); }
+.wm-campaign-table .sessions-nav-link:hover,
+.wm-campaign-table .sessions-nav-link:focus { background: var(--wm-area-surface); }
+.wm-campaign-table .sessions-week,
+.wm-campaign-table .sessions-cell { border-color: var(--wm-area-texture); }
+.wm-campaign-table .sessions-cell--head {
+  background: var(--wm-area-frame);
+  color: var(--wm-area-on-frame);
+  border-color: var(--wm-area-frame);
+}
+.wm-campaign-table .sessions-day--today .sessions-daynum,
+.wm-campaign-table .coming-up-show-month-link { color: var(--wm-area-accent); }
+.wm-campaign-table .sessions-time,
+.wm-campaign-table .sessions-gm,
+.wm-campaign-table .sessions-yes,
+.wm-campaign-table .coming-up-when,
+.wm-campaign-table .coming-up-when-text,
+.wm-campaign-table .coming-up-gm,
+.wm-campaign-table .coming-up-yes,
+.wm-campaign-table .coming-up-answer { color: var(--wm-area-muted); }
+.wm-campaign-table .text-muted { color: var(--wm-area-muted) !important; }
+.wm-campaign-table .sessions-session,
+.wm-campaign-table .sessions-list-row,
+.wm-campaign-table .coming-up-row { color: var(--wm-area-text); }
+.wm-campaign-table .sessions-day--other,
+.wm-campaign-table .sessions-session--cancelled,
+.wm-campaign-table .sessions-list-row--cancelled,
+.wm-campaign-table .coming-up-row--cancelled { opacity: 1; }
+.wm-campaign-table .sessions-day--other .sessions-daynum,
+.wm-campaign-table .sessions-session--cancelled,
+.wm-campaign-table .sessions-list-row--cancelled,
+.wm-campaign-table .coming-up-row--cancelled { color: var(--wm-area-muted); }
+.wm-campaign-table .sessions-session,
+.wm-campaign-table .sessions-list-row,
+.wm-campaign-table .coming-up-row,
+.wm-campaign-note {
+  background: var(--wm-area-panel);
+  border: 1px solid var(--wm-area-texture);
+  border-radius: var(--wm-radius-md);
+  padding: var(--wm-space-1) var(--wm-space-2);
+  rotate: -0.6deg;
+}
+.wm-campaign-table .sessions-list-row,
+.wm-campaign-table .coming-up-row { padding: .625rem var(--wm-space-3); }
+.wm-campaign-table .sessions-session:nth-child(even),
+.wm-campaign-table .sessions-list-row:nth-child(even),
+.wm-campaign-table .coming-up-list > li:nth-child(even) .coming-up-row { rotate: .5deg; }
+.wm-campaign-table .coming-up-row--next { border-color: var(--wm-area-accent); }
+.wm-campaign-table .wm-card,
+.wm-campaign-table .card {
+  background: var(--wm-area-panel);
+  border-color: var(--wm-area-texture);
+  box-shadow: none;
+}
+.wm-campaign-table .wm-campaign-note { rotate: none; }
+@media (max-width: 575.98px) {
+  .wm-campaign-table { border-width: 6px; padding: var(--wm-space-2); }
+  .wm-campaign-candle { width: 4rem; height: 4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-campaign-table .sessions-session,
+  .wm-campaign-table .sessions-list-row,
+  .wm-campaign-table .coming-up-row,
+  .wm-campaign-table .coming-up-list > li .coming-up-row { rotate: none; }
+}
