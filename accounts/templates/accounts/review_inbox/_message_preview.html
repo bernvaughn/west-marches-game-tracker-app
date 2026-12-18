@@ -2,7 +2,7 @@
   <dt>Subject</dt><dd>{{ title }}</dd>
   <dt>From</dt><dd>{{ who }}</dd>
   <dt>Type</dt><dd>{{ msg.get_kind_display }}</dd>
-  <dt>Sent</dt><dd>{{ msg.created|date:"j M Y H:i" }}</dd>
+  <dt>Sent</dt><dd>{{ msg.created|date:"DATETIME_FORMAT" }}</dd>
 </dl>
 <div class="p-3 bg-light rounded">{{ msg.body|linebreaksbr }}</div>
 {% if needs_grant %}
