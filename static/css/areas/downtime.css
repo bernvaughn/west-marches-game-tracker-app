@@ -2,8 +2,9 @@
 .wm-wheel { max-width: 320px; margin: 0 auto 1rem; position: relative; }
 .wm-wheel svg { width: 100%; height: auto; display: block; }
 .wm-wheel-disc { transform-origin: 0 0; transform-box: view-box; }
-.wm-wheel-label { fill: #fff; pointer-events: none; }
-.wm-wheel-pointer { fill: var(--wm-text, #222); stroke: #fff; stroke-width: 1; }
+.wm-wheel-label { fill: var(--wm-on-accent); pointer-events: none; }
+.wm-wheel-pointer { fill: var(--wm-text); stroke: var(--wm-surface-raised); stroke-width: 1; }
+.wm-wheel-disc path { stroke: var(--wm-surface-raised); }
 .wm-wheel-legend li { display: flex; gap: .4rem; align-items: center; }
 .wm-wheel-swatch { width: .9rem; height: .9rem; border-radius: 2px; flex: none; }
 /* Wheel swatch colours (one class per palette index, matches colour_index in
@@ -136,10 +137,10 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
 }
 
 /* Reward entries (D8) */
-.wm-reward-entry { border: 1px solid var(--wm-border, #ccc); border-radius: var(--wm-radius-md, 6px); padding: var(--wm-space-3, 1rem); margin-bottom: var(--wm-space-3, 1rem); }
+.wm-reward-entry { border: 1px solid var(--wm-border); border-radius: var(--wm-radius-md, 6px); padding: var(--wm-space-3, 1rem); margin-bottom: var(--wm-space-3, 1rem); }
 .wm-reward-entry-head { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; }
 .wm-reward-entry-head .wm-reward-label { flex: 1 1 14rem; }
-.wm-reward-entry-body { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--wm-border, #ccc); }
+.wm-reward-entry-body { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--wm-border); }
 .wm-reward-field { min-width: 0; }
 .wm-reward-field label { display: block; font-size: .85rem; }
 .wm-reward-field :is(.form-control, .form-select) { max-width: 100%; }
