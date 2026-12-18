@@ -107,6 +107,9 @@ def test_todo_badges_fragment_counts(
     from django.utils import timezone
 
     from accounts.dashboard_ready import build_ready
+    from rewards.models import OutsideRewardsDismissal
+
+    OutsideRewardsDismissal.objects.create(character=complete_char)
 
     membership = Membership.objects.get(user=player, club=club)
     request = SimpleNamespace(club=club, membership=membership, user=player)

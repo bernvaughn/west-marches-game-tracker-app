@@ -16,6 +16,8 @@ from player_characters.access import owns_character
 from player_characters.life import can_act
 from player_characters.models import Character
 from player_characters.xp_levels import level_for_xp
+from rewards.models import SelfXP
+from rewards.states import played_sessions
 
 MAX_XP_CAP = 10_000_000
 MAX_XP_ADD = 1_000_000
@@ -51,6 +53,13 @@ def add_xp(request, club_slug, pk):
             return _redirect_back(request, club_slug, pk)
         locked.xp = new_total
         locked.save(update_fields=["xp"])
+        sessions = played_sessions(request.club, [locked.pk])[locked.pk]
+        SelfXP.objects.create(
+            character=locked,
+            session=sessions[0] if sessions else None,
+            amount=xp_to_add,
+            added_by=request.user,
+        )
 
     messages.success(request, f"Added {xp_to_add:,} XP. Total: {new_total:,}.")
     return _redirect_back(request, club_slug, pk)
