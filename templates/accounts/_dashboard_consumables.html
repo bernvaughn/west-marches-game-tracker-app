@@ -6,7 +6,7 @@
       {% include "components/icon.html" with name="droplet" %}
       Consumables
     </h3>
-    <span class="badge text-bg-info badge-pill">{{ provider_context.consumable_items|length }}</span>
+    {% include "components/badge.html" with status="info" text=provider_context.consumable_items|length %}
   </div>
   <div class="card-body p-0">
     <ul class="list-group list-group-flush">

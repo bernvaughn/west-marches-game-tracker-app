@@ -160,14 +160,7 @@ def test_no_raw_date_formats():
 
 # ---- Rule 3: status (U641) ----
 
-BADGE_ALLOWLIST = {
-    "templates/accounts/_dashboard_consumables.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_map.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_messages.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_notices.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_player_shop.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_section.html": "raw badge; " + L2,
-}
+BADGE_ALLOWLIST = {}
 STATUS_CELL_RE = re.compile(
     r"<td[^>]*>\s*\{\{\s*[\w.]*(?:\.status|get_status_display|\.state|get_state_display)\s*\}\}\s*</td>"
 )
