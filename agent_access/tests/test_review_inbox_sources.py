@@ -173,3 +173,32 @@ def test_item_reject_once(club, club_admin_client, proposed_item):
     assert proposed_item.status == ProposedItem.Status.REJECTED
     r = _decide(club_admin_client, club, "proposed_items", proposed_item.pk, "reject")
     assert ALREADY_DECIDED in _messages(r)
+
+
+@pytest.mark.parametrize(
+    ("kind", "name", "expected"),
+    [
+        (
+            "Starting class entry",
+            "Starting class entry: Barbarian levels 1-20",
+            "Starting class entry: Barbarian levels 1-20",
+        ),
+        (
+            "Remove starting background entry",
+            "Remove background entry: Sage",
+            "Remove starting background entry: Sage",
+        ),
+        (
+            "New enchanted item",
+            "Enchanted item: Arrows +1",
+            "New enchanted item: Arrows +1",
+        ),
+        ("Bundle", "Bundle: Demo bundle: potion", "Bundle: Demo bundle: potion"),
+        ("Bundle", "Demo bundle: potion", "Bundle: Demo bundle: potion"),
+        ("Bundle", "", "Bundle"),
+    ],
+)
+def test_change_title_drops_a_repeated_kind(kind, name, expected):
+    from agent_access.hooks_inbox import _change_title
+
+    assert _change_title(kind, name) == expected
