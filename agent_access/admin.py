@@ -6,6 +6,8 @@ from .models import (
     ProposedChange,
     ProposedItem,
     ProposedLine,
+    SiteFeedbackToken,
+    SiteFeedbackTokenAudit,
     TokenAuditLog,
 )
 
@@ -158,3 +160,40 @@ class ProposedChangeAdmin(PendingOnlyDeleteMixin, admin.ModelAdmin):
         if obj is None:
             return perm
         return perm and obj.status == ProposedChange.Status.PENDING
+
+
+class _ReadOnlyAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SiteFeedbackToken)
+class SiteFeedbackTokenAdmin(_ReadOnlyAdmin):
+    list_display = ["label", "token_prefix", "created_by", "created", "expires_at", "revoked_at"]
+    search_fields = ["label", "token_prefix"]
+    ordering = ["-created"]
+    fields = [
+        "label",
+        "created_by",
+        "token_prefix",
+        "created",
+        "expires_at",
+        "last_used_at",
+        "revoked_at",
+        "revoked_by",
+    ]
+
+
+@admin.register(SiteFeedbackTokenAudit)
+class SiteFeedbackTokenAuditAdmin(_ReadOnlyAdmin):
+    list_display = ["token", "action", "tool", "user", "timestamp"]
+    list_filter = ["action"]
+    search_fields = ["token__label", "tool"]
+    ordering = ["-timestamp"]
+    list_select_related = ["token", "user"]
