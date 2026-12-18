@@ -4,9 +4,6 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import F, Q
-from django.db.models.fields import FloatField
-from django.db.models.functions import Cast
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -42,9 +39,9 @@ from ..containers import loot_preview, validate_container_config
 from ..enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
 from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
 from ..limits import plan_notice
+from ..listing import ItemListFilter
 from ..magic_types import NONE_LABEL, MagicType
 from ..models import Enchantment, Item, ItemTag
-from ..picker import search_items
 from ..rarity import Rarity
 from ..references import reference_items
 from ..services import (
@@ -55,6 +52,7 @@ from ..services import (
     delete_or_retire,
 )
 from ..usage import ownership_counts
+from . import sheet_export, sheet_grid, sheet_import
 from .tags import BULK_TAG_LIMIT
 
 PAGE_SIZE = 50
@@ -65,104 +63,24 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
     def get(self, request, club_slug):
         is_admin = self.is_club_admin(request.user, request.club)
         is_gm = self.is_game_master(request.user, request.club)
-        show_retired = is_admin and request.GET.get("retired") == "1"
-        no_weight = request.GET.get("no_weight") == "1"
-        q = request.GET.get("q", "").strip()[:200]
-        weight_sort = request.GET.get("weight", "")
-
-        # Build base queryset with filters that don't depend on pagination
-        items = self.get_club_queryset(Item)
-        if not show_retired:
-            items = items.filter(retired=False)
-        magic_type = request.GET.get("magic_type", "")
-        if magic_type == "none":
-            items = items.filter(magic_type="")
-        elif magic_type in MagicType.values:
-            items = items.filter(magic_type=magic_type)
-        else:
-            magic_type = ""
-        if no_weight:
-            items = items.filter(weight_hundredth_lb__isnull=True)
-        if q:
-            matches = search_items(
-                request.club,
-                request.membership,
-                q,
-                include_retired=show_retired,
-                limit=None,
-                deep=True,
-                include_gm_details=can_see_gm_details(request.user, request.club),
-            )
-            items = items.filter(pk__in=matches.values("pk"))
-        # Tag filter
-        tag_ids = request.GET.getlist("tag")
-        valid_tag_ids = []
-        if tag_ids:
-            # Keep only valid ints, drop duplicates
-            seen = set()
-            for tid in tag_ids:
-                try:
-                    tid_int = int(tid)
-                except (TypeError, ValueError):
-                    continue
-                if tid_int in seen:
-                    continue
-                seen.add(tid_int)
-                valid_tag_ids.append(tid_int)
-            if valid_tag_ids:
-                # Valid tags for this club: active OR in-use (on at least one item)
-                valid_tags = (
-                    ItemTag.objects.filter(club=request.club, pk__in=valid_tag_ids)
-                    .filter(Q(retired=False) | Q(items__isnull=False))
-                    .distinct()
-                )
-                valid_tag_ids = list(valid_tags.values_list("pk", flat=True))
-                # Apply AND filter: item must have ALL selected tags
-                for tid in valid_tag_ids:
-                    items = items.filter(tags=tid)
-        # Annotate for database-level weight sorting
-        if weight_sort == "asc":
-            items = items.annotate(
-                per_unit=Cast("weight_hundredth_lb", FloatField()) / F("weight_units")
-            ).order_by(F("per_unit").asc(nulls_last=True), "name", "pk")
-        elif weight_sort == "desc":
-            items = items.annotate(
-                per_unit=Cast("weight_hundredth_lb", FloatField()) / F("weight_units")
-            ).order_by(F("per_unit").desc(nulls_last=True), "name", "pk")
-        else:
-            items = items.order_by("name", "pk")
-        items = items.prefetch_related("tags")
+        f = ItemListFilter.from_request(request, is_admin)
+        items = f.items
+        q = f.q
+        show_retired = f.show_retired
         show_counts = is_admin or is_gm
-
-        # Build filter parts: magic_type, no_weight, validated tags, q
-        filter_parts = []
-        if magic_type:
-            filter_parts.append(("magic_type", magic_type))
-        if no_weight:
-            filter_parts.append(("no_weight", "1"))
-        for tid in valid_tag_ids:
-            filter_parts.append(("tag", str(tid)))
-        if q:
-            filter_parts.append(("q", q))
-
-        # Sort links preserve filter parts + retired state
-        def sort_url(sort_val):
-            parts = list(filter_parts)
-            if show_retired:
-                parts.append(("retired", "1"))
-            if sort_val:
-                parts.append(("weight", sort_val))
-            return "?" + urlencode(parts) if parts else ""
-
-        weight_off_url = sort_url("")
-        weight_asc_url = sort_url("asc")
-        weight_desc_url = sort_url("desc")
-        # Show retired link: template adds retired=1, retired_qs is filter parts only
-        retired_qs = "&" + urlencode(filter_parts) if filter_parts else ""
-        # Hide retired link: filter parts only (no retired=1)
-        hide_retired_qs = "?" + urlencode(filter_parts) if filter_parts else ""
-        # Clear link: retired=1 if currently showing retired, else empty
-        clear_url = request.path + ("?retired=1" if show_retired else "")
+        sheet_links = (
+            [
+                link
+                for fn in (
+                    sheet_export.header_link,
+                    sheet_import.header_link,
+                    sheet_grid.header_link,
+                )
+                if (link := fn(request, f))
+            ]
+            if is_admin
+            else []
+        )
 
         paginator = Paginator(items, PAGE_SIZE)
         page_obj = paginator.get_page(request.GET.get("page"))
@@ -181,9 +99,9 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         empty_text = f'No items match "{q}".' if searching else "No items."
         # Tag options for filter UI: active tags of the club, plus any selected retired tag
         tag_options = ItemTag.objects.filter(club=request.club, retired=False)
-        if valid_tag_ids:
+        if f.tag_ids:
             selected_retired = ItemTag.objects.filter(
-                club=request.club, pk__in=valid_tag_ids, retired=True
+                club=request.club, pk__in=f.tag_ids, retired=True
             )
             tag_options = tag_options | selected_retired
         tag_options = tag_options.distinct()
@@ -197,25 +115,24 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 "is_game_master": is_gm,
                 "show_retired": show_retired,
                 "show_counts": show_counts,
-                "magic_type": magic_type,
+                "magic_type": f.magic_type,
                 "magic_types": [("none", NONE_LABEL), *MagicType.choices],
-                "retired_qs": retired_qs,
-                "hide_retired_qs": hide_retired_qs,
-                "weight_sort": weight_sort,
-                "weight_asc_url": weight_asc_url,
-                "weight_desc_url": weight_desc_url,
-                "weight_off_url": weight_off_url,
-                "no_weight": no_weight,
-                "active_filter_count": (
-                    (1 if magic_type else 0) + (1 if no_weight else 0) + len(valid_tag_ids)
-                ),
+                "retired_qs": f.retired_qs,
+                "hide_retired_qs": f.hide_retired_qs,
+                "weight_sort": f.weight_sort,
+                "weight_asc_url": f.weight_asc_url,
+                "weight_desc_url": f.weight_desc_url,
+                "weight_off_url": f.weight_off_url,
+                "no_weight": f.no_weight,
+                "active_filter_count": f.active_filter_count,
                 "q": q,
                 "result_count": result_count,
                 "searching": searching,
-                "clear_url": clear_url,
+                "clear_url": f.clear_url,
                 "empty_text": empty_text,
                 "tag_options": tag_options,
-                "selected_tag_ids": valid_tag_ids,
+                "selected_tag_ids": f.tag_ids,
+                "sheet_links": sheet_links,
                 "bulk_tags": (
                     ItemTag.objects.filter(club=request.club, retired=False).order_by("name")
                     if is_admin

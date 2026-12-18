@@ -3,6 +3,7 @@ from django.urls import path
 from . import views
 from .views import enchantments as enchantment_views
 from .views import picker as picker_views
+from .views import sheet_export, sheet_grid, sheet_import
 from .views import spell_scrolls as spell_scroll_views
 from .views import tags as tag_views
 
@@ -21,6 +22,9 @@ urlpatterns = [
     path("tags/<int:pk>/retire/", tag_views.tag_retire, name="tag_retire"),
     path("tags/<int:pk>/restore/", tag_views.tag_restore, name="tag_restore"),
     path("tags/<int:pk>/delete/", tag_views.tag_delete, name="tag_delete"),
+    path("sheet/export.csv", sheet_export.sheet_export_csv, name="sheet_export_csv"),
+    path("sheet/import/", sheet_import.sheet_import_csv, name="sheet_import_csv"),
+    path("sheet/grid/", sheet_grid.sheet_grid, name="sheet_grid"),
     path("<int:pk>/", views.DetailView.as_view(), name="detail"),
     path("<int:pk>/details-modal/", views.DetailsModalView.as_view(), name="details_modal"),
     path("<int:pk>/where-to-buy/", views.WhereToBuyView.as_view(), name="where_to_buy"),
