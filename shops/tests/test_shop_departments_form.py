@@ -442,9 +442,10 @@ def test_get_html_has_select_slots_no_js(admin_client, club):
     html = r.content.decode()
     # Should have select elements with name="departments"
     assert 'name="departments"' in html
-    # Should have aria-label for each slot
+    # No departments: exactly one blank slot
+    assert html.count('name="departments"') == 1
     assert 'aria-label="Department 1"' in html
-    assert 'aria-label="Department 2"' in html
+    assert 'aria-label="Department 2"' not in html
     # Should have blank option
     assert "— none —" in html
 
@@ -497,3 +498,42 @@ def test_existing_post_without_departments_still_works(admin_client, club):
     assert r.status_code == 302
     shop = Shop.objects.get(club=club, name="Test Shop")
     assert shop.departments.count() == 0
+
+
+def _edit_html(admin_client, club, shop):
+    r = admin_client.get(
+        reverse("shops:manage_edit", kwargs={"club_slug": club.slug, "shop_id": shop.pk})
+    )
+    return r.content.decode()
+
+
+@pytest.mark.story("U650")
+def test_edit_shows_only_used_departments(admin_client, club, shop):
+    make_departments(shop, _tag(club, "weapon"), _tag(club, "potion"))
+    html = _edit_html(admin_client, club, shop)
+    assert html.count('name="departments"') == 2
+    assert 'aria-label="Department 3"' not in html
+
+
+@pytest.mark.story("U650")
+def test_edit_without_departments_shows_one_blank_select(admin_client, club, shop):
+    html = _edit_html(admin_client, club, shop)
+    assert html.count('name="departments"') == 1
+
+
+@pytest.mark.story("U650")
+def test_add_department_button_is_hidden_until_js(admin_client, club, shop):
+    html = _edit_html(admin_client, club, shop)
+    assert 'class="btn btn-outline-primary wm-dept-add" hidden' in html
+    assert "Add department" in html
+
+
+@pytest.mark.story("U650")
+def test_widget_context_has_no_blank_at_cap(club):
+    tags = [_tag(club, f"t{i}") for i in range(MAX_DEPARTMENTS)]
+    form = ShopForm(club=club, initial={"departments": [t.pk for t in tags]})
+    slots = form.fields["departments"].widget.get_context("departments", [t.pk for t in tags], {})[
+        "widget"
+    ]["slots"]
+    assert len(slots) == MAX_DEPARTMENTS
+    assert not any(slot["is_blank"] for slot in slots)

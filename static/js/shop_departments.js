@@ -9,14 +9,16 @@
 (function () {
   "use strict";
 
-  const MAX_DEPARTMENTS = 12;
-
   function initWidget(widget) {
     if (widget.dataset.initialized === "true") return;
     widget.dataset.initialized = "true";
 
-    const slotsContainer = widget.querySelector(".wm-departments");
-    if (!slotsContainer) return;
+    const maxDepartments = parseInt(widget.dataset.maxDepartments, 10) || 12;
+    const sprite = widget.dataset.iconSprite || "";
+
+    function icon(name) {
+      return `<svg class="wm-icon" aria-hidden="true"><use href="${sprite}#${name}"></use></svg>`;
+    }
 
     const statusEl = document.createElement("div");
     statusEl.className = "wm-department-status";
@@ -79,7 +81,7 @@
       moveUp.type = "button";
       moveUp.className = "btn btn-outline-secondary wm-dept-move-up";
       moveUp.setAttribute("aria-label", `Move department ${index + 1} up`);
-      moveUp.innerHTML = '<svg class="bi" width="16" height="16"><use href="#chevron-up"/></svg>';
+      moveUp.innerHTML = icon("chevron-up");
       moveUp.addEventListener("click", () => moveSlot(slot, -1));
       btnGroup.appendChild(moveUp);
 
@@ -88,7 +90,7 @@
       moveDown.type = "button";
       moveDown.className = "btn btn-outline-secondary wm-dept-move-down";
       moveDown.setAttribute("aria-label", `Move department ${index + 1} down`);
-      moveDown.innerHTML = '<svg class="bi" width="16" height="16"><use href="#chevron-down"/></svg>';
+      moveDown.innerHTML = icon("chevron-down");
       moveDown.addEventListener("click", () => moveSlot(slot, 1));
       btnGroup.appendChild(moveDown);
 
@@ -97,7 +99,7 @@
       remove.type = "button";
       remove.className = "btn btn-outline-danger wm-dept-remove";
       remove.setAttribute("aria-label", `Remove department ${index + 1}`);
-      remove.innerHTML = '<svg class="bi" width="16" height="16"><use href="#x-lg"/></svg>';
+      remove.innerHTML = icon("x-lg");
       remove.addEventListener("click", () => removeSlot(slot));
       btnGroup.appendChild(remove);
 
@@ -158,15 +160,21 @@
     }
 
     function removeSlot(slot) {
-      const select = slot.querySelector(".wm-department-select");
-      select.value = "";
-      const retired = slot.querySelector(".wm-department-retired");
-      if (retired) retired.remove();
-      updateBlankState(slot);
-      updateAddButton();
       const slots = getSlots();
       const index = slots.indexOf(slot);
-      announce(`Department ${index + 1} cleared`);
+      if (slots.length > 1) {
+        slot.remove();
+        announce(`Department ${index + 1} removed`);
+      } else {
+        slot.querySelector(".wm-department-select").value = "";
+        const retired = slot.querySelector(".wm-department-retired");
+        if (retired) retired.remove();
+        updateBlankState(slot);
+        announce(`Department ${index + 1} cleared`);
+      }
+      getSlots().forEach(updateBlankState);
+      updateSlotIndices();
+      updateAddButton();
     }
 
     function updateBlankState(slot) {
@@ -180,35 +188,13 @@
     }
 
     function updateAddButton() {
-      const slots = getSlots();
-      const addContainer = widget.querySelector(".wm-department-add");
-      if (!addContainer) return;
-
-      // Count non-blank slots
-      const filledCount = slots.filter(s => s.querySelector(".wm-department-select").value).length;
-
-      // Remove existing add button
-      const existingBtn = addContainer.querySelector(".wm-dept-add");
-      if (existingBtn) existingBtn.remove();
-
-      // Only show add button if we have room and at least one blank slot at the end
-      const lastSlot = slots[slots.length - 1];
-      const lastSelect = lastSlot ? lastSlot.querySelector(".wm-department-select") : null;
-      const lastIsBlank = !lastSelect || !lastSelect.value;
-
-      if (filledCount < MAX_DEPARTMENTS && lastIsBlank && slots.length < MAX_DEPARTMENTS) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "btn btn-outline-primary wm-dept-add mt-2";
-        btn.innerHTML = '<svg class="bi me-1" width="16" height="16"><use href="#plus-lg"/></svg>Add department';
-        btn.addEventListener("click", () => addSlot());
-        addContainer.appendChild(btn);
-      }
+      const btn = widget.querySelector(".wm-dept-add");
+      if (btn) btn.hidden = getSlots().length >= maxDepartments;
     }
 
     function addSlot() {
       const slots = getSlots();
-      if (slots.length >= MAX_DEPARTMENTS) return;
+      if (slots.length >= maxDepartments) return;
 
       const template = slots[0].cloneNode(true);
       const newIndex = slots.length;
@@ -242,6 +228,7 @@
 
       updateSlotIndices();
       updateAddButton();
+      select.focus();
       announce(`Department ${newIndex + 1} added`);
     }
 
@@ -254,6 +241,8 @@
       updateBlankState(slot);
     });
 
+    const addBtn = widget.querySelector(".wm-dept-add");
+    if (addBtn) addBtn.addEventListener("click", addSlot);
     updateSlotIndices();
     updateAddButton();
   }

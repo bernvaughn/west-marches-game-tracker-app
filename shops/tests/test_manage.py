@@ -270,3 +270,26 @@ def test_new_shop_page_has_back_link(admin_client, club):
     assert "wm-back-link" in html
     assert f'href="{expected_href}"' in html
     assert "Back to Manage shops" in html
+
+
+@pytest.mark.story("U650")
+def test_edit_page_has_tabs_and_stock_first(admin_client, club, shop):
+    html = admin_client.get(u("manage_edit", club, shop.pk)).content.decode()
+    hrefs = ["#stock", "#buy-list", "#enchantments", "#shopkeeper-lines", "#shop-details"]
+    positions = [html.index(f'href="{h}"') for h in hrefs]
+    assert positions == sorted(positions)
+    for anchor in hrefs:
+        assert f'id="{anchor[1:]}"' in html
+    form_at = html.index('<form method="post" class="wm-form"')
+    assert html.index('id="stock"') < html.index('id="shop-details"') < form_at
+    save_bar = html.index("wm-save-bar")
+    assert form_at < save_bar
+    assert "Save</button>" in html[save_bar:]
+    assert "Cancel</a>" in html[save_bar:]
+
+
+@pytest.mark.story("U650")
+def test_create_page_has_form_without_tabs(admin_client, club):
+    html = admin_client.get(u("manage_create", club)).content.decode()
+    assert "wm-tab-nav" not in html
+    assert "wm-save-bar" in html
