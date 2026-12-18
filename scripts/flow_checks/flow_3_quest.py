@@ -1334,11 +1334,11 @@ def check_goals_player(w: Walker, before: dict) -> dict:
         page.locator("h1").first.inner_text().strip(),
         page.locator("h1").first.inner_text().strip() == GOAL_NAME,
     )
-    # Breadcrumb "Club goals" link.
-    crumb = page.locator(".wm-breadcrumbs a").filter(has_text="Club goals").first
-    w.ck("breadcrumb: Club goals", "1", crumb.count(), crumb.count() == 1)
+    # Back link "Back to club goals".
+    crumb = page.locator(".wm-back-link").filter(has_text="Back to club goals").first
+    w.ck("back link: Back to club goals", "1", crumb.count(), crumb.count() == 1)
     if crumb.count():
-        w.click_nav(crumb, "breadcrumb 'Club goals'", GOALS_PATH)
+        w.click_nav(crumb, "back link 'Back to club goals'", GOALS_PATH)
         w.click_nav(
             page.locator("a.wm-goal-row-name").filter(has_text=GOAL_NAME).first,
             f"goal name link again: {GOAL_NAME}",
