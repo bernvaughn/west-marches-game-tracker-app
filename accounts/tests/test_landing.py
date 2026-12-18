@@ -7,7 +7,14 @@ from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
 from accounts.views.core import home
-from scripts.landing_screenshots import MAX_BYTES, SHOTS
+from scripts.landing_screenshots import (
+    MAX_BYTES,
+    PHONE_HEIGHT,
+    PHONE_SCALE,
+    PHONE_WIDTH,
+    SHOTS,
+    phone_name,
+)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -58,10 +65,13 @@ class _Images(HTMLParser):
     def __init__(self):
         super().__init__()
         self.images = []
+        self.sources = []
 
     def handle_starttag(self, tag, attrs):
         if tag == "img":
             self.images.append(dict(attrs))
+        elif tag == "source":
+            self.sources.append(dict(attrs))
 
 
 def _landing_images(client):
@@ -101,3 +111,25 @@ def test_landing_image_files_are_small_webp_and_used(client):
         assert data[8:12] == b"WEBP"
         assert len(data) < MAX_BYTES
         assert name in body
+
+
+@pytest.mark.story("U724")
+def test_landing_pictures_have_phone_sources(client):
+    parser = _Images()
+    parser.feed(client.get("/").content.decode())
+    sources = [s for s in parser.sources if "img/landing/" in s.get("srcset", "")]
+    assert len(sources) == 3
+    for source, (name, _url, _args) in zip(sources, SHOTS, strict=True):
+        assert source["media"] == "(max-width: 575.98px)"
+        assert source["srcset"].split("?")[0].endswith(phone_name(name))
+        assert source["width"] == str(PHONE_WIDTH * PHONE_SCALE)
+        assert source["height"] == str(PHONE_HEIGHT * PHONE_SCALE)
+
+
+@pytest.mark.story("U724")
+def test_landing_phone_files_are_small_webp():
+    for name, _url, _args in SHOTS:
+        data = (ROOT / "static" / "img" / "landing" / phone_name(name)).read_bytes()
+        assert data[:4] == b"RIFF"
+        assert data[8:12] == b"WEBP"
+        assert len(data) < MAX_BYTES

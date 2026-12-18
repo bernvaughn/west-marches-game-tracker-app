@@ -5,7 +5,8 @@ Usage:
         [--out static/img/landing] [--timeout 300]
 
 The tool builds a fresh SQLite database in a temp directory, runs `seed_demo`, starts
-the dev server, signs in as the demo player and saves a 1280x800 WebP of each page.
+the dev server, signs in as the demo player and saves a 1280x800 WebP and a 390x640
+(scale 2) phone WebP of each page.
 It exits 1 if a page fails or an image stays at 200 KB or more.
 
 Browser setup (no root): see the wiki page `testing/browser-checks-without-root`.
@@ -32,6 +33,7 @@ SHOTS = (
     ("character-sheet.webp", "characters:detail", ("aria.pk",)),
 )
 WIDTH, HEIGHT = 1280, 800
+PHONE_WIDTH, PHONE_HEIGHT, PHONE_SCALE = 390, 640, 2
 MAX_BYTES = 200_000
 QUALITIES = (0.8, 0.7, 0.6, 0.5)
 
@@ -45,6 +47,10 @@ ENCODE_JS = """async ([b64, q]) => {
   canvas.getContext('2d').drawImage(img, 0, 0);
   return canvas.toDataURL('image/webp', q).split(',')[1];
 }"""
+
+
+def phone_name(name: str) -> str:
+    return name.removesuffix(".webp") + "-phone.webp"
 
 
 def encode_webp(page, png: bytes) -> bytes:
@@ -138,22 +144,34 @@ def main() -> int:
             page.fill("input[name=password]", password)
             page.locator("form button[type=submit], form input[type=submit]").first.click()
             page.wait_for_load_state("networkidle")
-            for name, path in urls:
+            phone_ctx = browser.new_context(
+                viewport={"width": PHONE_WIDTH, "height": PHONE_HEIGHT},
+                device_scale_factor=PHONE_SCALE,
+                storage_state=ctx.storage_state(),
+            )
+
+            def shoot(shot_page, name, path):
+                nonlocal failed
                 check_time()
-                resp = page.goto(base + path, wait_until="networkidle", timeout=10000)
+                resp = shot_page.goto(base + path, wait_until="networkidle", timeout=10000)
                 if resp is None or resp.status != 200:
                     print(f"FAIL {name} {resp.status if resp else 'none'}")
                     failed += 1
-                    continue
-                data = encode_webp(page, page.screenshot())
+                    return
+                data = encode_webp(shot_page, shot_page.screenshot())
                 size = len(data)
                 if size >= MAX_BYTES:
                     print(f"FAIL {name} is {size} bytes, limit {MAX_BYTES}")
                     failed += 1
-                    continue
+                    return
                 (args.out / name).write_bytes(data)
                 written.append(name)
                 print(f"{name}: {size} bytes")
+
+            phone_page = phone_ctx.new_page()
+            for name, path in urls:
+                shoot(page, name, path)
+                shoot(phone_page, phone_name(name), path)
             browser.close()
     finally:
         if server is not None:
