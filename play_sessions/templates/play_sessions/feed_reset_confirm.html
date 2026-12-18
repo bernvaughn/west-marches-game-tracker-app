@@ -2,7 +2,8 @@
 {% block title %}Reset calendar link - {{ club.name }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Reset calendar link" subtitle=club.name %}
+{% url 'play_sessions:calendar' club.slug as calendar_url %}
+{% include "components/page_header.html" with title="Reset calendar link" subtitle=club.name back_url=calendar_url back_label="Back to Sessions" %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" with title="Before you reset" %}
 <ul>

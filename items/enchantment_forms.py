@@ -105,6 +105,7 @@ class EnchantmentForm(forms.ModelForm):
             "require_any",
             "require_none",
         ]
+        help_texts = {"rarity": "Enchantments use the magic item scale, Common to Legendary."}
         widgets = {
             "name_pattern": forms.TextInput(attrs={"class": "form-control"}),
             "rarity": forms.Select(attrs={"class": "form-control"}),
