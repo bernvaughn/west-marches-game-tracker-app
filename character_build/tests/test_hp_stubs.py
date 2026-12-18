@@ -7,7 +7,7 @@ from accounts.models import Membership
 from character_build import hp_choices, numbers
 from character_build.tests import hp_factories as factories
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U741")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U742")]
 
 
 @pytest.fixture

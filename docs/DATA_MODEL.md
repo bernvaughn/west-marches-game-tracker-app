@@ -82,18 +82,21 @@ The site admin "new club" form creates a club and seeds it in one transaction.
 | Area | Details |
 | --- | --- |
 | XP table | Default bands from `map/xp.py` (`copy_default_xp_table`). |
-| Character options | Default species (11), classes (12), backgrounds (16) from `character_options/defaults.py`, seeded by `seed_default_options` in `character_options/services.py`. |
+| Character options | Default species (12, with Goliath), classes (12), backgrounds (16) from `character_options/defaults.py`, seeded by `seed_default_options` in `character_options/services.py`. |
 | Club admin | First admin from the form. The app sets a temporary password and `must_change_password`. The temporary password expires after 7 days (`temporary_password_expires_at`). |
 | Items | Default item catalogue (157 items) from the starting-equipment data and the General Store gear list. Includes 8 stacked gear items (ammunition and small consumables sold in unit bundles). Item weights from the SRD and gear lists are set on catalogue and General Store items. |
-| Starting equipment | Active template named "2024 D&D Default". Holds class entries, background entries, and level rows (levels 2-20) that grant a coin bag, 0 flat coins. Each "X or Y" option of the 2024 PHB is a choice group (see below). |
+| SRD features | 24 subclasses, 19 feats, and class, species and background features with their effects and numbers, from `seed_srd_features`. |
+| Starting equipment | Active template named "2024 D&D Default" (and an inactive "2014 D&D Default"). Holds class entries, background entries, and level rows (levels 2-20) that grant a coin bag, 0 flat coins. Each "X or Y" option of the 2024 PHB is a choice group (see below). |
 | Starting packs | The seven standard packs (Explorer's, Priest's, Dungeoneer's, Burglar's, Scholar's, Diplomat's, Entertainer's) are containers with their PHB contents as fixed slots. A character can open them. |
 | Shops | General Store run by Mabel Packwell (halfling grocer), sells at 100%/buys at 75%, stocks all Adventuring Gear plus ammunition, unlimited quantity, in "Always open" rotation at street position 0. Stacked ammunition is stocked as bundle lines whose bundle size matches the item's unit size. |
-| Item tags | The ten SRD item tags (weapon, sword, martial, light, metal, armor, medium, heavy, shield, ammunition), with the seeded SRD items tagged (for example Longsword gets weapon, martial, sword, metal). |
-| Enchantments | Example enchantments and their required tags, seeded via `seed_club_enchantments` in `club_seeding.py`. Idempotent; a second run creates nothing new. |
+| Item tags | 32 tags in all: the ten SRD item tags (weapon, sword, martial, light, metal, armor, medium, heavy, shield, ammunition) and the enchantment tags, with the seeded SRD items tagged (for example Longsword gets weapon, martial, sword, metal). |
+| SRD armor | Base AC, Dexterity rule and AC bonus on SRD armor and shields (for example Chain Mail 16, Shield +2), from `seed_srd_armor`. SRD items carry the SRD mark. |
+| Shop departments | The General Store departments, from `seed_general_store_departments`. |
+| Enchantments | 13 example enchantments and their required tags, seeded via `seed_club_enchantments` in `club_seeding.py`. Idempotent; a second run creates nothing new. |
 
 ### Not seeded
 
-Characters, quests, hex maps and locations, downtime actions, ledger entries, messages, demo users, play sessions, player-written items, club mail settings, club goals, rumours, loot parcels, invite links, wish lists, level picks, session wrap-ups, reward requests and newsletter issues. The GM creates these. Other (non-ammunition) stacked items are not seeded for a new club either; the GM converts them on the convert page or with `uv run python manage.py convert_to_stacked --club <slug>`.
+The demo club gets the same definitions through `seed_demo`. Characters, quests, hex maps and locations, downtime actions, ledger entries, messages, demo users, play sessions, player-written items, club mail settings, club goals, rumours, loot parcels, invite links, wish lists, level picks, session wrap-ups, reward requests and newsletter issues. The GM creates these. Other (non-ammunition) stacked items are not seeded for a new club either; the GM converts them on the convert page or with `uv run python manage.py convert_to_stacked --club <slug>`.
 
 ### Rules
 
@@ -124,7 +127,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 
 ### accounts
 
-- **User**: a login (email, password, display name, and a flag that the person must choose a new password at next sign-in, and `email_unconfirmed_since`, set while an invite sign-up must confirm its email; NULL means nothing to confirm, U585). Accounts are created by club admins (U20) and passwords reset by them when they administer every club the person belongs to (U21); the app sends no email. One person has one user, even with characters in several clubs. The site admin is a flag on the user. `plan` is free, plus, max or unlimited (default free). Numbers and features live in `config/plans.py`; the rules live in `accounts/plan_limits.py`.
+- **User**: a login (email, password, display name, and a flag that the person must choose a new password at next sign-in, and `email_unconfirmed_since`, set while an invite sign-up must confirm its email; NULL means nothing to confirm, U585). Accounts are created by club admins (U20) and passwords reset by them when they administer every club the person belongs to (U21); the app sends no email. One person has one user, even with characters in several clubs. The site admin is a flag on the user. `plan` is free, plus, max or unlimited (default free). Numbers and features live in `config/plans.py`; the rules live in `accounts/plan_limits.py`. `seed_demo` makes the site admin the Unlimited owner of the demo club; `--no-site-admin` leaves it ownerless.
 - **Club**: a name. `owner` is the account whose plan sets the club's limits (null means Unlimited; protected from deletion). `archived_at` marks an archived club; `delete_on` is computed as `archived_at` plus 30 days. The migration makes the lowest-pk active superuser the Unlimited owner of every club without a demo sandbox, and does nothing with no superuser. The unit that separates data. See [What a new club is seeded with](#what-a-new-club-is-seeded-with).
 - **Club transfer**: an offer to hand a club to another owner. It keeps a name and slug snapshot, from, to and creating user, `expires_at` (7 days after creation), a status (pending, accepted, declined, cancelled, expired) and `decided_at`. The club key is set to null if the club is deleted, so the log survives.
 - **Membership**: a user in a club, with two separate yes/no permissions, club admin and game master. Everyone with a membership is also a player and can own characters.

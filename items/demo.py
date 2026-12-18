@@ -26,6 +26,12 @@ DEMO_DESCRIPTIONS = {
     "Hempen cord": "Thin cord twisted from hemp. Sold by the foot, it ties bundles and snares.",
 }
 
+# A demo-only item that the guild retired. No shop, quest or kit uses it.
+RETIRED_ITEM = "Faded guild token"
+
+# Demo items that are SRD items. A new club marks them through ``tag_srd_items`` data.
+SRD_DEMO_NAMES = {"Rope", "Torch", "Longsword"}
+
 # Demo items that are flagged as not allowed as starting equipment.
 NO_STARTING_EQUIPMENT = {"Moonstone amulet"}
 
@@ -101,6 +107,22 @@ def seed(club):
             item.gm_details = gm_details
             item.save(update_fields=["gm_details"])
 
+    # retired is a default only, so a club admin's Restore survives a re-run.
+    Item.objects.get_or_create(
+        club=club,
+        name=RETIRED_ITEM,
+        defaults={
+            "value_cp": 10,
+            "symbol": "🪙",
+            "rarity": "trivial",
+            "retired": True,
+            "description": (
+                "A brass token of the Lantern-Wrights' Guild. "
+                "The guild closed, so no shop takes it now."
+            ),
+        },
+    )
+
     # Stacked items (is_stacked=True, unit_name, value_units)
     for (
         name,
@@ -155,6 +177,8 @@ def seed(club):
         if item is not None and not item.description:
             item.description = text
             item.save(update_fields=["description"])
+
+    Item.objects.filter(club=club, name__in=SRD_DEMO_NAMES, is_srd=False).update(is_srd=True)
 
     # Fill blank weights on demo items (only while blank).
     for name, weight_hundredths in DEMO_WEIGHTS.items():

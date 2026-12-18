@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Ability score history of {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Ability score history" back_url=abilities_url back_label="Back to ability scores" %}
+<article class="wm-sheet wm-sheet--page wm-abilities">
+  {% if not entries %}
+  {% include "components/empty_state.html" with icon="list-check" text="No rolls or changes yet." action_url=abilities_url action_label="Set your ability scores" %}
+  {% else %}
+  <ul class="list-unstyled">
+    {% for e in entries %}
+    {% with row=e.row %}
+    <li class="wm-sheet-box wm-sheet-full mb-3">
+      {% if e.kind == "roll" %}
+      <h2 class="wm-sheet-box-title">Roll {{ row.formula }}</h2>
+      <ol class="small">
+        {% for r in row.results %}
+        <li>{{ r.total }} (dice {{ r.dice|join:", " }}; kept {{ r.kept|join:", " }})</li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <h2 class="wm-sheet-box-title">{{ row.get_action_display }}</h2>
+      <p class="mb-1">{{ e.old_method }} &rarr; {{ e.new_method }}</p>
+      <ul class="small list-inline">
+        {% for label, old, new in e.scores %}
+        <li class="list-inline-item me-3">{{ label }}: {{ old|default_if_none:"—" }} &rarr; {{ new|default_if_none:"—" }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if row.note %}<p class="mb-1">Note: {{ row.note }}</p>{% endif %}
+      <small class="text-muted">{% if row.by %}By {{ row.by.user.display_name }}, {% endif %}{{ row.at|date:"DATETIME_FORMAT" }}</small>
+    </li>
+    {% endwith %}
+    {% endfor %}
+  </ul>
+  {% endif %}
+</article>
+{% endblock %}

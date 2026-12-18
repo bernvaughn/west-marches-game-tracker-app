@@ -1,0 +1,3 @@
+summary = "Status pills, counts and empty lists on the dashboard, shops, item lists and the club export page now look the same as on every other page."
+audience = "everyone"
+stories = ["U641", "U660"]

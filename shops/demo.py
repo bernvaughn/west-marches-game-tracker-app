@@ -3,11 +3,19 @@ from datetime import date, timedelta
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
-from items.models import Item
+from items.models import Enchantment, Item, ItemTag
 from player_characters.models import Character
 
 from .department_seed import seed_general_store_departments
-from .models import FavoriteShop, Rotation, Shop, ShopStock
+from .models import (
+    FavoriteShop,
+    Rotation,
+    Shop,
+    ShopBuyEntry,
+    ShopBuyTagEntry,
+    ShopEnchantment,
+    ShopStock,
+)
 from .seeding import seed_default_general_store
 
 
@@ -94,7 +102,51 @@ def seed(club):
         },
     )
 
+    _seed_buy_list_and_enchanting(club)
+    _seed_keeper_lines(club)
     _seed_favorite_shop(club)
+
+
+def _seed_buy_list_and_enchanting(club):
+    """The Wandering Caravan buys only a short list and offers two enchantments."""
+    shop = Shop.objects.filter(club=club, name="Wandering Caravan").first()
+    if shop is None:
+        return
+    if shop.buy_mode == Shop.BuyMode.EVERYTHING:
+        shop.buy_mode = Shop.BuyMode.WHITELIST
+        shop.save(update_fields=["buy_mode"])
+    potion = Item.objects.filter(club=club, name="Healing potion").first()
+    if potion is not None:
+        ShopBuyEntry.objects.get_or_create(shop=shop, item=potion, defaults={"buy_percent": 60})
+    # Torch stays on the list so a junk-marked torch can still be sold here (sell-junk page).
+    torch = Item.objects.filter(club=club, name="Torch").first()
+    if torch is not None:
+        ShopBuyEntry.objects.get_or_create(shop=shop, item=torch, defaults={"buy_percent": 50})
+    tag = ItemTag.objects.filter(club=club, name__iexact="weapon").first()
+    if tag is not None:
+        ShopBuyTagEntry.objects.get_or_create(shop=shop, tag=tag, defaults={"buy_percent": 40})
+    for pattern, quantity in (("{base} +1", 2), ("{base} of Warning", None)):
+        enchantment = Enchantment.objects.filter(club=club, name_pattern=pattern).first()
+        if enchantment is not None:
+            ShopEnchantment.objects.get_or_create(
+                shop=shop, enchantment=enchantment, defaults={"quantity": quantity}
+            )
+
+
+def _seed_keeper_lines(club):
+    """Old Marta greets a new and a returning customer in her own words, while blank."""
+    shop = Shop.objects.filter(club=club, name="The Rusty Lantern").first()
+    if shop is None:
+        return
+    changed = []
+    if not shop.lines_first:
+        shop.lines_first = "Mind the step, traveller. {keeper} keeps the fire lit."
+        changed.append("lines_first")
+    if not shop.lines_return:
+        shop.lines_return = "You again! Sit down, the stew is hot."
+        changed.append("lines_return")
+    if changed:
+        shop.save(update_fields=changed)
 
 
 def _seed_favorite_shop(club):

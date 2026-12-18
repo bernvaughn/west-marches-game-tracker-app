@@ -57,9 +57,16 @@ def get_character(
       `lines` = list of `{item_id, item_name, quantity, coins, coins_formatted}`.
     - `history_total`, `has_more`, `offset`, `limit` for paging.
     - `build` = `{total_level, level_is_blank, proficiency_bonus, class_levels, saves,
-      skills, features, pending_choices, sheet_numbers, pending_parts}`, from the
-      character build core. `sheet_numbers` holds each worked number (total, advantage,
-      base, lines, adjustment). `advantage` is true when a counted line gives advantage on
+      skills, features, pending_choices, sheet_numbers, ac_method, worn,
+      pending_parts, abilities}`, from the character build core. `sheet_numbers` holds
+      each worked number (total, advantage, base (label, amount, detail), lines,
+      adjustment). `ac_method` is "hand" or "worked". `abilities` has `method`
+      (roll, array, point_buy, free or blank), `method_label`, `base` (six ability keys
+      to int or null, before any bonus) and `latest_roll` (`formula`, `formula_words`,
+      `totals`, `at`) or null.
+      `worn` lists the worn marks: item_id, item_name, role (armor, shield, bonus) and
+      `counts` (true when the character holds the item). No tool sets marks or the method.
+      `advantage` is true when a counted line gives advantage on
       the roll; only initiative has it. Each line has label, amount, detail, counted and
       advantage. An advantage line has amount null.
       Each pick and each granted feature carries `parts`.

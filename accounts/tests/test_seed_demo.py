@@ -126,6 +126,32 @@ def test_seed_twice_is_idempotent(capsys):
         assert email in out
 
 
+def test_demo_club_owner_is_site_admin_on_unlimited(capsys):
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    assert club.owner.email == "admin@example.com"
+    assert club.owner.plan == "unlimited"
+    call_command("seed_demo")
+    club.refresh_from_db()
+    assert club.owner.email == "admin@example.com"
+    assert club.owner.plan == "unlimited"
+
+
+def test_demo_club_owner_set_by_hand_stays(capsys):
+    call_command("seed_demo")
+    other = User.objects.get(email="gm@example.com")
+    other.plan = "unlimited"
+    other.save(update_fields=["plan"])
+    Club.objects.filter(slug="demo").update(owner=other)
+    call_command("seed_demo")
+    assert Club.objects.get(slug="demo").owner == other
+
+
+def test_no_site_admin_leaves_demo_club_ownerless(capsys):
+    call_command("seed_demo", no_site_admin=True, unusable_passwords=True)
+    assert Club.objects.get(slug="demo").owner_id is None
+
+
 def test_balances_and_shops():
     call_command("seed_demo")
     assert coin_balance(Character.objects.get(name="Aria Windrunner")) == 5200
@@ -751,3 +777,167 @@ def test_bob_has_generic_notice():
     assert "Wolf pelt" in notice.text
     assert notice.character is not None
     assert notice.character.name == "Borin Stonefist"
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_borin_holds_an_enchanted_longsword():
+    from shops.disenchant import removable_rows
+
+    call_command("seed_demo")
+    borin = Character.objects.get(name="Borin Stonefist")
+    item = Item.objects.get(name="Longsword +1")
+    assert item.base_item.name == "Longsword"
+    assert item.enchantment.name_pattern == "{base} +1"
+    assert available_items(borin)[item.pk] == 1
+    caravan = Shop.objects.filter(club=item.club).first()
+    rows = [r for r in removable_rows(borin, caravan) if r.item.pk == item.pk]
+    assert rows
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_dana_is_a_deactivated_member():
+    call_command("seed_demo")
+    membership = Membership.objects.get(user__email="dana@example.com")
+    assert membership.deactivated_at is not None
+    assert membership.deactivated_reason == Membership.Reason.LEFT
+    assert membership.deactivated_note
+    assert not membership.is_club_admin
+    assert not membership.is_game_master
+    assert membership not in Membership.objects.current()
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_faded_guild_token_is_retired_and_unused():
+    call_command("seed_demo")
+    token = Item.objects.get(name="Faded guild token")
+    assert token.retired
+    assert not ShopStock.objects.filter(item=token).exists()
+    assert not QuestRequirement.objects.filter(item=token).exists()
+    assert not QuestReward.objects.filter(item=token).exists()
+    assert not StartingEquipmentClassLine.objects.filter(item=token).exists()
+    assert not StartingEquipmentBackgroundLine.objects.filter(item=token).exists()
+    wren = Character.objects.get(name="Wren Thistledown")
+    assert available_items(wren)[token.pk] == 1
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_second_seed_demo_keeps_new_rows_single():
+    call_command("seed_demo")
+    dana = Membership.objects.get(user__email="dana@example.com")
+    stamp = dana.deactivated_at
+    call_command("seed_demo")
+    assert Item.objects.filter(name="Longsword +1").count() == 1
+    for note in ("Demo: an enchanted blade", "Demo: an old guild token"):
+        assert LedgerEntry.objects.filter(note=note).count() == 1
+    dana.refresh_from_db()
+    assert dana.deactivated_at == stamp
+    assert Item.objects.get(name="Faded guild token").retired
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_no_deactivated_member_in_demo_mode(settings):
+    settings.DEMO_MODE = True
+    call_command("seed_demo")
+    assert not User.objects.filter(email="dana@example.com").exists()
+
+
+def _row_counts():
+    from accounts.models import NavPin
+    from character_ac.models import AcChange, WornItem
+    from character_build.models import NumberAdjustment, ProficiencyMark
+    from player_characters.models import CharacterAddedClass
+    from shops.models import ShopBuyEntry, ShopBuyTagEntry, ShopEnchantment
+
+    return [
+        m.objects.count()
+        for m in (
+            NavPin,
+            AcChange,
+            WornItem,
+            NumberAdjustment,
+            ProficiencyMark,
+            CharacterAddedClass,
+            ShopBuyEntry,
+            ShopBuyTagEntry,
+            ShopEnchantment,
+            LedgerEntry,
+        )
+    ]
+
+
+def test_demo_armor_numbers_and_srd_marks():
+    call_command("seed_demo")
+    chain = Item.objects.get(club__slug="demo", name="Chain Mail")
+    shield = Item.objects.get(club__slug="demo", name="Shield")
+    assert (chain.armor_base_ac, chain.armor_dex) == (16, "none")
+    assert shield.ac_bonus == 2
+    for name in ("Rope", "Torch", "Longsword"):
+        assert Item.objects.get(club__slug="demo", name=name).is_srd
+
+
+def test_demo_borin_works_out_ac():
+    from character_ac import method, worn
+    from character_build.numbers import sheet_numbers
+
+    call_command("seed_demo")
+    borin = Character.objects.get(club__slug="demo", name="Borin Stonefist")
+    state = worn.worn_state(borin)
+    assert method.current(borin) == "worked"
+    assert {m.role for m in state.marks} == {"armor", "shield"}
+    assert sheet_numbers(borin, worn=state)[("ac", "")].total == 18
+
+
+def test_demo_wren_is_multiclass_with_history():
+    from player_characters.models import CharacterAddedClass
+
+    call_command("seed_demo")
+    wren = Character.objects.get(club__slug="demo", name="Wren Thistledown")
+    added = CharacterAddedClass.objects.get(character=wren)
+    assert (added.character_class.name, added.levels) == ("Fighter", 1)
+
+
+def test_demo_shop_buy_list_enchantments_and_lines():
+    from shops.models import ShopBuyEntry, ShopBuyTagEntry, ShopEnchantment
+
+    call_command("seed_demo")
+    caravan = Shop.objects.get(club__slug="demo", name="Wandering Caravan")
+    assert caravan.buy_mode == "whitelist"
+    assert ShopBuyEntry.objects.filter(shop=caravan, buy_percent=60).count() == 1
+    assert ShopBuyEntry.objects.filter(shop=caravan, item__name="Torch").exists()
+    assert ShopBuyTagEntry.objects.filter(shop=caravan, buy_percent=40).count() == 1
+    patterns = set(
+        ShopEnchantment.objects.filter(shop=caravan).values_list(
+            "enchantment__name_pattern", flat=True
+        )
+    )
+    assert patterns == {"{base} +1", "{base} of Warning"}
+    lantern = Shop.objects.get(club__slug="demo", name="The Rusty Lantern")
+    assert "{keeper}" in lantern.lines_first
+    assert lantern.lines_return
+
+
+def test_demo_gm_pins_adjustment_mark_and_species():
+    from accounts.demo import GM_PINS
+    from accounts.models import NavPin
+    from character_build.models import NumberAdjustment, ProficiencyMark
+
+    call_command("seed_demo")
+    gm = Membership.objects.get(club__slug="demo", user__email="gm@example.com")
+    assert list(NavPin.objects.filter(membership=gm).values_list("url_name", flat=True)) == GM_PINS
+    assert NumberAdjustment.objects.get(character__name="Aria Windrunner").amount == 1
+    assert ProficiencyMark.objects.filter(character__name="Tilda Brightwater").count() == 1
+    unlinked = Character.objects.filter(club__slug="demo", species_option__isnull=True)
+    assert list(unlinked.values_list("name", flat=True)) == ["Tilda Brightwater"]
+
+
+def test_seed_demo_twice_keeps_new_rows():
+    call_command("seed_demo")
+    first = _row_counts()
+    assert all(first)
+    call_command("seed_demo")
+    assert _row_counts() == first

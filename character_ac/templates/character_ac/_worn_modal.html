@@ -1,0 +1,14 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+<form method="post" action="{{ form_url }}" hx-post="{{ form_url }}" hx-target="#app-modal .modal-content">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}Apply to AC{% endblock %}
+{% block body %}{% include "character_ac/_worn_body.html" %}{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% if mark %}<button type="submit" name="action" value="clear" class="btn btn-outline-danger">Stop applying</button>{% endif %}
+{% if held %}<button type="submit" class="btn btn-primary">Apply</button>{% endif %}
+{% endblock %}

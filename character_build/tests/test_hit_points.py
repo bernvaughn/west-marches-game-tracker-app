@@ -11,7 +11,7 @@ from character_build.tests import hp_factories as factories
 from character_options.models import CharacterClass
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U741")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U742")]
 
 
 @pytest.fixture

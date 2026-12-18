@@ -7,7 +7,7 @@ from character_build.models import CharacterChoice
 from character_build.tests import effect_factories as factories
 from character_options.models import CharacterClass, OptionFeature
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U742")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U743")]
 
 
 @pytest.fixture

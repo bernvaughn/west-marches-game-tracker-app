@@ -1,13 +1,14 @@
 from accounts.models import Membership, User
-from character_options.models import Background, CharacterClass
+from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
 from items.models import Item
 from ledger import demo as ledger_demo
 from ledger.models import LedgerEntry
 from ledger.services import Line, record
 
+from .classes import set_class_levels
 from .life import archive, mark_dead
-from .models import Character, FavoriteItem, ItemNote, JunkMark
+from .models import Character, CharacterAddedClass, FavoriteItem, ItemNote, JunkMark
 
 CHARACTERS = [
     ("alice@example.com", "Aria Windrunner", 5),
@@ -24,6 +25,9 @@ GEAR = {
     "Garrick Ashdown": {"Longsword": 1},
     "Tilda Brightwater": {"Priest's Pack": 1},
 }
+ENCHANTED_BLADE_NOTE = "Demo: an enchanted blade"
+GUILD_TOKEN_NOTE = "Demo: an old guild token"
+CUSTOM_SPECIES_NAME = "Tilda Brightwater"
 SPARE_PELT_NOTE = "Demo: a spare pelt"
 
 # Stacked gear for Aria (U123-U131 demo)
@@ -175,17 +179,42 @@ def seed(club):
             if bg_option:
                 character.background_option = bg_option
                 changed.append("background_option")
+        # Tilda stays unlinked on purpose: her "Human" is the one pending custom value.
+        species_text = sheet.get("species", "").strip()
+        if species_text and name != CUSTOM_SPECIES_NAME and character.species_option_id is None:
+            species_option = match_option(club, Species, species_text)
+            if species_option:
+                character.species_option = species_option
+                changed.append("species_option")
         if changed:
             character.save(update_fields=changed)
+    _seed_multiclass(club)
     _give_gear(club)
     _give_stacked_gear(club)
     _give_borin_spare_pelt(club)
+    _give_borin_enchanted_blade(club)
+    _give_wren_guild_token(club)
     _seed_item_note(club)
     _open_demo_stall(club)
     _seed_borin_capacity(club)
     _seed_dead_and_archived(club)
     _seed_favorite_item(club)
     _mark_aria_starting_items_done(club)
+
+
+def _seed_multiclass(club):
+    """Wren is Rogue 1 / Fighter 1. This writes one level history row.
+
+    Skipped when Wren already has an added class, so a second run changes nothing.
+    """
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    fighter = match_option(club, CharacterClass, "Fighter")
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    if wren is None or fighter is None or gm is None or wren.class_option_id is None:
+        return
+    if CharacterAddedClass.objects.filter(character=wren).exists():
+        return
+    set_class_levels(wren, {None: 1, fighter.pk: 1}, by=gm, note="Took up the sword.")
 
 
 def _give_gear(club):
@@ -231,6 +260,37 @@ def _give_borin_spare_pelt(club):
     if LedgerEntry.objects.filter(character=borin, note=SPARE_PELT_NOTE).exists():
         return
     record(borin, "award", [Line(pelt, 1)], note=SPARE_PELT_NOTE, actor=gm)
+
+
+def _give_borin_enchanted_blade(club):
+    """Borin holds a "Longsword +1", made by the enchanting service (U738)."""
+    from items.enchanting import get_or_create_generated_item
+    from items.models import Enchantment
+
+    ledger_demo.seed(club)
+    gm = User.objects.get(email="gm@example.com")
+    borin = Character.objects.filter(club=club, name="Borin Stonefist").first()
+    longsword = Item.objects.filter(club=club, name="Longsword").first()
+    enchantment = Enchantment.objects.for_club(club).filter(name_pattern="{base} +1").first()
+    if borin is None or longsword is None or enchantment is None:
+        return
+    if LedgerEntry.objects.filter(character=borin, note=ENCHANTED_BLADE_NOTE).exists():
+        return
+    blade = get_or_create_generated_item(longsword, enchantment, actor=gm)
+    record(borin, "award", [Line(blade, 1)], note=ENCHANTED_BLADE_NOTE, actor=gm)
+
+
+def _give_wren_guild_token(club):
+    """Wren holds one retired "Faded guild token" (U738)."""
+    ledger_demo.seed(club)
+    gm = User.objects.get(email="gm@example.com")
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    token = Item.objects.filter(club=club, name="Faded guild token").first()
+    if wren is None or token is None:
+        return
+    if LedgerEntry.objects.filter(character=wren, note=GUILD_TOKEN_NOTE).exists():
+        return
+    record(wren, "award", [Line(token, 1)], note=GUILD_TOKEN_NOTE, actor=gm)
 
 
 def _seed_item_note(club):

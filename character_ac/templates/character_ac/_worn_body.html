@@ -1,0 +1,16 @@
+<p class="mb-2"><strong>{{ item.name }}</strong>{% if describe %} <span class="text-muted">{{ describe }}</span>{% endif %}</p>
+{% if hand %}
+<div class="alert alert-info" role="status">Your AC is entered by hand. This item counts once you work out your AC. <a href="{{ ac_url }}">Armor class section</a></div>
+{% endif %}
+{% if not held %}
+<p class="text-muted">The character holds none of this item. The mark counts again when the item is back.</p>
+{% else %}
+<fieldset class="mb-2">
+  <legend class="fs-6">Count this item as</legend>
+  {% for radio in form.role %}
+  <div class="form-check">{{ radio.tag }} <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+  {% endfor %}
+</fieldset>
+{% endif %}
+{% for error in form.non_field_errors %}<div class="alert alert-danger mt-2 mb-0" role="alert">{{ error }}</div>{% endfor %}
+{% for error in form.role.errors %}<div class="alert alert-danger mt-2 mb-0" role="alert">{{ error }}</div>{% endfor %}

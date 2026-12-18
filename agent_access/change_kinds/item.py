@@ -243,8 +243,14 @@ ITEM_FIELDS = [
     "coins_round_cp",
     "leaves_behind_item_id",
     "leaves_behind_qty",
+    "armor_base_ac",
+    "armor_dex",
+    "ac_bonus",
     "tags",
 ]
+
+ARMOR_KEYS = ("armor_base_ac", "armor_dex", "ac_bonus")
+ARMOR_DEFAULTS = {"armor_base_ac": None, "armor_dex": "", "ac_bonus": None}
 
 
 def saved_payload_to_raw(raw: dict) -> dict:
@@ -289,7 +295,73 @@ def item_fields(item) -> dict:
         "coins_round_cp": item.coins_round_cp,
         "leaves_behind_item_id": item.leaves_behind_id,
         "leaves_behind_qty": item.leaves_behind_qty,
+        "armor_base_ac": item.armor_base_ac,
+        "armor_dex": item.armor_dex,
+        "ac_bonus": item.ac_bonus,
     }
+
+
+def with_armor_defaults(fields: dict) -> dict:
+    """Return a copy of a snapshot with the armor keys an old snapshot lacks."""
+    return {**ARMOR_DEFAULTS, **fields}
+
+
+def _armor_int(raw, key, message):
+    """Return an int, or None for blank. Raise ChangeInvalid on other values."""
+    value = raw[key]
+    if value is None or value == "":
+        return None
+    if not isinstance(value, bool):
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str):
+            try:
+                return int(value.strip())
+            except ValueError:
+                pass
+    raise ChangeInvalid(message, errors={key: message})
+
+
+def clean_armor(raw: dict, current: dict | None = None) -> dict:
+    """Clean the armor keys in ``raw`` and check them with items.armor.armor_errors.
+
+    ``current`` holds the item's values on update. Create starts from the defaults.
+    Update returns only the keys in ``raw``. Create returns all three.
+    """
+    from items import armor
+
+    merged = {**ARMOR_DEFAULTS, **(current or {})}
+    cleaned = {}
+    if "armor_base_ac" in raw:
+        cleaned["armor_base_ac"] = _armor_int(
+            raw, "armor_base_ac", "Base AC must be a whole number."
+        )
+    if "ac_bonus" in raw:
+        cleaned["ac_bonus"] = _armor_int(raw, "ac_bonus", "The AC bonus must be a whole number.")
+    if "armor_dex" in raw:
+        try:
+            if raw["armor_dex"] is not None and not isinstance(raw["armor_dex"], str):
+                raise ValueError
+            cleaned["armor_dex"] = armor.parse_dex(raw["armor_dex"])
+        except ValueError as exc:
+            message = "Unknown Dexterity rule."
+            raise ChangeInvalid(message, errors={"armor_dex": message}) from exc
+    merged.update(cleaned)
+    errors = armor.armor_errors(merged["armor_base_ac"], merged["armor_dex"], merged["ac_bonus"])
+    if errors:
+        raise ChangeInvalid("; ".join(errors.values()), errors=errors)
+    if current is not None:
+        return cleaned
+    return {key: merged[key] for key in ARMOR_KEYS}
+
+
+def armor_text(values: dict) -> str:
+    """Return armor values in words, or a dash when there are none."""
+    from types import SimpleNamespace
+
+    from items import armor
+
+    return armor.describe(SimpleNamespace(**{**ARMOR_DEFAULTS, **values})) or "—"
 
 
 def item_slots(item) -> list[dict]:
@@ -992,6 +1064,8 @@ def apply_fields(item, cleaned):
         item.leaves_behind_id = cleaned["leaves_behind_item_id"]
     if "leaves_behind_qty" in cleaned:
         item.leaves_behind_qty = cleaned["leaves_behind_qty"] or 1
+    for key, default in ARMOR_DEFAULTS.items():
+        setattr(item, key, cleaned.get(key, default))
 
 
 def comparable_fields(recorded: dict, current: dict) -> dict:

@@ -6,8 +6,11 @@ from ..field_help import field_label
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
+    ARMOR_KEYS,
     ITEM_FIELDS,
     active_name_clash,
+    armor_text,
+    clean_armor,
     clean_proposed_tags,
     convert_legacy_traits,
     format_slots_text,
@@ -36,6 +39,7 @@ from .item import (
     validate_value_units,
     validate_weight_lb,
     validate_weight_units,
+    with_armor_defaults,
 )
 
 
@@ -129,6 +133,7 @@ def validate(club, raw: dict) -> dict:
         "leaves_behind_item_id": leaves_behind_fields["leaves_behind_item_id"],
         "leaves_behind_qty": leaves_behind_fields["leaves_behind_qty"],
     }
+    cleaned.update(clean_armor(raw))
     if "tags" in raw:
         cleaned["tags"] = clean_proposed_tags(club, raw["tags"])
     return cleaned
@@ -203,6 +208,7 @@ def undo(change, actor) -> None:
     # so the comparison does not refuse on a field the snapshot never recorded.
     applied_fields = dict(applied.get("fields", {}))
     applied_fields.setdefault("weight_units", 1)
+    applied_fields = with_armor_defaults(applied_fields)
     applied_fields, applied_tags = normalize_legacy_snapshot(
         applied_fields, applied.get("tags"), item
     )
@@ -231,7 +237,7 @@ def diff(change) -> list[DiffRow]:
     payload = convert_legacy_traits(change.effective_payload or {})
     rows = []
     for field in ITEM_FIELDS:
-        if field in ("slots", "tags"):
+        if field in ("slots", "tags") or field in ARMOR_KEYS:
             continue
         value = payload.get(field)
         if field == "value_cp":
@@ -260,6 +266,8 @@ def diff(change) -> list[DiffRow]:
         else:
             after = str(value) if value not in (None, "") else "—"
         rows.append(DiffRow(label=field_label(field), before="—", after=after))
+
+    rows.append(DiffRow(label=field_label("armor"), before="—", after=armor_text(payload)))
 
     tags = payload.get("tags")
     new = new_tag_names(change.club, tags) if tags else ()

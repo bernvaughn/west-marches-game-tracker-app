@@ -110,6 +110,10 @@ class TestAgentSearchItemsStacked:
             "enchantment",
             "enchantment_choice",
             "is_srd",
+            "armor_base_ac",
+            "armor_dex",
+            "ac_bonus",
+            "armor",
         }
         # Check non-stacked item (sword) has only base keys
         assert set(sword_data.keys()) == base_keys

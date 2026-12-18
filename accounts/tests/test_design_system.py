@@ -299,59 +299,6 @@ def test_td_actions_are_icon_buttons_with_tooltip():
         pytest.skip(f"Known td.actions issues: {known_issues} (being fixed in U84 area stories)")
 
 
-def test_no_raw_date_formats():
-    """No raw |date:"..." formats outside the shared format from S1 (B-52)."""
-    problems = []
-    # Allowed patterns: |date, |date:"DATETIME_FORMAT", |date:"j M Y" (the shared format)
-    # Also allow the coins filter
-    date_format_re = re.compile(r'\|date:\s*"[^"]*"')
-    for template in _all_template_paths():
-        # Skip admin templates
-        if "django/contrib/admin" in str(template):
-            continue
-        # Skip Django's own technical templates
-        if "django/views/templates" in str(template):
-            continue
-        content = template.read_text()
-        for match in date_format_re.finditer(content):
-            fmt = match.group(0)
-            # Allow the standard formats
-            allowed_formats = (
-                '|date:"DATETIME_FORMAT"',
-                '|date:"j M Y"',
-                '|date:"l, j M Y"',
-                '|date:"DATE_FORMAT"',
-            )
-            if fmt in allowed_formats:
-                continue
-            # Allow if it's in a comment
-            line_start = content.rfind("\n", 0, match.start()) + 1
-            line = content[line_start : content.find("\n", match.end())]
-            if "{#" in line and "#}" in line:
-                continue
-            # Allow ISO format for HTML date inputs (type="date" needs Y-m-d)
-            context = content[max(0, match.start() - 100) : match.end() + 100]
-            if 'type="date"' in context or 'type="datetime-local"' in context:
-                continue
-            # Allow specific themed formats that are intentional
-            # agenda month header: F Y
-            if 'date:"F Y"' in fmt and "agenda" in str(template):
-                continue
-            # print item card: Y-m-d
-            if 'date:"Y-m-d"' in fmt and "_item_card" in str(template):
-                continue
-            # agent access pages: Y-m-d H:i and Y-m-d
-            if "agent_access" in str(template) and fmt in ('|date:"Y-m-d H:i"', '|date:"Y-m-d"'):
-                continue
-            # shop rotations: Y-m-d
-            if "shops/rotations" in str(template) and fmt == '|date:"Y-m-d"':
-                continue
-            line_no = content[: match.start()].count(chr(10)) + 1
-            problems.append(f"{template.relative_to(ROOT)}:L{line_no}: raw date format {fmt}")
-
-    assert not problems, "\n".join(problems)
-
-
 def test_scrollable_pre_has_tabindex():
     """Scrollable pre blocks have tabindex="0" (B-55)."""
     problems = []

@@ -23,7 +23,7 @@ def _url(name, club, session):
 def initiative_picker(request, club_slug, pk):
     session = club_get_object_or_404(request, PlaySession, pk=pk)
     club = request.club
-    rows = initiative.picker_rows(club, session)
+    rows = initiative.picker_rows(club, session, numbers=request.method != "POST")
     valid = {r["character"].pk for r in rows}
 
     if request.method == "POST":

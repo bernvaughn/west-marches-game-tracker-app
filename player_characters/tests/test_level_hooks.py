@@ -8,7 +8,7 @@ from character_options.models import CharacterClass
 from player_characters import classes
 from player_characters.models import Character, CharacterAddedClass
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U743")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U744")]
 
 
 @pytest.fixture

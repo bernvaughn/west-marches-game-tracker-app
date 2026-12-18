@@ -65,7 +65,7 @@ PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run python scripts/console_sweep.py
 
 ### New clubs and demo data
 
-The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue, a default starting equipment template, a General Store, and the ten SRD item tags with tagged SRD items. It seeds no characters, quests or maps. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
+The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue with SRD armor numbers and SRD marks, SRD features, the two starting equipment templates (2024 active, 2014 inactive), a General Store with its departments, and the SRD item tags with tagged SRD items. It seeds no characters, quests or maps. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
 
 The seven standard starting packs are containers with their PHB contents, so a character can open them. Coin bags are containers with a coin range (min, max, optional round-to step) instead of slots; opening one rolls an amount and adds a coin line to the ledger.
 
@@ -75,7 +75,15 @@ Additional demo data:
 - **Coin bag**: Coin purse (5 gp to 50 gp, rounded to 5 gp) is a container with a coin range.
 - **Item tags**: the ten SRD item tags, with Longsword and other SRD items tagged (for example weapon, martial, sword, metal).
 - **Magic starting items**: Aria (level 5) has an open common slot and an uncommon slot with a pending request for "Cloak of the Wandering Star"; Wren (level 2) has an open common slot.
+- **Armor and worked AC**: Chain Mail and Shield carry SRD armor numbers. Borin holds both, marks them as worn and has his AC worked out (18).
+- **Multiclass**: Wren is Rogue 1 / Fighter 1, with a level history row.
+- **Shop details**: the Wandering Caravan buys from a short list (Healing potion, weapons) and enchants items (+1, of Warning). Old Marta has her own first and return greetings.
+- **GM pins**: the game master has four pinned links on the club home.
+- **Sheet extras**: Aria has a Passive Perception adjustment. Tilda has a History skill mark. Every demo character except Tilda is linked to a species option, so Tilda is the one pending custom value.
 - **Favorites**: Aria favorites her Rope and The Rusty Lantern shop.
+- **Enchanted item**: Borin Stonefist holds a "Longsword +1", so the remove-enchantment list at a shop has a row.
+- **Deactivated member**: Dana (`dana@example.com`) left the club, so the People list shows a "Deactivated" state. The demo site does not seed her.
+- **Retired item**: the "Faded guild token" is retired and no shop, quest or kit uses it. Wren holds one.
 - **Pending proposals**: the demo agent has a pending `quest_create` ("Wolves on the Ridge"), a pending `rotation_create` ("Summer season" for The Rusty Lantern), and eight pending starting equipment proposals — one per starting equipment kind.
 
 ### Trying the MCP endpoint

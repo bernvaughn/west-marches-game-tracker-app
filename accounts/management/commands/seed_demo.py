@@ -4,12 +4,14 @@ from django.db import transaction
 
 from accounts import demo as accounts_demo
 from agent_access import demo as agent_demo
+from character_ac import demo as ac_demo
 from character_build import demo as build_demo
 from character_options.srd_seed import seed_srd_features
 from downtime import demo as downtime_demo
 from goals import demo as goals_demo
 from items import demo as items_demo
 from items.enchantment_seed import seed_club_enchantments
+from items.srd_armor import seed_srd_armor
 from items.srd_tags import tag_srd_items
 from items.tags import seed_club_tags
 from ledger import demo as ledger_demo
@@ -70,6 +72,9 @@ class Command(BaseCommand):
                 stdout=self.stdout,
             )
 
+            # SRD armor numbers are a club-level definition, as in seed_new_club.
+            seed_srd_armor(club)
+
             # Item tags are a club-level definition: new clubs get them via seed_new_club,
             # so the demo club gets them here too (parity fix). Runs after items exist so
             # tag_srd_items can tag seeded SRD items such as Longsword.
@@ -101,6 +106,7 @@ class Command(BaseCommand):
             # These need the sessions, items, map and characters above. The wrap-up comes
             # before the goals and the newsletter: it gives Aria the pelts and the issue its loot.
             build_demo.seed(club)
+            ac_demo.seed(club)
             sessions_demo.seed_wrapup(club)
             sessions_demo.seed_rumours(club)
             ledger_demo.seed_parcels(club)
@@ -108,6 +114,7 @@ class Command(BaseCommand):
             goals_demo.seed(club)
             newsletter_demo.seed(club)
             accounts_demo.seed_invites(club)
+            accounts_demo.seed_deactivated_member(club, password)
             rewards_demo.seed(club)
 
         out = self.stdout.write

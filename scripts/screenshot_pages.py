@@ -632,6 +632,11 @@ EXCLUDED = {
     "character_build:marks": "htmx modal fragment opened from the sheet; a plain GET redirects.",
     "character_build:number_adjust": "htmx modal opened from the sheet; a plain GET redirects.",
     "character_build:number_adjust_key": "htmx modal opened from the sheet; a plain GET redirects.",
+    "character_build:abilities_roll": "POST-only; redirects to the abilities page.",
+    "character_build:abilities_undo": "POST-only; redirects to the abilities page.",
+    "character_build:hit_points": "Stub URL for now; the hit point slice replaces this entry.",
+    "character_build:hit_points_history": "Stub URL for now; the hit point slice replaces this entry.",
+    "character_build:hit_point_clear": "Stub URL for now; the hit point slice replaces this entry.",
     "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
     "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # Invite links stub views (stories U555-U558)
@@ -873,6 +878,7 @@ def _build_pages() -> list[Page]:
         P("characters-slips-alice", "alice", _c("characters:slips")),
         P("characters-detail-alice", "alice", _c("characters:detail", "aria.pk")),
         P("character-choices-alice", "alice", _c("character_build:choices", "aria.pk")),
+        P("character-abilities-alice", "alice", _c("character_build:abilities", "aria.pk")),
         P("characters-detail-gm", "gm", _c("characters:detail", "aria.pk")),
         P("characters-edit", "alice", _c("characters:edit", "aria.pk")),
         P("characters-handover", "gm", _c("characters:handover", "aria.pk")),
@@ -1129,6 +1135,7 @@ def _build_pages() -> list[Page]:
         P("ledger-index", "gm", _c("ledger:index")),
         P("economy-index", "gm", _c("economy:index")),
         P("choices-history-gm", "gm", _c("character_build:choices_history", "aria.pk")),
+        P("abilities-history-gm", "gm", _c("character_build:abilities_history", "aria.pk")),
         P("character-classes-alice", "alice", _c("characters:classes", "aria.pk")),
         P("ledger-character-history", "alice", _c("ledger:character_history", "aria.pk")),
         # map

@@ -21,14 +21,16 @@ passes it on. Rules, from the feature design:
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, prefetch_related_objects
 
+from accounts.models import Club
 from character_options import effects as effect_rules
 from character_options import rules
 from character_options.editions import club_edition, edition_q
 from character_options.models import Feat, FeatureOption, OptionFeature, Subclass
 from core import request_memo
 from player_characters.classes import class_rows
+from player_characters.models import CharacterAddedClass
 from player_characters.sheet import format_modifier
 
 from .models import CharacterChoice, HitPointLevel, NumberAdjustment, ProficiencyMark
@@ -178,7 +180,11 @@ def load_build(character, *, hp=True):
     """
     if character.pk is None or not hp:
         return _load_build(character, hp=hp)
-    key = (
+    return request_memo.memo(_build_key(character), lambda: _load_build(character))
+
+
+def _build_key(character):
+    return (
         "load_build",
         character.pk,
         character.level,
@@ -188,19 +194,10 @@ def load_build(character, *, hp=True):
         character.background_option_id,
         character.rules_edition,
     )
-    return request_memo.memo(key, lambda: _load_build(character))
 
 
-def _load_build(character, *, hp=True):
-    """Load a snapshot of the character's build in about seven queries."""
-    levels = tuple(class_levels(character))
-    total = total_level(character)
-    class_ids = [cl.character_class.pk for cl in levels]
-    class_level = {cl.character_class.pk: cl.level for cl in levels}
-    class_first = {cl.character_class.pk: cl.is_first for cl in levels}
-    club = character.club
-    edition_filter = edition_q(character.rules_edition or club_edition(club))
-
+def _source_q(character, class_ids):
+    """The Q that picks the features a character can have, or None when there is none."""
     parts = []
     if character.species_option_id:
         parts.append(Q(species_id=character.species_option_id))
@@ -212,19 +209,33 @@ def _load_build(character, *, hp=True):
     source_q = parts.pop() if parts else None
     for part in parts:
         source_q |= part
+    return source_q
+
+
+def _feature_query(club, edition_filter, source_q):
     options = Prefetch(
         "options",
         queryset=FeatureOption.objects.filter(is_active=True),
         to_attr="active_options",
     )
+    return (
+        OptionFeature.objects.for_club(club)
+        .filter(edition_filter, source_q, is_active=True)
+        .select_related("species", "character_class", "subclass", "background")
+        .prefetch_related(options)
+    )
+
+
+def _load_build(character, *, hp=True):
+    """Load a snapshot of the character's build in about seven queries."""
+    levels = tuple(class_levels(character))
+    class_ids = [cl.character_class.pk for cl in levels]
+    club = character.club
+    edition_filter = edition_q(character.rules_edition or club_edition(club))
+    source_q = _source_q(character, class_ids)
     candidates = []
     if source_q is not None:
-        candidates = list(
-            OptionFeature.objects.for_club(club)
-            .filter(edition_filter, source_q, is_active=True)
-            .select_related("species", "character_class", "subclass", "background")
-            .prefetch_related(options)
-        )
+        candidates = list(_feature_query(club, edition_filter, source_q))
     picks_by_slot = {
         (p.feature_id, p.slot): p
         for p in CharacterChoice.objects.filter(character=character).select_related(
@@ -237,9 +248,9 @@ def _load_build(character, *, hp=True):
         adjustments = {
             (a.target, a.key): a for a in NumberAdjustment.objects.filter(character=character)
         }
-    hp_entries = {}
+    hp_rows = {}
     if character.pk is not None and hp:
-        hp_entries = {
+        hp_rows = {
             (r.character_class_id, r.class_level): r
             for r in HitPointLevel.objects.filter(character=character)
         }
@@ -250,6 +261,34 @@ def _load_build(character, *, hp=True):
         ):
             subclasses.setdefault(sub.character_class_id, []).append(sub)
     feats = tuple(Feat.objects.for_club(club).filter(edition_filter, is_active=True))
+    return _assemble(
+        character,
+        levels,
+        candidates,
+        picks_by_slot,
+        marks,
+        adjustments,
+        subclasses,
+        feats,
+        hp_rows,
+    )
+
+
+def _assemble(
+    character,
+    levels,
+    candidates,
+    picks_by_slot,
+    marks,
+    adjustments,
+    subclasses,
+    feats,
+    hp_rows=None,
+):
+    """Build the snapshot from loaded rows. No queries."""
+    total = total_level(character)
+    class_level = {cl.character_class.pk: cl.level for cl in levels}
+    class_first = {cl.character_class.pk: cl.is_first for cl in levels}
 
     def slots_for(feature):
         if not feature.choice_kind:
@@ -311,8 +350,99 @@ def _load_build(character, *, hp=True):
         chosen_subclasses=MappingProxyType(chosen),
         adjustments=MappingProxyType(adjustments),
         parts_slots=MappingProxyType(parts_slots),
-        hp_entries=MappingProxyType(hp_entries),
+        hp_entries=MappingProxyType(hp_rows or {}),
     )
+
+
+def preload_builds(characters):
+    """Seed the request memo with the builds of many characters in a fixed query count.
+
+    Does nothing outside a request memo. Each seeded build equals ``_load_build``.
+    """
+    if not request_memo.is_active():
+        return
+    chars = [c for c in characters if c.pk is not None]
+    if not chars:
+        return
+    prefetch_related_objects(
+        chars,
+        "class_option",
+        Prefetch(
+            "added_classes",
+            queryset=CharacterAddedClass.objects.select_related("character_class"),
+        ),
+    )
+    clubs = Club.objects.in_bulk({c.club_id for c in chars})
+    picks = {}
+    for pick in CharacterChoice.objects.filter(character__in=chars).select_related(
+        "feat", "option", "subclass"
+    ):
+        picks.setdefault(pick.character_id, {})[(pick.feature_id, pick.slot)] = pick
+    marks = {}
+    for mark in ProficiencyMark.objects.filter(character__in=chars):
+        marks.setdefault(mark.character_id, []).append(mark)
+    adjustments = {}
+    for adj in NumberAdjustment.objects.filter(character__in=chars):
+        adjustments.setdefault(adj.character_id, {})[(adj.target, adj.key)] = adj
+    hp_rows = {}
+    for row in HitPointLevel.objects.filter(character__in=chars):
+        hp_rows.setdefault(row.character_id, {})[(row.character_class_id, row.class_level)] = row
+
+    groups = {}
+    for character in chars:
+        club = clubs[character.club_id]
+        edition = character.rules_edition or club_edition(club)
+        groups.setdefault((club.pk, edition), []).append(character)
+    for (club_id, edition), members in groups.items():
+        club = clubs[club_id]
+        edition_filter = edition_q(edition)
+        levels_of = {c.pk: tuple(class_levels(c)) for c in members}
+        all_class_ids = {cl.character_class.pk for lv in levels_of.values() for cl in lv}
+        source_qs = [
+            _source_q(c, [cl.character_class.pk for cl in levels_of[c.pk]]) for c in members
+        ]
+        source_qs = [q for q in source_qs if q is not None]
+        union = source_qs.pop() if source_qs else None
+        for q in source_qs:
+            union |= q
+        group_features = []
+        if union is not None:
+            group_features = list(_feature_query(club, edition_filter, union))
+        group_subs = {}
+        if all_class_ids:
+            for sub in Subclass.objects.for_club(club).filter(
+                edition_filter, character_class_id__in=all_class_ids, is_active=True
+            ):
+                group_subs.setdefault(sub.character_class_id, []).append(sub)
+        group_feats = tuple(Feat.objects.for_club(club).filter(edition_filter, is_active=True))
+        for character in members:
+            levels = levels_of[character.pk]
+            class_ids = {cl.character_class.pk for cl in levels}
+            candidates = [
+                f
+                for f in group_features
+                if f.species_id == character.species_option_id
+                and f.species_id is not None
+                or f.background_id == character.background_option_id
+                and f.background_id is not None
+                or f.character_class_id in class_ids
+                or (f.subclass_id is not None and f.subclass.character_class_id in class_ids)
+            ]
+            subclasses = {
+                cid: list(group_subs.get(cid, ())) for cid in class_ids if group_subs.get(cid)
+            }
+            state = _assemble(
+                character,
+                levels,
+                candidates,
+                picks.get(character.pk, {}),
+                tuple(marks.get(character.pk, ())),
+                adjustments.get(character.pk, {}),
+                subclasses,
+                group_feats,
+                hp_rows.get(character.pk, {}),
+            )
+            request_memo.memo(_build_key(character), lambda state=state: state)
 
 
 def hp_entries(character, *, build=None):
@@ -615,6 +745,7 @@ __all__ = [
     "load_build",
     "pending_choices",
     "pending_parts",
+    "preload_builds",
     "proficiencies",
     "proficiency_bonus",
     "save_rows",

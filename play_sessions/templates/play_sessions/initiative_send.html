@@ -2,14 +2,14 @@
 
 {% block title %}Send to Improved Initiative - {{ club.name }}{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Send to Improved Initiative" back_url=picker_url back_label="the pick" %}
+{% include "components/page_header.html" with title="Send to Improved Initiative" back_url=picker_url back_label="Back to the picker" %}
 
 <p class="fw-semibold">{{ count }} character{{ count|pluralize }} selected</p>
 <ul class="list-unstyled mb-4">
   {% for row in rows %}
     <li class="border-bottom py-2">
       <strong>{{ row.character.name }}</strong>
-      <span class="text-muted small">Lv {{ row.level }} · AC {{ row.ac }} · HP {{ row.max_hp }} · Init {{ row.initiative }}</span>
+      <span class="text-muted small">Lv {{ row.level }} · AC {{ row.ac }} · HP {{ row.max_hp }} · Init {{ row.initiative }}{% if row.initiative_advantage %} adv.{% endif %}</span>
     </li>
   {% endfor %}
 </ul>

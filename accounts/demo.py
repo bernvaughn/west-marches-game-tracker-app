@@ -1,12 +1,21 @@
 import secrets
 
-from .models import Club, Membership, Message, SiteFeedback, User, WhitelistEntry
+from django.conf import settings
+
+from .models import Club, Membership, Message, NavPin, Plan, SiteFeedback, User, WhitelistEntry
 
 DEMO_LOGINS = [
     ("admin@example.com", "Site admin"),
     ("gm@example.com", "Club admin and game master"),
     ("alice@example.com", "Player"),
     ("bob@example.com", "Player"),
+]
+
+GM_PINS = [
+    "accounts:review_inbox",
+    "play_sessions:calendar",
+    "characters:bulk_award",
+    "shops:manage_list",
 ]
 
 
@@ -22,7 +31,13 @@ def seed(*, usable_passwords=True, site_admin=True):
     password = secrets.token_urlsafe(16) if usable_passwords else None
     club, _ = Club.objects.get_or_create(slug="demo", defaults={"name": "Demo Marches"})
     if site_admin:
-        _user("admin@example.com", "Site Admin", password, superuser=True)
+        admin = _user("admin@example.com", "Site Admin", password, superuser=True)
+        if club.owner_id is None:
+            if admin.plan != Plan.UNLIMITED:
+                admin.plan = Plan.UNLIMITED
+                admin.save(update_fields=["plan"])
+            club.owner = admin
+            club.save(update_fields=["owner"])
     gm = _user("gm@example.com", "Gwen the GM", password)
     Membership.objects.get_or_create(
         user=gm, club=club, defaults={"is_club_admin": True, "is_game_master": True}
@@ -65,7 +80,39 @@ def seed(*, usable_passwords=True, site_admin=True):
     # U133 demo: a pending whitelist entry so the People page whitelist is not empty.
     WhitelistEntry.objects.get_or_create(club=club, email="newplayer@example.com")
 
+    # U572 demo: the GM has four pinned links on the club home.
+    for position, url_name in enumerate(GM_PINS):
+        NavPin.objects.get_or_create(
+            membership=Membership.objects.get(user=gm, club=club),
+            url_name=url_name,
+            defaults={"position": position},
+        )
+
     return club, password
+
+
+def seed_deactivated_member(club, password):
+    """Add Dana, a member who left the club, so the People "Deactivated" state has a row.
+
+    Skipped in the demo site: sandbox seeding renames only DEMO_LOGINS emails.
+    A re-run leaves her alone, so an admin's Reactivate survives.
+    """
+    if settings.DEMO_MODE:
+        return
+    from .views.people import deactivate_membership
+
+    dana = _user("dana@example.com", "Dana", password)
+    membership, created = Membership.objects.get_or_create(user=dana, club=club)
+    if not created:
+        return
+    gm = User.objects.get(email="gm@example.com")
+    deactivate_membership(
+        club,
+        membership,
+        by=gm,
+        reason=Membership.Reason.LEFT,
+        note="Moved to a weekday table in another town.",
+    )
 
 
 def seed_invites(club):
