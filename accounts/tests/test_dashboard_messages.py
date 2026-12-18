@@ -71,13 +71,31 @@ def test_dashboard_my_messages_shows_subject_date_status(
     # Subject (truncated to 50 chars)
     assert "Hello admins, I need help!" in content
     # Status badges
-    assert "Open" in content
-    assert "Handled" in content
+    assert "Waiting for a reply" in content
+    assert "Answered" in content
     # Date format matches Latest awards (j M Y), no time
     import re
 
     assert re.search(r"\d{1,2} \w{3} \d{4}", content)
     assert not re.search(r"\d{2}:\d{2}", content)
+
+
+@pytest.mark.story("U695")
+def test_dashboard_my_messages_use_player_words_and_gm_inbox_keeps_its_own(
+    club, club_admin, player, character, player_with_messages, login, dashboard_url
+):
+    """Player sees who acts next; the game master inbox keeps Open and Handled."""
+    content = login(player).get(dashboard_url(club.slug)).content.decode()
+    assert "Waiting for a reply" in content
+    assert "Answered" in content
+    assert "wm-badge--warning" in content
+    assert "wm-badge--success" in content
+
+    inbox = login(club_admin).get(reverse("accounts:message_inbox", args=[club.slug]))
+    inbox_content = inbox.content.decode()
+    assert "Open" in inbox_content
+    assert "Handled" in inbox_content
+    assert "Waiting for a reply" not in inbox_content
 
 
 @pytest.mark.story("S9")

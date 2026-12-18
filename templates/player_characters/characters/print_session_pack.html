@@ -29,17 +29,6 @@
 <p class="no-print wm-print-hint text-muted">If your browser still prints a header or footer, turn off Headers and footers in the print dialog.</p>
 {% endif %}
 
-<div class="no-print wm-print-options mb-3 p-3 border rounded bg-light">
-  <strong>Print Options:</strong>
-  <ul class="mb-0 mt-2">
-    <li>{% if include_sheet %}☑{% else %}☐{% endif %} Character Sheet</li>
-    <li>{% if include_items %}☑{% else %}☐{% endif %} Item Cards (all, grid)</li>
-    <li>{% if include_quests %}☑{% else %}☐{% endif %} Ready Quests</li>
-    <li>{% if include_map %}☑{% else %}☐{% endif %} Map</li>
-  </ul>
-  <p class="small text-muted mb-0">Adjust options in the dashboard modal before printing.</p>
-</div>
-
 {% if include_sheet %}
 <!-- Character Sheet Section -->
 <section class="wm-sheet wm-sheet--page" aria-labelledby="sheet-header">
@@ -141,10 +130,11 @@
 {% if include_quests %}
 <!-- Ready Quests Section -->
 {% if ready_quests %}
-{% for quest in ready_quests %}
-{% include "quests/_notice.html" with quest=quest character=character stamp="ready" heading="h2" large=True hide_title=False %}
-<hr class="wm-pass-rule">
-{% endfor %}
+  <ul class="wm-board-grid">
+    {% for quest in ready_quests %}
+    <li>{% include "quests/_notice.html" with quest=quest character=character stamp="ready" heading="h2" large=True hide_title=False %}</li>
+    {% endfor %}
+  </ul>
 {% else %}
 <p class="wm-sheet-note">No quests ready to turn in.</p>
 {% endif %}

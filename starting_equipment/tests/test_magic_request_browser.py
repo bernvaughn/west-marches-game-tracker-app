@@ -2,7 +2,7 @@
 
 A player opens Borin Stonefist's magic step, clicks "Request a new item" on an
 open common slot, fills the Item name and Description fields, clicks "Send
-request", and the slot shows "Waiting on an admin".
+request", and the slot shows "Waiting for an admin to decide".
 
 The modal footer previously held only a Cancel button, so the form could not be
 submitted from the browser (``form.requestSubmit()`` worked, but there was no
@@ -47,7 +47,7 @@ def _wait_for(page, expression, timeout=8.0):
 
 @pytest.mark.browser
 def test_magic_request_modal_sends_request(transactional_db, live_server):
-    """Request a new magic item from the modal; slot shows Waiting on an admin."""
+    """Request a new magic item from the modal; slot shows Waiting for an admin to decide."""
     _seed_demo()
 
     from playwright.sync_api import sync_playwright
@@ -91,11 +91,11 @@ def test_magic_request_modal_sends_request(transactional_db, live_server):
             # Submit the request.
             submit.click()
 
-            # The modal closes and the slot shows "Waiting on an admin".
+            # The modal closes and the slot shows "Waiting for an admin to decide".
             page.wait_for_selector(MODAL_CONTENT, state="hidden", timeout=5000)
             _wait_for(
                 page,
-                "document.body.textContent.includes('Waiting on an admin')",
+                "document.body.textContent.includes('Waiting for an admin to decide')",
             )
             assert page.evaluate("document.body.textContent.includes('Flame Tongue')")
         finally:

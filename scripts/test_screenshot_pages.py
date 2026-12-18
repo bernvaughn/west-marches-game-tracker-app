@@ -351,6 +351,7 @@ OVERFLOW_ALLOWLIST = {
 
 
 # Pages that are allowed to have CLIPPED input.form-control at 390px with a reason.
+
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",

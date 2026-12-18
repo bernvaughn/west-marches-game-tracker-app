@@ -27,6 +27,7 @@ def request_status_url(club, pk):
 class TestRequestStatus:
     """Tests for request_status view (HTMX partial)."""
 
+    @pytest.mark.story("U695")
     def test_returns_partial_for_htmx(
         self, club, login, player, character_with_class_bg, template, magic_option
     ):
@@ -48,7 +49,7 @@ class TestRequestStatus:
         assert magic_option.item.name in content
         assert "2" in content
         assert "Test note" in content
-        assert "Pending" in content
+        assert "Waiting for an admin to decide" in content
         assert "wm-badge--info" in content
         # Should not have decided_by/decided_at
         assert "—" in content

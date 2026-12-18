@@ -360,7 +360,7 @@ def magic_request(request, club_slug, character_pk, slot_pk):
                     club_slug=club_slug,
                     character_pk=character.pk,
                 )
-            flash.success(request, f"Requested {name}. Waiting on an admin to decide.")
+            flash.success(request, f"Requested {name}. Waiting for an admin to decide.")
             if is_htmx(request):
                 return hx_response(refresh=True)
             return redirect(
