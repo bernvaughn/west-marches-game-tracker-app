@@ -239,7 +239,12 @@ def whitelist(request, club_slug):
             if data["character_name"].strip():
                 require_room(request.club, "characters")
                 Character.objects.create(
-                    club=request.club, owner=membership, name=data["character_name"].strip()
+                    club=request.club,
+                    owner=membership,
+                    name=data["character_name"].strip(),
+                    level=(
+                        request.club.starting_level if request.club.require_starting_level else None
+                    ),
                 )
     except LimitReached as exc:
         return _whitelist_page(request, form, plan_notice=exc.message)

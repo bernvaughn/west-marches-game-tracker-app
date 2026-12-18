@@ -138,6 +138,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Club** adds `timezone` (IANA string, default from settings).
 - **Feature flags**: one per-club on/off toggle for each of the eleven togglable features — shops, quests, downtime, map, sessions, stats, newsletter, pets, graveyard (The Fallen), multiclassing (it owns no page: it only allows adding a new class on level up and on the Classes page, and characters keep the classes they have when it is off), and club goals (goals pages, giving and goal buildings in town). All default on, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no toggle. Data for an off feature is kept and restored when the flag is switched back on. Stored as `Club.disabled_features` (JSON list of off feature keys, default `[]`; missing key means on). Registry in `accounts/features.py`. See Round 45 in docs/USER_STORIES.md.
 - **Pet sale percentage**: a club setting for the percentage a pet sells for (0–100, default 50). Stored on `Club.pet_sale_percent`. Applied at the moment of sale.
+- **Starting level**: a club setting for the level new characters start at (1–20, default 1), plus a switch that requires it. Stored on `Club.starting_level` and `Club.require_starting_level`. Applies only when a character is created; existing characters keep their level.
 
 ### items
 

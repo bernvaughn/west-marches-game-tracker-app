@@ -29,6 +29,8 @@ class Migration(migrations.Migration):
                 ('amount', models.SmallIntegerField()),
                 ('note', models.CharField(max_length=200)),
                 ('at', models.DateTimeField(default=django.utils.timezone.now)),
+                ('by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='accounts.membership')),
+                ('character', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='number_adjustments', to='player_characters.character')),
             ],
             options={
                 'ordering': ['target', 'key'],
@@ -45,6 +47,8 @@ class Migration(migrations.Migration):
                 ('new_amount', models.SmallIntegerField(blank=True, null=True)),
                 ('note', models.CharField(blank=True, max_length=200)),
                 ('at', models.DateTimeField(default=django.utils.timezone.now)),
+                ('by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to='accounts.membership')),
+                ('character', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='number_adjustment_changes', to='player_characters.character')),
             ],
             options={
                 'ordering': ['-at', '-id'],
@@ -68,26 +72,6 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='characterchoice',
             constraint=models.CheckConstraint(condition=models.Q(models.Q(models.Q(('skill', ''), _negated=True), ('feat__isnull', True), ('option__isnull', True), ('subclass__isnull', True)), models.Q(('skill', ''), ('feat__isnull', False), ('option__isnull', True), ('subclass__isnull', True)), models.Q(('skill', ''), ('feat__isnull', True), ('option__isnull', False), ('subclass__isnull', True)), models.Q(('skill', ''), ('feat__isnull', True), ('option__isnull', True), ('subclass__isnull', False)), models.Q(('skill', ''), ('feat__isnull', True), ('option__isnull', True), ('subclass__isnull', True)), _connector='OR'), name='character_build_choice_at_most_one_value'),
-        ),
-        migrations.AddField(
-            model_name='numberadjustment',
-            name='by',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='accounts.membership'),
-        ),
-        migrations.AddField(
-            model_name='numberadjustment',
-            name='character',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='number_adjustments', to='player_characters.character'),
-        ),
-        migrations.AddField(
-            model_name='numberadjustmentchange',
-            name='by',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to='accounts.membership'),
-        ),
-        migrations.AddField(
-            model_name='numberadjustmentchange',
-            name='character',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='number_adjustment_changes', to='player_characters.character'),
         ),
         migrations.AddConstraint(
             model_name='numberadjustment',
