@@ -1,0 +1,4 @@
+{% extends "components/_confirm_modal.html" %}
+{% block title %}Remove this invite?{% endblock %}
+{% block summary %}<input type="hidden" name="confirm" value="1">{% include "accounts/invites/_remove_body.html" %}{% endblock %}
+{% block confirm_label %}Remove{% endblock %}

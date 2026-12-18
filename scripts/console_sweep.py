@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,21 +43,19 @@ from scripts.screenshots import (  # noqa: E402
     _wait_for,
     parse_demo_password,
     parse_widths,
+    sign_in,
+    two_factor_detour,
 )
 
 MAX_MODALS = 12
 LOG_MARKERS = ("Traceback", "Internal Server Error", " ERROR ", "Not Found:", "Bad Request:")
 
 
-def _login(browser, base, email, password, width):
+def _login(browser, base, email, password, width, secrets):
     ctx = browser.new_context(viewport={"width": width, "height": HEIGHTS.get(width, 800)})
     if email:
         pg = ctx.new_page()
-        pg.goto(f"{base}/accounts/login/")
-        pg.fill("input[name=username]", email)
-        pg.fill("input[name=password]", password)
-        pg.locator("form button[type=submit], form input[type=submit]").first.click()
-        pg.wait_for_load_state("networkidle")
+        sign_in(pg, base, email, password, secrets)
         if "/accounts/login/" in pg.url:
             raise RuntimeError(f"login failed for {email}")
         pg.close()
@@ -206,12 +205,13 @@ def sweep(pages_glob="*", width=1280, widths=None) -> list[str]:
             with sync_playwright() as pw:
                 check_browser(pw)
                 browser = pw.chromium.launch()
+                secrets: dict[str, str] = {}
                 for w in widths or (width,):
                     contexts = {}
                     for p in pages:
                         if p.role not in contexts:
                             contexts[p.role] = _login(
-                                browser, base, ROLES[p.role], demo_password, w
+                                browser, base, ROLES[p.role], demo_password, w, secrets
                             )
                         if widths and p.audit_widths and w not in p.audit_widths:
                             continue
@@ -222,7 +222,10 @@ def sweep(pages_glob="*", width=1280, widths=None) -> list[str]:
                         _watch(page, problems, label)
                         try:
                             resp = page.goto(base + urls[p.name], wait_until="networkidle")
-                            if resp is None or resp.status != 200:
+                            if two_factor_detour(page.url, base + urls[p.name]):
+                                path = urlsplit(page.url).path
+                                problems.append(f"{label}: two-factor {path}")
+                            elif resp is None or resp.status != 200:
                                 problems.append(f"{label}: status {resp.status if resp else None}")
                             else:
                                 if p.action in PAGE_ACTIONS:

@@ -347,9 +347,6 @@ OVERFLOW_ALLOWLIST = {
     "characters-print-item-choose",
     "characters-print-items-per-item",
     "characters-print-item-grid-per-item",
-    # Bug task 01a28895-87f7-7595-bf8c-968544b22a71.
-    "starting-equipment-class-entries",
-    "starting-equipment-background-entries",
 }
 
 

@@ -1,0 +1,14 @@
+{% comment %}qty_stepper: a whole-number quantity with a minus button, the number input and a plus button.
+   Each control is at least 44 px. static/js/qty_stepper.js handles the clicks and fires an input event.
+   Context: id, name, value, label (required); min (default 1); max (optional, omit for no limit);
+   hx_get (optional URL, from {% url ... as x %}); hx_target (optional, default "#buy-summary").
+   With hx_get the input refreshes hx_target 300 ms after it changes, sending the whole form.
+   Example: {% include "components/qty_stepper.html" with id="id_quantity" name="quantity" value=1 min=1 max=5 label="Quantity" hx_get=buy_url %}
+{% endcomment %}<div class="wm-qty-stepper" data-wm-stepper>
+  <label class="form-label" for="{{ id }}">{{ label }}</label>
+  <div class="wm-qty-stepper-row">
+    <button type="button" class="btn btn-outline-secondary" data-wm-step="-1" aria-controls="{{ id }}" aria-label="One less">{% include "components/icon.html" with name="dash-lg" %}</button>
+    <input type="number" inputmode="numeric" class="form-control" name="{{ name }}" id="{{ id }}" min="{{ min|default:1 }}"{% if max is not None %} max="{{ max }}"{% endif %} value="{{ value }}"{% if hx_get %} hx-get="{{ hx_get }}" hx-trigger="input changed delay:300ms" hx-target="{{ hx_target|default:'#buy-summary' }}" hx-select="{{ hx_target|default:'#buy-summary' }}" hx-swap="outerHTML" hx-include="closest form"{% endif %}>
+    <button type="button" class="btn btn-outline-secondary" data-wm-step="1" aria-controls="{{ id }}" aria-label="One more">{% include "components/icon.html" with name="plus-lg" %}</button>
+  </div>
+</div>
