@@ -192,6 +192,13 @@ ENTRIES = (
         "assign_club_owners --owner <email> --apply",
         done=lambda club: club.owner_id is not None,
     ),
+    Entry(
+        "srd_item_weights",
+        "seed_item_weights",
+        _d("2026-12-18"),
+        "SRD weights fixed on seven items and filled on sixteen more",
+        "seed_item_weights --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)
