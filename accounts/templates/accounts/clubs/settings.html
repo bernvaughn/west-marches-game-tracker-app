@@ -125,6 +125,51 @@
 {% include "components/card_close.html" %}
 </div>
 
+<div class="wm-narrow-block wm-settings-card--secondary" id="ability-scores">
+{% include "components/card_open.html" with title="Ability scores" subtitle="How players get their six ability scores in this club." %}
+  <div class="form-check form-switch mb-2">
+    {{ ability_form.roll_on }}
+    <label class="form-check-label" for="{{ ability_form.roll_on.id_for_label }}">{{ ability_form.roll_on.label }}</label>
+  </div>
+  <div class="form-check form-switch mb-2">
+    {{ ability_form.array_on }}
+    <label class="form-check-label" for="{{ ability_form.array_on.id_for_label }}">{{ ability_form.array_on.label }}</label>
+  </div>
+  <div class="form-check form-switch mb-2">
+    {{ ability_form.point_buy_on }}
+    <label class="form-check-label" for="{{ ability_form.point_buy_on.id_for_label }}">{{ ability_form.point_buy_on.label }}</label>
+  </div>
+  <div class="form-check form-switch mb-2">
+    {{ ability_form.free_on }}
+    <label class="form-check-label" for="{{ ability_form.free_on.id_for_label }}">{{ ability_form.free_on.label }}</label>
+  </div>
+  {% for error in ability_form.roll_on.errors %}
+    <div class="text-danger small mb-2">{{ error }}</div>
+  {% endfor %}
+  <div class="mb-3 mt-3">
+    <label class="form-label" for="{{ ability_form.point_buy_budget.id_for_label }}">{{ ability_form.point_buy_budget.label }}</label>
+    {{ ability_form.point_buy_budget }}
+    <div class="form-text">{{ ability_form.point_buy_budget.help_text }}</div>
+    {% for error in ability_form.point_buy_budget.errors %}
+      <div class="text-danger small">{{ error }}</div>
+    {% endfor %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="{{ ability_form.roll_formula.id_for_label }}">{{ ability_form.roll_formula.label }}</label>
+    {{ ability_form.roll_formula }}
+    <div class="form-text">{{ ability_form.roll_formula.help_text }}</div>
+    {% for error in ability_form.roll_formula.errors %}
+      <div class="text-danger small">{{ error }}</div>
+    {% endfor %}
+    <div class="form-text">Saved formula: {{ ability_form.formula_words }}.</div>
+  </div>
+  <ul class="form-text mb-0">
+    <li>A player who already rolled keeps that roll when you turn rolling off. They still assign it.</li>
+    <li>At least one method stays on.</li>
+  </ul>
+{% include "components/card_close.html" %}
+</div>
+
 <div class="wm-narrow-block wm-settings-card--secondary">
 {% include "components/card_open.html" with title="Weight tracking" %}
   {{ weight_form }}
