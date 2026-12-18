@@ -69,6 +69,7 @@ def test_qr(club, club_admin, login, link):
     assert r.status_code == 200
     assert r["Content-Type"] == "image/svg+xml"
     assert b"<svg" in r.content
+    assert b"http://www.w3.org/2000/svg" in r.content
     invites.disable_link(link)
     assert c.get(url("link_qr", club, link.pk)).status_code == 404
 
