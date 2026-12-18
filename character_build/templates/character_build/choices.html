@@ -16,7 +16,7 @@
     <p class="wm-sheet-notice-text">{{ block_reason }}</p>
   </section>
   {% elif not levels and not waiting %}
-  <p>Nothing to choose right now.</p>
+  {% include "components/empty_state.html" with icon="list-check" text="Choices appear here when a level gives your character a pick, such as a subclass or a feat." action_url=sheet_url action_label="Back to sheet" %}
   {% endif %}
   {% if levels or waiting %}
   <form method="post" class="wm-choices-form">

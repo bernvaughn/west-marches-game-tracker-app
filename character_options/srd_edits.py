@@ -1,0 +1,38 @@
+"""Mark an SRD row as edited when a save changes a seeded field.
+
+``note_srd_edit`` compares the row with its saved copy just before a save. The flag is
+sticky: a later edit back to the SRD text, an undo or a reseed never clears it.
+"""
+
+import json
+
+from character_options.srd_seed import NUMBER_FIELDS
+
+SEEDED_FIELDS = {
+    "Subclass": ("name", "description"),
+    "Feat": ("name", "category", "prerequisite", "repeatable", "description", "effects"),
+    "OptionFeature": ("name", "level", "description", "effects", *NUMBER_FIELDS),
+}
+
+
+def _normal(value):
+    """Return a value that compares equal for a save that changed nothing."""
+    if isinstance(value, str):
+        return value.replace("\r\n", "\n").strip()
+    if isinstance(value, dict | list):
+        return json.dumps(value, sort_keys=True)
+    return value
+
+
+def note_srd_edit(obj) -> bool:
+    """Set ``obj.srd_edited`` when a seeded field differs from the saved row."""
+    if obj.pk is None or not obj.is_srd or obj.srd_edited:
+        return False
+    fields = SEEDED_FIELDS[type(obj).__name__]
+    saved = type(obj).objects.filter(pk=obj.pk).values(*fields).first()
+    if saved is None:
+        return False
+    if any(_normal(saved[f]) != _normal(getattr(obj, f)) for f in fields):
+        obj.srd_edited = True
+        return True
+    return False

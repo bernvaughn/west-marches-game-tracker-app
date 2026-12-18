@@ -7,6 +7,7 @@ tests can monkeypatch ``accounts.club_seeding.<name>``.
 from character_options.services import seed_default_options
 from character_options.srd_seed import seed_srd_features
 from items.enchantment_seed import seed_club_enchantments
+from items.srd_armor import seed_srd_armor
 from items.srd_tags import tag_srd_items
 from items.tags import seed_club_tags
 from map.xp import copy_default_xp_table
@@ -32,6 +33,7 @@ def seed_new_club(club) -> dict:
        and tagged SRD items.
     7. ``seed_club_enchantments`` - example enchantments and their tags.
     8. ``seed_general_store_departments`` - the General Store's ten departments.
+    9. ``seed_srd_armor`` - base AC, Dexterity rule and AC bonus on SRD armor and shields.
 
     This function opens no transaction and creates no club admin. The caller
     owns both and must call this inside its own ``transaction.atomic()``
@@ -47,13 +49,15 @@ def seed_new_club(club) -> dict:
                  "general_store": <GeneralStoreSummary>,
                  "item_tags": {"tags_created": [str], "srd_items": <SrdTagResult>,
                                "enchantments": <EnchantmentSeedResult>},
-                 "general_store_departments": <DepartmentSeedResult>}``.
+                 "general_store_departments": <DepartmentSeedResult>,
+                 "item_armor": <ArmorSeedResult>}``.
     """
     copy_default_xp_table(club)
     options = seed_default_options(club)
     srd_features = seed_srd_features(club)
     starting_equipment = seed_default_starting_equipment(club)
     general_store = seed_default_general_store(club)
+    item_armor = seed_srd_armor(club)
     tags_created = seed_club_tags(club)
     srd_result = tag_srd_items(club)
     enchantment_result = seed_club_enchantments(club)
@@ -69,4 +73,5 @@ def seed_new_club(club) -> dict:
             "enchantments": enchantment_result,
         },
         "general_store_departments": department_result,
+        "item_armor": item_armor,
     }

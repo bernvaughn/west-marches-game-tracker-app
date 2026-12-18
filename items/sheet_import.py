@@ -13,7 +13,7 @@ from django.db import transaction
 
 from accounts.plan_limits import can_add, require_room
 
-from . import sheet_columns
+from . import armor, sheet_columns
 from .enchanting import is_generated
 from .models import Item
 from .rarity import Rarity
@@ -49,6 +49,15 @@ class Add:
     @property
     def tags_text(self):
         return _tags_text(self.values.get("tags", []))
+
+    @property
+    def armor_text(self):
+        unsaved = Item(
+            armor_base_ac=self.values.get("armor_base_ac"),
+            armor_dex=self.values.get("armor_dex", ""),
+            ac_bonus=self.values.get("ac_bonus"),
+        )
+        return armor.describe(unsaved) or "—"
 
 
 @dataclass
@@ -132,10 +141,24 @@ def _display(key, value, tag_names=None):
         return _weight_text(value)
     if key == "rarity":
         return _rarity_text(value)
+    if key == "armor_base_ac":
+        return "—" if value is None else str(value)
+    if key == "armor_dex":
+        return dict(armor.DEX_RULES).get(value, "—")
+    if key == "ac_bonus":
+        return "—" if value is None else f"{value:+d}"
     return _tags_text(value)
 
 
-LABELS = {"value": "value_gp", "weight": "weight_lb", "rarity": "rarity", "tags": "tags"}
+LABELS = {
+    "value": "value_gp",
+    "weight": "weight_lb",
+    "rarity": "rarity",
+    "tags": "tags",
+    "armor_base_ac": "armor_base_ac",
+    "armor_dex": "armor_dex",
+    "ac_bonus": "ac_bonus",
+}
 
 
 def _read_rows(text):
@@ -332,6 +355,9 @@ def apply(club, plan):
                 rarity=add.values.get("rarity", ""),
                 value_cp=add.values.get("value", 0),
                 weight_hundredth_lb=add.values.get("weight"),
+                armor_base_ac=add.values.get("armor_base_ac"),
+                armor_dex=add.values.get("armor_dex", ""),
+                ac_bonus=add.values.get("ac_bonus"),
             )
             if add.values.get("tags"):
                 item.tags.set(add.values["tags"])

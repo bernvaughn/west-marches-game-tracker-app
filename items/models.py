@@ -6,6 +6,7 @@ from django.db.models.functions import Lower, Replace
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
 
+from . import armor
 from .leaves_behind import validate_leaves_behind_qty, validate_leaves_behind_target
 from .magic_types import MagicType
 from .rarity import GROUPS, MAGIC
@@ -37,6 +38,11 @@ class Item(models.Model):
         default=False,
         verbose_name="Not allowed as starting equipment",
     )
+    is_srd = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Seeded from the SRD. Set by the seeders, not by the item form.",
+    )
     unit_name = models.CharField(max_length=40, blank=True)
     value_units = models.PositiveIntegerField(default=1)
     weight_hundredth_lb = models.PositiveIntegerField(
@@ -49,6 +55,27 @@ class Item(models.Model):
     weight_units = models.PositiveIntegerField(
         default=1,
         help_text="How many units the weight covers. 1 for a normal item.",
+    )
+    armor_base_ac = models.PositiveSmallIntegerField(
+        "Base AC",
+        null=True,
+        blank=True,
+        help_text="AC of armor worn alone. Leave blank for an item that is not armor.",
+    )
+    armor_dex = models.CharField(
+        "Dexterity rule",
+        max_length=8,
+        blank=True,
+        default="",
+        db_default="",
+        choices=armor.DEX_RULES,
+        help_text="How much Dexterity the armor allows. Set exactly when base AC is set.",
+    )
+    ac_bonus = models.SmallIntegerField(
+        "AC bonus",
+        null=True,
+        blank=True,
+        help_text="AC a shield, ring or magic armor adds, from -10 to +10, not 0.",
     )
     coins_min_cp = models.PositiveIntegerField(
         null=True,
@@ -117,6 +144,27 @@ class Item(models.Model):
         ordering = ["name"]
         constraints = [
             models.CheckConstraint(
+                condition=Q(armor_base_ac__isnull=True)
+                | Q(armor_base_ac__gte=armor.BASE_MIN, armor_base_ac__lte=armor.BASE_MAX),
+                name="item_armor_base_ac_1_30",
+            ),
+            models.CheckConstraint(
+                condition=Q(armor_dex__in=["", *sorted(armor.DEX_KEYS)]),
+                name="item_armor_dex_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(armor_base_ac__isnull=True, armor_dex="")
+                | Q(armor_base_ac__isnull=False, armor_dex__gt=""),
+                name="item_armor_dex_with_base",
+            ),
+            models.CheckConstraint(
+                condition=Q(ac_bonus__isnull=True)
+                | (
+                    Q(ac_bonus__gte=armor.BONUS_MIN, ac_bonus__lte=armor.BONUS_MAX) & ~Q(ac_bonus=0)
+                ),
+                name="item_ac_bonus_range",
+            ),
+            models.CheckConstraint(
                 condition=~Q(is_stacked=True, is_container=True),
                 name="item_not_stacked_and_container",
             ),
@@ -178,6 +226,9 @@ class Item(models.Model):
 
     def clean(self):
         super().clean()
+        problems = armor.armor_errors(self.armor_base_ac, self.armor_dex, self.ac_bonus)
+        if problems:
+            raise ValidationError(problems)
         if self.leaves_behind_id is not None and self.club_id is not None:
             try:
                 validate_leaves_behind_target(self, self.leaves_behind)

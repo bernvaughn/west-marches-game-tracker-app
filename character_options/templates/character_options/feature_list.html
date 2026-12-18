@@ -34,7 +34,7 @@
             <td>
               <a href="{{ edit_url }}">{{ row.name }}</a>
               {% include "character_options/_edition_badge.html" %}
-              {% if row.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
+              {% if row.is_srd %}{% if row.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
               {% if not row.is_active %}{% include "components/badge.html" with status="neutral" text="Archived" %}{% endif %}
               {% if row.class_role != "any" %}{% include "components/badge.html" with status="neutral" text=row.get_class_role_display %}{% endif %}
             </td>

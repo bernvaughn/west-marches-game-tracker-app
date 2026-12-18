@@ -1,0 +1,3 @@
+summary = "Club admins can set base AC, a Dexterity rule and an AC bonus on an item in the form, the CSV and the grid. The item page shows the AC."
+audience = "admin"
+stories = ["U731"]

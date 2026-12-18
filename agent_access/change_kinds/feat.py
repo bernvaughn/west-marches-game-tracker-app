@@ -10,6 +10,7 @@ propose them.
 from django.db.models import Max
 
 from character_options.editions import BOTH, EDITION_2014, EDITION_2024, clash_q, edition_label
+from character_options.srd_edits import note_srd_edit
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
@@ -310,6 +311,8 @@ def _save_fields(feat, values: dict) -> None:
         if values.get(key) is not None:
             setattr(feat, key, values[key])
             fields.append(key)
+    if note_srd_edit(feat):
+        fields.append("srd_edited")
     if fields:
         feat.save(update_fields=fields)
 

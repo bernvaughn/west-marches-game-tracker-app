@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from ledger.services import Line
+from ledger.services import Line, record_many
 from map.models import HexMap as Map
 from map.models import Location, Tile
 from play_sessions.models import PlaySession, SessionAttendance, SessionWrapup, WrapupXP
@@ -310,6 +310,48 @@ def test_second_undo_raises_wrapup_not_undoable(club, game_master, player, chara
     undo_wrapup(wrapup, game_master)
     with pytest.raises(WrapupNotUndoable):
         undo_wrapup(wrapup, game_master)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U577")
+def test_undo_blocked_when_item_gone(club, game_master, player, character, item):
+    """Undo blocked when character no longer holds the item; names character and item."""
+    session = PlaySession.objects.create(
+        club=club,
+        title="Test Session",
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    from play_sessions.models import PlayerRSVP
+
+    PlayerRSVP.objects.create(
+        session=session, member=player.memberships.get(club=club), answer="yes"
+    )
+
+    data = WrapupData(played={character: True}, loot={character: [Line(item=item, quantity=1)]})
+    wrapup = save_wrapup(session, game_master, data)
+
+    # Consume the item so the character no longer holds it
+    record_many(
+        specs=[
+            {
+                "kind": "consumed",
+                "date": timezone.now().date(),
+                "actor": game_master,
+                "club": club,
+                "character": character,
+                "lines": [Line(item=item, quantity=-1)],
+                "note": "Consumed item",
+            }
+        ]
+    )
+
+    # Undo should raise WrapupNotUndoable naming character and item
+    with pytest.raises(WrapupNotUndoable, match=f"{character.name}.*{item.name}"):
+        undo_wrapup(wrapup, game_master)
+
+    # Wrapup remains not undone
+    wrapup.refresh_from_db()
+    assert wrapup.undone_at is None
 
 
 @pytest.mark.django_db

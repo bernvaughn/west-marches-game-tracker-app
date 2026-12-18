@@ -11,7 +11,7 @@ from django.utils.html import format_html
 
 from ledger.coins import CoinsField
 
-from . import rarity
+from . import armor, rarity
 from .coin_range import validate_coin_range
 from .enchanting import GeneratedItemLocked, ensure_hand_editable
 from .leaves_behind import (
@@ -151,6 +151,9 @@ class ItemForm(forms.ModelForm):
             "value_units",
             "weight",
             "weight_units",
+            "armor_base_ac",
+            "armor_dex",
+            "ac_bonus",
             "coins_min",
             "coins_max",
             "coins_round",
@@ -172,6 +175,9 @@ class ItemForm(forms.ModelForm):
             "value_units",
             "weight",
             "weight_units",
+            "armor_base_ac",
+            "armor_dex",
+            "ac_bonus",
             "coins_min",
             "coins_max",
             "coins_round",
@@ -181,6 +187,23 @@ class ItemForm(forms.ModelForm):
         widgets = {
             "rarity": forms.Select(attrs={"data-rarity-select": ""}),
             "tags": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
+            "armor_base_ac": forms.NumberInput(
+                attrs={"min": armor.BASE_MIN, "max": armor.BASE_MAX, "class": "form-control"}
+            ),
+            "armor_dex": forms.Select(),
+            "ac_bonus": forms.NumberInput(
+                attrs={
+                    "min": armor.BONUS_MIN,
+                    "max": armor.BONUS_MAX,
+                    "step": 1,
+                    "class": "form-control",
+                }
+            ),
+        }
+        labels = {
+            "armor_base_ac": "Base AC",
+            "armor_dex": "Dexterity rule",
+            "ac_bonus": "AC bonus (shield, ring or magic armor)",
         }
 
     ADVANCED_FIELDS = (
@@ -193,8 +216,17 @@ class ItemForm(forms.ModelForm):
     )
     _ADVANCED_DEFAULTS = {"value_units": "1", "weight_units": "1", "leaves_behind_qty": "1"}
 
+    ARMOR_FIELDS = ("armor_base_ac", "armor_dex", "ac_bonus")
+
     def basic_fields(self):
-        return [f for f in self.visible_fields() if f.name not in self.ADVANCED_FIELDS]
+        hidden = self.ADVANCED_FIELDS + self.ARMOR_FIELDS
+        return [f for f in self.visible_fields() if f.name not in hidden]
+
+    def armor_fields(self):
+        return [self[name] for name in self.ARMOR_FIELDS if name in self.fields]
+
+    def armor_open(self):
+        return any(bf.errors or bf.value() not in (None, "") for bf in self.armor_fields())
 
     def advanced_fields(self):
         return [self[name] for name in self.ADVANCED_FIELDS if name in self.fields]
@@ -213,6 +245,7 @@ class ItemForm(forms.ModelForm):
     def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        self.fields["armor_dex"].choices = [("", "Not armor"), *armor.DEX_RULES]
         if self.instance.club_id is None:
             self.instance.club = club
         # Leaves-behind picker: active items of this club, never the item

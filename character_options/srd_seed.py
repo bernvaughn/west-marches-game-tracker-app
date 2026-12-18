@@ -58,6 +58,7 @@ class SeedReport:
     filled: int = 0
     filled_effects: int = 0
     created_species: list = field(default_factory=list)
+    kept_edited: list = field(default_factory=list)
 
     @property
     def total_added(self):
@@ -89,6 +90,7 @@ def _fill_numbers(existing, srd, edition, fields, report, label):
         if f.name.lower() == srd.name.lower()
         and f.is_srd
         and f.edition == edition
+        and not f.srd_edited
         and _numbers_blank(f)
     ]
     if _numbers_blank(fields) or not rows:
@@ -108,11 +110,28 @@ def _fill_numbers(existing, srd, edition, fields, report, label):
         report.lines.append(f"  {label}: filled numbers for {srd.name}")
 
 
+# Effect lists an earlier release seeded and a later one extended. A row that still holds
+# exactly the old list counts as blank, so the new list fills it. A list a club changed stays.
+PREVIOUS_SRD_EFFECTS = {
+    "draconic resilience": [{"target": "max_hp", "amount": "per_class_level", "value": 1}],
+}
+
+
+def _is_unchanged_previous(row, name):
+    old = PREVIOUS_SRD_EFFECTS.get(name.lower())
+    return old is not None and row.effects == normalize(list(old))
+
+
 def _fill_effects(rows, srd_effects, source_kind, report, label, name, choice_kind=""):
     """Fill the effects of blank SRD rows with the SRD list. Never overwrite a list."""
     if not srd_effects:
         return
-    blank = [row for row in rows if not row.effects]
+    blank = [
+        row
+        for row in rows
+        if (not row.effects or _is_unchanged_previous(row, name))
+        and not getattr(row, "srd_edited", False)
+    ]
     if not blank:
         return
     effects = normalize(list(srd_effects))
@@ -196,6 +215,10 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             **_numbers(srd),
         }
         if key in names:
+            for row in existing:
+                if row.name.lower() == key and row.is_srd and row.srd_edited:
+                    report.kept_edited.append(f"{label} / {row.name}")
+                    report.lines.append(f"  {label}: kept edited feature {row.name}")
             _fill_numbers(existing, srd, edition, fields, report, label)
             _fill_feature_effects(existing, srd, edition, report, label)
             continue
@@ -310,6 +333,11 @@ def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, e
             report.lines.append(f"  Class: {character_class.name}: added subclass {srd.name}")
         else:
             report.skipped += 1
+            if subclass.is_srd and subclass.srd_edited:
+                report.kept_edited.append(f"Subclass: {character_class.name} / {subclass.name}")
+                report.lines.append(
+                    f"  Class: {character_class.name}: kept edited subclass {subclass.name}"
+                )
         _seed_features(
             club,
             "subclass",
@@ -333,6 +361,10 @@ def _seed_feats(club, report, editions):
         if existing:
             report.skipped += 1
             rows = [f for f in existing if f.is_srd and f.edition == edition]
+            for row in rows:
+                if row.srd_edited:
+                    report.kept_edited.append(f"Feat: {row.name}")
+                    report.lines.append(f"  Feat: kept edited feat {row.name}")
             _fill_effects(rows, srd.effects, "feat", report, "Feat", srd.name)
             continue
         Feat.objects.create(

@@ -207,6 +207,42 @@ def test_pin_cap_is_twelve(login, club, game_master, rf):
     assert len(pinned_names(body)) == MAX_PINS
 
 
+def test_cap_error_is_inside_home_pinned_and_gone_after_unpin(login, club, game_master, rf):
+    client = login(game_master)
+    options = pinnable_options(club, game_master, rf)
+    assert len(options) >= MAX_PINS + 1, "need at least 13 pinnable links for this test"
+    names = list(options)
+    # Pin 12 links.
+    for url_name in names[:MAX_PINS]:
+        response = client.post(pin_url(club), {"url_name": url_name}, HTTP_HX_REQUEST="true")
+        assert response.status_code == 200
+    # The 13th pin hits the cap: the error fragment swaps #home-pinned.
+    response = client.post(pin_url(club), {"url_name": names[MAX_PINS]}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    body = response.content.decode()
+    # Nothing precedes the section: the alert is not outside the swap target.
+    section_start = body.index('id="home-pinned"')
+    assert body.index('<p class="text-danger" role="alert"') > section_start
+    # The alert sits inside the section, before the closing </section>.
+    section_end = body.index("</section>", section_start)
+    inside = body[section_start:section_end]
+    assert "You can pin 12 links. Unpin one first." in inside
+    assert 'role="alert"' in inside
+    # Try the 13th pin again: still exactly one alert, swapped in fresh.
+    response = client.post(pin_url(club), {"url_name": names[MAX_PINS]}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert body.count("You can pin 12 links") == 1
+    assert body.count('<p class="text-danger" role="alert"') == 1
+    # Unpin one pinned link: the message is gone from the swapped fragment.
+    response = client.post(unpin_url(club), {"url_name": names[0]}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "You can pin 12 links" not in body
+    assert 'role="alert"' not in body
+    assert len(pinned_names(body)) == MAX_PINS - 1
+
+
 # --- Who can pin ----------------------------------------------------------
 
 

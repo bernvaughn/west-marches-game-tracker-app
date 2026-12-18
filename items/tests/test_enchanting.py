@@ -434,3 +434,15 @@ def test_everyday_rarity_band_is_not_magic(club):
     assert plus_one in eligible_enchantments(longsword)
     rare = _item(club, "Rare blade", rarity="rare")
     assert eligible_for(rare, plus_one) == ["Rare blade is a magic item (rarity rare)."]
+
+
+@pytest.mark.story("U731")
+def test_generated_item_copies_and_syncs_armor(club):
+    base = _item(club, "Chain shirt", armor_base_ac=13, armor_dex="max2")
+    item = make_generated_item(base, make_enchantment(club, flat_cp=100))
+    assert (item.armor_base_ac, item.armor_dex, item.ac_bonus) == (13, "max2", None)
+    base.armor_base_ac = 14
+    base.ac_bonus = 1
+    base.save()
+    item.refresh_from_db()
+    assert (item.armor_base_ac, item.ac_bonus) == (14, 1)

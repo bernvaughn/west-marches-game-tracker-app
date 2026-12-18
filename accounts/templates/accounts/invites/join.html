@@ -10,14 +10,18 @@
       <div>This link no longer works. Ask the club admin for a new one.</div>
     </div>
   {% else %}
+    <p class="wm-auth-brand wm-wordmark">{{ APP_NAME }}</p>
+    <p class="wm-auth-tagline">{{ APP_TAGLINE }}</p>
     {% with heading="Join "|add:club.name %}{% include "components/page_header.html" with title=heading subtitle="Ask to join this club." %}{% endwith %}
+    <p>{{ APP_NAME }} keeps your club's characters, shops and quests in one place.</p>
     <p>{{ member_count }} people play in this club.</p>
     {% if state == "signed_out" %}
-    <p>Sign in, or make an account first.</p>
+    <p>Make an account, or sign in if you already have one.</p>
     <div class="wm-form-actions">
-      <a class="btn btn-primary w-100" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a>
       <a class="btn btn-primary w-100" href="{% url 'join_new_account' token=link.token %}">Make an account</a>
+      <a class="btn btn-outline-primary w-100" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a>
     </div>
+    <p class="text-muted small">A club admin approves requests. You get an email.</p>
     {% elif state == "member" %}
     <div class="alert alert-info" role="status">You are already in this club.</div>
     <p><a href="{% url 'club_home' club.slug %}">Open {{ club.name }}</a></p>
@@ -44,6 +48,7 @@
       {% csrf_token %}
       <div class="wm-form-actions"><button type="submit" class="btn btn-primary w-100">Ask to join</button></div>
     </form>
+    <p class="text-muted small">A club admin approves requests. You get an email.</p>
     {% endif %}
   {% endif %}
 </div>

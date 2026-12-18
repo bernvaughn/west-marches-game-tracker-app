@@ -1,0 +1,3 @@
+summary = "SRD armor and shields now come with their AC numbers, and Unarmored Defense and Draconic Resilience carry their AC formulas. Existing clubs get them from two catch-up commands."
+audience = "admin"
+stories = ["U732"]

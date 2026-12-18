@@ -362,3 +362,18 @@ def test_picker_post_query_count_is_small(client, setup):
     _rich_characters(club, session, 60, "p")
     url = _url("initiative_picker", club, session)
     assert _count(client, url, "post", {"action": "select_yes"}) <= 30
+
+
+@pytest.mark.story("U729")
+def test_worked_ac_shows_in_row_and_export(setup):
+    from character_ac.tests.factories import give, make_armor, mark, set_method
+
+    club, gm, _ = setup
+    owner = _player(club, 1)
+    hero = _char(club, owner, "Wren", armor_class=10, dexterity=14)
+    plate = make_armor(club, "Chain Mail", 16, "none")
+    give(hero, plate)
+    mark(hero, plate, "armor")
+    set_method(hero, "worked")
+    assert initiative.combatant(club, hero)["AC"] == {"Value": 16}
+    assert initiative._row(hero, "yes", {hero.pk})["ac"] == 16

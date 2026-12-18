@@ -8,6 +8,7 @@ from character_options.editions import BOTH, clash_q
 from character_options.forms import edition_field
 from character_options.forms_effects import EffectFormSet
 from character_options.models import Feat, Subclass
+from character_options.srd_edits import note_srd_edit
 
 
 def _next_sort_order(queryset):
@@ -63,6 +64,7 @@ class SubclassForm(forms.ModelForm):
             )
         if commit:
             is_new = obj._state.adding
+            note_srd_edit(obj)
             obj.save()
             if is_new:
                 from character_options.services import ensure_subclass_choice
@@ -124,5 +126,6 @@ class FeatForm(forms.ModelForm):
             obj.club = self.club
             obj.sort_order = _next_sort_order(Feat.objects.for_club(self.club))
         if commit:
+            note_srd_edit(obj)
             obj.save()
         return obj

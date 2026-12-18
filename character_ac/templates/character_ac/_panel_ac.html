@@ -1,0 +1,37 @@
+<section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-armor-class">
+  <h2 class="wm-sheet-box-title" id="sheet-armor-class">Armor class</h2>
+  {% if worked %}
+  <p class="mb-1"><strong>AC {{ total }}</strong></p>
+  <ul class="wm-build-rows">
+    <li class="wm-build-row wm-number-line"><span class="wm-build-name">{{ base_text }}</span></li>
+    {% for line in lines %}
+    <li class="wm-build-row wm-number-line{% if not line.counted %} text-muted{% endif %}"><span class="wm-build-name">{{ line.label }}</span>{% if line.counted and line.amount is not None %}<span class="wm-build-mod">{{ line.amount|stringformat:"+d" }}</span>{% endif %}<span class="wm-build-src">{{ line.detail }}</span></li>
+    {% endfor %}
+    {% for c in others %}
+    <li class="wm-build-row wm-number-line text-muted"><span class="wm-build-name">{{ c.label }}: {{ c.detail }}{% if c.value is not None %} = {{ c.value }}{% endif %}</span><span class="wm-build-src">Not used. {{ c.note }}</span></li>
+    {% endfor %}
+  </ul>
+  {% if pair %}<p class="mb-2">{{ pair.0 }} with shield, {{ pair.1 }} without</p>{% endif %}
+  {% else %}
+  <p class="mb-1"><strong>AC {{ total }}</strong></p>
+  <p class="mb-2">Entered by hand: {{ hand_text }}. Worked out: {{ worked_text }}.</p>
+  {% if work_out_url %}
+  <a class="btn btn-sm btn-outline-primary no-print" href="{{ work_out_url }}" hx-get="{{ work_out_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>Work out my AC</a>
+  {% endif %}
+  {% endif %}
+  {% if marks %}
+  <h3 class="wm-sheet-subtitle">Worn marks</h3>
+  <ul class="wm-build-rows">
+    {% for m in marks %}
+    <li class="wm-build-row wm-number-line"><span class="wm-build-name">{% if m.url %}<a href="{{ m.url }}">{{ m.name }}</a>{% else %}{{ m.name }}{% endif %}</span><span class="wm-build-mod">{{ m.role }}</span>{% if not m.held %}<span class="wm-build-src">not held</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if worked %}
+  {% if can_go_back %}
+  <a class="btn btn-sm btn-outline-secondary no-print" href="{{ back_url }}" hx-get="{{ back_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>Go back to entered by hand</a>
+  {% elif ask_gm %}
+  <p class="text-muted mb-0 no-print">Ask a game master to go back to entered by hand.</p>
+  {% endif %}
+  {% endif %}
+</section>

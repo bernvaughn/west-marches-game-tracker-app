@@ -41,6 +41,7 @@ class FeatureView:
     uses_text: str = ""
     level_text: str = ""
     subclass_line: str = ""
+    srd_edited: bool = False
 
 
 @dataclass(frozen=True)
@@ -131,6 +132,7 @@ def _view(row, slots_of, state):
             level=row.level,
             description=row.description,
             is_srd=row.feat.is_srd,
+            srd_edited=row.feat.srd_edited,
             edition=row.feat.edition,
             category_label=row.feat.get_category_display(),
             granted_by=row.source_name,
@@ -144,6 +146,7 @@ def _view(row, slots_of, state):
         level=row.level,
         description=row.description,
         is_srd=row.feature.is_srd,
+        srd_edited=row.feature.srd_edited,
         edition=row.feature.edition,
         slots=slots,
         level_label=_level_label(row, state),
@@ -172,7 +175,15 @@ def context(request, character):
         if slot.pick is not None:
             editions.extend(_pick_srd_editions(slot.pick))
     srd_credits = credits_for(editions)
+    has_edits = any(f.srd_edited for g in groups.values() for f in g.features)
+    for slot in state.slots:
+        if slot.pick is not None:
+            has_edits = has_edits or any(
+                getattr(o, "is_srd", False) and o.srd_edited
+                for o in (slot.pick.feat, slot.pick.subclass)
+            )
     return {
+        "srd_has_edits": has_edits,
         "groups": list(groups.values()),
         "show_srd_credit": bool(srd_credits),
         "srd_credits": srd_credits,

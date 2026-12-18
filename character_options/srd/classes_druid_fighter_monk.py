@@ -371,6 +371,7 @@ FIGHTER = SrdClass(
                     3,
                     "Advantage on Initiative and Strength (Athletics) checks. After a "
                     "Critical Hit, move up to half your Speed without Opportunity Attacks.",
+                    effects=({"target": "initiative", "amount": "advantage"},),
                 ),
                 SrdFeature(
                     "Additional Fighting Style",
@@ -431,6 +432,15 @@ MONK = SrdClass(
             "Unarmored Defense",
             1,
             "Without armor or a shield, base AC is 10 plus your Dexterity and Wisdom modifiers.",
+            effects=(
+                {
+                    "target": "ac_base",
+                    "amount": "ability_mod",
+                    "ability": "wisdom",
+                    "value": 0,
+                    "condition": "no_armor_no_shield",
+                },
+            ),
         ),
         _f(
             "Monk's Focus",

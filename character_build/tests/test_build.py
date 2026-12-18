@@ -174,7 +174,7 @@ def test_save_rows_and_blank_score(hero, fighter):
 
 @pytest.mark.django_db
 def test_query_budget(hero, champion, django_assert_max_num_queries):
-    with django_assert_max_num_queries(8):
+    with django_assert_max_num_queries(9):
         state = build.load_build(hero)
         build.active_features(hero, build=state)
         build.pending_choices(hero, build=state)

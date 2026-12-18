@@ -112,6 +112,15 @@ BARBARIAN = SrdClass(
             1,
             "Without armor, your base AC is 10 plus your Dexterity and Constitution "
             "modifiers. You can use a Shield.",
+            effects=(
+                {
+                    "target": "ac_base",
+                    "amount": "ability_mod",
+                    "ability": "constitution",
+                    "value": 0,
+                    "condition": "no_armor",
+                },
+            ),
         ),
         F(
             "Weapon Mastery",
@@ -156,6 +165,7 @@ BARBARIAN = SrdClass(
             "Feral Instinct",
             7,
             "You have Advantage on Initiative rolls.",
+            effects=({"target": "initiative", "amount": "advantage"},),
         ),
         F(
             "Instinctive Pounce",

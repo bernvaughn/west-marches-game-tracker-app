@@ -6,11 +6,13 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
+from character_build.ability_scores import rules_for
 from items.models import ClubWeightSettings
 
 from ..features import feature_enabled, set_feature
 from ..features_open_work import open_work_for
 from ..forms.club_settings import (
+    AbilityRulesForm,
     ClubSettingsForm,
     ClubWeightSettingsForm,
     FeaturesForm,
@@ -196,7 +198,8 @@ def _save_all(request, club, weight_settings):
     weight_form = ClubWeightSettingsForm(request.POST, instance=weight_settings)
     features_form = FeaturesForm(club, request.POST)
     pets_form = PetSettingsForm(request.POST, instance=club) if pets_on else None
-    parts = [form, rules_form, level_form, weight_form, features_form]
+    ability_form = AbilityRulesForm(request.POST, instance=rules_for(club))
+    parts = [form, rules_form, level_form, weight_form, features_form, ability_form]
     if pets_form is not None:
         parts.append(pets_form)
     valid = all([part.is_valid() for part in parts])
@@ -212,6 +215,7 @@ def _save_all(request, club, weight_settings):
             pets_form=pets_form,
             rules_form=rules_form,
             starting_level_form=level_form,
+            ability_form=ability_form,
             **extra,
         )
         return render(request, "accounts/clubs/settings.html", context)
@@ -237,6 +241,7 @@ def _save_all(request, club, weight_settings):
             setattr(club, name, value)
         club.save(update_fields=list(fields))
         weight_form.save()
+        ability_form.save()
         for key in turn_on:
             set_feature(club, key, True)
         for key in turn_off:
@@ -261,6 +266,7 @@ def _build_context(
     pets_form=None,
     rules_form=None,
     starting_level_form=None,
+    ability_form=None,
     all_errors=False,
     features_confirm_all=False,
 ):
@@ -284,8 +290,12 @@ def _build_context(
     if starting_level_form is None:
         starting_level_form = StartingLevelForm(instance=club)
 
+    if ability_form is None:
+        ability_form = AbilityRulesForm(instance=rules_for(club))
+
     context = {
         "club": club,
+        "ability_form": ability_form,
         "starting_level_form": starting_level_form,
         "rules_form": rules_form,
         "form": form,

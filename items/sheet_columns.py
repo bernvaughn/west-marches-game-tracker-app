@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 
 from core.csv_cells import unguard
 
+from . import armor
 from .enchanting import is_generated
 from .magic_types import MagicType
 from .models import ItemTag, normalize_tag_name
@@ -26,17 +27,24 @@ COLUMNS = (
     "unit_name",
     "weight_lb",
     "weight_units",
+    "armor_base_ac",
+    "armor_dex",
+    "ac_bonus",
     "tags",
     "description",
     "retired",
     "generated",
 )
-EDITABLE = ("value", "weight", "rarity", "tags")
+EDITABLE = ("value", "weight", "rarity", "tags", "armor_base_ac", "armor_dex", "ac_bonus")
+ARMOR_KEYS = ("armor_base_ac", "armor_dex", "ac_bonus")
 EDITABLE_COLUMNS = {
     "value": "value_gp",
     "weight": "weight_lb",
     "rarity": "rarity",
     "tags": "tags",
+    "armor_base_ac": "armor_base_ac",
+    "armor_dex": "armor_dex",
+    "ac_bonus": "ac_bonus",
 }
 TAG_SEPARATOR = "; "
 MAX_UNITS = 2_147_483_647
@@ -44,6 +52,8 @@ GENERATED_REASON = "Takes its values from the base item."
 
 _MAX_TEXT = f"{Decimal(MAX_UNITS) / 100:.2f}"
 _NUMBER = re.compile(r"^\d+(\.\d{1,2})?$")
+_WHOLE = re.compile(r"^\d+$")
+_SIGNED = re.compile(r"^[+-]?\d+$")
 
 
 def _hundredths(value):
@@ -78,6 +88,9 @@ def export_row(item):
         item.unit_name,
         format_lb(item.weight_hundredth_lb),
         item.weight_units,
+        "" if item.armor_base_ac is None else item.armor_base_ac,
+        item.armor_dex,
+        "" if item.ac_bonus is None else item.ac_bonus,
         format_tags(item.sorted_tags),
         item.description,
         _yes_no(item.retired),
@@ -154,6 +167,36 @@ def parse_magic_type(text):
     )
 
 
+def parse_base_ac(text):
+    text = _clean(text)
+    if not text:
+        return None
+    if not _WHOLE.match(text):
+        raise ValidationError(
+            "Enter the base AC as a whole number, such as 14. "
+            "Leave it blank for an item that is not armor."
+        )
+    return int(text)
+
+
+def parse_dex(text):
+    try:
+        return armor.parse_dex(_clean(text))
+    except ValueError:
+        raise ValidationError(
+            f'Unknown Dexterity rule "{_clean(text)}". Use full, max2 or none.'
+        ) from None
+
+
+def parse_ac_bonus(text):
+    text = _clean(text)
+    if not text:
+        return None
+    if not _SIGNED.match(text):
+        raise ValidationError("Enter the AC bonus as a whole number, such as 2 or -1.")
+    return int(text)
+
+
 def parse_tags(club, text, item=None):
     """Return the club's tags named in ``text``, sorted by name. Never creates a tag."""
     names = []
@@ -188,6 +231,9 @@ def parse_values(club, cells, item=None):
         "weight": parse_lb,
         "rarity": parse_rarity,
         "tags": lambda text: parse_tags(club, text, item),
+        "armor_base_ac": parse_base_ac,
+        "armor_dex": parse_dex,
+        "ac_bonus": parse_ac_bonus,
     }
     values, errors = {}, {}
     for field in EDITABLE:
@@ -198,7 +244,20 @@ def parse_values(club, cells, item=None):
             values[field] = parsers[field](cells[column])
         except ValidationError as exc:
             errors[field] = " ".join(exc.messages)
+    armor_parsed = any(key in values for key in ARMOR_KEYS)
+    if armor_parsed and not any(key in errors for key in ARMOR_KEYS):
+        merged = {key: _held(item, key) for key in ARMOR_KEYS}
+        merged.update({key: values[key] for key in ARMOR_KEYS if key in values})
+        errors.update(
+            armor.armor_errors(merged["armor_base_ac"], merged["armor_dex"], merged["ac_bonus"])
+        )
     return values, errors
+
+
+def _held(item, key):
+    if item is None:
+        return "" if key == "armor_dex" else None
+    return getattr(item, key)
 
 
 def _tag_ids(item):
@@ -211,6 +270,9 @@ def current_values(item):
         "weight": item.weight_hundredth_lb,
         "rarity": item.rarity,
         "tags": _tag_ids(item),
+        "armor_base_ac": item.armor_base_ac,
+        "armor_dex": item.armor_dex,
+        "ac_bonus": item.ac_bonus,
     }
 
 
@@ -222,7 +284,14 @@ def normalized(values):
     return result
 
 
-_FIELDS = {"value": "value_cp", "weight": "weight_hundredth_lb", "rarity": "rarity"}
+_FIELDS = {
+    "value": "value_cp",
+    "weight": "weight_hundredth_lb",
+    "rarity": "rarity",
+    "armor_base_ac": "armor_base_ac",
+    "armor_dex": "armor_dex",
+    "ac_bonus": "ac_bonus",
+}
 
 
 def apply_values(item, values):
@@ -250,5 +319,8 @@ def fingerprint(item):
         item.weight_units,
         item.rarity,
         ",".join(str(pk) for pk in _tag_ids(item)),
+        "" if item.armor_base_ac is None else item.armor_base_ac,
+        item.armor_dex,
+        "" if item.ac_bonus is None else item.ac_bonus,
     ]
     return hashlib.sha256("|".join(str(p) for p in parts).encode()).hexdigest()[:12]

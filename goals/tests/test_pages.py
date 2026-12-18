@@ -45,8 +45,33 @@ def test_index_new_goal_only_for_gm(club, player, game_master, login):
     assert "New goal" in login(game_master).get(_index(club)).content.decode()
 
 
+@pytest.mark.story("U723")
 def test_index_empty_state(club, player, login):
-    assert "No club goals yet." in login(player).get(_index(club)).content.decode()
+    html = login(player).get(_index(club)).content.decode()
+    assert "Club goals are things the club builds together" in html
+    assert "No club goals yet." not in html
+
+
+@pytest.mark.story("U723")
+def test_index_empty_player_links_to_town(club, player, login, club_features_off):
+    club_features_off(club, "shops")
+    town = reverse("shops:index", args=[club.slug])
+    client = login(player)
+    html = client.get(_index(club)).content.decode()
+    panel = html[html.index('class="wm-empty"') :]
+    assert "Go to Town" in panel
+    assert f'href="{town}"' in panel
+    assert "New goal" not in html
+    assert client.get(town).status_code == 200
+
+
+@pytest.mark.story("U723")
+def test_index_empty_gm_links_to_new_goal(club, game_master, login):
+    html = login(game_master).get(_index(club)).content.decode()
+    panel = html[html.index('class="wm-empty"') :]
+    assert f'href="{reverse("goals:create", args=[club.slug])}"' in panel
+    assert "New goal" in panel
+    assert "Go to Town" not in html
 
 
 def test_detail_shows_needs_percent_and_helpers(

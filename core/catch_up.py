@@ -213,6 +213,27 @@ ENTRIES = (
         "SRD weights fixed on seven items and filled on sixteen more",
         "seed_item_weights --club {slug} --apply",
     ),
+    Entry(
+        "srd_initiative_advantage",
+        "seed_srd_features",
+        _d("2026-12-18"),
+        "Advantage on initiative for SRD Feral Instinct and Remarkable Athlete",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_item_armor",
+        "seed_item_armor",
+        _d("2026-12-18"),
+        "SRD armor and shield AC numbers",
+        "seed_item_armor --club {slug} --apply",
+    ),
+    Entry(
+        "srd_ac_formulas",
+        "seed_srd_features",
+        _d("2026-12-18"),
+        "AC formulas for SRD Unarmored Defense and Draconic Resilience",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

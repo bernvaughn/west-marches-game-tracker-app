@@ -8,6 +8,7 @@ from django.utils import timezone
 from accounts.scoping import ClubScopedManager
 from character_options import effects as effect_rules
 from character_options import rules
+from core import dice
 from ledger.models import AppendOnlyManager, AppendOnlyModel
 
 
@@ -181,6 +182,128 @@ class CharacterChoiceChange(AppendOnlyModel):
         ordering = ["-at", "-id"]
         indexes = [
             models.Index(fields=["character", "at"], name="character_build_cc_char_at"),
+        ]
+
+    def __str__(self):
+        return f"{self.character} {self.action} at {self.at}"
+
+
+class ClubAbilityRules(models.Model):
+    """A club's ability score methods, point buy budget and roll formula."""
+
+    club_path = "club"
+
+    club = models.OneToOneField(
+        "accounts.Club", on_delete=models.CASCADE, related_name="ability_rules"
+    )
+    roll_on = models.BooleanField(default=True, db_default=True)
+    array_on = models.BooleanField(default=True, db_default=True)
+    point_buy_on = models.BooleanField(default=True, db_default=True)
+    free_on = models.BooleanField(default=True, db_default=True)
+    point_buy_budget = models.PositiveSmallIntegerField(default=27, db_default=27)
+    roll_formula = models.CharField(max_length=20, default="4d6kh3", db_default="4d6kh3")
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        verbose_name_plural = "club ability rules"
+        constraints = [
+            CheckConstraint(
+                condition=Q(roll_on=True)
+                | Q(array_on=True)
+                | Q(point_buy_on=True)
+                | Q(free_on=True),
+                name="character_build_abilityrules_one_method",
+            ),
+            CheckConstraint(
+                condition=Q(point_buy_budget__lte=54),
+                name="character_build_abilityrules_budget",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Ability rules of {self.club}"
+
+    def clean(self):
+        super().clean()
+        try:
+            dice.parse(self.roll_formula)
+        except dice.FormulaError as error:
+            raise ValidationError({"roll_formula": str(error)}) from error
+
+
+class AbilityRoll(AppendOnlyModel):
+    """One roll of six ability scores. Kept for good."""
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.PROTECT, related_name="ability_rolls"
+    )
+    formula = models.CharField(max_length=20)
+    results = models.JSONField(default=list, db_default=[])
+    totals = models.JSONField(default=list, db_default=[])
+    note = models.CharField(max_length=rules.NOTE_MAX, blank=True)
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = AppendOnlyManager()
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [
+            models.Index(fields=["character", "at"], name="character_build_ar_char_at"),
+        ]
+
+    def __str__(self):
+        return f"{self.character} rolled {self.formula} at {self.at}"
+
+
+class AbilityScoreChange(AppendOnlyModel):
+    """Append-only history of a character's ability score method and base scores."""
+
+    club_path = "character__club"
+
+    class Action(models.TextChoices):
+        SET = "set", "Set"
+        CHANGED = "changed", "Changed"
+        UNDONE = "undone", "Undone"
+
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.PROTECT,
+        related_name="ability_score_changes",
+    )
+    action = models.CharField(max_length=10, choices=Action.choices)
+    old_method = models.CharField(max_length=10, blank=True, default="", db_default="")
+    new_method = models.CharField(max_length=10, blank=True, default="", db_default="")
+    old_scores = models.JSONField(default=dict, db_default={})
+    new_scores = models.JSONField(default=dict, db_default={})
+    roll = models.ForeignKey(
+        AbilityRoll, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    note = models.CharField(max_length=rules.NOTE_MAX, blank=True)
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = AppendOnlyManager()
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [
+            models.Index(fields=["character", "at"], name="character_build_asc_char_at"),
         ]
 
     def __str__(self):

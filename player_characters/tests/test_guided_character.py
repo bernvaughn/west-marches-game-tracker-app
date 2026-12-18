@@ -95,7 +95,7 @@ class TestStep1:
         response = client.get(guided_url(club))
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Step 1 of 3" in content
+        assert "Step 1 of 2" in content
         assert "Use the full form" in content
         assert create_url(club) in content
 
@@ -107,8 +107,8 @@ class TestStep1:
         content = response.content.decode()
         assert 'role="progressbar"' in content
         assert 'aria-valuenow="1"' in content
-        assert 'aria-valuemin="1"' in content
-        assert 'aria-valuemax="3"' in content
+        assert 'aria-valuemin="0"' in content
+        assert 'aria-valuemax="2"' in content
 
 
 class TestStep2:
@@ -118,7 +118,7 @@ class TestStep2:
         response = client.get(guided_details_url(club), {"name": "Aria", "pronouns": "they/them"})
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Step 2 of 3" in content
+        assert "Step 2 of 2" in content
         assert 'name="name" value="Aria"' in content
         assert 'name="pronouns" value="they/them"' in content
         assert "Creating" in content and "Aria" in content
@@ -131,7 +131,7 @@ class TestStep2:
         response = client.get(guided_details_url(club), {"name": "", "pronouns": "they/them"})
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Step 1 of 3" in content
+        assert "Step 1 of 2" in content
         assert "This field is required" in content
 
     @pytest.mark.story("U549")
@@ -169,7 +169,7 @@ class TestStep2:
         response = post_step2(client, club, name="")
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Step 1 of 3" in content
+        assert "Step 1 of 2" in content
         assert "This field is required" in content
 
     @pytest.mark.story("U549")
@@ -298,3 +298,68 @@ class TestLinks:
         assert (
             f'href="{reverse("characters:index", kwargs={"club_slug": club.slug})}"' not in content
         )
+
+
+class TestTruthfulSteps:
+    @pytest.mark.story("U722")
+    def test_step_texts_and_progress_values(self, club, login, player):
+        client = login(player)
+        one = client.get(guided_url(club)).content.decode()
+        two = client.get(guided_details_url(club), {"name": "Aria"}).content.decode()
+        assert "Step 1 of 2: Name" in one
+        assert 'value="1" max="2"' in one
+        assert "Step 2 of 2: Class and background" in two
+        assert 'value="2" max="2"' in two
+        assert "of 3" not in one + two
+
+    @pytest.mark.story("U722")
+    def test_guided_placeholders_and_full_form_dash(self, club, login, player):
+        client = login(player)
+        two = client.get(guided_details_url(club), {"name": "Aria"}).content.decode()
+        for label in ("Choose a class", "Choose a species", "Choose a background"):
+            assert label in two
+        assert "You can pick this later." in two
+        full = client.get(create_url(club)).content.decode()
+        assert ">—</option>" in full
+        assert "Choose a class" not in full
+
+    @pytest.mark.story("U722")
+    def test_card_and_full_form_link_outside_button_row(self, club, login, player):
+        client = login(player)
+        for response in (
+            client.get(guided_url(club)),
+            client.get(guided_details_url(club), {"name": "Aria"}),
+        ):
+            content = response.content.decode()
+            assert 'class="wm-card"' in content
+            assert "wm-sheet-box" not in content
+            assert content.index("</form>") < content.index("Use the full form")
+
+    @pytest.mark.story("U722")
+    def test_gear_line_follows_active_template(self, club, login, player):
+        client = login(player)
+        url = guided_details_url(club)
+        line = "Next you see your starting gear."
+        assert line not in client.get(url, {"name": "Aria"}).content.decode()
+        template = StartingEquipmentTemplate.objects.create(club=club, name="Off", is_active=False)
+        assert line not in client.get(url, {"name": "Aria"}).content.decode()
+        template.is_active = True
+        template.save()
+        assert line in client.get(url, {"name": "Aria"}).content.decode()
+
+    @pytest.mark.story("U722")
+    def test_markup_has_balanced_divs(self, club, login, player):
+        client = login(player)
+        for response in (
+            client.get(guided_url(club)),
+            client.get(guided_details_url(club), {"name": "Aria"}),
+        ):
+            content = response.content.decode()
+            main = content[content.index("<main") : content.index("</main>")]
+            assert main.count("<div") == main.count("</div>")
+
+    @pytest.mark.story("U722")
+    def test_step2_fields_are_not_in_the_narrow_grid(self, club, login, player):
+        client = login(player)
+        content = client.get(guided_details_url(club), {"name": "Aria"}).content.decode()
+        assert "wm-sheet-header-fields" not in content

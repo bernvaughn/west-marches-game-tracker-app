@@ -35,14 +35,33 @@ def initiative_advantage(character):
     return bool(numbers.sheet_number(character, "initiative").advantage)
 
 
-def combatant(club, character):
+def worked_ac_ids(characters):
+    """Return the ids of the characters whose AC is worked out, in one query."""
+    from character_ac.models import CharacterAc
+
+    return set(
+        CharacterAc.objects.filter(
+            character__in=[c.pk for c in characters], method=CharacterAc.Method.WORKED
+        ).values_list("character_id", flat=True)
+    )
+
+
+def _armor_class(character, worked):
+    """The AC to show: the sheet's worked AC, or the stored number when set by hand."""
+    if character.pk in worked:
+        return sheet.combat_numbers(character)["ac"]
+    return character.armor_class
+
+
+def combatant(club, character, worked=None):
     """One Improved Initiative combatant. Blank numbers are left out. No player data."""
     data = {
         "Id": f"{club.slug}-character-{character.pk}",
         "Name": character.name,
     }
-    if character.armor_class is not None:
-        data["AC"] = {"Value": character.armor_class}
+    armor_class = _armor_class(character, worked_ac_ids([character]) if worked is None else worked)
+    if armor_class is not None:
+        data["AC"] = {"Value": armor_class}
     if character.max_hp is not None:
         data["HP"] = {"Value": character.max_hp, "Max": character.max_hp}
     modifier = initiative_modifier(character)
@@ -55,21 +74,23 @@ def combatant(club, character):
 
 
 def combatants_json(club, characters):
+    worked = worked_ac_ids(characters)
     return json.dumps(
-        [combatant(club, c) for c in characters], separators=(",", ":"), ensure_ascii=False
+        [combatant(club, c, worked) for c in characters], separators=(",", ":"), ensure_ascii=False
     )
 
 
-def _row(character, group, *, numbers=True):
+def _row(character, group, worked, *, numbers=True):
     modifier = initiative_modifier(character) if numbers else None
+    armor_class = _armor_class(character, worked)
     return {
         "character": character,
         "group": group,
         "level": character.level if character.level is not None else sheet.DASH,
-        "ac": character.armor_class if character.armor_class is not None else sheet.DASH,
+        "ac": armor_class if armor_class is not None else sheet.DASH,
         "max_hp": character.max_hp if character.max_hp is not None else sheet.DASH,
         "initiative": sheet.format_modifier(modifier),
-        "ac_missing": character.armor_class is None,
+        "ac_missing": armor_class is None,
         "hp_missing": character.max_hp is None,
         "initiative_missing": modifier is None,
         "initiative_advantage": modifier is not None and initiative_advantage(character),
@@ -83,6 +104,7 @@ def picker_rows(club, session, *, numbers=True):
     characters = active_characters(club, session)
     if numbers:
         build.preload_builds(characters)
+    worked = worked_ac_ids(characters) if numbers else set()
     for character in characters:
         answer = answers.get(character.owner_id)
         if answer == PlayerRSVP.Answer.YES:
@@ -91,7 +113,7 @@ def picker_rows(club, session, *, numbers=True):
             group = ROW_MAYBE
         else:
             group = ROW_OTHER
-        rows.append(_row(character, group, numbers=numbers))
+        rows.append(_row(character, group, worked, numbers=numbers))
     order = {ROW_YES: 0, ROW_MAYBE: 1, ROW_OTHER: 2}
     rows.sort(key=lambda r: order[r["group"]])
     return rows

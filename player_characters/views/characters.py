@@ -81,6 +81,7 @@ from ..sheet import (
     ability_rows,
     combat_numbers,
     edit_current_values,
+    initiative_label,
     inventory_values,
     passive_perception_label,
     xp_progress,
@@ -458,6 +459,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             ctx["custom_review"] = review_states(character)
             combat = combat_numbers(character)
             ctx["combat"] = combat
+            ctx["initiative"] = initiative_label(combat)
             pp = combat["passive_perception"]
             ctx["passive_perception"] = passive_perception_label(None if pp is None else pp - 10)
             ctx["xp_progress"] = xp_progress(character)

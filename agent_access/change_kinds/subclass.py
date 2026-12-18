@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models import Max
 
 from character_options.editions import BOTH, clash_q, covers, edition_label
+from character_options.srd_edits import note_srd_edit
 
 from . import option_feature, register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
@@ -420,6 +421,8 @@ def _save_fields(sub, values: dict) -> None:
         if values.get(key) is not None:
             setattr(sub, key, values[key])
             fields.append(key)
+    if note_srd_edit(sub):
+        fields.append("srd_edited")
     if fields:
         sub.save(update_fields=fields)
 

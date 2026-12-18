@@ -58,8 +58,11 @@ def get_character(
     - `history_total`, `has_more`, `offset`, `limit` for paging.
     - `build` = `{total_level, level_is_blank, proficiency_bonus, class_levels, saves,
       skills, features, pending_choices, sheet_numbers, pending_parts}`, from the
-      character build core. `sheet_numbers` holds each worked number (total, base,
-      lines, adjustment). Each pick and each granted feature carries `parts`.
+      character build core. `sheet_numbers` holds each worked number (total, advantage,
+      base, lines, adjustment). `advantage` is true when a counted line gives advantage on
+      the roll; only initiative has it. Each line has label, amount, detail, counted and
+      advantage. An advantage line has amount null.
+      Each pick and each granted feature carries `parts`.
 
     Never returns: owner email, character `description`, `created_by`, `source_message`.
     Ledger `note` is blanked on entries that have a `source_message` (it may refer

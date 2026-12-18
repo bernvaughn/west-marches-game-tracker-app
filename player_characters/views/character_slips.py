@@ -8,7 +8,7 @@ from player_characters.classes import prefetch_classes
 
 from ..forms_slips import SlipsForm
 from ..models import Character
-from ..sheet import ability_rows, combat_numbers
+from ..sheet import ability_rows, combat_numbers, initiative_label
 
 SLIPS_PER_SHEET = 12
 T = "player_characters/characters/"
@@ -50,6 +50,7 @@ def _slip(c):
                 ("AC", combat["ac"]),
                 ("Passive Perc.", combat["passive_perception"]),
                 ("Max HP", combat["max_hp"]),
+                ("Init", initiative_label(combat, short=True)),
             ]
         ),
         "abilities": ability_rows(c),
