@@ -36,6 +36,15 @@ from starting_equipment.models import StartingEquipmentTemplate
 _CACHE_ATTR = "_wm_ready_context_cache"
 
 
+def _ac_worked(character):
+    """Return True when the character works its AC out, so a blank hand number is fine."""
+    from character_ac.models import CharacterAc
+
+    return CharacterAc.objects.filter(
+        character=character, method=CharacterAc.Method.WORKED
+    ).exists()
+
+
 def _next_session(club, now, membership):
     """The next non-cancelled upcoming session for the club, or None."""
     data = upcoming_sessions(club, now, membership, limit=3)
@@ -156,7 +165,7 @@ def _character_info_rows(character):
         missing_stats.append("level")
     if character.max_hp is None:
         missing_stats.append("HP")
-    if character.armor_class is None:
+    if character.armor_class is None and not _ac_worked(character):
         missing_stats.append("AC")
     if missing_stats:
         anchor = "#form-details" if character.level is None else "#form-combat"

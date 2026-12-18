@@ -230,3 +230,18 @@ def test_query_count_is_flat(client, setup):
         counts.append(len(ctx))
     assert counts[0] == counts[1]
     assert counts[1] <= 30
+
+
+@pytest.mark.story("U729")
+def test_worked_ac_shows_in_row_and_export(setup):
+    from character_ac.tests.factories import give, make_armor, mark, set_method
+
+    club, gm, _ = setup
+    owner = _player(club, 1)
+    hero = _char(club, owner, "Wren", armor_class=10, dexterity=14)
+    plate = make_armor(club, "Chain Mail", 16, "none")
+    give(hero, plate)
+    mark(hero, plate, "armor")
+    set_method(hero, "worked")
+    assert initiative.combatant(club, hero)["AC"] == {"Value": 16}
+    assert initiative._row(hero, "yes", {hero.pk})["ac"] == 16
