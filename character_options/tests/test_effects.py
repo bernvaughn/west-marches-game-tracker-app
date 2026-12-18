@@ -7,7 +7,7 @@ from character_build.tests import effect_factories
 from character_options import effects, rules
 from character_options.models import CharacterClass, Feat, FeatureOption, OptionFeature
 
-STORY = "U623"
+STORY = "U625"
 
 
 def one(**kw):

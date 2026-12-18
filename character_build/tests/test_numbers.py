@@ -8,10 +8,10 @@ from character_build.tests import effect_factories as factories
 from character_options.effects import normalize
 from character_options.models import CharacterClass, Feat, OptionFeature
 
-SWITCH = "U624"
-EFFECTS = "U623"
-WORKING = "U625"
-ADJUST = "U626"
+SWITCH = "U626"
+EFFECTS = "U625"
+WORKING = "U627"
+ADJUST = "U628"
 
 
 @pytest.fixture

@@ -16,9 +16,9 @@ from character_build.models import (
 from character_build.tests import effect_factories as factories
 from character_build.tests.test_numbers import grant, hero, pick  # noqa: F401
 
-SWITCH = "U624"
-EFFECTS = "U623"
-ADJUST = "U626"
+SWITCH = "U626"
+EFFECTS = "U625"
+ADJUST = "U628"
 
 
 @pytest.mark.django_db
