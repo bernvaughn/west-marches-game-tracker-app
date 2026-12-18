@@ -1,6 +1,10 @@
 {{ form.non_field_errors }}
 {% for field in form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}
 {% for field in form.basic_fields %}{% include "forms/field.html" with field=field %}{% endfor %}
+<details class="mt-3 mb-3" data-item-armor{% if form.armor_open %} open{% endif %}>
+  <summary>Armor: base AC, Dexterity and AC bonus</summary>
+  {% for field in form.armor_fields %}{% include "forms/field.html" with field=field %}{% endfor %}
+</details>
 <details class="mt-3 mb-3" data-item-advanced{% if form.advanced_open %} open{% endif %}>
   <summary>Advanced: stacking and leftovers</summary>
   {% for field in form.advanced_fields %}{% include "forms/field.html" with field=field %}{% endfor %}

@@ -2,6 +2,9 @@
 
 from django import forms
 
+from character_build.ability_methods import METHOD_LABELS
+from character_build.models import ClubAbilityRules
+from core import dice
 from items.models import ClubWeightSettings
 from play_sessions.timefmt import timezone_choices as ps_timezone_choices
 
@@ -153,3 +156,62 @@ class RulesEditionForm(forms.ModelForm):
         model = Club
         fields = ["rules_edition"]
         widgets = {"rules_edition": forms.Select(attrs={"class": "form-select"})}
+
+
+class AbilityRulesForm(forms.ModelForm):
+    """Form for the club's ability score methods, point buy budget and roll formula."""
+
+    point_buy_budget = forms.IntegerField(
+        min_value=0,
+        max_value=54,
+        label="Point buy budget",
+        help_text="Points a player spends on scores 8 to 15. The default is 27.",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": 0, "max": 54}),
+    )
+    roll_formula = forms.CharField(
+        max_length=20,
+        label="Roll formula",
+        help_text="For example 3d6, 4d6kh3 (4d6, drop the lowest), 2d6+6 or 1d20.",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+
+    class Meta:
+        model = ClubAbilityRules
+        fields = [
+            "roll_on",
+            "array_on",
+            "point_buy_on",
+            "free_on",
+            "point_buy_budget",
+            "roll_formula",
+        ]
+        labels = {
+            "roll_on": METHOD_LABELS["roll"],
+            "array_on": METHOD_LABELS["array"],
+            "point_buy_on": METHOD_LABELS["point_buy"],
+            "free_on": METHOD_LABELS["free"],
+        }
+        widgets = {
+            name: forms.CheckboxInput(attrs={"class": "form-check-input", "role": "switch"})
+            for name in ("roll_on", "array_on", "point_buy_on", "free_on")
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The saved formula in words. Binding a POST does not change it.
+        self.formula_words = dice.describe(self.instance.roll_formula)
+
+    def clean_roll_formula(self):
+        value = self.cleaned_data["roll_formula"]
+        try:
+            return dice.short(value)
+        except dice.FormulaError as error:
+            raise forms.ValidationError(str(error)) from error
+
+    def clean(self):
+        cleaned = super().clean()
+        names = ("roll_on", "array_on", "point_buy_on", "free_on")
+        if not any(cleaned.get(name) for name in names):
+            # On a field, Django skips the model constraint check: one message shows.
+            self.add_error("roll_on", "Turn on at least one method.")
+        return cleaned

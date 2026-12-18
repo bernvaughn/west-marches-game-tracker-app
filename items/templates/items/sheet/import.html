@@ -15,7 +15,8 @@
 <p class="wm-text-sm text-muted">
   The first row names the columns. <code>name</code> is required. <code>id</code> matches an
   item in this club; without it the name is matched, ignoring case.
-  <code>rarity</code>, <code>value_gp</code>, <code>weight_lb</code> and <code>tags</code> change
+  <code>rarity</code>, <code>value_gp</code>, <code>weight_lb</code>, <code>tags</code>, <code>armor_base_ac</code>,
+  <code>armor_dex</code> (full, max2 or none) and <code>ac_bonus</code> change
   an item. New rows also read <code>magic_type</code> and <code>description</code>. Other columns
   are ignored. Tags must exist already. Generated items are skipped. You can add up to
   {{ max_rows }} rows.
@@ -76,12 +77,12 @@
     <caption class="caption-top fw-semibold">Items to add</caption>
     <thead>
       <tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">Rarity</th>
-          <th scope="col">Value</th><th scope="col">Weight</th><th scope="col">Tags</th></tr>
+          <th scope="col">Value</th><th scope="col">Weight</th><th scope="col">AC</th><th scope="col">Tags</th></tr>
     </thead>
     <tbody>
       {% for a in plan.adds %}
       <tr><td>{{ a.row }}</td><td>{{ a.name }}</td><td>{{ a.rarity_text }}</td>
-          <td>{{ a.value_text }}</td><td>{{ a.weight_text }}</td><td>{{ a.tags_text }}</td></tr>
+          <td>{{ a.value_text }}</td><td>{{ a.weight_text }}</td><td>{{ a.armor_text }}</td><td>{{ a.tags_text }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

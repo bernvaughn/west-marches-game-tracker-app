@@ -31,6 +31,8 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | Advantage on initiative for SRD Feral Instinct (2014, 2024) and Remarkable Athlete (2024) | 2026-12-18 (U715) | `seed_srd_features --all --apply` | `srd_initiative_advantage` |
+| SRD armor and shield AC numbers | 2026-12-18 (U732) | `seed_item_armor --all --apply` | `srd_item_armor` |
+| AC formulas for SRD Unarmored Defense (both editions) and Draconic Resilience (both editions) | 2026-12-18 (U732) | `seed_srd_features --all --apply` | `srd_ac_formulas` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |
 | SRD prices for 10 tools, instruments and gaming sets; the 2014 template keeps only the SRD Acolyte kit | 2026-12-18 (U366) | `fix_srd_prices_and_2014_kits --all --apply` (run after `seed_rules_edition_templates --all --apply`) | `srd_prices_2014_kits` |
 | SRD 5.2.1 pack contents; the Bell costs 1 GP | 2026-12-18 (U112) | `fix_srd_pack_contents --all --apply` (run after `rename_seeded_items --apply`) | `srd_pack_contents` |

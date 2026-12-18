@@ -366,7 +366,16 @@ SORCERER = SrdClass(
                     3,
                     "Hit Point maximum rises by 3, then 1 per Sorcerer level. Without armor, "
                     "your base AC is 10 plus Dexterity and Charisma modifiers.",
-                    effects=(max_hp_per_class_level(1),),
+                    effects=(
+                        max_hp_per_class_level(1),
+                        {
+                            "target": "ac_base",
+                            "amount": "ability_mod",
+                            "ability": "charisma",
+                            "value": 0,
+                            "condition": "no_armor",
+                        },
+                    ),
                 ),
                 SrdFeature(
                     "Draconic Spells",

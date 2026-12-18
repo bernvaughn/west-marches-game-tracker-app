@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from accounts.permissions import club_admin_required, is_club_admin
+from items import armor
 from items.listing import ItemListFilter
 from items.magic_types import NONE_LABEL, MagicType
 from items.models import ItemTag
@@ -72,6 +73,7 @@ def sheet_grid(request, club_slug):
             "selected_tag_ids": filters.tag_ids,
             "tag_options": ItemTag.objects.filter(club=club, retired=False).order_by("name"),
             "rarity_groups": GROUPS,
+            "dex_rules": armor.DEX_RULES,
             "page_obj": page_obj,
             "page_range": list(
                 page_obj.paginator.get_elided_page_range(page_obj.number, on_each_side=2, on_ends=1)

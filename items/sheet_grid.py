@@ -75,6 +75,9 @@ def saved_values(item):
         "weight": format_lb(item.weight_hundredth_lb),
         "rarity": item.rarity,
         "tags": format_tags(item.sorted_tags),
+        "armor_base_ac": "" if item.armor_base_ac is None else str(item.armor_base_ac),
+        "armor_dex": item.armor_dex,
+        "ac_bonus": "" if item.ac_bonus is None else str(item.ac_bonus),
     }
 
 
