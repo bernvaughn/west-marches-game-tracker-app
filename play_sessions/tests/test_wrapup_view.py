@@ -279,6 +279,24 @@ def test_undo_blocked_when_points_spent(wrapped, cast, session, club):
 
 
 @pytest.mark.story("U577")
+def test_undo_blocked_when_item_gone_view(wrapped, cast, session, club):
+    """Undo blocked via view when item is gone; message names character and item."""
+    from ledger.models import LedgerEntry
+    from ledger.services import Line, record
+
+    a = cast[0]
+    sword = Item.objects.get(club=club, name="Sword")
+    record(a, LedgerEntry.Kind.CONSUMED, [Line(item=sword, quantity=-1)], note="Consumed sword")
+    resp = wrapped.post(undo_url(club, session), {"once_token": "undo3"}, follow=True)
+    assert resp.status_code == 200
+    assert "Aria" in _msgs(resp)
+    assert "Sword" in _msgs(resp)
+    assert SessionWrapup.objects.get(session=session).undone_at is None
+    a.refresh_from_db()
+    assert a.xp == 100
+
+
+@pytest.mark.story("U577")
 def test_undo_twice_reports_duplicate(wrapped, session, club):
     wrapped.post(undo_url(club, session), {"once_token": "undo4"})
     resp = wrapped.post(undo_url(club, session), {"once_token": "undo4"}, follow=True)
