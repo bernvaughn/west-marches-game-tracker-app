@@ -403,11 +403,11 @@
   .wm-shop-search-field input[type="search"] { min-width: 0; width: 100%; }
   /* Phone: fold "Amount in stock" under the item name; hide the column.
      Child 4 is Amount because Weight's th stays in the DOM at this breakpoint. */
-  .wm-shop-stock .wm-stock-qty, .wm-shop-stock thead th:nth-child(4) { display: none; }
+  .wm-shop-stock:not(.wm-stall-stock) .wm-stock-qty, .wm-shop-stock:not(.wm-stall-stock) thead th:nth-child(4) { display: none; }
   /* Compact stock row on phones: name + info icon on line 1, stock note as small
      muted text on line 2, wish star in a fixed right-hand slot beside the price.
      Desktop rules are untouched; every control keeps a 44 px tap target. */
-  .wm-shop-stock td:first-child {
+  .wm-shop-stock:not(.wm-stall-stock) td:first-child {
     display: grid;
     grid-template-columns: 1fr var(--wm-size-touch);
     column-gap: var(--wm-space-2);
