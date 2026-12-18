@@ -13,7 +13,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.decorators.http import require_POST
 
-from accounts.htmx import hx_response, is_htmx, render_modal_or_page
+from accounts.htmx import htmx_or_redirect, hx_response, is_htmx, render_modal_or_page
 from accounts.mixins import ClubContextMixin, ClubScopedMixin, PermissionMixin
 from accounts.permissions import (
     admin_or_gm_required,
@@ -37,13 +37,20 @@ from ..availability import available_item_ids
 from ..availability import where_to_buy as find_where_to_buy
 from ..containers import loot_preview, validate_container_config
 from ..enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
-from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
+from ..forms import ConvertToStackedForm, ItemForm, RetireForm, SlotFormSet
 from ..limits import plan_notice
 from ..listing import ItemListFilter
 from ..magic_types import NONE_LABEL, MagicType
 from ..models import Enchantment, Item, ItemTag
 from ..rarity import Rarity
 from ..references import reference_items
+from ..replacement import (
+    ReplacementError,
+    ReplacementSpec,
+    check_replacement,
+    replacement_preview,
+    retire_with_replacement,
+)
 from ..services import (
     GatedReferenceError,
     StackedConversionError,
@@ -680,11 +687,69 @@ def _set_retired(view, pk, value, text):
     return redirect("items:detail", club_slug=view.club.slug, pk=item.pk)
 
 
+def _plural(n, one, many):
+    return f"{n} {one}" if n == 1 else f"{n} {many}"
+
+
 @method_decorator(club_admin_required, name="dispatch")
-@method_decorator(require_POST, name="dispatch")
 class RetireView(ClubScopedMixin, ClubContextMixin, View):
+    """Retire an item, optionally swapping every copy to a replacement (U711)."""
+
+    def _render(self, request, item, form, preview=None, replacement=None):
+        ctx = {
+            "club": request.club,
+            "item": item,
+            "form": form,
+            "preview": preview,
+            "replacement": replacement,
+            "modal": is_htmx(request),
+            "action": request.path,
+            "page_title": f"Retire {item.name}",
+        }
+        return render_modal_or_page(request, "items/_retire_modal.html", "items/retire.html", ctx)
+
+    def _already_retired(self, request, item):
+        messages.error(request, f"{item.name} is already retired.")
+        return htmx_or_redirect(request, reverse("items:detail", args=[request.club.slug, item.pk]))
+
+    def get(self, request, club_slug, pk):
+        item = self.get_club_object_or_404(Item, pk=pk)
+        if item.retired:
+            return self._already_retired(request, item)
+        return self._render(request, item, RetireForm(club=request.club))
+
     def post(self, request, club_slug, pk):
-        return _set_retired(self, pk, True, "retired")
+        item = self.get_club_object_or_404(Item, pk=pk)
+        if not request.POST.get("replace_with"):
+            return _set_retired(self, pk, True, "retired")
+        if item.retired:
+            return self._already_retired(request, item)
+        form = RetireForm(request.POST, club=request.club)
+        if not form.is_valid() or form.cleaned_data["replace_with"] is None:
+            return self._render(request, item, form)
+        replacement = form.cleaned_data["replace_with"]
+        spec = ReplacementSpec(item=replacement)
+        if request.POST.get("confirm") != "1":
+            try:
+                check_replacement(request.club, item, spec)
+            except ReplacementError as exc:
+                form.add_error(None, str(exc))
+                return self._render(request, item, form)
+            preview = replacement_preview(request.club, item, spec)
+            return self._render(request, item, form, preview, replacement)
+        try:
+            record = retire_with_replacement(request.club, item, spec, request.user)
+        except ReplacementError as exc:
+            form.add_error(None, str(exc))
+            return self._render(request, item, form)
+        copies = sum(h["quantity"] for h in record["holders"])
+        messages.success(
+            request,
+            f"{item.name} retired. {_plural(copies, 'copy', 'copies')} "
+            f"for {_plural(len(record['holders']), 'character', 'characters')} "
+            f"{'is' if copies == 1 else 'are'} now {replacement.name}.",
+        )
+        return htmx_or_redirect(request, reverse("items:detail", args=[request.club.slug, item.pk]))
 
 
 @method_decorator(club_admin_required, name="dispatch")
