@@ -81,6 +81,7 @@ def test_dashboard_my_messages_shows_subject_date_status(
 
 
 @pytest.mark.story("S9")
+@pytest.mark.story("U641")
 def test_dashboard_my_messages_status_badge_classes(
     club, player, character, player_with_messages, login, dashboard_url
 ):
@@ -88,10 +89,10 @@ def test_dashboard_my_messages_status_badge_classes(
     c = login(player)
     resp = c.get(dashboard_url(club.slug))
     content = resp.content.decode()
-    # Open -> text-bg-warning
-    assert "text-bg-warning" in content
-    # Handled -> text-bg-success
-    assert "text-bg-success" in content
+    # Open -> warning pill
+    assert "wm-badge--warning" in content
+    # Handled -> success pill
+    assert "wm-badge--success" in content
 
 
 @pytest.mark.story("S9")
