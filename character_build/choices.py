@@ -5,12 +5,15 @@ from dataclasses import dataclass
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import Truncator
 
 from accounts.permissions import membership_in
+from character_options import effects as effect_rules
 from character_options import rules
 from player_characters import life
 
-from .build import load_build, pending_choices, proficiencies
+from . import numbers
+from .build import load_build, pending_choices, pending_parts, proficiencies
 from .models import CharacterChoice, CharacterChoiceChange, DeferredChoice
 
 
@@ -100,7 +103,14 @@ def validate_pick(character, feature, slot, value, *, build=None):
     in range, and the value must be allowed. A repeated skill has its own message.
     """
     state = build if build is not None else load_build(character)
-    if not feature.choice_kind or not any(f.pk == feature.pk for f in state.features):
+    active = any(f.pk == feature.pk for f in state.features)
+    if not feature.choice_kind:
+        if not (
+            active and slot == 0 and value is None and effect_rules.choice_effects(feature.effects)
+        ):
+            raise ValidationError("This feature is not active for the character.")
+        return
+    if not active:
         raise ValidationError("This feature is not active for the character.")
     if not 0 <= slot < feature.choice_count:
         raise ValidationError("That slot does not exist.")
@@ -117,6 +127,8 @@ def validate_pick(character, feature, slot, value, *, build=None):
 
 
 def _value_text(feature, value):
+    if value is None:
+        return ""
     if feature.choice_kind in ("skill", "expertise"):
         return rules.skill_label(value)
     return value.name
@@ -126,6 +138,8 @@ def _set_value(pick, feature, value):
     pick.skill = ""
     pick.feat = pick.option = pick.subclass = None
     kind = feature.choice_kind
+    if not kind:
+        return
     if kind in ("skill", "expertise"):
         pick.skill = value
     elif kind == "feat":
@@ -136,11 +150,68 @@ def _set_value(pick, feature, value):
         pick.subclass = value
 
 
-def record_pick(character, feature, slot, value, note, by):
-    """Save a pick and write history. Same value and note write nothing.
+def effect_source(feature, value):
+    """Return the object that holds the choice effects for a pick, or None."""
+    kind = feature.choice_kind
+    if not kind:
+        return feature
+    if kind == "feat" or kind == "option":
+        return value
+    return None
+
+
+def parts_text(parts, source):
+    """Return the parts of a pick in words, such as "Strength +1, Dexterity +1"."""
+    if source is None or not parts:
+        return ""
+    texts = []
+    for effect in effect_rules.choice_effects(source.effects):
+        keys = effect_rules.chosen_keys(effect, parts)
+        target = effect_rules.TARGETS.get(effect.get("target"))
+        if not keys or target is None:
+            continue
+        for key in dict.fromkeys(keys):
+            label = target.key_label(key)
+            if effect.get("amount") == "fixed":
+                total = effect.get("value", 0) * keys.count(key)
+                sign = "+" if total >= 0 else "\u2212"
+                label += f" {sign}{abs(total)}"
+            texts.append(label)
+    return ", ".join(texts)
+
+
+def _pick_source(feature, pick):
+    kind = feature.choice_kind
+    if not kind:
+        return feature
+    if kind == "feat":
+        return pick.feat
+    if kind == "option":
+        return pick.option
+    return None
+
+
+def pick_text(feature, pick):
+    """Return a pick as text: "<value>: <parts>", only the parts, or only the value."""
+    value = pick.value_text() if feature.choice_kind else ""
+    parts = parts_text(pick.parts, _pick_source(feature, pick))
+    if value and parts:
+        return f"{value}: {parts}"
+    return value or parts
+
+
+def _history_text(feature, pick):
+    return Truncator(pick_text(feature, pick)).chars(200)
+
+
+def record_pick(character, feature, slot, value, note, by, *, parts=None):
+    """Save a pick and write history. Same value, note and parts write nothing.
 
     Args:
         by: The Membership who made the pick, or None.
+        parts: effect id to list of keys. None means none given: the old parts stay
+            when the value is unchanged, else they are cleared. Given parts are
+            checked with ``numbers.validate_parts``.
 
     Returns:
         CharacterChoice: the saved pick.
@@ -154,21 +225,39 @@ def record_pick(character, feature, slot, value, note, by):
             .filter(character=character, feature=feature, slot=slot)
             .first()
         )
-        validate_pick(character, feature, slot, value)
+        state = load_build(character)
+        validate_pick(character, feature, slot, value, build=state)
         new_text = _value_text(feature, value)
+        source = effect_source(feature, value)
+        has_effects = source is not None and bool(effect_rules.choice_effects(source.effects))
+        if parts is None:
+            same = existing is not None and existing.value_text() == new_text
+            cleaned = dict(existing.parts) if same and has_effects else {}
+        elif has_effects:
+            cleaned = numbers.validate_parts(character, source, parts, build=state)
+        elif any(parts.values()):
+            raise ValidationError("This choice has no parts.")
+        else:
+            cleaned = {}
         if existing is None:
             pick = CharacterChoice(character=character, feature=feature, slot=slot)
             old_text = ""
             action = CharacterChoiceChange.Action.MADE
         else:
             pick = existing
-            old_text = existing.value_text()
-            if old_text == new_text and existing.note == note:
+            old_text = _history_text(feature, existing)
+            if (
+                existing.value_text() == new_text
+                and existing.note == note
+                and dict(existing.parts or {}) == cleaned
+            ):
                 return existing
             action = CharacterChoiceChange.Action.CHANGED
         DeferredChoice.objects.filter(character=character, feature=feature, slot=slot).delete()
         _set_value(pick, feature, value)
         pick.note = note
+        pick.parts = cleaned
+        pick.pre_automation = False
         pick.chosen_by = by
         pick.chosen_at = timezone.now()
         pick.save()
@@ -178,7 +267,7 @@ def record_pick(character, feature, slot, value, note, by):
             slot=slot,
             action=action,
             old_value=old_text,
-            new_value=new_text,
+            new_value=_history_text(feature, pick),
             note=note,
             by=by,
         )
@@ -195,7 +284,7 @@ def clear_pick(character, feature, slot, by):
         )
         if pick is None:
             raise ValidationError("There is no pick to clear.")
-        old_text = pick.value_text()
+        old_text = _history_text(feature, pick)
         note = pick.note
         pick.delete()
         CharacterChoiceChange.objects.create(
@@ -215,17 +304,29 @@ def deferred_keys(character):
 
 
 def split_pending(character, *, build=None):
-    """Return ``(open_slots, waiting_slots)`` from the pending slots."""
+    """Return ``(open_slots, waiting_slots)``: pending slots and pending parts."""
     waiting_keys = deferred_keys(character)
     open_slots, waiting = [], []
-    for s in pending_choices(character, build=build):
+    for s in _pending_items(character, build):
         (waiting if (s.feature.pk, s.slot) in waiting_keys else open_slots).append(s)
     return open_slots, waiting
 
 
+def _pending_items(character, build):
+    state = build if build is not None else load_build(character)
+    parts = [
+        p
+        for p in pending_parts(character, build=state)
+        if p.source is not p.feature or not p.feature.choice_kind
+    ]
+    return [*pending_choices(character, build=state), *parts]
+
+
 def defer_pick(character, feature, slot, by):
     """Put a pending slot on the Waiting list. Safe to repeat. Changes no build or history."""
-    if not any((s.feature.pk, s.slot) == (feature.pk, slot) for s in pending_choices(character)):
+    if not any(
+        (s.feature.pk, s.slot) == (feature.pk, slot) for s in _pending_items(character, None)
+    ):
         raise ValidationError("That choice is not pending.")
     DeferredChoice.objects.get_or_create(
         character=character, feature=feature, slot=slot, defaults={"by": by}

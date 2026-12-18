@@ -1338,3 +1338,53 @@ def test_todo_count_counts_new_rows(club, player, character, open_choice):
     assert {"level_choices", "rumours"} <= keys
     expected = sum(1 for r in result["rows"] if not r["done"])
     assert todo_count(request, club, character, _membership(player, club)) == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U630")
+def test_level_choices_row_counts_a_pending_parts_card(club, player, character):
+    from character_build.tests.test_numbers import grant
+    from character_options.models import CharacterClass
+
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    character.class_option = fighter
+    character.level = 1
+    character.save()
+    character.fighter = fighter
+    grant(
+        club,
+        character,
+        [{"target": "skill", "key": "choice", "choose": {"count": 2}, "amount": "proficient"}],
+        name="Skilled",
+    )
+    row = _row(club, player, character, "level_choices")
+    assert row is not None and row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U630")
+def test_a_background_ability_choice_adds_no_row_on_hand_scores(club, player, character):
+    from character_options.effects import normalize
+    from character_options.models import Background, OptionFeature
+
+    background = Background.objects.create(club=club, name="Acolyte")
+    character.background_option = background
+    character.save()
+    OptionFeature.objects.create(
+        club=club,
+        background=background,
+        name="Background scores",
+        level=1,
+        effects=normalize(
+            [
+                {
+                    "target": "ability",
+                    "key": "choice",
+                    "choose": {"count": 2, "same_max": 2},
+                    "amount": "fixed",
+                    "value": 1,
+                }
+            ]
+        ),
+    )
+    assert _row(club, player, character, "level_choices") is None

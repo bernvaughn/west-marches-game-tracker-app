@@ -1,0 +1,9 @@
+{% for row in card.parts_form.rows %}
+{% if row.description %}<p class="small mb-1 mt-2">{{ row.description }}</p>{% endif %}
+<div class="mb-1">
+  <label for="{{ row.name }}" class="small">{{ row.label }}</label>
+  <select name="{{ row.name }}" id="{{ row.name }}" class="form-select form-select-sm">
+    {% for value, label in row.options %}<option value="{{ value }}"{% if value == row.selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</div>
+{% endfor %}

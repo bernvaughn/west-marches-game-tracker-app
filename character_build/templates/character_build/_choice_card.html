@@ -6,6 +6,7 @@
       {% if card.source %}<small class="text-muted d-block">{{ card.source }}</small>{% endif %}
     </legend>
     {% if feature.description %}<p>{{ feature.description|linebreaksbr }}</p>{% endif %}
+    {% if card.parts_only and card.picked_text %}<p><strong>Your pick:</strong> {{ card.picked_text }}</p>{% endif %}
     {% if form.non_field_errors or form.errors %}
     <div class="alert alert-danger" role="alert" id="{{ card.anchor }}-errors">
       {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
@@ -13,7 +14,8 @@
       {% for e in form.note.errors %}<div>{{ e }}</div>{% endfor %}
     </div>
     {% endif %}
-    {% if not card.allowed %}
+    {% if card.parts_only %}
+    {% elif not card.allowed %}
     <p class="text-muted wm-choice-unavailable">Not available yet. Ask your club admin to add it, then choose here.</p>
     {% elif form.fields.value.widget.input_type == "radio" %}
     <div role="radiogroup" aria-label="{{ feature.name }}" {% if form.errors %}aria-describedby="{{ card.anchor }}-errors"{% endif %}>
@@ -38,7 +40,10 @@
       {{ form.note }}
     </div>
     {% endif %}
+    {% if card.preview %}{% include "character_build/_choice_preview.html" %}
+    {% elif card.parts_form %}{% include "character_build/_choice_parts.html" %}{% endif %}
     <div class="wm-choice-actions">
+      {% if card.allowed or card.parts_only %}<button type="submit" name="preview" value="{{ card.key }}" class="btn btn-outline-secondary btn-sm">Preview</button>{% endif %}
       {% if card.waiting %}<button type="submit" name="restore" value="{{ card.key }}" class="btn btn-link">Put back</button>
       {% else %}<button type="submit" name="defer" value="{{ card.key }}" class="btn btn-link">Decide later</button>{% endif %}
     </div>

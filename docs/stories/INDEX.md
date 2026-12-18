@@ -787,6 +787,7 @@ Next round: 109
 | U635 | The club ledger and People list read well on a phone | [round-102-sheet-numbers-from-effects.md](round-102-sheet-numbers-from-effects.md) |
 | U636 | I send my table to Improved Initiative | [round-103-send-the-party-to-improved-initiative.md](round-103-send-the-party-to-improved-initiative.md) |
 | U637 | Stats boards wait for enough data | [round-104-stats-boards-wait-for-data.md](round-104-stats-boards-wait-for-data.md) |
+| U638 | Read sell junk, stall and points tables on a phone | [round-105-phone-tables.md](round-105-phone-tables.md) |
 | U646 | Long admin pages share one tab bar, save bar and sortable header | [round-108-game-master-speed.md](round-108-game-master-speed.md) |
 | U647 | The after-session checklist counts what it shows, with one Wrap up button | [round-108-game-master-speed.md](round-108-game-master-speed.md) |
 | U648 | The wrap-up shows who played and what the save gives | [round-108-game-master-speed.md](round-108-game-master-speed.md) |
@@ -920,6 +921,7 @@ Next round: 109
 - [round-102-sheet-numbers-from-effects.md](round-102-sheet-numbers-from-effects.md): Round 102: feats and features change sheet numbers (2026-12-18)
 - [round-103-send-the-party-to-improved-initiative.md](round-103-send-the-party-to-improved-initiative.md): Round 103: send the party to Improved Initiative (2026-12-18)
 - [round-104-stats-boards-wait-for-data.md](round-104-stats-boards-wait-for-data.md): Round 104: stats boards wait for data (2026-12-18)
+- [round-105-phone-tables.md](round-105-phone-tables.md): Round 105: tables fit a phone (2026-12-18)
 - [round-108-game-master-speed.md](round-108-game-master-speed.md): Round 108: game master speed (2026-12-18)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
