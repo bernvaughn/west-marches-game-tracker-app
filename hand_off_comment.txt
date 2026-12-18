@@ -1,0 +1,7 @@
+Hand-off comment for SRD audit stories (docs only):
+
+- U715: See which species, classes and backgrounds come from the SRD
+- U716: See which items come from the SRD
+- U717: See that a club changed an SRD record
+
+The PR is open and links the task.
