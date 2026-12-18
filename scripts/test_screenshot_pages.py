@@ -351,15 +351,9 @@ OVERFLOW_ALLOWLIST = {
 
 
 # Pages that are allowed to have CLIPPED input.form-control at 390px with a reason.
-
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",
-    # Bug task 01a287d9-873c-7198-80f6-8bf5eba895fd (items-sheet-grid).
-    "items-sheet-grid",
-    # Bug task 01a28895-89a9-75e3-b5ce-0c52d847029e.
-    "play-sessions-calendar",
-    "play-sessions-calendar-player",
 }
 
 

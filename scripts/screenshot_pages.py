@@ -56,7 +56,10 @@ MODAL_SELECTORS = {
 # Some triggers sit in a closed dropdown. `screenshots._act` clicks the opener first.
 _MORE_MENU = 'button.dropdown-toggle[aria-label="More"]'
 _ROW_MENU = "button.wm-row-menu-toggle"
+_GIVE_MENU = "button.wm-inbox-give-toggle"
 MODAL_OPENERS = {
+    "grant_modal": _GIVE_MENU,
+    "give_items_modal": _GIVE_MENU,
     "archive_modal": _MORE_MENU,
     "unarchive_modal": _MORE_MENU,
     "junk_modal": _ROW_MENU,
@@ -471,6 +474,13 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "rewards:character_rewards": "Stub view until its slice builds the page.",
+    "rewards:decline": "Stub view until its slice builds the page.",
+    "rewards:grant": "Stub view until its slice builds the page.",
+    "rewards:grant_undo": "Stub view until its slice builds the page.",
+    "rewards:mark_nothing": "Stub view until its slice builds the page.",
+    "rewards:outside_dismiss": "Stub view until its slice builds the page.",
+    "rewards:request_new": "Stub view until its slice builds the page.",
     "characters:bulk_award_loot": "Fragment for one container row; needs an item id.",
     "ledger:parcel_delete": "POST only.",
     "accounts:home_pin": "POST only.",
