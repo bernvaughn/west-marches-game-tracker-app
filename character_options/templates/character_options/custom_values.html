@@ -91,6 +91,6 @@
   </div>
 </section>
 {% empty %}
-{% if not needing %}<p>No custom values are waiting.</p>{% endif %}
+{% if not needing %}{% include "components/empty_state.html" with text="No custom values are waiting. They show here when a player picks Other for a species, class or background." %}{% endif %}
 {% endfor %}
 {% endblock %}

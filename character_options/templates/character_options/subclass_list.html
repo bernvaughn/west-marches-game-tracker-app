@@ -6,7 +6,7 @@
 {% url "character_options:subclass_create" club.slug character_class.pk as create_url %}
 {% url "character_options:list" club.slug "classes" as classes_url %}
 
-{% include "components/page_header.html" with title="Subclasses of "|add:character_class.name subtitle=club.name action_url=create_url action_label="Add" action_icon="plus-lg" back_url=classes_url back_label="Classes" %}
+{% include "components/page_header.html" with title="Subclasses of "|add:character_class.name subtitle=club.name action_url=create_url action_label="Add" action_icon="plus-lg" back_url=classes_url back_label="Back to classes" %}
 
 {% include "character_options/_options_nav.html" with active="classes" %}
 

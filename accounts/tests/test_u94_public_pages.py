@@ -104,3 +104,13 @@ def test_pages_show_no_club_data(club, other_club, player, login):
     for name in ("about", "plans"):
         main = c.get(reverse(name)).content.decode().split("<main", 1)[1].split("</main>")[0]
         assert club.name not in main and other_club.name not in main
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U334")
+def test_about_shows_both_srd_credits_signed_out():
+    html = Client().get(reverse("about")).content.decode()
+    assert "System Reference Document 5.1" in html
+    assert "System Reference Document 5.2.1" in html
+    assert "https://dnd.wizards.com/resources/systems-reference-document" in html
+    assert "https://www.dndbeyond.com/srd" in html

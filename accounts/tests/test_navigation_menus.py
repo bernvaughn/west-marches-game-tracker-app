@@ -70,9 +70,19 @@ def test_club_admin_menus(login, club, club_admin):
     assert "wm-nav-mark-gm" in nav and "wm-nav-mark-admin" in nav
     assert q(reverse("accounts:whitelist", args=[club.slug])) in nav
     assert q(reverse("agent_access:proposed_items", args=[club.slug])) in nav
+    assert "Invites" in nav and "Invited people" not in nav
     for name in GM_ONLY:
         assert q(reverse(name, args=[club.slug])) not in nav
     assert q(reverse("site_clubs")) not in nav
+
+
+@pytest.mark.story("U651")
+@pytest.mark.parametrize("name", ["invites:links", "invites:requests"])
+def test_invites_menu_entry_stays_active_on_other_tabs(login, club, club_admin, name):
+    body = login(club_admin).get(reverse(name, args=[club.slug])).content.decode()
+    href = reverse("accounts:whitelist", args=[club.slug])
+    link = re.search(rf'<a [^>]*href="{href}"[^>]*>', body)
+    assert link and 'aria-current="page"' in link.group(0)
 
 
 @pytest.mark.story("U29")

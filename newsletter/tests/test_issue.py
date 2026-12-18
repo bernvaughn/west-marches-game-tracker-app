@@ -109,9 +109,11 @@ class TestMasthead:
 
 
 def issue_date(session):
+    from django.utils.formats import date_format
+
     from newsletter.core import to_club_local
 
-    return to_club_local(session.club, session.starts_at).strftime("%d %b %Y")
+    return date_format(to_club_local(session.club, session.starts_at), "DATE_FORMAT")
 
 
 class TestFrozenVsLive:

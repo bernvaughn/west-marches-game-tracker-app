@@ -10,6 +10,7 @@
     {% endif %}
   </div>
   <div class="card-body p-0">
+    {% if items %}
     <ul class="list-group list-group-flush">
       {% for item in items %}
       <li class="list-group-item d-flex align-items-center justify-content-between px-3 py-2">
@@ -20,11 +21,10 @@
         </a>
         {% if item.badge %}<span class="badge text-bg-secondary">{{ item.badge }}</span>{% endif %}
       </li>
-      {% empty %}
-      <li class="list-group-item text-center py-4 text-muted small">
-        {{ empty_message|default:"Nothing here right now." }}
-      </li>
       {% endfor %}
     </ul>
+    {% else %}
+    <div class="p-3">{% include "components/empty_state.html" with compact=True icon="inbox" text=empty_message|default:"Nothing here right now." %}</div>
+    {% endif %}
   </div>
 </div>

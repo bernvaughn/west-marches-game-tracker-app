@@ -1,0 +1,3 @@
+summary = "On the items list you can now remove a tag from many items or retire many items at once. The filter controls now read Search and filter, Apply and Reset."
+audience = "admin"
+stories = ["U659"]

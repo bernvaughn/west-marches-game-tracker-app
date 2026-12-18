@@ -16,12 +16,14 @@
     {% if provider_context.session %}
       <p class="mb-1">
         <strong>{{ provider_context.session.title }}</strong> ended
-        {{ provider_context.session.effective_end|date:"M d, Y" }}.
+        {{ provider_context.session.effective_end|date }}.
       </p>
       <p class="text-muted small mb-2">The post-session issue is not published yet.</p>
       <a href="{{ provider_context.session.edit_url }}" class="btn btn-primary btn-sm">
         Write the newsletter
       </a>
+    {% else %}
+      {% include "components/empty_state.html" with compact=True icon="journal-text" text="No newsletter to write. A reminder shows here after each session." %}
     {% endif %}
   </div>
 </div>

@@ -20,7 +20,7 @@
   {% endfor %}
 </ul>
 {% else %}
-<p class="text-muted">No published issues for this session yet.</p>
+{% include "components/empty_state.html" with text="No published issues for this session yet. Open an editor above to write one." compact=True %}
 {% endif %}
 {% include "components/card_close.html" %}
 {% include "components/section_close.html" %}

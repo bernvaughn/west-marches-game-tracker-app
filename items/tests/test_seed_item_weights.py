@@ -337,3 +337,99 @@ def test_blank_fill_non_stacked_keeps_weight_units_one(club):
     arrows = Item.objects.get(club=club, name="Arrows")
     assert arrows.weight_hundredth_lb == 100  # 1 lb per 20 from seed
     assert arrows.weight_units == 1  # non-stacked keeps default 1
+
+
+SRD_FIX_WEIGHTS = {
+    "Waterskin": 500,
+    "Manacles": 600,
+    "Pole": 700,
+    "Pot, Iron": 1000,
+    "Ram, Portable": 3500,
+    "Lantern, Bullseye": 200,
+    "Barrel": 7000,
+    "Bottle, Glass": 200,
+    "Bucket": 200,
+    "Case, Crossbow Bolt": 100,
+    "Flask": 100,
+    "Hunting Trap": 2500,
+    "Jug": 400,
+    "Net": 300,
+    "Crystal (Arcane Focus)": 100,
+    "Orb (Arcane Focus)": 300,
+    "Rod (Arcane Focus)": 200,
+    "Staff (Arcane Focus)": 400,
+    "Wand (Arcane Focus)": 100,
+    "Staff (Druidic Focus)": 400,
+    "Yew Wand (Druidic Focus)": 100,
+    "Common Clothes": 300,
+    "Merchant's Scale": 300,
+}
+OLD_WEIGHTS = {
+    "Waterskin": 100,
+    "Manacles": 200,
+    "Pole": 400,
+    "Pot, Iron": 200,
+    "Ram, Portable": 3000,
+    "Lantern, Bullseye": 300,
+    "Emblem (Holy Symbol)": 500,
+}
+
+
+def _w(club, name):
+    return Item.objects.get(club=club, name=name).weight_hundredth_lb
+
+
+def _run(club, apply=True):
+    args = ["--club", club.slug] + (["--apply"] if apply else [])
+    call_command("seed_item_weights", *args, stdout=StringIO())
+
+
+@pytest.fixture
+def stale_club(club):
+    seed_new_club(club)
+    Item.objects.filter(club=club, name__in=OLD_WEIGHTS).update(weight_hundredth_lb=None)
+    for name, old in OLD_WEIGHTS.items():
+        Item.objects.filter(club=club, name=name).update(weight_hundredth_lb=old)
+    Item.objects.filter(
+        club=club, name__in=[n for n in SRD_FIX_WEIGHTS if n not in OLD_WEIGHTS]
+    ).update(weight_hundredth_lb=None)
+    return club
+
+
+@pytest.mark.story("U154")
+def test_fresh_club_has_srd_weights(club):
+    seed_new_club(club)
+    for name, weight in SRD_FIX_WEIGHTS.items():
+        assert _w(club, name) == weight, name
+    assert _w(club, "Emblem (Holy Symbol)") is None
+
+
+@pytest.mark.story("U154")
+def test_apply_fills_and_corrects(stale_club):
+    _run(stale_club)
+    for name, weight in SRD_FIX_WEIGHTS.items():
+        assert _w(stale_club, name) == weight, name
+    assert _w(stale_club, "Emblem (Holy Symbol)") is None
+
+
+@pytest.mark.story("U154")
+def test_club_edits_are_kept(stale_club):
+    Item.objects.filter(club=stale_club, name="Waterskin").update(weight_hundredth_lb=300)
+    Item.objects.filter(club=stale_club, name="Emblem (Holy Symbol)").update(
+        weight_hundredth_lb=400
+    )
+    _run(stale_club)
+    assert _w(stale_club, "Waterskin") == 300
+    assert _w(stale_club, "Emblem (Holy Symbol)") == 400
+    assert _w(stale_club, "Manacles") == 600
+
+
+@pytest.mark.story("U154")
+def test_dry_run_writes_nothing_and_second_apply_is_noop(stale_club):
+    _run(stale_club, apply=False)
+    assert _w(stale_club, "Waterskin") == 100
+    assert _w(stale_club, "Emblem (Holy Symbol)") == 500
+    _run(stale_club)
+    _run(stale_club)
+    assert _w(stale_club, "Waterskin") == 500
+    assert _w(stale_club, "Emblem (Holy Symbol)") is None

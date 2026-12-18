@@ -17,7 +17,7 @@
     <td class="no-print">
         {% if request.decided_by %}
             {{ request.decided_by.display_name }}<br>
-            {{ request.decided_at|date:"M d, Y H:i" }}
+            {{ request.decided_at|date:"DATETIME_FORMAT" }}
         {% else %}
             <span class="wm-sheet-note">—</span>
         {% endif %}
