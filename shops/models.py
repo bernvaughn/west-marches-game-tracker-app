@@ -56,7 +56,9 @@ class Shop(models.Model):
     sell_percent = models.PositiveIntegerField(default=100)
     buy_percent = models.PositiveIntegerField(default=50)
     buy_mode = models.CharField(max_length=16, choices=BuyMode.choices, default=BuyMode.EVERYTHING)
-    color = models.CharField(max_length=16, choices=Color.choices, default=Color.PARCHMENT)
+    color = models.CharField(
+        max_length=16, choices=Color.choices, default=Color.PARCHMENT, verbose_name="colour"
+    )
     silhouette = models.CharField(
         max_length=24, choices=Silhouette.choices, default=Silhouette.HOODED_TRADER
     )
