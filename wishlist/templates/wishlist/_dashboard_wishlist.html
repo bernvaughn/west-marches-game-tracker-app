@@ -8,7 +8,7 @@
       {% include "components/icon.html" with name="star" %}
       Wish list
     </h3>
-    <span class="badge text-bg-primary badge-pill">{{ provider_context.rows|length }}</span>
+    {% include "components/badge.html" with status="info" text=provider_context.rows|length %}
   </div>
   <div class="card-body p-0">
     {% if provider_context.rows %}

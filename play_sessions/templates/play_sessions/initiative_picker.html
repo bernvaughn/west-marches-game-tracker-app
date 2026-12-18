@@ -40,7 +40,7 @@
       {% endfor %}
     </ul>
   {% empty %}
-    <div class="alert alert-info">This club has no active characters.</div>
+    {% include "components/empty_state.html" with text="This club has no active characters yet. They show here once players make them." %}
   {% endfor %}
 
   {% if groups %}
