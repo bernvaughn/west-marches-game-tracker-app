@@ -624,3 +624,24 @@ OptionFormSet = inlineformset_factory(
     can_delete=True,
     can_order=False,
 )
+
+
+class RetireForm(forms.Form):
+    """Retire an item, with an optional replacement that holders' copies swap to (U711)."""
+
+    replace_with = forms.ModelChoiceField(
+        label="Replace with",
+        queryset=Item.objects.none(),
+        required=False,
+        help_text="Optional. Every copy becomes this item, one for one. Coins do not change.",
+    )
+
+    def __init__(self, *args, club, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["replace_with"]
+        # Retired items and the item itself stay valid here, so check_replacement
+        # gives its clear message for them. Another club's item is an invalid choice.
+        field.queryset = Item.objects.for_club(club)
+        field.widget = ItemPickerWidget(
+            club=club, allow_enchanted=True, attrs={"placeholder": "Search items..."}
+        )
