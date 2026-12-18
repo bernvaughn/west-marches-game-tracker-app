@@ -141,7 +141,7 @@ def base_kind(target, character):
     The ability base is hand while the character's ability method is blank.
     """
     if target == "ability":
-        return HAND if not character.ability_method else COMPUTED
+        return HAND if not getattr(character, "ability_method", "") else COMPUTED
     return _BASES[target][1]
 
 
@@ -165,7 +165,7 @@ def _base(ctx, target, key, bases=None):
 def _ability(ctx, key):
     from character_build.ability_methods import BASE_LABELS
 
-    method = ctx.character.ability_method
+    method = getattr(ctx.character, "ability_method", "")
     return Base(
         getattr(ctx.character, key),
         BASE_LABELS.get(method, BY_HAND),
@@ -424,7 +424,7 @@ def _memo_key(character):
         character.species_option_id,
         character.background_option_id,
         character.rules_edition,
-        character.ability_method,
+        getattr(character, "ability_method", ""),
         character.strength,
         character.dexterity,
         character.constitution,
