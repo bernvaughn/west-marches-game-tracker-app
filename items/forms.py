@@ -255,7 +255,7 @@ class ItemForm(forms.ModelForm):
             key = ""
         self.fields["value"].help_text = format_html(
             '<span class="wm-rarity-hint" data-rarity-hint data-rarity-texts="{}">{}</span>'
-            '<span class="wm-stacked-hint">For a stacked item, this price covers the '
+            '<br><span class="wm-stacked-hint">For a stacked item, this price covers the '
             '"Units the value covers" under Advanced.</span>',
             json.dumps(texts, ensure_ascii=False),
             texts[key],

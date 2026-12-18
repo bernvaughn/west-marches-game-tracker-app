@@ -124,3 +124,9 @@ def test_seed_demo_rarity_idempotent(club):
     assert Item.objects.filter(club=club, name="Healing potion").count() == 1
     assert Item.objects.get(club=club, name="Healing potion").rarity == "common"
     assert Item.objects.get(club=club, name="Moonstone amulet").rarity == "uncommon"
+
+
+@pytest.mark.story("U654")
+def test_value_hint_and_stacked_hint_are_on_separate_lines(login, club_admin, club):
+    body = login(club_admin).get(url("create", club)).content.decode()
+    assert '</span><br><span class="wm-stacked-hint">' in body
