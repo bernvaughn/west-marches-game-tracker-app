@@ -1,10 +1,13 @@
 from django import forms
+from django.template.loader import render_to_string
+from django.utils.safestring import mark_safe
 
 from accounts.models import Membership
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
 
+from . import portraits
 from .classes import check_edit, class_summary
 from .models import (
     ABILITIES,
@@ -71,6 +74,59 @@ def _option_choices(model, club, current_value=None, edition=None):
     return choices
 
 
+class PortraitSelect(forms.RadioSelect):
+    """Radio grid of silhouettes; each tile draws its silhouette in the chosen colour."""
+
+    template_name = "player_characters/widgets/portrait_radios.html"
+    option_template_name = "player_characters/widgets/portrait_option.html"
+    color = portraits.DEFAULT_COLOR
+    character_name = ""
+
+    def _render(self, template_name, context, renderer=None):
+        # The form renderer cannot find project templates, and the tiles include
+        # components/portrait.html. Render with the project template engine.
+        return mark_safe(render_to_string(template_name, context))
+
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        option["preview"] = {
+            "portrait": value,
+            "portrait_color": self.color,
+            "name": self.character_name,
+        }
+        return option
+
+
+def _matched_heading(species, char_class, matches):
+    names = []
+    if species and any(s.species.lower() == species.strip().lower() for s in matches):
+        names.append(species.strip())
+    if char_class and any(s.char_class.lower() == char_class.strip().lower() for s in matches):
+        names.append(char_class.strip())
+    return "Matches " + " or ".join(names)
+
+
+def portrait_choices(species, char_class):
+    """Grouped radio choices: matches for the species or class first, then the rest."""
+    ordered = portraits.ordered_for(species, char_class)
+    species_key = (species or "").strip().lower()
+    class_key = (char_class or "").strip().lower()
+    matches = [
+        s for s in ordered if s.species.lower() == species_key or s.char_class.lower() == class_key
+    ]
+    rest = [s for s in ordered if s not in matches]
+    none = ("", "No portrait")
+    if not matches:
+        return [("All portraits", [none, *[(s.key, s.label) for s in rest]])]
+    return [
+        (
+            _matched_heading(species, char_class, matches),
+            [none, *[(s.key, s.label) for s in matches]],
+        ),
+        ("All other portraits", [(s.key, s.label) for s in rest]),
+    ]
+
+
 class CharacterForm(forms.ModelForm):
     # A Select widget with the club's active options, but a plain
     # CharField: any value stays valid (the model is an unrestricted CharField),
@@ -124,8 +180,12 @@ class CharacterForm(forms.ModelForm):
             "xp",
             "description",
             "carrying_capacity_lb",
+            "portrait",
+            "portrait_color",
         ]
         widgets = {
+            "portrait": PortraitSelect,
+            "portrait_color": forms.RadioSelect,
             "level": forms.NumberInput(attrs={"min": 1}),
             **{a[0]: forms.NumberInput(attrs={"min": 1, "max": 30}) for a in ABILITIES},
             "armor_class": forms.NumberInput(attrs={"min": 0, "max": 40}),
@@ -135,6 +195,13 @@ class CharacterForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
         }
+
+    def clean_portrait_color(self):
+        return (
+            self.cleaned_data.get("portrait_color")
+            or self.instance.portrait_color
+            or portraits.DEFAULT_COLOR
+        )
 
     @property
     def ability_groups(self):
@@ -191,6 +258,15 @@ class CharacterForm(forms.ModelForm):
                 continue
             self.fields[ability_name].help_text = ""
             self.fields[ability_name].widget.attrs["aria-describedby"] = ABILITY_HELP_ID
+
+        if "portrait" in self.fields:
+            self.fields["portrait"].choices = portrait_choices(
+                self.instance.species, self.instance.char_class
+            )
+            widget = self.fields["portrait"].widget
+            widget.color = self.instance.portrait_color or portraits.DEFAULT_COLOR
+            widget.character_name = self.instance.name
+            self.fields["portrait_color"].required = False
 
         self._setup_starting_level(club)
 
