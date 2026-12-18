@@ -1,0 +1,3 @@
+summary = "The app can now be dark. It follows your device, or you pick Auto, Light or Dark in the menu."
+audience = "everyone"
+stories = ["U604", "U605"]
