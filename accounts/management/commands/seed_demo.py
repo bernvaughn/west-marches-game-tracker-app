@@ -21,6 +21,7 @@ from play_sessions import demo as sessions_demo
 from player_characters import demo as characters_demo
 from player_items import demo as player_items_demo
 from quests import demo as quests_demo
+from rewards import demo as rewards_demo
 from shops import demo as shops_demo
 from starting_equipment import demo as starting_equipment_demo
 from wishlist import demo as wishlist_demo
@@ -107,6 +108,7 @@ class Command(BaseCommand):
             goals_demo.seed(club)
             newsletter_demo.seed(club)
             accounts_demo.seed_invites(club)
+            rewards_demo.seed(club)
 
         out = self.stdout.write
         out(f"Demo club ready at /c/{club.slug}/")
