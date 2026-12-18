@@ -1,17 +1,20 @@
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import Max, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce, Lower, NullIf
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
+from core.sorting import sort_from_request
 from mail.builders import render_email
 from mail.models import OneTimeToken
 from mail.service import queue_email
 from mail.tokens import issue, revoke_older
+from play_sessions.models import SessionAttendance
 from player_characters.models import Character
 
 from .. import activity, invites
@@ -29,6 +32,12 @@ from ..permissions import (
 from ..plan_limits import LimitReached, require_room
 from ..ratelimit import rate_limit
 from ..scoping import club_get_object_or_404, club_queryset
+
+PEOPLE_SORT = {
+    "name": Lower(Coalesce(NullIf("user__display_name", Value("")), "user__email")),
+    "joined": "created",
+    "last_played": "last_played",
+}
 
 
 def _sign_in_state(m, now):
@@ -51,13 +60,30 @@ def _sign_in_state(m, now):
 
 @club_member_required
 def member_list(request, club_slug):
+    last_played = (
+        SessionAttendance.objects.filter(
+            character__owner=OuterRef("pk"), played=True, session__cancelled=False
+        )
+        .order_by()
+        .values("character__owner")
+        .annotate(last=Max("session__starts_at"))
+        .values("last")
+    )
     members = (
         club_queryset(request, Membership)
         .select_related("user")
         .prefetch_related("characters")
-        .order_by("user__display_name", "user__email")
+        .annotate(last_played=Subquery(last_played))
     )
     show_email = can_see_email(request.user, request.club)
+    q = request.GET.get("q", "").strip()
+    if q:
+        match = Q(user__display_name__icontains=q)
+        if show_email:
+            match |= Q(user__email__icontains=q)
+        members = members.filter(match)
+    sort = sort_from_request(request, PEOPLE_SORT, "name")
+    members = members.order_by(*sort.order_by)
     if show_email:
         latest = OneTimeToken.objects.filter(
             Q(club=request.club) | Q(club__isnull=True), purpose="welcome", user=OuterRef("user")
@@ -73,7 +99,13 @@ def member_list(request, club_slug):
             m.sign_in = _sign_in_state(m, now)
     admin = is_club_admin(request.user, request.club)
     staff = admin or is_game_master(request.user, request.club)
-    members = activity.mark(request.club, members)  # stable: names stay in order
+    if request.GET.get("sort") in PEOPLE_SORT:
+        members = list(members)  # a chosen column keeps its order; only add the badges
+        status = activity.statuses(request.club, members)
+        for m in members:
+            m.status = status[m.pk]
+    else:
+        members = activity.mark(request.club, members)  # stable: names stay in order
     if not admin:
         members = [m for m in members if m.status != activity.DEACTIVATED]
     ctx = {
@@ -81,7 +113,9 @@ def member_list(request, club_slug):
         "show_email": show_email,
         "show_inactive": staff,
         "is_admin": admin,
-        "table_cols": 5 if show_email else 3,
+        "table_cols": 7 if show_email else 5,
+        "q": q,
+        "sort": sort,
     }
     return render(request, "accounts/people/member_list.html", ctx)
 
