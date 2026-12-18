@@ -31,7 +31,7 @@ from core import request_memo
 from player_characters.classes import class_rows
 from player_characters.sheet import format_modifier
 
-from .models import CharacterChoice, NumberAdjustment, ProficiencyMark
+from .models import CharacterChoice, HitPointLevel, NumberAdjustment, ProficiencyMark
 
 MARKED_BY_HAND = "Marked by hand"
 SOURCE_ORDER = {"class": 0, "subclass": 1, "species": 2, "background": 3, "feat": 4}
@@ -132,6 +132,7 @@ class BuildState:
     chosen_subclasses: dict = field(default_factory=dict)
     adjustments: dict = field(default_factory=lambda: MappingProxyType({}))
     parts_slots: dict = field(default_factory=lambda: MappingProxyType({}))
+    hp_entries: dict = field(default_factory=lambda: MappingProxyType({}))
 
 
 def _source(feature):
@@ -232,6 +233,12 @@ def _load_build(character):
         adjustments = {
             (a.target, a.key): a for a in NumberAdjustment.objects.filter(character=character)
         }
+    hp_entries = {}
+    if character.pk is not None:
+        hp_entries = {
+            (r.character_class_id, r.class_level): r
+            for r in HitPointLevel.objects.filter(character=character)
+        }
     subclasses = {}
     if class_ids:
         for sub in Subclass.objects.for_club(club).filter(
@@ -300,7 +307,13 @@ def _load_build(character):
         chosen_subclasses=MappingProxyType(chosen),
         adjustments=MappingProxyType(adjustments),
         parts_slots=MappingProxyType(parts_slots),
+        hp_entries=MappingProxyType(hp_entries),
     )
+
+
+def hp_entries(character, *, build=None):
+    """Return {(class pk, class level): HitPointLevel} for the character."""
+    return _state(character, build).hp_entries
 
 
 def _state(character, build):

@@ -50,6 +50,34 @@ class EditSnapshot:
     class_option_id: int | None
     char_class: str
     summary: str
+    levels: dict | None = None
+
+
+_LEVEL_HOOKS = []
+
+
+def register_level_hook(fn):
+    """Register ``fn(character, *, before, after, by, row)``, called after a level change.
+
+    ``before`` and ``after`` map a class pk (None for a custom first class) to its level.
+    The hook runs in the same transaction as the change. A repeat registration is ignored.
+    """
+    if fn not in _LEVEL_HOOKS:
+        _LEVEL_HOOKS.append(fn)
+
+
+def _level_map(character, added):
+    """Return {class pk or None: level} of the character, or {} with no first class."""
+    if not _has_first_class(character):
+        return {}
+    levels = {character.class_option_id: (character.level or 1) - sum(a.levels for a in added)}
+    levels.update({a.character_class_id: a.levels for a in added})
+    return levels
+
+
+def _run_hooks(character, before, after, by, row):
+    for fn in list(_LEVEL_HOOKS):
+        fn(character, before=before, after=after, by=by, row=row)
 
 
 def _added(character):
@@ -175,6 +203,7 @@ def level_up(character, *, to_level, classes, by):
         added = {a.character_class_id: a for a in _added(locked)}
         position = max([a.position for a in added.values()], default=0)
         before = _state(locked)
+        before_levels = _level_map(locked, _added(locked))
         names = set()
         gained = None
         for entry in classes:
@@ -208,6 +237,7 @@ def level_up(character, *, to_level, classes, by):
             character_class=gained.character_class if len(names) == 1 else None,
             class_name=gained.name if len(names) == 1 else "",
         )
+        _run_hooks(locked, before_levels, _level_map(locked, _added(locked)), by, row)
     character.level = to_level
     character.__dict__.pop("_prefetched_objects_cache", None)
     return row
@@ -259,6 +289,7 @@ def set_class_levels(character, levels, *, by, note=""):
         if not 1 <= total <= MAX_LEVEL:
             raise ClassLevelError(f"The total level must be from 1 to {MAX_LEVEL}.")
         before = _state(locked)
+        before_levels = _level_map(locked, _added(locked))
         position = max([a.position for a in added.values()], default=0)
         changed = new_first != locked.level - added_sum
         for pk, value in new_added.items():
@@ -287,6 +318,7 @@ def set_class_levels(character, levels, *, by, note=""):
         row = _history(
             locked, CharacterLevelChange.Kind.CORRECTED, before=before, by=by, note=note[:200]
         )
+        _run_hooks(locked, before_levels, _level_map(locked, _added(locked)), by, row)
     character.level = total
     character.__dict__.pop("_prefetched_objects_cache", None)
     return row
@@ -323,7 +355,14 @@ def edit_snapshot(character):
         character.class_option_id,
         character.char_class,
         class_summary(character),
+        _snapshot_levels(character),
     )
+
+
+def _snapshot_levels(character):
+    if character.pk is None:
+        return {}
+    return _level_map(character, _added_memo(character))
 
 
 def record_edit(character, before, *, by):
@@ -334,14 +373,23 @@ def record_edit(character, before, *, by):
         and before.char_class == character.char_class
     ):
         return None
-    return CharacterLevelChange.objects.create(
-        character=character,
-        kind=CharacterLevelChange.Kind.EDITED,
-        character_class=character.class_option,
-        class_name=character.char_class,
-        total_before=before.level,
-        total_after=character.level,
-        classes_before=before.summary,
-        classes_after=class_summary(character),
-        by=by,
-    )
+    with transaction.atomic():
+        row = CharacterLevelChange.objects.create(
+            character=character,
+            kind=CharacterLevelChange.Kind.EDITED,
+            character_class=character.class_option,
+            class_name=character.char_class,
+            total_before=before.level,
+            total_after=character.level,
+            classes_before=before.summary,
+            classes_after=class_summary(character),
+            by=by,
+        )
+        _run_hooks(
+            character,
+            before.levels or {},
+            _level_map(character, _added(character)),
+            by,
+            row,
+        )
+    return row

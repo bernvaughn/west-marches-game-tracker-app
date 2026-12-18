@@ -9,6 +9,9 @@ from .models import (
     CharacterChoiceChange,
     ClubAbilityRules,
     DeferredChoice,
+    HitPointChange,
+    HitPointLevel,
+    HitPointRule,
     NumberAdjustment,
     NumberAdjustmentChange,
     ProficiencyMark,
@@ -142,3 +145,53 @@ class AbilityScoreChangeAdmin(_ReadOnlyAdmin):
 class ClubAbilityRulesAdmin(admin.ModelAdmin):
     list_display = ["club", "roll_formula", "point_buy_budget"]
     raw_id_fields = ["club"]
+
+
+@admin.register(HitPointLevel)
+class HitPointLevelAdmin(admin.ModelAdmin):
+    list_display = ["character", "character_class", "class_level", "method", "value", "at"]
+    list_filter = ["method"]
+    search_fields = ["character__name"]
+    raw_id_fields = ["character", "character_class", "by"]
+    list_select_related = ["character", "character_class"]
+
+
+@admin.register(HitPointRule)
+class HitPointRuleAdmin(admin.ModelAdmin):
+    list_display = ["club", "method"]
+    raw_id_fields = ["club"]
+
+
+@admin.register(HitPointChange)
+class HitPointChangeAdmin(admin.ModelAdmin):
+    list_display = ["character", "class_name", "class_level", "action", "by", "at"]
+    list_filter = ["action", "at"]
+    search_fields = ["character__name", "class_name"]
+    readonly_fields = [
+        "character",
+        "character_class",
+        "class_name",
+        "class_level",
+        "action",
+        "old_method",
+        "new_method",
+        "old_value",
+        "new_value",
+        "old_max_hp",
+        "new_max_hp",
+        "note",
+        "by",
+        "at",
+    ]
+    date_hierarchy = "at"
+    ordering = ["-at"]
+    list_select_related = ["character", "by"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

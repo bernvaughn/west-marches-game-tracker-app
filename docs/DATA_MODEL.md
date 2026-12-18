@@ -453,3 +453,12 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 - `ClubAbilityRules` (one per club, created on first save) holds the four method switches, the point buy budget and the roll formula. Without a row, the defaults apply.
 - `AbilityRoll` and `AbilityScoreChange` are append-only, with PROTECT on the character. A roll is kept for good. Undo writes an `undone` row and never touches a roll.
 - The rules live in `core/dice.py`, `character_build/ability_methods.py` and `character_build/ability_scores.py`.
+
+## Decisions: hit points by level (Round 123)
+
+- `CharacterClass.hit_die` is 6, 8, 10, 12 or blank. A blank die gives no hit points to choose.
+- `HitPointLevel` holds the hit points of one class level (`hand`, `fixed`, `rolled` or `set`). It is unique on character, class and class level. Level 1 of the first class has no row. It gives the full die.
+- A character with `max_hp` set and no rows has a hand-entered number. Levels after it get rows and add on top.
+- `HitPointChange` is append-only, with PROTECT on the character. It keeps every set, clear, removal and hand-number replacement. The hand rows keep the old and new max HP.
+- `HitPointRule` (one per club, optional) holds the club rule: `fixed`, `roll` or `both`. Without a row the rule is `both`.
+- `character_build/hit_points.py` reads the rows. Class level writers in `player_characters/classes.py` call registered level hooks in the same transaction.

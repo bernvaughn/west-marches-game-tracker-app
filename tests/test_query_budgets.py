@@ -17,7 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 BUDGETS = {
-    "player_sheet": 65,
+    "player_sheet": 66,
     "player_town": 67,
     "player_shops": 40,
     "player_shop": 40,

@@ -90,6 +90,9 @@ class Base:
     """What a base provider returns. ``lines`` are counted first, before the effects.
 
     ``kind`` overrides the registered kind of this number. Build it with keywords.
+    ``new_levels`` maps a class pk to the count of levels that are not in a hand-entered
+    number. A per-level effect on a hand base adds for those levels only. None means that
+    every level is in the hand-entered number.
     """
 
     value: object
@@ -97,6 +100,7 @@ class Base:
     kind: object = None
     detail: str = ""
     lines: tuple = ()
+    new_levels: object = None
 
 
 @dataclass(frozen=True)
@@ -363,7 +367,7 @@ def _gather(state):
     return gathered
 
 
-def _line(ctx, kind, entry):
+def _line(ctx, kind, entry, new_levels=None):
     source, effect, key, multiple = entry
     amount = _amount(ctx, source, effect, multiple)
     detail = effect_rules.describe(
@@ -379,6 +383,21 @@ def _line(ctx, kind, entry):
     if condition != "always" and condition_holds(condition, ctx.worn) is not True:
         return Line(source.obj.name, amount, _NEEDS[condition], False, source.obj)
     if kind == HAND and not source.counts_on_hand:
+        if new_levels is not None and effect["amount"] in ("per_level", "per_class_level"):
+            count = (
+                sum(new_levels.values())
+                if source.class_id is None or effect["amount"] == "per_level"
+                else new_levels.get(source.class_id, 0)
+            )
+            amount = effect.get("value", 0) * multiple * count
+            noun = "level" if count == 1 else "levels"
+            return Line(
+                source.obj.name,
+                amount,
+                f"For {count} {noun} after the hand-entered number",
+                True,
+                source.obj,
+            )
         return Line(source.obj.name, None, IN_HAND_NUMBER, False, source.obj)
     return Line(source.obj.name, amount, detail, True, source.obj)
 
@@ -394,7 +413,7 @@ def _worked(ctx, target, key, gathered, state, bases=None):
         if line.counted:
             total = None if total is None or line.amount is None else total + line.amount
     for entry in gathered.get((target, key), ()):
-        line = _line(ctx, kind, entry)
+        line = _line(ctx, kind, entry, base.new_levels)
         if line.advantage:
             lines.append(line)
             continue
