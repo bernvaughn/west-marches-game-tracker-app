@@ -68,10 +68,20 @@ def passive_perception_label(bonus):
     return f"{10 + bonus} (10 {sign} {abs(bonus)})"
 
 
-def ability_rows(character):
+def ability_rows(character, *, worked=True):
+    """Return the six ability rows. ``worked=False`` reads the stored scores, with no build.
+
+    The slips page uses it: a build for each character is too many queries there.
+    """
+    if worked:
+        from character_build import numbers
+
+        scores = numbers.ability_scores(character)
+    else:
+        scores = {field: getattr(character, field) for field, _abbr, _label in ABILITIES}
     rows = []
     for field, abbr, label in ABILITIES:
-        score = getattr(character, field)
+        score = scores[field]
         rows.append(
             {
                 "field": field,
