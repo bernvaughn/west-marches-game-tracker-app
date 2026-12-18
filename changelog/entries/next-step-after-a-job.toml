@@ -1,0 +1,3 @@
+summary = "After a downtime job or a quest turn-in you see the next thing on your list, and buying a wished item clears the wish."
+audience = "everyone"
+stories = ["U583"]

@@ -1,4 +1,4 @@
-{% load coins %}
+{% load coins next_todo_tags %}
 <div class="wm-wheel-result" data-wheel-result aria-live="polite" tabindex="-1"{% if full_page and spin %} data-wheel-pending{% endif %}
   {% if spin %}data-result-url="{% url 'downtime:result' club.slug result.pk %}?fragment=body"{% endif %}>
   {% if spin and not full_page and entry and not entry.shown %}
@@ -20,3 +20,7 @@
   {% endif %}
   <p>{{ result.character.name }} now has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>
 </div>
+{% if not spin %}
+{% if next_job %}<p><a class="btn btn-primary" href="{% url 'downtime:play' club.slug %}">Take another job ({{ balance }} point{{ balance|pluralize }} left)</a></p>{% endif %}
+{% next_todo result.character skip="downtime" %}
+{% endif %}

@@ -78,7 +78,7 @@ class DowntimeSpendView(DashboardHTMXView):
 
         if is_htmx(request):
             # Build result context with wheel
-            ctx = _result_context(result, spin=True)
+            ctx = _result_context(request, result, spin=True)
             # Add club to context for URL generation in template
             ctx["club"] = self.club
             response = self.htmx_modal_response(
