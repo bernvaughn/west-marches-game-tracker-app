@@ -26,7 +26,7 @@
   <p class="text-muted small">
     Subscribe to this club's sessions in your calendar app. Times are UTC.
   </p>
-  <input type="text" class="form-control form-control-sm mb-2" value="{{ feed_url }}" readonly aria-label="Calendar feed link" data-select-on-focus>
+  <textarea class="form-control form-control-sm font-monospace text-break mb-2" rows="3" readonly aria-label="Calendar feed link" data-select-on-focus>{{ feed_url }}</textarea>
   <a href="{{ webcal_url }}" class="btn btn-sm btn-outline-secondary">
     {% include "components/icon.html" with name="calendar" %} Add to calendar
   </a>
