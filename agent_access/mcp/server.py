@@ -22,6 +22,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
 from agent_access.auth import authenticate_bearer
+from agent_access.site_tokens import audit_call, authenticate_site_token
 
 __all__ = [
     "AgentContext",
@@ -56,7 +57,7 @@ class AgentContext:
     club: Any
 
 
-_current: ContextVar[AgentContext] = ContextVar("agent_context")
+_current: ContextVar[Any] = ContextVar("agent_context")
 
 
 def get_agent_context() -> AgentContext:
@@ -95,6 +96,8 @@ def agent_tool(
 
         def run_with_feature_gate(ctx, **kwargs):
             """Sync body: gate the call on the feature toggle before running fn."""
+            if not isinstance(ctx, AgentContext):
+                raise ToolError("This token cannot call this tool.")
             if feature is not None:
                 from agent_access.change_kinds import feature_off_message
 
@@ -148,19 +151,19 @@ def whoami(ctx: AgentContext) -> dict[str, Any]:
     }
 
 
-def _new_session_manager():
+def _new_session_manager(srv):
     # `_lowlevel_server` is private SDK API. This is the one place that touches it.
     # A manager's run() works once per instance, so build a fresh one per request.
     return StreamableHTTPSessionManager(
-        app=server._lowlevel_server,
+        app=srv._lowlevel_server,
         json_response=True,
         stateless=True,
         security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
 
 
-async def _run_asgi(scope, body):
-    manager = _new_session_manager()
+async def _run_asgi(scope, body, srv=None):
+    manager = _new_session_manager(srv or server)
     messages = []
     sent_body = False
 
@@ -185,15 +188,47 @@ def _unauthorized():
     return response
 
 
+def _audit_site_calls(site_token, body):
+    """Write one call audit row per JSON-RPC message. A bad body gets one row, tool empty."""
+    try:
+        payload = json.loads(body or b"")
+    except ValueError:
+        payload = None
+    messages = payload if isinstance(payload, list) else [payload]
+    for message in messages or [None]:
+        tool = ""
+        if isinstance(message, dict):
+            params = message.get("params")
+            method = message.get("method")
+            if method == "tools/call" and isinstance(params, dict):
+                tool = str(params.get("name") or "")
+            else:
+                tool = str(method or "")
+        audit_call(site_token, tool[:100])
+
+
 @csrf_exempt
 def mcp_view(request):
     if request.method != "POST":
         response = HttpResponse(status=405)
         response["Allow"] = "POST"
         return response
-    connection = authenticate_bearer(request.headers.get("Authorization"))
-    if connection is None:
-        return _unauthorized()
+    header = request.headers.get("Authorization") or ""
+    scheme, _, raw = header.partition(" ")
+    site_token = (
+        authenticate_site_token(raw.strip()) if scheme.lower() == "bearer" and raw else None
+    )
+    if site_token is not None:
+        from .site_server import SiteContext, site_server
+
+        context, srv = SiteContext(token=site_token, user=site_token.created_by), site_server
+        _audit_site_calls(site_token, request.body)
+    else:
+        connection = authenticate_bearer(header)
+        if connection is None:
+            return _unauthorized()
+        context = AgentContext(connection=connection, user=connection.user, club=connection.club)
+        srv = server
     scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
@@ -209,11 +244,9 @@ def mcp_view(request):
         "server": ("localhost", 80),
         "client": None,
     }
-    token = _current.set(
-        AgentContext(connection=connection, user=connection.user, club=connection.club)
-    )
+    token = _current.set(context)
     try:
-        messages = async_to_sync(_run_asgi)(scope, request.body)
+        messages = async_to_sync(_run_asgi)(scope, request.body, srv)
     finally:
         _current.reset(token)
     status, headers, body = 500, [], b""
@@ -230,6 +263,7 @@ def mcp_view(request):
 
 
 from . import (  # noqa: E402,F401
+    site_server,
     tools_batches,
     tools_bundles,
     tools_changelog,
@@ -254,6 +288,7 @@ from . import (  # noqa: E402,F401
     tools_sessions,
     tools_shops,
     tools_site_feedback,
+    tools_site_feedback_admin,
     tools_starting_background,
     tools_starting_class,
     tools_starting_level,

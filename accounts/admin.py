@@ -14,6 +14,7 @@ from .models import (
     NavPin,
     PasswordHistory,
     SiteFeedback,
+    SiteFeedbackStatusChange,
     SiteSettings,
     User,
     WhitelistEntry,
@@ -169,3 +170,14 @@ class NavPinAdmin(ReadOnlyAdmin):
     search_fields = ["membership__user__email", "url_name"]
     autocomplete_fields = ["membership"]
     ordering = ["membership", "position"]
+
+
+@admin.register(SiteFeedbackStatusChange)
+class SiteFeedbackStatusChangeAdmin(ReadOnlyAdmin):
+    """Who changed a site feedback status, with the note and link (read-only)."""
+
+    list_display = ["feedback", "from_status", "to_status", "changed_by", "created"]
+    list_filter = ["to_status"]
+    search_fields = ["note", "feedback__body"]
+    ordering = ["-created"]
+    list_select_related = ["feedback", "changed_by", "changed_by_token"]

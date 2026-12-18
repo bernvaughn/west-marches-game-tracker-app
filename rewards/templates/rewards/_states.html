@@ -1,0 +1,18 @@
+<ul class="list-unstyled mb-2">
+  {% for row in rows %}
+    <li class="py-1">
+      <strong>{{ row.label }}:</strong> {{ row.state_label }}
+      {% if row.state.note %}<div class="text-muted small">Declined: {{ row.state.note }}</div>{% endif %}
+      {% if with_actions and acting and row.state.state == "open" %}
+        <div class="d-flex flex-wrap gap-2 mt-1">
+          <a class="btn btn-sm btn-outline-primary" href="{% url 'rewards:request_new' request.club.slug character.pk %}?session={{ session.pk }}&amp;reward={{ row.key }}">Ask for it</a>
+          <form method="post" action="{% url 'rewards:mark_nothing' request.club.slug character.pk session.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="reward" value="{{ row.key }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Nothing to record</button>
+          </form>
+        </div>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>

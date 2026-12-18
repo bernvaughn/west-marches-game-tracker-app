@@ -16,6 +16,7 @@
         <td>
           {{ option.name }}
           {% include "character_options/_edition_badge.html" with row=option %}
+          {% if option.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
           {% if not option.is_active %}
           {% include "components/badge.html" with status="neutral" text="Archived" %}
           {% endif %}
@@ -115,3 +116,4 @@
     </tbody>
   </table>
 </div>
+{% if show_srd_credit %}{% include "character_options/_srd_credit.html" %}{% endif %}

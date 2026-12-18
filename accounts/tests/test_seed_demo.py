@@ -129,7 +129,7 @@ def test_seed_twice_is_idempotent(capsys):
 def test_balances_and_shops():
     call_command("seed_demo")
     assert coin_balance(Character.objects.get(name="Aria Windrunner")) == 5200
-    assert coin_balance(Character.objects.get(name="Borin Stonefist")) == 2700
+    assert coin_balance(Character.objects.get(name="Borin Stonefist")) == 2800
     today = datetime.date.today()
     rotations = Rotation.objects.all()
     assert rotations.filter(close_date__isnull=True, open_date__lte=today).exists()
@@ -744,7 +744,9 @@ def test_bob_has_generic_notice():
     call_command("seed_demo")
     club = Club.objects.get(slug="demo")
     bob = Membership.objects.get(club=club, user__email="bob@example.com")
-    notice = PlayerNotice.objects.get(membership=bob, kind=PlayerNotice.Kind.GENERIC)
+    notice = PlayerNotice.objects.get(
+        membership=bob, kind=PlayerNotice.Kind.GENERIC, text__contains="Wolf pelt"
+    )
     assert "Borin Stonefist" in notice.text
     assert "Wolf pelt" in notice.text
     assert notice.character is not None

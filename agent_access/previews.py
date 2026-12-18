@@ -490,6 +490,52 @@ def _build_loot_rows(club, base_item, payload, before_slots=None):
     return None
 
 
+def _retire_replacement_preview(change, club, old, rw):
+    """Preview dict for a pending retire with ``replace_with``, or None."""
+    from agent_access.change_kinds.item_update import apply_payload_to_item
+    from items.models import Enchantment, Item
+    from items.replacement import ReplacementSpec, replacement_preview
+    from items.values import format_item_value
+
+    if old is None or not old.pk:
+        return None
+    ref = next((rw[k] for k in ("item_ref", "base_item_ref") if k in rw), None)
+    if ref is not None or "enchantment_ref" in rw:
+        # Made in this bundle: show the sibling's name and price.
+        sibling = None
+        if change.parent_id and ref is not None:
+            sibling = change.parent.children.filter(temp_id=ref).first()
+        name = (sibling.effective_payload or {}).get("name") if sibling else None
+        price = ""
+        if sibling is not None and sibling.kind == "item_create":
+            candidate = apply_payload_to_item(Item(), sibling.effective_payload or {})
+            price = format_item_value(candidate)
+        from items.replacement import _holders, _place_counts
+
+        holders = _holders(club, old)
+        return {
+            "old_name": old.name,
+            "old_price": format_item_value(old),
+            "replacement_name": f"{name or ref or 'the replacement'} (made in this bundle)",
+            "new_price": price or "Set when it is made",
+            "holders": len(holders),
+            "copies": sum(holders.values()),
+            "places": _place_counts(club, old),
+            "problems": [],
+        }
+    if rw.get("item_id") is not None:
+        spec = ReplacementSpec(item=Item.objects.for_club(club).filter(pk=rw["item_id"]).first())
+    else:
+        spec = ReplacementSpec(
+            base=Item.objects.for_club(club).filter(pk=rw.get("base_item_id")).first(),
+            enchantment=Enchantment.objects.for_club(club)
+            .filter(pk=rw.get("enchantment_id"))
+            .first(),
+            choice=rw.get("choice") or "",
+        )
+    return replacement_preview(club, old, spec)
+
+
 def preview_item(change):
     """Item details for item_create / item_update / item_retire.
 
@@ -631,6 +677,10 @@ def preview_item(change):
         _apply_coin_keys(item, payload)
         title = payload.get("name", "")
 
+    replacement = None
+    if kind == "item_retire" and change.status == "pending" and payload.get("replace_with"):
+        replacement = _retire_replacement_preview(change, club, item, payload["replace_with"])
+
     proposed_tags = None
     if kind == "item_create":
         proposed_tags = tag_rows(club, payload.get("tags", []))
@@ -660,6 +710,7 @@ def preview_item(change):
             "missing": missing,
             "retiring": retiring,
             "retire_text": retire_text if kind == "item_retire" else "Will be retired",
+            "replacement": replacement,
             "title": title,
             "coin_range_text": format_coin_range(item),
             "coin_range_touched": any(key in payload for key in COIN_KEYS),

@@ -41,6 +41,7 @@ KIND_FILTERS = (
     ("stock_request", "Stock requests"),
     ("starting_request", "Starting requests"),
     ("magic_item_request", "Magic item requests"),
+    ("reward_request", "Reward requests"),
 )
 
 # Session-based batch storage for grant accumulation
@@ -157,6 +158,7 @@ def _render_inbox(request):
             "granted_credits__character",
             "granted_found_marks__location",
             "granted_found_marks__character",
+            "reward_request__lines__item",
         )
     )
     kind = _kind_of(request.GET)

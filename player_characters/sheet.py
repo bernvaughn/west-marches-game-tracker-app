@@ -54,11 +54,16 @@ def format_modifier(mod):
     return f"+{mod}" if mod >= 0 else f"{MINUS}{-mod}"
 
 
-def passive_perception(bonus):
-    """10 plus the bonus. None when the bonus is blank."""
-    if bonus is None:
-        return None
-    return 10 + bonus
+def combat_numbers(character, *, build=None):
+    """The worked AC, max HP and passive Perception. A total is an int, or None when blank."""
+    from character_build import numbers
+
+    worked = numbers.sheet_numbers(character, build=build)
+    return {
+        "ac": worked[("ac", "")].total,
+        "max_hp": worked[("max_hp", "")].total,
+        "passive_perception": worked[("passive_perception", "")].total,
+    }
 
 
 def passive_perception_label(bonus):
@@ -68,17 +73,11 @@ def passive_perception_label(bonus):
     return f"{10 + bonus} (10 {sign} {abs(bonus)})"
 
 
-def ability_rows(character, *, worked=True):
-    """Return the six ability rows. ``worked=False`` reads the stored scores, with no build.
+def ability_rows(character):
+    """Return the six ability rows, with the worked scores."""
+    from character_build import numbers
 
-    The slips page uses it: a build for each character is too many queries there.
-    """
-    if worked:
-        from character_build import numbers
-
-        scores = numbers.ability_scores(character)
-    else:
-        scores = {field: getattr(character, field) for field, _abbr, _label in ABILITIES}
+    scores = numbers.ability_scores(character)
     rows = []
     for field, abbr, label in ABILITIES:
         score = scores[field]

@@ -11,6 +11,7 @@ from .views import (
     passwords,
     public,
     site_accounts,
+    site_feedback_tokens,
     site_settings,
     two_factor,
 )
@@ -49,6 +50,16 @@ urlpatterns = [
         "site/feedback/<int:pk>/status/",
         feedback.feedback_status,
         name="site_feedback_status",
+    ),
+    path(
+        "site/feedback/tokens/",
+        site_feedback_tokens.token_list,
+        name="site_feedback_tokens",
+    ),
+    path(
+        "site/feedback/tokens/<int:pk>/revoke/",
+        site_feedback_tokens.token_revoke,
+        name="site_feedback_token_revoke",
     ),
     path("site/settings/", site_settings.site_settings, name="site_settings"),
     path("site/design/", design.design_reference, name="site_design"),

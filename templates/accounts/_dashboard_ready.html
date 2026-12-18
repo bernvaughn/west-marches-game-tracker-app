@@ -5,6 +5,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
   class="wm-dashboard-section wm-ready card wm-card-raised h-100 no-print"
   {% if not provider_context.rows and not provider_context.session and not provider_context.optional_rows %}hidden{% endif %}
   data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'ready' %}"
+  {% if provider_context.defer_rewards %}hx-get="{% url 'accounts:dashboard_partial' club.slug 'ready' %}" hx-trigger="load" hx-swap="outerHTML"{% endif %}
 >
   <div class="card-header d-flex align-items-center justify-content-between py-2">
     <h3 class="h6 mb-0 d-flex align-items-center gap-2">

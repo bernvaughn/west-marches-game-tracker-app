@@ -1,0 +1,5 @@
+summary = "When an agent proposes retiring an item, it can name a replacement, and the review page shows who holds the item and both prices before you approve."
+audience = "gm"
+stories = ["U711", "A99"]
+agent_tools = ["propose_item_retire", "propose_bundle"]
+agent_fields = ["propose_item_retire.replace_with"]
