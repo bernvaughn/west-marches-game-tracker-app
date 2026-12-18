@@ -80,9 +80,11 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="text-muted small">No sessions are scheduled yet.</p>
   {% if can_manage_sessions %}
-  <a href="{% url 'play_sessions:session_create' club.slug %}" class="btn btn-sm btn-outline-primary">Add a session</a>
+  {% url 'play_sessions:session_create' club.slug as add_url %}
+  {% include "components/empty_state.html" with compact=True text="No sessions are scheduled yet." icon="calendar3" action_url=add_url action_label="Add a session" action_class="btn-outline-primary" %}
+  {% else %}
+  {% include "components/empty_state.html" with compact=True text="No sessions are scheduled yet. Check back soon." icon="calendar3" %}
   {% endif %}
   {% endif %}
 </section>
