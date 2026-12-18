@@ -447,6 +447,9 @@ def demo_objects() -> SimpleNamespace:
         line=batch.lines.first(),
         proposed_item=ProposedItem.objects.first(),
         proposed_change=ProposedChange.objects.first(),
+        retire_replace_change=ProposedChange.objects.get(
+            idempotency_key="demo-item-retire-replace"
+        ),
         message=Message.objects.filter(kind=Message.Kind.MESSAGE).first(),
         alice_membership=Membership.objects.get(user__email="alice@example.com", club=club),
         map_request=MapRequest.objects.first(),
@@ -552,7 +555,6 @@ EXCLUDED = {
     "characters:todo_badges": "htmx fragment for the character switcher, not a page.",
     "characters:shop_toggle": "POST only.",
     "characters:preview": "JSON endpoint for tooltip preview, not a page.",
-    "items:retire": "POST only.",
     "items:restore": "POST only.",
     "items:delete": "POST only.",
     "shops:street_settings": "POST only.",
@@ -1066,6 +1068,7 @@ def _build_pages() -> list[Page]:
         P("items-enchantment-edit", "club_admin", _c("items:enchantment_edit", "enchantment.pk")),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
+        P("items-retire", "club_admin", _c("items:retire", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),
         P("items-edit", "gm", _c("items:edit", "item.pk")),
         P("items-loot-cards-picker", "gm", _c("items:loot_cards_picker")),
@@ -1185,6 +1188,11 @@ def _build_pages() -> list[Page]:
             _c("agent_access:proposed_item_detail", "proposed_item.pk"),
         ),
         P("agent-changes", "club_admin", _c("agent_access:changes")),
+        P(
+            "agent-change-retire-replace",
+            "club_admin",
+            _c("agent_access:change_detail", "retire_replace_change.pk"),
+        ),
         P(
             "agent-change-detail",
             "club_admin",

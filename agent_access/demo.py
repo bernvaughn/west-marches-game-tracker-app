@@ -606,6 +606,15 @@ def seed(club):
             "Torches are essential adventuring gear; keep them in the catalogue.",
         )
 
+    # A pending retire with a replacement: copies of one item become another.
+    _propose(
+        connection,
+        "item_retire",
+        {"name": "Longsword", "replace_with": {"name": "Rope"}},
+        "item-retire-replace",
+        "Agent proposes folding the Longsword into Rope; every copy would be swapped.",
+    )
+
     # Starting equipment demo proposals: one pending proposal per kind.
     _seed_starting_equipment(connection, club)
 
