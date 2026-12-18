@@ -128,8 +128,8 @@ def test_seed_twice_is_idempotent(capsys):
 
 def test_balances_and_shops():
     call_command("seed_demo")
-    assert coin_balance(Character.objects.get(name="Aria Windrunner")) == 5000
-    assert coin_balance(Character.objects.get(name="Borin Stonefist")) == 2000
+    assert coin_balance(Character.objects.get(name="Aria Windrunner")) == 5200
+    assert coin_balance(Character.objects.get(name="Borin Stonefist")) == 2700
     today = datetime.date.today()
     rotations = Rotation.objects.all()
     assert rotations.filter(close_date__isnull=True, open_date__lte=today).exists()

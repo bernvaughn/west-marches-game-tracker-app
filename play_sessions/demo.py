@@ -126,3 +126,65 @@ def seed(club):
     wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
     if wren:
         AttendanceHint.objects.get_or_create(session=session3, character=wren)
+
+
+def seed_rumours(club):
+    """Three open rumours and one closed one, with interest from two players."""
+    from map.models import Location
+    from quests.models import Quest
+
+    from .models import Rumour, RumourInterest
+
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    shrine = Location.objects.filter(tile__map__club=club, name="Sunken Shrine").first()
+    quest = Quest.objects.filter(club=club, name="Maps for the Cartographer").first()
+    rows = [
+        ("Lights burn in the Sunken Shrine after dark.", {"location": shrine}, False),
+        ("The cartographer pays well for new maps.", {"quest": quest}, False),
+        ("A wolf pack prowls the north road.", {}, False),
+        ("A merchant lost a chest of silver at the ford.", {}, True),
+    ]
+    made = []
+    for text, links, closed in rows:
+        rumour, _ = Rumour.objects.get_or_create(
+            club=club,
+            text=text,
+            defaults={"created_by": gm.user if gm else None, "closed": closed, **links},
+        )
+        made.append(rumour)
+    for email in ("alice@example.com", "bob@example.com"):
+        member = Membership.objects.filter(club=club, user__email=email).first()
+        if member:
+            RumourInterest.objects.get_or_create(rumour=made[0], membership=member)
+
+
+def seed_wrapup(club):
+    """Save a wrap-up for Ruins of Karth: attendance, XP and loot."""
+    from items.models import Item
+    from ledger.services import Line
+    from player_characters.models import Character
+
+    from .wrapup import WrapupData, save_wrapup
+
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    session = PlaySession.objects.filter(club=club, title="Ruins of Karth").first()
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    borin = Character.objects.filter(club=club, name="Borin Stonefist").first()
+    pelt = Item.objects.filter(club=club, name="Wolf pelt").first()
+    if not (gm and session and aria and borin and pelt):
+        return
+    if session.wrapups.filter(undone_at__isnull=True).exists():
+        return
+    save_wrapup(
+        session,
+        gm.user,
+        WrapupData(
+            played={aria: True, borin: True},
+            recap="The party fought wolves in the ruins and split a hoard of coins.",
+            xp={aria: 300, borin: 300},
+            loot={
+                aria: [Line(coins=1500), Line(pelt, 2)],
+                borin: [Line(coins=1500)],
+            },
+        ),
+    )

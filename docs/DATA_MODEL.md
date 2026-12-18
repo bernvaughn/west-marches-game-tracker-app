@@ -93,7 +93,7 @@ The site admin "new club" form creates a club and seeds it in one transaction.
 
 ### Not seeded
 
-Characters, quests, hex maps and locations, downtime actions, ledger entries, messages, demo users, play sessions, player-written items, club mail settings. The GM creates these. Other (non-ammunition) stacked items are not seeded for a new club either; the GM converts them on the convert page or with `uv run python manage.py convert_to_stacked --club <slug>`.
+Characters, quests, hex maps and locations, downtime actions, ledger entries, messages, demo users, play sessions, player-written items, club mail settings, club goals, rumours, loot parcels, invite links, wish lists, level picks, session wrap-ups and newsletter issues. The GM creates these. Other (non-ammunition) stacked items are not seeded for a new club either; the GM converts them on the convert page or with `uv run python manage.py convert_to_stacked --club <slug>`.
 
 ### Rules
 

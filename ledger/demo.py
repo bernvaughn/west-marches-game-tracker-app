@@ -13,3 +13,27 @@ def seed(club):
         character = Character.objects.get(club=club, name=name)
         if not character.ledger_entries.exists():
             record(character, "award", [Line(coins=coins)], note="Starting coins", actor=gm)
+    seed_parcels(club)
+
+
+PARCELS = {
+    "Goblin hoard": (1500, [("Healing potion", 1), ("Torch", 2)]),
+    "Wolf den spoils": (200, [("Wolf pelt", 2)]),
+}
+
+
+def seed_parcels(club):
+    from items.models import Item
+
+    from .models import LootParcel, LootParcelLine
+
+    gm = User.objects.get(email="gm@example.com")
+    for name, (coins, lines) in PARCELS.items():
+        parcel, created = LootParcel.objects.get_or_create(
+            club=club, name=name, defaults={"coins": coins, "created_by": gm}
+        )
+        if not created:
+            continue
+        for item_name, quantity in lines:
+            item = Item.objects.get(club=club, name=item_name)
+            LootParcelLine.objects.create(parcel=parcel, item=item, quantity=quantity)
