@@ -63,7 +63,7 @@ def test_newest_first_with_dates(root, client):
     _write(root, PAST)
     html = client.get(reverse("changelog")).content.decode()
     assert html.index("v1.1.0") < html.index("v1.0.0")
-    assert "Nov 8, 2026" in html
+    assert "8 Nov 2026" in html
     assert "Not released yet" not in html
 
 
