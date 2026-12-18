@@ -14,7 +14,7 @@ from accounts.scoping import club_get_object_or_404
 
 from ..forms import SessionForm
 from ..models import PlaySession, Rumour, RumourInterest
-from ..services import cancel_session, create_sessions, update_session
+from ..services import SessionAlreadyPlayed, cancel_session, create_sessions, update_session
 
 
 def _rumour_interest(club):
@@ -137,14 +137,21 @@ def session_edit(request, club_slug, pk):
     )
 
 
+PLAYED_MESSAGE = "This session has attendance or a wrap-up, so it cannot be cancelled."
+
+
 @require_POST
 @admin_or_gm_required
 def session_cancel(request, club_slug, pk):
     """Cancel a single session (POST only)."""
     club = request.club
     session = club_get_object_or_404(request, PlaySession, pk=pk)
-    cancel_session(session)
-    messages.success(request, "Session cancelled.")
+    try:
+        cancel_session(session)
+    except SessionAlreadyPlayed:
+        messages.error(request, PLAYED_MESSAGE)
+    else:
+        messages.success(request, "Session cancelled.")
     return redirect(
         "play_sessions:session_detail",
         club_slug=club.slug,
