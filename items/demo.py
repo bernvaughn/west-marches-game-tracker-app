@@ -26,6 +26,9 @@ DEMO_DESCRIPTIONS = {
     "Hempen cord": "Thin cord twisted from hemp. Sold by the foot, it ties bundles and snares.",
 }
 
+# A demo-only item that the guild retired. No shop, quest or kit uses it.
+RETIRED_ITEM = "Faded guild token"
+
 # Demo items that are flagged as not allowed as starting equipment.
 NO_STARTING_EQUIPMENT = {"Moonstone amulet"}
 
@@ -100,6 +103,22 @@ def seed(club):
         if gm_details and not item.gm_details:
             item.gm_details = gm_details
             item.save(update_fields=["gm_details"])
+
+    # retired is a default only, so a club admin's Restore survives a re-run.
+    Item.objects.get_or_create(
+        club=club,
+        name=RETIRED_ITEM,
+        defaults={
+            "value_cp": 10,
+            "symbol": "🪙",
+            "rarity": "trivial",
+            "retired": True,
+            "description": (
+                "A brass token of the Lantern-Wrights' Guild. "
+                "The guild closed, so no shop takes it now."
+            ),
+        },
+    )
 
     # Stacked items (is_stacked=True, unit_name, value_units)
     for (

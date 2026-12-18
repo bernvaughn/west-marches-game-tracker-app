@@ -24,6 +24,8 @@ GEAR = {
     "Garrick Ashdown": {"Longsword": 1},
     "Tilda Brightwater": {"Priest's Pack": 1},
 }
+ENCHANTED_BLADE_NOTE = "Demo: an enchanted blade"
+GUILD_TOKEN_NOTE = "Demo: an old guild token"
 SPARE_PELT_NOTE = "Demo: a spare pelt"
 
 # Stacked gear for Aria (U123-U131 demo)
@@ -180,6 +182,8 @@ def seed(club):
     _give_gear(club)
     _give_stacked_gear(club)
     _give_borin_spare_pelt(club)
+    _give_borin_enchanted_blade(club)
+    _give_wren_guild_token(club)
     _seed_item_note(club)
     _open_demo_stall(club)
     _seed_borin_capacity(club)
@@ -231,6 +235,37 @@ def _give_borin_spare_pelt(club):
     if LedgerEntry.objects.filter(character=borin, note=SPARE_PELT_NOTE).exists():
         return
     record(borin, "award", [Line(pelt, 1)], note=SPARE_PELT_NOTE, actor=gm)
+
+
+def _give_borin_enchanted_blade(club):
+    """Borin holds a "Longsword +1", made by the enchanting service (U738)."""
+    from items.enchanting import get_or_create_generated_item
+    from items.models import Enchantment
+
+    ledger_demo.seed(club)
+    gm = User.objects.get(email="gm@example.com")
+    borin = Character.objects.filter(club=club, name="Borin Stonefist").first()
+    longsword = Item.objects.filter(club=club, name="Longsword").first()
+    enchantment = Enchantment.objects.for_club(club).filter(name_pattern="{base} +1").first()
+    if borin is None or longsword is None or enchantment is None:
+        return
+    if LedgerEntry.objects.filter(character=borin, note=ENCHANTED_BLADE_NOTE).exists():
+        return
+    blade = get_or_create_generated_item(longsword, enchantment, actor=gm)
+    record(borin, "award", [Line(blade, 1)], note=ENCHANTED_BLADE_NOTE, actor=gm)
+
+
+def _give_wren_guild_token(club):
+    """Wren holds one retired "Faded guild token" (U738)."""
+    ledger_demo.seed(club)
+    gm = User.objects.get(email="gm@example.com")
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    token = Item.objects.filter(club=club, name="Faded guild token").first()
+    if wren is None or token is None:
+        return
+    if LedgerEntry.objects.filter(character=wren, note=GUILD_TOKEN_NOTE).exists():
+        return
+    record(wren, "award", [Line(token, 1)], note=GUILD_TOKEN_NOTE, actor=gm)
 
 
 def _seed_item_note(club):

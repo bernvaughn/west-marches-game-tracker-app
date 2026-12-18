@@ -9,3 +9,7 @@ A fresh `seed_demo` fills the pages of the newer features, so they do not look e
 **U709 See invite links and a person waiting to join in the demo club.** As someone trying the demo club, I want invite links and a join request, so that I can see how people join. *(accounts)*
 - The club has one live labelled link, one expired link and one confirmed person waiting to join.
 - With `DEMO_MODE` on, none of them are seeded.
+
+**U738 See an enchanted item, a deactivated member and a retired item in the demo club.** As someone trying the demo club, I want one of each, so that I can see the shop's remove-enchantment list, the People "Deactivated" state and the retired mark. *(accounts)*
+- Borin holds a "Longsword +1", Dana is a deactivated member with the reason Left, and the "Faded guild token" is retired and held by Wren.
+- Running `seed_demo` again adds none of them. With `DEMO_MODE` on, Dana is not seeded.

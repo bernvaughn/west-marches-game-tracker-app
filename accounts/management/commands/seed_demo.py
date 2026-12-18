@@ -108,6 +108,7 @@ class Command(BaseCommand):
             goals_demo.seed(club)
             newsletter_demo.seed(club)
             accounts_demo.seed_invites(club)
+            accounts_demo.seed_deactivated_member(club, password)
             rewards_demo.seed(club)
 
         out = self.stdout.write

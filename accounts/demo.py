@@ -1,5 +1,7 @@
 import secrets
 
+from django.conf import settings
+
 from .models import Club, Membership, Message, SiteFeedback, User, WhitelistEntry
 
 DEMO_LOGINS = [
@@ -66,6 +68,30 @@ def seed(*, usable_passwords=True, site_admin=True):
     WhitelistEntry.objects.get_or_create(club=club, email="newplayer@example.com")
 
     return club, password
+
+
+def seed_deactivated_member(club, password):
+    """Add Dana, a member who left the club, so the People "Deactivated" state has a row.
+
+    Skipped in the demo site: sandbox seeding renames only DEMO_LOGINS emails.
+    A re-run leaves her alone, so an admin's Reactivate survives.
+    """
+    if settings.DEMO_MODE:
+        return
+    from .views.people import deactivate_membership
+
+    dana = _user("dana@example.com", "Dana", password)
+    membership, created = Membership.objects.get_or_create(user=dana, club=club)
+    if not created:
+        return
+    gm = User.objects.get(email="gm@example.com")
+    deactivate_membership(
+        club,
+        membership,
+        by=gm,
+        reason=Membership.Reason.LEFT,
+        note="Moved to a weekday table in another town.",
+    )
 
 
 def seed_invites(club):

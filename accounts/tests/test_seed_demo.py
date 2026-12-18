@@ -751,3 +751,70 @@ def test_bob_has_generic_notice():
     assert "Wolf pelt" in notice.text
     assert notice.character is not None
     assert notice.character.name == "Borin Stonefist"
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_borin_holds_an_enchanted_longsword():
+    from shops.disenchant import removable_rows
+
+    call_command("seed_demo")
+    borin = Character.objects.get(name="Borin Stonefist")
+    item = Item.objects.get(name="Longsword +1")
+    assert item.base_item.name == "Longsword"
+    assert item.enchantment.name_pattern == "{base} +1"
+    assert available_items(borin)[item.pk] == 1
+    caravan = Shop.objects.filter(club=item.club).first()
+    rows = [r for r in removable_rows(borin, caravan) if r.item.pk == item.pk]
+    assert rows
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_dana_is_a_deactivated_member():
+    call_command("seed_demo")
+    membership = Membership.objects.get(user__email="dana@example.com")
+    assert membership.deactivated_at is not None
+    assert membership.deactivated_reason == Membership.Reason.LEFT
+    assert membership.deactivated_note
+    assert not membership.is_club_admin
+    assert not membership.is_game_master
+    assert membership not in Membership.objects.current()
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_faded_guild_token_is_retired_and_unused():
+    call_command("seed_demo")
+    token = Item.objects.get(name="Faded guild token")
+    assert token.retired
+    assert not ShopStock.objects.filter(item=token).exists()
+    assert not QuestRequirement.objects.filter(item=token).exists()
+    assert not QuestReward.objects.filter(item=token).exists()
+    assert not StartingEquipmentClassLine.objects.filter(item=token).exists()
+    assert not StartingEquipmentBackgroundLine.objects.filter(item=token).exists()
+    wren = Character.objects.get(name="Wren Thistledown")
+    assert available_items(wren)[token.pk] == 1
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_second_seed_demo_keeps_new_rows_single():
+    call_command("seed_demo")
+    dana = Membership.objects.get(user__email="dana@example.com")
+    stamp = dana.deactivated_at
+    call_command("seed_demo")
+    assert Item.objects.filter(name="Longsword +1").count() == 1
+    for note in ("Demo: an enchanted blade", "Demo: an old guild token"):
+        assert LedgerEntry.objects.filter(note=note).count() == 1
+    dana.refresh_from_db()
+    assert dana.deactivated_at == stamp
+    assert Item.objects.get(name="Faded guild token").retired
+
+
+@pytest.mark.story("U738")
+@pytest.mark.django_db
+def test_no_deactivated_member_in_demo_mode(settings):
+    settings.DEMO_MODE = True
+    call_command("seed_demo")
+    assert not User.objects.filter(email="dana@example.com").exists()
