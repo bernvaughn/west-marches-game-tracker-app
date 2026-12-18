@@ -22,6 +22,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Coin bags for starting equipment level rows | 2026-12-10 ([#953](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/953)) | `seed_coin_bags` | `coin_bags` |
 | Item tags (ten SRD tags and tagged SRD items) | 2026-12-11 ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_item_tags` | `item_tags` |
 | Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-11 ([#912](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/912)) | `seed_item_weights --all --apply` | `bundle_weights` |
+| SRD weights fixed on seven items and filled on sixteen more | 2026-12-18 (U154) | `seed_item_weights --all --apply` | `srd_item_weights` |
 | Owner's example enchantments | 2026-12-12 ([#1005](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/1005)) | `seed_enchantments` | `enchantments` |
 | SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` | `srd_features` |
 | SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` | `srd_multiclass` |
@@ -141,7 +142,7 @@ Adds the General Store, run by Mabel Packwell, stocked with the basic adventurin
 
 Needed for clubs created before 2026-12-10. Clubs from 2026-11-24 only have 15 weights, so they need it too.
 
-Fills in the SRD weight on seeded items whose weight is blank. It also corrects known stale stacked-item weights (Ball Bearings, Caltrops, Spikes Iron, Crossbow Bolts, Arrows) that were seeded with per-unit weights and weight_units=1. It never changes a weight that an admin set, other than the listed stale values. `--all` covers every club.
+Fills in the SRD weight on seeded items whose weight is blank. It also corrects known stale stacked-item weights (Ball Bearings, Caltrops, Spikes Iron, Crossbow Bolts, Arrows) that were seeded with per-unit weights and weight_units=1. It also corrects Waterskin, Manacles, Pole, Pot Iron, Ram Portable and Bullseye Lantern, and clears the Emblem weight, but only while the row still holds the old seeded value. It never changes a weight that an admin set, other than the listed stale values. `--all` covers every club.
 
 ### `seed_coin_bags (--club <slug> | --all) [--apply]`
 
