@@ -26,6 +26,8 @@ BUDGETS = {
     "gm_items": 41,
     "gm_quest_form": 32,
     "gm_shop": 42,
+    "player_rewards": 29,
+    "gm_grant": 34,
 }
 
 ITEM_TARGET = 1000
@@ -75,9 +77,10 @@ def check_budget(page, count, ceiling, origins):
 @pytest.mark.story("U562")
 @pytest.mark.django_db
 def test_pages_stay_within_query_budgets():
-    from accounts.models import Club, User
+    from accounts.models import Club, Message, User
     from items.models import Item
     from player_characters.models import Character
+    from rewards.models import RewardRequest
     from shops.models import Shop
 
     call_command("seed_demo", stdout=io.StringIO())
@@ -91,6 +94,8 @@ def test_pages_stay_within_query_budgets():
     gm = User.objects.get(email="gm@example.com")
     sheet = Character.objects.filter(club=club, owner__user=alice).first()
     shop = Shop.objects.filter(club=club).order_by("pk").first()
+    aria = Character.objects.get(club=club, name="Aria Windrunner")
+    open_request = RewardRequest.objects.get(character=aria, message__status=Message.Status.OPEN)
 
     def u(name, *args):
         return reverse(name, args=[slug, *args])
@@ -105,6 +110,8 @@ def test_pages_stay_within_query_budgets():
         ("gm_items", gm, u("items:index")),
         ("gm_quest_form", gm, u("quests:create")),
         ("gm_shop", gm, u("shops:detail", shop.pk)),
+        ("player_rewards", alice, u("rewards:character_rewards", aria.pk)),
+        ("gm_grant", gm, u("rewards:grant", open_request.pk)),
     ]
     assert {p[0] for p in pages} == set(BUDGETS)
     errors = []

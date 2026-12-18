@@ -153,10 +153,31 @@ NEW_PAGES_2 = {
 }  # fmt: skip
 
 
+# Pages added for the rewards demo.
+NEW_PAGES_3 = {
+    "rewards-request-new",
+    "rewards-character",
+    "rewards-grant",
+    "rewards-decline-modal",
+    "play-sessions-wrapup-rewards",
+    "play-sessions-detail-rewards",
+}
+
+
+@pytest.mark.story("U701")
+@pytest.mark.story("U702")
+@pytest.mark.story("U704")
+@pytest.mark.story("U705")
+@pytest.mark.story("U706")
+@pytest.mark.story("U707")
+def test_reward_pages_are_in_the_list():
+    assert NEW_PAGES_3 <= {p.name for p in PAGES}
+
+
 @pytest.mark.story("U666")
 @pytest.mark.story("U698")
 def test_new_pages_are_in_the_list():
-    assert NEW_PAGES | NEW_PAGES_2 <= {p.name for p in PAGES}
+    assert NEW_PAGES | NEW_PAGES_2 | NEW_PAGES_3 <= {p.name for p in PAGES}
 
 
 @pytest.mark.story("U666")
@@ -168,7 +189,7 @@ def test_removing_a_page_is_caught(demo):
     def views(page):
         return {resolve(urlsplit(u(demo)).path).view_name for u in (page.url, page.modal_url) if u}
 
-    for name in NEW_PAGES | NEW_PAGES_2:
+    for name in NEW_PAGES | NEW_PAGES_2 | NEW_PAGES_3:
         page = next(p for p in PAGES if p.name == name)
         others = set().union(*(views(p) for p in PAGES if p.name != name))
         lost = views(page) - others

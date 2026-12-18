@@ -143,5 +143,6 @@ def test_seed_demo_idempotent(db):
     call_command("seed_demo")
     call_command("seed_demo")
     aria = Character.objects.get(name="Aria Windrunner")
-    assert services.balance(aria) == 2
+    # Attendance at "The Drowned Mill" (rewards demo) adds one point.
+    assert services.balance(aria) == 3
     assert Club.objects.count() >= 1
