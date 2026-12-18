@@ -103,7 +103,7 @@ fieldset.wm-field > legend { float: none; width: auto; padding: 0; font-size: va
 .wm-data-table th.num.wm-num-wrap, .wm-data-table td.num.wm-num-wrap { white-space: normal; }
 .table .actions, .wm-data-table .actions { text-align: right; white-space: nowrap; }
 .wm-data-table { width: 100%; }
-.wm-data-empty td { text-align: center; color: var(--wm-text-muted); padding: var(--wm-space-5) var(--wm-space-3); }
+.wm-data-empty td { padding: var(--wm-space-2); background: transparent; box-shadow: none; border-bottom: 0; }
 .wm-table-scroll { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--wm-radius-md);
   background:
     linear-gradient(to right, var(--wm-surface) 30%, transparent) left center / 24px 100% no-repeat local,
@@ -168,7 +168,14 @@ main > .wm-messages:first-child, .wm-page-header + .wm-messages { margin-top: va
 @media print { .wm-main { max-width: none; } }
 .wm-page-header { margin-bottom: var(--wm-space-5); }
 .wm-page-header-row { display: flex; flex-wrap: wrap; gap: var(--wm-space-3); align-items: center; justify-content: space-between; }
-.wm-page-header h1 { margin: 0; }
+.wm-page-header h1 { margin: 0; overflow-wrap: break-word; }
+.wm-page-header-row > :first-child { flex: 1 1 100%; min-width: 0; }
+.wm-page-header-row > .wm-page-actions { flex: 1 1 100%; justify-content: flex-start; }
+@media (min-width: 576px) {
+  .wm-page-header-row { flex-wrap: nowrap; }
+  .wm-page-header-row > :first-child { flex: 1 1 auto; }
+  .wm-page-header-row > .wm-page-actions { flex: 0 1 auto; justify-content: flex-end; }
+}
 .wm-page-subtitle { color: var(--wm-text-muted); margin: var(--wm-space-1) 0 0; }
 .wm-page-actions { display: flex; flex-wrap: wrap; gap: var(--wm-space-2); align-items: center; }
 .wm-breadcrumbs { font-size: var(--wm-text-sm); color: var(--wm-text-muted); margin-bottom: var(--wm-space-2); }
@@ -262,6 +269,11 @@ a.wm-chip:hover { color: var(--wm-accent); }
 .wm-empty { text-align: center; padding: var(--wm-space-6) var(--wm-space-4); color: var(--wm-text-muted); border: 1px dashed var(--wm-border); border-radius: var(--wm-radius-lg); background: var(--wm-surface-sunken); }
 .wm-empty .wm-icon { font-size: 2rem; display: block; margin: 0 auto var(--wm-space-2); }
 .wm-empty p { margin: 0 0 var(--wm-space-3); }
+.wm-empty--compact { padding: var(--wm-space-3); }
+.wm-empty--compact .wm-icon { font-size: 1.25rem; }
+.wm-empty--compact p { margin-bottom: var(--wm-space-2); }
+.wm-empty--compact p:last-child { margin-bottom: 0; }
+.wm-print-btn { display: inline-flex; align-items: center; gap: var(--wm-space-1); }
 
 /* ---- Banner: a full-width band OUTSIDE the card, tinted by a shop preset ---- */
 .wm-banner { --wm-banner-bg: var(--wm-shop-parchment-deep); background: var(--wm-banner-bg); color: var(--wm-on-accent);
