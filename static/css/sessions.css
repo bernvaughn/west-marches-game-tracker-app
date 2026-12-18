@@ -323,3 +323,9 @@
   .wm-campaign-table .coming-up-row,
   .wm-campaign-table .coming-up-list > li .coming-up-row { rotate: none; }
 }
+
+/* Improved Initiative picker: tall tap targets on a phone. */
+@media (max-width: 575.98px) {
+  .wm-initiative-label { min-height: var(--wm-size-touch); }
+  .wm-initiative-next { width: 100%; }
+}
