@@ -39,3 +39,8 @@ A feat, feature or option lists effects. The app works out the sheet numbers fro
 
 **U634 The combat box, print pack and slips show the worked numbers.** As a player, I want the printed pages to show the worked numbers, so that paper matches the screen. *(player_characters)*
 - AC, max HP and passive Perception show the worked value.
+
+**U635 The club ledger and People list read well on a phone.** As a club admin, I want each ledger entry and each member to show as a labelled card on a phone, so that no text is cut off. *(ledger)*
+- Ledger and downtime point rows stack as cards below 576 px.
+- Ledger filters show one per row.
+- People actions show words.

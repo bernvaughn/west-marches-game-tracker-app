@@ -9,17 +9,17 @@
     <button class="btn btn-sm btn-outline-secondary" type="submit" data-wm-tooltip title="Show only point entries of this kind.">Filter</button>
   </form>
   {% if page_obj.object_list %}
-  <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+  <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-stack-table">
     <thead><tr><th>Date</th>{% if show_character %}<th>Character</th>{% endif %}<th>Kind</th><th>Points</th><th>Note</th><th>By</th></tr></thead>
     <tbody>
     {% for e in page_obj %}
     <tr>
       <td class="wm-date">{{ e.date|date }}</td>
       {% if show_character %}<td>{{ e.character.name }}</td>{% endif %}
-      <td>{{ e.get_kind_display }}</td>
-      <td><span class="{% if e.delta > 0 %}wm-credit{% else %}wm-debit{% endif %}">{{ e.delta|stringformat:"+d" }}</span></td>
-      <td>{{ e.note }}</td>
-      <td>{% if e.created_by %}{{ e.created_by.display_name|default:e.created_by.email }}{% else %}System{% endif %}</td>
+      <td data-label="Kind">{{ e.get_kind_display }}</td>
+      <td data-label="Points"><span class="{% if e.delta > 0 %}wm-credit{% else %}wm-debit{% endif %}">{{ e.delta|stringformat:"+d" }}</span></td>
+      <td data-label="Note">{{ e.note }}</td>
+      <td data-label="By">{% if e.created_by %}{{ e.created_by.display_name|default:e.created_by.email }}{% else %}System{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
