@@ -38,6 +38,11 @@ class Item(models.Model):
         default=False,
         verbose_name="Not allowed as starting equipment",
     )
+    is_srd = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Seeded from the SRD. Set by the seeders, not by the item form.",
+    )
     unit_name = models.CharField(max_length=40, blank=True)
     value_units = models.PositiveIntegerField(default=1)
     weight_hundredth_lb = models.PositiveIntegerField(

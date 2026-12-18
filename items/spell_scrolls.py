@@ -89,6 +89,7 @@ def import_spell_scrolls(
                 magic_type=MagicType.SCROLL,
                 value_cp=prices_cp.get(level, DEFAULT_PRICES_GP[level] * 100),
                 no_starting_equipment=True,
+                is_srd=True,
             )
         )
     if to_create:
