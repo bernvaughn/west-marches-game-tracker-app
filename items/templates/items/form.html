@@ -10,7 +10,7 @@
   {% if magic_request %}
     <input type="hidden" name="magic_request" value="{{ magic_request.pk }}">
   {% endif %}
-  {{ form }}
+  {% include "items/_item_form_fields.html" %}
   {% include "items/_references_panel.html" %}
   <div class="wm-form-actions">
     <button type="submit" class="btn btn-primary">Save</button>
@@ -23,7 +23,7 @@
   {% if magic_request %}
     <input type="hidden" name="magic_request" value="{{ magic_request.pk }}">
   {% endif %}
-  {{ form }}
+  {% include "items/_item_form_fields.html" %}
   {% include "items/_references_panel.html" %}
   {% if convert_url %}
     <div class="mt-3">

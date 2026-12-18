@@ -56,11 +56,18 @@ def test_invalid_rarity_refused(login, club_admin, club):
     assert not Item.objects.filter(name="Lantern").exists()
 
 
-def test_form_page_shows_all_ranges(login, club_admin, club):
+def hint_text(body):
+    start = body.index("data-rarity-hint")
+    start = body.index(">", body.index("data-rarity-texts", start)) + 1
+    return body[start : body.index("</span>", start)]
+
+
+def test_form_page_hint_and_all_ranges(login, club_admin, club):
     body = login(club_admin).get(url("create", club)).content.decode()
+    assert hint_text(body) == "Pick a rarity to see a suggested value."
+    assert "data-rarity-select" in body and "item_rarity.js" in body
     for label in LABELS.values():
         assert label in body
-    assert "data-rarity-select" in body and "item_rarity.js" in body
 
 
 def test_modal_shows_hint(login, club_admin, club):
@@ -68,6 +75,21 @@ def test_modal_shows_hint(login, club_admin, club):
     for label in LABELS.values():
         assert label in body
     assert "data-rarity-hint" in body and "item_rarity.js" in body
+
+
+@pytest.mark.story("U654")
+def test_edit_page_shows_one_band(login, club_admin, club, item):
+    item.rarity = "rare"
+    item.save()
+    body = login(club_admin).get(url("edit", club, item.pk)).content.decode()
+    assert hint_text(body) == "Suggested value: Rare 501–5,000 gp"
+
+
+@pytest.mark.story("U654")
+def test_bound_post_error_keeps_posted_rarity_line(login, club_admin, club):
+    r = login(club_admin).post(url("create", club), data(name="", rarity="uncommon"))
+    assert r.status_code == 200
+    assert hint_text(r.content.decode()).startswith("Suggested value: Uncommon 101–500 gp")
 
 
 def test_detail_shows_rarity_only_when_set(login, player, club, item):
