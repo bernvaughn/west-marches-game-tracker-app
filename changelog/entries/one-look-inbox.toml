@@ -1,0 +1,3 @@
+summary = "In the Give coins sheet, Review is now the main button and sits last. Inbox dates, badges, empty cells and the empty review inbox match the rest of the app."
+audience = "gm"
+stories = ["U640", "U641", "U642", "U645", "U660"]
