@@ -1,0 +1,3 @@
+summary = "The twelve SRD classes now come with their hit die. A hit die you set yourself is never changed."
+audience = "admin"
+stories = ["U740"]

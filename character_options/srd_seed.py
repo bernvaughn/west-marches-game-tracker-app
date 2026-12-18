@@ -16,6 +16,9 @@ of the same edition when all five are blank. It changes no other field.
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
 when its list is empty. A list a club set is never overwritten. Each fill is checked with
 `effect_errors` first; a bad list is a conflict and writes nothing.
+
+It fills a blank `hit_die` on a class with an SRD name (see `srd.hit_dice`). A die a club set
+is never changed, and a class with another name is left blank.
 """
 
 from dataclasses import dataclass, field
@@ -36,6 +39,7 @@ from character_options.models import (
     Subclass,
 )
 from character_options.srd import iter_srd_modules, module_edition, resolve_edition
+from character_options.srd.hit_dice import hit_die_for
 
 # SRD species added to DEFAULT_SPECIES after clubs existed.
 CATCH_UP_SPECIES = ("Goliath",)
@@ -57,6 +61,7 @@ class SeedReport:
     marked_first: int = 0
     filled: int = 0
     filled_effects: int = 0
+    filled_hit_dice: int = 0
     created_species: list = field(default_factory=list)
     kept_edited: list = field(default_factory=list)
 
@@ -258,6 +263,18 @@ def _find(model, club, name, **extra):
     return model.objects.for_club(club).filter(name__iexact=name, **extra).first()
 
 
+def _fill_hit_dice(club, report):
+    """Fill a blank hit die on classes with an SRD name. Both editions share the die."""
+    for row in CharacterClass.objects.for_club(club).filter(hit_die__isnull=True):
+        die = hit_die_for(row.name)
+        if die is None:
+            continue
+        row.hit_die = die
+        row.save(update_fields=["hit_die"])
+        report.filled_hit_dice += 1
+        report.lines.append(f"  Class: {row.name}: filled hit die d{die}")
+
+
 def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
     """Add missing SRD features, subclasses and feats to a club.
 
@@ -300,6 +317,7 @@ def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
                 if source_field == "character_class":
                     _seed_subclasses(club, option, srd.subclasses, report, inherited, editions)
         _seed_feats(club, report, editions)
+        _fill_hit_dice(club, report)
         report.marked_first = class_roles.mark_first_class_traits(club)
         if report.marked_first:
             report.lines.append(f"  Marked {report.marked_first} Core Traits as first class only")

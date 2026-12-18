@@ -8,7 +8,7 @@ adds what is missing. It never changes an existing entry, except to fill blank u
 recharge and level tables, and blank effects, on SRD rows that the club did not edit.
 It lists each edited SRD row it kept. It never creates a class or background.
 It creates a species only from a short catch-up list (Goliath).
-Safe to run twice.
+It fills a blank hit die on SRD classes. Safe to run twice.
 
 Use ``--club <slug>`` for one club or ``--all`` for every club.
 """
@@ -29,6 +29,7 @@ class Command(BaseCommand):
         "except to fill blank uses, recharge and level tables, and blank effects, "
         "on unedited SRD rows. "
         "Lists the edited SRD rows it kept. "
+        "Fills a blank hit die on SRD classes. "
         "Creates a missing Goliath species."
     )
 
@@ -60,6 +61,7 @@ class Command(BaseCommand):
         total_skipped = 0
         total_filled = 0
         total_filled_effects = 0
+        total_filled_hit_dice = 0
         total_kept_edited = 0
         for club in clubs:
             self.stdout.write(f"Seeding SRD features for club '{club.name}' ({club.slug})")
@@ -79,6 +81,8 @@ class Command(BaseCommand):
             total_filled += report.filled
             self.stdout.write(f"  Filled effects: {report.filled_effects}")
             total_filled_effects += report.filled_effects
+            self.stdout.write(f"  Filled hit dice: {report.filled_hit_dice}")
+            total_filled_hit_dice += report.filled_hit_dice
             if report.created_species:
                 names = ", ".join(report.created_species)
                 self.stdout.write(f"  Created species: {len(report.created_species)} ({names})")
@@ -104,6 +108,7 @@ class Command(BaseCommand):
                 self.stdout.write(f"  Added {kind}: {count}")
             self.stdout.write(f"  Filled numbers: {total_filled}")
             self.stdout.write(f"  Filled effects: {total_filled_effects}")
+            self.stdout.write(f"  Filled hit dice: {total_filled_hit_dice}")
             self.stdout.write(f"  Created species: {total_created_species}")
             self.stdout.write(f"  Kept edited SRD rows: {total_kept_edited}")
             self.stdout.write(f"  Skipped (already there): {total_skipped}")
