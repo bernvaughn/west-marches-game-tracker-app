@@ -6,7 +6,7 @@
       {{ title }}
     </h3>
     {% if badge and badge > 0 %}
-    <span class="badge text-bg-primary badge-pill">{{ badge }}</span>
+    {% include "components/badge.html" with status="info" text=badge %}
     {% endif %}
   </div>
   <div class="card-body p-0">
@@ -19,7 +19,7 @@
           <span>{{ item.label }}</span>
           {% if item.subtext %}<small class="text-muted ms-2">{{ item.subtext }}</small>{% endif %}
         </a>
-        {% if item.badge %}<span class="badge text-bg-secondary">{{ item.badge }}</span>{% endif %}
+        {% if item.badge %}{% include "components/badge.html" with status="neutral" text=item.badge %}{% endif %}
       </li>
       {% endfor %}
     </ul>

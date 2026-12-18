@@ -166,12 +166,6 @@ BADGE_ALLOWLIST = {
     "shops/templates/shops/browse/_enchanting.html": "raw badge; " + L2,
     "shops/templates/shops/browse/_shelves.html": "raw badge; " + L2,
     "shops/templates/shops/browse/_stock.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_consumables.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_map.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_messages.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_notices.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_player_shop.html": "raw badge; " + L2,
-    "templates/accounts/_dashboard_section.html": "raw badge; " + L2,
     "templates/starting_equipment/magic/_picker_results.html": "raw badge; " + L2,
 }
 STATUS_CELL_RE = re.compile(

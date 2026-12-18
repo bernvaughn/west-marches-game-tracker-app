@@ -19,7 +19,7 @@
             {% if item.subtext %}<small class="text-muted">{{ item.subtext }}</small>{% endif %}
           </span>
         </a>
-        {% if item.badge %}<span class="badge text-bg-secondary flex-shrink-0">{{ item.badge }}</span>{% endif %}
+        {% if item.badge %}<span class="flex-shrink-0">{% include "components/badge.html" with status="neutral" text=item.badge %}</span>{% endif %}
       </li>
       {% endfor %}
     </ul>
