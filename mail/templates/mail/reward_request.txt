@@ -1,0 +1,12 @@
+{% autoescape off %}
+{{ text }}
+
+See your rewards: {{ rewards_url }}
+
+{{ extra_text }}
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}
