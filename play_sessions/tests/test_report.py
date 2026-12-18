@@ -561,6 +561,7 @@ def test_csv_tab_and_return_guarded(client, prefix):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.story("U658")
 def test_labels_are_visible(client):
     """The From and To labels should be visible (no visually-hidden class)."""
     club = _make_club()
@@ -585,6 +586,7 @@ def test_labels_are_visible(client):
     assert "visually-hidden" not in end_label.get("class", [])
 
 
+@pytest.mark.story("U658")
 def test_zero_row_for_character_with_no_attendance(client):
     """A character who never played should have a row with 0 sessions."""
     club = _make_club()
@@ -627,6 +629,7 @@ def test_zero_row_for_character_with_no_attendance(client):
             break
 
 
+@pytest.mark.story("U658")
 def test_character_sorting_by_sessions_and_name(client):
     """Characters with more sessions should appear before those with zero sessions,
     and ties are sorted by name case‑insensitively."""
@@ -657,6 +660,7 @@ def test_character_sorting_by_sessions_and_name(client):
     assert names_and_counts == expected
 
 
+@pytest.mark.story("U658")
 def test_archived_character_exclusion_and_inclusion(client):
     """Archived characters are excluded if they have no sessions in range,
     but included if they have sessions in range."""
