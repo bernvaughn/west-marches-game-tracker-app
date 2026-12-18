@@ -1,0 +1,8 @@
+{% load units %}<div class="wm-reward-item" data-item-row>
+  {{ n.non_field_errors }}{{ n.id }}
+  {{ n.item.as_field_group }}
+  {{ n.quantity.as_field_group }}
+  {% if n.instance.item %}<div class="wm-reward-item-value text-muted small">Value: {{ n.instance.item|item_value }}</div>{% endif %}
+  {% if n.DELETE %}<div class="form-check" data-delete-fallback>{{ n.DELETE }} <label class="form-check-label" for="{{ n.DELETE.id_for_label }}">Remove</label></div>{% endif %}
+  <button type="button" class="btn btn-outline-danger btn-sm" data-remove-row hidden>Remove</button>
+</div>
