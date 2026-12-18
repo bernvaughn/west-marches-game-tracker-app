@@ -38,13 +38,14 @@ def propose_option_feature(
     choice_kind: str = "",
     choice_count: int = 0,
     choice_from: list[str] | None = None,
-    options: list[dict[str, str]] | None = None,
+    options: list[dict[str, Any]] | None = None,
     class_role: str = "any",
     uses_kind: str = "",
     uses_count: int = 0,
     uses_ability: str = "",
     recharge: str = "",
     level_table: dict[str, Any] | None = None,
+    effects: list[dict[str, Any]] | None = None,
     edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -75,6 +76,10 @@ def propose_option_feature(
     1 to 20 rows with levels 1 to 20 that rise, and one text value of 0 to 20
     chars per column.
     character_options.rules.validate_feature is the shared check.
+
+    `effects` lists what the feature does to sheet numbers; see effects_rule in
+    describe_mcp topic character_build. Each option may hold `effects`. Left
+    out on an update, the effects and the option effects stay.
 
     `edition` is 2014, 2024 or both ("" is both). Names clash only within an
     edition. The source must cover the edition: a 2024 source takes only 2024
@@ -108,6 +113,7 @@ def propose_option_feature(
             "uses_ability": uses_ability,
             "recharge": recharge,
             "level_table": level_table,
+            "effects": effects,
             "edition": edition,
         },
         note,
@@ -130,13 +136,14 @@ def propose_option_feature_update(
     choice_kind: str | None = None,
     choice_count: int | None = None,
     choice_from: list[str] | None = None,
-    options: list[dict[str, str]] | None = None,
+    options: list[dict[str, Any]] | None = None,
     class_role: str | None = None,
     uses_kind: str | None = None,
     uses_count: int | None = None,
     uses_ability: str | None = None,
     recharge: str | None = None,
     level_table: dict[str, Any] | None = None,
+    effects: list[dict[str, Any]] | None = None,
     edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -168,6 +175,10 @@ def propose_option_feature_update(
     1 to 20 rows with levels 1 to 20 that rise, and one text value of 0 to 20
     chars per column. Send {} to clear the table.
     character_options.rules.validate_feature is the shared check.
+
+    `effects` lists what the feature does to sheet numbers; see effects_rule in
+    describe_mcp topic character_build. Each option may hold `effects`. Left
+    out on an update, the effects and the option effects stay.
 
     `edition` is 2014, 2024 or both ("" is both). Names clash only within an
     edition. The source must cover the edition: a 2024 source takes only 2024
@@ -201,6 +212,7 @@ def propose_option_feature_update(
             "uses_ability": uses_ability,
             "recharge": recharge,
             "level_table": level_table,
+            "effects": effects,
             "edition": edition,
         },
         note,

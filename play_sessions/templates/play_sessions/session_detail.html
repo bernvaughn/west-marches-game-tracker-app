@@ -6,7 +6,9 @@
 {% url 'play_sessions:calendar' club.slug as calendar_url %}
 {% include "components/page_header.html" with title=session.title back_url=calendar_url back_label="Back to Sessions" %}
 
-<div class="card mb-3">
+<div class="wm-themed wm-theme-sessions wm-campaign-table">
+<span class="wm-themed-decor wm-campaign-candle" aria-hidden="true"></span>
+<div class="card mb-3 wm-campaign-note">
   <div class="card-body">
     <dl class="row mb-0">
       <dt class="col-sm-2">Date</dt>
@@ -40,4 +42,5 @@
 {% empty %}
 <p class="text-muted">No sections available.</p>
 {% endfor %}
+</div>
 {% endblock %}

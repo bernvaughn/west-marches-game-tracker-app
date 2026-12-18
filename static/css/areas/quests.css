@@ -34,6 +34,7 @@
 .wm-stamp--done { color: var(--wm-stamp-done); }
 
 .wm-notice--faded { opacity: .6; filter: grayscale(1); }
+[data-bs-theme="dark"] .wm-notice--faded { opacity: .85; }
 .wm-notice--large { max-width: 40rem; margin-inline: auto; margin-bottom: var(--wm-space-5); padding: var(--wm-space-6) var(--wm-space-5) var(--wm-space-5); }
 
 /* U136: per-requirement progress under a board notice. */

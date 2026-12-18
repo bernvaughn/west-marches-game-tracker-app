@@ -20,6 +20,11 @@
           <label class="form-label" for="opt-desc-{{ opt.pk }}">Description</label>
           <textarea name="description" id="opt-desc-{{ opt.pk }}" class="form-control" rows="2" maxlength="1000">{{ opt.description }}</textarea>
         </div>
+        {% for t in opt.effect_texts %}<div class="wm-text-sm">{{ t }}</div>{% endfor %}
+        <details class="mb-2"{% if opt.effects_formset.total_error_count %} open{% endif %}>
+          <summary>Effects ({{ opt.effect_texts|length }})</summary>
+          {% include "character_options/_effects_fields.html" with formset=opt.effects_formset %}
+        </details>
         <button type="submit" class="btn btn-sm btn-outline-primary">Save option</button>
       </form>
       <div class="d-flex gap-2 mt-2">

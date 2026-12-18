@@ -1,8 +1,9 @@
 from django.shortcuts import render
+from django.utils import timezone
 
 from accounts.permissions import admin_or_gm_required
 
-from .economy import DEFAULT_WEEKS, RANGES, weekly_flows
+from .economy import DEFAULT_WEEKS, RANGES, snapshot_dates, wealth_by_level, weekly_flows
 
 
 @admin_or_gm_required
@@ -13,9 +14,11 @@ def index(request, club_slug):
         weeks = DEFAULT_WEEKS
     if weeks not in RANGES:
         weeks = DEFAULT_WEEKS
+    today = timezone.localdate()
     context = {
         "club": request.club,
-        "flows": weekly_flows(request.club, weeks),
+        "flows": weekly_flows(request.club, weeks, today=today),
+        "wealth": wealth_by_level(request.club, snapshot_dates(weeks, today)),
         "weeks": weeks,
         "ranges": RANGES,
     }

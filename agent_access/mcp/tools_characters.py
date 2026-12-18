@@ -57,7 +57,9 @@ def get_character(
       `lines` = list of `{item_id, item_name, quantity, coins, coins_formatted}`.
     - `history_total`, `has_more`, `offset`, `limit` for paging.
     - `build` = `{total_level, level_is_blank, proficiency_bonus, class_levels, saves,
-      skills, features, pending_choices}`, from the character build core.
+      skills, features, pending_choices, sheet_numbers, pending_parts}`, from the
+      character build core. `sheet_numbers` holds each worked number (total, base,
+      lines, adjustment). Each pick and each granted feature carries `parts`.
 
     Never returns: owner email, character `description`, `created_by`, `source_message`.
     Ledger `note` is blanked on entries that have a `source_message` (it may refer

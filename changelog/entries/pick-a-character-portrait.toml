@@ -1,0 +1,3 @@
+summary = "You can pick a portrait and a colour for your character on its edit page. Portraits that match its species or class come first."
+audience = "everyone"
+stories = ["U606", "U607"]

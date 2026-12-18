@@ -5,7 +5,7 @@
 {% if status_changes is not None %}
 {% include "components/section_open.html" with title="Deaths and archives" %}
 {% if status_changes.object_list %}
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-stack-table">
   <thead><tr>
     <th>Date</th>
     {% if not character %}<th>Character</th>{% endif %}
@@ -24,7 +24,7 @@
       {% include "components/character_chip.html" with name=c.character.name url=sheet_url %}
     </td>
     {% endif %}
-    <td>
+    <td data-label="Event">
       {% if c.kind == "died" %}
       {% include "components/badge.html" with status="danger" text=c.get_kind_display %}
       {% elif c.kind == "revived" %}
@@ -37,15 +37,15 @@
       {{ c.get_kind_display }}
       {% endif %}
     </td>
-    <td>{{ c.note|default:"—" }}</td>
-    <td class="wm-col-optional">
+    <td data-label="Note">{{ c.note|default:"—" }}</td>
+    <td class="wm-col-optional" data-label="By">
       {% if c.by %}
         {{ c.by.user.display_name|default:c.by.user.email }}
       {% else %}
         System
       {% endif %}
     </td>
-    <td class="wm-col-optional">{{ c.at|date:"j M Y H:i" }}</td>
+    <td class="wm-col-optional" data-label="When">{{ c.at|date:"j M Y H:i" }}</td>
   </tr>
   {% endfor %}
   </tbody>

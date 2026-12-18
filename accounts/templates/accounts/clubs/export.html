@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Export {{ club.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Export this club" subtitle=club.name %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Full copy of the club" %}
+<p>The file holds every club record as JSON. People appear by display name only. It leaves out emails, passwords and tokens. The file stays ready to download for {{ keep_days }} days.</p>
+<div id="club-export-list"{% if busy %} hx-get="{{ request.path }}" hx-trigger="every 10s" hx-select="#club-export-list" hx-swap="outerHTML"{% endif %}>
+  <form method="post" class="wm-form-actions">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary"{% if busy %} disabled{% endif %}>Make a new export</button>
+    <a class="btn btn-outline-secondary" href="{% url 'accounts:club_settings' club.slug %}">Back to settings</a>
+  </form>
+  {% if busy %}
+  <p class="mt-3" role="status">An export is being made. It can take a few minutes. This page updates by itself.</p>
+  {% endif %}
+  {% if exports %}
+  <div class="table-responsive mt-3">
+    <table class="table align-middle">
+      <thead>
+        <tr><th scope="col">Asked for</th><th scope="col">State</th><th scope="col">Size</th><th scope="col">Expires / Download</th></tr>
+      </thead>
+      <tbody>
+      {% for export in exports %}
+        <tr>
+          <td>{{ export.created|date:"j M Y H:i" }}</td>
+          <td>{% if export.is_expired %}Expired{% else %}{{ export.get_status_display }}{% endif %}{% if export.status == "failed" and export.error %}<div class="small text-danger">{{ export.error }}</div>{% endif %}</td>
+          <td>{% if export.is_live %}{{ export.size_bytes|filesizeformat }}{% endif %}</td>
+          <td>{% if export.is_live %}<a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:club_export_download' club.slug export.pk %}">Download</a> <span class="small text-body-secondary">until {{ export.expires_at|date:"j M Y H:i" }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="mt-3 text-body-secondary">No exports yet.</p>
+  {% endif %}
+</div>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

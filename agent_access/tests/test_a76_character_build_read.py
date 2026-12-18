@@ -96,6 +96,7 @@ def test_feats_order_filter_and_fields(call, secret, club, other_club):
         "is_active",
         "is_srd",
         "edition",
+        "effects",
     }
     err, res = call(secret, "list_feats", category="origin")
     assert [f["name"] for f in _data(res)["feats"]] == ["Alert", "Tough"]
@@ -163,6 +164,7 @@ def test_features_order_and_fields(call, secret, sources):
         "uses_ability",
         "recharge",
         "level_table",
+        "effects",
         "subclasses",
         "options",
     }
@@ -174,6 +176,7 @@ def test_features_order_and_fields(call, secret, sources):
         "description",
         "sort_order",
         "is_active",
+        "effects",
     }
     err, res = call(secret, "list_option_features", limit=2, offset=3)
     data = _data(res)

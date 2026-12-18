@@ -2,10 +2,10 @@
 .agenda-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: .75rem; }
 .agenda-month { margin: 0; font-size: 1.25rem; }
 .agenda-row { display: grid; grid-template-columns: repeat(7, 1fr); }
-.agenda-cell-head { padding: .25rem .5rem; font-weight: 600; color: var(--bs-secondary-color, #666); }
-.agenda-week { border-top: 1px solid var(--bs-border-color, #ddd); }
-.agenda-day { min-height: 1.75rem; padding: .125rem .375rem; border-left: 1px solid var(--bs-border-color, #ddd); display: flex; justify-content: space-between; }
-.agenda-day:last-child { border-right: 1px solid var(--bs-border-color, #ddd); }
+.agenda-cell-head { padding: .25rem .5rem; font-weight: 600; color: var(--wm-text-muted); }
+.agenda-week { border-top: 1px solid var(--wm-border); }
+.agenda-day { min-height: 1.75rem; padding: .125rem .375rem; border-left: 1px solid var(--wm-border); display: flex; justify-content: space-between; }
+.agenda-day:last-child { border-right: 1px solid var(--wm-border); }
 .agenda-day--other { opacity: .45; }
 .agenda-day--today .agenda-daynum { font-weight: 700; text-decoration: underline; }
 .agenda-plus { text-decoration: none; opacity: .5; }
@@ -45,5 +45,27 @@
 .agenda-bar--session { color: var(--wm-text); background: var(--wm-neutral-bg); font-weight: 600; }
 .agenda-swatch { display: inline-block; width: 1rem; height: .75rem; border-radius: .25rem; border: 1px solid currentColor; vertical-align: middle; }
 .agenda-badge { display: inline-block; padding: 0 .5rem; border-radius: .375rem; font-size: .8rem; border: 1px solid currentColor; }
-.agenda-list-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .625rem 0; border-bottom: 1px solid var(--bs-border-color, #ddd); text-decoration: none; }
+.agenda-list-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .625rem 0; border-bottom: 1px solid var(--wm-border); text-decoration: none; }
 .agenda-list-row strong { min-width: 0; overflow-wrap: anywhere; }
+
+/* Agenda on the campaign table theme (roles are defined in sessions.css). */
+.wm-campaign-table .agenda-nav {
+  position: relative;
+  background: var(--wm-area-panel);
+  padding: var(--wm-space-2);
+  border-radius: var(--wm-radius-md);
+}
+.wm-campaign-table .agenda-cell-head { background: var(--wm-area-frame); color: var(--wm-area-on-frame); }
+.wm-campaign-table .agenda-week { border-top-color: var(--wm-area-texture); }
+.wm-campaign-table .agenda-day { border-color: var(--wm-area-texture); }
+.wm-campaign-table .agenda-day--other { opacity: 1; color: var(--wm-area-muted); }
+.wm-campaign-table .agenda-plus { opacity: 1; color: var(--wm-area-muted); }
+.wm-campaign-table .agenda-plus:hover,
+.wm-campaign-table .agenda-plus:focus { color: var(--wm-area-accent); }
+.wm-campaign-table .agenda-list-row {
+  background: var(--wm-area-panel);
+  border: 1px solid var(--wm-area-texture);
+  border-radius: var(--wm-radius-md);
+  padding: .625rem var(--wm-space-3);
+  color: var(--wm-area-text);
+}

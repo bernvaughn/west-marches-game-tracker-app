@@ -27,3 +27,47 @@ document.addEventListener("DOMContentLoaded", () => {
     update();
   }
 });
+// Portrait picker: the preview and the tiles follow the colour and silhouette picks.
+document.addEventListener("DOMContentLoaded", () => {
+  const picker = document.querySelector("[data-portrait-picker]");
+  if (!picker) {
+    return;
+  }
+  const preview = picker.querySelector("[data-portrait-preview]");
+  const colorInputs = picker.querySelectorAll('input[name="portrait_color"]');
+  const colorKeys = Array.from(colorInputs, (input) => input.value);
+  const syncPortrait = () => {
+    const checked = picker.querySelector('input[name="portrait"]:checked');
+    const tile = checked && checked.closest("label").querySelector(".wm-portrait");
+    if (!tile) {
+      return;
+    }
+    const disc = tile.cloneNode(true);
+    disc.classList.remove("wm-portrait--md");
+    disc.classList.add("wm-portrait--lg");
+    preview.replaceChildren(disc);
+  };
+  const syncColor = () => {
+    const checked = picker.querySelector('input[name="portrait_color"]:checked');
+    if (!checked) {
+      return;
+    }
+    const discs = picker.querySelectorAll(".wm-portrait-option .wm-portrait, [data-portrait-preview] .wm-portrait");
+    for (const disc of discs) {
+      for (const key of colorKeys) {
+        disc.classList.remove(`wm-portrait--${key}`);
+      }
+      disc.classList.add(`wm-portrait--${checked.value}`);
+    }
+  };
+  picker.addEventListener("change", (event) => {
+    if (event.target.name === "portrait") {
+      syncPortrait();
+      syncColor();
+    } else if (event.target.name === "portrait_color") {
+      syncColor();
+    }
+  });
+  syncPortrait();
+  syncColor();
+});

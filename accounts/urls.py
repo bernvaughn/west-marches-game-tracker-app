@@ -3,6 +3,7 @@ from django.views.generic import RedirectView
 
 from .views import (
     club_archive,
+    club_export,
     club_settings,
     club_transfer,
     core,
@@ -120,6 +121,12 @@ urlpatterns = [
         "settings/transfer/<int:pk>/cancel/",
         club_transfer.transfer_cancel,
         name="club_transfer_cancel",
+    ),
+    path("settings/export/", club_export.club_export, name="club_export"),
+    path(
+        "settings/export/<int:pk>/download/",
+        club_export.club_export_download,
+        name="club_export_download",
     ),
     path("archive/", club_archive.club_archive, name="club_archive"),
     path("archive/restore/", club_archive.club_restore, name="club_restore"),
