@@ -87,10 +87,6 @@ class CharacterChoice(models.Model):
                     )
                     | (
                         Q(skill="")
-                        & Q(feat__isnull=True, option__isnull=True, subclass__isnull=False)
-                    )
-                    | (
-                        Q(skill="")
                         & Q(feat__isnull=True, option__isnull=True, subclass__isnull=True)
                     )
                 ),
@@ -276,9 +272,7 @@ class AbilityScoreChange(AppendOnlyModel):
         UNDONE = "undone", "Undone"
 
     character = models.ForeignKey(
-        "player_characters.Character",
-        on_delete=models.PROTECT,
-        related_name="ability_score_changes",
+        "player_characters.Character", on_delete=models.PROTECT, related_name="ability_score_changes"
     )
     action = models.CharField(max_length=10, choices=Action.choices)
     old_method = models.CharField(max_length=10, blank=True, default="", db_default="")
@@ -461,3 +455,86 @@ class NumberAdjustmentChange(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.character} {self.action} {self.target} at {self.at}"
+
+
+class HitPointLevel(models.Model):
+    """A character's hit point level."""
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.CASCADE, related_name="hit_point_levels"
+    )
+    level = models.PositiveSmallIntegerField()
+    max_hp = models.PositiveSmallIntegerField()
+    current_hp = models.PositiveSmallIntegerField()
+    note = models.CharField(max_length=rules.NOTE_MAX, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-level"]
+        constraints = [
+            UniqueConstraint(
+                "character", "level", name="character_build_hit_point_level_unique"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.character}: level {self.level} ({self.current_hp}/{self.max_hp})"
+
+
+class HitPointChange(models.Model):
+    """A change to a character's hit points."""
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.CASCADE, related_name="hit_point_changes"
+    )
+    level = models.ForeignKey(
+        HitPointLevel, on_delete=models.CASCADE, related_name="hit_point_changes"
+    )
+    amount = models.SmallIntegerField()
+    note = models.CharField(max_length=rules.NOTE_MAX, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-at"]
+        constraints = [
+            UniqueConstraint(
+                "character", "level", "amount", name="character_build_hit_point_change_unique"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.character} level {self.level} {self.amount:+d} HP"
+
+
+class HitPointRule(models.Model):
+    """A rule that affects hit points."""
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.CASCADE, related_name="hit_point_rules"
+    )
+    level = models.ForeignKey(
+        HitPointLevel, on_delete=models.CASCADE, related_name="hit_point_rules"
+    )
+    name = models.CharField(max_length=30)
+    description = models.TextField(blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            UniqueConstraint(
+                "character", "level", "name", name="character_build_hit_point_rule_unique"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.character}: {self.name} ({self.level})"

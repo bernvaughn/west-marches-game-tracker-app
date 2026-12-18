@@ -1,0 +1,13 @@
+[summary]
+Added hit_die field to CharacterClass model and new hit point management models (HitPointLevel, HitPointChange, HitPointRule)
+
+## Changed
+- Added HIT_DICE constant and hit_die field to CharacterClass model
+- Added HitPointLevel, HitPointChange, and HitPointRule models for hit point management
+- Created initial migrations for these changes
+
+## Added
+- HIT_DICE constant in character_options/models.py
+- hit_die field in CharacterClass model
+- HitPointLevel, HitPointChange, and HitPointRule models in character_build/models.py
+- Initial migrations for character_options and character_build apps
