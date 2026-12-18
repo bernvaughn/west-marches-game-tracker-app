@@ -11,10 +11,23 @@
       {% endif %}
     </li>
   {% endfor %}
+  {% if group.next %}
+    <li>
+      <span class="wm-sheet-date">Next</span>
+      <strong>{{ group.next.title }}</strong>: {{ group.next.text }}
+      {% if group.next.need %}
+        <div>
+          <span>{{ group.next.have }} of {{ group.next.need }}</span>
+          <progress class="wm-xp-bar" value="{{ group.next.have }}" max="{{ group.next.need }}" aria-label="{{ group.next.title }}: {{ group.next.have }} of {{ group.next.need }}"></progress>
+        </div>
+      {% endif %}
+    </li>
+  {% endif %}
 </ul>
-{% empty %}
-<p class="wm-sheet-note">No achievements yet.</p>
 {% endfor %}
+{% if not has_earned %}
+<p class="wm-sheet-note">No achievements yet.</p>
+{% endif %}
 {% if can_give %}
 <p class="mt-2"><a class="btn btn-sm btn-outline-secondary" href="{{ give_url }}">Give an achievement</a></p>
 {% endif %}
