@@ -139,6 +139,7 @@ BARBARIAN = SrdClass(
             7,
             "You have advantage on initiative rolls. If surprised, you can act normally on "
             "your first turn if you rage before doing anything else.",
+            effects=({"target": "initiative", "amount": "advantage"},),
         ),
         _asi(8, "Ability Score Improvement (level 8)"),
         F(

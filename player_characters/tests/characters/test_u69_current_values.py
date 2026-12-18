@@ -30,7 +30,6 @@ def test_every_field_shows_its_saved_value(club, login, player, character):
     character.charisma = 8
     character.armor_class = 16
     character.max_hp = 34
-    character.perception_bonus = 3
     character.xp = 2400
     character.description = "A keen-eyed ranger of the deep woods."
     character.save()
@@ -52,7 +51,6 @@ def test_every_field_shows_its_saved_value(club, login, player, character):
         "charisma": "8 (−1)",
         "armor_class": "16",
         "max_hp": "34",
-        "perception_bonus": "3",
         "xp": "2400",
         "description": "A keen-eyed ranger of the deep woods.",
     }

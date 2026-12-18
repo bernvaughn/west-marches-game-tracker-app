@@ -135,6 +135,9 @@ def _effects_rule() -> str:
         f"condition is one of: {conditions}. "
         "An id fills in when left out. proficient and expertise grant a proficiency: "
         "proficient works on a skill or a save, expertise on a skill only. "
+        "advantage gives advantage on initiative rolls. It works on initiative only, has "
+        "value 0 and adds no number. A condition other than always shows the line and "
+        "gives no advantage. "
         'A player choice has key "choice" and a `choose` of {count, from, same_max}: '
         f"count is 1 to {effect_rules.CHOOSE_COUNT_MAX}, and `from` is empty for any. "
         "A player choice is not allowed on a feature with a choice_kind. "
@@ -145,8 +148,11 @@ def _effects_rule() -> str:
         '{"target":"ability","key":"choice","choose":{"count":2,"from":[],"same_max":2},'
         '"amount":"fixed","value":1,"cap":20}. '
         'Example, Tough: {"target":"max_hp","amount":"per_level","value":2}. '
+        'Example, Feral Instinct: {"target":"initiative","amount":"advantage","value":0}. '
         "get_character build.sheet_numbers shows the worked numbers, and "
-        "build.pending_parts lists choices still to make."
+        "build.pending_parts lists choices still to make. "
+        "Passive Perception is 10 + the worked Perception skill, so a Perception skill "
+        "effect also moves it. A number row has advantage true when a counted line gives it."
     )
 
 

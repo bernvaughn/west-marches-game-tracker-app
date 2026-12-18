@@ -17,7 +17,7 @@ from ..inventory import coin_summary, inventory_rows
 from ..item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
 from ..junk import junk_rows
 from ..models import Character
-from ..sheet import DASH, ability_groups, ability_rows, combat_numbers
+from ..sheet import DASH, ability_groups, ability_rows, combat_numbers, initiative_label
 
 LAYOUTS = ("full", "grid")
 COPIES = ("type", "item")
@@ -218,6 +218,7 @@ def print_session_pack(request, club_slug, pk):
             "ability_groups": ability_groups_val,
             "combat": combat,
             "passive_perception": passive_perception_val,
+            "initiative": initiative_label(combat),
             "item_sheets": item_sheets,
             "too_many": over,
             "card_cap": CARD_CAP,
