@@ -321,6 +321,7 @@ a.wm-chip:hover { color: var(--wm-accent); }
 .modal-content > form > .modal-body { overflow-y: auto; }
 .wm-bulk-confirm-list { max-height: 40vh; overflow-y: auto; }
 .wm-modal-subtitle { color: var(--wm-text-muted); font-size: var(--wm-text-sm); margin: 0; }
+.wm-qty-stepper { margin-bottom: var(--wm-space-3); }
 .wm-qty-stepper-row { display: flex; align-items: stretch; gap: var(--wm-space-2); }
 .wm-qty-stepper .btn { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); display: inline-flex; align-items: center; justify-content: center; }
 .wm-qty-stepper .form-control { width: calc(var(--wm-size-touch) * 2); min-height: var(--wm-size-touch); text-align: center; }

@@ -338,3 +338,14 @@ def test_buy_price_details_closed_with_plain_words(
     for word in ("Price each", "Usual value", "Compared with usual value", "Left in stock"):
         assert word in body
     assert "You have" in body
+
+
+@pytest.mark.story("U686")
+def test_buy_sentence_exact_for_zero_left(club, shop, always_open, character, player, login):
+    from ledger.services import Line, record
+
+    potion = Item.objects.create(club=club, name="Healing potion", value_cp=5000)
+    potion_stock = ShopStock.objects.create(shop=shop, item=potion, quantity=2)
+    record(character, "award", [Line(coins=5000)])
+    body = login(player).get(url(club, shop, potion_stock), **HX).content.decode()
+    assert text(body).count("1 Healing potion for 50 gp. You will have 0 gp left.") == 1
