@@ -89,6 +89,9 @@ def propose_item(
     coins_round_cp: CoinValue = None,
     leaves_behind_item_id: CoinValue = None,
     leaves_behind_qty: CoinValue = None,
+    armor_base_ac: CoinValue = None,
+    armor_dex: str | None = None,
+    ac_bonus: CoinValue = None,
     tags: list[str] | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -129,6 +132,9 @@ def propose_item(
     refused unless the item already has it. The list replaces the item's tags. Tags
     drive shop departments, buy lists, enchantment rules and adventure gates, so
     prefer an existing tag.
+    armor_base_ac (1-30) and armor_dex (full, max2 or none) go together. ac_bonus is
+    -10 to 10, not 0: a shield, a ring or magic armor. Send "" to clear. No tool marks
+    worn items or sets the AC method.
     """
     name = (name or "").strip()
     if not name:
@@ -190,6 +196,13 @@ def propose_item(
         raw["leaves_behind_item_id"] = leaves_behind_item_id
     if leaves_behind_qty is not None:
         raw["leaves_behind_qty"] = leaves_behind_qty
+    for key, value in (
+        ("armor_base_ac", armor_base_ac),
+        ("armor_dex", armor_dex),
+        ("ac_bonus", ac_bonus),
+    ):
+        if value is not None:
+            raw[key] = value
     if tags is not None:
         raw["tags"] = tags
 
@@ -237,6 +250,9 @@ def propose_item_update(
     coins_round_cp: CoinValue = None,
     leaves_behind_item_id: CoinValue = None,
     leaves_behind_qty: CoinValue = None,
+    armor_base_ac: CoinValue = None,
+    armor_dex: str | None = None,
+    ac_bonus: CoinValue = None,
     tags: list[str] | None = None,
     new_name: str | None = None,
     note: str = "",
@@ -283,6 +299,9 @@ def propose_item_update(
     refused unless the item already has it. The list replaces the item's tags. Tags
     drive shop departments, buy lists, enchantment rules and adventure gates, so
     prefer an existing tag.
+    armor_base_ac (1-30) and armor_dex (full, max2 or none) go together. ac_bonus is
+    -10 to 10, not 0: a shield, a ring or magic armor. Send "" to clear. No tool marks
+    worn items or sets the AC method.
     Omit `tags` to keep them; send [] to clear them. A generated (enchanted) item
     cannot be changed; its tags come from its base and enchantment.
     """
@@ -337,6 +356,13 @@ def propose_item_update(
         raw["leaves_behind_item_id"] = leaves_behind_item_id
     if leaves_behind_qty is not None:
         raw["leaves_behind_qty"] = leaves_behind_qty
+    for key, value in (
+        ("armor_base_ac", armor_base_ac),
+        ("armor_dex", armor_dex),
+        ("ac_bonus", ac_bonus),
+    ):
+        if value is not None:
+            raw[key] = value
     if tags is not None:
         raw["tags"] = tags
     if new_name is not None:

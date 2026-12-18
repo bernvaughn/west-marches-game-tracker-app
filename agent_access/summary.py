@@ -7,6 +7,7 @@ rows, and only when it has no ``applied`` name.
 import logging
 
 from agent_access.change_kinds.downtime_action_update import SUMMARY_LABELS as _DOWNTIME_LABELS
+from agent_access.change_kinds.item import ARMOR_KEYS, armor_text
 from agent_access.change_kinds.item_update import SUMMARY_LABELS as _ITEM_LABELS
 from agent_access.change_kinds.quest_update import SUMMARY_LABELS as _QUEST_LABELS
 from items.weights import format_weight
@@ -157,25 +158,26 @@ def change_summary(change) -> str:
         if not name:
             return kind
         labels = _UPDATE_LABELS[kind]
-        parts = []
-        shown = 0
+        entries = []
+        armor_done = False
         for key, value in payload.items():
             if key == "name":
                 continue
+            if kind == "item_update" and key in ARMOR_KEYS:
+                if not armor_done:
+                    armor_done = True
+                    before = (change.before or {}).get("fields", {})
+                    merged = {k: before[k] for k in ARMOR_KEYS if k in before}
+                    merged.update({k: payload[k] for k in ARMOR_KEYS if k in payload})
+                    entries.append(f"AC → {_cut(armor_text(merged))}")
+                continue
             label = labels.get(key, key.replace("_", " "))
-            formatted = _collapse(_format_value(key, value))
-            formatted = _cut(formatted)
-            parts.append(f"{label} → {formatted}")
-            shown += 1
-            if shown >= 3:
-                break
-        if shown == 0:
+            entries.append(f"{label} → {_cut(_collapse(_format_value(key, value)))}")
+        if not entries:
             return str(name)
-        total = sum(1 for k in payload if k != "name")
-        result = f"{name}: " + ", ".join(parts)
-        remaining = total - shown
-        if remaining > 0:
-            result += f", +{remaining} more"
+        result = f"{name}: " + ", ".join(entries[:3])
+        if len(entries) > 3:
+            result += f", +{len(entries) - 3} more"
         return result
 
     if kind.startswith("enchantment_"):
@@ -190,6 +192,10 @@ def change_summary(change) -> str:
             return result
 
     # Other kinds keep today's summary.
+    if kind == "item_create" and payload.get("name"):
+        armor = armor_text(payload)
+        if armor != "—":
+            return f"{payload['name']} ({armor})"
     if payload.get("name"):
         return str(payload["name"])
     if kind == "feature_request":
