@@ -8,7 +8,15 @@ from character_options.defaults import DEFAULT_CLASSES
 from items.seed_weights import NO_SRD_WEIGHT, STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
 from shops.gear import GENERAL_STORE_GEAR
 from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024, NEW_ITEM_PRICES_CP
-from starting_equipment.seeding import BACKGROUND_EQUIPMENT, CLASS_EQUIPMENT
+from starting_equipment.management.commands.fix_srd_prices_and_2014_kits import (
+    OLD_BACKGROUND_KITS,
+)
+from starting_equipment.seeding import (
+    BACKGROUND_EQUIPMENT,
+    CATALOGUE_ITEMS,
+    CLASS_EQUIPMENT,
+    SRD_PRICES_CP,
+)
 
 pytestmark = pytest.mark.story("U367")
 
@@ -223,10 +231,16 @@ def test_bard_and_monk_groups_and_defaults():
             assert not any(i[6] for i in entry["items"]), name
 
 
+# Names the 2014 background kits used to seed alone. Their kits are gone, so the 2024 kit
+# holds the only spec. A price corrected to the SRD is pinned in SRD_PRICES_CP.
+_ONLY_IN_OLD_KITS = {name for kit in OLD_BACKGROUND_KITS.values() for name, *_ in kit}
+
+
 def _known_specs():
     """name -> (value_cp, symbol, rarity) from the existing seed, first one wins."""
     specs = {}
     sources = list(CLASS_EQUIPMENT.values()) + list(BACKGROUND_EQUIPMENT.values())
+    sources.append({"items": CATALOGUE_ITEMS})
     for source in sources:
         for i in source["items"]:
             specs.setdefault(i[0], (i[1], i[2], i[3]))
@@ -244,6 +258,9 @@ def test_every_name_is_known_or_declared_new():
                 seen_new.add(name)
             elif name in known:
                 assert (value_cp, symbol, rarity) == known[name], name
+            elif name in _ONLY_IN_OLD_KITS:
+                if name in SRD_PRICES_CP:
+                    assert value_cp == SRD_PRICES_CP[name], name
             else:
                 assert name in gear, f"{name} is neither seeded, in gear, nor declared new"
                 assert value_cp == gear[name].value_cp, name

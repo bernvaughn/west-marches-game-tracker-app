@@ -219,3 +219,26 @@ def test_cross_club_copies_item(
         c.get(one_url(club, foreign_character, item, layout="grid", copies="item")).status_code
         == 404
     )
+
+
+def test_stacked_weight_pill_shows_total_only(login, club, player, character):
+    cord = Item.objects.create(
+        club=club,
+        name="Hempen cord",
+        value_cp=100,
+        is_stacked=True,
+        unit_name="ft",
+        value_units=50,
+        weight_hundredth_lb=2,
+    )
+    give(character, cord, 40)
+    _, b = get(login, player, all_url(club, character))
+    assert "0.8 lb total" in b
+    assert "per ft, 0.8" not in b
+
+
+@pytest.mark.parametrize("name", ["Healing potion", "A very long item name indeed"])
+def test_title_has_one_size(login, club, player, character, name):
+    give(character, Item.objects.create(club=club, name=name, value_cp=1), 1)
+    _, b = get(login, player, all_url(club, character))
+    assert "wm-item-card-name--" not in b

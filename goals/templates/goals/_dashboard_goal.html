@@ -20,7 +20,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="text-muted small">Nobody has given yet.</p>
+    {% include "components/empty_state.html" with compact=True icon="people" text="Nobody has given yet. Press Give to be the first." %}
     {% endif %}
     {% if provider_context.own_name %}
     <p class="small mb-3">

@@ -21,7 +21,7 @@
 </table>
 </div>
 {% elif not preview.buy_mode_label and not preview.buy_list and not preview.enchantment_rows %}
-<p class="text-muted">No stock lines.</p>
+{% include "components/empty_state.html" with compact=True text="No stock lines." %}
 {% endif %}
 {% if preview.enchantment_rows %}
 <h3>Enchantment lines</h3>

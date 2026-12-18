@@ -1,0 +1,3 @@
+summary = "Starting equipment and Review player items pages now use the same dates, pills, back links and empty panels as the rest of the app."
+audience = "gm"
+stories = ["U639", "U640", "U641", "U660"]

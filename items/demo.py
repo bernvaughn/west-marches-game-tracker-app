@@ -13,6 +13,19 @@ DEMO_WEIGHTS = {
     "Hempen cord": 2,  # 0.02 lb per foot
 }
 
+# Short card descriptions for demo items. Filled only while blank, so an edit survives a re-run.
+DEMO_DESCRIPTIONS = {
+    "Rope": "Fifty feet of sturdy hemp rope. It holds one person and is good for climbing.",
+    "Healing potion": "A red liquid that glows faintly. Drink it to regain a few hit points.",
+    "Empty vial": "A small glass vial with a cork stopper. It can hold one dose of a potion.",
+    "Torch": "A wooden torch. It burns for one hour and sheds bright light nearby.",
+    "Longsword": "A well-balanced steel blade with a cross guard. A reliable weapon for a fighter.",
+    "Wolf pelt": "A thick grey pelt with the head still attached. Furriers pay well for it.",
+    "Moonstone amulet": "A pale stone on a silver chain. It feels cold when the moon is out.",
+    "Parchment": "A sheet of scraping-smooth parchment for maps, letters and contracts.",
+    "Hempen cord": "Thin cord twisted from hemp. Sold by the foot, it ties bundles and snares.",
+}
+
 # Demo items that are flagged as not allowed as starting equipment.
 NO_STARTING_EQUIPMENT = {"Moonstone amulet"}
 
@@ -136,6 +149,12 @@ def seed(club):
         potion.leaves_behind = vial
         potion.leaves_behind_qty = 1
         potion.save(update_fields=["leaves_behind", "leaves_behind_qty"])
+
+    for name, text in DEMO_DESCRIPTIONS.items():
+        item = Item.objects.filter(club=club, name=name).first()
+        if item is not None and not item.description:
+            item.description = text
+            item.save(update_fields=["description"])
 
     # Fill blank weights on demo items (only while blank).
     for name, weight_hundredths in DEMO_WEIGHTS.items():

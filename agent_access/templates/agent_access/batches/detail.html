@@ -8,11 +8,11 @@
 {% include "components/card_open.html" %}
   <div class="wm-agent-batch-head">{% include "agent_access/batches/_status_badge.html" %}</div>
   <dl class="wm-dl wm-dl--grid wm-code-wrap">
-    <div><dt>Date</dt><dd>{{ batch.date }}</dd></div>
-    <div><dt>Created</dt><dd>{{ batch.created }}</dd></div>
+    <div><dt>Date</dt><dd>{{ batch.date|date }}</dd></div>
+    <div><dt>Created</dt><dd>{{ batch.created|date:"DATETIME_FORMAT" }}</dd></div>
     <div><dt>Lines</dt><dd>{{ rows|length }}</dd></div>
-    {% if batch.confirmed_at %}<div><dt>Confirmed</dt><dd>{{ batch.confirmed_by.display_name }} on {{ batch.confirmed_at }}</dd></div>{% endif %}
-    {% if batch.reversed_at %}<div><dt>Reversed</dt><dd>{{ batch.reversed_by.display_name }} on {{ batch.reversed_at }}</dd></div>{% endif %}
+    {% if batch.confirmed_at %}<div><dt>Confirmed</dt><dd>{{ batch.confirmed_by.display_name }} on {{ batch.confirmed_at|date:"DATETIME_FORMAT" }}</dd></div>{% endif %}
+    {% if batch.reversed_at %}<div><dt>Reversed</dt><dd>{{ batch.reversed_by.display_name }} on {{ batch.reversed_at|date:"DATETIME_FORMAT" }}</dd></div>{% endif %}
   </dl>
   {% if batch.source_notes %}
   <h2 class="wm-agent-notes-title">Source notes</h2>
@@ -33,7 +33,7 @@
         <td class="num">{{ row.n }}</td>
         <td>
           {% include "components/character_chip.html" with name=row.line.character.name %}
-          {% if row.archived %}{% include "components/badge.html" with status="warning" text="Archived" %}{% elif row.dead %}{% include "components/badge.html" with status="neutral" text="Died "|add:row.line.character.died_on|date:"Y-m-d" %}{% endif %}
+          {% if row.archived %}{% include "components/badge.html" with status="warning" text="Archived" %}{% elif row.dead %}{% with d=row.line.character.died_on|date %}{% include "components/badge.html" with status="neutral" text="Died "|add:d %}{% endwith %}{% endif %}
         </td>
         <td>
           {% if row.line.enchantment %}

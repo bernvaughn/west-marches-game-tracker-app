@@ -9,7 +9,7 @@
     {% for line in block.lines %}
       <li>
         {{ line.quantity }}× {{ line.item.name }}
-        {% if line.is_choice %} <span class="badge bg-secondary">choice: {{ line.choice_group }}</span> {% endif %}
+        {% if line.is_choice %} {% include "components/badge.html" with status="neutral" text="choice: "|add:line.choice_group %} {% endif %}
         {% if line.item.is_container %}
           {% loot_preview line.item as rows %}
           {% include "components/loot_rows.html" with rows=rows %}
@@ -18,6 +18,6 @@
     {% endfor %}
     </ul>
   {% else %}
-    <p class="text-muted">No items</p>
+    {% include "components/empty_state.html" with compact=True text="No items in this block." %}
   {% endif %}
 </div>

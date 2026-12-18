@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from character_build import build, feature_numbers
 from character_options import rules
-from items.spell_scrolls import SRD_LICENSE_URL, SRD_SOURCE_URL
+from character_options.srd_credit import credits_for
 
 KIND_LABELS = {
     "class": "Class",
@@ -33,6 +33,7 @@ class FeatureView:
     level: int
     description: str
     is_srd: bool
+    edition: str = ""
     slots: tuple = ()
     category_label: str = ""
     granted_by: str = ""
@@ -70,8 +71,8 @@ def _slot_view(slot):
     return SlotView(label, _pick_value(slot.feature.choice_kind, slot.pick), slot.pick.note)
 
 
-def _pick_is_srd(pick):
-    return any(getattr(obj, "is_srd", False) for obj in (pick.feat, pick.subclass))
+def _pick_srd_editions(pick):
+    return [obj.edition for obj in (pick.feat, pick.subclass) if getattr(obj, "is_srd", False)]
 
 
 def _group_key(row):
@@ -130,6 +131,7 @@ def _view(row, slots_of, state):
             level=row.level,
             description=row.description,
             is_srd=row.feat.is_srd,
+            edition=row.feat.edition,
             category_label=row.feat.get_category_display(),
             granted_by=row.source_name,
             level_label=f"Level {row.level}",
@@ -142,6 +144,7 @@ def _view(row, slots_of, state):
         level=row.level,
         description=row.description,
         is_srd=row.feature.is_srd,
+        edition=row.feature.edition,
         slots=slots,
         level_label=_level_label(row, state),
         uses_text=numbers.uses_text,
@@ -164,12 +167,13 @@ def context(request, character):
         if key not in groups:
             groups[key] = Group(_group_title(row, state), KIND_LABELS[row.source_kind], [])
         groups[key].features.append(_view(row, slots_of, state))
-    show_srd = any(f.is_srd for g in groups.values() for f in g.features) or any(
-        _pick_is_srd(s.pick) for s in state.slots if s.pick is not None
-    )
+    editions = [f.edition for g in groups.values() for f in g.features if f.is_srd]
+    for slot in state.slots:
+        if slot.pick is not None:
+            editions.extend(_pick_srd_editions(slot.pick))
+    srd_credits = credits_for(editions)
     return {
         "groups": list(groups.values()),
-        "show_srd_credit": show_srd,
-        "srd_source_url": SRD_SOURCE_URL,
-        "srd_license_url": SRD_LICENSE_URL,
+        "show_srd_credit": bool(srd_credits),
+        "srd_credits": srd_credits,
     }

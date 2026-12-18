@@ -32,7 +32,7 @@ NEW_ITEM_PRICES_CP = {
 _BARD_INSTRUMENTS = [
     ("Lute (Musical Instrument)", 3500, "🎵", "standard", "", 1, True, "instrument"),
     ("Flute (Musical Instrument)", 200, "🎵", "standard", "", 1, True, "instrument"),
-    ("Lyre (Musical Instrument)", 300, "🎵", "standard", "", 1, True, "instrument"),
+    ("Lyre (Musical Instrument)", 3000, "🎵", "standard", "", 1, True, "instrument"),
     ("Horn (Musical Instrument)", 300, "📯", "standard", "", 1, True, "instrument"),
     ("Drum (Musical Instrument)", 600, "🥁", "standard", "", 1, True, "instrument"),
 ]
@@ -40,7 +40,7 @@ _BARD_INSTRUMENTS = [
 _MONK_TOOLS_OR_INSTRUMENT = [
     (
         "Woodcarver's Tools (Artisan's Tools)",
-        2000,
+        100,
         "🔨",
         "standard",
         "",
@@ -70,7 +70,7 @@ _MONK_TOOLS_OR_INSTRUMENT = [
     ),
     (
         "Carpenter's Tools (Artisan's Tools)",
-        1000,
+        800,
         "🔨",
         "standard",
         "",
@@ -80,7 +80,7 @@ _MONK_TOOLS_OR_INSTRUMENT = [
     ),
     (
         "Leatherworker's Tools (Artisan's Tools)",
-        2000,
+        500,
         "🔨",
         "standard",
         "",
@@ -88,10 +88,10 @@ _MONK_TOOLS_OR_INSTRUMENT = [
         True,
         "tools_or_instrument",
     ),
-    ("Mason's Tools (Artisan's Tools)", 2000, "🔨", "standard", "", 1, True, "tools_or_instrument"),
+    ("Mason's Tools (Artisan's Tools)", 1000, "🔨", "standard", "", 1, True, "tools_or_instrument"),
     (
         "Potter's Tools (Artisan's Tools)",
-        2000,
+        1000,
         "🏺",
         "standard",
         "",
@@ -102,7 +102,7 @@ _MONK_TOOLS_OR_INSTRUMENT = [
     ("Smith's Tools (Artisan's Tools)", 2000, "🔨", "standard", "", 1, True, "tools_or_instrument"),
     (
         "Tinker's Tools (Artisan's Tools)",
-        1000,
+        5000,
         "🔧",
         "standard",
         "",
@@ -112,7 +112,7 @@ _MONK_TOOLS_OR_INSTRUMENT = [
     ),
     (
         "Weaver's Tools (Artisan's Tools)",
-        2000,
+        100,
         "🧵",
         "standard",
         "",
@@ -122,7 +122,7 @@ _MONK_TOOLS_OR_INSTRUMENT = [
     ),
     ("Lute (Musical Instrument)", 3500, "🎵", "standard", "", 1, True, "tools_or_instrument"),
     ("Flute (Musical Instrument)", 200, "🎵", "standard", "", 1, True, "tools_or_instrument"),
-    ("Lyre (Musical Instrument)", 300, "🎵", "standard", "", 1, True, "tools_or_instrument"),
+    ("Lyre (Musical Instrument)", 3000, "🎵", "standard", "", 1, True, "tools_or_instrument"),
     ("Horn (Musical Instrument)", 300, "📯", "standard", "", 1, True, "tools_or_instrument"),
     ("Drum (Musical Instrument)", 600, "🥁", "standard", "", 1, True, "tools_or_instrument"),
 ]

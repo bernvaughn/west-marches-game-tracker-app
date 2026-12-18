@@ -18,7 +18,7 @@
   </div>
 
   <dl class="wm-dl wm-dl--grid">
-    <div><dt>Sent</dt><dd>{{ msg.created|date:"M d, Y H:i" }}</dd></div>
+    <div><dt>Sent</dt><dd>{{ msg.created|date:"DATETIME_FORMAT" }}</dd></div>
     <div><dt>From</dt><dd>{{ msg.sender.user.display_name|default:msg.sender.user.email }}{% if msg.character %} ({{ msg.character.name }}){% endif %}</dd></div>
     <div><dt>Type</dt><dd>{{ msg.get_kind_display }}</dd></div>
   </dl>

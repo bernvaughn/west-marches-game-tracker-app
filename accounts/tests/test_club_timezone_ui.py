@@ -53,21 +53,21 @@ def test_settings_page_renders_card_hierarchy_markers(club_admin, login, club):
     assert r.status_code == 200
     body = r.content.decode()
     assert body.count("wm-settings-card--primary") == 1
-    assert body.count("wm-settings-card--secondary") == 6
+    assert body.count("wm-settings-card--secondary") == 7
     assert body.count("wm-settings-card--utility") == 1
 
 
 def test_settings_page_has_one_primary_button(club_admin, login, club, settings):
-    """Page has exactly one btn-primary and it is 'Save time zone'."""
+    """Page has exactly one btn-primary and it is the Save in the save bar."""
     settings.MAIL_ENABLED = True
     settings.RESEND_API_KEY = "resend_test_key"
     c = _login(login(club_admin), club_admin)
     body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
     # Only one btn-primary in the settings cards
     assert body.count("btn-primary") == 1
-    # It's the "Save time zone" button
-    assert "Save time zone" in body
-    # The other four buttons (weight, features, contact, test) are btn-outline-secondary
+    assert "Save time zone" not in body
+    assert ">Save</button>" in body[body.index("wm-save-bar") :]
+    # The other buttons (contact, test, Cancel) are btn-outline-secondary
     # Check that we have at least 4 btn-outline-secondary in the form actions areas
     assert body.count("btn-outline-secondary") >= 4
 
@@ -133,8 +133,9 @@ def test_settings_page_has_back_link_no_cancel(club_admin, login, club):
     body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
     # One back link
     assert "Back to club home" in body
-    # No Cancel links
-    assert "Cancel" not in body
+    # The only Cancel link sits in the save bar
+    assert body.count("Cancel") == 1
+    assert body.index("wm-save-bar") < body.index("Cancel")
 
 
 def test_settings_page_test_email_post_no_key_shows_plain_text(club_admin, login, club, settings):
