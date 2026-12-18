@@ -55,7 +55,14 @@ MODAL_SELECTORS = {
 }
 # Some triggers sit in a closed dropdown. `screenshots._act` clicks the opener first.
 _MORE_MENU = 'button.dropdown-toggle[aria-label="More"]'
-MODAL_OPENERS = {"archive_modal": _MORE_MENU, "unarchive_modal": _MORE_MENU}
+_ROW_MENU = "button.wm-row-menu-toggle"
+MODAL_OPENERS = {
+    "archive_modal": _MORE_MENU,
+    "unarchive_modal": _MORE_MENU,
+    "junk_modal": _ROW_MENU,
+    "note_modal": _ROW_MENU,
+    "consume_modal": _ROW_MENU,
+}
 MODAL_ACTIONS = set(MODAL_SELECTORS)
 
 

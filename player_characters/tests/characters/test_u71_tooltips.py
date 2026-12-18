@@ -17,10 +17,6 @@ EXPECTED = {
     "Print sheet": "Print this character sheet in black and white.",
     "Full ledger": HISTORY,
 }
-ICONS = {
-    "Mark as junk": "Set aside items to sell later, in shops or your own stall.",
-    "Print card": "Print this one item's card, as a full page or in one spot of a card sheet.",
-}
 SWITCH = "List your junk in your own stall on the street for other players to buy."
 
 
@@ -77,27 +73,19 @@ def test_text_buttons_have_exact_tooltips_and_names(page):
 
 
 @pytest.mark.story("U71")
-def test_icon_buttons_keep_aria_label_and_long_tooltip(page):
-    for label, text in ICONS.items():
-        found = [e for e in page.els if e[1].get("aria-label") == label]
-        assert found, label
-        toggle = found[0]
-        assert toggle[1]["aria-label"] == label
-        if label == "Print card":
-            # The print-card toggle is a Bootstrap dropdown: its tooltip moved
-            # to the wrapping btn-group so the dropdown and tooltip do not bind
-            # two Bootstrap instances to the same element.
-            assert "data-wm-tooltip" not in toggle[1], label
-            wrapper = [
-                e
-                for e in page.els
-                if e[0] == "div" and e[1].get("title") == text and "data-wm-tooltip" in e[1]
-            ]
-            assert wrapper, label
-            assert wrapper[0][1]["title"] == text, label
-        else:
-            assert "data-wm-tooltip" in toggle[1], label
-            assert toggle[1]["title"] == text, label
+def test_row_menu_has_label_and_no_tooltips(page):
+    toggles = [e for e in page.els if "wm-row-menu-toggle" in e[1].get("class", "")]
+    assert toggles
+    assert all(e[1]["aria-label"].startswith("Actions for ") for e in toggles)
+    assert all("data-wm-tooltip" not in e[1] for e in toggles)
+    items = [
+        e
+        for e in page.els
+        if "dropdown-item" in e[1].get("class", "")
+        and ("/items/" in e[1].get("href", "") or "wm-row-menu" in e[1].get("class", ""))
+    ]
+    assert items
+    assert all("data-wm-tooltip" not in e[1] for e in items)
 
 
 @pytest.mark.story("U71")

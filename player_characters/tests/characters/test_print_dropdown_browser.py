@@ -71,11 +71,11 @@ def test_print_dropdown_items_are_clickable(
         browser, page = _open_sheet(pw, live_server, session_id, url, width, height)
         try:
             # Open the first row's print dropdown (in its row-actions cell, not the header menu).
-            page.locator('.wm-row-actions-cell [data-bs-toggle="dropdown"]').first.click()
+            page.locator(".wm-row-actions-cell .wm-row-menu-toggle").first.click()
             menu = page.locator(".wm-row-actions-cell .dropdown-menu.show")
             menu.wait_for(state="visible")
 
-            items = menu.locator(".dropdown-item")
+            items = menu.locator('a.dropdown-item[href*="layout="]')
             assert items.count() >= 2
 
             # Each menu item must be the topmost element at its own centre.
