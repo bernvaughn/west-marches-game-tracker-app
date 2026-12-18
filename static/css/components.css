@@ -58,6 +58,12 @@ a { text-underline-offset: 2px; }
 .text-bg-danger { background-color: var(--wm-danger) !important; color: var(--wm-on-accent) !important; }
 .text-bg-secondary { background-color: var(--wm-text-muted) !important; color: var(--wm-on-accent) !important; }
 .text-bg-primary { background-color: var(--wm-accent) !important; color: var(--wm-on-accent) !important; }
+/* Dark mode AA (U614): light fills need dark ink, so solid badges take the token ink. */
+.text-bg-success { background-color: var(--wm-success) !important; color: var(--wm-on-accent) !important; }
+.text-bg-warning { background-color: var(--wm-warning) !important; color: var(--wm-on-accent) !important; }
+.text-bg-info { background-color: var(--wm-info) !important; color: var(--wm-on-accent) !important; }
+.badge.bg-primary, .badge.bg-success, .badge.bg-danger, .badge.bg-warning, .badge.bg-info { color: var(--wm-on-accent); }
+.badge.bg-secondary { background-color: var(--wm-text-muted) !important; color: var(--wm-on-accent); }
 
 /* ---- Forms ---- */
 .form-control, .form-select { background-color: var(--wm-surface-raised); border-color: var(--wm-text-muted); border-radius: var(--wm-radius-md); color: var(--wm-text); }
@@ -186,6 +192,16 @@ main > .wm-messages:first-child, .wm-page-header + .wm-messages { margin-top: va
 .wm-trait--purple { background: #ece2f7; color: #5b2a86; }
 .wm-trait--pink { background: #f9e0ee; color: #8a1f5c; }
 .wm-item-card .wm-trait-pills { justify-content: center; margin-top: 0.25em; }
+@media screen {
+  [data-bs-theme="dark"] .wm-trait--red { background: #3b1917; color: #f4a39b; }
+  [data-bs-theme="dark"] .wm-trait--orange { background: #3a2218; color: #f0a07a; }
+  [data-bs-theme="dark"] .wm-trait--gold { background: #33291a; color: #e3b53e; }
+  [data-bs-theme="dark"] .wm-trait--green { background: #1c2e20; color: #8fc79a; }
+  [data-bs-theme="dark"] .wm-trait--teal { background: #14302d; color: #6fcfc6; }
+  [data-bs-theme="dark"] .wm-trait--blue { background: #192a3a; color: #86b8e6; }
+  [data-bs-theme="dark"] .wm-trait--purple { background: #2c2238; color: #c3a2e8; }
+  [data-bs-theme="dark"] .wm-trait--pink { background: #3a1a2c; color: #eea0c8; }
+}
 @media print { .wm-trait { background: none; color: #000; border-color: #000; } }
 .wm-badge { display: inline-flex; align-items: center; gap: var(--wm-space-1); padding: 2px var(--wm-space-2); border-radius: 999px; font-size: var(--wm-text-xs); font-weight: 600; background: var(--wm-neutral-bg); color: var(--wm-text); border: 1px solid var(--wm-border); }
 .wm-badge--success { background: var(--wm-success-bg); color: var(--wm-success); border-color: var(--wm-success); }

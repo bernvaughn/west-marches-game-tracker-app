@@ -22,7 +22,7 @@
         </td>
         <td>
           {% if enc.rarity %}
-            <span class="badge bg-{{ enc.rarity|lower }}">{{ enc.rarity }}</span>
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ enc.get_rarity_display }}</span>
           {% else %} — {% endif %}
         </td>
         <td>{{ enc.flat_cp }} cp</td>
