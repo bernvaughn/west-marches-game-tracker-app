@@ -622,6 +622,7 @@
     align-items: flex-start;
   }
 }
+
 /* Dark mode overrides for accounts (D4) */
 [data-bs-theme="dark"] .bg-light:not(.text-dark) {
   background-color: var(--wm-surface-sunken) !important;
