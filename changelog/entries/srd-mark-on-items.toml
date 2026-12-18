@@ -1,0 +1,5 @@
+summary = "Items and spell scrolls that come from the SRD now show an SRD badge in the item list, on the item page and in item pickers."
+audience = "everyone"
+stories = ["U718"]
+agent_tools = ["search_items", "get_item"]
+agent_fields = ["search_items.is_srd", "get_item.is_srd"]

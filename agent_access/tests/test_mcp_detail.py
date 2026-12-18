@@ -188,6 +188,7 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "is_container": False,
         "is_stacked": False,
         "no_starting_equipment": False,
+        "is_srd": False,
         "unit_name": "",
         "value_units": 1,
         "coins_min_cp": None,

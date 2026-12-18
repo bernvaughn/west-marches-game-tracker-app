@@ -174,6 +174,8 @@ def search_items(
 ) -> dict[str, Any]:
     """Search this club's item catalogue. Retired items are never listed.
 
+    Full rows carry ``is_srd``: true for an item seeded from the SRD.
+
     `query` is a case-insensitive match on item name, description or
     tag names; an empty query returns all items. `limit` is clamped to 1..100
     (default 25). `offset` defaults to 0; a negative offset is treated as 0.
@@ -311,6 +313,7 @@ def search_items(
         item_data["rarity"] = item.rarity
         item_data["magic_type"] = item.magic_type
         if not compact:
+            item_data["is_srd"] = item.is_srd
             item_data["tags"] = sorted((t.name for t in item.tags.all()), key=str.lower)
             item_data["base_item_id"] = item.base_item_id
             item_data["base_item_name"] = item.base_item.name if item.base_item_id else None
@@ -537,6 +540,8 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
 def get_item(ctx, item_id: int) -> dict[str, Any]:
     """Get a single item by id with all catalogue fields, club scoped.
 
+    ``is_srd`` is true for an item seeded from the SRD.
+
     Retired items are readable (return `retired: true`). Other club or unknown
     id raises a clear error. Container items include `slots` with the raw loot
     table: `[{chance_pct, unknown, options:[{item_id, item_name, qty_min, qty_max, weight}]}]`.
@@ -590,6 +595,7 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "is_container": item.is_container,
         "is_stacked": item.is_stacked,
         "no_starting_equipment": item.no_starting_equipment,
+        "is_srd": item.is_srd,
         "unit_name": item.unit_name if item.is_stacked else "",
         "value_units": item.value_units if item.is_stacked else 1,
         "coins_min_cp": item.coins_min_cp,

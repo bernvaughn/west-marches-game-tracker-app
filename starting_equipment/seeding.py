@@ -437,6 +437,22 @@ class SeedSummary:
     packs_configured: int = 0
 
 
+# Seeded kit items that come from no SRD equipment table. They are not marked as SRD.
+NOT_SRD_SEED_ITEM_NAMES = frozenset(
+    {
+        "Uniform",
+        "Insignia of Rank",
+        "Scroll of Pedigree",
+        "Dark Common Clothes",
+        "Walking Stick",
+        "Wooden Shield",
+        "Prayer Book",
+        "Vestments",
+        "Incense (5 sticks)",
+    }
+)
+
+
 def _create_items(club: Club) -> int:
     """Create all items needed for class and background equipment.
 
@@ -463,6 +479,7 @@ def _create_items(club: Club) -> int:
                 "symbol": symbol,
                 "rarity": rarity,
                 "magic_type": magic_type,
+                "is_srd": name not in NOT_SRD_SEED_ITEM_NAMES,
             }
             # Add stacked fields for ammunition and gear
             if name in STACKED_AMMO_SPECS:
