@@ -118,6 +118,12 @@ def first_int(text: str | None) -> int | None:
     return int(match.group(0).replace(",", "")) if match else None
 
 
+def open_row_menu(item):
+    """Open the Actions menu of the inventory row that holds `item`, so the item can be clicked."""
+    item.locator("xpath=ancestor::tr[1]").locator(".wm-row-menu-toggle").click()
+    item.wait_for(state="visible")
+
+
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
     """Poll a Python callable until it returns something truthy, else return None."""
     end = time.time() + timeout
@@ -1269,7 +1275,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
         return {"marked": False}
 
     # Find a row with a "Mark as junk" tag icon that isn't already junk.
-    junk_icons = page.locator('a[aria-label="Mark as junk"]')
+    junk_icons = page.locator('.wm-row-menu a[aria-label="Mark as junk"]')
     w.ck("Mark as junk icons present", "at least one", junk_icons.count(), junk_icons.count() > 0)
     if junk_icons.count() == 0:
         return {"marked": False}
@@ -1311,6 +1317,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
     )
 
     # Open the modal.
+    open_row_menu(target_icon)
     target_icon.click()
     opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
     w.ck("mark junk modal opens", "modal opens", opened, opened)
@@ -1833,7 +1840,7 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
     if sell_junk_link.count() == 0:
         # Re-mark an item as junk (similar to check_mark_junk).
         w.nav_to("Character", SHEET_PATH_RE, "My character")
-        junk_icons = page.locator('a[aria-label="Mark as junk"]')
+        junk_icons = page.locator('.wm-row-menu a[aria-label="Mark as junk"]')
         w.ck(
             "re-mark junk: icons present",
             "at least one",
@@ -1843,6 +1850,7 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
         if junk_icons.count() == 0:
             return {"sold": False, "reason": "no item to mark as junk"}
         # Use first available item.
+        open_row_menu(junk_icons.first)
         junk_icons.first.click()
         opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
         w.ck("re-mark junk modal opens", "modal opens", opened, opened)

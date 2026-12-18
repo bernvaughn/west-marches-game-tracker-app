@@ -221,7 +221,7 @@ def test_sheet_open_button_for_owner_only(login, player, club, character, other_
     assert r.status_code == 200
     content = r.content.decode()
     assert open_url(club, character, container) in content
-    assert 'data-wm-tooltip title="Open this container' in content
+    assert f'aria-label="Open {container.name}"' in content
     assert open_url(club, character, rope) not in content
 
     r = login(other_player).get(detail_url(club, character))
