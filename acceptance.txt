@@ -1,0 +1,5 @@
+- [ ] The PR is open and links the task.
+- [ ] A new round file holds the five stories, with titles as in the parent spec.
+- [ ] INDEX.md is regenerated with `uv run python -m core.stories` and has no duplicate entries.
+- [ ] The round file ends with a newline.
+- [ ] The PR passes CI (or is merged).
