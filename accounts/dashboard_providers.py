@@ -295,6 +295,13 @@ class MapDashboardProvider(BaseDashboardProvider):
         return result.total_uncredited > 0
 
 
+PLAYER_MESSAGE_STATUS_WORDS = {
+    Message.Status.OPEN: "Waiting for a reply",
+    Message.Status.HANDLED: "Answered",
+    Message.Status.CLOSED: "Closed",
+}
+
+
 class MyMessagesDashboardProvider(BaseDashboardProvider):
     """Dashboard widget showing player's sent messages with status."""
 
@@ -323,7 +330,9 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
                     "subject": subject,
                     "sent_date": msg.created,
                     "status": msg.status,
-                    "status_display": msg.get_status_display(),
+                    "status_display": PLAYER_MESSAGE_STATUS_WORDS.get(
+                        msg.status, msg.get_status_display()
+                    ),
                     "admin_note_preview": admin_note_preview,
                     "detail_url": reverse("accounts:message_detail", args=[club.slug, msg.pk]),
                 }

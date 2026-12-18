@@ -5,9 +5,9 @@
     <td>{% if request.note %}{{ request.note }}{% else %}<span class="wm-sheet-note">—</span>{% endif %}</td>
     <td>
         {% if request.status == "pending" %}
-            {% include "components/badge.html" with text="Pending" status="info" %}
+            {% include "components/badge.html" with text="Waiting for an admin to decide" status="info" %}
         {% elif request.status == "approved" %}
-            {% include "components/badge.html" with text="Approved" status="success" %}
+            {% include "components/badge.html" with text="Granted" status="success" %}
         {% elif request.status == "declined" %}
             {% include "components/badge.html" with text="Declined" status="danger" %}
         {% else %}

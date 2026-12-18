@@ -347,9 +347,6 @@ OVERFLOW_ALLOWLIST = {
     "characters-print-item-choose",
     "characters-print-items-per-item",
     "characters-print-item-grid-per-item",
-    # Bug task 01a28895-87f7-7595-bf8c-968544b22a71.
-    "starting-equipment-class-entries",
-    "starting-equipment-background-entries",
 }
 
 
@@ -357,7 +354,7 @@ OVERFLOW_ALLOWLIST = {
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",
-    # Bug tasks 01a287d9-83dc-76c1-9728-cc12bf4090a1 and 01a287d9-873c-7198-80f6-8bf5eba895fd.
+    # Bug task 01a287d9-83dc-76c1-9728-cc12bf4090a1.
     "invites-links",
     "items-sheet-grid",
 }
