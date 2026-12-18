@@ -26,12 +26,12 @@
                 <span class="wm-magic-slot-item flex-grow-1">
                   {% include "items/_item_name.html" with item=slot.item info=True %}
                 </span>
-                <span class="badge bg-success">Picked</span>
+                {% include "components/badge.html" with status="success" text="Picked" %}
               {% elif slot.state == "requested" %}
                 <span class="wm-magic-slot-item flex-grow-1 text-muted">
                   Waiting on an admin{% if slot.request %}: {{ slot.request.name }}{% endif %}
                 </span>
-                <span class="badge bg-info">Waiting on admin</span>
+                {% include "components/badge.html" with status="warning" text="Waiting on admin" %}
               {% else %}
                 <span class="wm-magic-slot-item flex-grow-1 text-muted">Open</span>
                 <button

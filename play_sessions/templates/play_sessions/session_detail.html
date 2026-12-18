@@ -42,7 +42,7 @@
   {{ section.html|safe }}
 </section>
 {% empty %}
-<p class="text-muted">No sections available.</p>
+{% include "components/empty_state.html" with text="No sections available. Sections show here when the club turns on session features." icon="calendar-event" %}
 {% endfor %}
 </div>
 {% endblock %}
