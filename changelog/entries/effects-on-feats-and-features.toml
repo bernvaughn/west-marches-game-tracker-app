@@ -1,0 +1,3 @@
+summary = "You can now set effects on a feat, a feature or an option, such as Max HP +2 per level, and the lists show them in plain words."
+audience = "admin"
+stories = ["U629"]

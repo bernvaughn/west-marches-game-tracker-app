@@ -279,6 +279,7 @@ def apply_create(change, actor):
                     feature=feature,
                     name=opt["name"],
                     description=opt["description"],
+                    effects=opt.get("effects", []),
                     sort_order=i,
                 )
             created.append(feature)

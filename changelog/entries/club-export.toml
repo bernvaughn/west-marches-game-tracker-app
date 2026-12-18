@@ -1,0 +1,3 @@
+summary = "A club owner can download a full copy of the club as a ZIP file from Club settings. The file stays ready to download for 7 days."
+audience = "admin"
+stories = ["U594", "U596"]

@@ -1,8 +1,13 @@
 {% comment %}Wrapper for a stats card. Includes the card's own template.{% endcomment %}
-{% include "components/card_open.html" with title=card.title subtitle=card.blurb %}
-{% if data %}
-  {% include card.template with data=data viewer=viewer %}
+{% if data.waiting %}
+  {% include "components/card_open.html" with title=card.title %}
+  <p class="wm-stats-waiting text-muted small mb-0">{{ data.waiting }}</p>
 {% else %}
-  {% include "components/empty_state.html" with text="No data." %}
+  {% include "components/card_open.html" with title=card.title subtitle=card.blurb %}
+  {% if data %}
+    {% include card.template with data=data viewer=viewer %}
+  {% else %}
+    {% include "components/empty_state.html" with text="No data." %}
+  {% endif %}
 {% endif %}
 {% include "components/card_close.html" %}

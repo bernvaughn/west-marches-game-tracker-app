@@ -6,6 +6,7 @@ from django.db.models import Max
 from character_options import rules
 from character_options.editions import BOTH, clash_q
 from character_options.forms import edition_field
+from character_options.forms_effects import EffectFormSet
 from character_options.models import Feat, Subclass
 
 
@@ -89,6 +90,9 @@ class FeatForm(forms.ModelForm):
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        self.effects_formset = EffectFormSet(
+            self.data or None, effects=self.instance.effects, prefix="effects"
+        )
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -98,6 +102,11 @@ class FeatForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        effects = self.effects_formset.collect(source_kind="feat")
+        if effects is None:
+            self.add_error(None, "Fix the effects below.")
+        else:
+            self.instance.effects = effects
         name = data.get("name")
         if name and "name" not in self.errors:
             taken = Feat.objects.for_club(self.club).filter(

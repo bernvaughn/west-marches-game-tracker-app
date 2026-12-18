@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import is_htmx
-from character_options import feature_numbers, rules, services
+from character_options import effects, feature_numbers, rules, services
 from character_options import views_content as content
 from character_options.forms_features import (
     FILL_TABLE_FIELD,
@@ -19,6 +19,7 @@ from character_options.forms_features import (
     FeatureOptionForm,
     features_of,
     form_with_starter,
+    option_effects_formset,
 )
 from character_options.models import (
     Background,
@@ -95,6 +96,7 @@ def _summary(feature, subclasses=None):
             parts.append("Subclasses: " + ", ".join(s.name for s in subclasses))
         else:
             parts.append("No active subclass for this edition yet")
+    parts.extend(effects.describe(e) for e in feature.effects)
     for text in (
         feature_numbers.uses_summary(feature),
         feature_numbers.table_summary(feature.level_table),
@@ -121,8 +123,14 @@ def feature_list(request, club, source_kind, source_pk):
     return render(request, "character_options/feature_list.html", ctx)
 
 
-def _options_ctx(club, source_kind, source, feature, **extra):
+def _options_ctx(club, source_kind, source, feature, *, bound_option_form=None, **extra):
     options = list(feature.options.order_by("sort_order", "name"))
+    for opt in options:
+        opt.effect_texts = [effects.describe(e) for e in opt.effects]
+        if bound_option_form is not None and bound_option_form.instance.pk == opt.pk:
+            opt.effects_formset = bound_option_form.effects_formset
+        else:
+            opt.effects_formset = option_effects_formset(opt)
     return {
         **_base_ctx(club, source_kind, source),
         "feature": feature,
@@ -156,6 +164,12 @@ def _feature_form_view(request, club, source_kind, source, instance):
                 return redirect(_url("list", club, source_kind, source))
     else:
         form = FeatureForm(club=club, source=source, instance=instance)
+    ctx = _edit_ctx(club, source_kind, source, instance, form)
+    return render(request, "character_options/feature_form.html", ctx)
+
+
+def _edit_ctx(club, source_kind, source, instance, form, **options_extra):
+    is_create = instance is None
     ctx = {
         **_base_ctx(club, source_kind, source),
         "form": form,
@@ -165,8 +179,8 @@ def _feature_form_view(request, club, source_kind, source, instance):
         "choice_kinds": dict(rules.CHOICE_KINDS),
     }
     if instance is not None:
-        ctx.update(_options_ctx(club, source_kind, source, instance))
-    return render(request, "character_options/feature_form.html", ctx)
+        ctx.update(_options_ctx(club, source_kind, source, instance, **options_extra))
+    return ctx
 
 
 @option_admin_required
@@ -298,16 +312,17 @@ def option_edit(request, club, source_kind, source_pk, pk, opt_pk):
     if form.is_valid():
         form.save()
         return _options_response(request, club, source_kind, source, feature)
-    return _options_response(
-        request,
-        club,
-        source_kind,
-        source,
-        feature,
-        status=400,
-        row_errors={option.pk: _form_errors(form)},
-        error_messages=_form_errors(form),
-    )
+    extra = {
+        "bound_option_form": form,
+        "row_errors": {option.pk: _form_errors(form)},
+        "error_messages": _form_errors(form),
+    }
+    if is_htmx(request):
+        return _options_response(request, club, source_kind, source, feature, status=400, **extra)
+    # Render the page instead of a redirect, so the posted rows and their errors stay.
+    page_form = FeatureForm(club=club, source=source, instance=feature)
+    ctx = _edit_ctx(club, source_kind, source, feature, page_form, **extra)
+    return render(request, "character_options/feature_form.html", ctx)
 
 
 def _set_option_active(request, club, source_kind, source_pk, pk, opt_pk, active):

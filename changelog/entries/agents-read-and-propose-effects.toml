@@ -1,0 +1,5 @@
+summary = "Agents can read the effects of feats, features and options, propose new effects, and read a character's worked sheet numbers."
+audience = "admin"
+stories = ["A93"]
+agent_tools = ["list_feats", "list_option_features", "propose_feat", "propose_feat_update", "propose_option_feature", "propose_option_feature_update", "get_character"]
+agent_fields = ["list_feats.effects", "list_option_features.effects", "get_character.build.sheet_numbers", "get_character.build.pending_parts"]

@@ -1,0 +1,6 @@
+{% comment %}tab_nav: a row of page links, one marked as the current page. No JS; wraps on a phone.
+   Context: tabs (list of dicts with label, url, active, optional count), label (the nav aria-label).
+   Example: {% include "components/tab_nav.html" with tabs=tabs label="Invites" %}
+   Do: use links to a page or an #anchor. Don't: use buttons or a second tab bar on one page.
+{% endcomment %}
+<nav class="wm-tab-nav" aria-label="{{ label }}"><ul>{% for t in tabs %}<li><a href="{{ t.url }}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}{% if t.count is not None %} {% include "components/badge.html" with text=t.count %}{% endif %}</a></li>{% endfor %}</ul></nav>

@@ -1,0 +1,3 @@
+summary = "Each row in the review inbox now has Approve, Reject and Open buttons, so you can use it on a phone. The list also uses the full page width."
+audience = "gm"
+stories = ["U575"]

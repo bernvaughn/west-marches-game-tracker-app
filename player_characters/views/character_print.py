@@ -205,6 +205,7 @@ def print_session_pack(request, club_slug, pk):
         {
             "character": character,
             "owner": character.name,
+            "owner_name": character.owner.user.display_name,
             "include_sheet": include_sheet,
             "include_items": include_items,
             "include_quests": include_quests,

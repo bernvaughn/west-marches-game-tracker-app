@@ -622,3 +622,53 @@
     align-items: flex-start;
   }
 }
+
+/* Review inbox: row actions, full-width list, no key hint on touch screens. */
+@media (hover: none) and (pointer: coarse) {
+  .wm-key-hint {
+    display: none;
+  }
+}
+
+.wm-inbox {
+  display: grid;
+  gap: var(--wm-space-3, 1rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#inbox-preview:empty {
+  display: none;
+}
+
+@media (min-width: 992px) {
+  .wm-inbox:has(#inbox-preview:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.wm-inbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wm-space-2, 0.5rem);
+}
+
+.wm-inbox-title {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.wm-inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-2, 0.5rem);
+}
+
+.wm-inbox-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--wm-size-touch);
+  min-width: var(--wm-size-touch);
+}

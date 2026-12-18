@@ -1,0 +1,5 @@
+{% comment %}sort_header: a sortable table header cell with aria-sort.
+   Context: col (a SortColumn from core.sorting.sort_from_request), label, num (optional, right-align).
+   Example: {% include "components/sort_header.html" with col=sort.columns.name label="Name" %}
+{% endcomment %}
+<th{% if num %} class="num"{% endif %}{% if col.active %} aria-sort="{{ col.aria }}"{% endif %}><a class="wm-sort-link" href="{{ col.url }}">{{ label }}{% if col.active %}<span aria-hidden="true"> {% if col.direction == "desc" %}▼{% else %}▲{% endif %}</span>{% endif %}</a></th>

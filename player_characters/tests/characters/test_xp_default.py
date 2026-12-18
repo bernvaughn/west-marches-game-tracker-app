@@ -5,7 +5,7 @@ from django.urls import reverse
 
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U636")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U660")]
 
 
 def _create(club):

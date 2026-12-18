@@ -1,0 +1,3 @@
+summary = "Character lists show each character as one stacked block on a phone, with the died note and owner in full."
+audience = "everyone"
+stories = ["U143", "U147"]
