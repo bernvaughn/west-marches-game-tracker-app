@@ -94,6 +94,11 @@ def test_print_css_resets_themed_areas():
     css = (pathlib.Path(settings.BASE_DIR) / "static/css/print.css").read_text()
     block = css[css.index("Area themes") :]
     assert "@media print" in block
-    for rule in ("background: none !important", "box-shadow: none !important", "color: #000"):
+    for rule in (
+        "transform: none !important",
+        "background: none !important",
+        "box-shadow: none !important",
+        "color: #000",
+    ):
         assert rule in block
     assert ".wm-themed-decor" in block

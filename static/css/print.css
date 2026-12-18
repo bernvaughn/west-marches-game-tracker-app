@@ -45,7 +45,8 @@
   .wm-themed, .wm-themed *, .wm-themed::before, .wm-themed::after,
   .wm-themed *::before, .wm-themed *::after {
     background: none !important; box-shadow: none !important; text-shadow: none !important;
-    filter: none !important; rotate: none !important; color: #000 !important;
+    filter: none !important; rotate: none !important; transform: none !important;
+    translate: none !important; scale: none !important; color: #000 !important;
     border-color: #000 !important;
   }
   .wm-themed { border: 1px solid #000 !important; border-radius: 0 !important; }
