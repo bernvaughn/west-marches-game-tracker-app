@@ -51,7 +51,7 @@ def _slip(c):
                 ("Max HP", c.max_hp),
             ]
         ),
-        "abilities": ability_rows(c),
+        "abilities": ability_rows(c, worked=False),
     }
 
 
