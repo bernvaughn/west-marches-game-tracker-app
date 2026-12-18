@@ -2,7 +2,7 @@
 {% block title %}{{ kind_label }}{% endblock %}
 {% block content %}
 {% url 'agent_access:changes' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to proposed changes" %}
-{% with who=change.connection.proposed_by_label|default:"unknown" when=change.created|date:"Y-m-d H:i" %}{% include "components/page_header.html" with title=kind_label subtitle="Proposed by "|add:who|add:" on "|add:when %}{% endwith %}
+{% with who=change.connection.proposed_by_label|default:"unknown" when=change.created|date:"DATETIME_FORMAT" %}{% include "components/page_header.html" with title=kind_label subtitle="Proposed by "|add:who|add:" on "|add:when %}{% endwith %}
 <p>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</p>
 
 {% if show_agent_updated_notice %}
@@ -149,19 +149,19 @@
       {% if change.status == "approved" %}<td>{{ r.approved|default:"—" }}</td>{% endif %}
     </tr>
   {% endfor %}
-  {% if change.edited_payload is None and change.status != "approved" %}
-    <tr><td colspan="3">No edits saved yet. Use the form below to edit the payload before approving.</td></tr>
-  {% endif %}
   </tbody>
 </table>
+{% if change.edited_payload is None and change.status != "approved" %}
+{% include "components/empty_state.html" with compact=True text="No edits saved yet. Use the form below to edit the payload before approving." icon="pencil" %}
+{% endif %}
 {% include "components/card_close.html" %}
 {% elif payload_json %}
 {% include "components/card_open.html" with title="Payload" %}
 <pre>{{ payload_json }}</pre>
 {% include "components/card_close.html" %}
 {% else %}
-{% include "components/card_open.html" with title="Payload" }
-<p>No diff available.</p>
+{% include "components/card_open.html" with title="Payload" %}
+{% include "components/empty_state.html" with compact=True text="No diff available." %}
 {% include "components/card_close.html" %}
 {% endif %}
 
@@ -185,7 +185,7 @@
   </table>
   </div>
   {% if replaced_at %}
-  <p class="text-muted small mt-2">Replaced: {{ replaced_at }}</p>
+  <p class="text-muted small mt-2">Replaced: {{ replaced_at|date:"DATETIME_FORMAT" }}</p>
   {% endif %}
 </details>
 {% endif %}
@@ -193,7 +193,7 @@
 {% if change.kind == "feature_request" %}
 {% include "components/card_open.html" with title="Site admins" %}
   {% if change.site_feedback_sent_at %}
-    <p>Sent to the site admins on {{ change.site_feedback_sent_at|date:"Y-m-d H:i" }}.</p>
+    <p>Sent to the site admins on {{ change.site_feedback_sent_at|date:"DATETIME_FORMAT" }}.</p>
   {% else %}
     <p>Use this if the request needs the app's code to change.</p>
     <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_send_to_site_admins' club.slug change.pk %}">
@@ -288,8 +288,8 @@
   </form>
 {% include "components/card_close.html" %}
 {% endif %}
-<p><strong>Created:</strong> {{ change.created|date:"Y-m-d H:i" }}</p>
-{% if change.approved_by and change.approved_at %}<p><strong>Approved by:</strong> {{ change.approved_by }} at {{ change.approved_at|date:"Y-m-d H:i" }}</p>{% endif %}
-{% if change.rejected_by and change.rejected_at %}<p><strong>Rejected by:</strong> {{ change.rejected_by }} at {{ change.rejected_at|date:"Y-m-d H:i" }}</p>{% endif %}
-{% if change.reversed_by and change.reversed_at %}<p><strong>Reversed by:</strong> {{ change.reversed_by }} at {{ change.reversed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+<p><strong>Created:</strong> {{ change.created|date:"DATETIME_FORMAT" }}</p>
+{% if change.approved_by and change.approved_at %}<p><strong>Approved by:</strong> {{ change.approved_by }} at {{ change.approved_at|date:"DATETIME_FORMAT" }}</p>{% endif %}
+{% if change.rejected_by and change.rejected_at %}<p><strong>Rejected by:</strong> {{ change.rejected_by }} at {{ change.rejected_at|date:"DATETIME_FORMAT" }}</p>{% endif %}
+{% if change.reversed_by and change.reversed_at %}<p><strong>Reversed by:</strong> {{ change.reversed_by }} at {{ change.reversed_at|date:"DATETIME_FORMAT" }}</p>{% endif %}
 {% endblock %}

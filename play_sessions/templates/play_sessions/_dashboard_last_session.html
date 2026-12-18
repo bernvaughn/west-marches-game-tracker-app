@@ -28,7 +28,7 @@
       {% if provider_context.last_session.session.recap %}
         {{ provider_context.last_session.session.recap|linebreaks }}
       {% else %}
-        <p class="text-muted mb-0">No recap yet.</p>
+        {% include "components/empty_state.html" with compact=True icon="journal-text" text="No recap yet. The game master writes one after the session." %}
       {% endif %}
     </div>
 

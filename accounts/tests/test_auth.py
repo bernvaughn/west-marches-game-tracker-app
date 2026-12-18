@@ -34,7 +34,7 @@ def test_logout_post(login, player):
     assert client.get(reverse("logout")).status_code == 405
     resp = client.post(reverse("logout"))
     assert resp.status_code == 200
-    assert b"logged out" in resp.content.lower()
+    assert b"signed out" in resp.content.lower()
     resp = client.get(reverse("home"))
     assert "public/landing.html" in [t.name for t in resp.templates]
 

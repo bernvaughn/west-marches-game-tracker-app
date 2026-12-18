@@ -26,7 +26,7 @@
 </div>
 {% include "components/card_close.html" %}
 {% else %}
-<p class="text-muted"><strong>No requirements yet.</strong> Players cannot start this quest until it has requirements.</p>
+{% include "components/empty_state.html" with compact=True text="No requirements yet. Players cannot start this quest until it has requirements." %}
 {% endif %}
 
 {% if preview.rewards %}
@@ -47,7 +47,7 @@
 </div>
 {% include "components/card_close.html" %}
 {% else %}
-<p class="text-muted"><strong>No rewards yet.</strong> Players cannot complete this quest until it has rewards.</p>
+{% include "components/empty_state.html" with compact=True text="No rewards yet. Players cannot complete this quest until it has rewards." %}
 {% endif %}
 
 <p class="text-muted small">{{ preview.coin_unit_sentence }}</p>

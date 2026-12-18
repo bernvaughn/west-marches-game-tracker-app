@@ -378,6 +378,9 @@ a.wm-chip:hover { color: var(--wm-accent); }
   .btn-close { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); }
   .form-check { display: flex; align-items: center; gap: var(--wm-space-2); min-height: var(--wm-size-touch); }
   .form-check .form-check-input { float: none; margin: 0; flex: none; }
+  .form-check:has(> .form-check-input) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--wm-space-2); row-gap: 0; align-items: center; }
+  .form-check:has(> .form-check-input) > .form-check-input { grid-column: 1; grid-row: 1; }
+  .form-check:has(> .form-check-input) > :not(.form-check-input) { grid-column: 2; }
 }
 
 /* ---- Top bar (U61): one row, never wraps; CSS-only narrowing ---- */
@@ -419,18 +422,20 @@ a.wm-chip:hover { color: var(--wm-accent); }
 @media (max-width: 1199.98px) { .site-header .character-selector .dropdown-toggle { max-width: 9rem; } }
 @media (max-width: 575.98px) {
   .site-header > .wm-topbar { gap: var(--wm-space-1); }
-  .site-header .club-switcher { flex: 0 1 auto; min-width: 2.5rem; }
-  .site-header .club-name { max-width: 6rem; padding: 0 .4rem; line-height: calc(var(--wm-size-touch) - 2px); }
+  .site-header .club-switcher { flex: 1 1 auto; min-width: 2.5rem; }
+  .site-header .club-name { max-width: 12rem; padding: 0 .4rem; line-height: calc(var(--wm-size-touch) - 2px); }
   .site-header .character-selector select, .site-header .character-name { max-width: 9rem; }
-  .site-header .character-selector .dropdown-toggle { max-width: 7rem; padding-inline: .4rem; }
-  .site-header .character-selector .dropdown-toggle .wm-avatar { display: none; }
+  .site-header .character-selector .dropdown-toggle { max-width: 4.5rem; padding-inline: .4rem; }
+  .site-header .character-selector .character-name-text { display: none; }
+  .site-header .character-name { display: inline-flex; align-items: center; gap: var(--wm-space-1); }
+  .site-header .character-name .character-name-text { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .site-header .approvals-menu { font-size: 0; padding-inline: .4rem; }
   .site-header .approvals-menu .badge { font-size: .75rem; }
   .site-header .approvals-menu::after { margin-left: .15rem; }
   .site-header .site-header-fixed { gap: var(--wm-space-1) !important; }
 }
 @media (max-width: 399.98px) {
-  .site-header .club-name { max-width: 4.5rem; }
+  .site-header .club-name { max-width: 9rem; }
   .site-header .character-selector select, .site-header .character-name, .site-header .character-selector .dropdown-toggle { max-width: 4.5rem; }
 }
 

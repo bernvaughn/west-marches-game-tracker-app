@@ -2,7 +2,8 @@
 {% block title %}Site settings{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Site settings" %}
+{% url 'home' as home_url %}
+{% include "components/page_header.html" with title="Site settings" back_url=home_url back_label="Back to your clubs" %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" %}
 <form method="post" class="wm-form">

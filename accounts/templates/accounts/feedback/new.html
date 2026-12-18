@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Report a bug or suggest a feature{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Report a bug or suggest a feature" subtitle="This goes to the people who run this app, not to your club's admins." %}
+{% url 'home' as home_url %}
+{% if page_url %}{% include "components/page_header.html" with title="Report a bug or suggest a feature" subtitle="This goes to the people who run this app, not to your club's admins." back_url=page_url back_label="Back to the page you were on" %}{% else %}{% include "components/page_header.html" with title="Report a bug or suggest a feature" subtitle="This goes to the people who run this app, not to your club's admins." back_url=home_url back_label="Back to your clubs" %}{% endif %}
 {% include "components/alert.html" with level="info" text="This form is for problems with the app and ideas for new app features. To ask your club admins for loot, a correction, or a ruling, use Message the admins in your club." %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" with title="New report" %}
@@ -17,7 +19,7 @@
   <tr>
     <td>{% include "components/status_badge.html" with value=f.status text=f.get_status_display %}</td>
     <td>{{ f.body|linebreaksbr }}</td>
-    <td>{{ f.club.name|default:"-" }}</td>
+    <td>{{ f.club.name|or_dash }}</td>
     <td class="wm-date">{{ f.created|date:"DATETIME_FORMAT" }}</td>
   </tr>
   {% empty %}

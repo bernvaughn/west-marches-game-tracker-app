@@ -20,7 +20,7 @@ from player_characters.models import Character
 from .. import activity, invites
 from ..forms.people import DeactivateForm, RolesForm, WhitelistForm
 from ..htmx import hx_response, is_htmx, render_modal_or_page
-from ..models import Membership, User, WhitelistEntry
+from ..models import Membership, User
 from ..passwords import get_or_create_member, temporary_password_expired
 from ..permissions import (
     RESET_EMAIL,
@@ -153,8 +153,7 @@ def member_list(request, club_slug):
 
 
 def _whitelist_page(request, form, **extra):
-    entries = club_queryset(request, WhitelistEntry).order_by("email")
-    ctx = {"form": form, "entries": entries, **extra}
+    ctx = {"form": form, "rows": invites.invite_rows(request.club), **extra}
     return render(request, "accounts/people/whitelist.html", ctx)
 
 
@@ -203,6 +202,72 @@ def _queue_welcome_email(club, user, request_user):
     return result.status, result.message, raw_token if result.status == "queued" else None
 
 
+def send_offer_email(request, offer):
+    """Queue the "invited you to join" email for an offer. Warn when it cannot go out."""
+    roles = []
+    if offer.is_club_admin:
+        roles.append("Club admin")
+    if offer.is_game_master:
+        roles.append("Game master")
+    if not roles:
+        roles.append("Player")
+    user = offer.user
+    club = request.club
+    subject, text, html = render_email(
+        "added_to_club",
+        "added_to_club",
+        {
+            "subject": f"{club.name} invited you to join",
+            "club": club,
+            "inviter": request.user,
+            "offer": offer,
+            "accept_url": request.build_absolute_uri(reverse("offer_accept", args=[offer.pk])),
+            "roles": ", ".join(roles),
+        },
+        club,
+    )
+    result = queue_email(
+        kind="welcome",
+        to=user.email,
+        club=club,
+        subject=subject,
+        text=text,
+        html=html,
+        user=user,
+    )
+    if result.status == "refused":
+        err = (
+            result.message.last_error
+            if result.message
+            else "Email is disabled or address is suppressed"
+        )
+        messages.warning(request, f"Could not send notification: {err}.")
+    elif result.status == "failed":
+        messages.warning(
+            request,
+            "Could not send notification: "
+            f"{result.message.last_error if result.message else 'Email is disabled'}.",
+        )
+
+
+def deactivate_membership(club, membership, *, by, reason, note=""):
+    """End a membership and clear its roles. Return an error text, or None when it worked."""
+    with transaction.atomic():
+        current = Membership.objects.current().select_for_update().filter(club=club)
+        admins = {m.pk for m in current if m.is_club_admin}
+        if admins == {membership.pk}:
+            return "This club needs at least one club admin."
+        current.filter(pk=membership.pk).update(
+            deactivated_at=timezone.now(),
+            deactivated_by=by,
+            deactivated_reason=reason,
+            deactivated_note=note,
+            is_club_admin=False,
+            is_game_master=False,
+        )
+    return None
+
+
 @club_admin_required
 @rate_limit(
     prefix="whitelist",
@@ -229,13 +294,6 @@ def whitelist(request, club_slug):
     if user is not None:
         # An existing account becomes an offer, not a membership: the person
         # accepts (or declines) before joining the club.
-        roles = []
-        if data["is_club_admin"]:
-            roles.append("Club admin")
-        if data["is_game_master"]:
-            roles.append("Game master")
-        if not roles:
-            roles.append("Player")
         try:
             offer = invites.offer_by_email(
                 request.club,
@@ -251,41 +309,7 @@ def whitelist(request, club_slug):
             form.add_error("email", err.message)
             return _whitelist_page(request, form)
 
-        subject, text, html = render_email(
-            "added_to_club",
-            "added_to_club",
-            {
-                "subject": f"{request.club.name} invited you to join",
-                "club": request.club,
-                "inviter": request.user,
-                "offer": offer,
-                "accept_url": request.build_absolute_uri(reverse("offer_accept", args=[offer.pk])),
-                "roles": ", ".join(roles),
-            },
-            request.club,
-        )
-        result = queue_email(
-            kind="welcome",
-            to=user.email,
-            club=request.club,
-            subject=subject,
-            text=text,
-            html=html,
-            user=user,
-        )
-        if result.status == "refused":
-            err = (
-                result.message.last_error
-                if result.message
-                else "Email is disabled or address is suppressed"
-            )
-            messages.warning(request, f"Could not send notification: {err}.")
-        elif result.status == "failed":
-            messages.warning(
-                request,
-                "Could not send notification: "
-                f"{result.message.last_error if result.message else 'Email is disabled'}.",
-            )
+        send_offer_email(request, offer)
         messages.success(
             request, f"We asked {email} to join. They will see the invitation when they sign in."
         )
@@ -480,20 +504,13 @@ def member_deactivate(request, club_slug, pk):
     form = DeactivateForm(request.POST or None)
     if request.method == "POST" and not error and form.is_valid():
         # Roles are cleared so every admin and game master check stops at once.
-        with transaction.atomic():
-            current = Membership.objects.current().select_for_update().filter(club=request.club)
-            admins = {m.pk for m in current if m.is_club_admin}
-            if admins == {membership.pk}:
-                error = "This club needs at least one club admin."
-            else:
-                current.filter(pk=membership.pk).update(
-                    deactivated_at=timezone.now(),
-                    deactivated_by=request.user,
-                    deactivated_reason=form.cleaned_data["reason"],
-                    deactivated_note=form.cleaned_data["note"],
-                    is_club_admin=False,
-                    is_game_master=False,
-                )
+        error = deactivate_membership(
+            request.club,
+            membership,
+            by=request.user,
+            reason=form.cleaned_data["reason"],
+            note=form.cleaned_data["note"],
+        )
         if not error:
             messages.success(request, f"{who} was deactivated.")
             return redirect("accounts:index", club_slug=request.club.slug)

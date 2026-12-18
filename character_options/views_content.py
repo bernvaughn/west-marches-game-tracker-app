@@ -10,7 +10,7 @@ from django.shortcuts import redirect, render
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from character_options.services import content_delete_blocker, move_option
-from items.spell_scrolls import SRD_ATTRIBUTION
+from character_options.srd_credit import credits_for
 
 SUBCLASS_KIND = SimpleNamespace(singular="Subclass", plural="Subclasses")
 FEAT_KIND = SimpleNamespace(singular="Feat", plural="Feats")
@@ -18,9 +18,10 @@ FEAT_KIND = SimpleNamespace(singular="Feat", plural="Feats")
 
 def srd_context(rows):
     """Context for the SRD credit line: shown when any listed row is SRD."""
+    credits = credits_for(row.edition for row in rows if row.is_srd)
     return {
-        "srd_attribution": SRD_ATTRIBUTION,
-        "show_srd_credit": any(row.is_srd for row in rows),
+        "srd_credits": credits,
+        "show_srd_credit": bool(credits),
     }
 
 

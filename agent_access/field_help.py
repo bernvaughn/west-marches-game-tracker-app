@@ -122,7 +122,7 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Shop keeper's description, up to 5000 chars.",
         None,
     ),
-    "color": ("Color", "Shop banner color from the allowed list.", None),
+    "color": ("Colour", "Shop banner colour from the allowed list.", None),
     "silhouette": ("Silhouette", "Shop silhouette from the allowed list.", None),
     "building": (
         "Building",

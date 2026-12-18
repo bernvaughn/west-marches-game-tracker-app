@@ -6,5 +6,8 @@
 <p>{{ APP_NAME }} is a tracker for open-table club play. A club runs its games in one place.</p>
 <p>Players keep their characters, with sheets and inventories. Shops sell items, and a ledger records every coin.</p>
 <p>Game masters post quests and run downtime. The club map shows where the party has been.</p>
-<p><a href="{% url 'plans' %}">See the plans</a> · <a href="{% url 'login' %}">Log in</a></p>
+<p><a href="{% url 'plans' %}">See the plans</a> · <a href="{% url 'login' %}">Sign in</a></p>
+<h2 class="h5 mt-4">Credits</h2>
+{% for credit in srd_credits %}<p class="wm-text-sm text-muted text-break">{{ credit.text|urlize }}</p>
+{% endfor %}
 {% endblock %}

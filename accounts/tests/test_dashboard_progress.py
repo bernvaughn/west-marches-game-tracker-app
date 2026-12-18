@@ -111,12 +111,12 @@ def test_recent_awards_shows_newest_five(club, player, character, item, login):
     resp = _dashboard(c, club.slug)
     assert resp.status_code == 200
     html = resp.content.decode()
-    assert "Award 0" not in html
-    assert "Award 1" in html
-    assert "Award 2" in html
-    assert "Award 3" in html
-    assert "Award 4" in html
+    notes = [a["note"] for a in resp.context["recent_awards"]]
+    assert notes == [f"Award {i}" for i in (5, 4, 3, 2, 1)]
+    # The card shows only the two newest rows.
     assert "Award 5" in html
+    assert "Award 4" in html
+    assert "Award 3" not in html
 
 
 @pytest.mark.django_db
@@ -172,13 +172,8 @@ def test_recent_awards_kinds(club, player, character, item, login):
     c = login(player)
     resp = _dashboard(c, club.slug)
     assert resp.status_code == 200
-    html = visible_text(resp)
-    assert "Quest reward" in html
-    assert "Adjustment" in html
-    assert "Reversal" in html
-    assert "Purchase" not in html
-    assert "Sale" not in html
-    assert "Consumed" not in html
+    notes = {a["note"] for a in resp.context["recent_awards"]}
+    assert notes == {"Quest reward", "Adjustment", "Reversal"}
 
 
 @pytest.mark.django_db
@@ -274,3 +269,14 @@ def test_recent_awards_shows_coins_and_items_together(club, player, character, i
     assert "2 x Rope" in html
     assert "Crypt loot" in html
     assert "5 gp" in html or "500" in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U691")
+def test_recent_awards_has_see_all_link(club, player, character, item, login):
+    """The Latest awards card links to the character's ledger history."""
+    _award_ledger(character, item, "award", qty=1, note="Award A", date=timezone.localdate())
+    resp = _dashboard(login(player), club.slug)
+    url = reverse("ledger:character_history", args=[club.slug, character.pk])
+    assert f'href="{url}"' in resp.content.decode()
+    assert "See all" in visible_text(resp)
