@@ -124,3 +124,15 @@ def test_header_link(club, club_admin_client, game_master, login):
         "sheet/export.csv"
         not in login(game_master).get(reverse("items:index", args=[club.slug])).content.decode()
     )
+
+
+@pytest.mark.story("U731")
+def test_armor_columns_exported(club, club_admin_client):
+    Item.objects.create(club=club, name="Mail", armor_base_ac=14, armor_dex="max2")
+    out = rows(club_admin_client.get(url(club)))
+    row = out[1]
+    assert [row[COLUMNS.index(c)] for c in ("armor_base_ac", "armor_dex", "ac_bonus")] == [
+        "14",
+        "max2",
+        "",
+    ]

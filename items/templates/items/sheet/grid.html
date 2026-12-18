@@ -51,6 +51,9 @@
       <th id="col-weight" scope="col">Weight (lb)</th>
       <th id="col-rarity" scope="col">Rarity</th>
       <th id="col-tags" scope="col">Tags</th>
+      <th id="col-armor_base_ac" scope="col">Base AC</th>
+      <th id="col-armor_dex" scope="col">Dex rule</th>
+      <th id="col-ac_bonus" scope="col">AC bonus</th>
     </tr></thead>
     <tbody>
     {% for r in rows %}
@@ -63,6 +66,9 @@
         <td>{{ r.cells.weight|default:"—" }}{% if r.weight_bundle %}<div class="form-text">{{ r.weight_bundle }}</div>{% endif %}</td>
         <td>{{ i.get_rarity_display|default:"—" }}</td>
         <td>{{ r.cells.tags|default:"—" }}<div class="form-text"><a href="{% url 'items:detail' club.slug i.base_item_id %}">Edit the base item</a></div></td>
+        <td>{{ r.cells.armor_base_ac|default:"—" }}</td>
+        <td>{{ i.get_armor_dex_display|default:"—" }}</td>
+        <td>{{ r.cells.ac_bonus|default:"—" }}</td>
         {% else %}
         <td>
           <input type="hidden" name="row" value="{{ pk }}">
@@ -71,6 +77,9 @@
           <input type="hidden" name="{{ pk }}-weight-was" value="{{ r.was.weight }}">
           <input type="hidden" name="{{ pk }}-rarity-was" value="{{ r.was.rarity }}">
           <input type="hidden" name="{{ pk }}-tags-was" value="{{ r.was.tags }}">
+          <input type="hidden" name="{{ pk }}-armor_base_ac-was" value="{{ r.was.armor_base_ac }}">
+          <input type="hidden" name="{{ pk }}-armor_dex-was" value="{{ r.was.armor_dex }}">
+          <input type="hidden" name="{{ pk }}-ac_bonus-was" value="{{ r.was.ac_bonus }}">
           <input type="text" inputmode="decimal" id="cell-{{ pk }}-value" name="{{ pk }}-value" value="{{ r.cells.value }}" class="form-control{% if r.errors.value %} is-invalid{% endif %}" aria-labelledby="col-value row-{{ pk }}"{% if r.errors.value %} aria-invalid="true" aria-describedby="cell-{{ pk }}-value-error"{% endif %}>
           {% if r.errors.value %}<div class="invalid-feedback" id="cell-{{ pk }}-value-error">{{ r.errors.value }}</div>{% endif %}
           {% if r.value_bundle %}<div class="form-text">{{ r.value_bundle }}</div>{% endif %}
@@ -91,17 +100,32 @@
           <input type="text" list="grid-tags" id="cell-{{ pk }}-tags" name="{{ pk }}-tags" value="{{ r.cells.tags }}" class="form-control{% if r.errors.tags %} is-invalid{% endif %}" aria-labelledby="col-tags row-{{ pk }}"{% if r.errors.tags %} aria-invalid="true" aria-describedby="cell-{{ pk }}-tags-error"{% endif %}>
           {% if r.errors.tags %}<div class="invalid-feedback" id="cell-{{ pk }}-tags-error">{{ r.errors.tags }}</div>{% endif %}
         </td>
+        <td>
+          <input type="text" inputmode="numeric" id="cell-{{ pk }}-armor_base_ac" name="{{ pk }}-armor_base_ac" value="{{ r.cells.armor_base_ac }}" class="form-control{% if r.errors.armor_base_ac %} is-invalid{% endif %}" aria-labelledby="col-armor_base_ac row-{{ pk }}"{% if r.errors.armor_base_ac %} aria-invalid="true" aria-describedby="cell-{{ pk }}-armor_base_ac-error"{% endif %}>
+          {% if r.errors.armor_base_ac %}<div class="invalid-feedback" id="cell-{{ pk }}-armor_base_ac-error">{{ r.errors.armor_base_ac }}</div>{% endif %}
+        </td>
+        <td>
+          <select id="cell-{{ pk }}-armor_dex" name="{{ pk }}-armor_dex" class="form-select{% if r.errors.armor_dex %} is-invalid{% endif %}" aria-labelledby="col-armor_dex row-{{ pk }}"{% if r.errors.armor_dex %} aria-invalid="true" aria-describedby="cell-{{ pk }}-armor_dex-error"{% endif %}>
+            <option value=""{% if not r.cells.armor_dex %} selected{% endif %}></option>
+            {% for key, label in dex_rules %}<option value="{{ key }}"{% if key == r.cells.armor_dex %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          {% if r.errors.armor_dex %}<div class="invalid-feedback" id="cell-{{ pk }}-armor_dex-error">{{ r.errors.armor_dex }}</div>{% endif %}
+        </td>
+        <td>
+          <input type="text" id="cell-{{ pk }}-ac_bonus" name="{{ pk }}-ac_bonus" value="{{ r.cells.ac_bonus }}" class="form-control{% if r.errors.ac_bonus %} is-invalid{% endif %}" aria-labelledby="col-ac_bonus row-{{ pk }}"{% if r.errors.ac_bonus %} aria-invalid="true" aria-describedby="cell-{{ pk }}-ac_bonus-error"{% endif %}>
+          {% if r.errors.ac_bonus %}<div class="invalid-feedback" id="cell-{{ pk }}-ac_bonus-error">{{ r.errors.ac_bonus }}</div>{% endif %}
+        </td>
         {% endif %}
       </tr>
       {% if r.conflict %}
-      <tr class="table-warning"><td colspan="5">
+      <tr class="table-warning"><td colspan="8">
         <strong>Someone else changed this item since you opened the page.</strong>
-        Saved now: {{ r.conflict.values.value }} gp, {{ r.conflict.values.weight|default:"no weight" }}{% if r.conflict.values.weight %} lb{% endif %}, rarity {{ r.conflict.values.rarity|default:"none" }}, tags {{ r.conflict.values.tags|default:"none" }}. Save again to overwrite with your changes.
+        Saved now: {{ r.conflict.values.value }} gp, {{ r.conflict.values.weight|default:"no weight" }}{% if r.conflict.values.weight %} lb{% endif %}, rarity {{ r.conflict.values.rarity|default:"none" }}, tags {{ r.conflict.values.tags|default:"none" }}, base AC {{ r.conflict.values.armor_base_ac|default:"none" }}, Dex rule {{ r.conflict.values.armor_dex|default:"none" }}, AC bonus {{ r.conflict.values.ac_bonus|default:"none" }}. Save again to overwrite with your changes.
       </td></tr>
       {% endif %}
       {% endwith %}
     {% empty %}
-      {% include "components/data_table_empty.html" with cols=5 text="No items match. Clear the filters to see every item." action_url=filters.clear_url action_label="Clear filters" %}
+      {% include "components/data_table_empty.html" with cols=8 text="No items match. Clear the filters to see every item." action_url=filters.clear_url action_label="Clear filters" %}
     {% endfor %}
     </tbody>
   </table></div>

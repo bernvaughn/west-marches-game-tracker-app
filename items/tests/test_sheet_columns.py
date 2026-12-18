@@ -28,9 +28,18 @@ def fresh(item):
 def test_columns_and_editable_are_exact():
     assert sc.COLUMNS == (
         "id", "name", "rarity", "magic_type", "value_gp", "value_units", "unit_name",
-        "weight_lb", "weight_units", "tags", "description", "retired", "generated",
+        "weight_lb", "weight_units", "armor_base_ac", "armor_dex", "ac_bonus", "tags",
+        "description", "retired", "generated",
     )  # fmt: skip
-    assert sc.EDITABLE == ("value", "weight", "rarity", "tags")
+    assert sc.EDITABLE == (
+        "value",
+        "weight",
+        "rarity",
+        "tags",
+        "armor_base_ac",
+        "armor_dex",
+        "ac_bonus",
+    )
 
 
 @pytest.mark.story("U600")
@@ -41,7 +50,8 @@ def test_export_row_plain_item(club):
     item.tags.set([light, fire])
     row = sc.export_row(fresh(item))
     assert row == [
-        item.pk, "Torch", "common", "", "15.50", 1, "", "", 1, "fire; light", "", "no", "no",
+        item.pk, "Torch", "common", "", "15.50", 1, "", "", 1, "", "", "",
+        "fire; light", "", "no", "no",
     ]  # fmt: skip
 
 
@@ -73,7 +83,7 @@ def test_round_trip_with_guarded_text(club):
     row = sc.export_row(fresh(item))
     cells = [safe_cell(c) for c in row]
     assert unguard(cells[1]) == "=SUM(A1)"
-    assert unguard(cells[10]) == "-danger"
+    assert unguard(cells[sc.COLUMNS.index("description")]) == "-danger"
     text = dict(zip(sc.COLUMNS, (str(c) for c in cells), strict=True))
     values, errors = sc.parse_values(club, text)
     assert not errors
@@ -215,3 +225,67 @@ def test_fingerprint(club, item):
     item.name, item.description, item.retired = "Other", "text", True
     item.save()
     assert sc.fingerprint(fresh(item)) == with_tag
+
+
+@pytest.mark.story("U731")
+@pytest.mark.parametrize(("text", "base"), [("14", 14), (" 14 ", 14), ("", None)])
+def test_parse_base_ac(text, base):
+    assert sc.parse_base_ac(text) == base
+
+
+@pytest.mark.story("U731")
+@pytest.mark.parametrize("text", ["abc", "1.5", "-3"])
+def test_parse_base_ac_errors(text):
+    assert "whole number" in msg(sc.parse_base_ac, text)
+
+
+@pytest.mark.story("U731")
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [("max2", "max2"), ("Max2", "max2"), ("Full Dexterity (light)", "full"), ("", "")],
+)
+def test_parse_dex(text, key):
+    assert sc.parse_dex(text) == key
+
+
+@pytest.mark.story("U731")
+def test_parse_dex_error():
+    assert msg(sc.parse_dex, "heavy") == 'Unknown Dexterity rule "heavy". Use full, max2 or none.'
+
+
+@pytest.mark.story("U731")
+@pytest.mark.parametrize(("text", "n"), [("+2", 2), ("'-1", -1), ("2", 2), ("", None)])
+def test_parse_ac_bonus(text, n):
+    assert sc.parse_ac_bonus(text) == n
+
+
+@pytest.mark.story("U731")
+def test_parse_ac_bonus_error():
+    assert "whole number" in msg(sc.parse_ac_bonus, "two")
+
+
+@pytest.mark.story("U731")
+def test_armor_cross_field_errors(club):
+    item = Item.objects.create(club=club, name="Mail", armor_base_ac=14, armor_dex="max2")
+    _, errors = sc.parse_values(club, {"armor_dex": "full"}, item)
+    assert errors == {}
+    _, errors = sc.parse_values(club, {"armor_dex": "full"})
+    assert errors == {"armor_dex": "A Dexterity rule needs a base AC."}
+    _, errors = sc.parse_values(club, {"ac_bonus": "0"})
+    assert list(errors) == ["ac_bonus"]
+    _, errors = sc.parse_values(club, {"armor_base_ac": ""}, item)
+    assert errors == {"armor_dex": "A Dexterity rule needs a base AC."}
+
+
+@pytest.mark.story("U731")
+def test_armor_round_trip_and_fingerprint(club):
+    item = Item.objects.create(club=club, name="Mail", armor_base_ac=14, armor_dex="max2")
+    cells = dict(zip(sc.COLUMNS, (str(c) for c in sc.export_row(fresh(item))), strict=True))
+    assert (cells["armor_base_ac"], cells["armor_dex"], cells["ac_bonus"]) == ("14", "max2", "")
+    values, errors = sc.parse_values(club, cells, item)
+    assert not errors
+    assert sc.normalized(values) == sc.current_values(fresh(item))
+    before = sc.fingerprint(fresh(item))
+    sc.apply_values(item, {"ac_bonus": 1})
+    assert sc.fingerprint(fresh(item)) != before
+    assert fresh(item).ac_bonus == 1

@@ -246,3 +246,23 @@ def test_changes_work_at_the_limit(free_club, login, club_admin):  # noqa: F811
     assert resp.status_code == 302
     rope.refresh_from_db()
     assert rope.value_cp == 400
+
+
+@pytest.mark.story("U731")
+def test_armor_change_add_and_error(club):
+    mail = make_item(club, "Mail", armor_base_ac=14, armor_dex="max2")
+    header = ["id", "name", "armor_base_ac", "armor_dex", "ac_bonus"]
+    plan = sheet_import.parse_upload(club, build([[mail.pk, "Mail", "16", "none", "+1"]], header))
+    assert plan.ok
+    assert {d[0] for d in plan.changes[0].diffs} == {"armor_base_ac", "armor_dex", "ac_bonus"}
+    sheet_import.apply(club, plan)
+    mail.refresh_from_db()
+    assert (mail.armor_base_ac, mail.armor_dex, mail.ac_bonus) == (16, "none", 1)
+    plan = sheet_import.parse_upload(club, build([["", "Shield", "", "full", ""]], header))
+    assert not plan.ok
+    assert [(e.row, e.column) for e in plan.errors] == [(2, "armor_dex")]
+    plan = sheet_import.parse_upload(club, build([["", "Plate", "18", "none", ""]], header))
+    assert plan.adds[0].armor_text == "AC 18"
+    sheet_import.apply(club, plan)
+    plate = Item.objects.get(club=club, name="Plate")
+    assert (plate.armor_base_ac, plate.armor_dex) == (18, "none")
