@@ -82,11 +82,6 @@ def build_session_desk(request):
             before = dict(before)
             before["leaving_shops"] = []
 
-    # When downtime is off, filter out the points row from wrapup
-    if wrapup is not None and not feature_enabled(club, "downtime"):
-        wrapup = dict(wrapup)
-        wrapup["rows"] = [row for row in wrapup["rows"] if row.get("key") != "points"]
-
     dashboard_url = None
     if own_characters(request).exists():
         dashboard_url = reverse("accounts:player_dashboard", args=[club.slug])

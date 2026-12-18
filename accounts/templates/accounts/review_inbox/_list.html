@@ -9,7 +9,7 @@
      data-quick-reject="{{ item.quick_reject|yesno:'1,0' }}">
     <a href="{{ item.open_url }}" class="wm-inbox-title text-decoration-none text-reset">
       <span class="fw-semibold">{{ item.title }}</span>
-      <span class="d-block small text-muted">{{ item.who }} · {{ label }} · {{ item.created|date:"j M Y" }}</span>
+      <span class="d-block small text-muted">{{ item.who }} · {{ label }} · {{ item.created|date }}</span>
     </a>
     <div class="wm-inbox-actions">
       {% if item.quick_approve %}
@@ -40,5 +40,5 @@
   {% endfor %}
 </div>
 {% else %}
-<p class="text-muted">Nothing is waiting for you.</p>
+{% include "components/empty_state.html" with text="Nothing is waiting for you. New requests show up here when players send them." icon="inboxes" %}
 {% endif %}

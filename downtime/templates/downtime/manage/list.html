@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Downtime actions{% endblock %}
 {% block content %}
 {% url 'downtime:action_new' club.slug as new_url %}
@@ -11,9 +12,9 @@
     <tr>
       <td>{{ row.action.name }}</td>
       <td class="num">{{ row.action.cost }}</td>
-      <td class="wm-date">{{ row.action.start_date|date|default:"-" }}</td>
-      <td class="wm-date">{{ row.action.end_date|date|default:"-" }}</td>
-      <td>{{ row.status }}</td>
+      <td class="wm-date">{{ row.action.start_date|date|or_dash }}</td>
+      <td class="wm-date">{{ row.action.end_date|date|or_dash }}</td>
+      <td>{% include "components/status_badge.html" with value=row.status text=row.status|capfirst %}</td>
       <td class="num">{{ row.count }}</td>
       <td class="actions wm-row-actions-cell"><div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ row.action.name }}"><a class="btn btn-sm btn-outline-secondary" href="{% url 'downtime:action_edit' club.slug row.action.pk %}" data-wm-tooltip title="Edit {{ row.action.name }}" aria-label="Edit {{ row.action.name }}">{% include "components/icon.html" with name="pencil" %}</a></div></td>
     </tr>

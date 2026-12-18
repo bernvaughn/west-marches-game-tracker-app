@@ -667,3 +667,8 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
 @media (max-width: 575.98px) {
   div.wm-check-list--chips > div > label { min-height: var(--wm-size-touch); }
 }
+
+/* A downtime action edits as a compact reward table */
+.wm-reward-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; min-height: 44px; cursor: pointer; }
+.wm-reward-summary-label { flex: 1 1 10rem; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.wm-reward-summary-reward { flex: 1 1 100%; }

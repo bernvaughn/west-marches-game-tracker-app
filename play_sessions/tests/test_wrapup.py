@@ -177,7 +177,7 @@ def test_wrapup_not_visible_to_player(client, wrapup_club_and_session):
         url = _session_detail_url(club.slug, session.pk)
         response = client.get(url)
     assert response.status_code == 200
-    assert b"Wrap up" not in response.content
+    assert b"section-wrapup" not in response.content
 
 
 def test_wrapup_not_visible_on_future_session(client):
@@ -194,7 +194,7 @@ def test_wrapup_not_visible_on_future_session(client):
     with patch("django.utils.timezone.now", return_value=FIXED_NOW):
         url = _session_detail_url(club.slug, session.pk)
         response = client.get(url)
-    assert b"Wrap up" not in response.content
+    assert b"section-wrapup" not in response.content
 
 
 def test_wrapup_not_visible_on_cancelled_session(client):
@@ -212,7 +212,7 @@ def test_wrapup_not_visible_on_cancelled_session(client):
     with patch("django.utils.timezone.now", return_value=FIXED_NOW):
         url = _session_detail_url(club.slug, session.pk)
         response = client.get(url)
-    assert b"Wrap up" not in response.content
+    assert b"section-wrapup" not in response.content
 
 
 def test_wrapup_not_visible_over_14_days(client):
@@ -229,7 +229,7 @@ def test_wrapup_not_visible_over_14_days(client):
     with patch("django.utils.timezone.now", return_value=FIXED_NOW):
         url = _session_detail_url(club.slug, session.pk)
         response = client.get(url)
-    assert b"Wrap up" not in response.content
+    assert b"section-wrapup" not in response.content
 
 
 def test_wrapup_not_visible_on_older_session_when_newer_exists(client):
@@ -256,7 +256,7 @@ def test_wrapup_not_visible_on_older_session_when_newer_exists(client):
         # On the older session page, wrapup should not show
         url = _session_detail_url(club.slug, old.pk)
         response = client.get(url)
-        assert b"Wrap up" not in response.content
+        assert b"section-wrapup" not in response.content
         # On the newer session page, wrapup should show
         url = _session_detail_url(club.slug, new.pk)
         response = client.get(url)
@@ -376,9 +376,8 @@ def test_wrapup_status_returns_rows_with_links(wrapup_club_and_session):
     club, gm, admin, player, other, session = wrapup_club_and_session
     status = wrapup_status(club, session)
     assert status["done_count"] == 0
-    # Newsletter feature is available, so total is 4 (attendance, recap, loot, newsletter)
-    # Points has done=None and is not counted in total
-    assert status["total"] == 4
+    # Newsletter and downtime are on: attendance, recap, loot, newsletter, points
+    assert status["total"] == 5
     assert status["all_done"] is False
     rows = status["rows"]
     assert [row["key"] for row in rows] == ["attendance", "recap", "loot", "newsletter", "points"]
@@ -409,7 +408,7 @@ def test_wrapup_status_returns_rows_with_links(wrapup_club_and_session):
         "newsletter:post_edit", kwargs={"club_slug": club.slug, "session_pk": session.pk}
     )
     # Points row (index 4)
-    assert rows[4]["done"] is None  # points never show Done
+    assert rows[4]["done"] is False  # no points given yet
     assert rows[4]["label"] == "Downtime points"
     assert rows[4]["link_todo"] == "Award downtime points"
     assert (
@@ -435,15 +434,15 @@ def test_wrapup_status_done_counts(wrapup_club_and_session):
     status = wrapup_status(club, session)
     # done_count is 3 (attendance, recap, loot) - newsletter is not done
     assert status["done_count"] == 3
-    # total is 4 (attendance, recap, loot, newsletter) - points not counted
-    assert status["total"] == 4
+    # total is 5 (attendance, recap, loot, newsletter, points)
+    assert status["total"] == 5
     # all_done is False because newsletter is not done
     assert status["all_done"] is False
     assert all(row["done"] for row in status["rows"][:3])
     # Newsletter row (index 3) is not done
     assert status["rows"][3]["done"] is False
-    # Points row (index 4) has done=None
-    assert status["rows"][4]["done"] is None
+    # Points row (index 4) is not done
+    assert status["rows"][4]["done"] is False
 
 
 @pytest.mark.story("P26")
@@ -529,4 +528,46 @@ def test_active_wrapup_marks_rows_done_and_undone_does_not(wrapup_club_and_sessi
     wrap.save()
     again = wrapup_status(club, session)
     assert not again["rows"][0]["done"]
-    assert [r["done"] for r in again["rows"] if r["key"] == "points"] == [None]
+    assert [r["done"] for r in again["rows"] if r["key"] == "points"] == [False]
+
+
+@pytest.mark.story("U647")
+def test_header_button_for_managers_not_players(client, wrapup_club_and_session):
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    with patch("django.utils.timezone.now", return_value=FIXED_NOW):
+        for member, expected in ((gm, True), (admin, True), (player, False)):
+            client.force_login(member.user)
+            html = client.get(_session_detail_url(club.slug, session.pk)).content.decode()
+            assert ("Wrap up this session" in html) is expected
+
+
+@pytest.mark.story("U647")
+def test_header_button_hidden_for_future_and_cancelled(client, wrapup_club_and_session):
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    client.force_login(gm.user)
+    future = PlaySession.objects.create(
+        club=club, title="Future", starts_at=FIXED_NOW + timezone.timedelta(days=3)
+    )
+    session.cancelled = True
+    session.save()
+    with patch("django.utils.timezone.now", return_value=FIXED_NOW):
+        for s in (future, session):
+            html = client.get(_session_detail_url(club.slug, s.pk)).content.decode()
+            assert "Wrap up this session" not in html
+
+
+@pytest.mark.story("U647")
+def test_header_button_label_after_wrapup_and_section_has_no_button(
+    client, wrapup_club_and_session
+):
+    from play_sessions.models import SessionWrapup
+
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    client.force_login(gm.user)
+    with patch("django.utils.timezone.now", return_value=FIXED_NOW):
+        html = client.get(_session_detail_url(club.slug, session.pk)).content.decode()
+        assert html.count("Wrap up this session") == 1
+        SessionWrapup.objects.create(session=session, created_by=gm.user)
+        html = client.get(_session_detail_url(club.slug, session.pk)).content.decode()
+    assert "See wrap-up" in html
+    assert "Wrap up this session" not in html

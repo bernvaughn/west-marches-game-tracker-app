@@ -35,6 +35,7 @@
   <section class="wm-session-desk__after">
     <h3>After the session</h3>
     {% if session_desk.wrapup %}
+    <p><a class="btn {% if session_desk.wrapup.wrapped %}btn-outline-secondary{% else %}btn-primary{% endif %}" href="{{ session_desk.wrapup.wrapup_url }}">{% if session_desk.wrapup.wrapped %}See wrap-up{% else %}Wrap up this session{% endif %}</a></p>
     <p class="wm-session-desk__wrapup-title">{{ session_desk.wrapup_title }}</p>
     <div class="wm-session-desk__meter">
       <span class="wm-session-desk__meter-text">{{ session_desk.wrapup.done_count }} of {{ session_desk.wrapup.total }} done</span>
@@ -48,13 +49,9 @@
       <li class="wm-session-desk__item wm-session-desk__wrapup-row">
         <div class="wm-wrapup__label">{{ row.label }}</div>
         <div class="wm-wrapup__status">
-          {% if row.key == "points" %}
-            <a href="{{ row.url }}" class="wm-wrapup__link">{{ row.link_todo }}</a>
-          {% elif row.done %}
+          {% if row.done %}
             {% include "components/badge.html" with status="success" text="Done" %}
             <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_done }}</a>
-          {% elif row.key == "loot" %}
-            <a href="{{ row.url }}" class="wm-wrapup__link">{{ row.link_todo }}</a>
           {% else %}
             {% include "components/badge.html" with status="neutral" text="Not done" %}
             <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_todo }}</a>
@@ -63,6 +60,7 @@
       </li>
       {% endfor %}
     </ul>
+    <h4 class="h6 mt-3">Tools</h4>
     <ul class="wm-session-desk__list">
       {% for label, url in session_desk.after_tools %}
       <li class="wm-session-desk__item">

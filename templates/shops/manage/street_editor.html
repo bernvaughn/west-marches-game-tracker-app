@@ -38,17 +38,10 @@
           <span class="wm-gap-name fw-medium flex-grow-1 min-width-150">
             {{ row.place_name }}
             {% if row.place_kind != "shop" %}
-              <span class="badge bg-info ms-2 small">{{ row.place_kind|title }}</span>
+              <span class="ms-2">{% include "components/badge.html" with status="info" text=row.place_kind|title %}</span>
             {% endif %}
             {% if not row.place_visible %}
-              <span class="badge bg-secondary ms-2">
-                {% if row.place_hidden_reason == "closed" %}Closed
-                {% elif row.place_hidden_reason == "upcoming" %}Upcoming
-                {% elif row.place_hidden_reason == "ended" %}Ended
-                {% elif row.place_hidden_reason == "full" %}Full
-                {% elif row.place_hidden_reason == "feature_off" %}Feature off
-                {% else %}Hidden{% endif %}
-              </span>
+              <span class="ms-2">{% if row.place_hidden_reason == "closed" %}{% include "components/badge.html" with status="neutral" text="Closed" %}{% elif row.place_hidden_reason == "upcoming" %}{% include "components/badge.html" with status="neutral" text="Upcoming" %}{% elif row.place_hidden_reason == "ended" %}{% include "components/badge.html" with status="neutral" text="Ended" %}{% elif row.place_hidden_reason == "full" %}{% include "components/badge.html" with status="neutral" text="Full" %}{% elif row.place_hidden_reason == "feature_off" %}{% include "components/badge.html" with status="neutral" text="Feature off" %}{% else %}{% include "components/badge.html" with status="neutral" text="Hidden" %}{% endif %}</span>
             {% endif %}
           </span>
           <button type="button" class="btn btn-outline-secondary wm-gap-btn wm-gap-minus"
@@ -67,7 +60,7 @@
           </button>
         </li>
       {% empty %}
-        <li class="text-muted text-center py-3">No club places yet.</li>
+        <li>{% url 'shops:manage_create' club.slug as new_shop_url %}{% include "components/empty_state.html" with compact=True icon="shop" text="No shops or club places yet. Add a shop, then set its place on the street." action_url=new_shop_url action_label="New shop" action_class="btn-outline-primary" %}</li>
       {% endfor %}
     </ul>
   </section>

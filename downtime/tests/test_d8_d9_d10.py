@@ -19,7 +19,6 @@ def test_reward_entries_render_in_blocks(login, club, club_admin, action, entrie
     block = body.split('class="wm-reward-entry"')[1]
     assert "entries-0-label" in block and "entries-0-weight" in block
     assert "data-chance" in block and "entries-0-DELETE" in block and "entries-0-coins" in block
-    assert block.index("entries-0-DELETE") < block.index("wm-reward-entry-body")
 
 
 @pytest.mark.story("D9")

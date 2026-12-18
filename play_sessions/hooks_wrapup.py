@@ -4,10 +4,13 @@ Provides a helper to find the latest ended session, the shared wrap-up
 done-state logic, and registers the "Wrap up" session section for managers.
 """
 
+from django.db.models import Sum
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.features import feature_enabled
+from downtime.models import DowntimePointEntry
 from ledger.models import LedgerEntry
 from newsletter.access import newsletter_available
 from newsletter.models import NewsletterIssue
@@ -48,10 +51,11 @@ def wrapup_status(club, session):
 
     Returns:
         dict with rows (attendance, recap, loot, newsletter, points),
-        done_count, total, all_done, downtime_url, bulk_award_url,
-        attendance_url, recap_edit_url. Points has done=None and never
-        counts, unless an active wrap-up marks it done. Newsletter row only appears when the
-        newsletter feature is available for the club.
+        done_count, total, all_done, wrapped, downtime_url, bulk_award_url,
+        attendance_url, recap_edit_url. Every row has done True or False and
+        every row counts. The newsletter row only appears when the newsletter
+        feature is available, and the points row only when downtime is on.
+        Points is done when a wrap-up is active or attendance points were given.
     """
     attendance_rows = list(session.attendance.values_list("character_id", "played"))
     attendance_done = bool(attendance_rows)
@@ -140,21 +144,31 @@ def wrapup_status(club, session):
             }
         )
 
-    rows.append(
-        {
-            "key": "points",
-            "label": "Downtime points",
-            "done": True if wrapped else None,
-            "url": downtime_url,
-            "link_done": "Award downtime points",
-            "link_todo": "Award downtime points",
-        }
-    )
+    if feature_enabled(club, "downtime"):
+        points_given = (
+            not wrapped
+            and bool(played_pks)
+            and (
+                DowntimePointEntry.objects.filter(
+                    character_id__in=played_pks, source=f"play_session:{session.pk}"
+                ).aggregate(total=Sum("delta"))["total"]
+                or 0
+            )
+            > 0
+        )
+        rows.append(
+            {
+                "key": "points",
+                "label": "Downtime points",
+                "done": wrapped or points_given,
+                "url": downtime_url,
+                "link_done": "Award downtime points",
+                "link_todo": "Award downtime points",
+            }
+        )
 
-    # Points counts only once an active wrap-up marks it done.
-    counted = [row for row in rows if row["done"] is not None]
-    done_count = sum(1 for row in counted if row["done"] is True)
-    total = len(counted)
+    done_count = sum(1 for row in rows if row["done"])
+    total = len(rows)
     all_done = done_count == total
 
     return {
@@ -162,11 +176,28 @@ def wrapup_status(club, session):
         "done_count": done_count,
         "total": total,
         "all_done": all_done,
+        "wrapped": wrapped,
         "downtime_url": downtime_url,
         "bulk_award_url": bulk_award_url,
         "attendance_url": attendance_url,
         "recap_edit_url": recap_edit_url,
         "wrapup_url": wrapup_url,
+    }
+
+
+def wrapup_button(club, session, now):
+    """Return the header button for the session page, or None.
+
+    None for a cancelled session or one that has not started. Does not call
+    wrapup_status, so it costs one query.
+    """
+    if session.cancelled or session.starts_at > now:
+        return None
+    wrapped = session.wrapups.filter(undone_at__isnull=True).exists()
+    return {
+        "url": reverse("play_sessions:wrapup", args=[club.slug, session.pk]),
+        "label": "See wrap-up" if wrapped else "Wrap up this session",
+        "wrapped": wrapped,
     }
 
 

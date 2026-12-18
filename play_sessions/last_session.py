@@ -5,7 +5,7 @@ Pure functions with no request or template code.
 
 from datetime import timedelta
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, Subquery
 from django.urls import reverse
 
 from core.request_memo import memo
@@ -40,6 +40,20 @@ def latest_ended_session(club, now):
     return memo(
         ("latest_ended_session", club.pk),
         lambda: ended_sessions(club, now).order_by("-starts_at", "-id").first(),
+    )
+
+
+def last_played_subquery(character_ref="pk"):
+    """Subquery for the latest start of a played, not cancelled session of a character.
+
+    ``character_ref`` is the outer field that holds the character id.
+    """
+    return Subquery(
+        SessionAttendance.objects.filter(
+            character=OuterRef(character_ref), played=True, session__cancelled=False
+        )
+        .order_by("-session__starts_at")
+        .values("session__starts_at")[:1]
     )
 
 
