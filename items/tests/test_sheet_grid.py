@@ -165,3 +165,17 @@ def test_permissions_and_field_count(club, game_master, player, login, club_admi
         assert login(user).post(grid_url(club), {}).status_code == 403
     data = post_data(club_admin_client.get(grid_url(club)))
     assert sum(len(v) if isinstance(v, list) else 1 for v in data.values()) < 1000
+
+
+@pytest.mark.story("U599")
+def test_second_save_keeps_untouched_cells(club, club_admin_client):
+    (a,) = make_items(club, 1)
+    data = post_data(club_admin_client.get(grid_url(club)))
+    data[f"{a.pk}-weight"] = "3"
+    Item.objects.filter(pk=a.pk).update(value_cp=12345)
+    r = club_admin_client.post(grid_url(club), data)
+    assert r.status_code == 200
+    again = post_data(r)
+    assert club_admin_client.post(grid_url(club), again).status_code == 302
+    a.refresh_from_db()
+    assert (a.value_cp, a.weight_hundredth_lb) == (12345, 300)

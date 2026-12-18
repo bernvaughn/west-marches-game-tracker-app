@@ -1,0 +1,3 @@
+summary = "A club admin can upload an item CSV and check a preview of the items it adds and changes before anything is saved."
+audience = "admin"
+stories = ["U600", "U601"]

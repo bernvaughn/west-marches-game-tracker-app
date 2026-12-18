@@ -1,7 +1,10 @@
 <article class="wm-slip wm-pass">
   <div class="wm-slip-main">
     <p class="wm-slip-kicker">✦ adventurer's pass ✦</p>
+    <div class="d-flex align-items-center gap-1">
+    {% include "components/portrait.html" with character=slip size="sm" %}
     <h2 class="wm-wordmark{% if slip.name|length > 20 %} wm-slip-name--long wm-slip-name--xlong{% elif slip.name|length > 13 %} wm-slip-name--long{% endif %}">{{ slip.name }}</h2>
+    </div>
     {% if slip.pronouns %}<p class="wm-slip-pronouns">{{ slip.pronouns }}</p>{% endif %}
     <p class="wm-slip-player">played by <b>{{ slip.player }}</b></p>
     {% if slip.pills_top %}<ul class="wm-slip-pills">{% for p in slip.pills_top %}<li class="wm-pill"><span class="wm-pill-label">{{ p.label }}</span> <span class="wm-pill-value">{{ p.value }}</span></li>{% endfor %}</ul>{% endif %}

@@ -151,7 +151,7 @@ def grid_rows(items, posted=None, result=None):
             conflict = result.conflicts.get(item.pk)
             if conflict:
                 row["conflict"] = conflict
-                row["fp"], row["was"] = conflict["fp"], conflict["values"]
+                row["fp"] = conflict["fp"]
         row["errors"] = {f: msg for (pk, f), msg in result.errors.items() if pk == item.pk and f}
         rows.append(row)
     return rows

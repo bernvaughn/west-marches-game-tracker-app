@@ -27,6 +27,9 @@
   <button class="btn btn-outline-secondary" type="submit">Filter</button>
   <a class="btn btn-outline-secondary" href="{{ filters.clear_url }}">Clear</a>
 </form>
+{% if not summary and not has_conflict and failed %}
+<div class="alert alert-danger" role="alert" tabindex="-1"><strong>Nothing was saved.</strong> A row could not be saved. Reload the page and try again.</div>
+{% endif %}
 {% if summary %}
 <div class="alert alert-danger" role="alert" tabindex="-1">
   <p class="mb-1"><strong>Nothing was saved. Fix {{ summary|length }} problem{{ summary|length|pluralize }} and save again.</strong></p>
@@ -37,13 +40,13 @@
 {% endif %}
 {% if has_conflict %}
 <div class="alert alert-warning" role="alert" tabindex="-1">
-  <strong>Nothing was saved.</strong> Someone else changed an item since you opened the page. Check the rows marked below, then save again to overwrite.
+  <strong>Nothing was saved.</strong> Someone else changed an item since you opened the page. Check the rows marked below, then save again to overwrite your changes.
 </div>
 {% endif %}
 <form method="post">
   {% csrf_token %}
   <p><button type="submit" class="btn btn-primary">Save</button></p>
-  <div class="wm-table-scroll"><table class="table table-sm">
+  <div class="wm-table-scroll"><table class="table table-sm wm-grid-table">
     <thead><tr>
       <th id="col-name" class="wm-sticky-start" scope="col">Name</th>
       <th id="col-value" scope="col">Value (gp)</th>
@@ -95,7 +98,7 @@
       {% if r.conflict %}
       <tr class="table-warning"><td colspan="5">
         <strong>Someone else changed this item since you opened the page.</strong>
-        Saved now: {{ r.conflict.values.value }} gp, {{ r.conflict.values.weight|default:"no weight" }}{% if r.conflict.values.weight %} lb{% endif %}, rarity {{ r.conflict.values.rarity|default:"none" }}, tags {{ r.conflict.values.tags|default:"none" }}. Save again to overwrite.
+        Saved now: {{ r.conflict.values.value }} gp, {{ r.conflict.values.weight|default:"no weight" }}{% if r.conflict.values.weight %} lb{% endif %}, rarity {{ r.conflict.values.rarity|default:"none" }}, tags {{ r.conflict.values.tags|default:"none" }}. Save again to overwrite with your changes.
       </td></tr>
       {% endif %}
       {% endwith %}

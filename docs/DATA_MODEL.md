@@ -118,6 +118,10 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 
 ## By app
 
+### core
+
+- **ClubExport** (club-scoped, `club_path = "club"`): a request for a full export of one club, and the ZIP once built. Club (cascade), requested_by (nullable, set null), status (pending, running, ready, failed, expired), created, started_at, finished_at, expires_at, size_bytes, error (plain text), content (the ZIP, or null). The file lives in the database because a deploy switches the release folder. A partial unique constraint allows one pending or running export per club. The mail job `club_exports` (`mail/hooks_club_export.py`) calls `core.club_export.run_pending`: it builds one pending export, sets `ready` with `expires_at` seven days on, fails a running export older than one hour, and sets every ready export past `expires_at` to `expired` with its content cleared. A ZIP over 50 MB fails. `core.club_export.POLICY` lists every club model: exported (with any left-out fields) or left out whole. A test fails when a club model has no entry. The ZIP holds `manifest.json`, `people.json` (user id to display name) and `data/<app>.<model>.json`. It holds no password, email, token or row of another club.
+
 ### accounts
 
 - **User**: a login (email, password, display name, and a flag that the person must choose a new password at next sign-in, and `email_unconfirmed_since`, set while an invite sign-up must confirm its email; NULL means nothing to confirm, U585). Accounts are created by club admins (U20) and passwords reset by them when they administer every club the person belongs to (U21); the app sends no email. One person has one user, even with characters in several clubs. The site admin is a flag on the user. `plan` is free, plus, max or unlimited (default free). Numbers and features live in `config/plans.py`; the rules live in `accounts/plan_limits.py`.

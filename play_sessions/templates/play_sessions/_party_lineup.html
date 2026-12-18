@@ -10,9 +10,12 @@
             <h3 class="h6">{{ card.player_name }} <small class="text-muted fw-normal">{{ card.level_range }}</small></h3>
             <ul class="list-unstyled mb-0">
               {% for entry in card.characters %}
-                <li class="mb-1">
-                  <strong>{{ entry.character.name }}</strong>
-                  <span class="text-muted">{% if entry.class_summary %}{{ entry.class_summary }} · {% endif %}{{ entry.role }} · {{ entry.level_label }}</span>
+                <li class="mb-2 d-flex align-items-center gap-2">
+                  {% include "components/portrait.html" with character=entry.character size="md" %}
+                  <div>
+                    <strong>{{ entry.character.name }}</strong>
+                    <span class="text-muted">{% if entry.class_summary %}{{ entry.class_summary }} · {% endif %}{{ entry.role }} · {{ entry.level_label }}</span>
+                  </div>
                 </li>
               {% endfor %}
             </ul>

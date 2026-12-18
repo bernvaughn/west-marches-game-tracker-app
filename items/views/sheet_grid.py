@@ -55,6 +55,7 @@ def sheet_grid(request, club_slug):
         {
             "rows": rows,
             "summary": summary,
+            "failed": result is not None,
             "has_conflict": any(row["conflict"] for row in rows),
             "filters": filters,
             "q": filters.q,
