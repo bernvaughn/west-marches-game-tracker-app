@@ -87,6 +87,7 @@ def _get_or_create_gear_item(
     When ``weight_lb`` is given, the new item is born with that weight
     (hundredths of a pound) for ``weight_units`` units; otherwise its weight is left blank.
     If a coin range is given, the item is created as a container with that range.
+    Every caller passes a General Store gear name, so a new item is marked as SRD.
     """
     existing = Item.objects.filter(club=club, name__iexact=name).order_by("retired", "pk").first()
     if existing:
@@ -104,6 +105,7 @@ def _get_or_create_gear_item(
         symbol=icon,
         rarity=rarity,
         retired=False,
+        is_srd=True,
         is_container=has_coin_range,
         is_stacked=unit_name is not None,
         unit_name=unit_name or "",

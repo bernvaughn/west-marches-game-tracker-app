@@ -29,6 +29,7 @@ Context:
           <div class="flex-grow-1 text-start">
             <div class="fw-medium">{{ item.name }}</div>
             <div class="wm-item-picker-meta">
+              {% if item.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
               {% if item.magic_type %}
                 <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
               {% endif %}
@@ -64,6 +65,7 @@ Context:
         <div class="flex-grow-1 text-start">
           <div class="fw-medium">{{ item.name }}</div>
           <div class="wm-item-picker-meta">
+            {% if item.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
             {% if item.magic_type %}
               <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
             {% endif %}
