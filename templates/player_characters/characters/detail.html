@@ -151,6 +151,7 @@
         <dt>AC</dt><dd>{% if combat.ac is not None %}{{ combat.ac }}{% else %}&mdash;{% endif %}</dd>
         <dt>Max HP</dt><dd>{% if combat.max_hp is not None %}{{ combat.max_hp }}{% else %}&mdash;{% endif %}</dd>
         <dt>Passive Perception</dt><dd>{{ passive_perception }}</dd>
+        <dt>Initiative</dt><dd>{{ initiative }}</dd>
         <dt>XP</dt><dd>{% if character.xp is not None %}{{ character.xp }}{% else %}&mdash;{% endif %}{% include "player_characters/characters/_xp_progress.html" %}</dd>
         {% if can_view %}{% feature_on "downtime" %}{% downtime_balance character as dt_points %}{% downtime_play_url club as dt_play_url %}
         <dt>Downtime points</dt><dd>{{ dt_points }}

@@ -100,6 +100,9 @@ register_target(
     key_labels={key: label for key, label, _ability in rules.SKILLS},
 )
 register_target("save", "Saving throw", keys=rules.SAVE_KEYS, key_labels=_ABILITY_LABELS)
+register_target("ac_base", "AC without armor")
+_AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod"})
+_AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield"})
 
 
 def _is_int(value):
@@ -207,6 +210,13 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
         errors.extend(_key_errors(effect, target, key, choice_kind))
     if amount is not None:
         errors.extend(_amount_errors(effect, amount, target))
+    if target is not None and target.key == "ac_base":
+        if amount is not None and amount not in _AC_BASE_AMOUNTS:
+            errors.append("AC without armor uses a fixed number or an ability modifier.")
+        if condition not in _AC_BASE_CONDITIONS:
+            errors.append(
+                "AC without armor needs the condition no armor, or no armor and no shield."
+            )
     cap = effect.get("cap")
     if cap is not None:
         if target is not None and not target.cap:
@@ -328,6 +338,8 @@ def describe(effect):
 
 def _describe_plain(effect, target, amount, value):
     subject = _subject(target, effect.get("key", ""))
+    if target.key == "ac_base":
+        return _describe_ac_base(effect, amount, value)
     if amount == "proficient":
         return f"Proficiency in {subject}"
     if amount == "expertise":
@@ -335,6 +347,13 @@ def _describe_plain(effect, target, amount, value):
     if amount == "advantage":
         return f"Advantage on {subject} rolls"
     return f"{subject} {_amount_text(effect, amount, value)}"
+
+
+def _describe_ac_base(effect, amount, value):
+    if amount == "ability_mod":
+        ability = _ABILITY_LABELS.get(effect.get("ability"), "ability")
+        return f"AC 10 + Dexterity + {ability} modifier"
+    return f"AC 10 + Dexterity {'+' if value >= 0 else '−'} {abs(value)}"
 
 
 def _amount_text(effect, amount, value):
