@@ -47,12 +47,7 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="text-center text-muted py-4">You don't have any characters in this club yet.</p>
-      <div class="text-center">
-        <a href="{{ guided_url }}" class="btn btn-primary">
-          {% include "components/icon.html" with name="plus" %} Create Your First Character
-        </a>
-      </div>
+      {% include "components/empty_state.html" with compact=True text="You don't have any characters in this club yet. Make one to start playing." action_url=guided_url action_label="Create your first character" action_class="btn-outline-primary" %}
       {% endif %}
     </div>
   </div>

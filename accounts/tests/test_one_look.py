@@ -124,7 +124,6 @@ def test_create_edit_and_confirm_pages_have_a_back_link():
 DATE_RE = re.compile(r"\|date:\s*([\"'])(.*?)\1")
 ALLOWED_DATE_FORMATS = {"DATE_FORMAT", "DATETIME_FORMAT", "j M Y", "l, j M Y", "F Y", "j M"}
 DATE_ALLOWLIST = {
-    ("accounts/templates/accounts/clubs/export.html", '"j M Y H:i"'): L2,
     ("play_sessions/templates/play_sessions/_month_grid.html", '"j F Y"'): (
         "spoken aria-label; test_calendar asserts the full month"
     ),
@@ -167,7 +166,6 @@ BADGE_ALLOWLIST = {
     "character_options/templates/character_options/_edition_badge.html": "raw badge; " + L2,
     "downtime/templates/downtime/play/_jobs.html": "raw badge; " + L2,
     "items/templates/items/_picker_results.html": "raw badge; " + L2,
-    "items/templates/items/_replacement_preview.html": "raw badge; " + L2,
     "items/templates/items/enchantments/_list.html": "raw badge; " + L2,
     "play_sessions/templates/play_sessions/_bringing_button.html": "raw badge; " + L2,
     "player_items/templates/player_items/_notices.html": "raw badge; " + L2,
@@ -180,9 +178,7 @@ BADGE_ALLOWLIST = {
     "templates/accounts/_dashboard_notices.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_player_shop.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_section.html": "raw badge; " + L2,
-    "templates/accounts/modals/_buy_potions.html": "raw badge; " + L2,
     "templates/starting_equipment/magic/_picker_results.html": "raw badge; " + L2,
-    "wishlist/templates/wishlist/_dashboard_wishlist.html": "raw badge; " + L2,
 }
 STATUS_CELL_RE = re.compile(
     r"<td[^>]*>\s*\{\{\s*[\w.]*(?:\.status|get_status_display|\.state|get_state_display)\s*\}\}\s*</td>"
@@ -235,10 +231,6 @@ def test_empty_value_uses_the_em_dash():
 # ---- Rule 5: empty lists (U660) ----
 
 EMPTY_LIST_ALLOWLIST = {
-    "accounts/templates/accounts/clubs/export.html": L2,
-    "achievements/templates/achievements/year_review.html": L2,
-    "play_sessions/templates/play_sessions/initiative_picker.html": L2,
-    "templates/accounts/dashboard_no_character.html": L2,
     "quests/templates/quests/index.html": "themed quest board (decision 8)",
     "downtime/templates/downtime/play/_jobs.html": "themed chalk board",
     "templates/starting_equipment/magic/step.html": ("sheet notice with role=status"),

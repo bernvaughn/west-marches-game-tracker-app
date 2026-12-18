@@ -26,31 +26,31 @@
   </section>
   <section class="wm-year-block" aria-labelledby="yr-find">
     <h2 id="yr-find" class="h5">Best find</h2>
-    {% if review.best_find %}<p><strong>{{ review.best_find.name }}</strong>{% if review.best_find.rarity %} ({{ review.best_find.get_rarity_display }}){% endif %}{% if review.best_find.value_cp %}<br>Worth {{ review.best_find.value_cp|coins }}{% endif %}</p>{% else %}<p>None this year</p>{% endif %}
+    {% if review.best_find %}<p><strong>{{ review.best_find.name }}</strong>{% if review.best_find.rarity %} ({{ review.best_find.get_rarity_display }}){% endif %}{% if review.best_find.value_cp %}<br>Worth {{ review.best_find.value_cp|coins }}{% endif %}</p>{% else %}{% include "components/empty_state.html" with compact=True text="None this year." %}{% endif %}
   </section>
   {% endif %}
   {% if review.tile_count is not None %}
   <section class="wm-year-block" aria-labelledby="yr-places">
     <h2 id="yr-places" class="h5">Places visited</h2>
     <p>Map tiles explored: <strong>{{ review.tile_count }}</strong></p>
-    {% if review.place_names %}<ul>{% for n in review.place_names %}<li>{{ n }}</li>{% endfor %}</ul>{% elif not review.tile_count %}<p>None this year</p>{% endif %}
+    {% if review.place_names %}<ul>{% for n in review.place_names %}<li>{{ n }}</li>{% endfor %}</ul>{% elif not review.tile_count %}{% include "components/empty_state.html" with compact=True text="None this year." %}{% endif %}
   </section>
   {% endif %}
   {% if review.sessions is not None %}
   <section class="wm-year-block" aria-labelledby="yr-sessions">
     <h2 id="yr-sessions" class="h5">Sessions played: {{ review.sessions|length }}</h2>
-    {% if review.sessions %}<ul>{% for title, day in review.sessions %}<li>{{ title }} <span class="text-muted">{{ day|date:"j M" }}</span></li>{% endfor %}</ul>{% else %}<p>None this year</p>{% endif %}
+    {% if review.sessions %}<ul>{% for title, day in review.sessions %}<li>{{ title }} <span class="text-muted">{{ day|date:"j M" }}</span></li>{% endfor %}</ul>{% else %}{% include "components/empty_state.html" with compact=True text="None this year." %}{% endif %}
   </section>
   {% endif %}
   {% if review.quests is not None %}
   <section class="wm-year-block" aria-labelledby="yr-quests">
     <h2 id="yr-quests" class="h5">Quests done: {{ review.quests|length }}</h2>
-    {% if review.quests %}<ul>{% for c in review.quests %}<li>{{ c.quest.name }} <span class="text-muted">{{ c.date|date:"j M" }}</span></li>{% endfor %}</ul>{% else %}<p>None this year</p>{% endif %}
+    {% if review.quests %}<ul>{% for c in review.quests %}<li>{{ c.quest.name }} <span class="text-muted">{{ c.date|date:"j M" }}</span></li>{% endfor %}</ul>{% else %}{% include "components/empty_state.html" with compact=True text="None this year." %}{% endif %}
   </section>
   {% endif %}
   <section class="wm-year-block" aria-labelledby="yr-ach">
     <h2 id="yr-ach" class="h5">Achievements</h2>
-    {% if review.achievements %}<ul>{% for a in review.achievements %}<li><strong>{{ a.display_title }}</strong> <span class="text-muted">{{ a.earned_on|date:"j M" }}</span>{% if a.note %}<br>{{ a.note }}{% endif %}</li>{% endfor %}</ul>{% else %}<p>None this year</p>{% endif %}
+    {% if review.achievements %}<ul>{% for a in review.achievements %}<li><strong>{{ a.display_title }}</strong> <span class="text-muted">{{ a.earned_on|date:"j M" }}</span>{% if a.note %}<br>{{ a.note }}{% endif %}</li>{% endfor %}</ul>{% else %}{% include "components/empty_state.html" with compact=True text="None this year." %}{% endif %}
   </section>
 </div>
 {% endblock %}
