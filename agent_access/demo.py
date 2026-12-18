@@ -610,9 +610,9 @@ def seed(club):
     _propose(
         connection,
         "item_retire",
-        {"name": "Longsword", "replace_with": {"name": "Rope"}},
+        {"name": "Wolf pelt", "replace_with": {"name": "Torch"}},
         "item-retire-replace",
-        "Agent proposes folding the Longsword into Rope; every copy would be swapped.",
+        "Agent proposes folding the Wolf pelt into Torch; every copy would be swapped.",
     )
 
     # Starting equipment demo proposals: one pending proposal per kind.
