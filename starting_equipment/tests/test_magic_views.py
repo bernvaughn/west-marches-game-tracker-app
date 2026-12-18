@@ -181,3 +181,83 @@ def test_step_shows_slot_label(login, club, player, character_with_class_bg, mag
     content = r.content.decode()
     # At level 5: common x1, uncommon x1
     assert "Uncommon, 1 of 1" in content or "Common, 1 of 1" in content
+
+
+# ---------------------------------------------------------------------------
+# Regression tests for nested picker fix
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.story("U190")
+def test_pick_modal_full_render_without_results_parameter(
+    login, club, player, character_with_class_bg, magic_template
+):
+    """
+    GET magic_pick without results=1 should return the full modal (HTMX).
+    The response must contain the search input and the results div.
+    """
+    character_with_class_bg.starting_equipment_claimed = True
+    character_with_class_bg.level = 5
+    character_with_class_bg.save()
+    ensure_slots(character_with_class_bg, magic_template)
+
+    client = login(player)
+    # Call magic_pick without results=1 parameter, with HX-Request header
+    r = client.get(
+        url(
+            "magic_pick",
+            club,
+            character_with_class_bg.pk,
+            character_with_class_bg.magic_slots.first().pk,
+        ),
+        HTTP_HX_REQUEST="true",
+    )
+    assert r.status_code == 200
+    content = r.content.decode()
+    # Verify that the full modal is returned
+    assert 'id="id_q"' in content  # search input should be present
+    assert '<div id="picker-results">' in content  # results container should be present
+    assert "Base plus enchantment" in content  # enchantment section should be present
+    # Also check that the modal content is rendered (looks for a specific element)
+    assert 'class="form-control"' in content  # input field class
+    # The search input should have hx-vals with results=1
+    assert "hx-vals" in content
+    assert "results" in content
+    assert '"1"' in content
+
+
+@pytest.mark.story("U190")
+def test_pick_modal_results_partial_with_results_parameter(
+    login, club, player, character_with_class_bg, magic_template
+):
+    """
+    GET magic_pick with results=1 should return only the results partial (HTMX).
+    The response must NOT contain the search input or the "Base plus enchantment" section.
+    """
+    character_with_class_bg.starting_equipment_claimed = True
+    character_with_class_bg.level = 5
+    character_with_class_bg.save()
+    ensure_slots(character_with_class_bg, magic_template)
+
+    client = login(player)
+    # Call magic_pick with results=1 parameter and a search query, with HX-Request header
+    r = client.get(
+        url(
+            "magic_pick",
+            club,
+            character_with_class_bg.pk,
+            character_with_class_bg.magic_slots.first().pk,
+        ),
+        {"q": "Aaa", "results": "1"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert r.status_code == 200
+    content = r.content.decode()
+    # Verify that only the results partial is returned
+    assert 'id="id_q"' not in content  # search input should NOT be present
+    # The partial does not include the #picker-results wrapper div (that's in the parent template)
+    assert "Base plus enchantment" not in content  # enchantment section should NOT be present
+    # Also check that the modal content is NOT rendered (no input field class)
+    assert 'class="form-control"' not in content  # input field class should not be present
+    # Should contain the "No items match" text
+    assert "No items match" in content
