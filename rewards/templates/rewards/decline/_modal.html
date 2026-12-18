@@ -1,0 +1,9 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+<form method="post" action="{{ decline_url }}" hx-post="{{ decline_url }}" hx-target="#app-modal .modal-content" data-swap-on-400>
+{{ block.super }}
+</form>
+{% endblock %}
+{% block title %}Decline reward request{% endblock %}
+{% block body %}{% include "rewards/decline/_body.html" %}{% endblock %}
+{% block footer %}<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>{% if not decided %}<button class="btn btn-danger" type="submit">Decline</button>{% endif %}{% endblock %}

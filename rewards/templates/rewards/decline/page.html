@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Decline reward request{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Decline reward request" subtitle="The player sees your note." back_url=inbox_url back_label="Back to inbox" %}
+<form method="post" class="wm-form" action="{{ decline_url }}">
+  {% include "rewards/decline/_body.html" %}
+  <div class="wm-form-actions">
+    <a class="btn btn-outline-secondary" href="{{ inbox_url }}">Cancel</a>
+    {% if not decided %}<button class="btn btn-danger" type="submit">Decline</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

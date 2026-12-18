@@ -1,0 +1,27 @@
+{% load coins %}
+{% if wrapup_requests %}
+<section class="mb-4" aria-labelledby="reward-requests-heading">
+  <h2 class="h5" id="reward-requests-heading">Reward requests from players</h2>
+  <p class="text-body-secondary">Ticked requests add their items and coins to that character's loot when you save. Type XP and points asks in the boxes above.</p>
+  {% for req in wrapup_requests %}
+  <div class="card mb-2">
+    <div class="card-body">
+      <h3 class="h6 card-title">{{ req.character.name }}</h3>
+      <ul class="list-unstyled mb-2">
+        {% for line in req.lines.all %}
+        <li>{% if line.item %}{{ line.quantity }} &times; {{ line.item.name }}{% else %}{{ line.text }} <span class="text-body-secondary">(not in the catalogue, add by hand)</span>{% endif %}</li>
+        {% endfor %}
+        {% if req.coins %}<li>Coins: {{ req.coins|coins_text }}</li>{% endif %}
+        {% if req.ask_xp %}<li>XP: {% if req.xp %}{{ req.xp }}{% else %}whatever the table got{% endif %}</li>{% endif %}
+        {% if req.ask_points and form.points_on %}<li>Points: {% if req.points %}{{ req.points }}{% else %}whatever the table got{% endif %}</li>{% endif %}
+      </ul>
+      {% if req.source %}<p class="mb-2 small text-body-secondary">Where from: {{ req.source }}</p>{% endif %}
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="reward_request" value="{{ req.pk }}" id="reward-request-{{ req.pk }}"{% if wrapup_ticked is None or req.pk in wrapup_ticked %} checked{% endif %}>
+        <label class="form-check-label py-2" for="reward-request-{{ req.pk }}">Add to loot</label>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
