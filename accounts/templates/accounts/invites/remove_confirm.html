@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Remove this invite? - {{ club.name }}{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Remove this invite?" subtitle=club.name back_url=back back_label="Invites" %}
+{% include "components/page_header.html" with title="Remove this invite?" subtitle=club.name back_url=back back_label="Back to invites" %}
 <div class="card">
   <div class="card-body">
     <form method="post" action="{{ confirm_url }}">
