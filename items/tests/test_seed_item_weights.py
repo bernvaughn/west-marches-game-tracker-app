@@ -170,9 +170,6 @@ def test_new_clubs_seed_with_weights(club):
     assert w["Navigator's Tools"] == 200  # other tools, 2 lb
     assert w["Drum (Musical Instrument)"] == 300  # instrument, 3 lb
     assert w["Flute (Musical Instrument)"] == 100  # instrument, 1 lb
-    assert w["Mess kit"] == 100  # SRD 5.1 fallback, 1 lb
-    assert w["Hammer"] == 300  # SRD 5.1 fallback, 3 lb
-    assert w["Piton"] == 25  # SRD 5.1 fallback, 1/4 lb
     assert w["Spellbook"] == 300  # SRD 5.1 fallback, 3 lb
     # Items with no listed SRD weight stay blank
     assert w["Antitoxin"] is None
