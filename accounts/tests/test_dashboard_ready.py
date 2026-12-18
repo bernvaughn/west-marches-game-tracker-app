@@ -1463,3 +1463,18 @@ def test_optional_row_absent_without_potions(club, player, character, monkeypatc
     content = _dashboard_get(login, player, club).content.decode()
     root = re.search(r'<div\s+id="dashboard-card-ready"[^>]*>', content)
     assert root and re.search(r"\shidden\s*(>|\s)", root.group(0))
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U729")
+def test_info_stats_row_worked_ac_counts_as_set(club, player, character):
+    from character_ac.tests.factories import set_method
+
+    character.level = 1
+    character.max_hp = 10
+    character.armor_class = None
+    character.save(update_fields=["level", "max_hp", "armor_class"])
+    set_method(character, "worked")
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_stats"), None)
+    assert row is None or "AC" not in row["detail"]

@@ -162,6 +162,7 @@ def test_query_count_stays_flat(club, hero, fighter):
             panel_features.context(None, hero)
         return len(ctx)
 
+    count()  # the first call loads the AC method once
     few = count()
     feat = Feat.objects.create(club=club, name="Alert")
     for i in range(28):
@@ -233,6 +234,7 @@ def test_subclass_line_adds_no_query(club, hero, fighter):
             panel_features.context(None, hero)
         return len(ctx)
 
+    count()  # the first call loads the AC method once
     before = count()
     for i in range(5):
         _choice(club, fighter).__class__.objects.filter(pk=OptionFeature.objects.last().pk).update(

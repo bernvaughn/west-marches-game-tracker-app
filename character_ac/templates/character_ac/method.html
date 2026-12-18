@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Armor class · {{ APP_NAME }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Armor class" back_url=sheet_url back_label="Back to the sheet" %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" %}
+<form method="post" action="{{ action_url }}">
+  {% csrf_token %}
+  <input type="hidden" name="to" value="{{ to }}">
+  {% include "character_ac/_method_body.html" %}
+  <div class="d-flex gap-2 mt-3">
+    <a class="btn btn-outline-secondary" href="{{ sheet_url }}">Cancel</a>
+    <button type="submit" class="btn btn-primary">Confirm</button>
+  </div>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

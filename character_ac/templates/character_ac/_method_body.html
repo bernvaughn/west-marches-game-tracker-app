@@ -1,0 +1,15 @@
+<p class="mb-2">
+  {% if to == "worked" %}Work out my AC from what you wear and from your features.{% else %}Use the AC entered by hand again.{% endif %}
+</p>
+<table class="table table-sm mb-3">
+  <tbody>
+    <tr><th scope="row" class="w-50">Armor class now</th><td>{{ change.before|default_if_none:"—" }}</td></tr>
+    <tr><th scope="row">Armor class after</th><td class="fw-bold">{{ change.after|default_if_none:"—" }}</td></tr>
+  </tbody>
+</table>
+{% if to == "worked" %}
+<p class="text-muted mb-0">The hand-entered number stays saved. You can go back to it for 24 hours. A game master can go back at any time.</p>
+{% else %}
+<p class="text-muted mb-0">Worn marks stay saved. Worked AC will use them again if you switch back.</p>
+{% endif %}
+{% if error %}<div class="alert alert-danger mt-3 mb-0" role="alert">{{ error }}</div>{% endif %}
