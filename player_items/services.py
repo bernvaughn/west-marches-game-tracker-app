@@ -6,6 +6,7 @@ catalogue items, so shops, stalls, quests and rewards never see them.
 """
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from player_items.models import MAX_ITEMS_PER_CHARACTER, PlayerItem, PlayerItemChange
 from player_items.rules import character_can_change_items
@@ -84,3 +85,20 @@ def remove_player_item(player_item, by):
         quantity=quantity,
         by=by,
     )
+
+
+def leave_group_as_is(club, name_key):
+    """Mark every open item of a name_key group as left as is.
+
+    Returns the number of items changed; 0 means nothing was open.
+    """
+    with transaction.atomic():
+        pks = list(
+            PlayerItem.objects.for_club(club)
+            .filter(name_key=name_key, review=PlayerItem.Review.OPEN)
+            .select_for_update()
+            .values_list("pk", flat=True)
+        )
+        if not pks:
+            return 0
+        return PlayerItem.objects.filter(pk__in=pks).update(review=PlayerItem.Review.LEFT_AS_IS)

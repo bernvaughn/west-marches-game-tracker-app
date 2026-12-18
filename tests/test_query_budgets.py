@@ -17,15 +17,15 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 BUDGETS = {
-    "player_sheet": 220,
-    "player_town": 158,
-    "player_shops": 132,
-    "player_shop": 117,
-    "player_quests": 91,
-    "player_downtime": 138,
-    "gm_items": 53,
-    "gm_quest_form": 50,
-    "gm_shop": 53,
+    "player_sheet": 60,
+    "player_town": 40,
+    "player_shops": 40,
+    "player_shop": 40,
+    "player_quests": 40,
+    "player_downtime": 71,
+    "gm_items": 41,
+    "gm_quest_form": 32,
+    "gm_shop": 42,
 }
 
 ITEM_TARGET = 1000
@@ -127,3 +127,19 @@ def test_failure_lists_top_origins(club, player, login):
     text = check_budget("quests", count, count - 1, origins)
     assert "Top query origins" in text
     assert ".py:" in text
+
+
+@pytest.mark.story("U562")
+def test_item_quantities_memo_clears_on_write(character, item):
+    from core import request_memo
+    from ledger import services as ledger
+
+    token = request_memo._store.set({})
+    try:
+        assert ledger.item_quantities(character) == {}
+        ledger.record(character, "award", [ledger.Line(item=item, quantity=2)])
+        assert ledger.item_quantities(character) == {item.pk: 2}
+        ledger.item_quantities(character)[item.pk] = 99
+        assert ledger.item_quantities(character) == {item.pk: 2}
+    finally:
+        request_memo._store.reset(token)

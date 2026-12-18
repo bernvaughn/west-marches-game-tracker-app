@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load once %}
+{% block title %}Wrap up {{ session.title }} - {{ club.name }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Wrap up this session" back_url=back_url back_label=session.title %}
+
+{% if summary %}
+<h2 class="h5">Wrapped up</h2>
+<p>Saved by {{ summary.by }} on {{ summary.when|date:"j M Y, H:i" }}.</p>
+{% for r in summary.rows %}
+<div class="mb-2">
+  <strong>{{ r.character.name }}</strong>:
+  {% if r.coins %}{{ r.coins }} cp{% endif %}
+  {% for item, qty in r.items %}{{ qty }} &times; {{ item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+  {% if r.xp %} {{ r.xp }} XP{% endif %}
+  {% if r.points %} {{ r.points }} downtime points{% endif %}
+</div>
+{% empty %}
+<p class="text-muted">No loot, XP or points were given.</p>
+{% endfor %}
+<p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
+<details class="mb-3">
+  <summary>Undo this wrap-up</summary>
+  <p class="mt-2">Undo takes back the loot, downtime points and XP this wrap-up gave. Attendance, the recap and map credit stay. If a character already spent the coins or points, nothing changes.</p>
+  <form method="post" action="{% url 'play_sessions:wrapup_undo' club.slug session.pk %}" data-submit-once>
+    {% csrf_token %}{% once_token %}
+    <button type="submit" class="btn btn-danger">Yes, undo the wrap-up</button>
+  </form>
+</details>
+{% else %}
+{% include "ledger/_parcel_picker.html" %}
+
+<form method="post" class="wm-form" data-submit-once>
+  {% csrf_token %}{% once_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% if not form.rows %}
+  <p class="text-muted">No member answered yes yet. <a href="{{ attendance_url }}">Take attendance</a> first.</p>
+  {% endif %}
+
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="{{ form.xp_all.id_for_label }}">{{ form.xp_all.label }}</label>
+      {{ form.xp_all }}{{ form.xp_all.errors }}
+    </div>
+    {% if form.points_all %}
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="{{ form.points_all.id_for_label }}">{{ form.points_all.label }}</label>
+      {{ form.points_all }}{{ form.points_all.errors }}
+      {% if award_points > 0 %}
+      <div class="form-text">Attendance already gives {{ award_points }} downtime points to each character who played. Add only extra points here.</div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% for row in form.rows %}
+  <fieldset class="mb-4">
+    <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span></legend>
+    <div class="row g-2">
+      <div class="col-12">
+        <div class="form-check">
+          {{ row.played }}
+          <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>
+        </div>
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label">Coins</label>
+        {{ row.coins }}{{ row.coins.errors }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ row.xp.id_for_label }}">XP</label>
+        {{ row.xp }}{{ row.xp.errors }}
+      </div>
+      {% if row.points %}
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ row.points.id_for_label }}">Points</label>
+        {{ row.points }}{{ row.points.errors }}
+      </div>
+      {% endif %}
+      <div class="col-12">
+        {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
+      </div>
+    </div>
+  </fieldset>
+  {% endfor %}
+
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.recap.id_for_label }}">Recap</label>
+    {{ form.recap }}{{ form.recap.errors }}
+  </div>
+
+  {% if form.locations %}
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-8">
+      <label class="form-label" for="{{ form.locations.id_for_label }}">{{ form.locations.label }}</label>
+      {{ form.locations }}{{ form.locations.errors }}
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="{{ form.credit_kind.id_for_label }}">{{ form.credit_kind.label }}</label>
+      {{ form.credit_kind }}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit">Save wrap-up</button>
+    <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

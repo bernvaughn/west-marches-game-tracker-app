@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% load accounts_tags %}
+{% load accounts_tags invites_tags %}
 {% block title %}People{% endblock %}
 {% block content %}
 {% if show_email %}{% url 'accounts:whitelist' club.slug as whitelist_url %}{% endif %}
-{% include "components/page_header.html" with title="People" subtitle="Members of this club." action_url=whitelist_url action_label="Invited people" action_icon="person-plus" %}
+{% waiting_to_join_entry as join_entry %}
+{% include "components/page_header.html" with secondary=join_entry title="People" subtitle="Members of this club." action_url=whitelist_url action_label="Invited people" action_icon="person-plus" %}
 <div id="people-list" hx-get="{{ request.get_full_path }}" hx-trigger="peopleChanged from:body" hx-select="#people-list" hx-swap="outerHTML" hx-disinherit="*">
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-people-table">
   <thead><tr><th>Name</th><th>Roles</th><th>Characters</th>{% if show_email %}<th>Email</th><th class="actions"><span class="visually-hidden">Actions</span></th>{% endif %}</tr></thead>

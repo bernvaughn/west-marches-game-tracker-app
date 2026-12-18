@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 
 from accounts.features import url_enabled
 from accounts.models import Membership
@@ -41,6 +42,14 @@ KIND_URL = {
     "person": "accounts:index",
 }
 
+# (label format, url name, words that pick this action), in display order.
+CHARACTER_ACTIONS = (
+    ("Open {name}'s sheet", "characters:detail", ("open", "sheet")),
+    ("Award loot to {name}", "characters:adjust", ("award", "loot", "adjust")),
+    ("Give downtime points to {name}", "downtime:points_award", ("give", "points", "downtime")),
+)
+ACTION_WORDS = frozenset(w for _, _, words in CHARACTER_ACTIONS for w in words)
+
 
 def _result(kind, label, detail, url):
     return {"kind": kind, "label": label, "detail": detail, "url": url}
@@ -58,28 +67,59 @@ def _roles(membership):
     return roles
 
 
+def split_action_word(q):
+    """Split "award aria" into ("award", "aria"); (None, q) when no action word leads."""
+    first, _, rest = q.partition(" ")
+    rest = rest.strip()
+    if first.lower() in ACTION_WORDS and len(rest) >= MIN_LENGTH:
+        return first.lower(), rest
+    return None, q
+
+
+def character_actions(club, character, word=None):
+    """Link-only actions for a character, narrowed by an action word when given."""
+    actions = []
+    for label, url_name, words in CHARACTER_ACTIONS:
+        if word is not None and word not in words:
+            continue
+        if not url_enabled(club, url_name):
+            continue
+        if url_name == "downtime:points_award":
+            url = reverse(url_name, args=[club.slug])
+            url += "?" + urlencode({"character": character.pk})
+        else:
+            url = reverse(url_name, args=[club.slug, character.pk])
+        actions.append({"label": label.format(name=character.name), "url": url})
+    return actions
+
+
 def search_characters(request, q):
     """Matches DirectoryView: not archived, plus present unless club admin."""
     club = request.club
     admin = is_club_admin(request.user, club)
     mine = getattr(request.membership, "pk", None)
+    gm = is_game_master(request.user, club)
+    can_act = admin or gm
+    word, name = split_action_word(q) if can_act else (None, q)
     qs = (
         Character.objects.for_club(club)
         .not_archived()
         .select_related("owner__user")
-        .filter(name__icontains=q)
+        .filter(Q(name__icontains=name) | Q(name__icontains=q))
         .order_by(Lower("name"))
     )
     if not admin:
         qs = qs.present()
     results = []
-    gm = is_game_master(request.user, club)
     for c in qs[:PER_KIND]:
         if admin or gm or c.owner_id == mine:
             url = reverse("characters:detail", args=[club.slug, c.pk])
         else:
             url = reverse("characters:directory", args=[club.slug])
-        results.append(_result("character", c.name, c.owner.user.display_name, url))
+        result = _result("character", c.name, c.owner.user.display_name, url)
+        if can_act:
+            result["actions"] = character_actions(club, c, word)
+        results.append(result)
     return results
 
 

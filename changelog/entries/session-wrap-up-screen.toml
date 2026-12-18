@@ -1,0 +1,3 @@
+summary = "You can wrap up a session on one screen: attendance, loot, XP, downtime points, map credit and recap save together."
+audience = "gm"
+stories = ["U576", "U577"]

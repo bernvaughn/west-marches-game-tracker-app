@@ -1,9 +1,8 @@
 """Character selector context (Contract): provides quick stats
 for each character in the selector dropdown."""
 
-from django.db.models import Sum
-
-from downtime.models import DowntimePointEntry
+from core.request_memo import memo
+from downtime.services import balance
 
 from .inventory import coin_summary
 from .junk import junk_rows, junk_value
@@ -32,12 +31,7 @@ def character_selector_context(character, request=None, *, with_todo=True):
     junk_val = junk_value(character, junk)
 
     # Downtime points
-    dt_balance = (
-        DowntimePointEntry.objects.filter(character=character).aggregate(total=Sum("delta"))[
-            "total"
-        ]
-        or 0
-    )
+    dt_balance = balance(character) or 0
 
     # To-do count from Ready card (only when request is available
     # and the caller asked for it; all_* contexts load badges after the page)
@@ -72,8 +66,13 @@ def all_characters_selector_context(request):
 
     from .selection import own_characters
 
-    characters = list(own_characters(request))
-    characters.sort(key=lambda c: (c.is_dead, c.name.lower()))
+    club = getattr(request, "club", None)
+    membership = getattr(request, "membership", None)
+    if club is None or membership is None:
+        return []
+    key = ("own_characters", club.pk, membership.pk)
+    owned = memo(key, lambda: list(own_characters(request)))
+    characters = sorted(owned, key=lambda c: (c.is_dead, c.name.lower()))
     # with_todo=False: the switcher counts load after the page (one fragment
     # request), so rendering the page never touches build_ready.
     result = [(c, character_selector_context(c, request, with_todo=False)) for c in characters]

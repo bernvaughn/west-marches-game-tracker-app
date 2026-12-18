@@ -1,6 +1,9 @@
 """The character a member is acting as in the current club (U24)."""
 
 from django.core.exceptions import PermissionDenied
+from django.db.models import Exists, OuterRef
+
+from core.request_memo import memo
 
 from .models import Character, SelectedCharacter
 
@@ -23,42 +26,29 @@ def selected_character(request):
     if club is None or membership is None:
         setattr(request, _CACHE, None)
         return None
-    # First, check if there's a previously selected character that is still owned
-    stored = (
-        SelectedCharacter.objects.filter(membership=request.membership)
-        .values_list("character_id", flat=True)
-        .first()
-    )
-    if stored:
-        try:
-            chosen = Character.objects.for_club(club).filter(owner=membership, pk=stored).first()
-            if chosen:
-                setattr(request, _CACHE, chosen)
-                return chosen
-        except (AttributeError, ValueError):
-            pass
-    # No valid stored character: build pool of selectable characters
-    # Primary pool: living + dead (not archived)
-    owned = list(
-        Character.objects.for_club(club).filter(owner=membership).not_archived().order_by("name")
-    )
-    # Fallback: if no non-archived characters exist, allow archived characters
-    if not owned:
-        owned = list(Character.objects.for_club(club).filter(owner=membership).order_by("name"))
-    chosen = None
-    if len(owned) == 1:
-        chosen = owned[0]
-    elif owned:
-        stored = (
-            SelectedCharacter.objects.filter(membership=request.membership)
-            .values_list("character_id", flat=True)
-            .first()
+    # One query loads every character the member owns in this club (archived
+    # ones too), flagged with the stored pick.
+    everyone = list(
+        Character.objects.for_club(club)
+        .filter(owner=membership)
+        .select_related("class_option", "owner")
+        .annotate(
+            picked=Exists(
+                SelectedCharacter.objects.filter(membership=membership, character=OuterRef("pk"))
+            )
         )
-        chosen = next((c for c in owned if c.pk == stored), None)
-        if chosen is None:
-            chosen = next((c for c in owned if not c.is_dead), None)
-        if chosen is None and owned:
+        .order_by("name")
+    )
+    live = [c for c in everyone if c.archived_at is None]
+    chosen = next((c for c in everyone if c.picked), None)
+    if chosen is None:
+        owned = live or everyone
+        if len(owned) == 1:
             chosen = owned[0]
+        elif owned:
+            chosen = next((c for c in owned if not c.is_dead), owned[0])
+    # Share the non-archived list with the context processor and the switcher.
+    memo(("own_characters", club.pk, membership.pk), lambda: live)
     setattr(request, _CACHE, chosen)
     return chosen
 

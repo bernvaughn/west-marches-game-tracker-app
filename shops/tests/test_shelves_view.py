@@ -204,9 +204,9 @@ def test_shelves_query_count_does_not_grow_with_rows(
     with CaptureQueriesContext(connection) as ctx2:
         client.get(url)
     q2 = len(ctx2.captured_queries)
-    # Allow small variance (±5) due to one-time setup queries; the key is
+    # Warm requests may be cheaper (one-time setup queries); the key is
     # that query count does not grow proportionally with row count.
-    assert abs(q2 - q1) <= 5, f"Query count changed from {q1} to {q2}"
+    assert q2 - q1 <= 5, f"Query count changed from {q1} to {q2}"
 
 
 @pytest.mark.story("U255")

@@ -1,0 +1,3 @@
+summary = "Game masters can press Ctrl+K and type a character's name, or \"award\" and a name, to open that character's sheet, award them loot or give them downtime points."
+audience = "gm"
+stories = ["U571"]

@@ -465,7 +465,8 @@ class TestEntryListSelectRelated:
         original = QuerySet.select_related
 
         def wrapper(self, *args, **kwargs):
-            calls.append(args)
+            if args != ("class_option", "owner"):  # the character selector's own call
+                calls.append(args)
             return original(self, *args, **kwargs)
 
         monkeypatch.setattr(QuerySet, "select_related", wrapper)

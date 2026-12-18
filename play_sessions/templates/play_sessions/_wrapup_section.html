@@ -2,6 +2,7 @@
 {% include "components/card_open.html" %}
 
 <div class="wm-wrapup">
+  <p><a class="btn btn-primary" href="{{ wrapup.wrapup_url }}">Wrap up this session</a></p>
   <div class="wm-wrapup__meter">
     <span class="wm-wrapup__meter-text">{{ wrapup.done_count }} of {{ wrapup.total }} done</span>
     <progress class="wm-desk-meter" role="progressbar" aria-label="{{ wrapup.done_count }} of {{ wrapup.total }} done" aria-valuenow="{{ wrapup.done_count }}" aria-valuemax="{{ wrapup.total }}" value="{{ wrapup.done_count }}" max="{{ wrapup.total }}"></progress>
@@ -14,7 +15,7 @@
   <div class="wm-wrapup__row">
     <div class="wm-wrapup__label">{{ row.label }}</div>
     <div class="wm-wrapup__status">
-      {% if row.key == "points" %}
+      {% if row.key == "points" and not row.done %}
         <a href="{{ row.url }}" class="wm-wrapup__link">{{ row.link_todo }}</a>
       {% elif row.done %}
         {% include "components/badge.html" with status="success" text="Done" %}

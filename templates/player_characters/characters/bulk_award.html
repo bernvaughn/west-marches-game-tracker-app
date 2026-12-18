@@ -14,13 +14,6 @@
   {% csrf_token %}{% once_token %}
   {{ form.non_field_errors }}
 
-  <!-- Hidden loot preview templates for container items -->
-  {% for item_pk, rows in loot_previews.items %}
-    <template id="loot-preview-{{ item_pk }}">
-      {% include "components/loot_rows.html" with rows=rows %}
-    </template>
-  {% endfor %}
-
   <!-- Template for a new item row with the shared picker widget -->
   <template id="item-picker-row-template">
     <div class="wm-form-row wm-form-row--wide-first wm-item-row">
@@ -43,7 +36,8 @@
     {
       "enchantmentsUrl": "{{ enchantments_url|escapejs }}",
       "enchantmentBasesUrl": "{{ enchantment_bases_url|escapejs }}",
-      "enchantmentResolveUrl": "{{ enchantment_resolve_url|escapejs }}"
+      "enchantmentResolveUrl": "{{ enchantment_resolve_url|escapejs }}",
+      "lootUrl": "{{ loot_url|escapejs }}"
     }
   </script>
 
@@ -129,7 +123,7 @@
                  id="id_items_{{ c.pk }}-{{ row.index }}-value_override" min="0" value="{{ row.value_override }}"
                  placeholder="Override value (optional)">
         </div>
-        <div class="col-12 wm-loot-slot" hidden></div>
+        <div class="col-12 wm-loot-slot"{% if not row.loot_rows %} hidden{% endif %}>{% if row.loot_rows %}{% include "components/loot_rows.html" with rows=row.loot_rows %}{% endif %}</div>
       </div>
       {% endfor %}
     </div>
