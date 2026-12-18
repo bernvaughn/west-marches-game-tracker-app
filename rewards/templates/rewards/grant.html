@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load once coins %}
+
+{% block title %}Reward request from {{ asker.display_name|default:asker.email }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+
+{% block content %}
+{% url 'accounts:message_inbox' club.slug as inbox_url %}
+{% include "components/page_header.html" with title="Reward request" subtitle=character.name back_url=inbox_url|add:inbox_back back_label="Back to the inbox" %}
+
+<dl class="wm-definition-list">
+  <dt>Asked by</dt><dd>{{ asker.display_name|default:asker.email }} for {{ character.name }}</dd>
+  <dt>Session</dt><dd>{{ session_label }}</dd>
+  {% if rr.source %}<dt>Where from</dt><dd>{{ rr.source }}</dd>{% endif %}
+  <dt>Asked for</dt>
+  <dd>
+    <ul class="mb-0">
+      {% for l in rr.lines.all %}<li>{{ l.quantity }} × {% if l.item %}{{ l.item.name }}{% else %}{{ l.text }}{% endif %}</li>{% endfor %}
+      {% if rr.coins %}<li>{{ rr.coins|coins }}</li>{% endif %}
+      {% if rr.ask_xp %}<li>{% if rr.xp %}{{ rr.xp }} XP{% else %}XP, the amount is up to you{% endif %}</li>{% endif %}
+      {% if rr.ask_points %}<li>{% if rr.points %}{{ rr.points }} downtime points{% else %}Downtime points, the amount is up to you{% endif %}</li>{% endif %}
+    </ul>
+  </dd>
+</dl>
+
+{% if decided %}
+  {% if active %}
+  <h2 class="h5">Granted</h2>
+  <p class="mb-1">By {{ active.created_by.display_name|default:active.created_by.email }} on {{ active.created|date:"j M Y" }}.</p>
+  <ul>
+    {% for e in active.ledger_entries.all %}{% for l in e.lines.all %}
+    <li>{% if l.item %}{{ l.quantity }} × {{ l.item.name }}{% else %}{{ l.coins|coins }}{% endif %}</li>
+    {% endfor %}{% endfor %}
+    {% if active.xp %}<li>{{ active.xp }} XP</li>{% endif %}
+    {% if points %}<li>{{ points }} downtime points</li>{% endif %}
+  </ul>
+  {% if active.note %}<p class="text-muted">{{ active.note }}</p>{% endif %}
+  <form method="post" action="{% url 'rewards:grant_undo' club.slug active.pk %}" class="wm-form" data-submit-once>
+    {% csrf_token %}{% once_token %}
+    <div class="wm-form-actions">
+      <button class="btn btn-outline-danger" type="submit">Undo this grant</button>
+    </div>
+  </form>
+  {% elif rr.decline_note %}
+  <h2 class="h5">Declined</h2>
+  <p>{{ rr.decline_note }}</p>
+  {% else %}
+  <p class="text-muted">Handled without a grant.</p>
+  {% endif %}
+{% else %}
+<form method="post" class="wm-form" data-submit-once>
+  {% csrf_token %}{% once_token %}
+  {% if form.non_field_errors %}
+    <div class="wm-field-error" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+  {% endif %}
+  <h2 class="h5">Coins and items</h2>
+  {{ form.coins.as_field_group }}
+  {% include "player_characters/characters/_item_rows.html" with formset=formset %}
+  {% if form.text_lines %}
+  <div class="wm-form-hint mb-3">
+    <strong>Not in the catalogue</strong>
+    <ul class="mb-0">{% for l in form.text_lines %}<li>{{ l.quantity }} × {{ l.text }}</li>{% endfor %}</ul>
+    <p class="mb-0 small text-muted">Add a catalogue item above if you want to give it.</p>
+  </div>
+  {% endif %}
+  <h2 class="h5 mt-3">XP and points</h2>
+  {{ form.xp.as_field_group }}
+  {% if form.points_on %}{{ form.points.as_field_group }}{% endif %}
+  {{ form.note.as_field_group }}
+  {{ form.date.as_field_group }}
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit">Grant</button>
+    <a class="btn btn-outline-danger" href="{% url 'rewards:decline' club.slug rr.pk %}">Decline</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
