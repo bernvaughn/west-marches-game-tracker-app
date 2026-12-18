@@ -1,7 +1,7 @@
 """Allowlist for demo mode. A visitor reaches only the player pages listed here."""
 
 ANONYMOUS_NAMES = frozenset(
-    {"sandbox:landing", "sandbox:start", "sandbox:end", "healthz", "favicon"}
+    {"sandbox:landing", "sandbox:start", "sandbox:end", "sandbox:room", "healthz", "favicon"}
 )
 VISITOR_NAMESPACES = frozenset(
     {

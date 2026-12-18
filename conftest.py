@@ -4,6 +4,7 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from django.test import Client
 from django.test.testcases import LiveServerThread, ThreadedWSGIServer
@@ -411,3 +412,13 @@ def locked_character(club, player):
         class_option=fighter,
         starting_equipment_claimed=False,
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_demo_room_network(monkeypatch):
+    """Tests never reach the demo site. sandbox/tests/test_room.py patches httpx.get itself."""
+
+    def refuse(*args, **kwargs):
+        raise httpx.ConnectError("Tests do not reach the network.")
+
+    monkeypatch.setattr("sandbox.room.httpx.get", refuse)
