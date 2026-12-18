@@ -1,0 +1,3 @@
+summary = "You can check the loot, XP and downtime points from your last session on a new rewards page. Your to-do list also reminds you to check them and to ask for items you earned before joining the app."
+audience = "everyone"
+stories = ["U702", "U703"]

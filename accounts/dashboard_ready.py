@@ -29,6 +29,7 @@ from player_characters.models import ABILITIES
 from player_characters.player_shop import listed_rows
 from player_characters.sheet import xp_progress
 from quests.models import Quest, QuestRequirement
+from rewards.todo import reward_rows
 from shops.services import has_healing_potions
 from starting_equipment.models import StartingEquipmentTemplate
 
@@ -297,6 +298,9 @@ def build_ready(request, club, character, membership, now):
                 "done": answer != "none",
             }
         )
+
+    # --- Session rewards and items from before the app -------------------
+    rows.extend(reward_rows(request, club, character, membership))
 
     # --- Rumour to chase (per member, open rumours only) -----------------
     if "sessions" in enabled and membership is not None:

@@ -23,6 +23,7 @@ from player_characters.models import Character
 from player_characters.player_shop import listed_quantity
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 from quests.services import turn_in as quest_turn_in
+from rewards.models import OutsideRewardsDismissal
 from starting_equipment.models import (
     MagicEntitlement,
     MagicStartingSlot,
@@ -102,7 +103,7 @@ def _ready_result_for(scenario, club, player, character, monkeypatch):
 @pytest.fixture
 def character(club, player):
     owner = Membership.objects.get(user=player, club=club)
-    return Character.objects.create(
+    created = Character.objects.create(
         club=club,
         owner=owner,
         name="Aria",
@@ -120,6 +121,8 @@ def character(club, player):
         charisma=11,
         description="Bold",
     )
+    OutsideRewardsDismissal.objects.create(character=created)
+    return created
 
 
 # ---------------------------------------------------------------------------
@@ -875,7 +878,7 @@ def test_dashboard_partial_ready(club, player, character, login):
     club2 = Club.objects.create(name="Empty", slug="empty")
     user2 = User.objects.create_user("e@example.com", password="pw", display_name="E")
     membership2 = Membership.objects.create(user=user2, club=club2)
-    Character.objects.create(
+    eria = Character.objects.create(
         club=club2,
         owner=membership2,
         name="Eria",
@@ -893,6 +896,7 @@ def test_dashboard_partial_ready(club, player, character, login):
         charisma=11,
         description="Bold",
     )
+    OutsideRewardsDismissal.objects.create(character=eria)
     c.force_login(user2)
     resp = c.get(reverse("accounts:dashboard_partial", args=[club2.slug, "ready"]))
     assert resp.status_code == 200

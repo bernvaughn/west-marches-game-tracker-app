@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Rewards for {{ character.name }}{% endblock %}
+{% block content %}
+{% url "characters:detail" request.club.slug character.pk as back_url %}
+{% include "components/page_header.html" with title="Rewards for "|add:character.name back_url=back_url back_label="Back to "|add:character.name %}
+
+{% if top %}
+  {% include "components/card_open.html" %}
+  <h2 class="h5">Last session: {{ top.session.title }}</h2>
+  <p class="text-muted small">{{ top.session.starts_at|date }}</p>
+  {% include "rewards/_states.html" with rows=top.rows session=top.session with_actions=True %}
+  <div class="d-flex flex-wrap gap-2">
+    {% if acting %}
+      {% if top.rewards.any_open %}
+        <form method="post" action="{% url 'rewards:mark_nothing' request.club.slug character.pk top.session.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="reward" value="all">
+          <button type="submit" class="btn btn-outline-secondary">Nothing more from this session</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% include "components/card_close.html" %}
+{% endif %}
+
+{% if past_rows %}
+  {% include "components/card_open.html" %}
+  <h2 class="h5">Past sessions</h2>
+  {% for row in past_rows %}
+    <div class="py-2 border-top">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>{{ row.session.title }}</strong>
+        <span class="text-muted small">{{ row.session.starts_at|date }}</span>
+      </div>
+      {% include "rewards/_states.html" with rows=row.rows session=row.session with_actions=False %}
+      {% if acting %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'rewards:request_new' request.club.slug character.pk %}?session={{ row.session.pk }}">Ask</a>
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% if page.has_other_pages %}
+    <nav class="d-flex gap-2 mt-3" aria-label="Past sessions pages">
+      {% if page.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page.previous_page_number }}">Newer</a>{% endif %}
+      <span class="align-self-center">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page.next_page_number }}">Older</a>{% endif %}
+    </nav>
+  {% endif %}
+  {% include "components/card_close.html" %}
+{% endif %}
+
+{% if not top and not past_rows %}
+  <p class="text-muted">{{ character.name }} has not played a session yet.</p>
+{% endif %}
+
+{% if show_before %}
+  <div id="before">
+    {% include "components/card_open.html" %}
+    <h2 class="h5">Before joining the app</h2>
+    <p>Did {{ character.name }} earn items, coins or XP before you joined the app?</p>
+    {% if acting %}
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" href="{% url 'rewards:request_new' request.club.slug character.pk %}?session=before">Ask for items</a>
+        <form method="post" action="{% url 'rewards:outside_dismiss' request.club.slug character.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary">Nothing to ask for</button>
+        </form>
+      </div>
+    {% endif %}
+    {% include "components/card_close.html" %}
+  </div>
+{% endif %}
+{% endblock %}
