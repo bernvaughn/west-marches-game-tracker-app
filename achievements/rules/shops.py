@@ -1,6 +1,6 @@
 """Shop rules."""
 
-from django.db.models import Min
+from django.db.models import Exists, Min, OuterRef
 
 from achievements.sources import counted_entries
 from ledger.models import LedgerEntry
@@ -41,10 +41,26 @@ def _every_shop(character):
 
 
 def _progress(character):
-    needed = _needed_shops(character.club)
-    if len(needed) < 2:
+    club = character.club
+    trades = counted_entries(
+        LedgerEntry.objects.filter(
+            club=club,
+            character=character,
+            kind__in=[LedgerEntry.Kind.PURCHASE, LedgerEntry.Kind.SALE],
+            shop_id=OuterRef("pk"),
+        )
+    )
+    traded = list(
+        Shop.objects.filter(
+            club=club, rotations__club=club, rotations__open_date__lte=club_today(club)
+        )
+        .annotate(traded=Exists(trades))
+        .distinct()
+        .values_list("pk", "traded")
+    )
+    if len(traded) < 2:
         return None
-    return len(needed & _first_trades(character, needed).keys()), len(needed)
+    return sum(1 for _pk, done in traded if done), len(traded)
 
 
 register(
