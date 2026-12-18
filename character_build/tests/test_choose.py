@@ -166,3 +166,13 @@ def test_page_markup(club, character, player, login, setup):
     html = login(player).get(_url(club, character)).content.decode()
     assert html.count("<legend>") == 4
     assert html.count("<label") >= 4
+
+
+@pytest.mark.story("U723")
+def test_empty_choices_page_says_when_and_links_back(club, character, player, login):
+    html = login(player).get(_url(club, character)).content.decode()
+    panel = html[html.index('class="wm-empty"') :]
+    assert "Choices appear here when a level gives your character a pick" in panel
+    assert "Back to sheet" in panel
+    assert f'href="{_sheet(club, character)}"' in panel
+    assert "Nothing to choose" not in html
