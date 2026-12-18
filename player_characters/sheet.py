@@ -55,7 +55,7 @@ def format_modifier(mod):
 
 
 def combat_numbers(character, *, build=None):
-    """The worked AC, max HP and passive Perception. A total is an int, or None when blank."""
+    """The worked AC, max HP, passive Perception and initiative (int, or None when blank)."""
     from character_build import numbers
 
     worked = numbers.sheet_numbers(character, build=build)
@@ -63,7 +63,20 @@ def combat_numbers(character, *, build=None):
         "ac": worked[("ac", "")].total,
         "max_hp": worked[("max_hp", "")].total,
         "passive_perception": worked[("passive_perception", "")].total,
+        "initiative": worked[("initiative", "")].total,
+        "initiative_advantage": worked[("initiative", "")].advantage,
     }
+
+
+def initiative_label(combat, *, short=False):
+    """The worked initiative as a signed modifier, with advantage marked. Blank is a dash."""
+    total = combat["initiative"]
+    if total is None:
+        return None if short else DASH
+    text = format_modifier(total)
+    if combat["initiative_advantage"]:
+        text += " adv." if short else " (advantage)"
+    return text
 
 
 def passive_perception_label(bonus):

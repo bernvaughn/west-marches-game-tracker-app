@@ -27,7 +27,7 @@ def adjust_url(club_slug, pk, number):
 def _line(line):
     return {
         "label": line.label,
-        "amount_text": format_modifier(line.amount) if line.counted else "",
+        "amount_text": format_modifier(line.amount) if line.counted and not line.advantage else "",
         "detail": line.detail,
         "counted": line.counted,
     }
@@ -45,6 +45,7 @@ def working(number, url=""):
         },
         "lines": [_line(line) for line in number.effects],
         "adjustment": _line(number.adjustment) if number.adjustment is not None else None,
+        "advantage": number.advantage,
         "adjust_url": url,
     }
 
