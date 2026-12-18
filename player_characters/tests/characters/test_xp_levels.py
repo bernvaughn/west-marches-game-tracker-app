@@ -66,7 +66,7 @@ def test_progress_fraction(xp, expected):
     assert progress_fraction(xp) == expected
 
 
-@pytest.mark.story("U667")
+@pytest.mark.story("U668")
 def test_base_xp_and_note():
     from player_characters.xp_levels import base_xp, xp_note
 

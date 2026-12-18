@@ -1,0 +1,3 @@
+summary = "The wrap-up page shows who played, lets you tick locations, and says what Save will give before you save."
+audience = "gm"
+stories = ["U648"]
