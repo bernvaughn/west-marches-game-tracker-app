@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static ui %}
 {% block title %}Design system - {{ APP_NAME }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -160,6 +160,24 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <h3>empty_state</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/empty_state.html" with text="No quests yet." action_url=u action_label="Add a quest" %}{% endverbatim %}</pre>
   {% include "components/empty_state.html" with text="No quests yet." action_url="#" action_label="Add a quest" %}
+  <p>Compact, with <code>action_class</code> (for a card or side panel, or a page that already has a primary button):</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/empty_state.html" with text="No parcels yet." compact=True action_url=u action_label="Make a parcel" action_class="btn-outline-primary" %}{% endverbatim %}</pre>
+  {% include "components/empty_state.html" with text="No parcels yet." compact=True action_url="#" action_label="Make a parcel" action_class="btn-outline-primary" %}
+  <p>Inside a table body, <code>data_table_empty.html</code>:</p>
+  <table class="table table-sm wm-data-table"><thead><tr><th>Name</th><th>Status</th></tr></thead><tbody>{% include "components/data_table_empty.html" with cols=2 text="No lines yet." %}</tbody></table>
+</section>
+
+<section id="component-print-button" class="wm-section">
+  <h3>print_button</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/print_button.html" %}
+{% include "components/print_button.html" with label="Print cards" submit=True %}{% endverbatim %}</pre>
+  <div class="wm-toolbar">{% include "components/print_button.html" %} {% include "components/print_button.html" with label="Print cards" submit=True %}</div>
+</section>
+
+<section id="component-empty-value" class="wm-section">
+  <h3>Empty value</h3>
+  <pre tabindex="0">{% verbatim %}{% load ui %}{{ value|or_dash }}{% endverbatim %}</pre>
+  <p>Empty: <strong>{{ ""|or_dash }}</strong>. Zero stays: <strong>{{ 0|or_dash }}</strong>.</p>
 </section>
 
 <section id="component-alert" class="wm-section">
