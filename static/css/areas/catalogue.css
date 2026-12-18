@@ -295,12 +295,10 @@
 }
 
 @media (max-width: 575.98px) {
-  /* Six tracks: three selects per row, then two wider fields per row. */
-  .wm-ledger-filter { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: var(--wm-space-2); row-gap: var(--wm-space-1); }
-  .wm-ledger-filter > div { grid-column: span 3; min-width: 0; }
-  .wm-ledger-filter > .wm-ledger-filter-character, .wm-ledger-filter > .wm-ledger-filter-player, .wm-ledger-filter > .wm-ledger-filter-kind { grid-column: span 2; }
+  /* One filter per row. */
+  .wm-ledger-filter { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--wm-space-1); }
+  .wm-ledger-filter > div { min-width: 0; }
   .wm-ledger-filter .form-select, .wm-ledger-filter .form-control { width: 100%; }
-  .wm-ledger-filter > .wm-ledger-filter-actions { grid-column: 1 / -1; }
   .wm-items-table td { height: var(--wm-size-touch); vertical-align: middle; }
   .wm-items-filter {
     display: grid;
