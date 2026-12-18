@@ -181,8 +181,9 @@ def _character_info_rows(character):
                 "key": "info_abilities",
                 "label": "Set your ability scores",
                 "detail": "Missing: " + ", ".join(missing_abilities),
-                "url": reverse("characters:edit", args=[character.club.slug, character.pk])
-                + "#form-abilities",
+                "url": reverse(
+                    "character_build:abilities", args=[character.club.slug, character.pk]
+                ),
                 "done": False,
             }
         )

@@ -1,0 +1,23 @@
+<div class="wm-choice-preview mt-3" role="region" aria-label="Preview of your ability scores">
+  {% if preview.hand_warning %}<div class="alert alert-warning" role="alert">{{ preview.hand_warning }}</div>{% endif %}
+  {% for row in preview.rows %}
+  <div class="row g-2 mb-2">
+    <div class="col-12 col-md-6">
+      <p class="small text-muted mb-1">{{ row.label }} before</p>
+      {% include "character_build/_number_working.html" with w=row.before %}
+    </div>
+    <div class="col-12 col-md-6">
+      <p class="small text-muted mb-1">{{ row.label }} after</p>
+      {% include "character_build/_number_working.html" with w=row.after %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if preview.others %}
+  <ul class="small list-unstyled wm-choice-changes" aria-label="Other numbers that change">
+    {% for c in preview.others %}
+    <li>{{ c.label }}: {{ c.before|default_if_none:"—" }} &rarr; {{ c.after|default_if_none:"—" }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <button type="submit" name="action" value="confirm" class="btn btn-primary">{% if need_note and character.ability_method %}Change{% else %}Confirm{% endif %}</button>
+</div>

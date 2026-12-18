@@ -1153,10 +1153,21 @@ def test_info_abilities_row_names_blanks(club, player, character):
     assert row is not None
     assert row["label"] == "Set your ability scores"
     assert row["detail"] == "Missing: wisdom, charisma"
-    assert (
-        row["url"] == reverse("characters:edit", args=[club.slug, character.pk]) + "#form-abilities"
-    )
+    assert row["url"] == reverse("character_build:abilities", args=[club.slug, character.pk])
     assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U735")
+def test_info_abilities_row_opens_the_page(club, player, character, login):
+    character.wisdom = None
+    character.save(update_fields=["wisdom"])
+    row = next(
+        r for r in _ready_result(club, player, character)["rows"] if r["key"] == "info_abilities"
+    )
+    response = login(player).get(row["url"])
+    assert response.status_code == 200
+    assert "Ability scores" in response.content.decode()
 
 
 @pytest.mark.django_db

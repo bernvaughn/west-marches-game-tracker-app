@@ -2,11 +2,19 @@
 
 from django.urls import path
 
-from . import views_adjust, views_choices, views_corrections, views_marks
+from . import views_abilities, views_adjust, views_choices, views_corrections, views_marks
 
 app_name = "character_build"
 
 urlpatterns = [
+    path("<int:pk>/abilities/", views_abilities.abilities, name="abilities"),
+    path("<int:pk>/abilities/roll/", views_abilities.roll, name="abilities_roll"),
+    path("<int:pk>/abilities/undo/", views_abilities.undo, name="abilities_undo"),
+    path(
+        "<int:pk>/abilities/history/",
+        views_abilities.history,
+        name="abilities_history",
+    ),
     path("<int:pk>/proficiencies/", views_marks.marks, name="marks"),
     path(
         "<int:pk>/numbers/<slug:target>/adjust/",

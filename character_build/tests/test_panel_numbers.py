@@ -91,3 +91,15 @@ def test_ability_rows_show_worked_scores(club, hero):
     assert row["score"] == 20 and row["modifier"] == "+5"
     groups = sheet.ability_groups(hero)
     assert groups[0]["abilities"][0]["score"] == 20
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U735")
+def test_panel_links_to_the_abilities_page(club, hero, player, login):
+    link = reverse("character_build:abilities", args=[club.slug, hero.pk])
+    assert ">Set ability scores</a>" in page(login(player), club, hero)
+    for key in ("dexterity", "constitution", "intelligence", "wisdom", "charisma"):
+        setattr(hero, key, 10)
+    hero.save()
+    body = page(login(player), club, hero)
+    assert f'href="{link}"' in body and ">Ability scores</a>" in body
