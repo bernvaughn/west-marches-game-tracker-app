@@ -7,7 +7,7 @@ from accounts.design_tokens import read_tokens
 from core import area_themes
 from core.area_themes import contrast_failures, guide_palettes, theme_blocks
 
-pytestmark = [pytest.mark.story("U609")]
+pytestmark = [pytest.mark.story("U615")]
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 AREAS = ("shops", "sessions", "catalogue", "sheet")
@@ -89,7 +89,7 @@ def test_guide_palette_passes(area):
     assert contrast_failures(dark) == []
 
 
-@pytest.mark.story("U608")
+@pytest.mark.story("U614")
 def test_print_css_resets_themed_areas():
     css = (pathlib.Path(settings.BASE_DIR) / "static/css/print.css").read_text()
     block = css[css.index("Area themes") :]

@@ -1,0 +1,3 @@
+summary = "The Achievements card on a character sheet now shows the next achievement in each group and how close you are. New achievements count downtime jobs and gifts to club goals."
+audience = "everyone"
+stories = ["U582"]

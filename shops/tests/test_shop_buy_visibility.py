@@ -9,6 +9,7 @@ from player_characters.junk import set_junk
 from shops.models import Rotation, Shop, ShopBuyEntry, ShopStock
 from shops.services import buy_price
 from shops.services.junk_selling import build_junk_rows, split_refused
+from tests.html_utils import strip_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -84,10 +85,8 @@ def junk_setup(character, player, item, gem):
 def test_junk_modal_leaves_out_refused(login, player, club, open_shop, character, item, gem):
     junk_setup(character, player, item, gem)
     whitelist(open_shop, (item, None))
-    body = (
-        login(player)
-        .get(reverse("shops:sell_junk", args=[club.slug, open_shop.id]))
-        .content.decode()
+    body = strip_tokens(
+        login(player).get(reverse("shops:sell_junk", args=[club.slug, open_shop.id]))
     )
     assert "1 junk item this shop won't buy is left out." in body
     assert "Rope" in body and "Gem" not in body

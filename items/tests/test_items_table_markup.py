@@ -278,4 +278,6 @@ def test_no_weight_equals_in_markup_desc_mode(login, club_admin, club, sample_it
     soup = BeautifulSoup(content, "html.parser")
     for field in soup.select('input[name="next"]'):
         field.decompose()
+    for link in soup.select('a[href*="sheet/export.csv"]'):
+        link.decompose()  # The CSV link keeps the sort state on purpose.
     assert "weight=" not in str(soup)

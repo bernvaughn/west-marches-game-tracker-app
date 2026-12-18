@@ -17,6 +17,16 @@ def _earned_on(count):
     return earned_on
 
 
+def _progress(count):
+    def progress(character):
+        have = QuestCompletion.objects.filter(
+            character=character, quest__club_id=character.club_id
+        ).count()
+        return have, count
+
+    return progress
+
+
 for _count, _title in ((1, "First quest"), (10, "Seasoned adventurer")):
     register(
         Rule(
@@ -26,6 +36,7 @@ for _count, _title in ((1, "First quest"), (10, "Seasoned adventurer")):
             group="quests",
             order=_count,
             earned_on=_earned_on(_count),
+            progress=_progress(_count),
             triggers=(("quests.QuestCompletion", "character"),),
         )
     )

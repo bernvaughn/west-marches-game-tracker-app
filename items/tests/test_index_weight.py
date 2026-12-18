@@ -168,6 +168,8 @@ def test_weight_sort_toggle_cycles_off_asc_desc(login, club_admin, club, weighte
     content = r.content.decode()
     # Link should go to off (no weight param). The bulk tag form keeps the page URL.
     content = re.sub(r'<input[^>]*name="next"[^>]*>', "", content)
+    # The CSV download link keeps the sort state on purpose.
+    content = re.sub(r"<a[^>]*sheet/export\.csv[^>]*>", "", content)
     assert "weight=" not in content
 
 
