@@ -1,0 +1,45 @@
+{% comment %}
+Preview of a retire with a replacement. Context: `preview`, the dict from
+items.replacement.replacement_preview. Fits 390 px: the prices stack on a phone.
+{% endcomment %}
+<div class="replacement-preview" data-testid="replacement-preview">
+  {% for problem in preview.problems %}
+    <div class="alert alert-danger" role="alert">{{ problem }}</div>
+  {% endfor %}
+  <p class="mb-2 text-break">
+    <strong>{{ preview.old_name }}</strong> becomes <strong>{{ preview.replacement_name }}</strong>.
+  </p>
+  <dl class="row mb-2">
+    <dt class="col-6">Holders</dt>
+    <dd class="col-6 mb-1">{{ preview.holders }}</dd>
+    <dt class="col-6">Copies</dt>
+    <dd class="col-6 mb-1">{{ preview.copies }}</dd>
+  </dl>
+  <div class="row g-2 mb-2">
+    <div class="col-12 col-sm-6">
+      <div class="border rounded p-2 h-100">
+        <div class="small text-body-secondary">Old price</div>
+        <div class="text-break">{{ preview.old_price }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-sm-6">
+      <div class="border rounded p-2 h-100">
+        <div class="small text-body-secondary">New price</div>
+        <div class="text-break">{{ preview.new_price }}</div>
+      </div>
+    </div>
+  </div>
+  <p class="small text-body-secondary mb-2">Copies swap one for one. Coins do not change.</p>
+  {% if preview.places %}
+    <ul class="list-group mb-0">
+      {% for place in preview.places %}
+        <li class="list-group-item d-flex justify-content-between gap-2">
+          <span class="text-break">{{ place.label }}</span>
+          <span class="badge text-bg-secondary align-self-start">{{ place.count }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="mb-0">No other place names this item.</p>
+  {% endif %}
+</div>
