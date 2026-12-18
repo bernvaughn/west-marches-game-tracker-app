@@ -346,3 +346,14 @@ class TestTruthfulSteps:
         template.is_active = True
         template.save()
         assert line in client.get(url, {"name": "Aria"}).content.decode()
+
+    @pytest.mark.story("U722")
+    def test_markup_has_balanced_divs(self, club, login, player):
+        client = login(player)
+        for response in (
+            client.get(guided_url(club)),
+            client.get(guided_details_url(club), {"name": "Aria"}),
+        ):
+            content = response.content.decode()
+            main = content[content.index("<main") : content.index("</main>")]
+            assert main.count("<div") == main.count("</div>")
