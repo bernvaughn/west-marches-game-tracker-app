@@ -10,7 +10,7 @@ from sandbox.policy import BLOCKED_NAME_WORDS
 
 pytestmark = [pytest.mark.story("U565"), pytest.mark.django_db]
 
-NAMES = ["sheet_import_csv", "sheet_grid"]
+NAMES = ["sheet_import_csv"]
 
 
 def url(name, club):
@@ -22,19 +22,19 @@ def test_admin_gets_404(club, club_admin_client, name):
     assert club_admin_client.get(url(name, club)).status_code == 404
 
 
-@pytest.mark.parametrize("name", [*NAMES, "sheet_export_csv"])
+@pytest.mark.parametrize("name", [*NAMES, "sheet_export_csv", "sheet_grid"])
 def test_player_gets_403(club, player, login, name):
     assert login(player).get(url(name, club)).status_code == 403
 
 
-@pytest.mark.parametrize("name", [*NAMES, "sheet_export_csv"])
+@pytest.mark.parametrize("name", [*NAMES, "sheet_export_csv", "sheet_grid"])
 def test_anonymous_redirects(club, client, name):
     assert client.get(url(name, club)).status_code == 302
 
 
-def test_only_export_sheet_link(club, club_admin_client, player, login):
+def test_sheet_links(club, club_admin_client, player, login):
     links = club_admin_client.get(url("index", club)).context["sheet_links"]
-    assert [link["label"] for link in links] == ["Download CSV"]
+    assert [link["label"] for link in links] == ["Download CSV", "Edit as grid"]
     assert login(player).get(url("index", club)).context["sheet_links"] == []
 
 

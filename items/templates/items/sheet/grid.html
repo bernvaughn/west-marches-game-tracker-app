@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Edit items as a grid{% endblock %}
+{% block content %}
+{% include "components/page_header_open.html" with title="Edit items as a grid" %}
+  <a class="btn btn-outline-secondary" href="{{ back_url }}">Back to items</a>
+{% include "components/page_header_close.html" %}
+<form method="get" class="wm-items-filter mb-3 no-print">
+  <div><label for="id_q" class="form-label">Search items</label>
+  <input type="search" name="q" id="id_q" maxlength="200" value="{{ q }}" class="form-control"></div>
+  <div><label for="id_magic_type" class="form-label">Magic item type</label>
+  <select name="magic_type" id="id_magic_type" class="form-select">
+    <option value="">All items</option>
+    {% for value, label in magic_types %}<option value="{{ value }}"{% if value == magic_type %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></div>
+  {% if tag_options %}
+  <fieldset>
+    <legend class="form-label">Tags</legend>
+    {% for t in tag_options %}
+    <div class="form-check form-check-inline">
+      <input type="checkbox" name="tag" value="{{ t.pk }}" id="id_tag_{{ t.pk }}" class="form-check-input"{% if t.pk in selected_tag_ids %} checked{% endif %}>
+      <label class="form-check-label" for="id_tag_{{ t.pk }}">{{ t.name }}</label>
+    </div>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+  {% if show_retired %}<input type="hidden" name="retired" value="1">{% endif %}
+  <button class="btn btn-outline-secondary" type="submit">Filter</button>
+  <a class="btn btn-outline-secondary" href="{{ filters.clear_url }}">Clear</a>
+</form>
+{% if summary %}
+<div class="alert alert-danger" role="alert" tabindex="-1">
+  <p class="mb-1"><strong>Nothing was saved. Fix {{ summary|length }} problem{{ summary|length|pluralize }} and save again.</strong></p>
+  <ul class="mb-0">
+    {% for anchor, name, message in summary %}<li><a href="#{{ anchor }}">{{ name }}: {{ message }}</a></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% if has_conflict %}
+<div class="alert alert-warning" role="alert" tabindex="-1">
+  <strong>Nothing was saved.</strong> Someone else changed an item since you opened the page. Check the rows marked below, then save again to overwrite.
+</div>
+{% endif %}
+<form method="post">
+  {% csrf_token %}
+  <p><button type="submit" class="btn btn-primary">Save</button></p>
+  <div class="wm-table-scroll"><table class="table table-sm">
+    <thead><tr>
+      <th id="col-name" class="wm-sticky-start" scope="col">Name</th>
+      <th id="col-value" scope="col">Value (gp)</th>
+      <th id="col-weight" scope="col">Weight (lb)</th>
+      <th id="col-rarity" scope="col">Rarity</th>
+      <th id="col-tags" scope="col">Tags</th>
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+      {% with i=r.item pk=r.item.pk %}
+      <tr{% if r.conflict %} class="table-warning"{% endif %}>
+        <th scope="row" id="row-{{ pk }}" class="wm-sticky-start"><a href="{% url 'items:detail' club.slug pk %}">{{ i.name }}</a>
+          {% if r.row_error %}<div class="text-danger small">{{ r.row_error }}</div>{% endif %}</th>
+        {% if r.generated %}
+        <td>{{ r.cells.value }}{% if r.value_bundle %}<div class="form-text">{{ r.value_bundle }}</div>{% endif %}</td>
+        <td>{{ r.cells.weight|default:"—" }}{% if r.weight_bundle %}<div class="form-text">{{ r.weight_bundle }}</div>{% endif %}</td>
+        <td>{{ i.get_rarity_display|default:"—" }}</td>
+        <td>{{ r.cells.tags|default:"—" }}<div class="form-text"><a href="{% url 'items:detail' club.slug i.base_item_id %}">Edit the base item</a></div></td>
+        {% else %}
+        <td>
+          <input type="hidden" name="row" value="{{ pk }}">
+          <input type="hidden" name="{{ pk }}-fp" value="{{ r.fp }}">
+          <input type="hidden" name="{{ pk }}-value-was" value="{{ r.was.value }}">
+          <input type="hidden" name="{{ pk }}-weight-was" value="{{ r.was.weight }}">
+          <input type="hidden" name="{{ pk }}-rarity-was" value="{{ r.was.rarity }}">
+          <input type="hidden" name="{{ pk }}-tags-was" value="{{ r.was.tags }}">
+          <input type="text" inputmode="decimal" id="cell-{{ pk }}-value" name="{{ pk }}-value" value="{{ r.cells.value }}" class="form-control{% if r.errors.value %} is-invalid{% endif %}" aria-labelledby="col-value row-{{ pk }}"{% if r.errors.value %} aria-invalid="true" aria-describedby="cell-{{ pk }}-value-error"{% endif %}>
+          {% if r.errors.value %}<div class="invalid-feedback" id="cell-{{ pk }}-value-error">{{ r.errors.value }}</div>{% endif %}
+          {% if r.value_bundle %}<div class="form-text">{{ r.value_bundle }}</div>{% endif %}
+        </td>
+        <td>
+          <input type="text" inputmode="decimal" id="cell-{{ pk }}-weight" name="{{ pk }}-weight" value="{{ r.cells.weight }}" class="form-control{% if r.errors.weight %} is-invalid{% endif %}" aria-labelledby="col-weight row-{{ pk }}"{% if r.errors.weight %} aria-invalid="true" aria-describedby="cell-{{ pk }}-weight-error"{% endif %}>
+          {% if r.errors.weight %}<div class="invalid-feedback" id="cell-{{ pk }}-weight-error">{{ r.errors.weight }}</div>{% endif %}
+          {% if r.weight_bundle %}<div class="form-text">{{ r.weight_bundle }}</div>{% endif %}
+        </td>
+        <td>
+          <select id="cell-{{ pk }}-rarity" name="{{ pk }}-rarity" class="form-select{% if r.errors.rarity %} is-invalid{% endif %}" aria-labelledby="col-rarity row-{{ pk }}"{% if r.errors.rarity %} aria-invalid="true" aria-describedby="cell-{{ pk }}-rarity-error"{% endif %}>
+            <option value=""{% if not r.cells.rarity %} selected{% endif %}></option>
+            {% for group, options in rarity_groups %}<optgroup label="{{ group }}">{% for key, label in options %}<option value="{{ key }}"{% if key == r.cells.rarity %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endfor %}
+          </select>
+          {% if r.errors.rarity %}<div class="invalid-feedback" id="cell-{{ pk }}-rarity-error">{{ r.errors.rarity }}</div>{% endif %}
+        </td>
+        <td>
+          <input type="text" list="grid-tags" id="cell-{{ pk }}-tags" name="{{ pk }}-tags" value="{{ r.cells.tags }}" class="form-control{% if r.errors.tags %} is-invalid{% endif %}" aria-labelledby="col-tags row-{{ pk }}"{% if r.errors.tags %} aria-invalid="true" aria-describedby="cell-{{ pk }}-tags-error"{% endif %}>
+          {% if r.errors.tags %}<div class="invalid-feedback" id="cell-{{ pk }}-tags-error">{{ r.errors.tags }}</div>{% endif %}
+        </td>
+        {% endif %}
+      </tr>
+      {% if r.conflict %}
+      <tr class="table-warning"><td colspan="5">
+        <strong>Someone else changed this item since you opened the page.</strong>
+        Saved now: {{ r.conflict.values.value }} gp, {{ r.conflict.values.weight|default:"no weight" }}{% if r.conflict.values.weight %} lb{% endif %}, rarity {{ r.conflict.values.rarity|default:"none" }}, tags {{ r.conflict.values.tags|default:"none" }}. Save again to overwrite.
+      </td></tr>
+      {% endif %}
+      {% endwith %}
+    {% empty %}
+      <tr><td colspan="5">No items match.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <datalist id="grid-tags">{% for t in tag_options %}<option value="{{ t.name }}">{% endfor %}</datalist>
+  <p class="mt-3"><button type="submit" class="btn btn-primary">Save</button></p>
+</form>
+{% include "components/_pager.html" with page_obj=page_obj page_range=page_range noun="items" %}
+{% endblock %}
