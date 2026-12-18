@@ -179,6 +179,16 @@ def register_base(target, provider, *, kind):
     _BASES[target] = (provider, kind)
 
 
+def base_kind(target, character):
+    """Return the base kind of a target for this character.
+
+    The ability base is hand while the character's ability method is blank.
+    """
+    if target == "ability":
+        return HAND if not getattr(character, "ability_method", "") else COMPUTED
+    return _BASES[target][1]
+
+
 def register_worn(loader):
     """Set the worn-state loader. ``loader(character, state)`` gives the state or None."""
     _WORN[0] = loader
@@ -208,7 +218,14 @@ def _as_base(result):
 
 
 def _ability(ctx, key):
-    return getattr(ctx.character, key), BY_HAND
+    from character_build.ability_methods import BASE_LABELS
+
+    method = getattr(ctx.character, "ability_method", "")
+    return Base(
+        getattr(ctx.character, key),
+        BASE_LABELS.get(method, BY_HAND),
+        base_kind("ability", ctx.character),
+    )
 
 
 def _passive_perception(ctx, key):
@@ -476,6 +493,7 @@ def _memo_key(character):
         character.species_option_id,
         character.background_option_id,
         character.rules_edition,
+        getattr(character, "ability_method", ""),
         character.strength,
         character.dexterity,
         character.constitution,
@@ -523,7 +541,7 @@ def ability_scores(character, *, build=None):
     return {key: numbers[("ability", key)].total for key in _keys_of("ability")}
 
 
-def _would_count(source, effect):
+def _would_count(source, effect, character):
     """Return True when a choice effect would add to a number if its parts were set."""
     if effect["target"] not in _BASES or effect.get("condition", "always") != "always":
         return False
@@ -531,7 +549,7 @@ def _would_count(source, effect):
         return False
     if effect.get("amount") in _PROFICIENCY_AMOUNTS:
         return True
-    kind = _BASES[effect["target"]][1]
+    kind = base_kind(effect["target"], character)
     return kind == COMPUTED or source.counts_on_hand
 
 
@@ -543,7 +561,7 @@ def pending_sources(state):
             effect["id"]
             for effect in effect_rules.choice_effects(source.obj.effects)
             if effect_rules.chosen_keys(effect, source.parts) is None
-            and _would_count(source, effect)
+            and _would_count(source, effect, state.character)
         )
         if ids:
             pending.append((source.obj, source.feature, source.slot, ids))
@@ -658,6 +676,7 @@ __all__ = [
     "Line",
     "SheetNumber",
     "ability_scores",
+    "base_kind",
     "condition_holds",
     "hand_rule_total",
     "preview",
