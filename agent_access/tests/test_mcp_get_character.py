@@ -304,7 +304,7 @@ def test_get_character_query_count_bounded(
 
     # Should use a small, bounded number of queries (prefetch handles lines)
     # Note: authentication adds ~5 queries; tool itself uses ~9 queries
-    with django_assert_max_num_queries(20):
+    with django_assert_max_num_queries(21):
         sc(mcp, secret, "get_character", character_id=char.pk, limit=50)
 
 

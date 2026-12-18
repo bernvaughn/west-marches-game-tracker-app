@@ -188,7 +188,10 @@ CHARACTER_BUILD_RULE = (
     f"name of {rules.TABLE_COLUMN_NAME_MAX} characters and a value of "
     f"{rules.TABLE_VALUE_MAX}. get_character gives uses_text and level_values. "
     "Only a club admin's connection may propose these changes. No tool deletes: "
-    "set is_active false to deactivate. Nothing applies until a club admin approves."
+    "set is_active false to deactivate. Nothing applies until a club admin approves. "
+    "get_character build.abilities shows how the base ability scores were made and the "
+    "latest roll. whoami ability_rules shows the club's methods, point buy budget and roll "
+    "formula. No tool rolls or assigns ability scores; the player does that on the site."
 )
 
 
