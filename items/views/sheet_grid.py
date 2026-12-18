@@ -1,5 +1,7 @@
 """Item catalogue grid: edit value, weight, rarity and tags of one page at once."""
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import HttpResponseBadRequest
@@ -24,7 +26,11 @@ def header_link(request, filters):
     """Return {"url", "label", "icon"?} for the admin header, or None."""
     if not is_club_admin(request.user, request.club):
         return None
-    url = reverse("items:sheet_grid", args=[request.club.slug]) + filters.querystring()
+    parts = list(filters.filter_parts)
+    if filters.show_retired:
+        parts.append(("retired", "1"))
+    query = "?" + urlencode(parts) if parts else ""
+    url = reverse("items:sheet_grid", args=[request.club.slug]) + query
     return {"url": url, "label": "Edit as grid", "icon": "table"}
 
 
