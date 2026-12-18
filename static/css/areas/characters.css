@@ -78,8 +78,11 @@
   color: var(--wm-text-muted);
   font-size: var(--wm-text-sm);
   margin-top: var(--wm-space-1);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
+.wm-char-life .wm-badge { white-space: nowrap; }
+.wm-char-life .wm-life-note { display: block; }
+.wm-char-summary, .wm-char-owner { color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
 @media (max-width: 39.999rem) {
   /* Phone: the "Died" badge and its note wrap under the name; they are direct
      children of .wm-sheet-header. The custom badges sit inside a <p> and stay inline. */

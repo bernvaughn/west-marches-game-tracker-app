@@ -7,11 +7,11 @@
     <thead>
       <tr>
         <th>Name</th>
-        <th>Class</th>
-        <th>Level</th>
-        <th>Died</th>
-        <th>Note</th>
-        <th>Owner</th>
+        <th class="d-none d-sm-table-cell">Class</th>
+        <th class="d-none d-sm-table-cell">Level</th>
+        <th class="d-none d-sm-table-cell">Died</th>
+        <th class="d-none d-sm-table-cell">Note</th>
+        <th class="d-none d-sm-table-cell">Owner</th>
       </tr>
     </thead>
     <tbody>
@@ -23,12 +23,15 @@
             <span class="wm-avatar" aria-hidden="true">{{ c.name|first|upper }}</span>
             {% if row.detail_url %}<a href="{{ row.detail_url }}">{{ c.name }}</a>{% else %}<span>{{ c.name }}</span>{% endif %}
           </span>
+          <div class="wm-char-summary d-sm-none">{{ c.class_summary|default:"" }}{% if c.level %}{% if c.class_summary %} · {% endif %}Level {{ c.level }}{% endif %}</div>
+          <div class="wm-char-life d-sm-none">{% include "player_characters/characters/_life_badge.html" with character=c %}</div>
+          <div class="wm-char-owner d-sm-none">Owner: {{ c.owner.user.display_name }}</div>
         </td>
-        <td>{{ c.class_summary|default:"—" }}</td>
-        <td>{% if c.level %}Level {{ c.level }}{% else %}&mdash;{% endif %}</td>
-        <td>{{ c.died_on|date }}</td>
-        <td>{{ c.death_note|default:"—" }}</td>
-        <td>{{ c.owner.user.display_name }}</td>
+        <td class="d-none d-sm-table-cell">{{ c.class_summary|default:"—" }}</td>
+        <td class="d-none d-sm-table-cell">{% if c.level %}{{ c.level }}{% else %}&mdash;{% endif %}</td>
+        <td class="d-none d-sm-table-cell">{{ c.died_on|date }}</td>
+        <td class="d-none d-sm-table-cell">{{ c.death_note|default:"—" }}</td>
+        <td class="d-none d-sm-table-cell">{{ c.owner.user.display_name }}</td>
       </tr>
       {% endwith %}
     {% empty %}
