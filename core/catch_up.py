@@ -164,6 +164,13 @@ ENTRIES = (
         "seed_rules_edition_templates --club {slug} --apply",
     ),
     Entry(
+        "srd_prices_2014_kits",
+        "fix_srd_prices_and_2014_kits",
+        _d("2026-12-18"),
+        "SRD prices for 10 tools, instruments and gaming sets, and SRD-only 2014 background kits",
+        "fix_srd_prices_and_2014_kits --club {slug} --apply",
+    ),
+    Entry(
         "gold_options",
         "seed_gold_options",
         _d("2026-12-15"),

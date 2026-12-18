@@ -111,7 +111,7 @@ CLASS_EQUIPMENT = {
             # instrument: Lute OR any musical instrument
             ("Lute (Musical Instrument)", 3500, "🎵", "standard", "", 1, True, "instrument"),
             ("Flute (Musical Instrument)", 200, "🎵", "standard", "", 1, True, "instrument"),
-            ("Lyre (Musical Instrument)", 300, "🎵", "standard", "", 1, True, "instrument"),
+            ("Lyre (Musical Instrument)", 3000, "🎵", "standard", "", 1, True, "instrument"),
             ("Horn (Musical Instrument)", 300, "📯", "standard", "", 1, True, "instrument"),
         ],
     },
@@ -317,173 +317,75 @@ CLASS_EQUIPMENT = {
 
 # 2014 style background starting equipment. Seeded into "2014 D&D Default".
 # The 2024 kits are in kits_2024_backgrounds.py.
-# Choice groups only where the 2024 PHB lets the player pick a variant of an item
-# ("same as above" tool/instrument/gaming set). The default is the first line.
-# - Artisan: tools (one type of artisan's tools)
-# - Entertainer: instrument (one musical instrument)
-# - Soldier: gaming_set (one gaming set)
-# Other backgrounds have no "or" and get no group.
+# SRD 5.1 has one background, Acolyte, so only Acolyte has items. The other
+# backgrounds give their coin amount and no items, like the 2024 backgrounds
+# without an SRD kit.
 BACKGROUND_EQUIPMENT = {
     "Acolyte": {
         "coins_cp": 1500,  # 15 gp
         "items": [
             ("Amulet (Holy Symbol)", 500, "✝️", "standard", "", 1, False, ""),
             ("Prayer Book", 500, "📖", "standard", "", 1, False, ""),
-            ("Incense (5 sticks)", 10, "🕯️", "trivial", "", 5, False, ""),
+            ("Incense (5 sticks)", 10, "🕯️", "trivial", "", 1, False, ""),
             ("Vestments", 500, "👘", "standard", "", 1, False, ""),
             ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
         ],
     },
-    "Artisan": {
-        "coins_cp": 2000,  # 20 gp
-        "items": [
-            ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-            # tools: one type of artisan's tools
-            ("Woodcarver's Tools (Artisan's Tools)", 2000, "🔨", "standard", "", 1, True, "tools"),
-            ("Brewer's Supplies (Artisan's Tools)", 2000, "🍺", "standard", "", 1, True, "tools"),
-            (
-                "Calligrapher's Supplies (Artisan's Tools)",
-                1000,
-                "🖋️",
-                "standard",
-                "",
-                1,
-                True,
-                "tools",
-            ),
-            ("Carpenter's Tools (Artisan's Tools)", 1000, "🔨", "standard", "", 1, True, "tools"),
-            (
-                "Leatherworker's Tools (Artisan's Tools)",
-                2000,
-                "🔨",
-                "standard",
-                "",
-                1,
-                True,
-                "tools",
-            ),
-            ("Mason's Tools (Artisan's Tools)", 2000, "🔨", "standard", "", 1, True, "tools"),
-            ("Potter's Tools (Artisan's Tools)", 2000, "🏺", "standard", "", 1, True, "tools"),
-            ("Smith's Tools (Artisan's Tools)", 2000, "🔨", "standard", "", 1, True, "tools"),
-            ("Tinker's Tools (Artisan's Tools)", 1000, "🔧", "standard", "", 1, True, "tools"),
-            ("Weaver's Tools (Artisan's Tools)", 2000, "🧵", "standard", "", 1, True, "tools"),
-        ],
-    },
-    "Charlatan": {
-        "coins_cp": 1500,  # 15 gp
-        "items": [
-            ("Fine Clothes", 1500, "👔", "standard", "", 1, False, ""),
-            ("Disguise Kit", 2500, "🎭", "standard", "", 1, False, ""),
-            ("Forgery Kit", 1500, "📝", "standard", "", 1, False, ""),
-        ],
-    },
-    "Criminal": {
-        "coins_cp": 1500,  # 15 gp
-        "items": [
-            ("Crowbar", 200, "🔨", "standard", "", 1, False, ""),
-            ("Dark Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-        ],
-    },
-    "Entertainer": {
-        "coins_cp": 1500,  # 15 gp
-        "items": [
-            ("Costume", 500, "🎭", "standard", "", 1, False, ""),
-            ("Mirror", 500, "🪞", "standard", "", 1, False, ""),
-            # instrument: one musical instrument
-            ("Lute (Musical Instrument)", 3500, "🎵", "standard", "", 1, True, "instrument"),
-            ("Flute (Musical Instrument)", 200, "🎵", "standard", "", 1, True, "instrument"),
-            ("Lyre (Musical Instrument)", 300, "🎵", "standard", "", 1, True, "instrument"),
-            ("Horn (Musical Instrument)", 300, "📯", "standard", "", 1, True, "instrument"),
-            ("Drum (Musical Instrument)", 600, "🥁", "standard", "", 1, True, "instrument"),
-        ],
-    },
-    "Farmer": {
-        "coins_cp": 1000,  # 10 gp
-        "items": [
-            ("Carpenter's Tools (Artisan's Tools)", 1000, "🔨", "standard", "", 1, False, ""),
-            ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-        ],
-    },
-    "Guard": {
-        "coins_cp": 1000,  # 10 gp
-        "items": [
-            ("Uniform", 500, "👕", "standard", "", 1, False, ""),
-            ("Horn (Musical Instrument)", 300, "📯", "standard", "", 1, False, ""),
-            ("Manacles", 200, "⛓️", "standard", "", 1, False, ""),
-            ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-        ],
-    },
-    "Guide": {
-        "coins_cp": 1000,  # 10 gp
-        "items": [
-            ("Navigator's Tools", 2500, "🧭", "standard", "", 1, False, ""),
-            ("Walking Stick", 10, "🦯", "trivial", "", 1, False, ""),
-            ("Traveler's Clothes", 200, "👕", "standard", "", 1, False, ""),
-        ],
-    },
-    "Hermit": {
-        "coins_cp": 500,  # 5 gp
-        "items": [
-            ("Herbalism Kit", 500, "🌿", "standard", "", 1, False, ""),
-            ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-        ],
-    },
-    "Merchant": {
-        "coins_cp": 1500,  # 15 gp
-        "items": [
-            ("Merchant's Scale", 500, "⚖️", "standard", "", 1, False, ""),
-            ("Fine Clothes", 1500, "👔", "standard", "", 1, False, ""),
-        ],
-    },
-    "Noble": {
-        "coins_cp": 2500,  # 25 gp
-        "items": [
-            ("Fine Clothes", 1500, "👔", "standard", "", 1, False, ""),
-            ("Signet Ring", 500, "💍", "standard", "", 1, False, ""),
-            ("Scroll of Pedigree", 100, "📜", "trivial", "", 1, False, ""),
-        ],
-    },
-    "Sage": {
-        "coins_cp": 1000,  # 10 gp
-        "items": [
-            ("Ink Pen", 2, "🖋️", "trivial", "", 1, False, ""),
-            ("Ink (1 oz)", 1000, "🖋️", "trivial", "", 1, False, ""),
-            ("Parchment (10 sheets)", 100, "📜", "trivial", "", 10, False, ""),
-            ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-        ],
-    },
-    "Sailor": {
-        "coins_cp": 1000,  # 10 gp
-        "items": [
-            ("Navigator's Tools", 2500, "🧭", "standard", "", 1, False, ""),
-            ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-        ],
-    },
-    "Scribe": {
-        "coins_cp": 1000,  # 10 gp
-        "items": [
-            ("Calligrapher's Supplies (Artisan's Tools)", 1000, "🖋️", "standard", "", 1, False, ""),
-            ("Fine Clothes", 1500, "👔", "standard", "", 1, False, ""),
-        ],
-    },
-    "Soldier": {
-        "coins_cp": 1000,  # 10 gp
-        "items": [
-            ("Insignia of Rank", 100, "🎖️", "trivial", "", 1, False, ""),
-            ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-            # gaming_set: one gaming set
-            ("Dice (Gaming Set)", 100, "🎲", "trivial", "", 1, True, "gaming_set"),
-            ("Playing Cards (Gaming Set)", 100, "🎴", "trivial", "", 1, True, "gaming_set"),
-            ("Dragonchess (Gaming Set)", 100, "♟️", "trivial", "", 1, True, "gaming_set"),
-        ],
-    },
-    "Wayfarer": {
-        "coins_cp": 1000,  # 10 gp
-        "items": [
-            ("Thieves' Tools", 2500, "🔧", "standard", "", 1, False, ""),
-            ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
-        ],
-    },
+    "Artisan": {"coins_cp": 2000, "items": []},
+    "Charlatan": {"coins_cp": 1500, "items": []},
+    "Criminal": {"coins_cp": 1500, "items": []},
+    "Entertainer": {"coins_cp": 1500, "items": []},
+    "Farmer": {"coins_cp": 1000, "items": []},
+    "Guard": {"coins_cp": 1000, "items": []},
+    "Guide": {"coins_cp": 1000, "items": []},
+    "Hermit": {"coins_cp": 500, "items": []},
+    "Merchant": {"coins_cp": 1500, "items": []},
+    "Noble": {"coins_cp": 2500, "items": []},
+    "Sage": {"coins_cp": 1000, "items": []},
+    "Sailor": {"coins_cp": 1000, "items": []},
+    "Scribe": {"coins_cp": 1000, "items": []},
+    "Soldier": {"coins_cp": 1000, "items": []},
+    "Wayfarer": {"coins_cp": 1000, "items": []},
+}
+
+# SRD items that only the old 2014 background kits created. They stay in the
+# catalogue of a new club, with the SRD price, even though no kit gives them.
+CATALOGUE_ITEMS = [
+    ("Disguise Kit", 2500, "🎭", "standard", "", 1, False, ""),
+    ("Forgery Kit", 1500, "📝", "standard", "", 1, False, ""),
+    ("Navigator's Tools", 2500, "🧭", "standard", "", 1, False, ""),
+    ("Merchant's Scale", 500, "⚖️", "standard", "", 1, False, ""),
+    ("Signet Ring", 500, "💍", "standard", "", 1, False, ""),
+]
+
+# The SRD price (cp) of each item whose price was corrected.
+SRD_PRICES_CP = {
+    "Carpenter's Tools (Artisan's Tools)": 800,
+    "Leatherworker's Tools (Artisan's Tools)": 500,
+    "Mason's Tools (Artisan's Tools)": 1000,
+    "Potter's Tools (Artisan's Tools)": 1000,
+    "Tinker's Tools (Artisan's Tools)": 5000,
+    "Weaver's Tools (Artisan's Tools)": 100,
+    "Woodcarver's Tools (Artisan's Tools)": 100,
+    "Lyre (Musical Instrument)": 3000,
+    "Dice (Gaming Set)": 10,
+    "Playing Cards (Gaming Set)": 50,
+}
+
+# The old seeded price (cp) of each item whose price was corrected to the SRD value.
+# The catch-up command and the seed-name rename use it to tell an old seeded row from
+# a club edit.
+REPLACED_PRICES_CP = {
+    "Carpenter's Tools (Artisan's Tools)": 1000,
+    "Leatherworker's Tools (Artisan's Tools)": 2000,
+    "Mason's Tools (Artisan's Tools)": 2000,
+    "Potter's Tools (Artisan's Tools)": 2000,
+    "Tinker's Tools (Artisan's Tools)": 1000,
+    "Weaver's Tools (Artisan's Tools)": 2000,
+    "Woodcarver's Tools (Artisan's Tools)": 2000,
+    "Lyre (Musical Instrument)": 300,
+    "Dice (Gaming Set)": 100,
+    "Playing Cards (Gaming Set)": 100,
 }
 
 DEFAULT_TEMPLATE_NAME = "2024 D&D Default"
@@ -508,7 +410,8 @@ DEFAULT_TEMPLATE_DESCRIPTION = (
 )
 LEGACY_TEMPLATE_DESCRIPTION = (
     "Holds the 2014 style starting kits, with weapon and armour choices and small coin "
-    "amounts. Set it active to give these kits to new claims."
+    "amounts. Only Acolyte, the one SRD 5.1 background, has items. The other backgrounds "
+    "give coins only. Set it active to give these kits to new claims."
 )
 
 
@@ -549,6 +452,7 @@ def _create_items(club: Club) -> int:
         *(d["items"] for d in BACKGROUND_EQUIPMENT.values()),
         *(d["items"] for d in CLASS_EQUIPMENT_2024.values()),
         *(d["items"] for d in BACKGROUND_EQUIPMENT_2024.values()),
+        CATALOGUE_ITEMS,
     ]
     for kit_items in all_kits:
         for item_data in kit_items:
