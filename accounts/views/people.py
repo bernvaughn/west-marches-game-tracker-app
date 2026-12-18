@@ -23,6 +23,8 @@ from ..htmx import hx_response, is_htmx, render_modal_or_page
 from ..models import Membership, User, WhitelistEntry
 from ..passwords import get_or_create_member, temporary_password_expired
 from ..permissions import (
+    RESET_EMAIL,
+    RESET_TEMPORARY,
     can_see_email,
     club_admin_required,
     club_member_required,
@@ -38,6 +40,35 @@ PEOPLE_SORT = {
     "joined": "created",
     "last_played": "last_played",
 }
+
+
+def _set_reset_modes(actor, members):
+    """Set ``.reset_mode`` on each member in two queries. Same rule as ``password_reset_mode``."""
+    user_ids = {m.user_id for m in members}
+    clubs = {}
+    for user_id, club_id in (
+        Membership.objects.current().filter(user_id__in=user_ids).values_list("user_id", "club_id")
+    ):
+        clubs.setdefault(user_id, set()).add(club_id)
+    admin_clubs = set(
+        Membership.objects.current()
+        .filter(user=actor, is_club_admin=True)
+        .values_list("club_id", flat=True)
+    )
+    for m in members:
+        target = m.user
+        if actor.is_superuser:
+            allowed = True
+        else:
+            target_clubs = clubs.get(target.pk, set())
+            allowed = not target.is_superuser and bool(target_clubs) and target_clubs <= admin_clubs
+        if not allowed:
+            m.reset_mode = None
+        elif actor.is_superuser or target.must_change_password:
+            m.reset_mode = RESET_TEMPORARY
+        else:
+            m.reset_mode = RESET_EMAIL
+    return members
 
 
 def _sign_in_state(m, now):
@@ -97,6 +128,7 @@ def member_list(request, club_slug):
         now = timezone.now()
         for m in members:
             m.sign_in = _sign_in_state(m, now)
+        _set_reset_modes(request.user, members)
     admin = is_club_admin(request.user, request.club)
     staff = admin or is_game_master(request.user, request.club)
     if request.GET.get("sort") in PEOPLE_SORT:
