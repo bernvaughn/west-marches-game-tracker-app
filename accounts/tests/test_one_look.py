@@ -162,15 +162,9 @@ def test_no_raw_date_formats():
 # ---- Rule 3: status (U641) ----
 
 BADGE_ALLOWLIST = {
-    "accounts/templates/accounts/clubs/settings.html": "raw badge; " + L2,
-    "accounts/templates/accounts/invites/links.html": "raw badge; " + L2,
-    "character_options/templates/character_options/_edition_badge.html": "raw badge; " + L2,
-    "downtime/templates/downtime/play/_jobs.html": "raw badge; " + L2,
     "items/templates/items/_picker_results.html": "raw badge; " + L2,
     "items/templates/items/_replacement_preview.html": "raw badge; " + L2,
     "items/templates/items/enchantments/_list.html": "raw badge; " + L2,
-    "play_sessions/templates/play_sessions/_bringing_button.html": "raw badge; " + L2,
-    "player_items/templates/player_items/_notices.html": "raw badge; " + L2,
     "shops/templates/shops/browse/_enchanting.html": "raw badge; " + L2,
     "shops/templates/shops/browse/_shelves.html": "raw badge; " + L2,
     "shops/templates/shops/browse/_stock.html": "raw badge; " + L2,

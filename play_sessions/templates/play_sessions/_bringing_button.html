@@ -3,7 +3,7 @@ Context: session, character, hinted_pks.
 Only rendered when the session has started and attendance is not confirmed.
 {% endcomment %}
 {% if character.pk in hinted_pks %}
-  <span class="badge bg-success" title="This character is being brought to the session">Bringing</span>
+  <span title="This character is being brought to the session">{% include "components/badge.html" with status="success" text="Bringing" %}</span>
 {% else %}
   <form
     hx-post="{% url 'play_sessions:bringing' club_slug=club.slug pk=session.pk %}"
