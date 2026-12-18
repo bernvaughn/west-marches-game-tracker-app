@@ -54,6 +54,11 @@ def _armor_class(character, worked):
     return character.armor_class
 
 
+def max_hp(character):
+    """The worked max HP, or None when it cannot be worked out."""
+    return numbers.sheet_number(character, "max_hp").total
+
+
 def combatant(club, character, worked=None):
     """One Improved Initiative combatant. Blank numbers are left out. No player data."""
     data = {
@@ -63,8 +68,9 @@ def combatant(club, character, worked=None):
     armor_class = _armor_class(character, worked_ac_ids([character]) if worked is None else worked)
     if armor_class is not None:
         data["AC"] = {"Value": armor_class}
-    if character.max_hp is not None:
-        data["HP"] = {"Value": character.max_hp, "Max": character.max_hp}
+    hp = max_hp(character)
+    if hp is not None:
+        data["HP"] = {"Value": hp, "Max": hp}
     modifier = initiative_modifier(character)
     if modifier is not None:
         data["InitiativeModifier"] = modifier
@@ -84,15 +90,16 @@ def combatants_json(club, characters):
 def _row(character, group, worked, *, numbers=True):
     modifier = initiative_modifier(character) if numbers else None
     armor_class = _armor_class(character, worked)
+    hp = max_hp(character) if numbers else character.max_hp
     return {
         "character": character,
         "group": group,
         "level": character.level if character.level is not None else sheet.DASH,
         "ac": armor_class if armor_class is not None else sheet.DASH,
-        "max_hp": character.max_hp if character.max_hp is not None else sheet.DASH,
+        "max_hp": hp if hp is not None else sheet.DASH,
         "initiative": sheet.format_modifier(modifier),
         "ac_missing": armor_class is None,
-        "hp_missing": character.max_hp is None,
+        "hp_missing": hp is None,
         "initiative_missing": modifier is None,
         "initiative_advantage": modifier is not None and initiative_advantage(character),
     }

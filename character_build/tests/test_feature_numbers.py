@@ -48,10 +48,12 @@ def state(levels, wisdom=14):
         charisma=10,
         armor_class=None,
         max_hp=None,
+        char_class="Fighter",
         perception_bonus=None,
     )
     classes = tuple(
-        ClassLevel(SimpleNamespace(pk=pk), level, i == 0) for i, (pk, level) in enumerate(levels)
+        ClassLevel(SimpleNamespace(pk=pk, hit_die=None, name=f"C{pk}"), level, i == 0)
+        for i, (pk, level) in enumerate(levels)
     )
     return SimpleNamespace(
         character=character,
@@ -61,6 +63,7 @@ def state(levels, wisdom=14):
         slots=(),
         picks={},
         adjustments={},
+        hp_entries={},
         parts_slots={},
         marks=(),
     )

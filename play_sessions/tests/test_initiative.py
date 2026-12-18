@@ -377,3 +377,16 @@ def test_worked_ac_shows_in_row_and_export(setup):
     set_method(hero, "worked")
     assert initiative.combatant(club, hero)["AC"] == {"Value": 16}
     assert initiative._row(hero, "yes", {hero.pk})["ac"] == 16
+
+
+@pytest.mark.story("U742")
+def test_combatant_uses_the_worked_max_hp(setup):
+    from character_build.tests import hp_factories
+
+    club, gm, _session = setup
+    owner = _player(club, 1)
+    fighter = hp_factories.new_fighter(club, owner, level=1)
+    fighter.constitution = 14
+    fighter.save()
+    data = initiative.combatant(club, fighter)
+    assert data["HP"] == {"Value": 12, "Max": 12}

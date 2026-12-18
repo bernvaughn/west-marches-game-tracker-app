@@ -1,0 +1,3 @@
+summary = "A character's max HP is now worked out from the hit die of each class level and the Constitution modifier. A level you have not chosen hit points for shows a Choose hit points to-do."
+audience = "everyone"
+stories = ["U742", "U743", "U744"]

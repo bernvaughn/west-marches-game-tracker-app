@@ -15,6 +15,7 @@ from django.utils import timezone
 from accounts.dashboard_providers import BaseDashboardProvider
 from accounts.features import enabled_features
 from character_build import choices as build_choices
+from character_build import hit_points
 from character_build.build import choice_slots, load_build
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimePointEntry
@@ -24,6 +25,7 @@ from play_sessions.last_session import latest_ended_session
 from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
 from player_characters import life
+from player_characters.classes import class_rows
 from player_characters.junk import get_junk_summary
 from player_characters.models import ABILITIES
 from player_characters.player_shop import listed_rows
@@ -128,6 +130,32 @@ def _junk_done_since(character, since_date):
     ).exists()
 
 
+def _hp_from_levels(character):
+    """True when every class has a hit die, so max HP is worked out from levels."""
+    rows = class_rows(character)
+    return bool(rows) and all(
+        r.character_class is not None and r.character_class.hit_die for r in rows
+    )
+
+
+def _hit_point_rows(club, character, build):
+    """A row while levels wait for their hit points."""
+    pending = hit_points.pending_levels(character, build=build)
+    if not pending:
+        return []
+    return [
+        {
+            "key": "hit_points",
+            "label": "Choose hit points",
+            "detail": ", ".join(f"{lv.class_name} {lv.class_level}" for lv in pending),
+            "url": reverse(
+                "character_build:hit_points", kwargs={"club_slug": club.slug, "pk": character.pk}
+            ),
+            "done": False,
+        }
+    ]
+
+
 def _character_info_rows(character):
     """Build up to two rows nudging the player to fill in missing character info.
 
@@ -163,7 +191,7 @@ def _character_info_rows(character):
     missing_stats = []
     if character.level is None:
         missing_stats.append("level")
-    if character.max_hp is None:
+    if character.max_hp is None and not _hp_from_levels(character):
         missing_stats.append("HP")
     if character.armor_class is None and not _ac_worked(character):
         missing_stats.append("AC")
@@ -219,9 +247,9 @@ def _character_info_rows(character):
     return rows[:2]
 
 
-def _level_choice_rows(club, character, since_date):
+def _level_choice_rows(club, character, since_date, build=None):
     """A row while level choices are open; a done row after a pick since the last session."""
-    build = load_build(character)
+    build = build if build is not None else load_build(character)
     open_slots, _waiting = build_choices.split_pending(character, build=build)
     url = reverse("character_build:choices", kwargs={"club_slug": club.slug, "pk": character.pk})
     if open_slots:
@@ -395,7 +423,9 @@ def build_ready(request, club, character, membership, now):
 
     # --- Level choices ---------------------------------------------------
     if life.can_act(character):
-        rows.extend(_level_choice_rows(club, character, since_date))
+        build = load_build(character)
+        rows.extend(_level_choice_rows(club, character, since_date, build))
+        rows.extend(_hit_point_rows(club, character, build))
 
     # --- Sell junk -------------------------------------------------------
     if "shops" in enabled:
