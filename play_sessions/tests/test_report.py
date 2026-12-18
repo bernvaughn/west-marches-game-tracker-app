@@ -554,3 +554,164 @@ def test_csv_tab_and_return_guarded(client, prefix):
     url = reverse("play_sessions:report_csv", kwargs={"club_slug": club.slug})
     content = client.get(url).content.decode("utf-8")
     assert f"'{prefix}cmd" in content
+
+
+# ---------------------------------------------------------------------------
+# NEW TESTS FOR P8c: attendance report features
+# ---------------------------------------------------------------------------
+
+
+def test_labels_are_visible(client):
+    """The From and To labels should be visible (no visually-hidden class)."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
+    response = client.get(url)
+    assert response.status_code == 200
+
+    # Parse the HTML to check for the labels
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(response.content, "html.parser")
+    start_label = soup.find("label", {"for": "report-start"})
+    end_label = soup.find("label", {"for": "report-end"})
+    assert start_label is not None
+    assert end_label is not None
+    # Ensure the labels do not have the 'visually-hidden' class
+    assert "visually-hidden" not in start_label.get("class", [])
+    assert "visually-hidden" not in end_label.get("class", [])
+
+
+def test_zero_row_for_character_with_no_attendance(client):
+    """A character who never played should have a row with 0 sessions."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    # Create a character with no sessions
+    char = _make_character("Lonely", club, admin_user)
+    # Create a session that does NOT include this character
+    session = _make_session(club, "Lonely Session", timezone.now())
+    # No attendance for Lonely
+
+    # Get the report rows
+    characters, _ = report_rows(club, None, None)
+    # Find the row for Lonely
+    lonely_row = next((r for r in characters if r["name"] == "Lonely"), None)
+    assert lonely_row is not None
+    assert lonely_row["sessions"] == 0
+
+    # Also test the CSV output
+    url = reverse("play_sessions:report_csv", kwargs={"club_slug": club.slug})
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode("utf-8")
+    lines = content.strip().splitlines()
+    # CSV header is line 0, data rows follow
+    data_lines = content.strip().splitlines()[1:]
+    # Find the row for Lonely
+    lonely_csv_row = next((line for line in data_lines if "Lonely" in line), None)
+    assert lonely_csv_row is not None
+    parts = lonely_csv_row.split(",")
+    # The sessions column should be 0
+    assert data_lines[0].split(",")[0] == "character"  # header
+    # Find the row with Lonely name
+    for line in data_lines:
+        if "Lonely" in line:
+            sessions_col_index = 3  # kind,name,player,sessions
+            assert int(data_lines[0].split(",")[sessions_col_index]) == 0
+            break
+
+
+def test_character_sorting_by_sessions_and_name(client):
+    """Characters with more sessions should appear before those with zero sessions,
+    and ties are sorted by name case‑insensitively."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    # Characters with sessions
+    char_a = _make_character("Alpha", club, admin_user)
+    char_b = _make_character("Beta", club, admin_user)
+    session_a = _make_session(club, "Session A", timezone.now())
+    session_b = _make_session(club, "Session B", timezone.now())
+    _make_attendance(session_a, char_a, played=True)
+    _make_attendance(session_b, char_b, played=True)  # 2 sessions each
+
+    # Character with zero sessions
+    char_zero = _make_character("Zero", club, admin_user)
+
+    characters, _ = report_rows(club, None, None)
+
+    # Extract names and session counts
+    names_and_counts = [(r["name"], r["sessions"]) for r in characters]
+    # Expected order: Alpha (2), Beta (2), Zero (0) – Alpha and Beta tie, sorted by name
+    expected = [("Alpha", 2), ("Beta", 2), ("Zero", 0)]
+    assert names_and_counts == expected
+
+
+def test_archived_character_exclusion_and_inclusion(client):
+    """Archived characters are excluded if they have no sessions in range,
+    but included if they have sessions in range."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    # Create two characters: one active, one archived
+    active_char = _make_character("Active", club, admin_user)
+    archived_char = _make_character("Archived", club, admin_user)
+
+    # Archive the archived character
+    archived_char.archived_at = timezone.now()
+    active_char.save()
+    archived_char.save()
+
+    # Create sessions: one session for Active (in range), none for Archived
+    session_in_range = _make_session(club, "In Range Session", timezone.now())
+    _make_attendance(session_in_range, active_char, played=True)
+
+    # Create an old session that is outside the default range (no filter)
+    old_session = _make_session(club, "Old Session", timezone.now() - timedelta(days=10))
+    _make_attendance(old_session, archived_char, played=True)
+
+    # By default, report_rows uses the whole timeline, so both characters should appear
+    characters, _ = report_rows(club, None, None)
+
+    # Find rows
+    active_row = next((r for r in characters if r["name"] == "Active"), None)
+    archived_row = next((r for r in characters if r["name"] == "Archived"), None)
+
+    # Both should be present because we didn't filter by date range
+    assert active_row is not None
+    assert archived_row is not None
+    assert active_row["sessions"] == 1
+    assert archived_row["sessions"] == 1
+
+    # Now test with a date range that excludes the old session
+    start_date = date(2024, 1, 1)
+    end_date = date(2024, 12, 31)
+    characters, _ = report_rows(club, start_date, end_date)
+
+    # Active character should still be present (session in range)
+    active_row = next((r for r in characters if r["name"] == "Active"), None)
+    assert active_row is not None
+    assert active_row["sessions"] == 1
+
+    # Archived character should be excluded because its only session is outside the range
+    archived_row = next((r for r in characters if r["name"] == "Archived"), None)
+    assert archived_row is None
+```
+
+Now we need to:
+
+1. Install any required Python packages (like `bs4` for BeautifulSoup) if not already present. Let's check.
+</think>
+<tool_call>
+<function=bash>
+<parameter=command>
+pip list | grep -i bs4

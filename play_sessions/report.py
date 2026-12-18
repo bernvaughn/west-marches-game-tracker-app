@@ -7,10 +7,11 @@ late-evening session on the right local day across DST changes.
 
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from . import core
 from .models import SessionAttendance
+from player_characters.models import Character
 
 
 def parse_range(params, club):
@@ -75,20 +76,24 @@ def _owner_display(display_name, email):
     return display_name or email
 
 
-def character_rows(qs):
+def character_rows(club, qs):
     """Group played sessions by character: name, owner, distinct session count."""
-    data = (
-        qs.values(
-            "character_id",
-            "character__name",
-            "character__owner__user__display_name",
-            "character__owner__user__email",
-        )
-        .annotate(sessions=Count("session_id", distinct=True))
-        .order_by("-sessions", "character__name")
+    # Count sessions per character in the given queryset
+    counts = dict(
+        qs.values("character_id")
+        .annotate(n=Count("session_id", distinct=True))
+        .values_list("character_id", "n")
     )
+    # Get characters that are either not archived or have played sessions in range
+    from django.db.models import Q
+    chars = Character.objects.for_club(club).filter(
+        Q(archived_at__isnull=True) | Q(pk__in=list(counts))
+    ).select_related("owner__user")
+    # Build rows preserving the order of the queryset, then sort
     rows = []
-    for item in data:
+    for item in qs.values(
+        "character_id", "character__name", "character__owner__user__display_name", "character__owner__user__email"
+    ):
         rows.append(
             {
                 "character_id": item["character_id"],
@@ -97,39 +102,11 @@ def character_rows(qs):
                     item["character__owner__user__display_name"],
                     item["character__owner__user__email"],
                 ),
-                "sessions": item["sessions"],
+                "sessions": counts.get(item["character_id"], 0),
             }
         )
-    return rows
-
-
-def player_rows(qs):
-    """Group played sessions by player: name, distinct session count.
-
-    ``distinct=True`` makes a player count once per session even when two
-    of their characters attended.
-    """
-    data = (
-        qs.values(
-            "character__owner_id",
-            "character__owner__user__display_name",
-            "character__owner__user__email",
-        )
-        .annotate(sessions=Count("session_id", distinct=True))
-        .order_by("-sessions", "character__owner__user__display_name")
-    )
-    rows = []
-    for item in data:
-        rows.append(
-            {
-                "owner_id": item["character__owner_id"],
-                "name": _owner_display(
-                    item["character__owner__user__display_name"],
-                    item["character__owner__user__email"],
-                ),
-                "sessions": item["sessions"],
-            }
-        )
+    # Sort by sessions descending, then name case-insensitively
+    rows.sort(key=lambda r: (-r["sessions"], r["name"].casefold()))
     return rows
 
 
