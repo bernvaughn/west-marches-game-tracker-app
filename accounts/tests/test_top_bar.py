@@ -368,3 +368,60 @@ def test_character_picker_and_club_name_truncate_on_phone():
     assert ".club-switcher { display: none" not in phone
     assert ".club-name { max-width:" in phone
     assert ".character-selector .dropdown-toggle { max-width:" in phone
+
+
+def _chars(club, player, *names):
+    from accounts.models import Membership
+    from player_characters.models import Character
+
+    owner = Membership.objects.get(user=player, club=club)
+    for name in names:
+        Character.objects.create(club=club, owner=owner, name=name)
+
+
+@pytest.mark.story("U685")
+def test_one_club_shows_name_as_plain_text(club, player, login):
+    top = bar(home(login, player, club))
+    assert '<span class="navbar-text club-name"' in top
+    assert "dropdown-toggle club-name" not in top
+    assert 'dropdown-menu"><li><a class="dropdown-item' not in top
+
+
+@pytest.mark.story("U685")
+def test_two_clubs_keep_the_switcher(club, other_club, player, login):
+    from accounts.models import Membership
+
+    Membership.objects.create(user=player, club=other_club)
+    top = bar(home(login, player, club))
+    assert "dropdown-toggle club-name" in top
+    assert top.count('class="dropdown-item') >= 2
+
+
+@pytest.mark.story("U684")
+def test_switcher_button_shows_portrait_with_accessible_name(club, player, login):
+    _chars(club, player, "Aria", "Wren")
+    top = bar(home(login, player, club))
+    button = top[top.index("dropdown-toggle d-inline-flex") :]
+    button = button[: button.index("</button>")]
+    assert "wm-portrait--sm" in button
+    assert 'aria-label="Acting as ' in button
+    assert 'title="' in button
+    assert "d-none d-sm-inline-flex" not in button
+
+
+@pytest.mark.story("U684")
+def test_single_character_has_phone_portrait_and_text_wrapper(club, player, login):
+    _chars(club, player, "Aria")
+    top = bar(home(login, player, club))
+    span = top[top.index('<span class="navbar-text character-name"') :]
+    assert '<span class="d-sm-none">' in span
+    assert '<span class="character-name-text">Acting as Aria</span>' in span
+
+
+@pytest.mark.story("U684")
+def test_phone_top_bar_css_gives_club_name_room():
+    css = Path("static/css/components.css").read_text()
+    phone = css[css.index("@media (max-width: 575.98px) {\n  .site-header") :]
+    phone = phone[: phone.index("\n}")]
+    assert ".wm-avatar { display: none" not in phone
+    assert ".club-switcher { flex: 1 1 auto" in phone
