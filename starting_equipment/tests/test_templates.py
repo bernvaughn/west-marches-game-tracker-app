@@ -229,7 +229,7 @@ class TestTemplateDetailView:
         # Manage link should be present
         assert "Manage" in content
         # Empty state text should be present
-        assert "No entitlements configured" in content
+        assert "No magic item slots yet" in content
         # Manage link should point to magic_entitlement_list
         manage_url = reverse(
             "starting_equipment:magic_entitlement_list",
