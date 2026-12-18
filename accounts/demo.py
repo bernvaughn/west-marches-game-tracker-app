@@ -2,13 +2,20 @@ import secrets
 
 from django.conf import settings
 
-from .models import Club, Membership, Message, Plan, SiteFeedback, User, WhitelistEntry
+from .models import Club, Membership, Message, NavPin, Plan, SiteFeedback, User, WhitelistEntry
 
 DEMO_LOGINS = [
     ("admin@example.com", "Site admin"),
     ("gm@example.com", "Club admin and game master"),
     ("alice@example.com", "Player"),
     ("bob@example.com", "Player"),
+]
+
+GM_PINS = [
+    "accounts:review_inbox",
+    "play_sessions:calendar",
+    "characters:bulk_award",
+    "shops:manage_list",
 ]
 
 
@@ -72,6 +79,14 @@ def seed(*, usable_passwords=True, site_admin=True):
 
     # U133 demo: a pending whitelist entry so the People page whitelist is not empty.
     WhitelistEntry.objects.get_or_create(club=club, email="newplayer@example.com")
+
+    # U572 demo: the GM has four pinned links on the club home.
+    for position, url_name in enumerate(GM_PINS):
+        NavPin.objects.get_or_create(
+            membership=Membership.objects.get(user=gm, club=club),
+            url_name=url_name,
+            defaults={"position": position},
+        )
 
     return club, password
 

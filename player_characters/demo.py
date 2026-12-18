@@ -1,13 +1,14 @@
 from accounts.models import Membership, User
-from character_options.models import Background, CharacterClass
+from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
 from items.models import Item
 from ledger import demo as ledger_demo
 from ledger.models import LedgerEntry
 from ledger.services import Line, record
 
+from .classes import set_class_levels
 from .life import archive, mark_dead
-from .models import Character, FavoriteItem, ItemNote, JunkMark
+from .models import Character, CharacterAddedClass, FavoriteItem, ItemNote, JunkMark
 
 CHARACTERS = [
     ("alice@example.com", "Aria Windrunner", 5),
@@ -26,6 +27,7 @@ GEAR = {
 }
 ENCHANTED_BLADE_NOTE = "Demo: an enchanted blade"
 GUILD_TOKEN_NOTE = "Demo: an old guild token"
+CUSTOM_SPECIES_NAME = "Tilda Brightwater"
 SPARE_PELT_NOTE = "Demo: a spare pelt"
 
 # Stacked gear for Aria (U123-U131 demo)
@@ -177,8 +179,16 @@ def seed(club):
             if bg_option:
                 character.background_option = bg_option
                 changed.append("background_option")
+        # Tilda stays unlinked on purpose: her "Human" is the one pending custom value.
+        species_text = sheet.get("species", "").strip()
+        if species_text and name != CUSTOM_SPECIES_NAME and character.species_option_id is None:
+            species_option = match_option(club, Species, species_text)
+            if species_option:
+                character.species_option = species_option
+                changed.append("species_option")
         if changed:
             character.save(update_fields=changed)
+    _seed_multiclass(club)
     _give_gear(club)
     _give_stacked_gear(club)
     _give_borin_spare_pelt(club)
@@ -190,6 +200,21 @@ def seed(club):
     _seed_dead_and_archived(club)
     _seed_favorite_item(club)
     _mark_aria_starting_items_done(club)
+
+
+def _seed_multiclass(club):
+    """Wren is Rogue 1 / Fighter 1. This writes one level history row.
+
+    Skipped when Wren already has an added class, so a second run changes nothing.
+    """
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    fighter = match_option(club, CharacterClass, "Fighter")
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    if wren is None or fighter is None or gm is None or wren.class_option_id is None:
+        return
+    if CharacterAddedClass.objects.filter(character=wren).exists():
+        return
+    set_class_levels(wren, {None: 1, fighter.pk: 1}, by=gm, note="Took up the sword.")
 
 
 def _give_gear(club):

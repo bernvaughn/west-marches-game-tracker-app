@@ -5,6 +5,8 @@ from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
 
 from accounts.models import Membership
+from character_build.ability_methods import BASE_LABELS
+from character_build.ability_scores import rules_for
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
@@ -19,10 +21,12 @@ from .models import (
     PRONOUNS_CHOICES,
     Character,
 )
+from .sheet import DASH, ability_modifier, format_modifier
 from .xp_levels import XP_THRESHOLDS, base_xp, xp_note
 
 ABILITY_HELP = "Whole number from 1 to 30. Leave blank until you choose."
 ABILITY_HELP_ID = "ability-help"
+ABILITY_INPUT_HELP = "Final scores, with every bonus. Or use the Ability scores page."
 
 
 class _OwnerChoice(forms.ModelChoiceField):
@@ -217,6 +221,31 @@ class CharacterForm(forms.ModelForm):
         return groups
 
     @property
+    def ability_input_help(self):
+        return ABILITY_INPUT_HELP
+
+    @property
+    def ability_method_label(self):
+        return BASE_LABELS.get(self.instance.ability_method, BASE_LABELS[""])
+
+    @property
+    def ability_base_groups(self):
+        """The saved base scores as (group, [(label, text)]) for the read-only view."""
+        labels = {name: label for name, _, label in ABILITIES}
+        groups = []
+        for group_name, names in ABILITY_GROUPS:
+            rows = []
+            for name in names:
+                score = getattr(self.instance, name)
+                if score is None:
+                    text = DASH
+                else:
+                    text = f"{score} ({format_modifier(ability_modifier(score))})"
+                rows.append((labels[name], text))
+            groups.append((group_name, rows))
+        return groups
+
+    @property
     def ability_help_id(self):
         return ABILITY_HELP_ID
 
@@ -224,9 +253,20 @@ class CharacterForm(forms.ModelForm):
     def ability_help(self):
         return ABILITY_HELP
 
-    def __init__(self, *args, club, choose_owner=False, **kwargs):
+    def __init__(self, *args, club, choose_owner=False, ability_rules=None, staff=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        self.ability_inputs = False
+        if "strength" in self.fields:
+            if self.instance.ability_method:
+                keep = False
+            else:
+                rules = ability_rules or rules_for(club)
+                keep = bool(rules.free_on or staff)
+            self.ability_inputs = keep
+            if not keep:
+                for name, _, _ in ABILITIES:
+                    del self.fields[name]
         self.choose_owner = choose_owner
         if choose_owner:
             self.fields["owner"] = _OwnerChoice(queryset=_club_members(club))

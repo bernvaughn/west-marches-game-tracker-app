@@ -12,6 +12,7 @@ from character_options.defaults import DEFAULT_CLASSES
 from character_options.models import Background, CharacterClass, Species
 from downtime.models import DowntimeAction, DowntimePointRequest
 from items.models import Item, ItemTag
+from items.srd_armor import SRD_ARMOR
 from items.tags import SRD_TAG_NAMES
 from map.models import HexMap, XPLevel
 from map.xp import DEFAULT_XP_TABLE
@@ -457,6 +458,36 @@ def test_tag_srd_items_failure_rolls_back_club(club, monkeypatch):
     assert ItemTag.objects.filter(club=club).count() == 0
 
 
+@pytest.mark.story("U732")
+def test_new_club_has_armor_numbers_and_second_run_keeps_them(club):
+    """A new club has armor numbers on Chain Mail and Shield. A second run adds no item."""
+    seed_new_club(club)
+    chain = Item.objects.get(club=club, name="Chain Mail")
+    shield = Item.objects.get(club=club, name="Shield")
+    assert (chain.armor_base_ac, chain.armor_dex) == (16, "none")
+    assert shield.ac_bonus == 2
+    count = Item.objects.filter(club=club).count()
+    seed_new_club(club)
+    chain.refresh_from_db()
+    assert chain.armor_base_ac == 16
+    assert Item.objects.filter(club=club).count() == count
+
+
+@pytest.mark.story("U732")
+def test_seed_srd_armor_failure_rolls_back_club(club, monkeypatch):
+    """A failure in seed_srd_armor rolls back the whole club seeding."""
+
+    def boom(club, **kwargs):
+        raise StartingEquipmentSeedError("armor failed")
+
+    monkeypatch.setattr("accounts.club_seeding.seed_srd_armor", boom)
+    with pytest.raises(StartingEquipmentSeedError):
+        with transaction.atomic():
+            seed_new_club(club)
+    assert Species.objects.filter(club=club).count() == 0
+    assert Item.objects.filter(club=club).count() == 0
+
+
 def test_demo_new_club_parity():
     """Demo club and a new club have the same pack names, choice-group
     slugs, General Store stock names, and weighted items."""
@@ -537,6 +568,19 @@ def test_demo_new_club_parity():
     assert demo_tag_names == new_tag_names
     assert set(SRD_TAG_NAMES).issubset(demo_tag_names)
     assert {"+1", "mithral", "warning", "cursed"}.issubset(demo_tag_names)
+
+    # SRD armor numbers and SRD marks: the demo club has everything a new club has.
+    armor_fields = ("armor_base_ac", "armor_dex", "ac_bonus")
+    demo_armor = {
+        i.name: tuple(getattr(i, f) for f in armor_fields)
+        for i in Item.objects.filter(club=demo_club, name__in=SRD_ARMOR)
+    }
+    for item in Item.objects.filter(club=new_club, name__in=SRD_ARMOR):
+        assert demo_armor[item.name] == tuple(getattr(item, f) for f in armor_fields)
+    demo_srd = set(Item.objects.filter(club=demo_club, is_srd=True).values_list("name", flat=True))
+    new_srd = set(Item.objects.filter(club=new_club, is_srd=True).values_list("name", flat=True))
+    demo_names = set(Item.objects.filter(club=demo_club).values_list("name", flat=True))
+    assert (new_srd & demo_names) <= demo_srd
 
     demo_longsword = Item.objects.get(club=demo_club, name="Longsword")
     new_longsword = Item.objects.get(club=new_club, name="Longsword")
