@@ -34,13 +34,13 @@
     <div class="club-switcher no-print"><span class="navbar-text club-name" title="{{ club.name }}">{{ club.name }}</span></div>
     {% endif %}
     {% endif %}
-    {% if club %}{% nav_entries as nav %}<ul class="navbar-nav wm-shortcuts flex-row no-print">
+    {% if user.is_authenticated and club %}{% nav_entries as nav %}<ul class="navbar-nav wm-shortcuts flex-row no-print">
       {% for l in nav.primary %}<li class="nav-item wm-shortcut-rank-{{ forloop.counter }}"><a class="nav-link wm-shortcut{% if l.active %} active{% endif %}" href="{{ l.url }}" aria-label="{{ l.label }}" title="{{ l.label }}" data-wm-tooltip{% if l.active %} aria-current="page"{% endif %}>{% if l.icon %}{% include "components/icon.html" with name=l.icon %}{% endif %}<span class="wm-shortcut-label">{{ l.label }}</span></a></li>{% endfor %}
     </ul>{% endif %}
     <div class="site-header-fixed d-flex align-items-center gap-2 ms-auto">
       {% if not user.is_authenticated %}{% include "accounts/_donate.html" %}{% endif %}
       {% if user.is_authenticated %}{% with who=user.display_name|default:user.email %}<span class="navbar-text user-name" title="{{ who }}" data-wm-tooltip><span class="wm-avatar wm-avatar-sm" aria-hidden="true">{{ who|initials }}</span><span class="visually-hidden">{{ who }}</span><span class="user-name-text" aria-hidden="true">{{ who }}</span></span>{% endwith %}{% endif %}
-      {% if club %}{% include "player_characters/characters/_selector.html" %}{% include "components/_approvals_dropdown.html" %}{% endif %}
+      {% if user.is_authenticated and club %}{% include "player_characters/characters/_selector.html" %}{% include "components/_approvals_dropdown.html" %}{% endif %}
     </div>
   </div>
 </nav>
