@@ -1,0 +1,3 @@
+summary = "The Review inbox now has a Custom values tab, so its total matches the Approvals count in the top bar."
+audience = "admin"
+stories = ["U574"]
