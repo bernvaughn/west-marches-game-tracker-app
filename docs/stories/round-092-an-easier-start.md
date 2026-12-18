@@ -38,14 +38,14 @@ New and casual players need help to start. A player joins by link, makes a chara
 
 **U556 Join a club from an invite link.** As a player, I want to join a club from an invite link, so that I can start without waiting for an admin to add me. *(accounts)*
 - A signed-in person asks to join in one click.
-- A new person makes an account with email, display name and a password that meets the existing rules. No email check: the admin approval is the gate.
+- A new person makes an account with email, display name and a password that meets the existing rules. Changed by U585: a new account confirms its email first.
 - The join page and the sign-up are rate limited.
 - One pending request per person and club.
 
 **U557 A club admin approves people who asked to join.** As a club admin, I want to approve or decline people who asked to join, so that I choose who plays in my club. *(accounts)*
 - A "Waiting to join" page, linked from People with a count, lists the requests.
 - The plan's player limit is checked on approve.
-- A declined person can ask again with a new link. No email on approval: the club shows on their home page.
+- A declined person can ask again with a new link. Changed by U586: an approved person gets an email, and the club also shows on their home page.
 
 **U558 An existing account accepts before it joins a club.** As a person with an account, I want to accept or decline before a club adds me, so that no club adds me without my consent. *(accounts, mail)*
 - When a club admin adds an existing account by email, it makes an offer, not a membership.
