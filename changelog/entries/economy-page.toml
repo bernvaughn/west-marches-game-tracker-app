@@ -1,0 +1,3 @@
+summary = "Game masters and club admins can open Economy in the side menu to see the coins that enter and leave the club each week, by source."
+audience = "gm"
+stories = ["U602"]
