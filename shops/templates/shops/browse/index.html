@@ -6,6 +6,13 @@
 {% include "components/page_header.html" with title="Town" subtitle=subtitle secondary=header_links %}
 
 {% if character %}
+  <button type="button" class="btn btn-outline-secondary wm-town-filter-toggle d-md-none"
+          data-bs-toggle="collapse" data-bs-target="#wm-town-filters"
+          aria-expanded="false" aria-controls="wm-town-filters">
+    {% include "components/icon.html" with name="funnel" %}
+    <span>Filter{% if filter_count %} ({{ filter_count }}){% endif %}</span>
+  </button>
+  <div id="wm-town-filters" class="collapse d-md-block wm-town-filters">
   <nav class="wm-shop-tabs" aria-label="Town filters">
     <a class="wm-shop-tab{% if active_tab == 'all' %} active{% endif %}" href="{{ tab_urls.all }}">All</a>
     <a class="wm-shop-tab{% if active_tab == 'my_shops' %} active{% endif %}" href="{{ tab_urls.my_shops }}">Player Shops</a>
@@ -22,6 +29,7 @@
     </a>
     {% endfor %}
   </nav>
+  </div>
 {% endif %}
 
 {% if has_buildings %}

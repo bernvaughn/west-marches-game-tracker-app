@@ -312,6 +312,7 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 "lots": lots,
                 "recent_shop_ids": recent_shop_ids,
                 "active_tab": active_tab,
+                "filter_count": int(active_tab in {"my_shops", "favorites"}) + len(selected_keys),
                 "character": character,
                 "enabled_kinds": enabled_kinds,
                 "selected_kinds": [kind for kind in enabled_kinds if kind.key in selected_keys],

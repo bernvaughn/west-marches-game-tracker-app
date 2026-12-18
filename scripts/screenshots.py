@@ -166,6 +166,11 @@ def _act(page, action):
         page.click(".navbar-toggler")
         page.wait_for_timeout(500)
         return
+    if action == "filter_open":
+        page.click(".wm-town-filter-toggle")
+        page.wait_for_selector("#wm-town-filters.show")
+        page.wait_for_timeout(400)
+        return
     if action == "search_open":
         from scripts.screenshot_pages import SEARCH_QUERY
 
