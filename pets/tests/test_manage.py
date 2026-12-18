@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.models import Membership
 from pets.models import Pet
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
 
@@ -361,8 +362,8 @@ def test_manage_filters_by_status(club, game_master, character, login):
         sale_percent=50,
     )
     client = login(game_master)
-    owned = client.get(reverse("pets:manage", args=[club.slug]) + "?status=owned").content.decode()
-    sold = client.get(reverse("pets:manage", args=[club.slug]) + "?status=sold").content.decode()
+    owned = strip_tokens(client.get(reverse("pets:manage", args=[club.slug]) + "?status=owned"))
+    sold = strip_tokens(client.get(reverse("pets:manage", args=[club.slug]) + "?status=sold"))
     assert "Nutkin" in owned and "Pip" not in owned
     assert "Pip" in sold and "Nutkin" not in sold
 
