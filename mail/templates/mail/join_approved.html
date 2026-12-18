@@ -1,0 +1,7 @@
+{% extends "mail/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">A club admin approved your request to join <strong>{{ club.name }}</strong> on Downtime Market.</p>
+{% include "mail/email/_button.html" with href=club_url label="Open the club" %}
+{% endblock %}
