@@ -1,0 +1,3 @@
+U699 See which species, classes and backgrounds come from the SRD.
+U700 See which items come from the SRD.
+U701 See that a club changed an SRD record.
