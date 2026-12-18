@@ -1,0 +1,21 @@
+<section class="wm-sheet-box wm-sheet-full wm-sheet-hp" aria-labelledby="sheet-hp">
+  <h2 class="wm-sheet-box-title" id="sheet-hp">Hit points</h2>
+  {% with w=working %}{% include "character_build/_number_working.html" %}{% endwith %}
+  {% if hand_count %}<p class="small text-muted mb-1">Levels in the hand-entered number: {{ hand_count }}.</p>{% endif %}
+  {% if rows %}
+  <table class="table table-sm mb-2">
+    <thead><tr><th scope="col">Class</th><th scope="col">Level</th><th scope="col">How</th><th scope="col">Hit points</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr><td>{{ r.lv.class_name }}</td><td>{{ r.lv.class_level }}</td><td>{{ r.label }}</td><td>{{ r.lv.value|default_if_none:"—" }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if missing_die %}<p class="small mb-1">Ask a club admin to set the hit die of {{ missing_die|join:", " }}.</p>{% endif %}
+  {% if pending_count %}<p class="mb-1">{{ pending_count }} level{{ pending_count|pluralize }} waiting for hit points.</p>{% endif %}
+  <p class="mb-0 no-print">
+    {% if choose_url %}<a class="btn btn-sm btn-primary" href="{{ choose_url }}">Choose hit points</a>{% endif %}
+    <a class="small" href="{{ page_url }}">Hit points page</a>
+  </p>
+</section>

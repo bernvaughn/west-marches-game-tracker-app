@@ -1,0 +1,3 @@
+summary = "After a level-up you choose hit points for each new level on the Hit points page: roll the die or take the fixed value. You can undo a fixed choice for 24 hours."
+audience = "everyone"
+stories = ["U745", "U746"]
