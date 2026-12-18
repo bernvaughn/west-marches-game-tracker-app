@@ -81,6 +81,12 @@ CharacterManager = models.Manager.from_queryset(CharacterQuerySet)
 class Character(models.Model):
     club_path = "club"
 
+    class AbilityMethod(models.TextChoices):
+        ROLL = "roll", "Roll"
+        ARRAY = "array", "Standard array"
+        POINT_BUY = "point_buy", "Point buy"
+        FREE = "free", "Free entry"
+
     club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="characters")
     owner = models.ForeignKey(
         "accounts.Membership", on_delete=models.PROTECT, related_name="characters"
@@ -144,6 +150,15 @@ class Character(models.Model):
         choices=portraits.COLOR_CHOICES,
         default=portraits.DEFAULT_COLOR,
         db_default=portraits.DEFAULT_COLOR,
+    )
+    ability_method = models.CharField(
+        "Ability score method",
+        max_length=10,
+        choices=AbilityMethod.choices,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="How the six stored scores were made. Blank means entered by hand.",
     )
     strength = _ability_field()
     dexterity = _ability_field()

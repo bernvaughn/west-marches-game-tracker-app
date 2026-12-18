@@ -12,7 +12,11 @@
   {% for r in open_rows %}{% include "play_sessions/rumours/_rumour_row.html" %}{% endfor %}
 </ul>
 {% else %}
-<p class="text-muted">No rumours yet.</p>
+{% if can_manage %}
+{% include "components/empty_state.html" with icon="megaphone" text="Rumours are short hooks that game masters post between sessions. New ones appear here." action_url=create_url action_label="Post a rumour" action_class="btn-outline-primary" %}
+{% else %}
+{% include "components/empty_state.html" with icon="megaphone" text="Rumours are short hooks that game masters post between sessions. New ones appear here." action_url=calendar_url action_label="See upcoming sessions" %}
+{% endif %}
 {% endif %}
 {% if can_manage and closed_rows %}
 <h2 class="h5">Closed rumours</h2>

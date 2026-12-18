@@ -9,9 +9,10 @@
 {% endif %}
 {% if not open_goals and not finished_goals and not closed_goals %}
   {% if can_manage %}
-    {% include "components/empty_state.html" with text="No club goals yet." action_url=create_url action_label="New goal" %}
+    {% include "components/empty_state.html" with icon="buildings" text="Club goals are things the club builds together, such as a new building in Town. A game master or admin starts one, and it appears here." action_url=create_url action_label="New goal" action_class="btn-outline-primary" %}
   {% else %}
-    {% include "components/empty_state.html" with text="No club goals yet." %}
+    {% url 'shops:index' club.slug as town_url %}
+    {% include "components/empty_state.html" with icon="buildings" text="Club goals are things the club builds together, such as a new building in Town. A game master or admin starts one, and it appears here." action_url=town_url action_label="Go to Town" %}
   {% endif %}
 {% endif %}
 {% if open_goals %}
