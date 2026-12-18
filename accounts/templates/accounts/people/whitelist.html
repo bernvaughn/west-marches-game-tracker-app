@@ -13,10 +13,19 @@
 <div class="wm-whitelist-form">{% include "components/form_layout.html" with form=form submit_label="Add" %}</div>
 {% include "components/card_close.html" %}
 {% include "components/section_open.html" with title="Invited emails" %}
-{% if entries %}
+{% if rows %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Email</th></tr></thead>
-  <tbody>{% for e in entries %}<tr><td class="wm-email-cell">{{ e.email }}</td></tr>{% endfor %}</tbody>
+  <thead><tr><th>Email</th><th class="wm-col-optional">Invited</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+  <tbody>{% for row in rows %}
+  <tr>
+    <td class="wm-email-cell">{{ row.email }}<div class="d-sm-none text-muted small">Invited {{ row.invited|date }}</div></td>
+    <td class="wm-date wm-col-optional">{{ row.invited|date }}</td>
+    <td>{% include "components/status_badge.html" with value=row.badge text=row.status_text %}</td>
+    <td class="actions">{% if row.can_resend or row.can_remove %}<div class="d-flex flex-wrap gap-2 no-print" role="group" aria-label="Actions for {{ row.email }}">
+      {% if row.can_resend %}<form method="post" action="{% url 'accounts:invite_resend' club.slug row.kind row.pk %}" class="d-inline-flex">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Send the invite again" aria-label="Send the invite again to {{ row.email }}">{% include "components/icon.html" with name="envelope" %} Resend</button></form>{% endif %}
+      {% if row.can_remove %}<form method="post" action="{% url 'accounts:invite_remove' club.slug row.kind row.pk %}" hx-post="{% url 'accounts:invite_remove' club.slug row.kind row.pk %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" class="d-inline-flex">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger" data-wm-tooltip title="Take back this invite" aria-label="Remove the invite for {{ row.email }}">{% include "components/icon.html" with name="x-circle" %} Remove</button></form>{% endif %}
+    </div>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
 </table></div>
 {% else %}
 {% include "components/empty_state.html" with text="None yet." icon="envelope" %}
