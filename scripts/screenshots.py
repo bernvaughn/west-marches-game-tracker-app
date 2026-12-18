@@ -137,6 +137,14 @@ def _act(page, action):
         page.click(".navbar-toggler")
         page.wait_for_timeout(500)
         return
+    if action == "search_open":
+        from scripts.screenshot_pages import SEARCH_QUERY
+
+        page.keyboard.press("Control+k")
+        page.fill(".wm-command-input", SEARCH_QUERY)
+        page.wait_for_selector(".wm-command-heading")
+        page.wait_for_timeout(300)
+        return
     from scripts.screenshot_pages import MODAL_OPENERS, MODAL_SELECTORS
 
     if action in MODAL_OPENERS:

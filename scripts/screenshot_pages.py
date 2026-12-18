@@ -23,8 +23,13 @@ ROLES = {
     # Created by `extra_fixtures()`, not `seed_demo`.
     "gm_only": "gm-only@example.com",  # game master, not club admin
     "club_admin": "clubadmin@example.com",  # club admin, not game master
+    "joiner": "joiner@example.com",  # asked to join through the invite link
+    "joiner_new": "joiner-new@example.com",  # asked to join, email not yet confirmed
 }
 BOTH = (1280, 390)
+# Browser actions that are not modals: a keystroke opens a search palette.
+PAGE_ACTIONS = {"menu_open", "search_open"}
+SEARCH_QUERY = "Ar"
 # Click targets for the modal actions. `screenshots._act` reads this; it has no Playwright import.
 MODAL_SELECTORS = {
     "buy_modal": "a[data-app-modal]",
@@ -258,14 +263,146 @@ def extra_fixtures(password=None):
         gm = Membership.objects.get(club=club, user__email="gm@example.com")
         freeze(issue, gm.user)
     _pets(aria)
+    _invites(club, password)
+    _goal(club)
+    _parcel(club)
+    _starting_reveal(club)
+    _wrapup(club)
+
+
+def _invites(club, password):
+    """An invite link with two joiners waiting to join (stories U555-U558)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from accounts.demo import _user
+    from accounts.invites import request_to_join
+    from accounts.models import ClubInviteLink, Membership
+
+    gm = Membership.objects.get(user__email="gm@example.com", club=club)
+    link, _ = ClubInviteLink.objects.get_or_create(
+        club=club,
+        label="Tavern notice board",
+        defaults={
+            "expires_at": timezone.now() + timedelta(days=30),
+            "created_by": gm.user,
+        },
+    )
+    joiner = _user("joiner@example.com", "Jun the Joiner", password)
+    joiner_new = _user("joiner-new@example.com", "Nell the Newcomer", password)
+    if joiner_new.email_unconfirmed_since is None:
+        joiner_new.email_unconfirmed_since = timezone.now()
+        joiner_new.save(update_fields=["email_unconfirmed_since"])
+    request_to_join(link, joiner)
+    request_to_join(link, joiner_new)
+
+
+def _goal(club):
+    """A club goal with one gift of 100 coins from Borin (stories U540-U544)."""
+    from accounts.models import Membership, User
+    from goals.giving import give
+    from goals.models import ClubGoal, GoalItemNeed
+    from items.models import Item
+    from player_characters.models import Character
+
+    gm = Membership.objects.get(user__email="gm@example.com", club=club)
+    goal, _ = ClubGoal.objects.get_or_create(
+        club=club,
+        name="Rebuild the old bridge",
+        defaults={
+            "description": "A new footbridge over the ford, wide enough for a cart.",
+            "coins_needed": 500,
+            "created_by": gm.user,
+        },
+    )
+    torch = Item.objects.filter(club=club, name="Torch").first()
+    if torch:
+        GoalItemNeed.objects.get_or_create(goal=goal, item=torch, defaults={"quantity": 10})
+    borin = Character.objects.get(club=club, name="Borin Stonefist")
+    bob = User.objects.get(email="bob@example.com")
+    if not goal.gifts.exists():
+        give(goal, borin, coins=100, by=bob)
+
+
+def _parcel(club):
+    """A loot parcel with two lines (stories U578-U579)."""
+    from items.models import Item
+    from ledger.models import LootParcel, LootParcelLine
+
+    parcel, _ = LootParcel.objects.get_or_create(
+        club=club,
+        name="Goblin cave haul",
+        defaults={"coins": 50},
+    )
+    torch = Item.objects.filter(club=club, name="Torch").first()
+    rope = Item.objects.filter(club=club, name="Rope").first()
+    if torch:
+        LootParcelLine.objects.get_or_create(parcel=parcel, item=torch, defaults={"quantity": 4})
+    if rope:
+        LootParcelLine.objects.get_or_create(parcel=parcel, item=rope, defaults={"quantity": 2})
+
+
+def _starting_reveal(club):
+    """Claim Wren's starting gear so the reveal page has something to show (U124, U132)."""
+    from accounts.models import User
+    from player_characters.models import Character
+    from starting_equipment.models import StartingEquipmentTemplate
+    from starting_equipment.services import claim_starting_equipment
+
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    if wren is None or wren.starting_equipment_claimed:
+        return
+    template = (
+        StartingEquipmentTemplate.objects.filter(club=club, is_active=True).order_by("id").first()
+    )
+    if template is None:
+        return
+    gm = User.objects.get(email="gm@example.com")
+    claim_starting_equipment(wren, template, gm)
+
+
+def _wrapup(club):
+    """Wrap up "Ruins of Karth" so the session page shows what each character got (P21, U581)."""
+    from django.db import transaction
+
+    from accounts.models import User
+    from items.models import Item
+    from ledger.services import Line
+    from play_sessions.models import PlaySession
+    from play_sessions.wrapup import WrapupData, save_wrapup
+    from player_characters.models import Character
+
+    session = PlaySession.objects.filter(club=club, title="Ruins of Karth").first()
+    if session is None or session.wrapups.filter(undone_at__isnull=True).exists():
+        return
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    borin = Character.objects.filter(club=club, name="Borin Stonefist").first()
+    torch = Item.objects.filter(club=club, name="Torch").first()
+    if wren is None or borin is None:
+        return
+    gm = User.objects.get(email="gm@example.com")
+    data = WrapupData(
+        played={wren: True, borin: True},
+        loot={
+            wren: [Line(coins=50)],
+            borin: [Line(item=torch, quantity=2)] if torch else [],
+        },
+        xp={wren: 20, borin: 20},
+        points={wren: 1, borin: 1},
+    )
+    with transaction.atomic():
+        save_wrapup(session, gm, data)
 
 
 def demo_objects() -> SimpleNamespace:
-    from accounts.models import Club, Membership, Message
+    from accounts.models import Club, ClubInviteLink, Membership, Message
     from agent_access.models import ProposedBatch, ProposedChange, ProposedItem
     from character_options.models import CharacterClass
     from downtime.models import DowntimeAction, DowntimePointRequest, DowntimeResult
+    from goals.models import ClubGoal
     from items.models import Enchantment, Item
+    from ledger.models import LootParcel
     from ledger.services import available_items
     from map.models import Encounter, HexMap, Location, MapRequest
     from newsletter.models import NewsletterIssue
@@ -276,13 +413,17 @@ def demo_objects() -> SimpleNamespace:
 
     club = Club.objects.get(slug="demo")
     batch = ProposedBatch.objects.get(idempotency_key="demo-session-1")
+    # "The Goblin Caves" (session_demo) is the past session that has no wrap-up:
+    # the wrap-up page targets it. "Ruins of Karth" is wrapped up by _wrapup:
+    # the haul session page targets it.
+    play_session = PlaySession.objects.filter(club=club, title="The Goblin Caves").first()
+    wrapped_session = PlaySession.objects.filter(club=club, title="Ruins of Karth").first()
     wolf_den = Location.objects.get(name="Wolf Den")
     caravan = Shop.objects.get(name="Wandering Caravan")
     aria = Character.objects.get(name="Aria Windrunner")
     owned_item = Item.objects.filter(
         pk__in=[i for i, q in available_items(aria).items() if q > 0]
     ).first()
-    play_session = PlaySession.objects.filter(club=club).first()
     character_class = CharacterClass.objects.filter(club=club).order_by("sort_order").first()
     enchantment = Enchantment.objects.filter(club=club).first()
     return SimpleNamespace(
@@ -319,15 +460,17 @@ def demo_objects() -> SimpleNamespace:
         bakery=DowntimeAction.objects.get(club=club, name="Work at a bakery"),
         adventure=DowntimeAction.objects.get(club=club, name="Explore the old watchtower"),
         play_session=play_session,
+        wrapped_session=wrapped_session,
+        invite_link=ClubInviteLink.objects.get(club=club, label="Tavern notice board"),
+        goal=ClubGoal.objects.get(club=club, name="Rebuild the old bridge"),
+        parcel=LootParcel.objects.get(club=club, name="Goblin cave haul"),
+        wren=Character.objects.get(club=club, name="Wren Thistledown"),
         character_class=character_class,
     )
 
 
 EXCLUDED = {
-    "ledger:parcels": "GM loot parcel list; the demo has no parcels, capture it by hand.",
-    "ledger:parcel_create": "GM loot parcel form; capture it by hand.",
     "characters:bulk_award_loot": "Fragment for one container row; needs an item id.",
-    "ledger:parcel_edit": "GM loot parcel form; the demo has no parcels, capture it by hand.",
     "ledger:parcel_delete": "POST only.",
     "accounts:home_pin": "POST only.",
     "accounts:home_unpin": "POST only.",
@@ -348,7 +491,6 @@ EXCLUDED = {
     "accounts:whitelist_old": "Redirects to the Invited people page.",
     "accounts:club_archive": "Confirm page for archiving a club; a reviewer captures it by hand.",
     "accounts:club_restore": "POST only.",
-    "accounts:review_inbox": "Empty until sources register; a reviewer captures it by hand.",
     "accounts:review_inbox_preview": "Fragment loaded by the inbox page.",
     "accounts:review_inbox_decide": "POST only.",
     "accounts:club_transfer": "Offer form for the club owner; a reviewer captures it by hand.",
@@ -356,9 +498,7 @@ EXCLUDED = {
     "transfer_accept": "POST only.",
     "transfer_decline": "POST only.",
     "items:bulk_tag": "POST only.",
-    "items:sheet_export_csv": "Stub that returns 404 until the item CSV export lands.",
-    "items:sheet_import_csv": "Stub that returns 404 until the item CSV import lands.",
-    "items:sheet_grid": "Stub that returns 404 until the item grid lands.",
+    "items:sheet_export_csv": "CSV download; no HTML page to screenshot.",
     "accounts:donate": "Redirect to external URL; not a page to screenshot.",
     "donate": "Redirect to external URL; not a page to screenshot.",
     "starting_equipment:templates": "Placeholder view for starting equipment (implemented in SE3).",
@@ -384,12 +524,6 @@ EXCLUDED = {
     "starting_equipment:magic_entitlement_edit": "Stub view, Entry Mgmt child task.",
     "starting_equipment:magic_entitlement_delete": "Stub view, Entry Mgmt child task.",
     "starting_equipment:claim": "POST only; claim starting equipment for a character.",
-    "starting_equipment:choices": (
-        "GET picker page; needs an unclaimed character with choice groups (demo state varies)."
-    ),
-    "characters:starting_reveal": (
-        "Needs a character with a granted 'Starting equipment' entry (demo state varies)."
-    ),
     "starting_equipment:request_decide": "POST only; admin/GM approve or decline.",
     "starting_equipment:request_decide_confirm": "HTMX confirm modal; needs a starting request PK.",
     "starting_equipment:request_status": "HTMX partial for a request status row.",
@@ -483,8 +617,6 @@ EXCLUDED = {
     "shops:sell_junk_pick": "HTMX partial endpoint for shop picker modal.",
     "characters:bulk_award": "GM-only page for bulk awarding loot to multiple characters.",
     "characters:favorite": "POST only; toggles item favorite on character sheet.",
-    "characters:guided": "Guided first character step 1 (name/pronouns).",
-    "characters:guided_details": "Guided first character step 2 (class/species/background).",
     "accounts:message_detail": "Read-only message detail page; requires specific message PK.",
     "play_sessions:rsvp_set": "POST only; set RSVP answer for a session.",
     # C1 death and archive stub views
@@ -494,15 +626,10 @@ EXCLUDED = {
     "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
     "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # Invite links stub views (stories U555-U558)
-    "invites:links": "Stub view returning 404 until story U555 lands.",
-    "invites:link_off": "Stub view returning 404 until story U555 lands.",
-    "invites:link_qr": "Stub view returning 404 until story U555 lands.",
-    "invites:link_poster": "Print page for one live invite link; needs a link pk.",
-    "invites:requests": "Stub view returning 404 until story U557 lands.",
-    "invites:approve": "Stub view returning 404 until story U557 lands.",
-    "invites:decline": "Stub view returning 404 until story U557 lands.",
-    "join": "Stub view returning 404 until story U556 lands.",
-    "join_new_account": "Stub view returning 404 until story U556 lands.",
+    "invites:link_off": "POST only; switches a live link off.",
+    "invites:link_qr": "SVG QR code; not an HTML page.",
+    "invites:approve": "POST only; approves one pending join request.",
+    "invites:decline": "POST only; declines one pending join request.",
     "join_confirm": "Needs a live one-time token from an email; capture it by hand.",
     "join_resend": "POST only.",
     "offer_accept": "Email offer page (story U558): GET shows Accept/Decline for the invited user.",
@@ -581,7 +708,6 @@ EXCLUDED = {
     "play_sessions:session_cancel": "POST only; cancels a session.",
     # Play session attendance URLs require a session PK and club context
     "play_sessions:attendance": "Attendance page; requires session PK and club context.",
-    "play_sessions:wrapup": "GM wrap-up form; needs a session PK, a reviewer captures it by hand.",
     "play_sessions:wrapup_undo": "POST only.",
     "play_sessions:rsvp_for": "POST-only RSVP override; requires session PK and club context.",
     "play_sessions:bringing": "POST-only HTMX endpoint; creates an AttendanceHint.",
@@ -619,13 +745,8 @@ EXCLUDED = {
     "player_items:merge_confirm": "POST only; confirms merge from preview modal.",
     "player_items:dismiss_notice": "POST only; dismisses a player notice via htmx.",
     "player_items:suggest": "HTMX partial endpoint for item suggestions; not a page.",
-    "goals:index": "Stub page; S1 builds the real goals list.",
-    "goals:detail": "Stub page; S1 builds the real goal page.",
-    "goals:create": "Stub page; S2 builds the real create form.",
-    "goals:edit": "Stub page; S2 builds the real edit form.",
-    "goals:close": "Stub page; S2 builds the real close action.",
-    "goals:give": "Stub page; S3 builds the real give action.",
-    "goals:rewards": "Stub page; S4 builds the real rewards page.",
+    "goals:give": "POST only; gives to a goal from a character.",
+    "goals:rewards": "POST only; picks goal rewards.",
     "pets:activate": "Stub page; P1 builds the real activate action.",
     "pets:rename": "Stub page; P1 builds the real rename action.",
     "pets:show": "Stub page; P1 builds the real show action.",
@@ -1157,6 +1278,68 @@ def _build_pages() -> list[Page]:
         ),
         # Quest turn-in is NOT a modal: it is an inline card with a POST form on the quest
         # detail page, so `quests-detail` already captures it.
+        # --- New pages (stories U555-U588, U597-U600): invite links, joining, goals,
+        # starting equipment, session wrap-up, loot parcels, the item sheet and Ctrl+K ---
+        P("home-anon", "anon", lambda d: reverse("home")),
+        P("join", "anon", lambda d: reverse("join", args=[d.invite_link.token])),
+        P(
+            "join-new-account",
+            "anon",
+            lambda d: reverse("join_new_account", args=[d.invite_link.token]),
+        ),
+        P("join-waiting", "joiner", lambda d: reverse("join", args=[d.invite_link.token])),
+        P(
+            "join-check-email",
+            "joiner_new",
+            lambda d: reverse("join", args=[d.invite_link.token]),
+        ),
+        P("characters-guided", "alice", _c("characters:guided")),
+        P(
+            "characters-guided-details",
+            "alice",
+            lambda d: (
+                reverse("characters:guided_details", args=[d.slug])
+                + "?name=Rowan+Ashby&pronouns=they%2Fthem"
+            ),
+        ),
+        P("goals-index", "alice", _c("goals:index")),
+        P("goals-detail", "alice", _c("goals:detail", "goal.pk")),
+        P("goals-create", "gm", _c("goals:create")),
+        P("goals-edit", "gm", _c("goals:edit", "goal.pk")),
+        P("goals-close", "gm", _c("goals:close", "goal.pk")),
+        P("starting-equipment-choices", "bob", _c("starting_equipment:choices", "borin.pk")),
+        P("characters-starting-reveal", "alice", _c("characters:starting_reveal", "wren.pk")),
+        P(
+            "play-sessions-detail-haul",
+            "gm",
+            _c("play_sessions:session_detail", "wrapped_session.pk"),
+        ),
+        P(
+            "play-sessions-detail-haul-player",
+            "alice",
+            _c("play_sessions:session_detail", "wrapped_session.pk"),
+        ),
+        P("invites-links", "club_admin", _c("invites:links")),
+        P(
+            "invites-link-poster",
+            "club_admin",
+            _c("invites:link_poster", "invite_link.pk"),
+        ),
+        P("invites-requests", "club_admin", _c("invites:requests")),
+        P("review-inbox", "gm", _c("accounts:review_inbox")),
+        P("play-sessions-wrapup", "gm", _c("play_sessions:wrapup", "play_session.pk")),
+        P("ledger-parcels", "gm", _c("ledger:parcels")),
+        P("ledger-parcel-create", "gm", _c("ledger:parcel_create")),
+        P("ledger-parcel-edit", "gm", _c("ledger:parcel_edit", "parcel.pk")),
+        P("items-sheet-grid", "gm", _c("items:sheet_grid")),
+        P("items-sheet-import", "gm", _c("items:sheet_import_csv")),
+        P(
+            "command-palette-search",
+            "alice",
+            _c("shops:index"),
+            action="search_open",
+            modal_url=lambda d: reverse("accounts:search", args=[d.slug]) + "?q=Ar",
+        ),
     ]
 
     # Role variants. A page that a role cannot reach (403) is left out.

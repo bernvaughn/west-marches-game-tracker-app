@@ -22,6 +22,7 @@ from scripts.screenshot_pages import (
     MODAL_ACTIONS,
     MODAL_OPENERS,
     MODAL_SELECTORS,
+    PAGE_ACTIONS,
     PAGES,
     ROLES,
     demo_objects,
@@ -53,6 +54,70 @@ def test_has_required_pages():
         "characters-junk-modal",
         "inbox-give-items-modal",
     } <= names
+
+
+# Pages added for the newer features (stories U555-U588, U597-U600). The guard
+# test below fails when one of them leaves PAGES.
+NEW_PAGES = {
+    "home-anon",
+    "join",
+    "join-new-account",
+    "join-waiting",
+    "join-check-email",
+    "characters-guided",
+    "characters-guided-details",
+    "goals-index",
+    "goals-detail",
+    "goals-create",
+    "goals-edit",
+    "goals-close",
+    "starting-equipment-choices",
+    "characters-starting-reveal",
+    "play-sessions-detail-haul",
+    "play-sessions-detail-haul-player",
+    "invites-links",
+    "invites-link-poster",
+    "invites-requests",
+    "review-inbox",
+    "play-sessions-wrapup",
+    "ledger-parcels",
+    "ledger-parcel-create",
+    "ledger-parcel-edit",
+    "items-sheet-grid",
+    "items-sheet-import",
+    "command-palette-search",
+}
+
+
+@pytest.mark.story("U635")
+def test_new_pages_are_required(demo):
+    names = {p.name for p in PAGES}
+    assert NEW_PAGES <= names
+
+
+def _covered_without(demo, name):
+    """The view names covered by every page except the one called `name`."""
+    covered = set()
+    for p in PAGES:
+        if p.name == name:
+            continue
+        for url in (p.url, p.modal_url):
+            if url:
+                covered.add(resolve(urlsplit(url(demo)).path).view_name)
+    return covered
+
+
+@pytest.mark.story("U635")
+def test_removing_a_page_is_caught(demo):
+    """Removing a NEW_PAGES entry must fail the guard unless another page covers its view."""
+    all_names = _url_names()
+    for page in [p for p in PAGES if p.name in NEW_PAGES]:
+        covered = _covered_without(demo, page.name)
+        view = resolve(urlsplit(page.url(demo)).path).view_name
+        if view in covered:
+            continue
+        missing = all_names - covered - EXCLUDED.keys()
+        assert view in missing, f"{page.name}: dropping it is not caught by the guard"
 
 
 def _url_names(resolver=None, ns=""):
@@ -93,12 +158,12 @@ def test_excluded_is_clean(demo):
 
 @pytest.mark.story("U503")
 def test_modal_actions_have_selectors():
-    actions = {p.action for p in PAGES} - {None, "menu_open"}
+    actions = {p.action for p in PAGES if p.action not in PAGE_ACTIONS and p.action is not None}
     assert actions <= set(MODAL_SELECTORS)
     assert actions <= MODAL_ACTIONS
     assert set(MODAL_SELECTORS) <= actions
     assert set(MODAL_OPENERS) <= set(MODAL_SELECTORS)
-    assert all(p.modal_url for p in PAGES if p.action and p.action != "menu_open")
+    assert all(p.modal_url for p in PAGES if p.action and p.action not in PAGE_ACTIONS)
 
 
 def test_extra_fixtures_idempotent(db):
@@ -201,7 +266,7 @@ def _problems(client, demo, page):
     resp = client.get(page.url(demo), follow=follow)
     if resp.status_code != 200:
         return [f"{page.name}: GET {page.url(demo)} gave {resp.status_code}"]
-    if page.action and page.action != "menu_open":
+    if page.action and page.action not in PAGE_ACTIONS:
         html = resp.content.decode()
         selector = MODAL_SELECTORS.get(page.action)
         matches = _find(html, selector) if selector else []
@@ -213,6 +278,9 @@ def _problems(client, demo, page):
                 out.append(f"{page.name}: trigger is in a closed dropdown, no MODAL_OPENERS entry")
             elif not _find(html, opener):
                 out.append(f"{page.name}: no opener {opener}")
+    elif page.action == "search_open":
+        if "wm-command-input" not in resp.content.decode():
+            out.append(f"{page.name}: no wm-command-input in {page.url(demo)}")
     if page.modal_url:
         resp = client.get(page.modal_url(demo), HTTP_HX_REQUEST="true")
         if resp.status_code != 200:
