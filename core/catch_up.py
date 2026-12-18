@@ -171,6 +171,13 @@ ENTRIES = (
         "fix_srd_prices_and_2014_kits --club {slug} --apply",
     ),
     Entry(
+        "srd_pack_contents",
+        "fix_srd_pack_contents",
+        _d("2026-12-18"),
+        "SRD 5.2.1 pack contents and the 1 GP Bell",
+        "fix_srd_pack_contents --club {slug} --apply",
+    ),
+    Entry(
         "gold_options",
         "seed_gold_options",
         _d("2026-12-15"),
