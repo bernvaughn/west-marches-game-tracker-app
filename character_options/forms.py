@@ -4,6 +4,7 @@ from django import forms
 
 from character_options.editions import BOTH, EDITION_CHOICES
 from character_options.kinds import get_kind
+from character_options.models import HIT_DICE
 from character_options.services import create_option
 
 EDITION_HELP = (
@@ -35,6 +36,16 @@ class OptionForm(forms.Form):
 
     edition = edition_field()
 
+    hit_die = forms.TypedChoiceField(
+        choices=[("", "Not set"), *HIT_DICE],
+        coerce=int,
+        empty_value=None,
+        required=False,
+        label="Hit die",
+        help_text="Hit points for each level of this class. Leave blank if you do not know it yet.",
+        widget=forms.Select(attrs={"class": "form-select", "aria-describedby": "id_hit_die_help"}),
+    )
+
     def __init__(self, *args, club=None, kind_slug=None, instance=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
@@ -45,6 +56,10 @@ class OptionForm(forms.Form):
         if instance:
             self.fields["name"].initial = instance.name
             self.fields["edition"].initial = instance.edition
+            if kind_slug == "classes":
+                self.fields["hit_die"].initial = instance.hit_die
+        if kind_slug != "classes":
+            del self.fields["hit_die"]
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -76,4 +91,8 @@ class OptionForm(forms.Form):
                 self.instance.save(update_fields=["name", "edition"])
             return self.instance
         else:
-            return create_option(self.kind_slug, self.club, name, edition=edition)
+            option = create_option(self.kind_slug, self.club, name, edition=edition)
+            if self.kind_slug == "classes":
+                option.hit_die = self.cleaned_data.get("hit_die")
+                option.save(update_fields=["hit_die"])
+            return option

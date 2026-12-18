@@ -16,6 +16,14 @@
   {% endif %}
 </div>
 {% include "character_options/_edition_field.html" %}
+{% if kind == "classes" %}
+<div class="mb-3">
+  <label for="{{ form.hit_die.id_for_label }}" class="form-label">{{ form.hit_die.label }}</label>
+  {{ form.hit_die }}
+  <div id="id_hit_die_help" class="form-text">{{ form.hit_die.help_text }}</div>
+  {% if form.hit_die.errors %}<div class="text-danger mt-1">{{ form.hit_die.errors }}</div>{% endif %}
+</div>
+{% endif %}
 {% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

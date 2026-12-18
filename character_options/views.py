@@ -108,6 +108,11 @@ def _option_form_view(request, club, kind, instance=None):
                 if instance.edition != edition:
                     instance.edition = edition
                     instance.save(update_fields=["edition"])
+                if kind == "classes":
+                    hit_die = form.cleaned_data.get("hit_die")
+                    if instance.hit_die != hit_die:
+                        instance.hit_die = hit_die
+                        instance.save(update_fields=["hit_die"])
         except IntegrityError:
             form.add_error(
                 "name",

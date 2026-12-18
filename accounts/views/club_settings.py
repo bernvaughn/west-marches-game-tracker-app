@@ -16,6 +16,7 @@ from ..forms.club_settings import (
     ClubSettingsForm,
     ClubWeightSettingsForm,
     FeaturesForm,
+    HitPointRuleForm,
     PetSettingsForm,
     RulesEditionForm,
     StartingLevelForm,
@@ -199,7 +200,8 @@ def _save_all(request, club, weight_settings):
     features_form = FeaturesForm(club, request.POST)
     pets_form = PetSettingsForm(request.POST, instance=club) if pets_on else None
     ability_form = AbilityRulesForm(request.POST, instance=rules_for(club))
-    parts = [form, rules_form, level_form, weight_form, features_form, ability_form]
+    hp_form = HitPointRuleForm(club, request.POST)
+    parts = [form, rules_form, level_form, weight_form, features_form, ability_form, hp_form]
     if pets_form is not None:
         parts.append(pets_form)
     valid = all([part.is_valid() for part in parts])
@@ -216,6 +218,7 @@ def _save_all(request, club, weight_settings):
             rules_form=rules_form,
             starting_level_form=level_form,
             ability_form=ability_form,
+            hp_form=hp_form,
             **extra,
         )
         return render(request, "accounts/clubs/settings.html", context)
@@ -242,6 +245,7 @@ def _save_all(request, club, weight_settings):
         club.save(update_fields=list(fields))
         weight_form.save()
         ability_form.save()
+        hp_form.save()
         for key in turn_on:
             set_feature(club, key, True)
         for key in turn_off:
@@ -267,6 +271,7 @@ def _build_context(
     rules_form=None,
     starting_level_form=None,
     ability_form=None,
+    hp_form=None,
     all_errors=False,
     features_confirm_all=False,
 ):
@@ -293,8 +298,12 @@ def _build_context(
     if ability_form is None:
         ability_form = AbilityRulesForm(instance=rules_for(club))
 
+    if hp_form is None:
+        hp_form = HitPointRuleForm(club)
+
     context = {
         "club": club,
+        "hp_form": hp_form,
         "ability_form": ability_form,
         "starting_level_form": starting_level_form,
         "rules_form": rules_form,

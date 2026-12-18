@@ -1,0 +1,3 @@
+summary = "Club admins can set the hit die of each class. A new Hit points card on Club settings picks roll, fixed value, or player's choice."
+audience = "admin"
+stories = ["U739", "U741"]
