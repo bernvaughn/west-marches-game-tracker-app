@@ -687,6 +687,7 @@ EXCLUDED = {
     "play_sessions:session_edit": "Needs an existing session PK; edit form.",
     "play_sessions:session_cancel": "POST only; cancels a session.",
     # Play session attendance URLs require a session PK and club context
+    "play_sessions:initiative_send": "Needs a saved pick; reached from the picker's Next button.",
     "play_sessions:attendance": "Attendance page; requires session PK and club context.",
     "play_sessions:wrapup_undo": "POST only.",
     "play_sessions:rsvp_for": "POST-only RSVP override; requires session PK and club context.",
@@ -1211,6 +1212,11 @@ def _build_pages() -> list[Page]:
             "play-sessions-detail-player",
             "alice",
             _c("play_sessions:session_detail", "play_session.pk"),
+        ),
+        P(
+            "play-sessions-improved-initiative",
+            "gm",
+            _c("play_sessions:initiative_picker", "play_session.pk"),
         ),
         P("rumour-board", "gm", _c("play_sessions:rumour_board")),
         P("rumour-board-player", "alice", _c("play_sessions:rumour_board")),

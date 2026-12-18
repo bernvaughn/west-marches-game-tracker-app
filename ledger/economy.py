@@ -2,12 +2,14 @@
 
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.db.models import Case, Exists, OuterRef, Sum, When
 from django.utils import timezone
 
 from downtime.models import DowntimeResult
+from items.models import Item
+from player_characters.models import Character, CharacterLevelChange
 
 from .models import LedgerEntry, LedgerLine
 
@@ -145,3 +147,133 @@ def weekly_flows(club, weeks=DEFAULT_WEEKS, today=None):
         coins_in=sum(w.coins_in for w in result),
         coins_out=sum(w.coins_out for w in result),
     )
+
+
+MAX_SNAPSHOTS = 6
+
+
+def snapshot_dates(weeks, today):
+    """Up to six week-end dates, oldest first. The newest is capped at today."""
+    monday = today - timedelta(days=today.weekday())
+    n = min(MAX_SNAPSHOTS, weeks)
+    dates = []
+    for k in range(n):
+        offset = 0 if n == 1 else (k * (weeks - 1) + (n - 1) // 2) // (n - 1)
+        dates.append(min(monday - timedelta(days=7 * offset) + timedelta(days=6), today))
+    return sorted(set(dates))
+
+
+@dataclass
+class WealthCell:
+    count: int
+    avg_cp: int
+
+    @property
+    def gp_text(self):
+        return f"{self.avg_cp // 100:,} gp"
+
+
+@dataclass
+class WealthRow:
+    level: int
+    cells: list
+
+
+@dataclass
+class WealthTable:
+    dates: list
+    rows: list
+
+
+def _level_at(changes, end, current):
+    """Level from the last change before `end`; before the first change, its total_before."""
+    if not changes:
+        return current
+    last = None
+    for at, _before, after in changes:
+        if at < end:
+            last = after if after is not None else last
+        else:
+            break
+    if last is not None:
+        return last
+    first_before = changes[0][1]
+    if changes[0][0] >= end and first_before is not None:
+        return first_before
+    return current
+
+
+def wealth_by_level(club, dates):
+    """Average coins plus held item value per level on each date (U603)."""
+    characters = list(
+        Character.objects.filter(club=club).values_list(
+            "pk", "level", "created", "died_on", "archived_at"
+        )
+    )
+    history = defaultdict(list)
+    for cid, at, before, after in (
+        CharacterLevelChange.objects.filter(character__club=club)
+        .order_by("character_id", "at", "id")
+        .values_list("character_id", "at", "total_before", "total_after")
+    ):
+        history[cid].append((at, before, after))
+
+    # per date: {level: [count, total_cp_without_items]} and held (level, item, qty)
+    counts = []
+    held = []
+    item_ids = set()
+    for d in dates:
+        start = timezone.make_aware(datetime.combine(d, time.min))
+        end = start + timedelta(days=1)
+        alive = {}
+        for pk, level, created, died_on, archived_at in characters:
+            if created >= end or (died_on is not None and died_on < d):
+                continue
+            if archived_at is not None and archived_at < start:
+                continue
+            lvl = _level_at(history.get(pk, []), end, level)
+            if lvl is None:
+                continue
+            alive[pk] = lvl
+        coins = defaultdict(int)
+        items = defaultdict(list)
+        groups = (
+            LedgerLine.objects.filter(entry__club=club, entry__date__lte=d)
+            .values("entry__character_id", "item_id")
+            .annotate(coins=Sum("coins"), qty=Sum("quantity"))
+            .order_by()
+        )
+        for g in groups:
+            cid = g["entry__character_id"]
+            if cid not in alive:
+                continue
+            coins[cid] += g["coins"] or 0
+            if g["item_id"] is not None and (g["qty"] or 0) > 0:
+                items[cid].append((g["item_id"], g["qty"]))
+                item_ids.add(g["item_id"])
+        counts.append(alive)
+        held.append((coins, items))
+
+    values = {
+        pk: (cp, units or 1)
+        for pk, cp, units in Item.objects.filter(club=club, pk__in=item_ids).values_list(
+            "pk", "value_cp", "value_units"
+        )
+    }
+
+    per_date = []
+    levels = set()
+    for alive, (coins, items) in zip(counts, held, strict=True):
+        agg = defaultdict(lambda: [0, 0])
+        for cid, lvl in alive.items():
+            total = coins.get(cid, 0)
+            for item_id, qty in items.get(cid, ()):
+                cp, units = values.get(item_id, (0, 1))
+                total += cp * qty // units
+            agg[lvl][0] += 1
+            agg[lvl][1] += total
+        shown = {lvl: WealthCell(n, t // n) for lvl, (n, t) in agg.items() if n >= 2}
+        levels.update(shown)
+        per_date.append(shown)
+    rows = [WealthRow(lvl, [shown.get(lvl) for shown in per_date]) for lvl in sorted(levels)]
+    return WealthTable(dates=list(dates), rows=rows)

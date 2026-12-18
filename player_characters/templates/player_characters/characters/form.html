@@ -33,6 +33,22 @@
       </div>
     </section>
     <div class="wm-sheet-grid mt-3">
+      <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-portrait" data-portrait-picker>
+        <h2 class="wm-sheet-box-title" id="form-portrait">Portrait</h2>
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div data-portrait-preview>{% include "components/portrait.html" with character=form.instance size="lg" %}</div>
+          <span class="form-text">Preview</span>
+        </div>
+        <fieldset class="mb-3">
+          <legend class="small fw-semibold">Portrait colour</legend>
+          <div class="wm-portrait-colors">{% for radio in form.portrait_color %}<label class="wm-portrait-swatch" for="{{ radio.id_for_label }}">{{ radio.tag }}<span class="wm-portrait wm-portrait--sm wm-portrait--{{ radio.data.value }}" aria-hidden="true"></span>{{ radio.choice_label }}</label>{% endfor %}</div>
+        </fieldset>
+        <fieldset>
+          <legend class="small fw-semibold">Portrait</legend>
+          {{ form.portrait }}
+          {{ form.portrait.errors }}
+        </fieldset>
+      </section>
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-abilities">
         <h2 class="wm-sheet-box-title" id="form-abilities">Abilities</h2>
         <p class="form-text mt-0 mb-2" id="{{ form.ability_help_id }}">{{ form.ability_help }}</p>

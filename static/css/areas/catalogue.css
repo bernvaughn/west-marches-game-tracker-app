@@ -1,5 +1,91 @@
 /* Area styles: owned by the catalogue sweep story (U35, U36). Tokens only. */
 
+/* ---- Catalogue theme: merchant's ledger (docs/design/AREA_THEMES.md) ---- */
+.wm-theme-catalogue {
+  --wm-area-surface: #f7f3e8;
+  --wm-area-panel: #fffdf7;
+  --wm-area-text: #22262b;
+  --wm-area-muted: #56606a;
+  --wm-area-accent: #a3241d;
+  --wm-area-frame: #2f4a3a;
+  --wm-area-on-frame: #f3efe2;
+  --wm-area-texture: #cfdcea;
+  --wm-area-trim: #d77a74;
+}
+
+[data-bs-theme="dark"] .wm-theme-catalogue {
+  --wm-area-surface: #191d1b;
+  --wm-area-panel: #232826;
+  --wm-area-text: #ece6d6;
+  --wm-area-muted: #b9b3a3;
+  --wm-area-accent: #f28b82;
+  --wm-area-frame: #6f9c82;
+  --wm-area-on-frame: #191d1b;
+  --wm-area-texture: #2e3a44;
+  --wm-area-trim: #8c3b36;
+}
+
+.wm-ledger {
+  --bs-body-color: var(--wm-area-text);
+  --bs-secondary-color: var(--wm-area-muted);
+  --bs-card-bg: var(--wm-area-panel);
+  --bs-table-bg: transparent;
+  --bs-border-color: var(--wm-area-texture);
+  color: var(--wm-area-text);
+  background:
+    linear-gradient(to right, transparent 2rem, var(--wm-area-trim) 2rem, var(--wm-area-trim) calc(2rem + 2px), transparent calc(2rem + 2px)),
+    var(--wm-area-surface);
+  border: 1px solid var(--wm-area-frame);
+  border-left-width: 12px;
+  border-radius: var(--wm-radius-md);
+  padding: var(--wm-space-3) var(--wm-space-3) var(--wm-space-3) calc(2rem + var(--wm-space-3));
+  margin-bottom: var(--wm-space-4);
+}
+#app-modal .wm-ledger { margin-bottom: 0; }
+
+.wm-ledger .table {
+  --bs-table-color: var(--wm-area-text);
+  --bs-table-bg: transparent;
+  --bs-table-striped-bg: transparent;
+  --bs-table-striped-color: var(--wm-area-text);
+  --bs-table-border-color: var(--wm-area-texture);
+}
+.wm-ledger thead th {
+  color: var(--wm-area-accent);
+  border-bottom: 2px solid var(--wm-area-accent);
+}
+.wm-ledger .wm-sort-link:hover,
+.wm-ledger .wm-sort-link:focus { color: var(--wm-area-text); text-decoration: underline; }
+.wm-ledger .wm-card {
+  background: var(--wm-area-panel);
+  border-color: var(--wm-area-texture);
+  box-shadow: none;
+}
+.wm-ledger .wm-card-title { color: var(--wm-area-accent); }
+.wm-ledger .wm-dl dt { color: var(--wm-area-muted); }
+.wm-ledger .wm-dl dt,
+.wm-ledger .wm-dl dd { border-bottom: 1px solid var(--wm-area-texture); }
+.wm-ledger .text-muted { color: var(--wm-area-muted) !important; }
+.wm-ledger .wm-item-info { color: var(--wm-area-muted); }
+.wm-ledger .wm-item-info:hover,
+.wm-ledger .wm-item-info:focus { background: var(--wm-area-panel); }
+
+.wm-row-retired > * {
+  --bs-table-bg: var(--wm-surface-sunken);
+  --bs-table-striped-bg: var(--wm-surface-sunken);
+}
+.slot-row { background: var(--wm-surface-sunken); }
+
+@media (max-width: 575.98px) {
+  .wm-ledger {
+    border-left-width: 6px;
+    padding-left: calc(1rem + var(--wm-space-2));
+    background:
+      linear-gradient(to right, transparent 1rem, var(--wm-area-trim) 1rem, var(--wm-area-trim) calc(1rem + 2px), transparent calc(1rem + 2px)),
+      var(--wm-area-surface);
+  }
+}
+
 /* ---- Item info icon (U97) ----
    Small icon button next to item names to open the details modal.
    The icon itself is an <svg> from the shared sprite via components/icon.html.
@@ -209,12 +295,10 @@
 }
 
 @media (max-width: 575.98px) {
-  /* Six tracks: three selects per row, then two wider fields per row. */
-  .wm-ledger-filter { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: var(--wm-space-2); row-gap: var(--wm-space-1); }
-  .wm-ledger-filter > div { grid-column: span 3; min-width: 0; }
-  .wm-ledger-filter > .wm-ledger-filter-character, .wm-ledger-filter > .wm-ledger-filter-player, .wm-ledger-filter > .wm-ledger-filter-kind { grid-column: span 2; }
+  /* One filter per row. */
+  .wm-ledger-filter { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--wm-space-1); }
+  .wm-ledger-filter > div { min-width: 0; }
   .wm-ledger-filter .form-select, .wm-ledger-filter .form-control { width: 100%; }
-  .wm-ledger-filter > .wm-ledger-filter-actions { grid-column: 1 / -1; }
   .wm-items-table td { height: var(--wm-size-touch); vertical-align: middle; }
   .wm-items-filter {
     display: grid;

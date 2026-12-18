@@ -129,6 +129,16 @@ fieldset.wm-field > legend { float: none; width: auto; padding: 0; font-size: va
 .wm-row-actions { flex-wrap: nowrap; white-space: nowrap; }
 .wm-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 575.98px) { th.wm-col-optional, td.wm-col-optional { display: none; } }
+/* A table with .wm-stack-table shows each row as a labelled card below 576 px. A td with data-label gets its
+   label; a td without one is the card head. */
+@media (max-width: 575.98px) {
+  .wm-stack-table thead { display: none; }
+  .wm-stack-table, .wm-stack-table tbody, .wm-stack-table tr, .wm-stack-table td { display: block; width: 100%; }
+  .wm-stack-table tr { border-bottom: 1px solid var(--wm-border); padding: var(--wm-space-2) 0; }
+  .wm-stack-table td { position: static; border: 0; overflow-wrap: break-word; padding: 0.15rem 0; white-space: normal; }
+  .wm-stack-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; }
+  .wm-stack-table td.wm-stack-blank { display: none; }
+}
 .wm-scroll-hint { display: none; font-size: var(--wm-text-xs); color: var(--wm-text-muted); margin: 0 0 var(--wm-space-1); }
 @media (max-width: 575.98px) { .wm-scroll-hint { display: block; } }
 

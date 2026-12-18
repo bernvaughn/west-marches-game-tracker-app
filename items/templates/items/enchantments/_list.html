@@ -16,7 +16,7 @@
     </thead>
     <tbody>
       {% for enc in enchantments %}
-      <tr class="{% if enc.retired %}bg-light{% endif %}">
+      <tr class="{% if enc.retired %}wm-row-retired{% endif %}">
         <td>
           <strong>{{ enc.name_pattern }}</strong>
         </td>
@@ -41,7 +41,7 @@
           {% if enc.retired %}
             <span class="badge bg-danger">Yes</span>
           {% else %}
-            <span class="badge bg-light text-dark">No</span>
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">No</span>
           {% endif %}
         </td>
         <td class="actions wm-row-actions-cell">
