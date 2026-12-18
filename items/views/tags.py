@@ -198,18 +198,13 @@ def _too_many(request):
     return False
 
 
-@club_admin_required
-@require_POST
-def bulk_tag(request, club_slug=None):
-    """Add one active club tag to the ticked items."""
+def _bulk_ids(request):
+    """Return (ids, error text) for the ticked items of a bulk POST."""
+    limit_text = f"Tick at most {BULK_TAG_LIMIT} items at a time. Search to narrow the list."
     try:
         raw_ids = request.POST.getlist("items")
-        tag_pk = request.POST.get("tag", "")
     except TooManyFieldsSent:
-        messages.error(
-            request, f"Tick at most {BULK_TAG_LIMIT} items at a time. Search to narrow the list."
-        )
-        return _bulk_redirect(request)
+        return set(), limit_text
     ids = set()
     for raw in raw_ids:
         try:
@@ -217,13 +212,21 @@ def bulk_tag(request, club_slug=None):
         except (TypeError, ValueError):
             continue
     if not ids:
-        messages.error(request, "Tick at least one item.")
-        return _bulk_redirect(request)
+        return ids, "Tick at least one item."
     if len(ids) > BULK_TAG_LIMIT:
-        messages.error(
-            request, f"Tick at most {BULK_TAG_LIMIT} items at a time. Search to narrow the list."
-        )
+        return ids, limit_text
+    return ids, None
+
+
+@club_admin_required
+@require_POST
+def bulk_tag(request, club_slug=None):
+    """Add one active club tag to the ticked items."""
+    ids, error = _bulk_ids(request)
+    if error:
+        messages.error(request, error)
         return _bulk_redirect(request)
+    tag_pk = request.POST.get("tag", "")
     tag = None
     if tag_pk.isdigit():
         tag = ItemTag.objects.filter(club=request.club, retired=False, pk=int(tag_pk)).first()
@@ -241,6 +244,38 @@ def bulk_tag(request, club_slug=None):
     parts = [f"Tagged {_count_text(len(to_add))} with {tag.name}."]
     if already:
         parts.append(f"{len(already)} already had it.")
+    if skipped:
+        parts.append(f"{len(skipped)} skipped: generated items take their tags from the base item.")
+    messages.success(request, " ".join(parts))
+    return _bulk_redirect(request)
+
+
+@club_admin_required
+@require_POST
+def bulk_untag(request, club_slug=None):
+    """Remove one club tag from the ticked items."""
+    ids, error = _bulk_ids(request)
+    if error:
+        messages.error(request, error)
+        return _bulk_redirect(request)
+    tag_pk = request.POST.get("tag", "")
+    tag = None
+    if tag_pk.isdigit():
+        tag = ItemTag.objects.filter(club=request.club, pk=int(tag_pk)).first()
+    if tag is None:
+        messages.error(request, "Choose a tag.")
+        return _bulk_redirect(request)
+    items = list(Item.objects.filter(club=request.club, pk__in=ids))
+    have = set(tag.items.filter(pk__in=[i.pk for i in items]).values_list("pk", flat=True))
+    skipped = [i for i in items if is_generated(i)]
+    missing = [i for i in items if not is_generated(i) and i.pk not in have]
+    to_remove = [i for i in items if not is_generated(i) and i.pk in have]
+    if to_remove:
+        with transaction.atomic():
+            tag.items.remove(*to_remove)
+    parts = [f"Removed {tag.name} from {_count_text(len(to_remove))}."]
+    if missing:
+        parts.append(f"{len(missing)} did not have it.")
     if skipped:
         parts.append(f"{len(skipped)} skipped: generated items take their tags from the base item.")
     messages.success(request, " ".join(parts))

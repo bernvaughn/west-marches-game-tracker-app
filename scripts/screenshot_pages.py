@@ -493,6 +493,8 @@ EXCLUDED = {
     "transfer_accept": "POST only.",
     "transfer_decline": "POST only.",
     "items:bulk_tag": "POST only.",
+    "items:bulk_untag": "POST only.",
+    "items:bulk_retire": "POST only; the confirm opens from the items list.",
     "items:sheet_export_csv": "CSV download; no HTML page to screenshot.",
     "accounts:donate": "Redirect to external URL; not a page to screenshot.",
     "donate": "Redirect to external URL; not a page to screenshot.",
