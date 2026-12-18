@@ -2,14 +2,14 @@
 _home_pins: the Pinned / Suggested section of the GM home (U572).
 
 Context (from home_context): pins, suggested, sections, pinned_names,
-can_pin, max_pins.  Plus error (shown as a banner) and oob_link (the tool
-row to swap out-of-band after a pin or unpin).
+can_pin, max_pins.  Plus error (shown inside the swapped section) and oob_link
+(the tool row to swap out-of-band after a pin or unpin).
 {% endcomment %}
 {% load accounts_tags %}
 
-{% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
-
 {% include "components/section_open.html" with title=section_title icon="pushpin" id="home-pinned" %}
+
+{% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
 
 {% if pins %}
 <ol class="list-unstyled">
