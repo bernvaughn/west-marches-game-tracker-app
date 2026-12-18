@@ -369,6 +369,10 @@ def check_shop_index(w: Walker) -> dict | None:
     # Tabs: All / My shops / Favorites, then back to All Shops so the street
     # shows every shop again for the star and lot-link checks below.
     for label in ("All", "Player Shops", "Favorites", "All"):
+        toggle = page.locator(".wm-town-filter-toggle")
+        if toggle.is_visible():
+            toggle.click()
+            page.wait_for_selector("#wm-town-filters.show")
         tab = page.locator(".wm-shop-tabs a.wm-shop-tab", has_text=re.compile(f"^{label}$")).first
         w.click_nav(tab, f'index tab "{label}"', re.compile(re.escape(SHOP_INDEX)))
 
