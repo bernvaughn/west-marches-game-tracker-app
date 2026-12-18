@@ -216,6 +216,7 @@
 .wm-dashboard-lead > .wm-dashboard-header { margin-bottom: 0; }
 @media (min-width: 992px) {
   .wm-dashboard-lead { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wm-dashboard-lead > .wm-ready { grid-column: auto; }
   .wm-dashboard-lead > #dashboard-card-next_session { grid-column: 1 / -1; }
 }
 
