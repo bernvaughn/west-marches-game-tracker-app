@@ -7,10 +7,12 @@ late-evening session on the right local day across DST changes.
 
 from datetime import date, datetime, time, timedelta
 
+from django.db.models import Count
+
+from player_characters.models import Character
 
 from . import core
 from .models import SessionAttendance
-from player_characters.models import Character
 
 
 def parse_range(params, club):
@@ -83,29 +85,28 @@ def character_rows(club, qs):
         .annotate(n=Count("session_id", distinct=True))
         .values_list("character_id", "n")
     )
-    # Get characters that are either not archived or have played sessions in range
+    # Get character IDs that have played sessions in the range
+    played_character_ids = set(counts.keys())
+    # Get characters: not archived OR has played sessions in range
     from django.db.models import Q
+
     chars = (
         Character.objects.for_club(club)
+        .filter(Q(archived_at__isnull=True) | Q(pk__in=played_character_ids))
         .select_related("owner__user")
     )
-    # Build rows preserving the order of the queryset, then sort
+    # Build rows for all eligible characters
     rows = []
-    for item in qs.values(
-        "character_id",
-        "character__name",
-        "character__owner__user__display_name",
-        "character__owner__user__email",
-    ):
+    for char in chars:
         rows.append(
             {
-                "character_id": item["character_id"],
-                "name": item["character__name"],
+                "character_id": char.pk,
+                "name": char.name,
                 "owner": _owner_display(
-                    item["character__owner__user__display_name"],
-                    item["character__owner__user__email"],
+                    char.owner.user.display_name,
+                    char.owner.user.email,
                 ),
-                "sessions": counts.get(item["character_id"], 0),
+                "sessions": counts.get(char.pk, 0),
             }
         )
     # Sort by sessions descending, then name case-insensitively
@@ -113,11 +114,41 @@ def character_rows(club, qs):
     return rows
 
 
+def player_rows(qs):
+    """Group played sessions by player: name, distinct session count.
+
+    ``distinct=True`` makes a player count once per session even when two
+    of their characters attended.
+    """
+    data = (
+        qs.values(
+            "character__owner_id",
+            "character__owner__user__display_name",
+            "character__owner__user__email",
+        )
+        .annotate(sessions=Count("session_id", distinct=True))
+        .order_by("-sessions", "character__owner__user__display_name")
+    )
+    rows = []
+    for item in data:
+        rows.append(
+            {
+                "owner_id": item["character__owner_id"],
+                "name": _owner_display(
+                    item["character__owner__user__display_name"],
+                    item["character__owner__user__email"],
+                ),
+                "sessions": item["sessions"],
+            }
+        )
+    return rows
+
+
 def report_rows(club, start, end):
     """Return ``(character_rows, player_rows)`` for the club in the date range."""
     utc_from, utc_to = range_bounds(club, start, end)
     qs = played_qs(club, utc_from, utc_to)
-    return character_rows(qs), player_rows(qs)
+    return character_rows(club, qs), player_rows(qs)
 
 
 def sheet_history(character):
