@@ -46,7 +46,8 @@ def test_enchantment_list_rarity_badge_uses_a_real_class(login, club, club_admin
     Enchantment.objects.create(club=club, name_pattern="of Embers", rarity="rare")
     page = login(club_admin).get(reverse("items:enchantments", args=[club.slug]))
     body = page.content.decode()
-    assert "badge bg-secondary-subtle text-secondary-emphasis" in body
+    assert "wm-badge wm-badge--neutral" in body
+    assert "Rare" in body
     assert "bg-rare" not in body
 
 

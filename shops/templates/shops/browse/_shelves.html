@@ -21,7 +21,7 @@
           <span class="wm-shelf-item-meta">
             {{ stock.price|coins }}
             {% if stock.need_more %}<span class="wm-shop-need">Need {{ stock.need_more|coins_text }} more</span>{% endif %}
-            {% if stock.sold_out %}<span class="badge wm-sold-out-badge">Sold out</span>{% elif stock.quantity is not None %}{{ stock.quantity }} left{% endif %}
+            {% if stock.sold_out %}{% include "components/badge.html" with status="danger" text="Sold out" %}{% elif stock.quantity is not None %}{{ stock.quantity }} left{% endif %}
             {% if stock.item.is_stacked %}{{ stock.item|bundle_label:stock.bundle_units }}{% endif %}
           </span>
         </span>

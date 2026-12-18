@@ -31,7 +31,7 @@ Context:
         <div class="flex-grow-1 text-start">
           <div class="fw-medium">{{ item.name }}</div>
           {% if item.magic_type %}
-            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
+            {% include "components/badge.html" with status="neutral" text=item.get_magic_type_display%}
           {% endif %}
           {% tag_pills item.sorted_tags %}
           {% with r=item|coin_range %}{% if r %}
