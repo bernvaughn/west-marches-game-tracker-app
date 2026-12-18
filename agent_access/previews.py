@@ -8,6 +8,9 @@ section for that kind.
 """
 
 import copy
+import datetime
+
+from django.utils.formats import date_format
 
 from character_options.editions import edition_label
 from items.coin_range import format_coin_range
@@ -37,6 +40,22 @@ COIN_KEYS = ("coins_min_cp", "coins_max_cp", "coins_round_cp")
 COIN_UNIT_SENTENCE = (
     "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
 )
+
+
+def display_date(value):
+    """House text for an ISO date string or a date. Unparseable values stay as they are."""
+    if value is None or value == "":
+        return ""
+    if isinstance(value, datetime.datetime):
+        value = value.date()
+    if isinstance(value, str):
+        try:
+            value = datetime.date.fromisoformat(value.strip())
+        except ValueError:
+            return value
+    if isinstance(value, datetime.date):
+        return date_format(value, "DATE_FORMAT")
+    return value
 
 
 def _chance(weight, total):
@@ -185,8 +204,8 @@ def preview_downtime_action(change):
         "description": payload.get("description", ""),
         "cost": payload.get("cost", 1),
         "building_label": BUILDING_LABELS.get(building),
-        "start_date": payload.get("start_date", ""),
-        "end_date": payload.get("end_date", ""),
+        "start_date": display_date(payload.get("start_date", "")),
+        "end_date": display_date(payload.get("end_date", "")),
         "entries": entries,
         "has_rewards": bool(entries),
     }
@@ -249,8 +268,8 @@ def preview_shop_create(change):
             "buy_mode_label": buy_mode_label(payload.get("buy_mode") or "everything"),
             "buy_list": _buy_list_rows(change.club, payload.get("buy_list")),
             "rotation_name": payload.get("name", ""),
-            "open_date": start_date,
-            "close_date": end_date,
+            "open_date": display_date(start_date),
+            "close_date": display_date(end_date),
         },
     )
 
@@ -776,8 +795,8 @@ def preview_quest(change):
         "payload": payload,
         "name": name,
         "description": description,
-        "start_date": start_date,
-        "end_date": end_date,
+        "start_date": display_date(start_date),
+        "end_date": display_date(end_date),
         "max_completions": max_completions,
         "building_label": BUILDING_LABELS.get(building),
         "max_per_character": max_per_character,
@@ -835,8 +854,8 @@ def preview_rotation(change):
         "change": change,
         "payload": payload,
         "name": name,
-        "start_date": start_date,
-        "end_date": end_date,
+        "start_date": display_date(start_date),
+        "end_date": display_date(end_date),
         "shops": shop_rows,
         "has_shops": bool(shop_rows),
     }

@@ -22,23 +22,12 @@
   {% if include_quests %}<input type="hidden" name="quests" value="1">{% endif %}
   {% if include_map %}<input type="hidden" name="map" value="1">{% endif %}
   <div class="wm-toolbar" role="toolbar" aria-label="Print actions">
-    <button type="submit" class="btn btn-sm btn-primary wm-print-btn">{% include "components/icon.html" with name="printer" %} Print</button>
+    {% include "components/print_button.html" with submit=True %}
   </div>
   <div data-print-note></div>
 </form>
 <p class="no-print wm-print-hint text-muted">If your browser still prints a header or footer, turn off Headers and footers in the print dialog.</p>
 {% endif %}
-
-<div class="no-print wm-print-options mb-3 p-3 border rounded bg-light">
-  <strong>Print Options:</strong>
-  <ul class="mb-0 mt-2">
-    <li>{% if include_sheet %}☑{% else %}☐{% endif %} Character Sheet</li>
-    <li>{% if include_items %}☑{% else %}☐{% endif %} Item Cards (all, grid)</li>
-    <li>{% if include_quests %}☑{% else %}☐{% endif %} Ready Quests</li>
-    <li>{% if include_map %}☑{% else %}☐{% endif %} Map</li>
-  </ul>
-  <p class="small text-muted mb-0">Adjust options in the dashboard modal before printing.</p>
-</div>
 
 {% if include_sheet %}
 <!-- Character Sheet Section -->
@@ -85,8 +74,8 @@
     <section class="wm-sheet-box wm-sheet-half" aria-labelledby="sheet-combat">
       <h2 class="wm-sheet-box-title" id="sheet-combat">Combat</h2>
       <dl class="wm-sheet-stats">
-        <dt>AC</dt><dd>{% if character.armor_class is not None %}{{ character.armor_class }}{% else %}&mdash;{% endif %}</dd>
-        <dt>Max HP</dt><dd>{% if character.max_hp is not None %}{{ character.max_hp }}{% else %}&mdash;{% endif %}</dd>
+        <dt>AC</dt><dd>{% if combat.ac is not None %}{{ combat.ac }}{% else %}&mdash;{% endif %}</dd>
+        <dt>Max HP</dt><dd>{% if combat.max_hp is not None %}{{ combat.max_hp }}{% else %}&mdash;{% endif %}</dd>
         <dt>Passive Perception</dt><dd>{{ passive_perception }}</dd>
         <dt>XP</dt><dd>{% if character.xp is not None %}{{ character.xp }}{% else %}&mdash;{% endif %}</dd>
       </dl>
@@ -141,10 +130,11 @@
 {% if include_quests %}
 <!-- Ready Quests Section -->
 {% if ready_quests %}
-{% for quest in ready_quests %}
-{% include "quests/_notice.html" with quest=quest character=character stamp="ready" heading="h2" large=True hide_title=False %}
-<hr class="wm-pass-rule">
-{% endfor %}
+  <ul class="wm-board-grid">
+    {% for quest in ready_quests %}
+    <li>{% include "quests/_notice.html" with quest=quest character=character stamp="ready" heading="h2" large=True hide_title=False %}</li>
+    {% endfor %}
+  </ul>
 {% else %}
 <p class="wm-sheet-note">No quests ready to turn in.</p>
 {% endif %}
@@ -165,6 +155,6 @@
 {% endif %}
 
 <footer class="wm-print-footer no-print mt-4 text-center text-muted small">
-  Session pack for {{ character.name }} &middot; {{ club.name }} &middot; Printed {{ printed_on|date:"Y-m-d" }}
+  Session pack for {{ character.name }} &middot; {{ club.name }} &middot; Printed {{ printed_on|date }}
 </footer>
 {% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Site feedback tokens{% endblock %}
+{% block content %}
+{% url 'site_feedback' as back_url %}{% include "components/back_link.html" with url=back_url label="Back to site feedback" %}
+{% include "components/page_header.html" with title="Site feedback tokens" subtitle="Tokens that let the development agent read site feedback and mark it handled. They reach no club." %}
+{% if new_secret %}
+<div class="alert alert-warning wm-alert wm-alert--warning wm-code-wrap" role="alert">
+  {% include "components/icon.html" with name="exclamation-triangle-fill" %}
+  <div>
+    <span class="wm-alert-title">Copy this token now. It will not be shown again.</span>
+    <p><code id="new-secret">{{ new_secret }}</code></p>
+    <p>Send it as the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+  </div>
+</div>
+{% endif %}
+
+{% include "components/card_open.html" with title="MCP URL" %}
+  <p class="wm-code-wrap m-0"><code>{{ mcp_url }}</code></p>
+{% include "components/card_close.html" %}
+
+{% include "components/card_open.html" with title="Tokens" %}
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+  <thead>
+    <tr><th>Label</th><th>Prefix</th><th class="wm-col-optional">Created by</th><th class="wm-col-optional">Created</th><th>Expires</th><th class="wm-col-optional">Last used</th><th>Status</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for t in tokens %}
+    <tr>
+      <td>{{ t.label }}</td>
+      <td><code>{{ t.token_prefix }}…</code></td>
+      <td class="wm-col-optional">{{ t.created_by.display_name }}</td>
+      <td class="wm-col-optional">{{ t.created|date:"DATETIME_FORMAT" }}</td>
+      <td>{{ t.expires_at|date:"DATETIME_FORMAT" }}</td>
+      <td class="wm-col-optional">{{ t.last_used_at|date:"DATETIME_FORMAT"|default:"never" }}</td>
+      <td>
+        {% if t.revoked_at %}
+          {% include "components/badge.html" with status="neutral" text="Revoked" %}
+        {% elif t.is_expired %}
+          {% include "components/badge.html" with status="danger" text="Expired" %}
+        {% else %}
+          {% include "components/badge.html" with status="success" text="Active" %}
+        {% endif %}
+      </td>
+      <td class="actions">
+        {% if not t.revoked_at %}
+        <form method="post" action="{% url 'site_feedback_token_revoke' t.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    {% include "components/data_table_empty.html" with cols=8 text="No tokens yet." %}
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "components/card_close.html" %}
+
+{% include "components/card_open.html" with title="New token" %}
+  <p class="text-muted">A new token expires after {{ expiry_days }} days.</p>
+  {% include "components/form_layout.html" with form=form submit_label="Create token" %}
+{% include "components/card_close.html" %}
+{% endblock %}

@@ -6,9 +6,12 @@
     if (!form) return;
     var hint = form.querySelector("[data-rarity-hint]");
     if (!hint) return;
-    hint.querySelectorAll("[data-rarity-item]").forEach(function (el) {
-      el.hidden = !!select.value && el.getAttribute("data-rarity-item") !== select.value;
-    });
+    if (!hint._texts) {
+      try { hint._texts = JSON.parse(hint.getAttribute("data-rarity-texts") || "{}"); }
+      catch (err) { hint._texts = {}; }
+    }
+    var text = hint._texts[select.value] || hint._texts[""];
+    if (text) hint.textContent = text;
   }
   function init() {
     document.querySelectorAll("select[data-rarity-select]").forEach(update);

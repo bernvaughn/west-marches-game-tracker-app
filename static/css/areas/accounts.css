@@ -206,11 +206,32 @@
 /* Overrides Bootstrap h-100 on the card partials so each card keeps its own height. */
 .wm-dashboard-grid > * { height: auto !important; }
 
-/* Lead cards (next session, then ready-to-do) sit above the awards and the
-   grid. auto-fit lets two cards share a wide row; one card takes full width. */
+/* Lead cards: character card, to-do list, then Upcoming sessions, above the
+   awards and the grid. One column below 992px; from 992px the character card
+   and the to-do list share a row and Upcoming sessions spans it. */
 .wm-dashboard-lead {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   margin-bottom: var(--wm-space-4);
+}
+.wm-dashboard-lead > .wm-dashboard-header { margin-bottom: 0; }
+@media (min-width: 992px) {
+  .wm-dashboard-lead { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wm-dashboard-lead > .wm-ready { grid-column: auto; }
+  .wm-dashboard-lead > #dashboard-card-next_session { grid-column: 1 / -1; }
+}
+
+/* "See all" fold inside a dashboard card. */
+.wm-dashboard-more > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: var(--wm-space-2) var(--wm-space-3);
+  font-weight: 600;
+  border-top: 1px solid var(--wm-border);
+}
+.wm-dashboard-more > summary:focus-visible { outline: 2px solid var(--wm-accent); outline-offset: -2px; }
+@media (max-width: 575.98px) {
+  .wm-dashboard-more > summary { min-height: var(--wm-size-touch); }
 }
 
 .wm-dashboard-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--wm-space-3); }
@@ -547,11 +568,9 @@
     min-width: var(--wm-size-touch);
   }
 
-  /* Inbox: fixed 2-column grid so every row has the same sticky width regardless of icon count. */
-  #inbox-list .wm-row-actions {
-    display: grid;
-    grid-template-columns: repeat(2, var(--wm-size-touch));
-  }
+  /* Inbox: stack each button group so the worded cell fits at 390 px. */
+  .wm-inbox-actions .btn-group { flex-direction: column; align-items: stretch; }
+  .wm-inbox-actions .btn-group > .btn { border-radius: var(--bs-btn-border-radius); }
 
   /* Review page: checkbox labels and sort links reach 44 px tap target. */
   .wm-data-table .wm-check-tap,
@@ -687,3 +706,5 @@
   --bs-btn-active-bg: var(--wm-text);
   --bs-btn-active-color: var(--wm-surface);
 }
+
+.wm-inbox-actions .btn { white-space: nowrap; }

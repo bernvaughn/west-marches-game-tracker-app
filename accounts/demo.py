@@ -66,3 +66,36 @@ def seed(*, usable_passwords=True, site_admin=True):
     WhitelistEntry.objects.get_or_create(club=club, email="newplayer@example.com")
 
     return club, password
+
+
+def seed_invites(club):
+    """Seed a live and an expired invite link and one person waiting to join.
+
+    Invite links are off in the demo site, so nothing is seeded then.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from .invites import create_link, links_enabled, request_to_join
+    from .models import ClubInviteLink, JoinRequest
+
+    if not links_enabled():
+        return
+    gm = User.objects.get(email="gm@example.com")
+    live = ClubInviteLink.objects.filter(club=club, label="Discord #recruiting").first()
+    if live is None:
+        live = create_link(club, created_by=gm, days=30, label="Discord #recruiting")
+    if not ClubInviteLink.objects.filter(club=club, label="Autumn one-shot sign-up").exists():
+        old = create_link(club, created_by=gm, days=1, label="Autumn one-shot sign-up")
+        now = timezone.now()
+        ClubInviteLink.objects.filter(pk=old.pk).update(
+            created_at=now - timedelta(days=9), expires_at=now - timedelta(days=2)
+        )
+    rowan = User.objects.filter(email="rowan@example.com").first()
+    if rowan is None:
+        rowan = User.objects.create_user(
+            "rowan@example.com", password=None, display_name="Rowan", must_change_password=False
+        )
+    if not JoinRequest.objects.filter(club=club, user=rowan).exists():
+        request_to_join(live, rowan)

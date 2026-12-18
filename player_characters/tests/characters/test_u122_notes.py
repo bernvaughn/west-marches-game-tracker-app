@@ -95,7 +95,7 @@ def test_sheet_shows_add_note_button_for_owned_item_without_note(club, login, pl
     note_url = reverse("characters:note", args=[club.slug, owned.pk, item.pk])
     assert note_url in body
     assert 'aria-label="Add note"' in body
-    assert 'title="Add your own note about this item."' in body
+    assert "Add note</a>" in body
     assert '#sticky"' in body
 
 

@@ -1,0 +1,3 @@
+summary = "Request pills now say who acts next, for example \"Waiting for an admin to decide\" or \"Waiting for a reply\"."
+audience = "everyone"
+stories = ["U695"]

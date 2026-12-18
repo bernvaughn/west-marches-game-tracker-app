@@ -43,6 +43,7 @@ def test_list_all_types_and_paging(call, gm_secret, club):
         "is_active",
         "sort_order",
         "edition",
+        "is_srd",
     }
     err, res = call(gm_secret, "list_character_options", offset=data["total"] - 1)
     assert not _payload(res)["has_more"]
@@ -143,3 +144,12 @@ def test_describe_mcp_documents_tools(describe_via_mcp, gm_secret):
     keys = {k["key"] for k in index["kinds"]}
     assert {"character_option_create", "character_option_update"} <= keys
     assert "60 characters" in data["character_options_rule"]
+
+
+@pytest.mark.story("U712")
+def test_list_returns_is_srd(call, gm_secret, club):
+    seed_default_options(club)
+    _, res = call(gm_secret, "list_character_options", limit=100)
+    marks = {o["name"]: o["is_srd"] for o in _payload(res)["options"]}
+    assert marks["Elf"] is True
+    assert marks["Aasimar"] is False

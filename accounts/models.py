@@ -432,6 +432,7 @@ class Message(models.Model):
         STOCK_REQUEST = "stock_request", "Stock request"
         STARTING_REQUEST = "starting_request", "Starting request"
         MAGIC_ITEM_REQUEST = "magic_item_request", "Magic item request"
+        REWARD_REQUEST = "reward_request", "Rewards earned in play"
 
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="messages")
@@ -517,9 +518,68 @@ class SiteFeedback(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     source = models.CharField(max_length=10, choices=Source.choices, default=Source.FORM)
     created = models.DateTimeField(auto_now_add=True)
+    dev_link = models.URLField(max_length=500, blank=True, db_default="")
+    status_note = models.CharField(max_length=500, blank=True, db_default="")
+    status_changed_at = models.DateTimeField(null=True, blank=True)
+    status_changed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    status_changed_by_token = models.ForeignKey(
+        "agent_access.SiteFeedbackToken",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
 
     class Meta:
         ordering = ["-created"]
 
     def __str__(self):
         return f"SiteFeedback {self.pk} ({self.get_kind_display()})"
+
+    @property
+    def changed_by_label(self):
+        return _changed_by_label(self.status_changed_by, self.status_changed_by_token)
+
+
+def _changed_by_label(user, token):
+    """Name who changed a status. Never the email address."""
+    if token is not None:
+        return f"agent token {token.label}"
+    if user is not None:
+        return user.display_name or f"User {user.pk}"
+    return "unknown"
+
+
+class SiteFeedbackStatusChange(models.Model):
+    """One row per status change on a site feedback item."""
+
+    feedback = models.ForeignKey(
+        SiteFeedback, on_delete=models.CASCADE, related_name="status_changes"
+    )
+    from_status = models.CharField(max_length=10, choices=SiteFeedback.Status.choices)
+    to_status = models.CharField(max_length=10, choices=SiteFeedback.Status.choices)
+    note = models.CharField(max_length=500, blank=True)
+    dev_link = models.URLField(max_length=500, blank=True)
+    changed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    changed_by_token = models.ForeignKey(
+        "agent_access.SiteFeedbackToken",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created", "id"]
+
+    def __str__(self):
+        return f"{self.from_status} -> {self.to_status}"
+
+    @property
+    def changed_by_label(self):
+        return _changed_by_label(self.changed_by, self.changed_by_token)

@@ -1,0 +1,11 @@
+<section class="wm-sheet-box wm-sheet-full wm-sheet-numbers" aria-labelledby="sheet-numbers">
+  <h2 class="wm-sheet-box-title" id="sheet-numbers">Numbers</h2>
+  {% for group in groups %}
+  <h3 class="wm-sheet-subtitle">{{ group.title }}</h3>
+  {% for w in group.numbers %}{% include "character_build/_number_working.html" %}{% endfor %}
+  {% endfor %}
+  <details>
+    <summary>{{ skills.title }}</summary>
+    {% for w in skills.numbers %}{% include "character_build/_number_working.html" %}{% endfor %}
+  </details>
+</section>

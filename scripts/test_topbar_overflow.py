@@ -17,6 +17,8 @@ Run with: uv run pytest -m browser scripts/test_topbar_overflow.py
 """
 
 import re
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -610,6 +612,72 @@ def test_bottom_bar_on_phone():
                         assert bar_order == ["Home", "Character", "Town", "Sessions", "More"], (
                             bar_order
                         )
+                    finally:
+                        context.close()
+                finally:
+                    browser.close()
+
+
+SOLO_SEED = (
+    "from accounts.models import Club, Membership, User\n"
+    "from player_characters.models import Character\n"
+    "import os\n"
+    "u = User.objects.create_user(email='solo@example.com',"
+    " password=os.environ['DEMO_PASSWORD'], must_change_password=False)\n"
+    "m = Membership.objects.create(user=u, club=Club.objects.get(slug='demo'))\n"
+    "Character.objects.create(club=m.club, owner=m, name='Solo Tester')\n"
+)
+
+
+@pytest.mark.browser
+@pytest.mark.story("U684")
+@pytest.mark.story("U685")
+def test_phone_top_bar_portrait_and_full_club_name():
+    with tempfile.TemporaryDirectory(prefix="topbar-portrait-") as td:
+        env = fresh_demo_db(Path(td) / "demo.sqlite3")
+        subprocess.run(
+            [sys.executable, "manage.py", "shell", "-c", SOLO_SEED],
+            env=env,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    for scheme in ("light", "dark"):
+                        for email in ("alice@example.com", "solo@example.com"):
+                            context = browser.new_context(
+                                viewport={"width": 390, "height": HEIGHT}, color_scheme=scheme
+                            )
+                            page = context.new_page()
+                            try:
+                                login(page, server.base_url, email, env["DEMO_PASSWORD"])
+                                page.goto(f"{server.base_url}/c/demo/", wait_until="networkidle")
+                                tag = f"{email} {scheme} @390"
+                                assert page.get_attribute("html", "data-bs-theme") == scheme
+                                width, inner = page.evaluate(
+                                    "[document.documentElement.scrollWidth, window.innerWidth]"
+                                )
+                                assert width <= inner, f"{tag}: sideways scroll"
+                                name = page.locator(".site-header .club-name")
+                                assert name.inner_text().strip() == "Demo Marches"
+                                assert name.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), tag
+                                assert page.locator(".club-switcher .dropdown-toggle").count() == 0
+                                portrait = page.locator(".site-header .wm-portrait").first
+                                box = portrait.bounding_box()
+                                assert box and box["width"] > 0, f"{tag}: no portrait"
+                                text = page.locator(".site-header .character-name-text").first
+                                text_box = text.bounding_box()
+                                assert text_box is None or text_box["width"] <= 1, tag
+                            finally:
+                                context.close()
+                    context = browser.new_context(viewport={"width": 1280, "height": HEIGHT})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "alice@example.com", env["DEMO_PASSWORD"])
+                        page.goto(f"{server.base_url}/c/demo/", wait_until="networkidle")
+                        assert page.locator(".site-header .character-name-text").first.is_visible()
                     finally:
                         context.close()
                 finally:

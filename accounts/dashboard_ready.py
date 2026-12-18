@@ -29,6 +29,7 @@ from player_characters.models import ABILITIES
 from player_characters.player_shop import listed_rows
 from player_characters.sheet import xp_progress
 from quests.models import Quest, QuestRequirement
+from rewards.todo import reward_rows
 from shops.services import has_healing_potions
 from starting_equipment.models import StartingEquipmentTemplate
 
@@ -265,6 +266,12 @@ def _rumour_rows(club, membership):
     ]
 
 
+def _defers_rewards(request):
+    """True on the full dashboard page, which loads the reward rows after the page."""
+    match = getattr(request, "resolver_match", None)
+    return getattr(match, "url_name", None) == "player_dashboard"
+
+
 def build_ready(request, club, character, membership, now):
     """Build the ready-card context dict.
 
@@ -297,6 +304,11 @@ def build_ready(request, club, character, membership, now):
                 "done": answer != "none",
             }
         )
+
+    # --- Session rewards and items from before the app -------------------
+    # The full dashboard page leaves these to a fragment, to keep its query budget.
+    if not _defers_rewards(request):
+        rows.extend(reward_rows(request, club, character, membership))
 
     # --- Rumour to chase (per member, open rumours only) -----------------
     if "sessions" in enabled and membership is not None:
@@ -549,7 +561,26 @@ class ReadyDashboardProvider(BaseDashboardProvider):
         has_potions = "shops" in set(enabled_features(club)) and has_healing_potions(
             club, timezone.localdate()
         )
-        return {**cached, "has_potions": has_potions}
+        # Optional rows live outside build_ready, so no count or badge sees them.
+        optional_rows = []
+        if has_potions:
+            url = reverse("accounts:quick_action_buy_potions", args=[club.slug])
+            optional_rows.append(
+                {
+                    "key": "buy_potions",
+                    "label": "Buy healing potions",
+                    "detail": None,
+                    "optional": True,
+                    "done": False,
+                    "url": url,
+                    "modal_url": url,
+                }
+            )
+        return {
+            **cached,
+            "optional_rows": optional_rows,
+            "defer_rewards": _defers_rewards(request),
+        }
 
     def should_show(self, request, club, character, membership):
         # Always render so the partial endpoint returns 200 for the refresh.

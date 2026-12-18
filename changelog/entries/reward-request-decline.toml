@@ -1,0 +1,3 @@
+summary = "Game masters can decline a player's reward request with a short note. The player sees the note in a notice and on their rewards page."
+audience = "gm"
+stories = ["U706"]

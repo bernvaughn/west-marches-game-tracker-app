@@ -230,6 +230,15 @@ class MessagesDashboardProvider(BaseDashboardProvider):
                 "subtext": "Send a message to club admins",
             },
         ]
+        if character is not None and life.can_act(character):
+            message_items.append(
+                {
+                    "label": "Ask for missing rewards",
+                    "url": reverse("rewards:request_new", args=[club.slug, character.pk]),
+                    "icon": "gift",
+                    "subtext": "Loot, XP or points you earned in play",
+                }
+            )
 
         return {
             "message_items": message_items,
@@ -295,6 +304,13 @@ class MapDashboardProvider(BaseDashboardProvider):
         return result.total_uncredited > 0
 
 
+PLAYER_MESSAGE_STATUS_WORDS = {
+    Message.Status.OPEN: "Waiting for a reply",
+    Message.Status.HANDLED: "Answered",
+    Message.Status.CLOSED: "Closed",
+}
+
+
 class MyMessagesDashboardProvider(BaseDashboardProvider):
     """Dashboard widget showing player's sent messages with status."""
 
@@ -312,9 +328,6 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
             if not subject:
                 subject = "Message to Admins"
 
-            # Status badge
-            status_badge_class = self._get_status_badge_class(msg.status)
-
             # Admin note preview (if handled/closed)
             admin_note_preview = None
             if msg.status in (Message.Status.HANDLED, Message.Status.CLOSED):
@@ -326,8 +339,9 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
                     "subject": subject,
                     "sent_date": msg.created,
                     "status": msg.status,
-                    "status_display": msg.get_status_display(),
-                    "status_badge_class": status_badge_class,
+                    "status_display": PLAYER_MESSAGE_STATUS_WORDS.get(
+                        msg.status, msg.get_status_display()
+                    ),
                     "admin_note_preview": admin_note_preview,
                     "detail_url": reverse("accounts:message_detail", args=[club.slug, msg.pk]),
                 }
@@ -350,16 +364,6 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
                 .order_by("-created")[:20]
             ),
         )
-
-    def _get_status_badge_class(self, status):
-        """Return Bootstrap badge class for message status."""
-        if status == Message.Status.OPEN:
-            return "text-bg-warning"
-        elif status == Message.Status.HANDLED:
-            return "text-bg-success"
-        elif status == Message.Status.CLOSED:
-            return "text-bg-secondary"
-        return "text-bg-light"
 
     def _get_admin_note_preview(self, message):
         """Get a preview of admin response from the message."""

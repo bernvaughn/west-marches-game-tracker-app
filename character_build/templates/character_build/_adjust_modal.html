@@ -1,0 +1,35 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+<form method="post" action="{{ action_url }}" hx-post="{{ action_url }}" hx-target="#app-modal .modal-content">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}Adjust {{ w.label }}{% endblock %}
+{% block body %}
+{% include "character_build/_number_working.html" %}
+{% if form.non_field_errors %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert"><div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+<div class="mb-3">
+  <label class="form-label" for="{{ form.amount.id_for_label }}">Amount (plus or minus)</label>
+  {{ form.amount }}
+  {% for e in form.amount.errors %}<span class="error text-danger d-block" role="alert">{{ e }}</span>{% endfor %}
+</div>
+<div class="mb-3">
+  <label class="form-label" for="{{ form.note.id_for_label }}">Note</label>
+  {{ form.note }}
+  {% for e in form.note.errors %}<span class="error text-danger d-block" role="alert">{{ e }}</span>{% endfor %}
+</div>
+{% if changes %}
+<h3 class="wm-sheet-subtitle">Last changes</h3>
+<ul class="wm-build-rows">
+  {% for c in changes %}
+  <li class="wm-build-row wm-number-line"><span class="wm-build-name">{{ c.get_action_display }}</span><span class="wm-build-mod">{% if c.old_amount is not None %}{{ c.old_amount }}{% else %}none{% endif %} to {% if c.new_amount is not None %}{{ c.new_amount }}{% else %}none{% endif %}</span><span class="wm-build-src">{{ c.note }}{% if c.by %} by {{ c.by.user }}{% endif %}, {{ c.at|date:"Y-m-d H:i" }}</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% if has_row %}<button class="btn btn-outline-danger" type="submit" name="action" value="clear" formnovalidate>Clear</button>{% endif %}
+<button class="btn btn-primary" type="submit">Save</button>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% comment %}One My messages row. Context: row.{% endcomment %}
+<li class="list-group-item px-3 py-2">
+  <div class="d-flex flex-column gap-2">
+    <div class="flex-grow-1">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <strong class="mb-0">{{ row.subject }}</strong>
+        {% include "components/status_badge.html" with value=row.status text=row.status_display %}
+      </div>
+      <div class="text-muted small mt-1">
+        <span>{{ row.sent_date|date }}</span>
+        {% if row.message.character %}
+          <span class="mx-2">·</span>
+          <span class="text-muted">{{ row.message.character.name }}</span>
+        {% endif %}
+      </div>
+      {% if row.admin_note_preview %}
+      <div class="text-muted small mt-1 fst-italic">
+        {{ row.admin_note_preview }}
+      </div>
+      {% endif %}
+    </div>
+    <a href="{{ row.detail_url }}" class="btn btn-sm btn-outline-primary mt-2 align-self-start">
+      {% include "components/icon.html" with name="eye" class="me-1" %}
+      View response
+    </a>
+  </div>
+</li>

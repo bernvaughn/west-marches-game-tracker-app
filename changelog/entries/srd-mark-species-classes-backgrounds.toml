@@ -1,0 +1,4 @@
+summary = "Species, classes and backgrounds from the SRD now show an SRD mark on the options lists. SRD feats and subclasses show it in the choices picker."
+audience = "everyone"
+stories = ["U712"]
+agent_fields = ["list_character_options.is_srd"]

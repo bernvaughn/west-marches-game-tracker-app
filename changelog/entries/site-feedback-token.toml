@@ -1,0 +1,4 @@
+summary = "Site admins can create a token that lets the development agent read site feedback and mark items handled or closed. The feedback page shows each note, link and who changed it."
+audience = "admin"
+stories = ["A95", "U710"]
+agent_tools = ["list_site_feedback", "get_site_feedback", "set_site_feedback_status"]

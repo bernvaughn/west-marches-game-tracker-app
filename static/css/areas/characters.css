@@ -359,6 +359,10 @@
 .wm-item-card-uses { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em; margin: 0 0 0.4em; }
 .wm-use-circle { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid currentColor; border-radius: 50%; background: transparent; }
 .wm-inline-number { display: inline-block; width: 5em !important; vertical-align: baseline; }
+/* Inventory row Actions menu and the favourite star beside the item name. */
+.wm-fav-mark { color: var(--wm-accent); flex: none; line-height: 1; font-size: var(--wm-text-sm); }
+.wm-row-menu form { margin: 0; }
+.wm-row-menu .dropdown-item { display: flex; align-items: center; gap: var(--wm-space-2); }
 /* Phone inventory: each row is the item on one line and its actions on the next, so the
    buttons never squeeze the name. Only the Item column shows here besides the actions. */
 @media screen and (max-width: 575.98px) {
@@ -373,9 +377,10 @@
     display: block; position: static; width: 100%; white-space: normal; border-left: 0; padding-top: 0;
   }
   .wm-sheet-inventory .wm-row-actions { display: flex; flex-wrap: wrap; white-space: normal; gap: var(--wm-space-1); }
-  .wm-sheet-inventory .wm-row-actions :is(.btn, .wm-favorite-btn) {
+  .wm-sheet-inventory .wm-row-actions .btn {
     min-width: var(--wm-size-touch); min-height: var(--wm-size-touch);
   }
+  .wm-sheet-inventory .wm-row-menu .dropdown-item { min-height: var(--wm-size-touch); }
   .wm-sheet-inventory .wm-sheet-item-name { overflow-wrap: break-word; }
 }
 

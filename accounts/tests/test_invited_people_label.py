@@ -11,7 +11,7 @@ def test_invited_page_serves_with_new_labels(club, club_admin, login):
     assert url.endswith("/accounts/invited/")
     r = login(club_admin).get(url)
     assert r.status_code == 200
-    assert b"Invited people" in r.content and b"Invited emails" in r.content
+    assert b"Invites" in r.content and b"Invited emails" in r.content
     assert b"Whitelist" not in r.content
 
 
@@ -23,12 +23,13 @@ def test_old_path_redirects_with_query(club, club_admin, login):
 
 
 @pytest.mark.story("U560")
-def test_menu_and_people_action_say_invited_people(club, club_admin, login):
+def test_menu_and_people_action_say_invites(club, club_admin, login):
     c = login(club_admin)
     home = c.get(reverse("club_home", args=[club.slug]))
-    assert b"Invited people" in home.content and b"Whitelist" not in home.content
+    assert b"Invites" in home.content and b"Whitelist" not in home.content
+    assert b"Invited people" not in home.content
     people = c.get(reverse("accounts:index", args=[club.slug]))
-    assert b"Invited people" in people.content
+    assert b"Invites" in people.content
 
 
 @pytest.mark.story("U560")

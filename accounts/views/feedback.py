@@ -13,6 +13,7 @@ from ..forms.inbox import StatusForm
 from ..models import Club, SiteFeedback
 from ..permissions import site_admin_required
 from ..ratelimit import rate_limit
+from ..site_feedback_status import change_status
 
 FEEDBACK_LIMIT = 10
 FEEDBACK_WINDOW = 60 * 60  # 10 per hour per user
@@ -84,7 +85,9 @@ def feedback_list(request):
     kind = request.GET.get("kind", "all")
     if kind not in dict(SiteFeedback.Kind.choices):
         kind = "all"
-    qs = SiteFeedback.objects.select_related("user", "club").all()
+    qs = SiteFeedback.objects.select_related(
+        "user", "club", "status_changed_by", "status_changed_by_token"
+    )
     if status != "all":
         qs = qs.filter(status=status)
     if kind != "all":
@@ -109,6 +112,9 @@ def feedback_status(request, pk):
     form = StatusForm(request.POST)
     if not form.is_valid():
         return HttpResponseBadRequest("Invalid status")
-    feedback.status = form.cleaned_data["status"]
-    feedback.save(update_fields=["status"])
+    note = request.POST.get("note", "")
+    try:
+        change_status(feedback, form.cleaned_data["status"], note=note, user=request.user)
+    except ValueError as exc:
+        return HttpResponseBadRequest(str(exc))
     return redirect("site_feedback")

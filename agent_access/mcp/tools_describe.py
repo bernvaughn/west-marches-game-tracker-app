@@ -363,7 +363,7 @@ def describe_all(ctx) -> dict[str, Any]:
 
     # 3. MCP feature flags for the toggled features (shops, quests, downtime).
     # Always present so clients that read them do not break.
-    MCP_FEATURES = ("shops", "quests", "downtime", "map")
+    MCP_FEATURES = ("shops", "quests", "downtime", "map", "sessions")
     features_out = []
     off_labels = []
     for key in MCP_FEATURES:
@@ -542,6 +542,11 @@ def describe_all(ctx) -> dict[str, Any]:
         "starting equipment lines, plus aggregate counts (characters holding, stalls, "
         "starting requests, magic slots, pending batch lines). Each list is capped at "
         "25 rows with a total count. GM-only unknown slots are hidden for non-GM callers. "
+        "propose_item_retire takes an optional replace_with (name, item_id, or "
+        "base_item_id with enchantment_id and choice); approval swaps every copy one "
+        "for one with no coin change, and undo swaps them back. In a bundle, "
+        "item_retires entries may use item_ref, base_item_ref and enchantment_ref in "
+        "replace_with. "
         "Warn-only: propose_item_retire and propose_item_update (when renaming) include "
         "a 'warnings' list summarizing references. validate also returns warnings for "
         "these kinds. Admin review page shows a 'Where this item is used' card. "
@@ -844,6 +849,12 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_quest_retire",
         ),
         ("weight_rule",),
+    ),
+    "sessions": (
+        "Play sessions: dates, notes, recap and who played.",
+        "sessions",
+        ("list_sessions", "get_session"),
+        (),
     ),
     "map": (
         "Maps and map terrain.",

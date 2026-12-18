@@ -128,8 +128,8 @@ def test_seed_twice_is_idempotent(capsys):
 
 def test_balances_and_shops():
     call_command("seed_demo")
-    assert coin_balance(Character.objects.get(name="Aria Windrunner")) == 5000
-    assert coin_balance(Character.objects.get(name="Borin Stonefist")) == 2000
+    assert coin_balance(Character.objects.get(name="Aria Windrunner")) == 5200
+    assert coin_balance(Character.objects.get(name="Borin Stonefist")) == 2700
     today = datetime.date.today()
     rotations = Rotation.objects.all()
     assert rotations.filter(close_date__isnull=True, open_date__lte=today).exists()
@@ -263,7 +263,7 @@ def test_tilda_has_unopened_priests_pack_that_opens():
     assert opening.result
     held = available_items(tilda)
     assert held.get(pack.pk, 0) == 0
-    assert held[Item.objects.get(club=club, name="Censer").pk] == 1
+    assert held[Item.objects.get(club=club, name="Holy Water").pk] == 1
 
 
 def test_stacked_items_exist():

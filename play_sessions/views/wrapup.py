@@ -12,6 +12,7 @@ from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime.services import DowntimeError, InsufficientPoints
 from ledger.parcels import parcel_from_query, parcels_for
 from ledger.services import LedgerError
+from rewards.wrapup import mark_handled, merge_into, open_requests, reopen_for, ticked_pks
 
 from ..models import PlaySession, SessionSettings, SessionWrapup
 from ..wrapup import WrapupError, WrapupExists, WrapupNotUndoable, save_wrapup, undo_wrapup
@@ -77,11 +78,15 @@ def wrapup(request, club_slug, pk):
     parcel = parcel_from_query(request) if request.method == "GET" else None
     if request.method == "POST":
         form = WrapupForm(request.POST, session=session, club=club)
+        ticked = ticked_pks(request.POST)
         if form.is_valid():
             try:
                 with transaction.atomic():
                     use_once_token(request)
-                    save_wrapup(session, request.user, form.wrapup_data())
+                    data = form.wrapup_data()
+                    merge_into(data, ticked, session)
+                    saved = save_wrapup(session, request.user, data)
+                    mark_handled(ticked, saved, request.user)
             except DuplicateSubmit:
                 messages.info(request, DUPLICATE_MESSAGE)
                 return redirect(here)
@@ -106,6 +111,8 @@ def wrapup(request, club_slug, pk):
         selected_parcel=parcel_from_query(request),
         award_points=award_points,
         give_text=form.give_text(),
+        wrapup_requests=open_requests(session),
+        wrapup_ticked=set(ticked) if request.method == "POST" else None,
     )
     return render(request, "play_sessions/wrapup.html", context)
 
@@ -130,6 +137,7 @@ def wrapup_undo(request, club_slug, pk):
                 messages.info(request, "Nothing to undo.")
                 return redirect(here)
             undo_wrapup(active, request.user)
+            reopen_for(active)
     except DuplicateSubmit:
         messages.info(request, DUPLICATE_MESSAGE)
     except (WrapupNotUndoable, InsufficientPoints) as exc:

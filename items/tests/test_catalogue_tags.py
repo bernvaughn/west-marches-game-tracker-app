@@ -419,7 +419,7 @@ def test_clear_link_drops_tags_keeps_retired(login, club_admin, club, items_with
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(content, "html.parser")
-    clear_link = _find_link(soup, "Clear")
+    clear_link = _find_link(soup, "Reset")
     assert clear_link is not None
     clear_href = clear_link.get("href", "")
     assert "tag=" not in clear_href

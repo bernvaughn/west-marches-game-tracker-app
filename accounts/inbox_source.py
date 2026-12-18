@@ -17,7 +17,11 @@ from .review_inbox import (
 )
 
 # Their decision lives in starting_equipment, which also settles the request.
-GRANT_KINDS = {Message.Kind.STARTING_REQUEST, Message.Kind.MAGIC_ITEM_REQUEST}
+GRANT_KINDS = {
+    Message.Kind.STARTING_REQUEST,
+    Message.Kind.MAGIC_ITEM_REQUEST,
+    Message.Kind.REWARD_REQUEST,
+}
 
 
 def _title(msg):
@@ -52,6 +56,8 @@ class MessageInboxSource:
 
     def _open_url(self, request, msg):
         slug = request.club.slug
+        if msg.kind == Message.Kind.REWARD_REQUEST:
+            return reverse("rewards:grant", args=[slug, msg.reward_request.pk])
         if msg.kind in GRANT_KINDS:
             return reverse("accounts:message_inbox", args=[slug]) + f"?status=open&kind={msg.kind}"
         return reverse("accounts:message_detail", args=[slug, msg.pk])
@@ -60,7 +66,7 @@ class MessageInboxSource:
         qs = (
             Message.objects.for_club(request.club)
             .filter(status=Message.Status.OPEN)
-            .select_related("sender__user", "character")
+            .select_related("sender__user", "character", "reward_request")
             .order_by("created", "pk")
         )
         return [

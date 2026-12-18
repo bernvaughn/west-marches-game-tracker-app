@@ -796,6 +796,7 @@ class Walker:
         btn = row.locator("a[aria-label='Give map credit']")
         if btn.count() == 0:
             return self.ck("Give map credit button", "button on the row", "missing", False)
+        row.locator(".wm-inbox-give-toggle").first.click()
         btn.first.click()
         shown = self.modal_shown()
         if shown:

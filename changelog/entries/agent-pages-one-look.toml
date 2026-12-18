@@ -1,0 +1,3 @@
+summary = "Agent review pages show dates as 18 Dec 2026 and show a clear panel when a list is empty."
+audience = "gm"
+stories = ["U640", "U660"]

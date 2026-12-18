@@ -1,0 +1,30 @@
+{% extends "components/modal_frame.html" %}
+{% comment %}Retire form and its confirm step. Context: item, form, preview (confirm step), replacement, modal, action.{% endcomment %}
+{% block content %}
+<form method="post" action="{{ action }}"{% if modal %} hx-post="{{ action }}" hx-target="#app-modal .modal-content"{% endif %}>
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}Retire {{ item.name }}{% endblock %}
+{% block body %}
+{% if preview %}
+  <input type="hidden" name="replace_with" value="{{ replacement.pk }}">
+  <input type="hidden" name="confirm" value="1">
+  {% include "items/_replacement_preview.html" %}
+  <p class="small text-body-secondary mt-2 mb-0">Restore on this page does not swap copies back.</p>
+{% else %}
+  {% for error in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endfor %}
+  <div class="mb-0">
+    <label class="form-label" for="{{ form.replace_with.id_for_label }}">{{ form.replace_with.label }}</label>
+    {{ form.replace_with }}
+    {% for error in form.replace_with.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    <div class="form-text">{{ form.replace_with.help_text }}</div>
+  </div>
+{% endif %}
+{% endblock %}
+{% block footer %}
+{% if modal %}<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% else %}<a class="btn btn-outline-secondary" href="{% url 'items:detail' club.slug item.pk %}">Cancel</a>{% endif %}
+<button class="btn btn-danger" type="submit">{% if preview %}Retire and swap copies{% else %}Retire{% endif %}</button>
+{% endblock %}

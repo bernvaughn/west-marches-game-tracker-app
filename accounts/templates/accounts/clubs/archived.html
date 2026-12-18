@@ -5,7 +5,7 @@
 {% include "components/page_header.html" with title="This club is archived." subtitle=archived_club.name %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" with title="Archived" %}
-<p>This club is archived. It is deleted on {{ delete_on|date:"j F Y" }}.</p>
+<p>This club is archived. It is deleted on {{ delete_on|date }}.</p>
 {% if can_restore %}
 <form method="post" action="{% url 'accounts:club_restore' archived_club.slug %}" class="wm-form-actions">
   {% csrf_token %}

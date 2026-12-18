@@ -1,0 +1,3 @@
+summary = "The wrap-up screen lists open reward requests from players who played. Leave Add to loot ticked to put their items and coins in the loot."
+audience = "gm"
+stories = ["U707"]

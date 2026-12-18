@@ -1,0 +1,3 @@
+summary = "The buy sheet now tells you in one sentence what you get and what you pay. Set the quantity with plus and minus buttons; the price lines sit under Price details."
+audience = "everyone"
+stories = ["U686", "U687", "U688"]

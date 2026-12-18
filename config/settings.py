@@ -1,4 +1,5 @@
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 from csp.constants import NONCE
@@ -109,6 +110,7 @@ INSTALLED_APPS = [
     "goals",
     "sandbox",
     "achievements",
+    "rewards",
 ]
 
 MIDDLEWARE = [
@@ -196,6 +198,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-us"
 FORMAT_MODULE_PATH = ["config.formats"]  # the one date format (config/formats/en/formats.py)
+# Sessions that start earlier never get a rewards to-do row.
+SESSION_REWARDS_START = datetime(2026, 12, 18, tzinfo=UTC)
+
 TIME_ZONE = os.environ.get("TIME_ZONE", "UTC")
 USE_I18N = True
 USE_TZ = True

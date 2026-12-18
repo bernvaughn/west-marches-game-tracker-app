@@ -1,0 +1,25 @@
+{% include "components/section_open.html" with title="Rewards" id="section-rewards" %}
+{% include "components/card_open.html" %}
+
+{% for row in reward_rows %}
+<div class="mb-3">
+  <div class="fw-semibold mb-1"><a href="{{ row.character_url }}">{{ row.name }}</a></div>
+  <div class="d-flex flex-wrap gap-2">
+    {% for chip in row.chips %}
+      {% if chip.url %}
+        <a class="btn btn-sm btn-outline-primary" href="{{ chip.url }}">{{ chip.label }}: {{ chip.text }}</a>
+      {% else %}
+        {% with chip_text=chip.label|add:": "|add:chip.text %}
+          {% include "components/badge.html" with status=chip.status text=chip_text %}
+        {% endwith %}
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% for chip in row.chips %}
+    {% if chip.note %}<div class="small text-muted mt-1">{{ chip.label }} declined: {{ chip.note }}</div>{% endif %}
+  {% endfor %}
+</div>
+{% endfor %}
+
+{% include "components/card_close.html" %}
+{% include "components/section_close.html" %}

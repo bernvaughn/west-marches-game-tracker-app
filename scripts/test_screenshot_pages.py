@@ -97,12 +97,70 @@ NEW_PAGES = {
 }  # fmt: skip
 
 
+# Pages added by the second coverage story.
+NEW_PAGES_2 = {
+    "achievements-give",
+    "characters-bulk-award",
+    "downtime-adventure-start",
+    "forgot-password",
+    "items-convert",
+    "items-enchantment-delete",
+    "items-tag-create",
+    "items-tag-delete",
+    "items-tag-rename",
+    "messages-detail",
+    "newsletter-correct",
+    "options-class-create",
+    "options-class-delete",
+    "options-class-edit",
+    "options-classes",
+    "options-custom-values",
+    "options-feat-create",
+    "options-subclass-create",
+    "pets-copy",
+    "pets-create",
+    "pets-detail",
+    "pets-edit",
+    "pets-manage",
+    "pets-reassign",
+    "pets-remove",
+    "pets-sell",
+    "pets-shared",
+    "play-sessions-attendance",
+    "play-sessions-calendar",
+    "play-sessions-calendar-player",
+    "play-sessions-create",
+    "play-sessions-edit",
+    "play-sessions-feed-reset-confirm",
+    "play-sessions-recap-edit",
+    "rumour-create",
+    "starting-equipment-background-entries",
+    "starting-equipment-background-entry-create",
+    "starting-equipment-background-entry-edit",
+    "starting-equipment-class-entries",
+    "starting-equipment-class-entry-create",
+    "starting-equipment-class-entry-edit",
+    "starting-equipment-level-coins",
+    "starting-equipment-level-coins-create",
+    "starting-equipment-level-coins-edit",
+    "starting-equipment-magic-entitlement-create",
+    "starting-equipment-magic-entitlement-edit",
+    "starting-equipment-magic-entitlements",
+    "starting-equipment-template-create",
+    "starting-equipment-template-detail",
+    "starting-equipment-template-edit",
+    "starting-equipment-templates",
+}  # fmt: skip
+
+
 @pytest.mark.story("U666")
+@pytest.mark.story("U698")
 def test_new_pages_are_in_the_list():
-    assert NEW_PAGES <= {p.name for p in PAGES}
+    assert NEW_PAGES | NEW_PAGES_2 <= {p.name for p in PAGES}
 
 
 @pytest.mark.story("U666")
+@pytest.mark.story("U698")
 def test_removing_a_page_is_caught(demo):
     """Without a new page, its view is in neither list, unless another page covers it."""
     all_views = _url_names()
@@ -110,7 +168,7 @@ def test_removing_a_page_is_caught(demo):
     def views(page):
         return {resolve(urlsplit(u(demo)).path).view_name for u in (page.url, page.modal_url) if u}
 
-    for name in NEW_PAGES:
+    for name in NEW_PAGES | NEW_PAGES_2:
         page = next(p for p in PAGES if p.name == name)
         others = set().union(*(views(p) for p in PAGES if p.name != name))
         lost = views(page) - others
@@ -296,9 +354,6 @@ OVERFLOW_ALLOWLIST = {
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",
-    # Bug tasks 01a287d9-83dc-76c1-9728-cc12bf4090a1 and 01a287d9-873c-7198-80f6-8bf5eba895fd.
-    "invites-links",
-    "items-sheet-grid",
 }
 
 
