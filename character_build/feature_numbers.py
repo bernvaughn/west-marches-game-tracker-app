@@ -2,9 +2,8 @@
 
 from dataclasses import dataclass, field
 
-from character_build import build
+from character_build import build, numbers
 from character_options import feature_numbers
-from player_characters.models import ABILITIES
 
 
 @dataclass(frozen=True)
@@ -36,7 +35,7 @@ def for_row(row, state):
     if feature is None:
         return FeatureNumbers()
     bonus = build.proficiency_bonus(state.total)
-    scores = {key: getattr(state.character, key, None) for key, _short, _label in ABILITIES}
+    scores = numbers.ability_scores(state.character, build=state)
     uses_text = feature_numbers.uses_line(feature, bonus, scores)
     table = feature.level_table
     chosen = feature_numbers.level_row(table, _feature_level(row, state))

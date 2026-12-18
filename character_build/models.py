@@ -6,12 +6,16 @@ from django.db.models import CheckConstraint, Q, UniqueConstraint
 from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager
+from character_options import effects as effect_rules
 from character_options import rules
 from ledger.models import AppendOnlyManager, AppendOnlyModel
 
 
 class CharacterChoice(models.Model):
-    """One pick a character made for a feature slot. Exactly one value is set."""
+    """One pick a character made for a feature slot. At most one value is set.
+
+    A parts-only row has no value. It stores parts for a feature with no choice kind.
+    """
 
     club_path = "character__club"
 
@@ -55,6 +59,8 @@ class CharacterChoice(models.Model):
         related_name="+",
     )
     chosen_at = models.DateTimeField(default=timezone.now)
+    parts = models.JSONField(default=dict, blank=True, db_default={})
+    pre_automation = models.BooleanField(default=False, db_default=False)
 
     objects = ClubScopedManager()
 
@@ -82,8 +88,12 @@ class CharacterChoice(models.Model):
                         Q(skill="")
                         & Q(feat__isnull=True, option__isnull=True, subclass__isnull=False)
                     )
+                    | (
+                        Q(skill="")
+                        & Q(feat__isnull=True, option__isnull=True, subclass__isnull=True)
+                    )
                 ),
-                name="character_build_choice_one_value",
+                name="character_build_choice_at_most_one_value",
             ),
         ]
 
@@ -232,3 +242,99 @@ class ProficiencyMark(models.Model):
             raise ValidationError({"key": f"Unknown {self.kind} key."})
         if self.kind == self.Kind.SAVE and self.level == self.Level.EXPERTISE:
             raise ValidationError({"level": "A saving throw cannot have expertise."})
+
+
+class NumberAdjustment(models.Model):
+    """A hand-set plus or minus on one sheet number. One row for each number."""
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.CASCADE,
+        related_name="number_adjustments",
+    )
+    target = models.CharField(max_length=30)
+    key = models.CharField(max_length=30, blank=True)
+    amount = models.SmallIntegerField()
+    note = models.CharField(max_length=rules.NOTE_MAX)
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["target", "key"]
+        constraints = [
+            UniqueConstraint(
+                "character", "target", "key", name="character_build_adj_unique_number"
+            ),
+            CheckConstraint(condition=~Q(amount=0), name="character_build_adj_amount_not_zero"),
+        ]
+
+    def __str__(self):
+        return f"{self.character}: {self.target} {self.key} {self.amount:+d}"
+
+    def clean(self):
+        super().clean()
+        target = effect_rules.TARGETS.get(self.target)
+        if target is None:
+            raise ValidationError({"target": "Unknown target."})
+        if target.keys:
+            if self.key not in target.keys:
+                raise ValidationError({"key": f"Unknown {target.label.lower()} key."})
+        elif self.key:
+            raise ValidationError({"key": "This target has no key."})
+        limit = effect_rules.ADJUSTMENT_MAX
+        if not self.amount or not -limit <= self.amount <= limit:
+            raise ValidationError({"amount": f"The adjustment is -{limit} to {limit}, not 0."})
+        if not 1 <= len((self.note or "").strip()) <= rules.NOTE_MAX:
+            raise ValidationError({"note": f"A note of 1 to {rules.NOTE_MAX} characters."})
+
+
+class NumberAdjustmentChange(AppendOnlyModel):
+    """Append-only history of a character's number adjustments."""
+
+    club_path = "character__club"
+
+    class Action(models.TextChoices):
+        SET = "set", "Set"
+        CHANGED = "changed", "Changed"
+        CLEARED = "cleared", "Cleared"
+
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.PROTECT,
+        related_name="number_adjustment_changes",
+    )
+    target = models.CharField(max_length=30)
+    key = models.CharField(max_length=30, blank=True)
+    action = models.CharField(max_length=10, choices=Action.choices)
+    old_amount = models.SmallIntegerField(null=True, blank=True)
+    new_amount = models.SmallIntegerField(null=True, blank=True)
+    note = models.CharField(max_length=rules.NOTE_MAX, blank=True)
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = AppendOnlyManager()
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [
+            models.Index(fields=["character", "at"], name="character_build_nac_char_at"),
+        ]
+
+    def __str__(self):
+        return f"{self.character} {self.action} {self.target} at {self.at}"

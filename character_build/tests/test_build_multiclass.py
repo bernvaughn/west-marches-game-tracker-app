@@ -167,7 +167,7 @@ def test_removed_class_picks_stay_hidden(hero, wizard):
 @pytest.mark.django_db
 @pytest.mark.story("U353")
 def test_query_budget(hero, django_assert_max_num_queries):
-    with django_assert_max_num_queries(8):
+    with django_assert_max_num_queries(9):
         build.load_build(hero)
 
 

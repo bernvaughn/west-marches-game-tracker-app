@@ -40,12 +40,30 @@ def row(feat, kind):
 
 def state(levels, wisdom=14):
     character = SimpleNamespace(
-        strength=10, dexterity=10, constitution=10, intelligence=10, wisdom=wisdom, charisma=10
+        strength=10,
+        dexterity=10,
+        constitution=10,
+        intelligence=10,
+        wisdom=wisdom,
+        charisma=10,
+        armor_class=None,
+        max_hp=None,
+        perception_bonus=None,
     )
     classes = tuple(
         ClassLevel(SimpleNamespace(pk=pk), level, i == 0) for i, (pk, level) in enumerate(levels)
     )
-    return SimpleNamespace(character=character, levels=classes, total=sum(lv for _pk, lv in levels))
+    return SimpleNamespace(
+        character=character,
+        levels=classes,
+        total=sum(lv for _pk, lv in levels),
+        features=(),
+        slots=(),
+        picks={},
+        adjustments={},
+        parts_slots={},
+        marks=(),
+    )
 
 
 @pytest.mark.story("U450")

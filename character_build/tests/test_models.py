@@ -26,10 +26,12 @@ def feature(club):
 
 @pytest.mark.django_db
 @pytest.mark.story("U327")
-def test_pick_has_exactly_one_value(club, character, feature):
+def test_pick_has_at_most_one_value(club, character, feature):
     feat = Feat.objects.create(club=club, name="Alert")
-    with pytest.raises(IntegrityError), transaction.atomic():
-        CharacterChoice.objects.create(character=character, feature=feature, slot=0)
+    parts_only = CharacterChoice.objects.create(
+        character=character, feature=feature, slot=1, parts={"e1": ["strength"]}
+    )
+    assert parts_only.value_text() == ""
     with pytest.raises(IntegrityError), transaction.atomic():
         CharacterChoice.objects.create(
             character=character, feature=feature, slot=0, skill="arcana", feat=feat

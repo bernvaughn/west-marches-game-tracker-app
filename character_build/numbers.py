@@ -1,0 +1,534 @@
+"""Sheet numbers: each number with its base, effect lines and adjustment.
+
+A sheet number is worked out from a base and the effects of the character's active
+features and picks. Rules:
+
+* Order: ability scores first, with caps. Then modifiers come from the worked scores.
+  Then skills, saves, initiative, passive Perception, AC and max HP.
+* A base is "hand" (the stored field, entered by hand) or "computed". On a hand base an
+  effect adds only when it comes from a pick made after the switch
+  (``pre_automation`` False). Other effects show "In the hand-entered number".
+  On a computed base every effect adds.
+* An effect with a condition other than "always" shows and adds nothing, until the
+  armor epic knows what the character wears.
+* A blank base gives a total of None. A blank score that an effect needs also gives None.
+* The adjustment line comes last, after caps.
+
+Epics 2 to 5 replace a base with ``register_base`` from their own ``ready()``.
+An ability effect that uses ``ability_mod`` reads the modifier of the base score.
+"""
+
+import dataclasses
+from dataclasses import dataclass
+from types import MappingProxyType
+
+from django.core.exceptions import ValidationError
+
+from character_build import build as build_module
+from character_options import effects as effect_rules
+from character_options import rules
+from core import request_memo
+from player_characters.sheet import ability_modifier
+
+HAND = "hand"
+COMPUTED = "computed"
+BY_HAND = "Entered by hand"
+IN_HAND_NUMBER = "In the hand-entered number"
+ADJUSTMENT_LABEL = "Adjustment"
+_NEEDS = {
+    "armor": "Needs worn armor",
+    "no_armor": "Needs no armor",
+    "no_shield": "Needs no shield",
+    "no_armor_no_shield": "Needs no armor and no shield",
+}
+_PROFICIENCY_AMOUNTS = frozenset({"proficient", "expertise"})
+_ORDER = ["ability", "skill", "save", "initiative", "passive_perception", "ac", "max_hp"]
+
+
+@dataclass(frozen=True)
+class Line:
+    """One line of a number's working. ``source`` is the model it came from, or None."""
+
+    label: str
+    amount: object
+    detail: str = ""
+    counted: bool = False
+    source: object = None
+
+
+@dataclass(frozen=True)
+class SheetNumber:
+    """A number with its working. ``total`` is None when it cannot be worked out."""
+
+    target: str
+    key: str
+    label: str
+    base: Line
+    effects: tuple
+    adjustment: object
+    total: object
+    base_kind: str
+
+
+@dataclass(frozen=True)
+class Change:
+    """A number that moves: ``before`` and ``after`` are totals, or None for a dash."""
+
+    label: str
+    before: object
+    after: object
+
+
+@dataclass(frozen=True)
+class Context:
+    """What a base provider reads."""
+
+    character: object
+    state: object
+    scores: dict
+    modifiers: dict
+    bonus: int
+
+
+@dataclass(frozen=True)
+class _Source:
+    """One feature, feat or option that holds effects, with its pick and parts."""
+
+    obj: object
+    feature: object
+    slot: int
+    pick: object
+    parts: dict
+    class_id: object
+
+    @property
+    def counts_on_hand(self):
+        return self.pick is not None and not self.pick.pre_automation
+
+
+_BASES = {}
+
+
+def register_base(target, provider, *, kind):
+    """Set the base provider of a target. ``provider(ctx, key)`` gives (value, label).
+
+    Raises ``ValueError`` for an unknown target or kind.
+    """
+    if target not in effect_rules.TARGETS:
+        raise ValueError(f"Unknown target {target!r}.")
+    if kind not in (HAND, COMPUTED):
+        raise ValueError(f"Unknown base kind {kind!r}.")
+    _BASES[target] = (provider, kind)
+
+
+def _ability(ctx, key):
+    return getattr(ctx.character, key), BY_HAND
+
+
+def _passive_perception(ctx, key):
+    bonus = ctx.character.perception_bonus
+    return (None if bonus is None else 10 + bonus), BY_HAND
+
+
+def _initiative(ctx, key):
+    return ctx.modifiers.get("dexterity"), "Dexterity modifier"
+
+
+def _skill(ctx, key):
+    ability = next(a for k, _label, a in rules.SKILLS if k == key)
+    mod = ctx.modifiers.get(ability)
+    if mod is None:
+        return None, "Modifier and proficiency"
+    prof = build_module.proficiencies(ctx.character, build=ctx.state).skills.get(key)
+    factor = 2 if prof is not None and prof.level == "expertise" else 1 if prof else 0
+    return mod + factor * ctx.bonus, "Modifier and proficiency"
+
+
+def _save(ctx, key):
+    mod = ctx.modifiers.get(key)
+    if mod is None:
+        return None, "Modifier and proficiency"
+    profs = build_module.proficiencies(ctx.character, build=ctx.state)
+    return mod + (ctx.bonus if key in profs.saves else 0), "Modifier and proficiency"
+
+
+def _stored(field):
+    def provider(ctx, key):
+        return getattr(ctx.character, field), BY_HAND
+
+    return provider
+
+
+register_base("ability", _ability, kind=HAND)
+register_base("ac", _stored("armor_class"), kind=HAND)
+register_base("max_hp", _stored("max_hp"), kind=HAND)
+register_base("passive_perception", _passive_perception, kind=HAND)
+register_base("initiative", _initiative, kind=COMPUTED)
+register_base("skill", _skill, kind=COMPUTED)
+register_base("save", _save, kind=COMPUTED)
+
+
+def _number_label(target, key):
+    spec = effect_rules.TARGETS[target]
+    if not key:
+        return spec.label
+    label = spec.key_label(key)
+    return f"{label} save" if target == "save" else label
+
+
+def _class_id(feature):
+    if feature.character_class_id is not None:
+        return feature.character_class_id
+    if feature.subclass_id is not None:
+        return feature.subclass.character_class_id
+    return None
+
+
+def _sources(state):
+    """Return every source with effects: granted features first, then picks."""
+    found = []
+    for feature in state.features:
+        row = state.parts_slots.get(feature.pk)
+        parts = row.parts if row is not None and not feature.choice_kind else {}
+        if feature.effects:
+            found.append(_Source(feature, feature, 0, None, parts or {}, _class_id(feature)))
+    for slot in state.slots:
+        pick = slot.pick
+        if pick is None:
+            continue
+        obj = pick.feat if slot.feature.choice_kind == "feat" else pick.option
+        if obj is not None and obj.effects:
+            found.append(
+                _Source(
+                    obj, slot.feature, slot.slot, pick, pick.parts or {}, _class_id(slot.feature)
+                )
+            )
+    return found
+
+
+def _expand(effect, parts):
+    """Return (key, multiple) pairs of an effect, or None when a choice has no valid parts."""
+    if effect.get("key") != effect_rules.CHOICE:
+        return [(effect.get("key", ""), 1)]
+    keys = effect_rules.chosen_keys(effect, parts)
+    if keys is None:
+        return None
+    return [(key, keys.count(key)) for key in dict.fromkeys(keys)]
+
+
+def _level_in(state, class_id):
+    for entry in state.levels:
+        if entry.character_class.pk == class_id:
+            return entry.level
+    return state.total
+
+
+def _amount(ctx, source, effect, multiple):
+    """Return an effect's amount for a character, or None when a blank score blocks it."""
+    amount = effect["amount"]
+    value = effect.get("value", 0)
+    if amount == "fixed":
+        return value * multiple
+    if amount == "per_level":
+        return value * ctx.state.total * multiple
+    if amount == "per_class_level":
+        level = (
+            ctx.state.total if source.class_id is None else _level_in(ctx.state, source.class_id)
+        )
+        return value * level * multiple
+    if amount == "proficiency":
+        return ctx.bonus * multiple
+    if amount == "ability_mod":
+        mod = ctx.modifiers.get(effect.get("ability"))
+        return None if mod is None else mod * multiple
+    return None
+
+
+def _gather(state):
+    """Return {(target, key): [(source, effect, key, multiple)]} in build order."""
+    gathered = {}
+    for source in _sources(state):
+        for effect in source.obj.effects:
+            if effect.get("amount") in _PROFICIENCY_AMOUNTS:
+                continue
+            for key, multiple in _expand(effect, source.parts) or ():
+                gathered.setdefault((effect["target"], key), []).append(
+                    (source, effect, key, multiple)
+                )
+    return gathered
+
+
+def _line(ctx, kind, entry):
+    source, effect, key, multiple = entry
+    amount = _amount(ctx, source, effect, multiple)
+    detail = effect_rules.describe(
+        {k: v for k, v in effect.items() if k != "choose"} | {"key": key}
+    )
+    if multiple > 1:
+        detail += f" (chosen {multiple} times)"
+    condition = effect.get("condition", "always")
+    if condition != "always":
+        return Line(source.obj.name, amount, _NEEDS[condition], False, source.obj)
+    if kind == HAND and not source.counts_on_hand:
+        return Line(source.obj.name, None, IN_HAND_NUMBER, False, source.obj)
+    return Line(source.obj.name, amount, detail, True, source.obj)
+
+
+def _worked(ctx, target, key, gathered, state):
+    provider, kind = _BASES[target]
+    value, label = provider(ctx, key)
+    lines = []
+    total = value
+    for entry in gathered.get((target, key), ()):
+        line = _line(ctx, kind, entry)
+        cap = entry[1].get("cap")
+        if line.counted and cap and total is not None and line.amount is not None:
+            allowed = max(0, min(line.amount, cap - total)) if line.amount > 0 else line.amount
+            if allowed < line.amount:
+                line = dataclasses.replace(
+                    line, amount=allowed, detail=f"{line.detail}, capped at {cap}"
+                )
+        lines.append(line)
+        if line.counted:
+            total = None if total is None or line.amount is None else total + line.amount
+    adjustment = None
+    row = state.adjustments.get((target, key))
+    if row is not None:
+        adjustment = Line(ADJUSTMENT_LABEL, row.amount, row.note, True, row)
+        total = None if total is None else total + row.amount
+    return SheetNumber(
+        target,
+        key,
+        _number_label(target, key),
+        Line(label, value, "", True),
+        tuple(lines),
+        adjustment,
+        total,
+        kind,
+    )
+
+
+def _keys_of(target):
+    spec = effect_rules.TARGETS[target]
+    if target == "ability":
+        return [key for key, _short, _label in rules.ABILITIES]
+    if target == "skill":
+        return [key for key, _label, _ability in rules.SKILLS]
+    if target == "save":
+        return [key for key, _label in rules.SAVES]
+    return sorted(spec.keys) or [""]
+
+
+def _compute(state):
+    """Work out every sheet number from a build state. Reads no memo."""
+    character = state.character
+    bonus = build_module.proficiency_bonus(state.total)
+    gathered = _gather(state)
+    blank = Context(character, state, {}, {}, bonus)
+    base_scores = {key: _BASES["ability"][0](blank, key)[0] for key in _keys_of("ability")}
+    ctx = Context(
+        character,
+        state,
+        dict(base_scores),
+        {k: ability_modifier(v) for k, v in base_scores.items()},
+        bonus,
+    )
+    result = {}
+    for key in _keys_of("ability"):
+        result[("ability", key)] = _worked(ctx, "ability", key, gathered, state)
+    scores = {key: result[("ability", key)].total for key in _keys_of("ability")}
+    ctx = Context(
+        character, state, scores, {k: ability_modifier(v) for k, v in scores.items()}, bonus
+    )
+    targets = [t for t in _ORDER if t in _BASES and t != "ability"]
+    targets += [t for t in _BASES if t not in _ORDER]
+    for target in targets:
+        for key in _keys_of(target):
+            result[(target, key)] = _worked(ctx, target, key, gathered, state)
+    return result
+
+
+def _memo_key(character):
+    return (
+        "sheet_numbers",
+        character.pk,
+        character.level,
+        character.class_option_id,
+        character.char_class,
+        character.species_option_id,
+        character.background_option_id,
+        character.rules_edition,
+        character.strength,
+        character.dexterity,
+        character.constitution,
+        character.intelligence,
+        character.wisdom,
+        character.charisma,
+        character.armor_class,
+        character.max_hp,
+        character.perception_bonus,
+    )
+
+
+def sheet_numbers(character, *, build=None):
+    """Return every sheet number as a dict keyed ``(target, key)``.
+
+    Memoised per GET request, under the key of ``load_build`` and the stored number
+    fields. A snapshot that is not the request's own build is never memoised.
+    """
+    state = build if build is not None else build_module.load_build(character)
+    if getattr(character, "pk", None) is None or not request_memo.is_active():
+        return _compute(state)
+    if state is not build_module.load_build(character):
+        return _compute(state)
+    return request_memo.memo(_memo_key(character), lambda: MappingProxyType(_compute(state)))
+
+
+def sheet_number(character, target, key="", *, build=None):
+    """Return one ``SheetNumber``."""
+    return sheet_numbers(character, build=build)[(target, key)]
+
+
+def ability_scores(character, *, build=None):
+    """Return the six worked ability scores: key to int, or None for a blank score."""
+    numbers = sheet_numbers(character, build=build)
+    return {key: numbers[("ability", key)].total for key in _keys_of("ability")}
+
+
+def _would_count(source, effect):
+    """Return True when a choice effect would add to a number if its parts were set."""
+    if effect.get("condition", "always") != "always":
+        return False
+    if effect.get("amount") in _PROFICIENCY_AMOUNTS:
+        return True
+    kind = _BASES[effect["target"]][1]
+    return kind == COMPUTED or source.counts_on_hand
+
+
+def pending_sources(state):
+    """Return (source, feature, slot, effect ids) for choices that lack valid parts."""
+    pending = []
+    for source in _sources(state):
+        ids = tuple(
+            effect["id"]
+            for effect in effect_rules.choice_effects(source.obj.effects)
+            if effect_rules.chosen_keys(effect, source.parts) is None
+            and _would_count(source, effect)
+        )
+        if ids:
+            pending.append((source.obj, source.feature, source.slot, ids))
+    return pending
+
+
+def validate_parts(character, source, parts, *, build=None):
+    """Check the parts of a pick and return the cleaned dict.
+
+    Args:
+        source: The Feat, FeatureOption or OptionFeature that holds the choice effects.
+        parts: effect id to list of keys.
+
+    Raises:
+        ValidationError: with every message. Also refuses parts that push an ability
+            score past the effect's cap.
+    """
+    messages = []
+    choices = effect_rules.choice_effects(source.effects)
+    known = {effect["id"] for effect in choices}
+    for extra in sorted(set(parts or {}) - known):
+        messages.append(f"Unknown choice {extra}.")
+    cleaned = {}
+    state = build if build is not None else _state_of(character)
+    numbers = sheet_numbers(character, build=state)
+    for effect in choices:
+        keys = effect_rules.chosen_keys(effect, parts)
+        label = effect_rules.describe(effect)
+        if keys is None:
+            messages.append(f"{label}: the choice is not complete.")
+            continue
+        cleaned[effect["id"]] = keys
+        cap = effect.get("cap")
+        if effect["target"] != "ability" or not cap or effect.get("amount") != "fixed":
+            continue
+        for key in dict.fromkeys(keys):
+            number = numbers[("ability", key)]
+            if number.total is None:
+                continue
+            own = sum(
+                line.amount or 0
+                for line in number.effects
+                if line.counted and line.source == source
+            )
+            increase = effect.get("value", 0) * keys.count(key)
+            if number.total - own + increase > cap:
+                messages.append(f"{number.label} would pass {cap}. Choose another ability.")
+    if messages:
+        raise ValidationError(messages)
+    return cleaned
+
+
+def _state_of(character):
+    return build_module.load_build(character)
+
+
+def preview(character, feature, slot, value, parts=None, *, build=None):
+    """Return a ``Change`` for each number that moves if this pick were made.
+
+    Writes nothing. The pick goes in an unsaved ``CharacterChoice`` with
+    ``pre_automation`` False. A new subclass pick does not add the subclass's features.
+    ``feature`` with no choice kind holds parts only: pass ``value=None``.
+    """
+    from character_build import choices
+    from character_build.models import CharacterChoice
+
+    state = build if build is not None else _state_of(character)
+    pick = CharacterChoice(
+        character=character,
+        feature=feature,
+        slot=slot,
+        parts=dict(parts or {}),
+        pre_automation=False,
+    )
+    if feature.choice_kind:
+        choices._set_value(pick, feature, value)
+        replaced = False
+        slots = []
+        for existing in state.slots:
+            if (existing.feature.pk, existing.slot) == (feature.pk, slot):
+                existing = dataclasses.replace(existing, pick=pick)
+                replaced = True
+            slots.append(existing)
+        if not replaced:
+            slots.append(build_slot(feature, slot, pick))
+        picks = dict(state.picks)
+        picks[(feature.pk, slot)] = pick
+        changed = dataclasses.replace(state, slots=tuple(slots), picks=MappingProxyType(picks))
+    else:
+        parts_slots = dict(state.parts_slots)
+        parts_slots[feature.pk] = pick
+        changed = dataclasses.replace(state, parts_slots=MappingProxyType(parts_slots))
+    before = _compute(state)
+    after = _compute(changed)
+    return [
+        Change(after[k].label, before[k].total, after[k].total)
+        for k in after
+        if before[k].total != after[k].total
+    ]
+
+
+def build_slot(feature, slot, pick):
+    """Return a ``ChoiceSlot`` for a pick on a slot the snapshot lacks."""
+    return build_module.ChoiceSlot(feature, slot, pick, True)
+
+
+__all__ = [
+    "Change",
+    "Context",
+    "Line",
+    "SheetNumber",
+    "ability_scores",
+    "preview",
+    "register_base",
+    "sheet_number",
+    "sheet_numbers",
+    "validate_parts",
+]

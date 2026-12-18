@@ -1,0 +1,389 @@
+"""Effects: what a feat, feature or option does to a sheet number.
+
+An effect is a small dict stored in a JSON list. This module owns the vocabulary
+(targets, amounts, conditions), the limits, the checks and the plain-words text.
+It reads no database. ``rules`` imports this module inside a function, because this
+module imports ``rules`` at the top.
+
+Later epics add targets with ``register_target``; the shape does not change.
+"""
+
+import re
+from dataclasses import dataclass
+
+from character_options import rules
+
+EFFECTS_MAX = 8
+VALUE_MIN = -20
+VALUE_MAX = 20
+CHOOSE_COUNT_MAX = 6
+CAP_MIN = 1
+CAP_MAX = 30
+ID_MAX = 8
+ADJUSTMENT_MAX = 99
+CHOICE = "choice"
+
+AMOUNTS = [
+    ("fixed", "Fixed number"),
+    ("per_level", "Per character level"),
+    ("per_class_level", "Per level in the class"),
+    ("proficiency", "Proficiency bonus"),
+    ("ability_mod", "Ability modifier"),
+    ("proficient", "Proficiency"),
+    ("expertise", "Expertise"),
+]
+AMOUNT_KEYS = frozenset(key for key, _label in AMOUNTS)
+VALUE_AMOUNTS = frozenset({"fixed", "per_level", "per_class_level"})
+
+CONDITIONS = [
+    ("always", "Always"),
+    ("armor", "While wearing armor"),
+    ("no_armor", "While wearing no armor"),
+    ("no_shield", "While carrying no shield"),
+    ("no_armor_no_shield", "While wearing no armor and carrying no shield"),
+]
+CONDITION_KEYS = frozenset(key for key, _label in CONDITIONS)
+_CONDITION_TEXT = {
+    "armor": "while wearing armor",
+    "no_armor": "while wearing no armor",
+    "no_shield": "while carrying no shield",
+    "no_armor_no_shield": "while wearing no armor and carrying no shield",
+}
+
+EFFECT_FIELDS = frozenset(
+    {"id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition"}
+)
+CHOOSE_FIELDS = frozenset({"count", "from", "same_max"})
+_ORDER = ["id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition"]
+_ID_RE = re.compile(r"^[a-z0-9]+$")
+
+
+@dataclass(frozen=True)
+class Target:
+    """One kind of sheet number an effect can change."""
+
+    key: str
+    label: str
+    keys: frozenset = frozenset()
+    key_labels: dict = None
+    cap: bool = False
+
+    def key_label(self, key):
+        """Return the label for one of this target's keys."""
+        return (self.key_labels or {}).get(key, key)
+
+
+TARGETS = {}
+
+
+def register_target(key, label, *, keys=frozenset(), key_labels=None, cap=False):
+    """Add a target. Raise ``ValueError`` when the key is already taken."""
+    if key in TARGETS:
+        raise ValueError(f"Target {key!r} is already registered.")
+    TARGETS[key] = Target(key, label, frozenset(keys), dict(key_labels or {}), cap)
+    return TARGETS[key]
+
+
+_ABILITY_LABELS = {key: label for key, _short, label in rules.ABILITIES}
+register_target(
+    "ability", "Ability score", keys=rules.ABILITY_KEYS, key_labels=_ABILITY_LABELS, cap=True
+)
+register_target("ac", "AC")
+register_target("max_hp", "Max HP")
+register_target("passive_perception", "Passive Perception")
+register_target("initiative", "Initiative")
+register_target(
+    "skill",
+    "Skill",
+    keys=rules.SKILL_KEYS,
+    key_labels={key: label for key, label, _ability in rules.SKILLS},
+)
+register_target("save", "Saving throw", keys=rules.SAVE_KEYS, key_labels=_ABILITY_LABELS)
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _next_id(used):
+    n = 1
+    while f"e{n}" in used:
+        n += 1
+    return f"e{n}"
+
+
+def normalize(effects):
+    """Return a new list with defaults and missing ids filled in.
+
+    Non-list input comes back unchanged, so ``effect_errors`` can report it. A
+    non-dict entry stays as it is for the same reason.
+    """
+    if not isinstance(effects, list):
+        return effects
+    used = {e["id"] for e in effects if isinstance(e, dict) and isinstance(e.get("id"), str)}
+    result = []
+    for effect in effects:
+        if not isinstance(effect, dict):
+            result.append(effect)
+            continue
+        item = dict(effect)
+        if not item.get("id"):
+            item["id"] = _next_id(used)
+            used.add(item["id"])
+        item.setdefault("target", "")
+        item.setdefault("key", "")
+        item.setdefault("amount", "fixed")
+        item.setdefault("value", 0)
+        item.setdefault("ability", "")
+        item.setdefault("cap", None)
+        item.setdefault("condition", "always")
+        if item["key"] == CHOICE and isinstance(item.get("choose"), dict):
+            choose = dict(item["choose"])
+            choose.setdefault("from", [])
+            choose.setdefault("same_max", 1)
+            item["choose"] = choose
+        ordered = {k: item[k] for k in _ORDER if k in item}
+        ordered.update({k: v for k, v in item.items() if k not in ordered})
+        result.append(ordered)
+    return result
+
+
+def choice_effects(effects):
+    """Return the effects whose key is a player choice."""
+    return [e for e in effects or [] if isinstance(e, dict) and e.get("key") == CHOICE]
+
+
+def effect_errors(effects, *, source_kind, choice_kind=""):
+    """Check a list of effects. Return a list of messages, empty when valid.
+
+    Args:
+        effects: The stored list.
+        source_kind: ``feat``, ``option`` or ``feature``.
+        choice_kind: For a feature, its choice kind. A feature with a choice kind
+            cannot hold a player choice, because its slots already hold the pick.
+    """
+    if not isinstance(effects, list):
+        return ["Effects must be a list."]
+    errors = []
+    if len(effects) > EFFECTS_MAX:
+        errors.append(f"An item has at most {EFFECTS_MAX} effects.")
+    seen_ids = set()
+    for n, effect in enumerate(effects, start=1):
+        for message in _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
+            errors.append(f"Effect {n}: {message}")
+    return errors
+
+
+def _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
+    if not isinstance(effect, dict):
+        return ["Not a valid effect."]
+    errors = []
+    unknown = sorted(str(k) for k in effect if k not in EFFECT_FIELDS)
+    if unknown:
+        errors.append(f"Unknown fields: {', '.join(unknown)}.")
+    eid = effect.get("id")
+    if not isinstance(eid, str) or not eid or len(eid) > ID_MAX or not _ID_RE.match(eid):
+        errors.append(f"The id is 1 to {ID_MAX} characters of a-z and 0-9.")
+    elif eid in seen_ids:
+        errors.append("The id is used twice.")
+    else:
+        seen_ids.add(eid)
+
+    target_key = effect.get("target")
+    target = TARGETS.get(target_key) if isinstance(target_key, str) else None
+    if target is None:
+        errors.append("Unknown target.")
+    amount = effect.get("amount")
+    if not isinstance(amount, str) or amount not in AMOUNT_KEYS:
+        errors.append("Unknown amount.")
+        amount = None
+    condition = effect.get("condition", "always")
+    if not isinstance(condition, str) or condition not in CONDITION_KEYS:
+        errors.append("Unknown condition.")
+
+    key = effect.get("key", "")
+    if target is not None:
+        errors.extend(_key_errors(effect, target, key, choice_kind))
+    if amount is not None:
+        errors.extend(_amount_errors(effect, amount, target))
+    cap = effect.get("cap")
+    if cap is not None:
+        if target is not None and not target.cap:
+            errors.append("Only an ability effect has a cap.")
+        elif not _is_int(cap) or not CAP_MIN <= cap <= CAP_MAX:
+            errors.append(f"The cap is {CAP_MIN} to {CAP_MAX}.")
+    return errors
+
+
+def _key_errors(effect, target, key, choice_kind):
+    errors = []
+    if not isinstance(key, str):
+        return ["The key is not valid."]
+    if key == CHOICE:
+        if not target.keys:
+            errors.append("This target has no choice.")
+        elif choice_kind:
+            errors.append("A feature with a choice cannot also hold a player choice.")
+        errors.extend(_choose_errors(effect.get("choose"), target))
+        return errors
+    if "choose" in effect:
+        errors.append("Choose is only for a player choice.")
+    if target.keys:
+        if key not in target.keys:
+            errors.append(f"Unknown {target.label.lower()} key.")
+    elif key:
+        errors.append("This target has no key.")
+    return errors
+
+
+def _choose_errors(choose, target):
+    if not isinstance(choose, dict):
+        return ["A player choice needs a choose block."]
+    errors = []
+    unknown = sorted(str(k) for k in choose if k not in CHOOSE_FIELDS)
+    if unknown:
+        errors.append(f"Unknown choose fields: {', '.join(unknown)}.")
+    count = choose.get("count")
+    source = choose.get("from", [])
+    same_max = choose.get("same_max", 1)
+    count_ok = _is_int(count) and 1 <= count <= CHOOSE_COUNT_MAX
+    if not count_ok:
+        errors.append(f"The count is 1 to {CHOOSE_COUNT_MAX}.")
+    if not isinstance(source, list):
+        errors.append("The allowed keys must be a list.")
+        source = None
+    else:
+        bad = [k for k in source if not isinstance(k, str) or k not in target.keys]
+        if bad:
+            errors.append("The allowed keys include an unknown key.")
+        elif len(set(source)) != len(source):
+            errors.append("The allowed keys repeat.")
+    same_ok = _is_int(same_max) and 1 <= same_max and (not count_ok or same_max <= count)
+    if not same_ok:
+        errors.append("The most repeats is 1 up to the count.")
+    elif count_ok and source and count > len(source) * same_max:
+        errors.append("The count is more than the allowed keys can fill.")
+    return errors
+
+
+def _amount_errors(effect, amount, target):
+    errors = []
+    value = effect.get("value", 0)
+    if amount in VALUE_AMOUNTS:
+        if not _is_int(value) or value == 0 or not VALUE_MIN <= value <= VALUE_MAX:
+            errors.append(f"The value is a whole number from {VALUE_MIN} to {VALUE_MAX}, not 0.")
+    elif value != 0 or not _is_int(value):
+        errors.append("This amount has no value.")
+    ability = effect.get("ability", "")
+    if amount == "ability_mod":
+        if not isinstance(ability, str) or ability not in rules.ABILITY_KEYS:
+            errors.append("Choose an ability for the modifier.")
+    elif ability != "":
+        errors.append("The ability is only for an ability modifier.")
+    target_key = target.key if target is not None else None
+    if target is not None:
+        if amount == "proficient" and target_key not in ("skill", "save"):
+            errors.append("Proficiency is only for a skill or a saving throw.")
+        if amount == "expertise" and target_key != "skill":
+            errors.append("Expertise is only for a skill.")
+    return errors
+
+
+def _signed(value):
+    return f"+{value}" if value >= 0 else f"−{abs(value)}"
+
+
+_NOUNS = {"ability": ("ability", "abilities"), "skill": ("skill", "skills")}
+
+
+def _noun(target, count):
+    one, many = _NOUNS.get(target.key, ("save", "saves"))
+    return one if count == 1 else many
+
+
+def _subject(target, key):
+    if key and key != CHOICE:
+        label = target.key_label(key)
+        return f"{label} save" if target.key == "save" else label
+    return target.label
+
+
+def describe(effect):
+    """Return an effect in plain words, such as "Max HP +2 per level"."""
+    target = TARGETS.get(effect.get("target"))
+    if target is None:
+        return "Unknown effect"
+    amount = effect.get("amount", "fixed")
+    value = effect.get("value", 0)
+    condition = _CONDITION_TEXT.get(effect.get("condition", "always"), "")
+    if effect.get("key") == CHOICE:
+        text = _describe_choice(effect, target, amount, value)
+    else:
+        text = _describe_plain(effect, target, amount, value)
+    return f"{text} {condition}" if condition else text
+
+
+def _describe_plain(effect, target, amount, value):
+    subject = _subject(target, effect.get("key", ""))
+    if amount == "proficient":
+        return f"Proficiency in {subject}"
+    if amount == "expertise":
+        return f"Expertise in {subject}"
+    return f"{subject} {_amount_text(effect, amount, value)}"
+
+
+def _amount_text(effect, amount, value):
+    if amount == "per_level":
+        return f"{_signed(value)} per level"
+    if amount == "per_class_level":
+        return f"{_signed(value)} per class level"
+    if amount == "proficiency":
+        return "+ proficiency bonus"
+    if amount == "ability_mod":
+        ability = _ABILITY_LABELS.get(effect.get("ability"), "ability")
+        return f"+ {ability} modifier"
+    return _signed(value)
+
+
+def _describe_choice(effect, target, amount, value):
+    choose = effect.get("choose") or {}
+    count = choose.get("count", 1)
+    noun = _noun(target, count)
+    allowed = choose.get("from") or []
+    if amount == "proficient":
+        text = f"Proficiency in {count} {noun}"
+    elif amount == "expertise":
+        text = f"Expertise in {count} {noun}"
+    elif amount in VALUE_AMOUNTS:
+        text = f"{_signed(value)} to {count} {noun}"
+        if count > 1 and amount == "fixed":
+            text += f", at most {_signed(value * choose.get('same_max', 1))} to one"
+    else:
+        text = f"{_amount_text(effect, amount, value)} to {count} {noun}"
+    if allowed:
+        text += " from " + ", ".join(target.key_label(k) for k in allowed)
+    cap = effect.get("cap")
+    if cap:
+        text += f", max {cap}"
+    return text
+
+
+def chosen_keys(effect, parts):
+    """Return the keys a player chose for a choice effect, or None.
+
+    ``parts`` maps an effect id to a list of keys. None means the parts are missing
+    or break the effect's ``choose`` block: wrong count, unknown key or too many repeats.
+    """
+    target = TARGETS.get(effect.get("target"))
+    choose = effect.get("choose")
+    if target is None or not isinstance(choose, dict):
+        return None
+    picked = (parts or {}).get(effect.get("id"))
+    if not isinstance(picked, list) or len(picked) != choose.get("count"):
+        return None
+    allowed = set(choose.get("from") or target.keys)
+    same_max = choose.get("same_max", 1)
+    for key in picked:
+        if not isinstance(key, str) or key not in allowed or picked.count(key) > same_max:
+            return None
+    return list(picked)
