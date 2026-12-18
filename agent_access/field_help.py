@@ -119,6 +119,11 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "full (light), max2 (medium) or none (heavy). Set it exactly when base AC is set.",
         None,
     ),
+    "hit_die": (
+        "Hit die",
+        "6, 8, 10 or 12. Classes only. Blank means not set.",
+        None,
+    ),
     "ac_bonus": (
         "AC bonus (shield, ring or magic armor)",
         "-10 to 10, not 0.",

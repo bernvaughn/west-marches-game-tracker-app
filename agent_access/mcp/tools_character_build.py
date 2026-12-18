@@ -7,7 +7,7 @@ from django.db.models.functions import Coalesce
 
 from character_ac.models import CharacterAc
 from character_ac.worn import worn_state
-from character_build import ability_methods, ability_scores, choices, numbers
+from character_build import ability_methods, ability_scores, choices, hit_points, numbers
 from character_build import build as character_build
 from character_build import feature_numbers as build_numbers
 from character_options import effects as effect_rules
@@ -130,6 +130,38 @@ def _roll(roll) -> dict[str, Any]:
     }
 
 
+def _hit_points(character, state) -> dict[str, Any]:
+    """Return the hit point levels, the pending levels and the club rule."""
+    rows = hit_points.levels(character, build=state)
+    hand = hit_points.has_hand_number(character, build=state)
+    levels = [
+        {
+            "class_id": lv.character_class.pk if lv.character_class else None,
+            "class_name": lv.class_name,
+            "class_level": lv.class_level,
+            "die": lv.die,
+            "method": lv.method,
+            "value": lv.value,
+            "pending": lv.pending,
+            "first_level": lv.first_level,
+            "fixed_value": hit_points.fixed_value(lv.die),
+        }
+        for lv in rows
+    ]
+    pending = [
+        {k: lv[k] for k in ("class_id", "class_name", "class_level", "die")}
+        for lv in levels
+        if lv["pending"]
+    ]
+    return {
+        "rule": hit_points.rule_for(character.club_id),
+        "hand_number": hand,
+        "max_hp_entered": character.max_hp if hand else None,
+        "levels": levels,
+        "pending_levels": pending,
+    }
+
+
 def build_block(character) -> dict[str, Any]:
     """Return the `build` block of get_character. Loads the build once."""
     state = character_build.load_build(character)
@@ -232,6 +264,7 @@ def build_block(character) -> dict[str, Any]:
         ],
         "pending_parts": _pending_parts(character, state),
         "abilities": _abilities(character),
+        "hit_points": _hit_points(character, state),
     }
 
 
