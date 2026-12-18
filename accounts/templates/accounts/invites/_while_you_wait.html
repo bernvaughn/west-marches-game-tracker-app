@@ -1,1 +1,6 @@
-{# Filled by the "try the demo while you wait" story. #}
+{% load demo_room %}{% demo_has_room as has_room %}{% if has_room %}{% demo_start_url as demo_url %}
+<div class="mt-3">
+  <a class="btn btn-outline-primary w-100" href="{{ demo_url }}" target="_blank" rel="noopener">Try the demo while you wait</a>
+  <p class="small text-body-secondary mt-2 mb-0">The demo is a separate practice site. Nothing you do there moves to the club.</p>
+</div>
+{% endif %}
