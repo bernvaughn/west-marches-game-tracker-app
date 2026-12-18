@@ -22,6 +22,14 @@ def _tiles_earned_on(count):
     return earned_on
 
 
+def _tiles_progress(count):
+    def progress(character):
+        have = TileVisit.objects.filter(character=character, map__club_id=character.club_id).count()
+        return have, count
+
+    return progress
+
+
 def _discoverer_earned_on(character):
     marks = FoundMark.objects.filter(
         character=character, location__tile__map__club_id=character.club_id
@@ -68,6 +76,7 @@ for _count, _title in ((10, "Trailblazer"), (50, "Cartographer")):
             group="exploration",
             order=_count,
             earned_on=_tiles_earned_on(_count),
+            progress=_tiles_progress(_count),
             triggers=(("map.TileVisit", "character"),),
         )
     )

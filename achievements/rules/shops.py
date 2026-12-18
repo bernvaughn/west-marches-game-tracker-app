@@ -9,15 +9,16 @@ from shops.models import Shop
 from . import Rule, club_today, register
 
 
-def _every_shop(character):
-    club = character.club
-    needed = set(
+def _needed_shops(club):
+    return set(
         Shop.objects.filter(
             club=club, rotations__club=club, rotations__open_date__lte=club_today(club)
         ).values_list("pk", flat=True)
     )
-    if len(needed) < 2:
-        return None
+
+
+def _first_trades(character, needed):
+    club = character.club
     trades = counted_entries(
         LedgerEntry.objects.filter(
             club=club,
@@ -26,10 +27,24 @@ def _every_shop(character):
             shop_id__in=needed,
         )
     )
-    firsts = dict(trades.values_list("shop_id").annotate(first=Min("date")))
+    return dict(trades.values_list("shop_id").annotate(first=Min("date")))
+
+
+def _every_shop(character):
+    needed = _needed_shops(character.club)
+    if len(needed) < 2:
+        return None
+    firsts = _first_trades(character, needed)
     if not needed <= firsts.keys():
         return None
     return max(firsts[pk] for pk in needed)
+
+
+def _progress(character):
+    needed = _needed_shops(character.club)
+    if len(needed) < 2:
+        return None
+    return len(needed & _first_trades(character, needed).keys()), len(needed)
 
 
 register(
@@ -40,6 +55,7 @@ register(
         group="shops",
         order=1,
         earned_on=_every_shop,
+        progress=_progress,
         triggers=(("ledger.LedgerEntry", "character"),),
     )
 )

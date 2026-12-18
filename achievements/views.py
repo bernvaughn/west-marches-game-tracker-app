@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from accounts.features import feature_enabled
 from accounts.permissions import admin_or_gm_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
@@ -13,7 +14,7 @@ from player_characters.models import Character
 from . import services
 from .forms import GiveAchievementForm
 from .models import CharacterAchievement
-from .rules import GROUPS, get_rule
+from .rules import GROUP_FEATURES, GROUPS, all_rules, get_rule
 
 GM_GROUP_LABEL = "Given by a game master"
 
@@ -24,6 +25,25 @@ def _sheet_url(character):
     )
 
 
+def _next_rows(club, character, earned_keys):
+    """The first rule not yet earned in each group, with progress when the rule has a count."""
+    rows = {}
+    for rule in all_rules():
+        if rule.group in rows or rule.key in earned_keys:
+            continue
+        feature = GROUP_FEATURES.get(rule.group)
+        if feature and not feature_enabled(club, feature):
+            continue
+        item = {"title": rule.title, "text": rule.description}
+        counts = rule.progress(character) if rule.progress else None
+        if counts is not None:
+            need = counts[1]
+            item["have"] = min(counts[0], need)
+            item["need"] = need
+        rows[rule.group] = item
+    return rows
+
+
 def sheet_context(request, character):
     club = request.club
     can_manage = bool(club) and (
@@ -32,8 +52,10 @@ def sheet_context(request, character):
     labels = dict(GROUPS)
     groups = {}
     gm_rows = []
+    earned_keys = set()
     for row in services.achievements_for(character):
         if row.key:
+            earned_keys.add(row.key)
             rule = get_rule(row.key)
             group = rule.group if rule else ""
             item = {
@@ -54,12 +76,20 @@ def sheet_context(request, character):
                     },
                 )
             gm_rows.append(item)
+    has_earned = bool(groups or gm_rows)
+    upcoming = _next_rows(club, character, earned_keys) if club else {}
     result = [
-        {"label": labels[key], "rows": groups[key]} for key, _label in GROUPS if key in groups
+        {"label": labels[key], "rows": groups.get(key, []), "next": upcoming.get(key)}
+        for key, _label in GROUPS
+        if key in groups or key in upcoming
     ]
     if gm_rows:
         result.append({"label": GM_GROUP_LABEL, "rows": gm_rows})
-    context = {"achievement_groups": result, "can_give": can_manage}
+    context = {
+        "achievement_groups": result,
+        "has_earned": has_earned,
+        "can_give": can_manage,
+    }
     if can_manage:
         context["give_url"] = reverse(
             "achievements:give", kwargs={"club_slug": club.slug, "pk": character.pk}

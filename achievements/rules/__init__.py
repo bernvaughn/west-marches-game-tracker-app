@@ -13,8 +13,19 @@ GROUPS = (
     ("exploration", "Exploration"),
     ("items", "Items"),
     ("shops", "Shops"),
+    ("downtime", "Downtime"),
+    ("goals", "Club goals"),
     ("levels", "Level"),
 )
+# The club feature that must be on before a group shows a "Next" row.
+GROUP_FEATURES = {
+    "sessions": "sessions",
+    "quests": "quests",
+    "exploration": "map",
+    "shops": "shops",
+    "downtime": "downtime",
+    "goals": "goals",
+}
 _GROUP_INDEX = {key: i for i, (key, _label) in enumerate(GROUPS)}
 
 _RULES = {}
@@ -28,6 +39,8 @@ class Rule:
     ``triggers`` is a tuple of ``(model_label, path)``. ``path`` is a dotted attribute
     path from a saved instance to its character. An empty path means the instance is
     the character.
+
+    ``progress`` is optional. It takes a character and returns ``(have, need)``, or None.
     """
 
     key: str
@@ -37,6 +50,7 @@ class Rule:
     order: int
     earned_on: Callable
     triggers: tuple = ()
+    progress: Callable | None = None
 
 
 def register(rule):

@@ -18,6 +18,13 @@ def _earned_on(count):
     return earned_on
 
 
+def _progress(count):
+    def progress(character):
+        return played_sessions(character, timezone.now()).count(), count
+
+    return progress
+
+
 for _count, _label in MILESTONES:
     register(
         Rule(
@@ -27,6 +34,7 @@ for _count, _label in MILESTONES:
             group="sessions",
             order=_count,
             earned_on=_earned_on(_count),
+            progress=_progress(_count),
             triggers=(("play_sessions.SessionAttendance", "character"),),
         )
     )
