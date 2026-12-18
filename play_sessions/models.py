@@ -22,7 +22,7 @@ class PlaySession(models.Model):
     location = models.CharField(max_length=200, blank=True)
     notes = models.TextField(blank=True)
     recap = models.TextField(blank=True)
-    gm_notes = models.TextField(blank=True)
+    gm_notes = models.TextField("GM notes", blank=True)
     cancelled = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)

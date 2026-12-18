@@ -123,7 +123,7 @@ def test_logout_last_in_panel_by_post(login, club, club_admin):
     assert reverse("logout") in form
     assert head.count("<form") == 1 and "wm-menu-logout" in form
     assert 'method="post"' in head
-    assert "Log out" not in account
+    assert "Sign out" not in account
     assert head.rindex("Club admin") < head.index('action="{}"'.format(reverse("logout")))
     client = login(club_admin)
     client.post(reverse("logout"))
@@ -321,7 +321,7 @@ def test_empty_group_hidden(login, club, player, monkeypatch):
 def test_no_club_user_gets_panel_and_logout(login, player):
     body = login(player).get(reverse("home")).content.decode()
     assert 'aria-label="Open menu"' in bar(body)
-    assert "Log out" not in bar(body)
+    assert "Sign out" not in bar(body)
     # User without club gets account section in panel
     assert "wm-menu-group-account" in panel(body)
     assert reverse("logout") in panel(body)

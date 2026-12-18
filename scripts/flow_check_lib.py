@@ -176,11 +176,11 @@ def login(page, base_url: str, role: str, password: str | None = None) -> None:
     pwd = password or os.environ.get("DEMO_PASSWORD", DEMO_PASSWORD)
     page.goto(f"{base_url}/accounts/login/", wait_until="networkidle")
     # The login page also renders the site navigation. When already logged in as
-    # another role its "Log out" form button precedes the login submit in the
-    # DOM, so target the login form's own "Log in" button explicitly.
+    # another role its "Sign out" form button precedes the login submit in the
+    # DOM, so target the login form's own "Sign in" button explicitly.
     page.fill("input[name=username]", email)
     page.fill("input[name=password]", pwd)
-    page.get_by_role("button", name="Log in").click()
+    page.get_by_role("button", name="Sign in").click()
     try:
         poll(page, "window.location.pathname !== '/accounts/login/'", timeout=15)
     except TimeoutError as exc:

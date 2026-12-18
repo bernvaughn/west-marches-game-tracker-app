@@ -223,7 +223,7 @@ def test_busy_header_keeps_everything_outside_collapse(login, club, club_admin, 
     tree.feed(header)
     for key in ("user-name", "club-name", "character-selector", "approvals-menu"):
         assert tree.inside.get(key) is False, key
-    assert "Log out" not in header  # U61: in the side panel
+    assert "Sign out" not in header  # U61: in the side panel
 
 
 @pytest.mark.story("U29")
