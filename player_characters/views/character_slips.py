@@ -38,6 +38,8 @@ def _slip(c):
     return {
         "player": c.owner.user.display_name or c.owner.user.email,
         "name": c.name,
+        "portrait": c.portrait,
+        "portrait_color": c.portrait_color,
         "pronouns": c.pronouns or "",
         "pills_top": _pills(
             [("Species", c.species), ("Class", c.class_summary), ("Level", c.level)]

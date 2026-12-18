@@ -53,6 +53,7 @@ def _section_html(response, key):
 
 
 def _strip_tags(html):
+    html = re.sub(r'<span class="wm-portrait [^>]*aria-hidden="true">.*?</span>\s*', "", html)
     return re.sub(r"<[^>]+>", "", html)
 
 

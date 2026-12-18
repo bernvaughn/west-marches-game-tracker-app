@@ -45,15 +45,20 @@
               </td>
               {% with summary=char_row.character.class_summary %}
               <td>
-                {{ char_row.character.name }}
-                {% if char_row.character.level or summary %}
-                  <br />
-                  <span class="small text-muted d-block">
-                    {% if char_row.character.level %}Level {{ char_row.character.level }}{% endif %}
-                    {% if char_row.character.level and summary %} · {% endif %}
-                    {% if summary %}{{ summary }}{% endif %}
-                  </span>
-                {% endif %}
+                <div class="d-flex align-items-center gap-2">
+                  {% include "components/portrait.html" with character=char_row.character size="md" %}
+                  <div>
+                    {{ char_row.character.name }}
+                    {% if char_row.character.level or summary %}
+                      <br />
+                      <span class="small text-muted d-block">
+                        {% if char_row.character.level %}Level {{ char_row.character.level }}{% endif %}
+                        {% if char_row.character.level and summary %} · {% endif %}
+                        {% if summary %}{{ summary }}{% endif %}
+                      </span>
+                    {% endif %}
+                  </div>
+                </div>
               </td>
               <td class="d-none d-md-table-cell">
                 {% if char_row.character.level %}{{ char_row.character.level }}{% endif %}
