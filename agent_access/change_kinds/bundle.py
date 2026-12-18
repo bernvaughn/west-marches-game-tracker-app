@@ -169,6 +169,12 @@ REF_SPECS = {
         (None, None, "base_item_ref", "base_item_id", "item"),
         (None, None, "enchantment_ref", "enchantment_id", "enchantment"),
     ],
+    # ``replace_with`` is one object, not a list (see _walk_refs).
+    "item_retire": [
+        ("replace_with", None, "item_ref", "item_id", "item"),
+        ("replace_with", None, "base_item_ref", "base_item_id", "item"),
+        ("replace_with", None, "enchantment_ref", "enchantment_id", "enchantment"),
+    ],
     "shop_stock_update": [
         ("lines", None, "item_ref", "item_id", "item"),
         ("lines", None, "base_item_ref", "base_item_id", "item"),
@@ -316,6 +322,34 @@ def _name_predecessors(children) -> dict:
     return edges
 
 
+def _replace_cycle_errors(children) -> dict:
+    """A new item cannot take the retired name and also be the replacement.
+
+    The retire must run after the new item (it names it), and the new item must
+    run after the retire (it claims the name the retire frees).
+    """
+    new_items = {c["temp_id"]: c for c in children if c["kind"] == "item_create"}
+    errors = {}
+    for child in children:
+        if child["kind"] != "item_retire":
+            continue
+        payload = child["payload"]
+        replace_with = payload.get("replace_with")
+        ref = replace_with.get("item_ref") if isinstance(replace_with, dict) else None
+        new = new_items.get(ref) if isinstance(ref, str) else None
+        retired_name = _norm_name(payload.get("name"))
+        if (
+            new is not None
+            and retired_name
+            and _norm_name(new["payload"].get("name")) == retired_name
+        ):
+            errors[f"{child['temp_id']}.replace_with"] = (
+                f'{ref} takes the name "{payload.get("name")}" that this retire frees, '
+                "and it is also the replacement. Give the new item another name."
+            )
+    return errors
+
+
 def _duplicate_target_name_errors(children) -> dict:
     """One item name may be the target of only one update/retire child.
 
@@ -451,6 +485,10 @@ def _walk_refs(payload, kind, fn):
             continue
 
         container = payload.get(container_key)
+        if list_key is None and isinstance(container, dict):
+            # One object, not a list (replace_with on item_retire)
+            fn(container, ref_key, container.get(ref_key), target_key, target_family)
+            continue
         if not isinstance(container, list):
             continue
         if list_key is None:
@@ -815,6 +853,12 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
             errors[temp_id] = (
                 f"{temp_id}: Bundle stock entries cannot change a buy list. Use propose_shop_stock."
             )
+        if child["kind"] == "item_retire" and isinstance(payload.get("replace_with"), dict):
+            for id_key, ref_key in _ID_REF_PAIRS:
+                if id_key in payload["replace_with"] and ref_key in payload["replace_with"]:
+                    errors[f"{temp_id}.replace_with"] = (
+                        f"{temp_id}: replace_with: both {id_key} and {ref_key} provided."
+                    )
         if child["kind"] == "shop_create":
             buy_list = payload.get("buy_list")
             for idx, entry in enumerate(buy_list if isinstance(buy_list, list) else []):
@@ -860,6 +904,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
     # errors join the same dict and every problem reports at once.
     errors.update(_shop_date_clash_errors(cleaned_children))
 
+    errors.update(_replace_cycle_errors(cleaned_children))
     option_predecessors = _name_predecessors(cleaned_children)
     declared = {child["temp_id"] for child in cleaned_children}
     # Map temp_id -> (kind, family) for type checking refs.
@@ -1327,6 +1372,8 @@ def diff(change) -> list[DiffRow]:
 
 
 _STOCK_LINE_KEYS = ("item_id", "item_ref", "base_item_id", "base_item_ref")
+_REPLACE_REF_KEYS = {"item_ref", "base_item_ref", "enchantment_ref"}
+
 _ID_REF_PAIRS = (
     ("item_id", "item_ref"),
     ("base_item_id", "base_item_ref"),
@@ -1509,6 +1556,7 @@ def flat_to_children(flat: dict) -> list[dict]:
     # Subclasses, feats and features (a feature may name a class or subclass above it)
     children.extend(_flat_character_children(flat))
     # Item retires (first: they free item names for later children)
+    ref_retires = []
     if item_retires:
         for idx, entry in enumerate(item_retires):
             where = f"item_retires[{idx}]"
@@ -1518,7 +1566,13 @@ def flat_to_children(flat: dict) -> list[dict]:
             temp_id = payload.pop("temp_id", f"$retire{idx + 1}")
             if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
                 raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{{0,38}}$.")
-            children.append({"temp_id": temp_id, "kind": "item_retire", "payload": payload})
+            child = {"temp_id": temp_id, "kind": "item_retire", "payload": payload}
+            replace_with = payload.get("replace_with")
+            if isinstance(replace_with, dict) and set(replace_with) & _REPLACE_REF_KEYS:
+                # A replacement made in this bundle must come first (refs point earlier).
+                ref_retires.append(child)
+            else:
+                children.append(child)
     # Item updates (after retires, before new items)
     if item_updates:
         for idx, entry in enumerate(item_updates):
@@ -1543,6 +1597,8 @@ def flat_to_children(flat: dict) -> list[dict]:
             children.append({"temp_id": temp_id, "kind": "item_create", "payload": payload})
     # Enchantments (after items: an enchanted item may use an item and an enchantment)
     children.extend(_flat_enchantment_children(flat))
+    # Retires whose replace_with names a child made above
+    children.extend(ref_retires)
     # Shops
     if shops:
         for idx, shop in enumerate(shops):

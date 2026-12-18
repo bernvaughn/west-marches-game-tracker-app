@@ -121,8 +121,13 @@ def propose_bundle(
     A feature that points at a refused child is refused too.
 
     Each ``item_retires`` entry retires an existing catalogue item: it takes the
-    ``propose_item_retire`` fields (``name``) plus an optional ``temp_id``
-    (default ``$retire1``, ``$retire2``...). Each ``item_updates`` entry changes
+    ``propose_item_retire`` fields (``name``, optional ``replace_with``) plus an
+    optional ``temp_id`` (default ``$retire1``, ``$retire2``...). In a bundle,
+    ``replace_with`` may use ``item_ref`` (an ``items`` or ``enchanted_items``
+    child), ``base_item_ref`` and ``enchantment_ref`` in place of the ids; the
+    retire then runs after that child. The new item may not take the retired
+    name. Undo is refused when the replacement was made in the same bundle.
+    Each ``item_updates`` entry changes
     an existing item: it takes the ``propose_item_update`` fields (``name`` plus
     the fields to change, ``new_name`` to rename) plus an optional ``temp_id``
     (default ``$update1``, ``$update2``...).
