@@ -1,0 +1,3 @@
+summary = "The guided new character page now counts its two steps truly and fills its progress bar. It shows clearer list prompts and a smaller link to the full form."
+audience = "everyone"
+stories = ["U722"]
