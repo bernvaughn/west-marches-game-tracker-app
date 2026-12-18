@@ -22,7 +22,7 @@ from ..sheet import DASH, ability_groups, ability_modifier, ability_rows, passiv
 LAYOUTS = ("full", "grid")
 COPIES = ("type", "item")
 
-
+# Session pack options and their defaults for a plain GET link.
 PACK_OPTIONS = {"sheet": "1", "items": "1", "quests": "1", "map": "0"}
 
 
