@@ -7,6 +7,7 @@ from django.utils import timezone
 from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
 from character_options.editions import CLUB_EDITION_CHOICES, club_edition
 from ledger.models import AppendOnlyManager, AppendOnlyModel
+from player_characters import portraits
 
 ABILITIES = [
     ("strength", "STR", "Strength"),
@@ -129,6 +130,21 @@ class Character(models.Model):
     )
     alignment = models.CharField(max_length=60, blank=True)
     pronouns = models.CharField(max_length=60, blank=True)
+    portrait = models.CharField(
+        "Portrait",
+        max_length=32,
+        choices=portraits.SILHOUETTE_CHOICES,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    portrait_color = models.CharField(
+        "Portrait colour",
+        max_length=16,
+        choices=portraits.COLOR_CHOICES,
+        default=portraits.DEFAULT_COLOR,
+        db_default=portraits.DEFAULT_COLOR,
+    )
     strength = _ability_field()
     dexterity = _ability_field()
     constitution = _ability_field()
