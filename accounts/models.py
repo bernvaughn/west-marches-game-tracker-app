@@ -78,6 +78,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     must_change_password = models.BooleanField(default=False)
     # NULL means no expiry. Only read while must_change_password is True.
     temporary_password_expires_at = models.DateTimeField(null=True, blank=True)
+    # Set when an invite sign-up must confirm its email. NULL means nothing to confirm.
+    email_unconfirmed_since = models.DateTimeField(null=True, blank=True)
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     plan = models.CharField(
@@ -233,6 +235,20 @@ class ClubInviteLink(models.Model):
     def is_live(self, now=None):
         now = now or timezone.now()
         return self.disabled_at is None and self.expires_at > now
+
+
+class ClubPosterSettings(models.Model):
+    club_path = "club"
+
+    club = models.OneToOneField("Club", on_delete=models.CASCADE, related_name="poster_settings")
+    # Stat keys the invite poster shows. No row means the default stats.
+    stats = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = ClubScopedManager()
+
+    def __str__(self):
+        return f"Poster settings for club {self.club_id}"
 
 
 class JoinRequest(models.Model):

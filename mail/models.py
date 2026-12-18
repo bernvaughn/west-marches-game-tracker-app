@@ -32,6 +32,8 @@ class EmailMessage(models.Model):
         NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
         CLUB_TRANSFER = "club_transfer", "Club transfer"
         CALENDAR_RESET = "calendar_reset", "Calendar link reset"
+        JOIN_CONFIRM = "join_confirm", "Join email confirm"
+        JOIN_APPROVED = "join_approved", "Join approved"
 
     club = models.ForeignKey(
         "accounts.Club",
@@ -116,6 +118,7 @@ class OneTimeToken(models.Model):
         RSVP = "rsvp", "RSVP"
         UNSUBSCRIBE = "unsubscribe", "Unsubscribe"
         EMAIL_CHANGE = "email_change", "Email change"
+        JOIN_CONFIRM = "join_confirm", "Join email confirm"
 
     purpose = models.CharField(max_length=20, choices=Purpose.choices)
     user = models.ForeignKey(
