@@ -53,6 +53,30 @@
     width: 1.5rem;
     height: 1.5rem;
   }
+    button.wm-bottom-bar-link {
+      appearance: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      font-family: inherit;
+      font-size: var(--wm-text-xs);
+      line-height: inherit;
+      color: var(--wm-text);
+      cursor: pointer;
+    }
+    button.wm-bottom-bar-link {
+      appearance: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      font-family: inherit;
+      font-size: var(--wm-text-xs);
+      line-height: inherit;
+      color: var(--wm-text);
+      cursor: pointer;
+    }
 
   .wm-bottom-bar-link:focus-visible {
     outline: var(--wm-focus-outline);
