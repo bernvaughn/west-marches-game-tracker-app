@@ -455,8 +455,6 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             char_ctx = self.get_character_context(character)
             junk_summary = get_junk_summary(character)
             ctx["custom_review"] = review_states(character)
-            ctx["abilities"] = ability_rows(character)
-            ctx["ability_groups"] = ability_groups(character)
             ctx["passive_perception"] = passive_perception_label(character.perception_bonus)
             ctx["xp_progress"] = xp_progress(character)
             rows = char_ctx["inventory_rows"]
@@ -483,6 +481,8 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             ctx["favorite_rows"] = [r for r in rows_with_fav if r["is_favorite"]]
             ctx["other_rows"] = [r for r in rows_with_fav if not r["is_favorite"]]
             weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=character.club)
+            ctx["abilities"] = ability_rows(character)
+            ctx["ability_groups"] = ability_groups(character)
             total_hundredths, unweighted_count, unweighted_names = calculate_carried_weight(
                 char_ctx["inventory_rows"],
                 character=character,
