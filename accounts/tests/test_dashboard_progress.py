@@ -74,7 +74,7 @@ def test_xp_progress_blank_xp(club, player, character, login):
 
 @pytest.mark.django_db
 def test_level_up_ready_badge(club, player, character, login):
-    """XP above stored level shows 'Level up ready' badge linking to edit form."""
+    """XP above stored level shows 'Level up ready' badge linking to the level-up form."""
     character.xp = 14000
     character.level = 5
     character.save(update_fields=["xp", "level"])
@@ -83,7 +83,8 @@ def test_level_up_ready_badge(club, player, character, login):
     assert resp.status_code == 200
     html = resp.content.decode()
     assert "Level up ready" in html
-    assert f'href="{reverse("characters:edit", args=[club.slug, character.pk])}"' in html
+    sheet = reverse("characters:detail", args=[club.slug, character.pk])
+    assert f'href="{sheet}#level-up"' in html
     character.refresh_from_db()
     assert character.level == 5
 
