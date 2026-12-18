@@ -357,3 +357,9 @@ class TestTruthfulSteps:
             content = response.content.decode()
             main = content[content.index("<main") : content.index("</main>")]
             assert main.count("<div") == main.count("</div>")
+
+    @pytest.mark.story("U722")
+    def test_step2_fields_are_not_in_the_narrow_grid(self, club, login, player):
+        client = login(player)
+        content = client.get(guided_details_url(club), {"name": "Aria"}).content.decode()
+        assert "wm-sheet-header-fields" not in content

@@ -13,16 +13,14 @@
   {{ form.non_field_errors }}
   <input type="hidden" name="name" value="{{ name }}">
   <input type="hidden" name="pronouns" value="{{ pronouns }}">
-  <div class="wm-sheet-header-fields">
-    <p class="wm-guided-character-name mt-2 mb-3">Creating <strong>{{ name }}</strong></p>
-    {{ form.char_class.as_field_group }}
-    {{ form.char_class_freetext.as_field_group }}
-    {% include "player_characters/characters/_other_flag.html" with field_name="char_class" %}
-    {{ form.species.as_field_group }}
-    {{ form.background.as_field_group }}
-    {{ form.background_freetext.as_field_group }}
-    {% include "player_characters/characters/_other_flag.html" with field_name="background" %}
-  </div>
+  <p class="wm-guided-character-name mt-2 mb-3">Creating <strong>{{ name }}</strong></p>
+  {{ form.char_class.as_field_group }}
+  {{ form.char_class_freetext.as_field_group }}
+  {% include "player_characters/characters/_other_flag.html" with field_name="char_class" %}
+  {{ form.species.as_field_group }}
+  {{ form.background.as_field_group }}
+  {{ form.background_freetext.as_field_group }}
+  {% include "player_characters/characters/_other_flag.html" with field_name="background" %}
   {% if has_starting_gear %}<p class="text-muted small mt-3 mb-0">Next you see your starting gear.</p>{% endif %}
   <div class="wm-form-actions mt-3">
     <button class="btn btn-primary" type="submit">Create character</button>
