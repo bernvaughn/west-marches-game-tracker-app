@@ -100,6 +100,7 @@ fieldset.wm-field > legend { float: none; width: auto; padding: 0; font-size: va
 .table { --bs-table-striped-bg: var(--wm-surface-sunken); --bs-table-bg: transparent; --bs-table-color: var(--wm-text); --bs-table-border-color: var(--wm-border); font-size: var(--wm-text-sm); }
 .table > thead > tr > th { font-size: var(--wm-text-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--wm-text-muted); background: var(--wm-surface-sunken); border-bottom: 2px solid var(--wm-border); white-space: nowrap; }
 .table .num, .wm-data-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wm-data-table th.num.wm-num-wrap, .wm-data-table td.num.wm-num-wrap { white-space: normal; }
 .table .actions, .wm-data-table .actions { text-align: right; white-space: nowrap; }
 .wm-data-table { width: 100%; }
 .wm-data-empty td { text-align: center; color: var(--wm-text-muted); padding: var(--wm-space-5) var(--wm-space-3); }
