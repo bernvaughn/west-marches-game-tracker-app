@@ -40,7 +40,7 @@
   <div><label for="id_q" class="form-label">Search items</label>
   <input type="search" name="q" id="id_q" maxlength="200" value="{{ q }}" class="form-control"></div>
   <details class="wm-items-filter-more">
-    <summary class="btn btn-outline-secondary">Filters{% if active_filter_count %} ({{ active_filter_count }}){% endif %}</summary>
+    <summary class="btn btn-outline-secondary">Search and filter{% if active_filter_count %} ({{ active_filter_count }}){% endif %}</summary>
     <div class="wm-items-filter-panel">
   <div><label for="id_magic_type" class="form-label">Magic item type</label>
   <select name="magic_type" id="id_magic_type" class="form-select">
@@ -63,8 +63,8 @@
   {% endif %}
     </div>
   </details>
-  <button class="btn btn-outline-secondary" type="submit">Filter</button>
-  <a class="btn btn-outline-secondary" href="{{ clear_url }}">Clear</a>
+  <button class="btn btn-outline-secondary" type="submit">Apply</button>
+  <a class="btn btn-outline-secondary" href="{{ clear_url }}">Reset</a>
 </form>
 {% if searching %}
 <p role="status">{{ result_count }} item{{ result_count|pluralize }} match{{ result_count|pluralize:"es," }} "{{ q }}".</p>
@@ -76,16 +76,18 @@
   <div class="wm-bulk-tag-bar no-print">
     <button type="button" class="btn btn-outline-secondary btn-sm" data-wm-check-all data-wm-check-all-for="items" hidden>Select all</button>
     <span class="small text-muted">Select all ticks the items on this page.</span>
-    <button type="button" class="btn btn-outline-secondary btn-sm" data-wm-check-none data-wm-check-all-for="items" hidden>Clear</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-wm-check-none data-wm-check-all-for="items" hidden>Select none</button>
     {% if bulk_tags %}
     <label for="id_bulk_tag" class="form-label mb-0">Tag</label>
     <select name="tag" id="id_bulk_tag" class="form-select form-select-sm w-auto">
       {% for t in bulk_tags %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
     </select>
     <button type="submit" class="btn btn-primary btn-sm">Add tag</button>
+    <button type="submit" formaction="{% url 'items:bulk_untag' club.slug %}" class="btn btn-outline-secondary btn-sm">Remove tag</button>
     {% else %}
     <span>No active tags. <a href="{% url 'items:tags' club.slug %}">Manage tags</a></span>
     {% endif %}
+    <button type="submit" formaction="{% url 'items:bulk_retire' club.slug %}" class="btn btn-outline-danger btn-sm" hx-post="{% url 'items:bulk_retire' club.slug %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-wm-bulk-retire>Retire</button>
   </div>
   <p class="text-danger" data-wm-bulk-limit-line role="alert" hidden>Tick at most {{ bulk_tag_limit }} items at a time. Search to narrow the list.</p>
 {% endif %}
@@ -104,7 +106,7 @@
       <td class="actions">{% feature_on "shops" %}{% if i.for_sale and not i.retired %}{% url 'items:where_to_buy' club.slug i.pk as wtb_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ wtb_url }}" hx-get="{{ wtb_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Where to buy" aria-label="Where to buy {{ i.name }}">{% include "components/icon.html" with name="shop" %}</a>{% endif %}{% endfeature_on %}</td>
     </tr>
   {% empty %}
-    {% include "components/data_table_empty.html" with cols=table_cols text=empty_text action_url=clear_url action_label="Clear" %}
+    {% include "components/data_table_empty.html" with cols=table_cols text=empty_text action_url=clear_url action_label="Reset filters" %}
   {% endfor %}
   </tbody>
 </table></div></div>

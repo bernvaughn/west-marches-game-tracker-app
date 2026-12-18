@@ -153,3 +153,75 @@ def test_empty_row_colspan(login, club_admin, game_master, player, club):
     assert _cols(club, club_admin, login)[0] == 9
     assert _cols(club, game_master, login)[0] == 8
     assert _cols(club, player, login)[0] == 6
+
+
+def untag_url(club):
+    return reverse("items:bulk_untag", args=[club.slug])
+
+
+@pytest.mark.story("U659")
+def test_untag_removes_and_counts(login, club_admin, club, gem_tag, three):
+    three[0].tags.add(gem_tag)
+    three[1].tags.add(gem_tag)
+    generated = make_generated_item(three[2], make_enchantment(club))
+    c = login(club_admin)
+    r = c.post(
+        untag_url(club),
+        {"items": [i.pk for i in three] + [generated.pk], "tag": gem_tag.pk},
+    )
+    assert r.status_code == 302
+    assert gem_tag.items.count() == 0
+    text = msgs(r)[0]
+    assert text.startswith("Removed gem from 2 items. 1 did not have it. 1 skipped")
+
+
+@pytest.mark.story("U659")
+def test_untag_accepts_retired_tag(login, club_admin, club, gem_tag, three):
+    three[0].tags.add(gem_tag)
+    gem_tag.retired = True
+    gem_tag.save()
+    r = login(club_admin).post(untag_url(club), {"items": [three[0].pk], "tag": gem_tag.pk})
+    assert gem_tag.items.count() == 0
+    assert msgs(r) == ["Removed gem from 1 item."]
+
+
+@pytest.mark.story("U659")
+@pytest.mark.parametrize("who", ["game_master", "player"])
+def test_untag_non_admin_gets_403(request, login, club, gem_tag, three, who):
+    three[0].tags.add(gem_tag)
+    c = login(request.getfixturevalue(who))
+    assert c.post(untag_url(club), {"items": [three[0].pk], "tag": gem_tag.pk}).status_code == 403
+    assert gem_tag.items.count() == 1
+
+
+@pytest.mark.story("U659")
+def test_untag_get_is_405(login, club_admin, club):
+    assert login(club_admin).get(untag_url(club)).status_code == 405
+
+
+@pytest.mark.story("U659")
+def test_untag_other_club_untouched(login, club_admin, club, other_club, gem_tag):
+    other = Item.objects.create(club=other_club, name="Far", value_cp=1)
+    other_tag = ItemTagFactory.create(other_club, name="gem")
+    other.tags.add(other_tag)
+    login(club_admin).post(untag_url(club), {"items": [other.pk], "tag": other_tag.pk})
+    assert other_tag.items.count() == 1
+
+
+@pytest.mark.story("U659")
+def test_untag_over_limit_removes_nothing(login, club_admin, club, gem_tag, three, settings):
+    three[0].tags.add(gem_tag)
+    ids = [three[0].pk] + list(range(10**6, 10**6 + 500))
+    r = login(club_admin).post(untag_url(club), {"items": ids, "tag": gem_tag.pk})
+    assert gem_tag.items.count() == 1
+    assert "Tick at most 500 items" in msgs(r)[0]
+
+
+@pytest.mark.story("U659")
+def test_bar_has_remove_tag_and_retire(login, club_admin, club, gem_tag, three):
+    r = login(club_admin).get(index_url(club))
+    soup = BeautifulSoup(r.content.decode(), "html.parser")
+    remove = soup.find("button", string="Remove tag")
+    assert remove["formaction"] == untag_url(club)
+    retire = soup.find("button", string="Retire")
+    assert retire["hx-post"] == reverse("items:bulk_retire", args=[club.slug])
