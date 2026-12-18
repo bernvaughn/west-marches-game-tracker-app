@@ -170,10 +170,14 @@ def _subclass_choice_shown(feature, subclasses, picks_by_slot):
     return pick is not None and pick.subclass is not None
 
 
-def load_build(character):
-    """Return the character's build, loaded once per GET request."""
-    if character.pk is None:
-        return _load_build(character)
+def load_build(character, *, hp=True):
+    """Return the character's build, loaded once per GET request.
+
+    ``hp=False`` skips the hit point rows and is never memoised. A data migration uses it
+    before the hit point table exists.
+    """
+    if character.pk is None or not hp:
+        return _load_build(character, hp=hp)
     key = (
         "load_build",
         character.pk,
@@ -187,7 +191,7 @@ def load_build(character):
     return request_memo.memo(key, lambda: _load_build(character))
 
 
-def _load_build(character):
+def _load_build(character, *, hp=True):
     """Load a snapshot of the character's build in about seven queries."""
     levels = tuple(class_levels(character))
     total = total_level(character)
@@ -234,7 +238,7 @@ def _load_build(character):
             (a.target, a.key): a for a in NumberAdjustment.objects.filter(character=character)
         }
     hp_entries = {}
-    if character.pk is not None:
+    if character.pk is not None and hp:
         hp_entries = {
             (r.character_class_id, r.class_level): r
             for r in HitPointLevel.objects.filter(character=character)

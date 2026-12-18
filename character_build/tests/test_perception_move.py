@@ -133,3 +133,14 @@ def test_move_all_counts_and_is_repeatable(club, hero):
     again = perception_move.move_all()
     assert again["moved"] == 0
     assert len(history(hero)) == 1
+
+
+def test_the_move_does_not_read_hit_point_rows(hero, monkeypatch):
+    """Migration 0004 runs this before the hit point table exists."""
+    from character_build import build
+
+    def boom(*args, **kwargs):
+        raise AssertionError("hit point rows were read")
+
+    monkeypatch.setattr(build.HitPointLevel, "objects", type("M", (), {"filter": boom})())
+    assert perception_move.move_stored_bonus(hero) == 5
