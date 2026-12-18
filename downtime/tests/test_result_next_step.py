@@ -98,3 +98,12 @@ def test_quest_banner_keeps_text_and_shows_strip(login, club, player, character)
     body = c.get(reverse("quests:index", args=[club.slug])).content.decode()
     assert "Quest complete: Rope job" in body
     assert "Next on your list" in body.split("Quest complete: Rope job")[1]
+
+
+def test_dashboard_spend_modal_renders(login, club, player, character, action, entries):
+    services.award(character, 3)
+    r = login(player).post(
+        reverse("accounts:dashboard_downtime_spend", args=[club.slug, action.pk]),
+        HTTP_HX_REQUEST="true",
+    )
+    assert r.status_code == 200
