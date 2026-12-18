@@ -1,0 +1,3 @@
+summary = "Club admins can download every character of the club, with player, status, level, classes, coins and item value, as a CSV file from the Characters page."
+audience = "admin"
+stories = ["U593"]
