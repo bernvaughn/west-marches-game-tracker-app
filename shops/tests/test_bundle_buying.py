@@ -276,7 +276,7 @@ def test_buy_modal_shows_units_gained(shop, always_open, arrows, rich_character,
     html = resp.content.decode()
     # Units gained = 3 * 10 = 30
     assert "30 arrow" in html  # with_units filter output
-    assert "Units gained" in html
+    assert ">Bundles of 10 arrow</label>" in html
 
 
 @pytest.mark.story("U127")
@@ -289,7 +289,7 @@ def test_buy_modal_shows_price_per_bundle(shop, always_open, arrows, rich_charac
     resp = client.get(url(shop.club, shop, stock), HTTP_HX_REQUEST="true")
     assert resp.status_code == 200
     html = resp.content.decode()
-    assert "Price per bundle" in html
+    assert "Price each" in html
     # Price is 50 cp = 5 sp, displayed as '5 sp' by coins filter
     assert "5 sp" in html
 

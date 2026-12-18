@@ -1,19 +1,10 @@
-{% load coins loot_tags units life_tags %}
+{% load coins loot_tags units life_tags i18n %}
 {% comment %} Per-bundle price the player was shown. Sent back on submit so the view can
     detect a price change before buying. Kept outside #buy-summary so the
     quantity-only hx-swap does not refresh it. {% endcomment %}
 <input type="hidden" name="expected_price" value="{{ price }}">
 {% if not in_modal %}<h2 class="h5">{% include "items/_item_name.html" with item=stock.item %}{% if stock.item.is_stacked %} <small class="text-muted">{{ stock.item|bundle_label:stock.bundle_units }}</small>{% endif %}</h2>{% endif %}
-{% if stock.item.description %}<p>{{ stock.item.description }}</p>{% endif %}
-{% loot_preview stock.item as loot_rows %}
-{% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
-<dl class="wm-dl wm-shop-sums">
-  <dt>Price per bundle</dt><dd>{{ price|coins }}</dd>
-  <dt>Base value (per bundle)</dt><dd>{{ base_value|coins }}</dd>
-  <dt>Shop sell %</dt><dd>{{ sell_percent }}%</dd>
-  <dt>Vs base</dt><dd>{{ vs_base_text }}</dd>
-  <dt>Bundles remaining</dt><dd>{% if stock.quantity is None %}Unlimited{% else %}{{ stock.quantity }}{% endif %}</dd>
-</dl>
+{% url 'shops:buy' request.club.slug shop.pk stock.pk as buy_url %}
 {% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div>{% lock_link character error %}</div>{% endif %}
 {% if sold_out %}
 {% elif not character %}
@@ -24,21 +15,32 @@
 <p class="wm-sheet-note" role="status">{{ reason }}{% lock_link character reason %}</p>
 {% else %}
 <p>Buying as <strong>{{ character.name }}</strong></p>
-{% if junk_value %}<p class="wm-sheet-note">Junk: {{ junk_value|coins }}</p>{% endif %}
-{% if form.errors %}<p class="error text-danger" role="alert">{{ form.quantity.errors|join:" " }}</p>{% endif %}
-<p>
-  <label class="form-label" for="{{ form.quantity.id_for_label }}">Bundles</label>
-  <input type="number" name="quantity" id="{{ form.quantity.id_for_label }}" min="1"{% if stock.quantity is not None %} max="{{ stock.quantity }}"{% endif %} value="{{ quantity }}" class="form-control w-auto"
-    hx-get="{% url 'shops:buy' request.club.slug shop.pk stock.pk %}" hx-trigger="input changed delay:300ms" hx-target="#buy-summary" hx-select="#buy-summary" hx-swap="outerHTML" hx-include="closest form">
-</p>
 <div id="buy-summary">
-  <dl class="wm-dl wm-shop-sums">
-    <dt>Units gained</dt><dd>{{ stock.item|with_units:units }}</dd>
-    <dt>Total</dt><dd>{{ total|coins }}</dd>
-    <dt>Coins before</dt><dd>{{ before|coins }}</dd>
-    <dt>Coins after</dt><dd>{% if short %}<span class="text-danger">{{ after|coins }} (not enough coins)</span>{% else %}{{ after|coins }}{% endif %}</dd>
-  </dl>
+  <p class="wm-buy-lead"><span class="wm-buy-units">{% if stock.item.is_stacked or units != 1 %}{{ stock.item|with_units:units }}{% else %}1 {{ stock.item.name }}{% endif %}</span> for <span class="wm-buy-total">{{ total|coins }}</span>.{% if not short %} You will have <span class="wm-buy-after">{{ after|coins }}</span> left.{% endif %}</p>
+  {% if short %}
+  <p class="text-danger wm-buy-short" role="status">{% include "components/icon.html" with name="exclamation-triangle-fill" %} You need {{ shortfall|coins }} more.</p>
+  {% if junk_value %}<p class="wm-sheet-note">Your junk would sell for {{ junk_value|coins }}.</p>{% endif %}
+  {% endif %}
 </div>
+{% if form.errors %}<p class="error text-danger" role="alert">{{ form.quantity.errors|join:" " }}</p>{% endif %}
+{% if stock.bundle_units > 1 %}{% with n=stock.bundle_units u=stock.item.unit_name %}{% blocktranslate asvar label %}Bundles of {{ n }} {{ u }}{% endblocktranslate %}
+{% include "components/qty_stepper.html" with id=form.quantity.id_for_label name="quantity" value=quantity min=1 max=stock.quantity label=label hx_get=buy_url %}{% endwith %}{% else %}
+{% include "components/qty_stepper.html" with id=form.quantity.id_for_label name="quantity" value=quantity min=1 max=stock.quantity label="Quantity" hx_get=buy_url %}
+{% endif %}
 {% endif %}
 {% endwith %}
 {% endif %}
+{% if stock.item.description %}<p>{{ stock.item.description }}</p>{% endif %}
+{% loot_preview stock.item as loot_rows %}
+{% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
+<details class="wm-price-details">
+  <summary>Price details</summary>
+  <dl class="wm-dl wm-shop-sums">
+    <dt>Price each</dt><dd>{{ price|coins }}</dd>
+    <dt>Usual value</dt><dd>{{ base_value|coins }}</dd>
+    <dt>Compared with usual value</dt><dd>{{ vs_base_text }}</dd>
+    <dt>Left in stock</dt><dd>{% if stock.quantity is None %}Unlimited{% else %}{{ stock.quantity }}{% endif %}</dd>
+    {% if character %}<dt>You have</dt><dd>{{ before|coins }}</dd>{% endif %}
+  </dl>
+  <p class="wm-sheet-note">This shop charges {{ sell_percent }}% of the usual value.</p>
+</details>

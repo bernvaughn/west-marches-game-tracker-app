@@ -321,6 +321,15 @@ a.wm-chip:hover { color: var(--wm-accent); }
 .modal-content > form > .modal-body { overflow-y: auto; }
 .wm-bulk-confirm-list { max-height: 40vh; overflow-y: auto; }
 .wm-modal-subtitle { color: var(--wm-text-muted); font-size: var(--wm-text-sm); margin: 0; }
+.wm-qty-stepper-row { display: flex; align-items: stretch; gap: var(--wm-space-2); }
+.wm-qty-stepper .btn { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); display: inline-flex; align-items: center; justify-content: center; }
+.wm-qty-stepper .form-control { width: calc(var(--wm-size-touch) * 2); min-height: var(--wm-size-touch); text-align: center; }
+.wm-price-details > summary { display: flex; align-items: center; min-height: var(--wm-size-touch); cursor: pointer; }
+.wm-buy-lead { font-size: var(--wm-text-md); }
+@media (max-width: 575.98px) {
+  .modal-dialog:has(.wm-modal-sheet) { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .modal-dialog:has(.wm-modal-sheet) > .modal-content { height: auto; max-height: 90dvh; border-radius: var(--wm-radius-lg) var(--wm-radius-lg) 0 0; }
+}
 
 /* ---- Touch targets (phones) ---- */
 @media (max-width: 575.98px) {

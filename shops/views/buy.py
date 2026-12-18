@@ -122,26 +122,23 @@ def buy(request, club_slug, shop_id, stock_id):
     quantity = _parse_quantity(form)
     units = quantity * stock.bundle_units
     total = unit_price * quantity
-    return render_modal_or_page(
-        request,
-        "shops/buy/_confirm.html",
-        "shops/buy/buy.html",
-        _confirm_modal_context(
-            character,
-            shop,
-            quantity,
-            unit_price,
-            total,
-            form,
-            error,
-            stock=stock,
-            base_value=base_value,
-            sell_percent=sell_percent,
-            vs_base_text=format_vs_base_text(vs_base),
-            coins=coin_summary(character) if character else None,
-            junk_value=junk_value(character) if character else 0,
-            sold_out=stock.quantity == 0,
-            units=units,
-            bundle_units=stock.bundle_units,
-        ),
+    context = _confirm_modal_context(
+        character,
+        shop,
+        quantity,
+        unit_price,
+        total,
+        form,
+        error,
+        stock=stock,
+        base_value=base_value,
+        sell_percent=sell_percent,
+        vs_base_text=format_vs_base_text(vs_base),
+        coins=coin_summary(character) if character else None,
+        junk_value=junk_value(character) if character else 0,
+        sold_out=stock.quantity == 0,
+        units=units,
+        bundle_units=stock.bundle_units,
     )
+    context["shortfall"] = -context["after"] if context["short"] else 0
+    return render_modal_or_page(request, "shops/buy/_confirm.html", "shops/buy/buy.html", context)
