@@ -15,7 +15,7 @@
 {% block title %}Approve selected map requests{% endblock %}
 {% block body %}
 {% if not groups %}
-<p class="text-muted">No approvable requests were selected.</p>
+{% include "components/empty_state.html" with compact=True text="No approvable requests were selected. Tick pending requests in the queue, then press Approve selected." %}
 {% else %}
 <ul
   class="nav nav-tabs"
