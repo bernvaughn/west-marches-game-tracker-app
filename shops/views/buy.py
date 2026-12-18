@@ -21,6 +21,7 @@ from shops.greetings import mark_sale
 from shops.models import Shop, ShopStock
 from shops.services import PriceChanged, ShopError, format_vs_base_text, is_open, sell_price
 from shops.views.browse import _confirm_modal_context, _parse_quantity, add_recent_shop
+from wishlist.services import clear_on_purchase
 
 
 @club_member_required
@@ -97,7 +98,10 @@ def buy(request, club_slug, shop_id, stock_id):
             except LifeError as exc:
                 error = str(exc)
             else:
-                messages.success(request, entry.note)
+                note = entry.note
+                if clear_on_purchase(character, stock.item):
+                    note = f"{note} Removed from {character.name}'s wishlist."
+                messages.success(request, note)
                 add_recent_shop(request, shop.pk)
                 mark_sale(request, shop, character)
                 return htmx_or_redirect(

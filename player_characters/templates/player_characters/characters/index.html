@@ -5,12 +5,15 @@
 {% url 'characters:create' club.slug as create_url %}
 {% include "components/page_header.html" with title="Characters" action_url=create_url action_label="New character" action_icon="plus-lg" secondary=archive_secondary %}
 {% if can_filter %}
-<div class="wm-toolbar no-print" role="toolbar" aria-label="Filter characters by life status">
+<div class="d-flex flex-wrap gap-2 align-items-center justify-content-between no-print">
+<div class="wm-toolbar" role="toolbar" aria-label="Filter characters by life status">
   <form method="get" action="{% url 'characters:index' club.slug %}" class="d-flex gap-1">
     <button type="submit" name="status" value="all" class="btn btn-sm{% if status == 'all' %} btn-primary{% else %} btn-outline-secondary{% endif %}" {% if status == 'all' %}aria-current="true"{% endif %}>All</button>
     <button type="submit" name="status" value="living" class="btn btn-sm{% if status == 'living' %} btn-primary{% else %} btn-outline-secondary{% endif %}" {% if status == 'living' %}aria-current="true"{% endif %}>Living</button>
     <button type="submit" name="status" value="dead" class="btn btn-sm{% if status == 'dead' %} btn-primary{% else %} btn-outline-secondary{% endif %}" {% if status == 'dead' %}aria-current="true"{% endif %}>Dead</button>
   </form>
+</div>
+<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:export_csv' club.slug %}" download>{% include "components/icon.html" with name="download" %} Download CSV</a>
 </div>
 {% endif %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">

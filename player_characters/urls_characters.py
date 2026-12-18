@@ -18,6 +18,7 @@ from .views import (
     character_starting_reveal,
     character_xp,
     characters,
+    characters_csv,
     fallen,
     selection,
     stats,
@@ -28,6 +29,7 @@ from .views.character_guided import GuidedStep1View, GuidedStep2View
 app_name = "characters"
 urlpatterns = [
     path("", characters.IndexView.as_view(), name="index"),
+    path("export.csv", characters_csv.characters_csv, name="export_csv"),
     path("mine/", characters.MineView.as_view(), name="mine"),
     path("archived/", archive_screen.archived, name="archived"),
     path("fallen/", fallen.fallen, name="fallen"),

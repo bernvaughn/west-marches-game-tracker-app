@@ -7,11 +7,42 @@ from django.contrib.staticfiles import finders
 _DECL = re.compile(r"(--wm-[a-z0-9-]+)\s*:\s*([^;]+);")
 
 
-def read_tokens():
-    """Return {name: value} for every --wm- custom property defined in tokens.css."""
-    path = finders.find("css/tokens.css")
-    with open(path, encoding="utf-8") as fh:
-        return {n: v.strip() for n, v in _DECL.findall(fh.read())}
+_DARK_BLOCK = re.compile(r'\[data-bs-theme="dark"\]\s*\{([^}]*)\}')
+_PRINT_BLOCK = re.compile(r'@media print\s*\{\s*\[data-bs-theme="dark"\]\s*\{([^}]*)\}\s*\}')
+
+
+def _read_css():
+    with open(finders.find("css/tokens.css"), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _decls(css):
+    return {n: v.strip() for n, v in _DECL.findall(css)}
+
+
+def read_tokens(theme="light"):
+    """Return {name: value} for every --wm- custom property in tokens.css.
+
+    "light" is the default. "dark" is the light set with the dark block laid over it.
+    """
+    css = _read_css()
+    print_block = _PRINT_BLOCK.search(css)
+    if print_block:
+        css = css.replace(print_block.group(0), "")
+    dark_block = _DARK_BLOCK.search(css)
+    dark = _decls(dark_block.group(1)) if dark_block else {}
+    if dark_block:
+        css = css.replace(dark_block.group(0), "")
+    tokens = _decls(css)
+    if theme == "dark":
+        tokens.update(dark)
+    return tokens
+
+
+def read_print_tokens():
+    """Return {name: value} the @media print block sets on a dark page (all light values)."""
+    match = _PRINT_BLOCK.search(_read_css())
+    return _decls(match.group(1)) if match else {}
 
 
 def _luminance(hex_colour):

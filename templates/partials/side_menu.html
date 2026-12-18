@@ -47,6 +47,17 @@
     {% endif %}
   </div>
   <div class="wm-side-menu-footer">
+      <div class="d-flex align-items-center gap-2 mb-2 no-print" role="radiogroup" aria-labelledby="wm-theme-label">
+        <span id="wm-theme-label" class="small fw-semibold">Theme</span>
+        <div class="btn-group btn-group-sm flex-grow-1">
+          <input type="radio" class="btn-check" name="wm-theme" id="wm-theme-auto" value="auto" autocomplete="off" checked>
+          <label class="btn btn-outline-primary" for="wm-theme-auto">Auto</label>
+          <input type="radio" class="btn-check" name="wm-theme" id="wm-theme-light" value="light" autocomplete="off">
+          <label class="btn btn-outline-primary" for="wm-theme-light">Light</label>
+          <input type="radio" class="btn-check" name="wm-theme" id="wm-theme-dark" value="dark" autocomplete="off">
+          <label class="btn btn-outline-primary" for="wm-theme-dark">Dark</label>
+        </div>
+      </div>
       <form method="post" action="{% url 'logout' %}" class="logout wm-menu-logout">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary w-100">Log out</button></form>
   </div>
 </div>

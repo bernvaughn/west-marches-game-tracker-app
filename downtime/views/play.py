@@ -69,10 +69,21 @@ def _used_not_spent(res):
     return names
 
 
-def _result_context(res, spin=False, full_page=False):
+def _result_context(request, res, spin=False, full_page=False):
+    from accounts.dashboard_ready import affordable_downtime_actions
+
     entry = res.entry
     items = list(entry.items.select_related("item")) if entry else []
+    membership = getattr(request, "membership", None)
+    owner = membership is not None and res.character.owner_id == membership.pk
+    next_job = (
+        not spin
+        and owner
+        and life.can_act(res.character)
+        and bool(affordable_downtime_actions(request.club, res.character))
+    )
     return {
+        "next_job": next_job,
         "result": res,
         "entry": entry,
         "items": items,
@@ -90,7 +101,7 @@ def _result_response(request, res, spin=False):
         request,
         "downtime/play/_result_modal.html",
         "downtime/play/result.html",
-        _result_context(res, spin, full_page=not is_htmx(request)),
+        _result_context(request, res, spin, full_page=not is_htmx(request)),
     )
 
 
@@ -270,7 +281,9 @@ class ResultView(ClubScopedMixin, PermissionMixin, View):
         if is_htmx(request) and request.GET.get("fragment") == "body":
             # Spin completion fetches this URL and swaps in only the result panel.
             return render(
-                request, "downtime/play/_result_body.html", _result_context(res, spin=False)
+                request,
+                "downtime/play/_result_body.html",
+                _result_context(request, res, spin=False),
             )
         return _result_response(request, res, spin=request.GET.get("spin") == "1")
 
