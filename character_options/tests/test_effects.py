@@ -81,6 +81,24 @@ def test_expertise_is_for_skills_only():
     assert errors(one(target="save", key="wisdom", amount="proficient", value=0)) == []
 
 
+@pytest.mark.story("U715")
+def test_advantage_is_for_initiative_only():
+    assert errors(one(target="initiative", amount="advantage", value=0)) == []
+    for target in ({"target": "ac"}, {"target": "skill", "key": "stealth"}):
+        bad = one(amount="advantage", value=0, **target)
+        assert errors(bad) == ["Effect 1: Advantage is only for initiative."]
+    five = one(target="initiative", amount="advantage", value=5)
+    assert any("This amount has no value." in m for m in errors(five))
+
+
+@pytest.mark.story("U715")
+def test_describe_advantage():
+    plain = one(target="initiative", amount="advantage", value=0)[0]
+    assert effects.describe(plain) == "Advantage on Initiative rolls"
+    bare = one(target="initiative", amount="advantage", value=0, condition="no_armor")[0]
+    assert effects.describe(bare) == "Advantage on Initiative rolls while wearing no armor"
+
+
 @pytest.mark.story(STORY)
 @pytest.mark.parametrize(
     "choose",

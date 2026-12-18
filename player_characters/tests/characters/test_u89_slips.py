@@ -21,7 +21,7 @@ def test_main_part_order(login, club, player, character):
     character.char_class = "Rogue"
     character.level = 4
     character.armor_class = 15
-    character.perception_bonus = 3
+    character.wisdom = 16
     character.max_hp = 22
     character.save()
     body = login(player).get(printurl(club, character)).content.decode()

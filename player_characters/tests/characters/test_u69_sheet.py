@@ -38,7 +38,7 @@ FULL = {
     "dexterity": 14,
     "constitution": 12,
     "intelligence": 20,
-    "wisdom": 11,
+    "wisdom": 16,
     "charisma": 30,
     "armor_class": 13,
     "perception_bonus": 3,

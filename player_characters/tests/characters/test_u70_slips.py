@@ -54,7 +54,7 @@ def test_player_cannot_print_other(login, club, player, other_character):
 
 def test_slip_fields(login, club, player, character):
     character.pronouns = "she/her"
-    character.perception_bonus = 3
+    character.wisdom = 16
     character.level = 4
     character.char_class = "Rogue"
     character.species = "Elf"
