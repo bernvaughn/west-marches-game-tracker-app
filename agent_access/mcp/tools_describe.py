@@ -363,7 +363,7 @@ def describe_all(ctx) -> dict[str, Any]:
 
     # 3. MCP feature flags for the toggled features (shops, quests, downtime).
     # Always present so clients that read them do not break.
-    MCP_FEATURES = ("shops", "quests", "downtime", "map")
+    MCP_FEATURES = ("shops", "quests", "downtime", "map", "sessions")
     features_out = []
     off_labels = []
     for key in MCP_FEATURES:
@@ -844,6 +844,12 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_quest_retire",
         ),
         ("weight_rule",),
+    ),
+    "sessions": (
+        "Play sessions: dates, notes, recap and who played.",
+        "sessions",
+        ("list_sessions", "get_session"),
+        (),
     ),
     "map": (
         "Maps and map terrain.",

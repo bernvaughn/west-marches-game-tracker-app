@@ -134,7 +134,13 @@ class TestDescribeMcp:
         ):
             assert key in kind_keys, key
         features = {f["key"]: f for f in data["features"]}
-        assert [f["key"] for f in data["features"]] == ["shops", "quests", "downtime", "map"]
+        assert [f["key"] for f in data["features"]] == [
+            "shops",
+            "quests",
+            "downtime",
+            "map",
+            "sessions",
+        ]
         assert features["shops"] == {"key": "shops", "label": "Shops", "enabled": True}
         assert features["quests"]["enabled"] is True
         assert features["downtime"]["enabled"] is True

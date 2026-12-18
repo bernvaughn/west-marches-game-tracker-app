@@ -1,0 +1,4 @@
+summary = "Your club's agent can now read your sessions and who played in them, to propose matching awards. It never sees GM notes."
+audience = "gm"
+stories = ["A94"]
+agent_tools = ["list_sessions", "get_session", "describe_mcp"]
