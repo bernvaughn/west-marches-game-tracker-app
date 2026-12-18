@@ -634,9 +634,9 @@ EXCLUDED = {
     "character_build:number_adjust_key": "htmx modal opened from the sheet; a plain GET redirects.",
     "character_build:abilities_roll": "POST-only; redirects to the abilities page.",
     "character_build:abilities_undo": "POST-only; redirects to the abilities page.",
-    "character_build:hit_points": "Stub URL for now; the hit point slice replaces this entry.",
-    "character_build:hit_points_history": "Stub URL for now; the hit point slice replaces this entry.",
-    "character_build:hit_point_clear": "Stub URL for now; the hit point slice replaces this entry.",
+    "character_build:hit_points": "Stub URL for now; a hit point slice replaces it.",
+    "character_build:hit_points_history": "Stub URL for now; a hit point slice replaces it.",
+    "character_build:hit_point_clear": "Stub URL for now; a hit point slice replaces it.",
     "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
     "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # Invite links stub views (stories U555-U558)
