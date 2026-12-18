@@ -168,6 +168,7 @@ def test_sign_up_valid_post(club, club_admin):
     assert requests.count() == 1
     assert requests.first().source == JoinRequest.Source.LINK
     assert not Membership.objects.filter(club=club, user=user).exists()
+    assert user.email_unconfirmed_since is not None
 
 
 @pytest.mark.story("U556")

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{% if ok %}Email confirmed{% else %}This link no longer works{% endif %}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<div class="wm-auth-card">
+  {% if ok %}
+    {% include "components/page_header.html" with title="Email confirmed" %}
+    <div class="alert alert-success" role="status">Email confirmed. The club admins can now see your request.</div>
+    {% if link_token %}<p><a class="btn btn-primary w-100" href="{% url 'join' token=link_token %}">Back to the join page</a></p>{% endif %}
+  {% else %}
+    {% include "components/page_header.html" with title="This link no longer works" %}
+    <div class="alert alert-danger wm-alert" role="alert">
+      {% include "components/icon.html" with name="x-octagon-fill" %}
+      <div>This link no longer works. Sign in and press Send it again on the join page.</div>
+    </div>
+    {% if link_token %}
+    <p><a class="btn btn-primary w-100" href="{% url 'join' token=link_token %}">Go to the join page</a></p>
+    {% else %}
+    <p><a class="btn btn-primary w-100" href="{% url 'login' %}">Sign in</a></p>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
