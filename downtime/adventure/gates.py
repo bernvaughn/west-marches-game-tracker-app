@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
+from character_build import numbers
 from items.models import Item
 from ledger.services import item_quantities
 
@@ -28,7 +29,7 @@ def gate_state(
     if not choice.gate_kind:
         return GateState(OPEN, "")
     if choice.gate_kind == "ability":
-        score = getattr(character, choice.gate_ability)
+        score = numbers.ability_scores(character)[choice.gate_ability]
         requirement = f"Needs {choice.get_gate_ability_display()} {choice.gate_min} or more"
         state = OPEN if score is not None and score >= choice.gate_min else HIDDEN
         return GateState(state, requirement)

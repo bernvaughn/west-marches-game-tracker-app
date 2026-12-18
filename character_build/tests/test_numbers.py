@@ -31,7 +31,7 @@ def hero(club, character):
     character.dexterity = 14
     character.max_hp = 20
     character.armor_class = 15
-    character.perception_bonus = 3
+    character.wisdom = 16
     character.save()
     character.slot_feature = slot
     character.fighter = fighter
@@ -102,6 +102,7 @@ def test_a_granted_feature_adds_nothing_to_a_hand_number(club, hero):
 def test_passive_perception_and_initiative(club, hero):
     pick(hero, factories.observant(club), slot=0)
     assert number(hero, "passive_perception").base.amount == 13
+    assert number(hero, "passive_perception").base.label == "10 + Perception"
     assert number(hero, "passive_perception").total == 18
     CharacterChoice.objects.all().delete()
     pick(hero, factories.alert_2014(club), pre=True)
@@ -259,3 +260,82 @@ def test_register_base_replaces_a_base(hero):
             numbers.register_base("nope", lambda ctx, key: (1, "x"), kind="hand")
     finally:
         numbers._BASES["ac"] = original
+
+
+def skill_proficiency(club, hero):
+    grant(club, hero, [{"target": "skill", "key": "perception", "amount": "proficient"}])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U713")
+def test_passive_perception_is_ten_plus_the_worked_skill(club, hero):
+    hero.wisdom = 14
+    hero.save()
+    skill_proficiency(club, hero)
+    pick(hero, factories.observant(club))
+    got = number(hero, "passive_perception")
+    assert got.base_kind == "computed"
+    assert got.base.label == "10 + Perception"
+    assert got.base.amount == 14
+    assert got.total == 19
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U713")
+def test_passive_perception_follows_the_skill_adjustment(club, hero):
+    NumberAdjustment.objects.create(character=hero, target="skill", key="perception", amount=2)
+    NumberAdjustment.objects.create(character=hero, target="passive_perception", amount=1)
+    assert number(hero, "passive_perception").total == 10 + 3 + 2 + 1
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U713")
+def test_blank_wisdom_gives_a_blank_passive_perception(club, hero):
+    hero.wisdom = None
+    hero.save()
+    pick(hero, factories.observant(club))
+    got = number(hero, "passive_perception")
+    assert got.base.amount is None
+    assert got.total is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U713")
+def test_an_older_pick_counts_on_the_computed_base(club, hero):
+    pick(hero, factories.observant(club), pre=True)
+    assert number(hero, "passive_perception").total == 18
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U715")
+def test_advantage_shows_a_line_and_adds_no_number(club, hero):
+    before = number(hero, "initiative").total
+    grant(club, hero, [{"target": "initiative", "amount": "advantage"}])
+    got = number(hero, "initiative")
+    assert got.total == before
+    assert got.advantage is True
+    line = got.effects[0]
+    assert (line.advantage, line.amount, line.counted) == (True, None, True)
+    assert line.detail == "Advantage on Initiative rolls"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U715")
+def test_advantage_with_an_unmet_condition_gives_none(club, hero):
+    grant(club, hero, [{"target": "initiative", "amount": "advantage", "condition": "no_armor"}])
+    got = number(hero, "initiative")
+    assert got.advantage is False
+    assert got.effects[0].detail == "Needs no armor"
+    assert got.effects[0].counted is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U714")
+def test_hand_rule_total_matches_the_old_rule(club, hero):
+    assert numbers.hand_rule_total(hero, "passive_perception", 13) == 13
+    feat = factories.observant(club)
+    pick(hero, feat)
+    assert numbers.hand_rule_total(hero, "passive_perception", 13) == 18
+    CharacterChoice.objects.all().delete()
+    pick(hero, feat, pre=True)
+    assert numbers.hand_rule_total(hero, "passive_perception", 13) == 13
