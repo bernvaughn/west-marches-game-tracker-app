@@ -6,6 +6,7 @@ from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
 
+from core.sorting import sort_from_request
 from ledger.coins import CoinsField
 
 from ..design_tokens import token_groups
@@ -77,6 +78,14 @@ def design_reference(request):
         ),
         "page_header_pair_sample": _demoted_sample(
             "accounts/design/_sample_page_header_pair.html", {}
+        ),
+        "sample_tabs": [
+            {"label": "Add by email", "url": "#", "active": True},
+            {"label": "Links", "url": "#", "active": False},
+            {"label": "Waiting", "url": "#", "active": False, "count": 2},
+        ],
+        "sample_sort": sort_from_request(
+            request, {"name": "name", "level": "level", "coins": "coins"}, "name"
         ),
         "sprite_icons": [
             "plus-lg",
