@@ -4,7 +4,7 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% url 'accounts:index' club.slug as back %}
-{% include "components/page_header.html" with title="Invites" subtitle="People who asked to join." back_url=back back_label="People" %}
+{% include "components/page_header.html" with title="Invites" subtitle="People who asked to join." back_url=back back_label="Back to people" %}
 {% invites_tabs "waiting" as tabs %}{% include "components/tab_nav.html" with tabs=tabs label="Invites" %}
 {% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
 <div class="wm-narrow-block">
