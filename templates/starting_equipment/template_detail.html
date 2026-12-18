@@ -18,17 +18,17 @@
           <dt class="col-sm-3">Active</dt>
           <dd class="col-sm-9">
             {% if template.is_active %}
-            <span class="badge bg-success">Yes</span>
+            {% include "components/badge.html" with status="success" text="Yes" %}
             {% else %}
-            <span class="badge bg-secondary">No</span>
+            {% include "components/badge.html" with status="neutral" text="No" %}
             {% endif %}
           </dd>
           <dt class="col-sm-3">Description</dt>
           <dd class="col-sm-9">{{ template.description|default:"—"|linebreaksbr }}</dd>
           <dt class="col-sm-3">Created</dt>
-          <dd class="col-sm-9">{{ template.created|date:"M d, Y H:i" }}</dd>
+          <dd class="col-sm-9">{{ template.created|date:"DATETIME_FORMAT" }}</dd>
           <dt class="col-sm-3">Updated</dt>
-          <dd class="col-sm-9">{{ template.updated|date:"M d, Y H:i" }}</dd>
+          <dd class="col-sm-9">{{ template.updated|date:"DATETIME_FORMAT" }}</dd>
         </dl>
       </div>
     </div>
@@ -65,7 +65,7 @@
         <div class="mb-3 pb-3 border-bottom">
           <div class="d-flex justify-content-between align-items-start">
             <strong>{{ entry.class_option.name }}</strong>
-            <span class="badge bg-info text-dark">L{{ entry.min_level }}–{{ entry.max_level }}</span>
+            <span class="wm-badge wm-badge--neutral">L{{ entry.min_level }}–{{ entry.max_level }}</span>
           </div>
           {% if entry.coins_cp %}
           <div class="text-muted small">Base coins: {{ entry.coins_cp|coins }}</div>
@@ -168,9 +168,8 @@
   {% endif %}
 </div>
 {% else %}
-<div class="alert alert-info">
-  This template has no entries configured yet. Use the links above to add class entries, background entries, level coins, or magic entitlements.
-</div>
+{% url 'starting_equipment:class_entry_list' club.slug template.pk as class_entries_url %}
+{% include "components/empty_state.html" with text="No entries yet. Add class kits first, then backgrounds and level coins." action_url=class_entries_url action_label="Add class entries" %}
 {% endif %}
 
 <!-- Magic entitlements card - always shown so admin can reach Manage link -->
@@ -203,7 +202,7 @@
           </tbody>
         </table>
         {% else %}
-        <p class="text-muted small mb-0">No entitlements configured.</p>
+        {% include "components/empty_state.html" with compact=True text="No magic item slots yet. Use Manage to give characters magic items by level." %}
         {% endif %}
       </div>
     </div>

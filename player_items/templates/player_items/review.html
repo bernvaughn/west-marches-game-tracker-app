@@ -31,8 +31,8 @@
         <td>{{ g.display_name }}</td>
         <td class="num">{{ g.total_quantity }}</td>
         <td class="num">{{ g.holder_count }}</td>
-        <td>{{ g.first_date|date:"Y-m-d" }}</td>
-        <td>{{ g.last_date|date:"Y-m-d" }}</td>
+        <td>{{ g.first_date|date }}</td>
+        <td>{{ g.last_date|date }}</td>
         <td class="actions">
           <a
             href="{% url 'player_items:leave_as_is_confirm' club.slug %}?name_key={{ g.name_key }}"
@@ -61,7 +61,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="7" class="text-center">No open player-item groups to review.</td></tr>
+      {% if q %}{% include "components/data_table_empty.html" with cols=7 text="No open player items match your search." %}{% else %}{% include "components/data_table_empty.html" with cols=7 text="Nothing to review. Items that players write on their sheets show up here." %}{% endif %}
     {% endfor %}
     </tbody>
   </table>
