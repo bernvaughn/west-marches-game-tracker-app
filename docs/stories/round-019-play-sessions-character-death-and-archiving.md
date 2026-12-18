@@ -16,6 +16,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - A session has an optional location (a table, a Discord channel, a link).
 - I can change or cancel a session. A cancelled session stays on the calendar, marked cancelled, so nobody turns up.
 - A session in the past can still be edited, to fix its record.
+- A session that has attendance or a wrap-up cannot be cancelled. It can still be edited.
 - Dates and times are entered and shown in the club's time zone (P11).
 - After I schedule a session, the success message has an "Add another session" link to the new-session form.
 
