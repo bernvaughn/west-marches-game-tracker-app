@@ -21,11 +21,11 @@
         <p class="card-text text-muted small mb-3">{{ kind.description }}</p>
 
         {% if kind.always_on %}
-          <span class="badge bg-success">Always on</span>
+          {% include "components/badge.html" with status="success" text="Always on" %}
         {% else %}
           <div class="d-flex flex-wrap align-items-center gap-2">
             {% if kind.enabled %}
-              <span class="badge bg-success">On</span>
+              {% include "components/badge.html" with status="success" text="On" %}
               <form method="post" class="mb-0">
                 {% csrf_token %}
                 <input type="hidden" name="kind" value="{{ kind.key }}">
@@ -34,7 +34,7 @@
                 </button>
               </form>
             {% else %}
-              <span class="badge bg-secondary">Off</span>
+              {% include "components/badge.html" with status="neutral" text="Off" %}
               <form method="post" class="mb-0">
                 {% csrf_token %}
                 <input type="hidden" name="kind" value="{{ kind.key }}">

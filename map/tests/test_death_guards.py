@@ -3,6 +3,7 @@
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from accounts.models import Membership, User
 from map.models import MapRequest
@@ -33,7 +34,7 @@ def test_visit_new_dead_refused(login, club, hex_map):
         {"q": 1, "r": 0, "characters": [dead.pk], "date": "2026-01-02", "note": "n"},
     )
     assert r.status_code == 200
-    assert f"{dead.name} died on {dead.died_on.isoformat()}" in r.content.decode()
+    assert f"{dead.name} died on {date_format(dead.died_on, 'DATE_FORMAT')}" in r.content.decode()
     assert not MapRequest.objects.exists()
 
 
@@ -64,7 +65,7 @@ def test_credit_new_dead_refused(login, club, game_master, tile_location):
         {"characters": [dead.pk], "date": "2026-01-02", "note": "n"},
     )
     assert r.status_code == 200
-    assert f"{dead.name} died on {dead.died_on.isoformat()}" in r.content.decode()
+    assert f"{dead.name} died on {date_format(dead.died_on, 'DATE_FORMAT')}" in r.content.decode()
     assert not MapRequest.objects.exists()
 
 
@@ -98,7 +99,7 @@ def test_mixed_pick_refused_as_a_whole(login, club, hex_map):
         {"q": 1, "r": 0, "characters": [living.pk, dead.pk], "date": "2026-01-02", "note": "n"},
     )
     assert r.status_code == 200
-    assert f"{dead.name} died on {dead.died_on.isoformat()}" in r.content.decode()
+    assert f"{dead.name} died on {date_format(dead.died_on, 'DATE_FORMAT')}" in r.content.decode()
     assert not MapRequest.objects.exists()
 
 
