@@ -17,6 +17,12 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "or empty to clear. Up to 200.",
         None,
     ),
+    # Feats, features and options
+    "effects": (
+        "Effects",
+        "List of effects, such as {target, key, amount, value}. See effects_rule in describe_mcp.",
+        None,
+    ),
     # Items
     "name": ("Name", "Up to 200 characters.", None),
     "new_name": ("New name", "Up to 200 characters.", None),
