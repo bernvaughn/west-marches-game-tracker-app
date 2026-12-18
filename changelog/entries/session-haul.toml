@@ -1,0 +1,3 @@
+summary = "The session page has a \"What you got\" section with the coins, items, XP and downtime points each character got. The Last session card on your dashboard links to it."
+audience = "everyone"
+stories = ["U581"]
