@@ -5,7 +5,6 @@ import logging
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from mail.builders import render_email
@@ -15,7 +14,7 @@ from .. import invites
 from ..models import JoinRequest
 from ..permissions import club_admin_required
 from ..plan_limits import LimitReached
-from ..scoping import club_get_object_or_404, club_queryset
+from ..scoping import club_get_object_or_404
 
 logger = logging.getLogger(__name__)
 
@@ -24,18 +23,11 @@ Status = JoinRequest.Status
 
 
 def _page(request, plan_notice=None):
-    offers = (
-        club_queryset(request, JoinRequest)
-        .filter(source=Source.EMAIL, status=Status.PENDING, expires_at__gt=timezone.now())
-        .select_related("user", "created_by")
-        .order_by("expires_at")
-    )
     return render(
         request,
         "accounts/invites/requests.html",
         {
             "asked": invites.pending_for_club(request.club).select_related("link"),
-            "offers": offers,
             "plan_notice": plan_notice,
         },
     )

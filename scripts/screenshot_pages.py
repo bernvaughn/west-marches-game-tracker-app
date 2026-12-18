@@ -467,6 +467,8 @@ EXCLUDED = {
     "characters:bulk_award_loot": "Fragment for one container row; needs an item id.",
     "ledger:parcel_delete": "POST only.",
     "accounts:home_pin": "POST only.",
+    "accounts:invite_resend": "POST only.",
+    "accounts:invite_remove": "POST only; the confirm is a modal.",
     "accounts:home_unpin": "POST only.",
     "accounts:home_pin_move": "POST only.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
