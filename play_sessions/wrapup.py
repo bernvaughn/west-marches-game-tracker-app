@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from accounts.features import feature_enabled
 from downtime.services import award as award_points
-from ledger.services import InsufficientFunds, Line, record_many
+from ledger.services import LedgerError, Line, record_many
 from map.models import Location, LocationCredit
 from map.services import add_to_credit
 from play_sessions.core import to_club_local
@@ -234,7 +234,7 @@ def undo_wrapup(wrapup: SessionWrapup, by) -> SessionWrapup:
         if reversal_specs:
             try:
                 record_many(specs=reversal_specs)
-            except InsufficientFunds as exc:
+            except LedgerError as exc:
                 raise WrapupNotUndoable(str(exc)) from exc
 
         # Points: per point entry, award negative amount with kind="remove"
