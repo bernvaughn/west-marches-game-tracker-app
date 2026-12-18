@@ -53,7 +53,7 @@
                 <td class="text-end">{{ holder.new }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="3" class="text-center text-muted">No characters own this item.</td></tr>
+              {% include "components/data_table_empty.html" with cols=3 text="No characters own this item, so no sheet changes." %}
             {% endfor %}
           </tbody>
         </table>

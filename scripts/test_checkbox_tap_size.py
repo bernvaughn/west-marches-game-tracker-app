@@ -6,6 +6,7 @@ at least a 44x44 px tap target below 576 px.
 Run with: uv run pytest -m browser scripts/test_checkbox_tap_size.py
 """
 
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -367,3 +368,55 @@ def test_css_has_touch_target_rules():
     assert "min-height: var(--wm-size-touch)" in accounts_phone_block, (
         "min-height touch rule not found in accounts.css phone block"
     )
+
+
+@pytest.mark.browser
+@pytest.mark.story("U663")
+def test_checkbox_help_text_under_label_at_390px():
+    """On the map location form the label sits on one line, help text under it."""
+    with tempfile.TemporaryDirectory(prefix="checkbox-help-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with sqlite3.connect(db_path) as conn:
+            pk = conn.execute("select id from map_location where name = 'Wolf Den'").fetchone()[0]
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    context = browser.new_context(viewport={"width": WIDTH, "height": HEIGHT})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "gm", env.get("DEMO_PASSWORD"))
+                        page.goto(
+                            f"{server.base_url}/c/demo/map/location/{pk}/edit/",
+                            wait_until="networkidle",
+                        )
+                        info = page.evaluate(
+                            """() => {
+                                const id = 'id_revealed_to_club';
+                                const label = document.querySelector(`label[for=${id}]`);
+                                const help = document.getElementById(id + '_helptext');
+                                const wrap = label.closest('.form-check');
+                                const range = document.createRange();
+                                range.selectNodeContents(label);
+                                const l = label.getBoundingClientRect();
+                                const h = help ? help.getBoundingClientRect() : null;
+                                return {
+                                    lines: range.getClientRects().length,
+                                    labelBottom: l.bottom,
+                                    labelLeft: l.left,
+                                    helpTop: h && h.top,
+                                    helpLeft: h && h.left,
+                                    wrapHeight: wrap.getBoundingClientRect().height,
+                                };
+                            }"""
+                        )
+                        assert info["lines"] == 1, info
+                        assert info["helpTop"] is not None, "help text id missing"
+                        assert info["helpTop"] >= info["labelBottom"] - 1, info
+                        assert abs(info["helpLeft"] - info["labelLeft"]) <= 1, info
+                        assert info["wrapHeight"] >= 43, info
+                    finally:
+                        context.close()
+                finally:
+                    browser.close()

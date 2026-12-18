@@ -194,7 +194,7 @@ def test_buy_block_reason_dead(character):
     character.died_on = date(2026, 11, 14)
     character.save()
     reason = buy_block_reason(character)
-    assert reason == "Aria died on 2026-11-14"
+    assert reason == "Aria died on 14 Nov 2026"
 
 
 def test_buy_block_reason_archived(character):
@@ -562,7 +562,7 @@ def test_buy_block_reason_filter_renders(character):
     character.name = "Aria Windrunner"
     character.died_on = date(2026, 11, 14)
     tpl = Template("{% load life_tags %}{{ c|buy_block_reason }}")
-    assert tpl.render(Context({"c": character})) == "Aria Windrunner died on 2026-11-14"
+    assert tpl.render(Context({"c": character})) == "Aria Windrunner died on 14 Nov 2026"
     assert tpl.render(Context({"c": None})) == ""
 
 

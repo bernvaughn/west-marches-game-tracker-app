@@ -1,7 +1,9 @@
 """Views for reviewing and deciding proposed changes."""
 
 import copy
+import datetime
 import json
+import re
 
 from django.contrib import messages
 from django.shortcuts import redirect, render
@@ -18,7 +20,7 @@ from ..change_kinds import get as get_kind
 from ..change_kinds.item import _weight_lb, validate_weight_lb
 from ..field_help import field_help, field_label
 from ..models import ProposedChange
-from ..previews import kind_warnings, preview_for
+from ..previews import display_date, kind_warnings, preview_for
 from ..services.bulk import BULK_APPROVE_LIMIT, SESSION_KEY, BulkResult
 from ..services.changes import approve, edit, reject, undo
 from ..services.plan_room import PlanLimitRefused, flash_limit
@@ -158,6 +160,16 @@ def _payload_from_post(request, payload):
     return out
 
 
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _show_date(value):
+    """Turn an exact ISO date string into house text. Leave every other value alone."""
+    if isinstance(value, str) and _ISO_DATE.match(value):
+        return display_date(value)
+    return value
+
+
 def diff_versions(change):
     """Build Original / Edits / Approved diff rows for a change.
 
@@ -186,11 +198,11 @@ def diff_versions(change):
         rows.append(
             {
                 "label": row.label,
-                "before": row.before,
-                "original": row.after,
-                "edits": edits_after if change.edited_payload is not None else None,
+                "before": _show_date(row.before),
+                "original": _show_date(row.after),
+                "edits": _show_date(edits_after) if change.edited_payload is not None else None,
                 "edits_changed": change.edited_payload is not None and edits_after != row.after,
-                "approved": edits_after,
+                "approved": _show_date(edits_after),
             }
         )
     return rows
@@ -255,11 +267,16 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
                 replaced_rows.append(
                     {
                         "label": label,
-                        "replaced": admin_payload.get(key),
-                        "current": current_payload.get(key),
+                        "replaced": _show_date(admin_payload.get(key)),
+                        "current": _show_date(current_payload.get(key)),
                     }
                 )
             replaced_at = change.replaced_edits.get("replaced_at")
+            if isinstance(replaced_at, str):
+                try:
+                    replaced_at = datetime.datetime.fromisoformat(replaced_at)
+                except ValueError:
+                    pass
         except ChangeInvalid:
             replaced_rows = None
     # Show notice while pending, no new admin edits, and set-aside edits exist.

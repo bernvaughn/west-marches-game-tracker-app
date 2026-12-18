@@ -22,7 +22,7 @@
   {% if include_quests %}<input type="hidden" name="quests" value="1">{% endif %}
   {% if include_map %}<input type="hidden" name="map" value="1">{% endif %}
   <div class="wm-toolbar" role="toolbar" aria-label="Print actions">
-    <button type="submit" class="btn btn-sm btn-primary wm-print-btn">{% include "components/icon.html" with name="printer" %} Print</button>
+    {% include "components/print_button.html" with submit=True %}
   </div>
   <div data-print-note></div>
 </form>
@@ -155,6 +155,6 @@
 {% endif %}
 
 <footer class="wm-print-footer no-print mt-4 text-center text-muted small">
-  Session pack for {{ character.name }} &middot; {{ club.name }} &middot; Printed {{ printed_on|date:"Y-m-d" }}
+  Session pack for {{ character.name }} &middot; {{ club.name }} &middot; Printed {{ printed_on|date }}
 </footer>
 {% endblock %}

@@ -16,7 +16,7 @@
   {% endfor %}
 </ul>
 {% else %}
-{% include "components/empty_state.html" with text="No rumours yet." %}
+{% include "components/empty_state.html" with compact=True text="No rumours yet. Players add them on the rumour board." %}
 {% endif %}
 {% if rumour_board_url %}<a href="{{ rumour_board_url }}">Open the rumour board</a>{% endif %}
 {% include "components/card_close.html" %}

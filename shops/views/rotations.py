@@ -25,13 +25,21 @@ def rotation_status(rotation, today):
     return "open"
 
 
+ROTATION_PILL = {
+    "upcoming": ("upcoming", "Upcoming"),
+    "open": ("live", "Open"),
+    "always open": ("live", "Always open"),
+    "closed": ("closed", "Closed"),
+}
+
+
 @club_admin_required
 def rotation_list(request, club_slug):
     today = timezone.localdate()
     rotations = club_queryset(request, Rotation).prefetch_related(
         Prefetch("shops", queryset=ordered_shops(Shop.objects.all()))
     )
-    rows = [(r, rotation_status(r, today)) for r in rotations]
+    rows = [(r, *ROTATION_PILL[rotation_status(r, today)]) for r in rotations]
     return render(request, "shops/rotations/list.html", {"rows": rows})
 
 

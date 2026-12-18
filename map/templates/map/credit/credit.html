@@ -18,10 +18,10 @@
   <div class="form-check"><input class="form-check-input" type="checkbox" id="rm-{{ c.pk }}" name="characters" value="{{ c.pk }}"><label class="form-check-label" for="rm-{{ c.pk }}">{{ c.name }}</label></div>
   {% endfor %}
   </fieldset>
-  {% if credit.date %}<p class="form-text">Date: {{ credit.date }}</p>{% endif %}
+  {% if credit.date %}<p class="form-text">Date: {{ credit.date|date }}</p>{% endif %}
   <div class="wm-form-actions"><button class="btn btn-outline-danger" type="submit">Remove selected</button></div>
 </form>
-{% else %}<p class="mb-0">Nobody yet.</p>{% endif %}
+{% else %}{% include "components/empty_state.html" with compact=True text="Nobody credited yet. Tick characters under Add characters." icon="people" %}{% endif %}
 {% include "components/card_close.html" %}
 {% include "components/card_open.html" with title="Add characters" %}
 <form method="post" class="wm-form">{% csrf_token %}

@@ -1,47 +1,41 @@
 """SRD weights for seeded items, and seeded items with no SRD weight.
 
-Sources:
-- 5e SRD 5.2 (https://5e24srd.com/) — Adventuring Gear, Armor, Weapons and Tools
-  tables. This is the same source ``shops/gear.py`` cites.
-- 5e SRD 5.1 (http://www.dnd5e.wikidot.com/) — used as a fallback for items
-  that 5.2 does not list but that the task text names as having an SRD weight
-  (Mess kit, Hammer, Piton, Spellbook).
+Sources (official PDFs, read as text):
+- SRD 5.2.1 (2024 rules), Equipment chapter, pages 91-100.
+- SRD 5.1 (2014 rules), Equipment chapter, pages 64-70. Used for items that come
+  from the 2014 kits and that 5.2.1 does not list (Common Clothes, Merchant's
+  Scale, Mess kit, Hammer, Piton, Spellbook).
 
 Weights are in pounds. For stacked items, the weight is for the bundle of
 ``weight_units`` units (e.g., "Arrows" weighs 1 lb per 20 arrows).
 
 ``STACKED_SEED_WEIGHTS`` maps each stacked seeded item name to a tuple of
 (weight_lb, weight_units). These are the 8 stacked ammunition and gear items
-with bundle weights from the SRD 5.2. The weight is the total weight of the
+with bundle weights from the SRD 5.2.1. The weight is the total weight of the
 bundle, and weight_units is the bundle size. These items also appear in
 ``shops/gear.py`` and ``starting_equipment/seeding.py`` and must match there.
 
 ``STARTING_EQUIPMENT_WEIGHTS`` maps each seeded item name (starting-equipment
 class/background items and pack-content items) to its SRD weight. Weights for
-names that also appear in ``shops/gear.py`` match that module exactly — the
-general-store value wins on overlap. For example the SRD lists Waterskin at 5 lb
-(full) and Manacles at 6 lb, but ``shops/gear.py`` lists them at 1 lb and 2 lb,
-so this table uses 1 lb and 2 lb. Stacked items (Arrows, Crossbow Bolts) are
-not listed here; their weight comes from ``STACKED_SEED_WEIGHTS``.
+names that also appear in ``shops/gear.py`` match that module exactly. Stacked
+items (Arrows, Crossbow Bolts) are not listed here; their weight comes from
+``STACKED_SEED_WEIGHTS``.
 
 ``NO_SRD_WEIGHT`` maps each seeded item that has no SRD weight to a short
 reason. Those items stay blank (``weight_hundredth_lb = None``). An item must be
 in exactly one of the two dicts: the fresh-club test asserts this.
-
-Items that are General-Store only (Barrel, Bucket, Jug, ...) are out of scope:
-this table covers the starting-equipment seed only.
 """
 
 # name -> (weight_lb, weight_units) for stacked items with bundle weights
-# Sources: SRD 5.2 Adventuring Gear / Ammunition tables
-# Arrows: 1 lb per 20 arrows (SRD 5.2, Ammunition)
-# Crossbow Bolts: 1.5 lb per 20 bolts (SRD 5.2, Ammunition)
-# Firearm Bullets: 2 lb per 10 bullets (SRD 5.2, Ammunition)
-# Sling Bullets: 1.5 lb per 20 bullets (SRD 5.2, Ammunition)
-# Needles: 1 lb per 50 needles (SRD 5.2, Adventuring Gear)
-# Caltrops: 2 lb per 20 caltrops (SRD 5.2, Adventuring Gear)
-# Ball Bearings: 2 lb per 1,000 ball bearings (SRD 5.2, Adventuring Gear)
-# Spikes, Iron: 5 lb per 10 spikes (SRD 5.2, Adventuring Gear)
+# Sources: SRD 5.2.1 Adventuring Gear / Ammunition tables
+# Arrows: 1 lb per 20 arrows (SRD 5.2.1, Ammunition)
+# Crossbow Bolts: 1.5 lb per 20 bolts (SRD 5.2.1, Ammunition)
+# Firearm Bullets: 2 lb per 10 bullets (SRD 5.2.1, Ammunition)
+# Sling Bullets: 1.5 lb per 20 bullets (SRD 5.2.1, Ammunition)
+# Needles: 1 lb per 50 needles (SRD 5.2.1, Adventuring Gear)
+# Caltrops: 2 lb per 20 caltrops (SRD 5.2.1, Adventuring Gear)
+# Ball Bearings: 2 lb per 1,000 ball bearings (SRD 5.2.1, Adventuring Gear)
+# Spikes, Iron: 5 lb per 10 spikes (SRD 5.2.1, Adventuring Gear)
 STACKED_SEED_WEIGHTS: dict[str, tuple[float, int]] = {
     "Arrows": (1.0, 20),
     "Crossbow Bolts": (1.5, 20),
@@ -105,8 +99,12 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Fine Clothes": 6,
     "Hempen rope (50 ft)": 5,
     "Hooded lantern": 2,
+    "Holy Water": 1,
+    "Lantern, Bullseye": 2,
+    "Lantern, Hooded": 2,
+    "Rope": 5,
     "Lamp": 1,
-    "Manacles": 2,
+    "Manacles": 6,
     "Map Case": 1,
     "Mess kit": 1,
     "Mirror": 0.5,
@@ -117,8 +115,18 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Tinderbox": 1,
     "Torch": 1,
     "Traveler's Clothes": 4,
-    "Waterskin": 1,
-    # --- Tools (SRD 5.2 Tools table) ---
+    "Waterskin": 5,
+    # --- Focuses (SRD 5.2.1 Spellcasting Focus tables) ---
+    "Crystal (Arcane Focus)": 1,
+    "Orb (Arcane Focus)": 3,
+    "Rod (Arcane Focus)": 2,
+    "Staff (Arcane Focus)": 4,
+    "Wand (Arcane Focus)": 1,
+    "Staff (Druidic Focus)": 4,
+    # --- 2014 kit items (SRD 5.1 page 69) ---
+    "Common Clothes": 3,
+    "Merchant's Scale": 3,
+    # --- Tools (SRD 5.2.1 Tools table) ---
     "Brewer's Supplies (Artisan's Tools)": 9,
     "Calligrapher's Supplies (Artisan's Tools)": 5,
     "Carpenter's Tools (Artisan's Tools)": 6,
@@ -155,23 +163,15 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
 
 # name -> short reason the item has no SRD weight (kept blank)
 NO_SRD_WEIGHT: dict[str, str] = {
-    # Focuses: the SRD lists their weight as "varies".
-    "Crystal (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
-    "Orb (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
-    "Rod (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
-    "Staff (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
-    "Staff (Druidic Focus)": "SRD lists druidic focus weight as 'varies'",
+    # Focuses: the SRD gives a weight for each, except the mistletoe sprig.
     "Sprig of Mistletoe (Druidic Focus)": "SRD lists weight as '—'",
-    "Wand (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
     # Background items with no SRD entry.
     "Alms box": "not listed in the 2024 SRD gear table",
     "Block of incense": "not listed in the 2024 SRD gear table",
     "Censer": "not listed in the 2024 SRD gear table",
-    "Common Clothes": "SRD lists Fine and Traveler's clothes only",
     "Dark Common Clothes": "not listed in the 2024 SRD gear table",
     "Incense (5 sticks)": "not listed in the 2024 SRD gear table",
     "Insignia of Rank": "not listed in the 2024 SRD gear table",
-    "Merchant's Scale": "not listed in the 2024 SRD gear table",
     "Prayer Book": "not listed in the 2024 SRD gear table",
     "Scroll of Pedigree": "not listed in the 2024 SRD gear table",
     "Signet Ring": "not listed in the 2024 SRD gear table",
@@ -188,7 +188,7 @@ NO_SRD_WEIGHT: dict[str, str] = {
     "Bell": "SRD lists bell weight as '—'",
     "Candle": "SRD lists candle weight as '—'",
     "Ink (1 oz)": "SRD lists ink weight as '—'",
-    "Ink Pen": "not listed in the 2024 SRD gear table",
+    "Ink Pen": "SRD lists ink pen weight as '—'",
     "Little bag of sand": "not listed in the 2024 SRD gear table",
     "Paper (one sheet)": "SRD lists paper weight as '—'",
     "Parchment (10 sheets)": "SRD lists parchment weight as '—'",

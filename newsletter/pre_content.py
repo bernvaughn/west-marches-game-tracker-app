@@ -5,6 +5,7 @@ fields are never read here.
 """
 
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from accounts.features import feature_enabled
 from accounts.models import Membership
@@ -45,7 +46,7 @@ def _session_details_section(club, session):
     if session.ends_at is not None:
         detail += f" to {format_session_time(session.ends_at, club)}"
     items = [
-        item("date", starts_local.date().isoformat(), detail),
+        item("date", date_format(starts_local.date(), "DATE_FORMAT"), detail),
         item("place", "Place", session.location),
         item("notes", "Notes", session.notes),
     ]
@@ -103,7 +104,7 @@ def _quest_items(club, session):
     quests = quests.order_by("start_date", "name")
     items = []
     for quest in quests:
-        detail = f"Starts {quest.start_date.isoformat()}"
+        detail = f"Starts {date_format(quest.start_date, 'DATE_FORMAT')}"
         if quest.description:
             detail += f": {quest.description}"
         items.append(item(f"quest:{quest.pk}", quest.name, detail))
@@ -136,7 +137,7 @@ def _shop_items(club, session):
             closes.setdefault(shop.pk, (shop, rotation.close_date))
     entries = sorted(closes.values(), key=lambda pair: (pair[1], pair[0].name.lower()))
     return [
-        item(f"shop:{shop.pk}", shop.name, f"Closes {close_date.isoformat()}")
+        item(f"shop:{shop.pk}", shop.name, f"Closes {date_format(close_date, 'DATE_FORMAT')}")
         for shop, close_date in entries
     ]
 

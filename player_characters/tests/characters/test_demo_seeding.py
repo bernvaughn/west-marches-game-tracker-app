@@ -12,6 +12,13 @@ from starting_equipment.services import get_choice_groups
 pytestmark = [pytest.mark.django_db]
 
 
+def reveal_url(club, character):
+    return reverse(
+        "characters:starting_reveal",
+        kwargs={"club_slug": club.slug, "pk": character.pk},
+    )
+
+
 def choices_url(club, character):
     return reverse(
         "starting_equipment:choices",
@@ -104,25 +111,18 @@ class TestDemoSeedStartingEquipment:
         assert len(groups) == 3
         assert all(g.source == "class" for g in groups)
 
-        # Borin Stonefist (Fighter/Soldier): 4 class + 1 background group
+        # Borin Stonefist (Fighter/Soldier): 4 class groups. Soldier has no kit items
+        # in the 2014 template, so no background group.
         borin = Character.objects.get(club=club, name="Borin Stonefist")
         groups = get_choice_groups(borin, template)
-        assert len(groups) == 5
-        class_groups = [g for g in groups if g.source == "class"]
-        bg_groups = [g for g in groups if g.source == "background"]
-        assert len(class_groups) == 4
-        assert len(bg_groups) == 1
-        assert bg_groups[0].slug == "gaming_set"
+        assert len(groups) == 4
+        assert all(g.source == "class" for g in groups)
 
-        # Garrick Ashdown (Fighter/Soldier): 4 class + 1 background group
+        # Garrick Ashdown (Fighter/Soldier): 4 class groups, like Borin
         garrick = Character.objects.get(club=club, name="Garrick Ashdown")
         groups = get_choice_groups(garrick, template)
-        assert len(groups) == 5
-        class_groups = [g for g in groups if g.source == "class"]
-        bg_groups = [g for g in groups if g.source == "background"]
-        assert len(class_groups) == 4
-        assert len(bg_groups) == 1
-        assert bg_groups[0].slug == "gaming_set"
+        assert len(groups) == 4
+        assert all(g.source == "class" for g in groups)
 
         # Tilda Brightwater (Cleric/Acolyte): 4 class groups
         tilda = Character.objects.get(club=club, name="Tilda Brightwater")
@@ -267,9 +267,9 @@ class TestDemoSeedStartingEquipment:
         assert "Choose starting equipment" in content
         assert "Choose one option per group" in content
 
-    def test_create_character_with_custom_class_shows_warning(self, login):
+    def test_create_character_with_custom_class_reaches_reveal(self, login):
         """User-created character with custom class but valid background
-        reaches choices page (background groups exist) and shows warning."""
+        goes to the reveal page (no choice groups)."""
         club = self._run_demo_seed()
 
         # Create a player membership in the demo club
@@ -282,7 +282,6 @@ class TestDemoSeedStartingEquipment:
         client = login(user)
 
         # Create a character with custom class (Other + freetext) but valid background
-        # Soldier has a gaming_set choice group
         response = client.post(
             reverse("characters:create", kwargs={"club_slug": club.slug}),
             {"name": "Custom Fighter", "char_class": "Custom Fighter", "background": "Soldier"},
@@ -299,22 +298,12 @@ class TestDemoSeedStartingEquipment:
         assert character.background_option is not None
         assert character.background_option.name == "Soldier"
 
-        # Should redirect to choices page because background has choice groups
-        assert response.url == choices_url(club, character)
+        # The 2014 Soldier kit has no choice groups, so the claim goes to the reveal page.
+        assert response.url == reveal_url(club, character)
 
-        # Verify choices page renders and shows warning in reasons section
-        response = client.get(choices_url(club, character))
-        assert response.status_code == 200
-        content = response.content.decode()
-        assert "Choose starting equipment" in content
-        assert "Choose one option per group" in content
-        # Warning about custom class should be in reasons section
-        assert "Custom Fighter" in content
-        assert "custom value" in content
-
-    def test_create_character_with_no_class_shows_warning(self, login):
+    def test_create_character_with_no_class_reaches_reveal(self, login):
         """User-created character with no class but valid background
-        reaches choices page (background groups exist) and shows warning."""
+        goes to the reveal page (no choice groups)."""
         club = self._run_demo_seed()
 
         # Create a player membership in the demo club
@@ -327,7 +316,6 @@ class TestDemoSeedStartingEquipment:
         client = login(user)
 
         # Create a character with no class selected but valid background
-        # Soldier has a gaming_set choice group
         response = client.post(
             reverse("characters:create", kwargs={"club_slug": club.slug}),
             {"name": "No Class", "background": "Soldier"},
@@ -340,17 +328,8 @@ class TestDemoSeedStartingEquipment:
         assert character.class_option is None
         assert character.char_class == ""
 
-        # Should redirect to choices page because background has choice groups
-        assert response.url == choices_url(club, character)
-
-        # Verify choices page renders and shows warning in reasons section
-        response = client.get(choices_url(club, character))
-        assert response.status_code == 200
-        content = response.content.decode()
-        assert "Choose starting equipment" in content
-        assert "Choose one option per group" in content
-        # Warning about missing class should be in reasons section
-        assert "No class is set" in content
+        # The 2014 Soldier kit has no choice groups, so the claim goes to the reveal page.
+        assert response.url == reveal_url(club, character)
 
 
 class TestDemoSeedIdempotency:

@@ -12,7 +12,7 @@
 {% if parent.revision and parent.revision > 0 and parent.status == "pending" %}
 {% include "components/alert.html" with level="info" title="Updated by the agent" text="This bundle has been revised by the agent." %}
 <p><strong>Revision:</strong> {{ parent.revision }}</p>
-<p><strong>Changed at:</strong> {{ parent.changed_at|date:"Y-m-d H:i" }}</p>
+<p><strong>Changed at:</strong> {{ parent.changed_at|date:"DATETIME_FORMAT" }}</p>
 {% endif %}
 
 {% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Retires and updates first, then items, then shops, then stock, then the rotation, then the action, then the quest." %}
@@ -50,7 +50,7 @@
 {% include "components/card_close.html" %}
 {% endif %}
 {% empty %}
-<p class="text-muted">No children.</p>
+{% include "components/empty_state.html" with compact=True text="This bundle has no changes yet. The agent adds them when it updates the bundle." %}
 {% endfor %}
 {% include "components/card_close.html" %}
 
@@ -77,8 +77,8 @@
 </form>
 {% include "components/card_close.html" %}
 {% endif %}
-<p><strong>Created:</strong> {{ parent.created|date:"Y-m-d H:i" }}</p>
-{% if parent.approved_by and parent.approved_at %}<p><strong>Approved by:</strong> {{ parent.approved_by }} at {{ parent.approved_at|date:"Y-m-d H:i" }}</p>{% endif %}
-{% if parent.rejected_by and parent.rejected_at %}<p><strong>Rejected by:</strong> {{ parent.rejected_by }} at {{ parent.rejected_at|date:"Y-m-d H:i" }}</p>{% endif %}
-{% if parent.reversed_by and parent.reversed_at %}<p><strong>Reversed by:</strong> {{ parent.reversed_by }} at {{ parent.reversed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+<p><strong>Created:</strong> {{ parent.created|date:"DATETIME_FORMAT" }}</p>
+{% if parent.approved_by and parent.approved_at %}<p><strong>Approved by:</strong> {{ parent.approved_by }} at {{ parent.approved_at|date:"DATETIME_FORMAT" }}</p>{% endif %}
+{% if parent.rejected_by and parent.rejected_at %}<p><strong>Rejected by:</strong> {{ parent.rejected_by }} at {{ parent.rejected_at|date:"DATETIME_FORMAT" }}</p>{% endif %}
+{% if parent.reversed_by and parent.reversed_at %}<p><strong>Reversed by:</strong> {{ parent.reversed_by }} at {{ parent.reversed_at|date:"DATETIME_FORMAT" }}</p>{% endif %}
 {% endblock %}

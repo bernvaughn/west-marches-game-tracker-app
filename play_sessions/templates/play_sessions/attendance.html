@@ -4,13 +4,9 @@
 {% block title %}Take attendance - {{ club.name }}{% endblock %}
 {% block content %}
 {% url 'play_sessions:session_detail' club_slug=club.slug pk=session.pk as detail_url %}
-{% include "components/page_header.html" with title="Take attendance" back_url=detail_url back_label=session.title %}
-
-{% if not rows %}
-  <div class="alert alert-info">
-    Ask them to RSVP, or add a member below.
-  </div>
-{% endif %}
+{% with back="Back to "|add:session.title %}
+{% include "components/page_header.html" with title="Take attendance" back_url=detail_url back_label=back %}
+{% endwith %}
 
 <form method="post" class="mb-4">
   {% csrf_token %}
@@ -85,11 +81,11 @@
             </tr>
           {% endfor %}
         {% empty %}
-          <tr>
-            <td colspan="6" class="text-center text-muted py-4">
-              No attending members.
-            </td>
-          </tr>
+          {% if session_started and not attendance_confirmed %}
+            {% include "components/data_table_empty.html" with cols=6 text="No attending members. Ask players to RSVP, or add a member below." icon="people" %}
+          {% else %}
+            {% include "components/data_table_empty.html" with cols=5 text="No attending members. Ask players to RSVP, or add a member below." icon="people" %}
+          {% endif %}
         {% endfor %}
       </tbody>
     </table>

@@ -2,7 +2,7 @@
 {% load play_sessions_tags %}
 Reminder: {{ session.title }}
 
-Date: {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}{% if local_end %} - {{ local_end|session_time:club }}{% endif %}
+Date: {{ date_str }} at {{ local_start|session_time:club }}{% if local_end %} - {{ local_end|session_time:club }}{% endif %}
 
 Location: {{ location }}
 

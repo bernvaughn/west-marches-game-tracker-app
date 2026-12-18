@@ -109,3 +109,11 @@ def test_manage_list_status_badge_and_phone_row(club, club_admin, character, ite
     assert 'aria-label="Delete quest"' in html
     # A quest with a completion shows no delete button: only Ended and Upcoming keep one.
     assert html.count('aria-label="Delete quest"') == 2
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U639")
+def test_new_quest_form_has_back_link(club, club_admin, login):
+    html = login(club_admin).get(reverse("quests:create", args=[club.slug])).content.decode()
+    assert "wm-back-link" in html
+    assert "Back to quests" in html

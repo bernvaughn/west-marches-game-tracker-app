@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Edit items as a grid{% endblock %}
 {% block content %}
-{% include "components/page_header_open.html" with title="Edit items as a grid" %}
-  <a class="btn btn-outline-secondary" href="{{ back_url }}">Back to items</a>
-{% include "components/page_header_close.html" %}
+{% include "components/page_header.html" with title="Edit items as a grid" back_url=back_url back_label="Back to catalogue" %}
 <form method="get" class="wm-items-filter mb-3 no-print">
   <div><label for="id_q" class="form-label">Search items</label>
   <input type="search" name="q" id="id_q" maxlength="200" value="{{ q }}" class="form-control"></div>
@@ -103,7 +101,7 @@
       {% endif %}
       {% endwith %}
     {% empty %}
-      <tr><td colspan="5">No items match.</td></tr>
+      {% include "components/data_table_empty.html" with cols=5 text="No items match. Clear the filters to see every item." action_url=filters.clear_url action_label="Clear filters" %}
     {% endfor %}
     </tbody>
   </table></div>

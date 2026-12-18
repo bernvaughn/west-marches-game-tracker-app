@@ -3,7 +3,8 @@
 {% block title %}Post-Session Issue Editor{% endblock %}
 
 {% block content %}
-<h1>Post-Session Issue Editor</h1>
+{% url 'play_sessions:session_detail' club_slug session.pk as session_url %}
+{% include "components/page_header.html" with title="Post-session issue editor" back_url=session_url back_label="Back to session" %}
 
 <form method="post">
     {% csrf_token %}
@@ -25,7 +26,7 @@
 </form>
 
 <h2>Suggested Deaths</h2>
-<ul>
+{% if deaths %}<ul>
     {% for death in deaths %}
     <li>
         <strong>{{ death.title }}</strong> - {{ death.detail }}
@@ -45,13 +46,14 @@
         </form>
         {% endif %}
     </li>
-    {% empty %}
-    <li>No suggested deaths for this session.</li>
     {% endfor %}
 </ul>
+{% else %}
+{% include "components/empty_state.html" with text="No suggested deaths for this session. Deaths in the session log show up here." compact=True %}
+{% endif %}
 
 <h2>Suggested Awards</h2>
-<ul>
+{% if awards %}<ul>
     {% for award in awards %}
     <li>
         <strong>{{ award.title }}</strong> - {{ award.detail }}
@@ -71,13 +73,14 @@
         </form>
         {% endif %}
     </li>
-    {% empty %}
-    <li>No suggested awards for this session.</li>
     {% endfor %}
 </ul>
+{% else %}
+{% include "components/empty_state.html" with text="No suggested awards for this session. Awards given in the session show up here." compact=True %}
+{% endif %}
 
 <h2>Suggested Achievements</h2>
-<ul>
+{% if achievements %}<ul>
     {% for achievement in achievements %}
     <li>
         <strong>{{ achievement.title }}</strong> - {{ achievement.detail }}
@@ -97,16 +100,9 @@
         </form>
         {% endif %}
     </li>
-    {% empty %}
-    <li>No suggested achievements for this session.</li>
     {% endfor %}
 </ul>
-
-{% if messages %}
-    <div class="mt-3">
-        {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-        {% endfor %}
-    </div>
+{% else %}
+{% include "components/empty_state.html" with text="No suggested achievements for this session. Achievements given in the session show up here." compact=True %}
 {% endif %}
 {% endblock %}

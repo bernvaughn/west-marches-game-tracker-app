@@ -66,7 +66,7 @@ def test_selector_toggle_and_rows(club, player, cast, login):
     client = login(player)
     _select(client, club, cast[0])
     html = _get(client, _dashboard(club))
-    assert 'class="d-none d-sm-inline-flex"' in html
+    assert "d-none d-sm-inline-flex" not in html
     assert html.count("wm-portrait--sm") >= 3
 
 
