@@ -93,7 +93,7 @@ The site admin "new club" form creates a club and seeds it in one transaction.
 
 ### Not seeded
 
-Characters, quests, hex maps and locations, downtime actions, ledger entries, messages, demo users, play sessions, player-written items, club mail settings, club goals, rumours, loot parcels, invite links, wish lists, level picks, session wrap-ups and newsletter issues. The GM creates these. Other (non-ammunition) stacked items are not seeded for a new club either; the GM converts them on the convert page or with `uv run python manage.py convert_to_stacked --club <slug>`.
+Characters, quests, hex maps and locations, downtime actions, ledger entries, messages, demo users, play sessions, player-written items, club mail settings, club goals, rumours, loot parcels, invite links, wish lists, level picks, session wrap-ups, reward requests and newsletter issues. The GM creates these. Other (non-ammunition) stacked items are not seeded for a new club either; the GM converts them on the convert page or with `uv run python manage.py convert_to_stacked --club <slug>`.
 
 ### Rules
 
@@ -314,6 +314,19 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **SessionSettings**: per-club settings for play sessions. One-to-one with Club. award_points (0-10, default 0), default_location (200 chars, blank = none; read when a new session form opens or `create_sessions` gets no location), feed_token (64-char, blank until calendar feed creates it). Conditional unique constraint on feed_token where not blank.
 
 All models are club-scoped with `club_path` set and use `ClubScopedManager`. Child tables (RSVP, Attendance, AttendanceChange, Award) use `club_path = "session__club"`.
+
+### rewards
+
+- **RewardRequest**: a player's ask for what a character earned in one session (nullable session means items earned before joining the app). One-to-one with an `accounts.Message` of kind `reward_request`, which holds the plain-text summary and the open, closed status. Records what was asked: loot, coins, XP, downtime points.
+- **RewardRequestLine**: one item in a request. A catalogue item or free text, with a quantity.
+- **RewardGrant**: what the GM gave for a request. At most one active grant per request; an undo sets `undone_at`. Links the ledger entries and point entries it wrote.
+- **RewardMark**: a player's "nothing to record" for one reward (loot, XP or points) of one character in one session.
+- **OutsideRewardsDismissal**: a character's owner hid the "items earned before the app" prompt. One per character.
+- **SelfXP**: XP a player added on the sheet for a session. Append-only.
+
+Reward states (Open, Requested, Awarded, Nothing) are not stored. `rewards/states.py` works them out from attendance, wrap-ups, awards, ledger entries, grants, requests and marks. Sessions that start before the `SESSION_REWARDS_START` setting are not tracked. All models are club-scoped.
+
+**Demo:** `rewards/demo.py` `seed(club)` runs last in `seed_demo`. It adds the played session "The Drowned Mill", one open request from Aria Windrunner and one request from Borin Stonefist that the demo GM granted through `grant_request`. Aria's XP stays Open, so her to-do row shows. A second run changes nothing.
 
 ### newsletter
 
