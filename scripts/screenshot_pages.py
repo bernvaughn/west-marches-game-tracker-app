@@ -27,7 +27,7 @@ ROLES = {
     "joiner_new": "joiner-new@example.com",  # same, but has not confirmed the email yet
 }
 # Actions that act on the page itself, not on a modal. They need no modal selector.
-PAGE_ACTIONS = {"menu_open", "search_open"}
+PAGE_ACTIONS = {"menu_open", "search_open", "filter_open"}
 SEARCH_QUERY = "Ar"
 BOTH = (1280, 390)
 # Click targets for the modal actions. `screenshots._act` reads this; it has no Playwright import.
@@ -55,7 +55,14 @@ MODAL_SELECTORS = {
 }
 # Some triggers sit in a closed dropdown. `screenshots._act` clicks the opener first.
 _MORE_MENU = 'button.dropdown-toggle[aria-label="More"]'
-MODAL_OPENERS = {"archive_modal": _MORE_MENU, "unarchive_modal": _MORE_MENU}
+_ROW_MENU = "button.wm-row-menu-toggle"
+MODAL_OPENERS = {
+    "archive_modal": _MORE_MENU,
+    "unarchive_modal": _MORE_MENU,
+    "junk_modal": _ROW_MENU,
+    "note_modal": _ROW_MENU,
+    "consume_modal": _ROW_MENU,
+}
 MODAL_ACTIONS = set(MODAL_SELECTORS)
 
 
@@ -1058,6 +1065,14 @@ def _build_pages() -> list[Page]:
         P("downtime-agenda-action-new", "gm", _c("downtime:agenda_action_create")),
         # shops
         P("shops-index", "alice", _c("shops:index")),
+        P(
+            "shops-index-filter-open",
+            "alice",
+            _c("shops:index"),
+            action="filter_open",
+            widths=(390,),
+            audit_widths=(390,),
+        ),
         P("shops-detail-lantern", "alice", _c("shops:detail", "lantern.pk")),
         P("shops-detail-caravan", "alice", _c("shops:detail", "caravan.pk")),
         P("shops-buy", "alice", _c("shops:buy", "caravan.pk", "stock.pk")),
