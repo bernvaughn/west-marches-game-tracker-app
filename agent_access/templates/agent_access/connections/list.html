@@ -29,12 +29,12 @@
       <td>{{ c.label }}</td>
       <td>{{ c.get_kind_display }}</td>
       <td>{% if c.token_prefix %}<code>{{ c.token_prefix }}…</code>{% endif %}</td>
-      <td>{{ c.created|date:"Y-m-d H:i" }}</td>
-      <td>{% if c.expires_at %}{{ c.expires_at|date:"Y-m-d H:i" }}{% else %}never{% endif %}</td>
-      <td>{{ c.last_used_at|date:"Y-m-d H:i"|default:"never" }}</td>
+      <td>{{ c.created|date:"DATETIME_FORMAT" }}</td>
+      <td>{% if c.expires_at %}{{ c.expires_at|date:"DATETIME_FORMAT" }}{% else %}never{% endif %}</td>
+      <td>{{ c.last_used_at|date:"DATETIME_FORMAT"|default:"never" }}</td>
       <td>
         {% if c.revoked_at %}
-          {% include "components/badge.html" with status="neutral" text="Revoked" %} <span class="text-muted">{{ c.revoked_at|date:"Y-m-d" }}</span>
+          {% include "components/badge.html" with status="neutral" text="Revoked" %} <span class="text-muted">{{ c.revoked_at|date }}</span>
         {% elif c.is_expired %}
           {% include "components/badge.html" with status="danger" text="Expired" %}
         {% else %}
