@@ -57,6 +57,23 @@ def test_empty_lists_show_dashed_panel(club, club_admin, login, fighter):
         assert "wm-empty" in page.content.decode()
 
 
+@pytest.mark.story("U660")
+def test_empty_table_text_names_the_kind(club, club_admin, login, fighter):
+    client = login(club_admin)
+    assert (
+        "No feats yet. Add one so players can pick it."
+        in _get(client, "feat_list", club).content.decode()
+    )
+    assert (
+        "No subclasses yet. Add one so players can pick it."
+        in _get(client, "subclass_list", club, fighter.pk).content.decode()
+    )
+    assert (
+        "No species yet. Add one so players can pick it."
+        in _get(client, "list", club, "species").content.decode()
+    )
+
+
 @pytest.mark.story("U642")
 def test_empty_prerequisite_shows_dash(club, club_admin, login):
     Feat.objects.create(club=club, name="Alert", sort_order=1)

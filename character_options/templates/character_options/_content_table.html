@@ -84,7 +84,7 @@
         </td>
       </tr>
       {% empty %}
-      {% with plural=kind_obj.plural|lower %}{% if character_class %}{% include "components/data_table_empty.html" with cols=2 text="2o "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% else %}{% include "components/data_table_empty.html" with cols=4 text="4o "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% endif %}{% endwith %}
+      {% with plural=kind_obj.plural|lower %}{% if character_class %}{% include "components/data_table_empty.html" with cols=2 text="No "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% else %}{% include "components/data_table_empty.html" with cols=4 text="No "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% endif %}{% endwith %}
       {% endfor %}
     </tbody>
   </table>

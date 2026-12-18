@@ -2,8 +2,11 @@
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 
 from character_build import choices
+from character_build.models import CharacterChoiceChange
 from character_options.models import CharacterClass, OptionFeature
 
 
@@ -48,3 +51,14 @@ def test_inactive_pick_uses_shared_badge(club, character, game_master, login, sk
     assert "Not active at this level" in body
     assert "wm-badge" in body
     assert 'class="badge' not in body
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U640")
+def test_change_date_uses_site_format(club, character, game_master, login, skills):
+    choices.record_pick(character, skills, 0, "history", "", None)
+    change = CharacterChoiceChange.objects.get()
+    expected = date_format(timezone.localtime(change.at), "DATETIME_FORMAT")
+    body = _body(login, game_master, club, character)
+    assert expected in body
+    assert change.at.strftime("%Y-%m-%d %H:%M") not in body
