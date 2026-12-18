@@ -432,6 +432,15 @@ MONK = SrdClass(
             "Unarmored Defense",
             1,
             "Without armor or a shield, your AC is 10 plus your Dexterity and Wisdom modifiers.",
+            effects=(
+                {
+                    "target": "ac_base",
+                    "amount": "ability_mod",
+                    "ability": "wisdom",
+                    "value": 0,
+                    "condition": "no_armor_no_shield",
+                },
+            ),
         ),
         _f(
             "Martial Arts",

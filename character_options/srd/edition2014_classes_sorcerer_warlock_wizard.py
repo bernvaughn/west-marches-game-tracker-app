@@ -226,7 +226,15 @@ SORCERER = SrdClass(
                     1,
                     "Hit point maximum rises by 1 per Sorcerer level. Without armor, your base "
                     "AC is 13 plus your Dexterity modifier.",
-                    effects=(max_hp_per_class_level(1),),
+                    effects=(
+                        max_hp_per_class_level(1),
+                        {
+                            "target": "ac_base",
+                            "amount": "fixed",
+                            "value": 3,
+                            "condition": "no_armor",
+                        },
+                    ),
                 ),
                 SrdFeature(
                     "Elemental Affinity",

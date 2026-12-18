@@ -104,6 +104,15 @@ BARBARIAN = SrdClass(
             1,
             "Without armor, your AC is 10 plus your Dexterity and Constitution modifiers. You "
             "can still use a shield.",
+            effects=(
+                {
+                    "target": "ac_base",
+                    "amount": "ability_mod",
+                    "ability": "constitution",
+                    "value": 0,
+                    "condition": "no_armor",
+                },
+            ),
         ),
         F(
             "Reckless Attack",
