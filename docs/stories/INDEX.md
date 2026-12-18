@@ -728,6 +728,11 @@ Next round: 98
 | U577 | A wrap-up pays once, and one undo takes the awards back | [round-094-faster-game-master-tools.md](round-094-faster-game-master-tools.md) |
 | U578 | A GM saves loot parcels | [round-094-faster-game-master-tools.md](round-094-faster-game-master-tools.md) |
 | U579 | A GM fills an award from a loot parcel | [round-094-faster-game-master-tools.md](round-094-faster-game-master-tools.md) |
+| U580 | The to-do list sends me to the right page, and lists level choices and rumours | [round-095-an-easier-week-between-sessions.md](round-095-an-easier-week-between-sessions.md) |
+| U581 | The session page shows what each character got | [round-095-an-easier-week-between-sessions.md](round-095-an-easier-week-between-sessions.md) |
+| U582 | Achievements show the next one, and count downtime jobs and goal gifts | [round-095-an-easier-week-between-sessions.md](round-095-an-easier-week-between-sessions.md) |
+| U583 | After a downtime job or a purchase, the app shows the next step | [round-095-an-easier-week-between-sessions.md](round-095-an-easier-week-between-sessions.md) |
+| U584 | The dashboard shows the club goal and who helped most | [round-095-an-easier-week-between-sessions.md](round-095-an-easier-week-between-sessions.md) |
 | U585 | A new account confirms its email before club admins see the request | [round-096-invite-poster-and-confirmed-emails.md](round-096-invite-poster-and-confirmed-emails.md) |
 | U586 | An approved person gets an email with a link to the club | [round-096-invite-poster-and-confirmed-emails.md](round-096-invite-poster-and-confirmed-emails.md) |
 | U587 | A club admin prints an invite poster with club numbers | [round-096-invite-poster-and-confirmed-emails.md](round-096-invite-poster-and-confirmed-emails.md) |
@@ -856,6 +861,7 @@ Next round: 98
 - [round-092-an-easier-start.md](round-092-an-easier-start.md): Round 92: an easier start (2026-12-17)
 - [round-093-faster-pages.md](round-093-faster-pages.md): Round 93: faster pages (2026-12-17)
 - [round-094-faster-game-master-tools.md](round-094-faster-game-master-tools.md): Round 94: faster game master tools (2026-12-17)
+- [round-095-an-easier-week-between-sessions.md](round-095-an-easier-week-between-sessions.md): Round 95: an easier week between sessions (2026-12-18)
 - [round-096-invite-poster-and-confirmed-emails.md](round-096-invite-poster-and-confirmed-emails.md): Round 96: invite poster and confirmed emails (2026-12-18)
 - [round-097-club-data.md](round-097-club-data.md): Round 97: club data (2026-12-18)
 - [shops.md](shops.md): Shops: stories from your answers
