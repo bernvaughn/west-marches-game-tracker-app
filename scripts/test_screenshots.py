@@ -50,3 +50,98 @@ def test_clipped_check_skips_closed_details():
         browser.close()
     assert closed == ""
     assert shown == "input.form-control"
+
+
+class _FakePage:
+    def __init__(self, landing):
+        self.landing = landing
+        self.url = "http://x/accounts/login/"
+
+    def goto(self, *args, **kwargs):
+        pass
+
+    def fill(self, *args, **kwargs):
+        pass
+
+    def wait_for_load_state(self, *args, **kwargs):
+        pass
+
+    def locator(self, *args, **kwargs):
+        page = self
+
+        class _Loc:
+            @property
+            def first(self):
+                return self
+
+            def click(self):
+                page.url = f"http://x{page.landing}"
+
+        return _Loc()
+
+
+@pytest.mark.story("U664")
+def test_two_factor_detour_flags_gate_pages():
+    from scripts.screenshots import two_factor_detour
+
+    target = "http://x/accounts/design/"
+    assert two_factor_detour("http://x/accounts/two-factor/setup/?next=/accounts/design/", target)
+    assert two_factor_detour("http://x/accounts/two-factor/verify/", target)
+    gate = "http://x/accounts/two-factor/setup/"
+    assert not two_factor_detour(gate, gate)
+    assert not two_factor_detour(target, target)
+
+
+@pytest.mark.story("U664")
+def test_two_factor_paths_match_urls():
+    from django.urls import reverse
+
+    from scripts.screenshots import TWO_FACTOR_PATHS
+
+    assert TWO_FACTOR_PATHS == (reverse("two_factor_setup"), reverse("two_factor_verify"))
+
+
+@pytest.mark.story("U664")
+def test_sign_in_passes_setup_for_site_admin(monkeypatch):
+    from scripts import flow_check_lib
+    from scripts.screenshot_pages import ROLES
+    from scripts.screenshots import sign_in
+
+    calls = []
+    monkeypatch.setattr(
+        flow_check_lib, "pass_two_factor_setup", lambda page: calls.append(page) or "SECRET"
+    )
+    email = ROLES["site_admin"]
+    secrets = {}
+    page = _FakePage("/accounts/two-factor/setup/")
+    sign_in(page, "http://x", email, "pw", secrets)
+    assert calls == [page]
+    assert secrets == {email: "SECRET"}
+
+
+@pytest.mark.story("U664")
+def test_sign_in_passes_verify_with_kept_secret(monkeypatch):
+    from scripts import flow_check_lib
+    from scripts.screenshots import sign_in
+
+    calls = []
+    monkeypatch.setattr(
+        flow_check_lib, "pass_two_factor_verify", lambda page, secret: calls.append(secret)
+    )
+    sign_in(_FakePage("/accounts/two-factor/verify/"), "http://x", "a@b.c", "pw", {"a@b.c": "S"})
+    assert calls == ["S"]
+    with pytest.raises(RuntimeError):
+        sign_in(_FakePage("/accounts/two-factor/verify/"), "http://x", "a@b.c", "pw", {})
+
+
+@pytest.mark.story("U664")
+def test_sign_in_skips_two_factor_for_other_roles(monkeypatch):
+    from scripts import flow_check_lib
+    from scripts.screenshots import sign_in
+
+    def boom(*args):
+        raise AssertionError("two-factor helper must not run")
+
+    monkeypatch.setattr(flow_check_lib, "pass_two_factor_setup", boom)
+    monkeypatch.setattr(flow_check_lib, "pass_two_factor_verify", boom)
+    sign_in(_FakePage("/"), "http://x", "p@b.c", "pw", {})

@@ -196,25 +196,48 @@ def login(page, base_url: str, role: str, password: str | None = None) -> None:
         ) from exc
 
 
-def pass_two_factor_setup(page) -> None:
+def _totp_key(secret: str) -> bytes:
+    return base64.b32decode(secret + "=" * (-len(secret) % 8))
+
+
+def pass_two_factor_setup(page) -> str:
     """Complete the two-factor setup page for a fresh superuser login.
 
     Reads the TOTP secret from the <code> element, computes the current
     code, submits it, and waits for the redirect to complete.
     Fails with a clear message if the current page is not the setup page.
+    Returns the secret, so a later login can pass the verify page.
     """
     # Verify we're on the two-factor setup page (may have ?next= query param)
     if "/accounts/two-factor/setup/" not in page.url:
         raise AssertionError(f"pass_two_factor_setup called but not on setup page: {page.url}")
     # Extract secret from the <code> element (format: 'XXXX XXXX XXXX XXXX')
     secret = page.locator("main code").first.text_content().replace(" ", "")
-    # Add base32 padding and decode
-    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
-    # Compute current TOTP code
-    code = f"{totp(key):06d}"
+    code = f"{totp(_totp_key(secret)):06d}"
     page.fill("input[name=token]", code)
     page.get_by_role("button", name="Confirm and sign in").click()
     page.wait_for_load_state("networkidle")
+    return secret
+
+
+def pass_two_factor_verify(page, secret: str) -> None:
+    """Pass the two-factor verify page with the secret kept from set-up.
+
+    A code from a time step that was already accepted is refused, so the helper
+    waits for the next 30 s step and tries once more.
+    """
+    if "/accounts/two-factor/verify/" not in page.url:
+        raise AssertionError(f"pass_two_factor_verify called but not on verify page: {page.url}")
+    key = _totp_key(secret)
+    for attempt in range(2):
+        page.fill("input[name=token]", f"{totp(key):06d}")
+        page.get_by_role("button", name="Verify", exact=True).click()
+        page.wait_for_load_state("networkidle")
+        if "/accounts/two-factor/verify/" not in page.url:
+            return
+        if attempt == 0:
+            time.sleep(30 - time.time() % 30 + 1)
+    raise AssertionError(f"two-factor verify failed, still on {page.url}")
 
 
 def poll(page, expression: str, timeout: float = 10, interval: float = 0.1):
