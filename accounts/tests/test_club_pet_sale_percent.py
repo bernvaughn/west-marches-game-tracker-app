@@ -1,10 +1,3 @@
-def _client(user):
-    """Helper to create a logged-in Django test client."""
-    c = Client()
-    c.force_login(user)
-    return c
-
-
 from django.test import Client
 from django.urls import reverse
 
