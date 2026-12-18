@@ -1,0 +1,3 @@
+summary = "The shop edit page opens on the stock, with tabs to each part. Departments show only the ones in use, with an Add department button."
+audience = "admin"
+stories = ["U650"]

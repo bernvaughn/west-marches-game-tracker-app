@@ -2,7 +2,8 @@
 
 Source: System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC,
 https://media.dndbeyond.com/compendium-images/srd/5.1/SRD_CC_v5.1.pdf (linked from
-https://www.dndbeyond.com/srd). Pages read: 3-7 (Races), 60-61 (Acolyte) and 75 (Grappler).
+https://www.dndbeyond.com/srd). Pages read: 3-7 (Races), 60-61 (Acolyte),
+75 (Grappler) and 9 (Ability Score Improvement).
 
 This work includes material from the System Reference Document 5.1 ("SRD 5.1") by Wizards of
 the Coast LLC, available at https://dnd.wizards.com/resources/systems-reference-document.
@@ -15,9 +16,19 @@ Increase is 2014 only, because a 2024 character takes ability scores from the ba
 The Age, Alignment and Size entries are skipped, except Size for the Small species.
 """
 
-from character_options.srd import SrdBackground, SrdFeat, SrdFeature, SrdOption, SrdSpecies
+from character_options.srd import (
+    SrdBackground,
+    SrdFeat,
+    SrdFeature,
+    SrdOption,
+    SrdSpecies,
+    max_hp_per_level,
+    raise_choice,
+    raise_score,
+)
 
 EDITION = "2014"
+_ABILITIES = ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma")
 
 
 def _table(columns, *rows):
@@ -66,7 +77,9 @@ SPECIES = (
     SrdSpecies(
         "Dwarf",
         (
-            _asi("Your Constitution score increases by 2."),
+            _asi(
+                "Your Constitution score increases by 2.", effects=(raise_score("constitution", 2),)
+            ),
             _speed(25, " Heavy armor does not reduce your speed."),
             _DARKVISION,
             _f(
@@ -89,17 +102,22 @@ SPECIES = (
                 "proficient in History and add double your proficiency bonus.",
             ),
             _languages("Common and Dwarvish"),
-            _asi("Your Wisdom score increases by 1.", "Hill Dwarf"),
+            _asi(
+                "Your Wisdom score increases by 1.",
+                "Hill Dwarf",
+                effects=(raise_score("wisdom", 1),),
+            ),
             _f(
                 "Dwarven Toughness (Hill Dwarf)",
                 "Your hit point maximum increases by 1, and by 1 more each time you gain a level.",
+                effects=(max_hp_per_level(1),),
             ),
         ),
     ),
     SrdSpecies(
         "Elf",
         (
-            _asi("Your Dexterity score increases by 2."),
+            _asi("Your Dexterity score increases by 2.", effects=(raise_score("dexterity", 2),)),
             _speed(30),
             _DARKVISION,
             _f(
@@ -114,7 +132,11 @@ SPECIES = (
                 "benefit of 8 hours of sleep.",
             ),
             _languages("Common and Elvish"),
-            _asi("Your Intelligence score increases by 1.", "High Elf"),
+            _asi(
+                "Your Intelligence score increases by 1.",
+                "High Elf",
+                effects=(raise_score("intelligence", 1),),
+            ),
             _f(
                 "Elf Weapon Training (High Elf)",
                 "You have proficiency with the longsword, shortsword, shortbow and longbow.",
@@ -133,7 +155,7 @@ SPECIES = (
     SrdSpecies(
         "Halfling",
         (
-            _asi("Your Dexterity score increases by 2."),
+            _asi("Your Dexterity score increases by 2.", effects=(raise_score("dexterity", 2),)),
             _SMALL,
             _speed(25),
             _f(
@@ -147,7 +169,11 @@ SPECIES = (
                 "You can move through the space of any creature that is larger than you.",
             ),
             _languages("Common and Halfling"),
-            _asi("Your Charisma score increases by 1.", "Lightfoot Halfling"),
+            _asi(
+                "Your Charisma score increases by 1.",
+                "Lightfoot Halfling",
+                effects=(raise_score("charisma", 1),),
+            ),
             _f(
                 "Naturally Stealthy (Lightfoot Halfling)",
                 "You can try to hide even when only a creature at least one size larger than "
@@ -158,7 +184,10 @@ SPECIES = (
     SrdSpecies(
         "Human",
         (
-            _asi("Your ability scores each increase by 1."),
+            _asi(
+                "Your ability scores each increase by 1.",
+                effects=tuple(raise_score(a, 1) for a in _ABILITIES),
+            ),
             _speed(30),
             _languages("Common and one extra language of your choice"),
         ),
@@ -166,7 +195,10 @@ SPECIES = (
     SrdSpecies(
         "Dragonborn",
         (
-            _asi("Your Strength score increases by 2, and your Charisma score by 1."),
+            _asi(
+                "Your Strength score increases by 2, and your Charisma score by 1.",
+                effects=(raise_score("strength", 2), raise_score("charisma", 1)),
+            ),
             _speed(30),
             _f(
                 "Draconic Ancestry",
@@ -214,7 +246,9 @@ SPECIES = (
     SrdSpecies(
         "Gnome",
         (
-            _asi("Your Intelligence score increases by 2."),
+            _asi(
+                "Your Intelligence score increases by 2.", effects=(raise_score("intelligence", 2),)
+            ),
             _SMALL,
             _speed(25),
             _DARKVISION,
@@ -224,7 +258,11 @@ SPECIES = (
                 "against magic.",
             ),
             _languages("Common and Gnomish"),
-            _asi("Your Constitution score increases by 1.", "Rock Gnome"),
+            _asi(
+                "Your Constitution score increases by 1.",
+                "Rock Gnome",
+                effects=(raise_score("constitution", 1),),
+            ),
             _f(
                 "Artificer's Lore (Rock Gnome)",
                 "On an Intelligence (History) check about magic items, alchemical objects or "
@@ -244,6 +282,19 @@ SPECIES = (
             _asi(
                 "Your Charisma score increases by 2, and two other scores of your choice by 1.",
                 edition="2014",
+                effects=(
+                    raise_score("charisma", 2),
+                    raise_choice(
+                        2,
+                        choose_from=(
+                            "strength",
+                            "dexterity",
+                            "constitution",
+                            "intelligence",
+                            "wisdom",
+                        ),
+                    ),
+                ),
             ),
             _speed(30),
             _DARKVISION,
@@ -265,6 +316,7 @@ SPECIES = (
             _asi(
                 "Your Strength score increases by 2, and your Constitution score by 1.",
                 edition="2014",
+                effects=(raise_score("strength", 2), raise_score("constitution", 1)),
             ),
             _speed(30),
             _DARKVISION,
@@ -293,7 +345,10 @@ SPECIES = (
     SrdSpecies(
         "Tiefling",
         (
-            _asi("Your Intelligence score increases by 1, and your Charisma score by 2."),
+            _asi(
+                "Your Intelligence score increases by 1, and your Charisma score by 2.",
+                effects=(raise_score("intelligence", 1), raise_score("charisma", 2)),
+            ),
             _speed(30),
             _DARKVISION,
             _f("Hellish Resistance", "You have resistance to fire damage."),
@@ -343,5 +398,14 @@ FEATS = (
         "your action to try to pin it with another grapple check. If you succeed, you and the "
         "creature are both restrained until the grapple ends.",
         "Strength 13 or higher",
+    ),
+    SrdFeat(
+        "Ability Score Improvement",
+        "general",
+        "Increase one ability score by 2, or two ability scores by 1. It can't raise a "
+        "score above 20.",
+        "Level 4+",
+        True,
+        effects=(raise_choice(2, same_max=2, cap=20),),
     ),
 )

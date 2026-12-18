@@ -55,6 +55,18 @@
       );
     }
 
+    function focusReasonWhenReady(row, tries) {
+      tries = tries || 0;
+      var reason = document.getElementById("inbox-reason");
+      if (previewMatches(row) && reason) {
+        reason.focus();
+      } else if (tries < 40) {
+        window.setTimeout(function () {
+          focusReasonWhenReady(row, tries + 1);
+        }, 50);
+      }
+    }
+
     function isTyping(t) {
       if (!t || !t.tagName) return false;
       var tag = t.tagName;
@@ -103,7 +115,7 @@
         } else if (key === "o") {
           if (!row) return;
           e.preventDefault();
-          window.location.href = row.getAttribute("href");
+          window.location.href = row.dataset.openUrl;
         }
       },
       true
@@ -112,6 +124,18 @@
     list.addEventListener("click", function (e) {
       var row = e.target.closest("[data-inbox-row]");
       if (!row) return;
+      var target = e.target.closest("button, form, .btn");
+      if (target) {
+        var at = rows().indexOf(row);
+        if (target.matches("[data-inbox-reject]")) {
+          e.preventDefault();
+          select(at);
+          focusReasonWhenReady(row);
+        } else if (target.matches("[data-inbox-approve]")) {
+          index = at;
+        }
+        return;
+      }
       e.preventDefault();
       select(rows().indexOf(row));
     });

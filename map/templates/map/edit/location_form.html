@@ -4,8 +4,8 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'map/map.css' %}">
-{% include "components/page_header.html" with title=title %}
 {% url 'map:index' club.slug as index_url %}
+{% include "components/page_header.html" with title=title back_url=back|default:index_url back_label="Back to the tile" %}
 <form method="post" class="wm-form">
 {% csrf_token %}
 {{ form.non_field_errors }}

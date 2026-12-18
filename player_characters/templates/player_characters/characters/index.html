@@ -8,6 +8,7 @@
 <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between no-print">
 <div class="wm-toolbar" role="toolbar" aria-label="Filter characters by life status">
   <form method="get" action="{% url 'characters:index' club.slug %}" class="d-flex gap-1">
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}{% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}{% if request.GET.dir %}<input type="hidden" name="dir" value="{{ request.GET.dir }}">{% endif %}
     <button type="submit" name="status" value="all" class="btn btn-sm{% if status == 'all' %} btn-primary{% else %} btn-outline-secondary{% endif %}" {% if status == 'all' %}aria-current="true"{% endif %}>All</button>
     <button type="submit" name="status" value="living" class="btn btn-sm{% if status == 'living' %} btn-primary{% else %} btn-outline-secondary{% endif %}" {% if status == 'living' %}aria-current="true"{% endif %}>Living</button>
     <button type="submit" name="status" value="dead" class="btn btn-sm{% if status == 'dead' %} btn-primary{% else %} btn-outline-secondary{% endif %}" {% if status == 'dead' %}aria-current="true"{% endif %}>Dead</button>
@@ -16,14 +17,23 @@
 <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:export_csv' club.slug %}" download>{% include "components/icon.html" with name="download" %} Download CSV</a>
 </div>
 {% endif %}
+<form method="get" action="{% url 'characters:index' club.slug %}" class="d-flex gap-2 my-2 no-print" role="search">
+  <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" aria-label="Search characters by name or owner" placeholder="Search name or owner">
+  {% if can_filter %}<input type="hidden" name="status" value="{{ status }}">{% endif %}{% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}{% if request.GET.dir %}<input type="hidden" name="dir" value="{{ request.GET.dir }}">{% endif %}
+  <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
+</form>
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Name</th><th>Level</th><th>Class</th><th>Species</th><th>Owner</th></tr></thead>
+  <thead><tr>{% include "components/sort_header.html" with col=sort.columns.name label="Name" %}<th class="d-none d-sm-table-cell num"{% if sort.columns.level.active %} aria-sort="{{ sort.columns.level.aria }}"{% endif %}><a class="wm-sort-link" href="{{ sort.columns.level.url }}">Level{% if sort.columns.level.active %}<span aria-hidden="true"> {% if sort.columns.level.direction == "desc" %}▼{% else %}▲{% endif %}</span>{% endif %}</a></th><th class="d-none d-sm-table-cell">Class</th><th class="d-none d-sm-table-cell">Species</th><th class="d-none d-sm-table-cell">Owner</th><th class="d-none d-sm-table-cell num"{% if sort.columns.coins.active %} aria-sort="{{ sort.columns.coins.aria }}"{% endif %}><a class="wm-sort-link" href="{{ sort.columns.coins.url }}">Coins{% if sort.columns.coins.active %}<span aria-hidden="true"> {% if sort.columns.coins.direction == "desc" %}▼{% else %}▲{% endif %}</span>{% endif %}</a></th>{% if points_on %}<th class="d-none d-sm-table-cell num"{% if sort.columns.points.active %} aria-sort="{{ sort.columns.points.aria }}"{% endif %}><a class="wm-sort-link" href="{{ sort.columns.points.url }}">Points{% if sort.columns.points.active %}<span aria-hidden="true"> {% if sort.columns.points.direction == "desc" %}▼{% else %}▲{% endif %}</span>{% endif %}</a></th>{% endif %}<th class="d-none d-sm-table-cell"{% if sort.columns.last_played.active %} aria-sort="{{ sort.columns.last_played.aria }}"{% endif %}><a class="wm-sort-link" href="{{ sort.columns.last_played.url }}">Last played{% if sort.columns.last_played.active %}<span aria-hidden="true"> {% if sort.columns.last_played.direction == "desc" %}▼{% else %}▲{% endif %}</span>{% endif %}</a></th></tr></thead>
   <tbody>
   {% for c in characters %}
   {% url 'characters:detail' club.slug c.pk as detail_url %}
-  <tr><td>{% include "components/character_chip.html" with name=c.name url=detail_url %} {% include "player_characters/characters/_life_badge.html" with character=c %}</td><td>{% if c.level %}Level {{ c.level }}{% else %}&mdash;{% endif %}</td><td>{{ c.class_summary|default:"—" }}</td><td>{{ c.species|default:"—" }}</td><td>{{ c.owner.user.display_name }}</td></tr>
+  <tr><td>{% include "components/character_chip.html" with name=c.name url=detail_url %}
+    <div class="wm-char-summary d-sm-none">{{ c.species|default:"" }}{% if c.species and c.class_summary %} · {% endif %}{{ c.class_summary|default:"" }}{% if c.level %}{% if c.species or c.class_summary %} · {% endif %}Level {{ c.level }}{% endif %}</div>
+    {% if c.is_dead %}<div class="wm-char-life">{% include "player_characters/characters/_life_badge.html" with character=c %}</div>{% endif %}
+    <div class="wm-char-owner d-sm-none">Owner: {{ c.owner.user.display_name }}</div>
+    <div class="wm-char-owner d-sm-none">Coins: {% include "components/coins.html" with value=c.coin_total %} · Last played: {% if c.last_played_at %}{{ c.last_played_at|date:"j M Y" }}{% else %}Never{% endif %}</div></td><td class="d-none d-sm-table-cell">{% if c.level %}{{ c.level }}{% else %}&mdash;{% endif %}</td><td class="d-none d-sm-table-cell">{{ c.class_summary|default:"—" }}</td><td class="d-none d-sm-table-cell">{{ c.species|default:"—" }}</td><td class="d-none d-sm-table-cell">{{ c.owner.user.display_name }}</td><td class="num d-none d-sm-table-cell">{% include "components/coins.html" with value=c.coin_total %}</td>{% if points_on %}<td class="num d-none d-sm-table-cell">{{ c.points_total }}</td>{% endif %}<td class="d-none d-sm-table-cell">{% if c.last_played_at %}{{ c.last_played_at|date:"j M Y" }}{% else %}Never{% endif %}</td></tr>
   {% empty %}
-  {% include "components/data_table_empty.html" with cols=5 text=empty_text %}
+  {% include "components/data_table_empty.html" with cols=points_on|yesno:'8,7' text=empty_text %}
   {% endfor %}
   </tbody>
 </table></div>

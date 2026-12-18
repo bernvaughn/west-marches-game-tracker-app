@@ -18,12 +18,12 @@
   <legend class="visually-hidden">Characters to remove</legend>
   {% for m in marks %}
   <div class="form-check"><input class="form-check-input" type="checkbox" id="rm-{{ m.character.pk }}" name="characters" value="{{ m.character.pk }}"><label class="form-check-label" for="rm-{{ m.character.pk }}">{{ m.character.name }}</label>
-  <small class="form-text">{% if m.date %}{{ m.date }}{% endif %}{% if m.created_by %} by {{ m.created_by.user.display_name }}{% endif %}</small></div>
+  <small class="form-text">{% if m.date %}{{ m.date|date }}{% endif %}{% if m.created_by %} by {{ m.created_by.user.display_name }}{% endif %}</small></div>
   {% endfor %}
   </fieldset>
   <div class="wm-form-actions"><button class="btn btn-outline-danger" type="submit">Remove selected</button></div>
 </form>
-{% else %}<p class="mb-0">Nobody yet.</p>{% endif %}
+{% else %}{% include "components/empty_state.html" with compact=True text="Nobody marked yet. Tick characters under Add characters." icon="people" %}{% endif %}
 {% include "components/card_close.html" %}
 {% include "components/card_open.html" with title="Add characters" %}
 <form method="post" class="wm-form">{% csrf_token %}

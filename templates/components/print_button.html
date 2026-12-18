@@ -1,0 +1,6 @@
+{% comment %}print_button: the one Print button for a print page.
+   Context: label (default "Print"), submit (true: a form submit button, no data-wm-print).
+   Default: type="button" with data-wm-print (static/js/print_page.js opens the print dialog).
+   Example: {% include "components/print_button.html" %}
+   Example: {% include "components/print_button.html" with label="Print cards" submit=True %}
+{% endcomment %}<button type="{% if submit %}submit{% else %}button{% endif %}" class="btn btn-primary wm-print-btn"{% if not submit %} data-wm-print{% endif %}>{% include "components/icon.html" with name="printer" %}{{ label|default:"Print" }}</button>

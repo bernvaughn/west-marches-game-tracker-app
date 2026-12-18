@@ -5,6 +5,7 @@ import types
 import pytest
 
 from character_options import rules
+from character_options.effects import effect_errors, normalize
 from character_options.srd import (
     DATA_NAMES,
     SrdBackground,
@@ -30,6 +31,13 @@ def _dupes(names):
         low = name.strip().lower()
         (dupes if low in seen else seen).add(low)
     return dupes
+
+
+def _effect_errors(where, effects, source_kind, choice_kind=""):
+    found = effect_errors(
+        normalize(list(effects)), source_kind=source_kind, choice_kind=choice_kind
+    )
+    return [f"{where}: {m}" for m in found]
 
 
 def _feature_errors(label, features, allow_subclass_choice):
@@ -64,6 +72,7 @@ def _feature_errors(label, features, allow_subclass_choice):
             errors.append(f"{where}: subclass choice only on a class")
         if feature.class_role != "any" and not allow_subclass_choice:
             errors.append(f"{where}: class role only on a class")
+        errors += _effect_errors(where, feature.effects, "feature", feature.choice_kind)
         for dupe in _dupes(o.name for o in feature.options):
             errors.append(f"{where}: duplicate option {dupe!r}")
         for option in feature.options:
@@ -71,6 +80,7 @@ def _feature_errors(label, features, allow_subclass_choice):
                 errors.append(f"{where}: bad option name {option.name!r}")
             if len(option.description) > rules.OPTION_DESCRIPTION_MAX:
                 errors.append(f"{where}: option {option.name!r} description too long")
+            errors += _effect_errors(f"{where}/{option.name}", option.effects, "option")
     return errors
 
 
@@ -98,6 +108,7 @@ def srd_module_errors(module):
                     errors.append(f"{label}: description over {rules.SRD_SUMMARY_MAX}")
                 if len(entry.prerequisite) > rules.PREREQUISITE_MAX:
                     errors.append(f"{label}: prerequisite too long")
+                errors += _effect_errors(label, entry.effects, "feat")
                 continue
             is_class = isinstance(entry, SrdClass)
             errors += _feature_errors(label, entry.features, is_class)
@@ -160,6 +171,14 @@ def test_checker_reports_a_bad_module():
         "class role only",
     ):
         assert expected in text
+
+
+@pytest.mark.story("U633")
+def test_checker_reports_a_bad_effect():
+    bad = types.SimpleNamespace(
+        FEATS=(SrdFeat("Alert", "origin", "x", effects=({"target": "nope"},)),),
+    )
+    assert "Unknown target" in "\n".join(srd_module_errors(bad))
 
 
 @pytest.mark.story("U333")

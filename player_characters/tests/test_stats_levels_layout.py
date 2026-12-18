@@ -16,6 +16,7 @@ def test_levels_card_rows_have_separate_label_count_and_bar(client, club, player
     owner = Membership.objects.get(user=player, club=club)
     Character.objects.create(club=club, owner=owner, name="A", level=3)
     Character.objects.create(club=club, owner=owner, name="B", level=3)
+    Character.objects.create(club=club, owner=owner, name="C", level=2)
 
     resp = login(player).get(reverse("characters:stats", args=[club.slug]))
 

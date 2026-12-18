@@ -26,7 +26,7 @@
 </ul>
 {% endfor %}
 {% if not has_earned %}
-<p class="wm-sheet-note">No achievements yet.</p>
+{% include "components/empty_state.html" with text="No achievements yet. You earn them as you play." compact=True %}
 {% endif %}
 {% if can_give %}
 <p class="mt-2"><a class="btn btn-sm btn-outline-secondary" href="{{ give_url }}">Give an achievement</a></p>

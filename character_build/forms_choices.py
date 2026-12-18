@@ -2,6 +2,7 @@
 
 from django import forms
 
+from character_options import effects as effect_rules
 from character_options import rules
 
 
@@ -27,3 +28,48 @@ class PickForm(forms.Form):
     def cleaned_value(self):
         """Return the allowed value object for the chosen key."""
         return self._allowed[self.cleaned_data["value"]].value
+
+
+class PartsForm:
+    """One select per part of each choice effect. Not a Django form: it reads a POST."""
+
+    def __init__(self, effects, prefix, data=None):
+        self.prefix = prefix
+        self.rows = []
+        for effect in effects:
+            target = effect_rules.TARGETS[effect["target"]]
+            choose = effect["choose"]
+            allowed = set(choose.get("from") or target.keys)
+            order = {
+                "ability": [k for k, _short, _label in rules.ABILITIES],
+                "skill": [k for k, _label, _ability in rules.SKILLS],
+            }.get(target.key)
+            keys = [k for k in order if k in allowed] if order else sorted(allowed)
+            options = [("", "Choose")] + [(k, target.key_label(k)) for k in keys]
+            count = choose["count"]
+            for n in range(count):
+                name = f"{prefix}-part-{effect['id']}-{n}"
+                self.rows.append(
+                    {
+                        "effect_id": effect["id"],
+                        "name": name,
+                        "label": f"Part {n + 1} of {count}",
+                        "options": options,
+                        "selected": (data or {}).get(name, ""),
+                        "description": effect_rules.describe(effect) if n == 0 else "",
+                    }
+                )
+
+    def parts(self):
+        """Return ``{effect id: [keys]}`` from the filled selects."""
+        found = {}
+        for row in self.rows:
+            if row["selected"]:
+                found.setdefault(row["effect_id"], []).append(row["selected"])
+        return found
+
+    def complete(self):
+        return bool(self.rows) and all(row["selected"] for row in self.rows)
+
+    def __bool__(self):
+        return bool(self.rows)

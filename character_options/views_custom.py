@@ -25,7 +25,7 @@ def approvals_provider(request):
     if not (user.is_superuser or membership.is_club_admin):
         return None
     return (
-        "Custom species, classes and backgrounds",
+        "Custom values",
         cv.pending_total(club),
         reverse("character_options:custom_values", args=[club.slug]),
     )

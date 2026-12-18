@@ -326,6 +326,8 @@ def test_wealth_by_level_visibility_player(client, club, player, login, item):
     # Create two level 3 characters
     _make_char(club, owner, "P1", 3, 1000, {item: 10})
     _make_char(club, owner, "P2", 3, 2000, {item: 20})
+    _make_char(club, owner, "P3", 4, 1000, {item: 10})
+    _make_char(club, owner, "P4", 4, 3000, {item: 20})
 
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
@@ -383,7 +385,8 @@ def test_wealth_by_level_empty_state_no_qualifying_levels(client, club, player, 
 
     assert resp.status_code == 200
     assert b"Wealth by level" in resp.content
-    assert b"No data" in resp.content  # empty_state.html text
+    assert b"Compares average wealth at each level." in resp.content
+    assert b"No data" not in resp.content
 
 
 def test_wealth_by_level_query_bound(club, player, item, django_assert_max_num_queries):

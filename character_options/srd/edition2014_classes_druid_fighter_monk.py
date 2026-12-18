@@ -60,7 +60,11 @@ def _proficiencies(text, saves, skills):
 
 FIGHTING_STYLES = (
     SrdOption("Archery", "+2 bonus to attack rolls with ranged weapons."),
-    SrdOption("Defense", "+1 bonus to AC while you wear armor."),
+    SrdOption(
+        "Defense",
+        "+1 bonus to AC while you wear armor.",
+        effects=({"target": "ac", "amount": "fixed", "value": 1, "condition": "armor"},),
+    ),
     SrdOption(
         "Dueling",
         "+2 bonus to damage with a melee weapon held in one hand when you hold no other weapon.",

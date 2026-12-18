@@ -105,6 +105,7 @@ def wrapup(request, club_slug, pk):
         parcels=parcels_for(club),
         selected_parcel=parcel_from_query(request),
         award_points=award_points,
+        give_text=form.give_text(),
     )
     return render(request, "play_sessions/wrapup.html", context)
 

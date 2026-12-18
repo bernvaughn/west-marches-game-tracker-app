@@ -2,7 +2,7 @@
 Context: widget.slots (list of {index, value, is_blank}), widget.choices (list of (pk, name)), widget.max_departments.
 Each slot gets a position number and aria-label. JavaScript adds move/remove/add buttons.
 {% endcomment %}
-<div class="wm-departments" data-max-departments="{{ widget.max_departments }}">
+{% load static %}<div class="wm-departments" data-max-departments="{{ widget.max_departments }}" data-icon-sprite="{% static 'vendor/bootstrap-icons-1.11.3/bootstrap-icons.svg' %}">
   {% for slot in widget.slots %}
   <div class="wm-department-slot" data-index="{{ slot.index }}">
     <label class="form-label wm-department-label" for="{{ widget.name }}_{{ slot.index }}">
@@ -33,5 +33,5 @@ Each slot gets a position number and aria-label. JavaScript adds move/remove/add
     {% endif %}
   </div>
   {% endfor %}
-  <div class="wm-department-add" aria-live="polite" role="status"></div>
+  <div class="wm-department-add"><button type="button" class="btn btn-outline-primary wm-dept-add" hidden><svg class="wm-icon" aria-hidden="true" focusable="false"><use href="{% static 'vendor/bootstrap-icons-1.11.3/bootstrap-icons.svg' %}#plus-lg"></use></svg> Add department</button></div>
 </div>

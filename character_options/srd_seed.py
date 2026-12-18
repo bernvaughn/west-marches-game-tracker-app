@@ -12,6 +12,10 @@ their own edition, and an item for both editions matches any edition.
 
 It also fills the five number fields (uses, recharge, level table) on an `is_srd` feature
 of the same edition when all five are blank. It changes no other field.
+
+It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
+when its list is empty. A list a club set is never overwritten. Each fill is checked with
+`effect_errors` first; a bad list is a conflict and writes nothing.
 """
 
 from dataclasses import dataclass, field
@@ -21,6 +25,7 @@ from django.db import transaction
 from character_options import class_roles, rules
 from character_options.defaults import DEFAULT_SPECIES
 from character_options.editions import BOTH, SEEDED_EDITIONS, edition_q
+from character_options.effects import effect_errors, normalize
 from character_options.models import (
     Background,
     CharacterClass,
@@ -51,6 +56,7 @@ class SeedReport:
     lines: list = field(default_factory=list)
     marked_first: int = 0
     filled: int = 0
+    filled_effects: int = 0
     created_species: list = field(default_factory=list)
 
     @property
@@ -102,6 +108,46 @@ def _fill_numbers(existing, srd, edition, fields, report, label):
         report.lines.append(f"  {label}: filled numbers for {srd.name}")
 
 
+def _fill_effects(rows, srd_effects, source_kind, report, label, name, choice_kind=""):
+    """Fill the effects of blank SRD rows with the SRD list. Never overwrite a list."""
+    if not srd_effects:
+        return
+    blank = [row for row in rows if not row.effects]
+    if not blank:
+        return
+    effects = normalize(list(srd_effects))
+    problems = effect_errors(effects, source_kind=source_kind, choice_kind=choice_kind)
+    if problems:
+        report.conflicts.append(f"{label} / {name}: {'; '.join(problems)}")
+        return
+    for row in blank:
+        row.effects = effects
+        row.save(update_fields=["effects"])
+        report.filled_effects += 1
+        report.lines.append(f"  {label}: filled effects for {name}")
+
+
+def _fill_feature_effects(existing, srd, edition, report, label):
+    """Fill effects on matching SRD feature rows and on their options."""
+    rows = [
+        f
+        for f in existing
+        if f.name.lower() == srd.name.lower() and f.is_srd and f.edition == edition
+    ]
+    if not rows:
+        return
+    _fill_effects(rows, srd.effects, "feature", report, label, srd.name, srd.choice_kind)
+    for option in srd.options:
+        if not option.effects:
+            continue
+        matches = [
+            o
+            for o in FeatureOption.objects.filter(feature__in=rows)
+            if o.name.lower() == option.name.lower()
+        ]
+        _fill_effects(matches, option.effects, "option", report, label, option.name)
+
+
 def _collect(attr):
     """Return (item, module edition) pairs for one data name."""
     items = []
@@ -146,10 +192,12 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             "choice_count": srd.choice_count,
             "choice_from": list(srd.choice_from),
             "class_role": srd.class_role,
+            "effects": normalize(list(srd.effects)),
             **_numbers(srd),
         }
         if key in names:
             _fill_numbers(existing, srd, edition, fields, report, label)
+            _fill_feature_effects(existing, srd, edition, report, label)
             continue
         problems = rules.feature_field_errors(fields)
         if not problems and srd.choice_kind == "subclass":
@@ -177,6 +225,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
                 feature=feature,
                 name=option.name,
                 description=option.description,
+                effects=normalize(list(option.effects)),
                 sort_order=j * 10,
             )
             report.added["options"] += 1
@@ -277,10 +326,13 @@ def _seed_feats(club, report, editions):
         edition = resolve_edition(srd, module_ed)
         if not _allowed(edition, editions):
             continue
-        if _same_edition(
-            Feat.objects.for_club(club).filter(name__iexact=srd.name), edition
-        ).exists():
+        existing = list(
+            _same_edition(Feat.objects.for_club(club).filter(name__iexact=srd.name), edition)
+        )
+        if existing:
             report.skipped += 1
+            rows = [f for f in existing if f.is_srd and f.edition == edition]
+            _fill_effects(rows, srd.effects, "feat", report, "Feat", srd.name)
             continue
         Feat.objects.create(
             club=club,
@@ -290,6 +342,7 @@ def _seed_feats(club, report, editions):
             repeatable=srd.repeatable,
             description=srd.description,
             sort_order=i * 10,
+            effects=normalize(list(srd.effects)),
             is_srd=True,
             edition=edition,
         )

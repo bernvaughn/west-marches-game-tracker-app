@@ -1,0 +1,3 @@
+summary = "The after-session checklist now counts every row it shows, and each row says Done or Not done. Wrap up a session from the top of the checklist or from the session page header."
+audience = "gm"
+stories = ["U647"]
