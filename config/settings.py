@@ -92,6 +92,7 @@ INSTALLED_APPS = [
     "character_options",
     "player_characters",
     "character_build",
+    "character_ac",
     "items",
     "core",
     "shops",
