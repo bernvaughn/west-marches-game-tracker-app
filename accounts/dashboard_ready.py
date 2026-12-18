@@ -266,6 +266,12 @@ def _rumour_rows(club, membership):
     ]
 
 
+def _defers_rewards(request):
+    """True on the full dashboard page, which loads the reward rows after the page."""
+    match = getattr(request, "resolver_match", None)
+    return getattr(match, "url_name", None) == "player_dashboard"
+
+
 def build_ready(request, club, character, membership, now):
     """Build the ready-card context dict.
 
@@ -300,7 +306,9 @@ def build_ready(request, club, character, membership, now):
         )
 
     # --- Session rewards and items from before the app -------------------
-    rows.extend(reward_rows(request, club, character, membership))
+    # The full dashboard page leaves these to a fragment, to keep its query budget.
+    if not _defers_rewards(request):
+        rows.extend(reward_rows(request, club, character, membership))
 
     # --- Rumour to chase (per member, open rumours only) -----------------
     if "sessions" in enabled and membership is not None:
@@ -568,7 +576,11 @@ class ReadyDashboardProvider(BaseDashboardProvider):
                     "modal_url": url,
                 }
             )
-        return {**cached, "optional_rows": optional_rows}
+        return {
+            **cached,
+            "optional_rows": optional_rows,
+            "defer_rewards": _defers_rewards(request),
+        }
 
     def should_show(self, request, club, character, membership):
         # Always render so the partial endpoint returns 200 for the refresh.

@@ -119,11 +119,25 @@ def _count_reward_queries(client, url):
 
 
 @pytest.mark.story("U702")
-@pytest.mark.parametrize("name", ["accounts:player_dashboard", "characters:todo_badges"])
-def test_reward_queries_do_not_grow_with_characters(club, player, login, name):
+@pytest.mark.parametrize(
+    ("name", "extra"), [("accounts:dashboard_partial", ["ready"]), ("characters:todo_badges", [])]
+)
+def test_reward_queries_do_not_grow_with_characters(club, player, login, name, extra):
     client = login(player)
-    url = reverse(name, args=[club.slug])
+    url = reverse(name, args=[club.slug, *extra])
     _characters(club, player, 1)
     one = _count_reward_queries(client, url)
     _characters(club, player, 2)
     assert _count_reward_queries(client, url) == one
+
+
+@pytest.mark.story("U702")
+def test_full_dashboard_loads_reward_rows_in_a_fragment(
+    club, player, character, played_session, login
+):
+    client = login(player)
+    page = client.get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+    assert "Check your rewards from" not in page
+    assert 'hx-trigger="load"' in page
+    fragment = client.get(reverse("accounts:dashboard_partial", args=[club.slug, "ready"]))
+    assert "Check your rewards from Goblin cave" in fragment.content.decode()
