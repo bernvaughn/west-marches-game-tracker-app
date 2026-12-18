@@ -184,6 +184,12 @@ class ItemForm(forms.ModelForm):
             "leaves_behind",
             "leaves_behind_qty",
         ]
+        help_texts = {
+            "rarity": (
+                "Everyday goods use Trivial to Exotic. Magic items use Common to Legendary, "
+                "the same scale as enchantments."
+            ),
+        }
         widgets = {
             "rarity": forms.Select(attrs={"data-rarity-select": ""}),
             "tags": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),

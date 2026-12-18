@@ -87,7 +87,7 @@ def test_landing_explains_open_table_play_and_keeps_buttons(client):
     assert (
         "Many players share one world, and each session is a new group drawn from the club." in body
     )
-    for text in ("Try the demo", "See the plans", "Log in"):
+    for text in ("Try the demo", "See the plans", "Sign in"):
         assert text in body
 
 
