@@ -1,7 +1,7 @@
-"""Dashboard leads with the next session and the to-do list (story U551).
+"""Dashboard leads with the character card and the to-do list (stories U551, U690).
 
-The dashboard order is: page header, next session card with RSVP, ready
-(to-do) card, recent awards, character header, then the other provider cards.
+The dashboard order is: page header, character card, ready (to-do) card, next
+session card with RSVP, recent awards, then the other provider cards.
 """
 
 import pytest
@@ -19,8 +19,8 @@ def award(club, character, player, item):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U551")
-def test_dashboard_leads_with_next_session_and_ready(club, player, character, award, login):
+@pytest.mark.story("U690")
+def test_dashboard_leads_with_character_ready_then_sessions(club, player, character, award, login):
     _upcoming_session(club)
 
     c = login(player)
@@ -33,7 +33,7 @@ def test_dashboard_leads_with_next_session_and_ready(club, player, character, aw
     awards_index = content.index("Latest awards")
     header_index = content.index("wm-dashboard-header")
 
-    assert next_index < ready_index < awards_index < header_index
+    assert header_index < ready_index < next_index < awards_index
 
     # Each lead card renders once.
     assert content.count('id="dashboard-card-next_session"') == 1
@@ -41,7 +41,7 @@ def test_dashboard_leads_with_next_session_and_ready(club, player, character, aw
 
     # The lead providers are out of the main grid, in LEAD_PROVIDER_KEYS order.
     lead_keys = [provider["key"] for provider in response.context["lead_providers"]]
-    assert lead_keys == ["next_session", "ready"]
+    assert lead_keys == ["ready", "next_session"]
     grid_keys = [provider["key"] for provider in response.context["dashboard_providers"]]
     assert "next_session" not in grid_keys
     assert "ready" not in grid_keys
@@ -52,7 +52,7 @@ def test_dashboard_leads_with_next_session_and_ready(club, player, character, aw
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U551")
+@pytest.mark.story("U690")
 def test_sessions_off_shows_ready_first(club, player, character, award, login):
     set_feature(club, "sessions", False)
     _upcoming_session(club)
@@ -64,11 +64,11 @@ def test_sessions_off_shows_ready_first(club, player, character, award, login):
     ready_index = content.index('id="dashboard-card-ready"')
     awards_index = content.index("Latest awards")
     header_index = content.index("wm-dashboard-header")
-    assert ready_index < awards_index < header_index
+    assert header_index < ready_index < awards_index
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U551")
+@pytest.mark.story("U690")
 def test_dashboard_partial_still_refreshes_lead_cards(club, player, character, login):
     _upcoming_session(club)
 

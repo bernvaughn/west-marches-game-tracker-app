@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Site feedback{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Site feedback" subtitle="Bug reports and feature requests sent by players." %}
@@ -35,9 +36,9 @@
   <tr>
     <td class="wm-col-optional">{% include "components/badge.html" with status="neutral" text=f.get_kind_display %}</td>
     <td>{% include "components/status_badge.html" with value=f.status text=f.get_status_display %}</td>
-    <td class="wm-col-optional">{{ f.user.email|default:"-" }}</td>
-    <td class="wm-col-optional">{{ f.club.name|default:"-" }}</td>
-    <td class="wm-col-optional"><a href="{{ f.page_url }}" class="wm-feedback-page text-truncate" title="{{ f.page_url }}">{{ f.page_url|default:"-" }}</a></td>
+    <td class="wm-col-optional">{{ f.user.email|or_dash }}</td>
+    <td class="wm-col-optional">{{ f.club.name|or_dash }}</td>
+    <td class="wm-col-optional">{% if f.page_url %}<a href="{{ f.page_url }}" class="wm-feedback-page text-truncate" title="{{ f.page_url }}">{{ f.page_url }}</a>{% else %}—{% endif %}</td>
     <td>{% if f.source == "agent" %}{% include "components/badge.html" with status="info" text="Agent" %} {% endif %}{{ f.body|linebreaksbr }}</td>
     <td class="wm-col-optional wm-date">{{ f.created|date:"DATETIME_FORMAT" }}</td>
     <td class="text-end actions">
@@ -56,7 +57,7 @@
     </td>
   </tr>
   {% empty %}
-  <tr><td colspan="8">{% include "components/data_table_empty.html" with cols=8 text="No feedback yet." %}</td></tr>
+  {% include "components/data_table_empty.html" with cols=8 text="No feedback yet." %}
   {% endfor %}
   </tbody>
 </table></div>

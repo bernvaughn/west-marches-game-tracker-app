@@ -4,6 +4,7 @@ import pytest
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from items.models import Item, ItemTag
 from ledger.services import Line, record
@@ -82,7 +83,7 @@ def test_card_layout(login, club, player, character):
         "wm-pass-rule",
     ):
         assert s in b, s
-    assert f"printed {timezone.localdate():%Y-%m-%d}" in b
+    assert f"printed {date_format(timezone.localdate(), 'DATE_FORMAT')}" in b
     assert "Maya" in b or character.name in b
 
 
@@ -196,7 +197,7 @@ def test_sheet_dropdown_groups(login, club, player, funded):
 # footer
 def test_footer_owner(login, club, player, funded):
     _, b = get(login, player, all_url(club, funded))
-    assert f"{funded.name} · printed {timezone.localdate():%Y-%m-%d}" in b
+    assert f"{funded.name} · printed {date_format(timezone.localdate(), 'DATE_FORMAT')}" in b
 
 
 def test_footer_loot_without_owner(item):
@@ -205,7 +206,7 @@ def test_footer_loot_without_owner(item):
         "player_characters/characters/_item_card.html",
         {"card": card, "owner": None, "printed_on": datetime.date(2026, 1, 2)},
     )
-    assert "Loot · printed 2026-01-02" in html
+    assert "Loot · printed 2 Jan 2026" in html
 
 
 # isolation
@@ -219,3 +220,26 @@ def test_cross_club_copies_item(
         c.get(one_url(club, foreign_character, item, layout="grid", copies="item")).status_code
         == 404
     )
+
+
+def test_stacked_weight_pill_shows_total_only(login, club, player, character):
+    cord = Item.objects.create(
+        club=club,
+        name="Hempen cord",
+        value_cp=100,
+        is_stacked=True,
+        unit_name="ft",
+        value_units=50,
+        weight_hundredth_lb=2,
+    )
+    give(character, cord, 40)
+    _, b = get(login, player, all_url(club, character))
+    assert "0.8 lb total" in b
+    assert "per ft, 0.8" not in b
+
+
+@pytest.mark.parametrize("name", ["Healing potion", "A very long item name indeed"])
+def test_title_has_one_size(login, club, player, character, name):
+    give(character, Item.objects.create(club=club, name=name, value_cp=1), 1)
+    _, b = get(login, player, all_url(club, character))
+    assert "wm-item-card-name--" not in b

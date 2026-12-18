@@ -10,7 +10,7 @@
 {% endif %}
 {% include "ledger/_recent_changes.html" %}
 {% if parcels %}{% include "ledger/_parcel_picker.html" %}
-{% else %}<p class="wm-form-hint">No loot parcels yet. <a href="{% url 'ledger:parcels' club_slug=request.club.slug %}">Make a loot parcel</a></p>{% endif %}
+{% else %}{% url 'ledger:parcels' club_slug=request.club.slug as parcels_url %}{% include "components/empty_state.html" with compact=True icon="box-seam" text="No loot parcels yet. Make one to hand out loot after a session." action_url=parcels_url action_label="Make a loot parcel" action_class="btn-outline-primary" %}{% endif %}
 <form method="post" class="wm-form" data-submit-once>
   {% csrf_token %}{% once_token %}
   {{ form }}

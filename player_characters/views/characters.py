@@ -1,8 +1,18 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Case, IntegerField, Prefetch, When, prefetch_related_objects
-from django.db.models.functions import Lower
+from django.db.models import (
+    Case,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+    Sum,
+    When,
+    prefetch_related_objects,
+)
+from django.db.models.functions import Coalesce, Lower
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -25,8 +35,11 @@ from accounts.permissions import (
 )
 from accounts.plan_limits import LimitReached, require_room
 from character_options.custom_values import review_states
+from core.sorting import sort_from_request
+from downtime.models import DowntimePointEntry
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
+from play_sessions.last_session import last_played_subquery
 from player_characters.classes import prefetch_classes
 from player_characters.life import (
     inventory_lock_reason,
@@ -168,8 +181,53 @@ class IndexView(ClubScopedMixin, View):
             characters = characters.living()
         elif status == "dead":
             characters = characters.dead()
-        characters = characters.order_by(*_dead_last_ordering())
-        if status == "dead":
+        q = request.GET.get("q", "").strip()
+        if q:
+            characters = characters.filter(
+                Q(name__icontains=q) | Q(owner__user__display_name__icontains=q)
+            )
+        points_on = feature_enabled(request.club, "downtime")
+        characters = characters.annotate(
+            coin_total=Coalesce(
+                Subquery(
+                    LedgerLine.objects.filter(entry__character_id=OuterRef("pk"))
+                    .order_by()
+                    .values("entry__character_id")
+                    .annotate(t=Sum("coins"))
+                    .values("t")
+                ),
+                0,
+            ),
+            last_played_at=last_played_subquery(),
+        )
+        fields = {
+            "name": Lower("name"),
+            "level": "level",
+            "coins": "coin_total",
+            "last_played": "last_played_at",
+        }
+        if points_on:
+            characters = characters.annotate(
+                points_total=Coalesce(
+                    Subquery(
+                        DowntimePointEntry.objects.filter(character_id=OuterRef("pk"))
+                        .order_by()
+                        .values("character_id")
+                        .annotate(t=Sum("delta"))
+                        .values("t")
+                    ),
+                    0,
+                )
+            )
+            fields["points"] = "points_total"
+        sort = sort_from_request(request, fields, "name")
+        if request.GET.get("sort") in fields:
+            characters = characters.order_by(*sort.order_by)
+        else:
+            characters = characters.order_by(*_dead_last_ordering())
+        if q:
+            empty_text = "No characters match your search."
+        elif status == "dead":
             empty_text = "No dead characters."
         elif status == "living":
             empty_text = "No living characters."
@@ -189,6 +247,9 @@ class IndexView(ClubScopedMixin, View):
                     }
                 ],
                 "empty_text": empty_text,
+                "q": q,
+                "sort": sort,
+                "points_on": points_on,
             },
         )
 
@@ -483,8 +544,8 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             magic_slots.sort(key=lambda slot: (rarity_rank.get(slot.rarity, 99), slot.position))
             for slot in magic_slots:
                 slot.state_label = {
-                    MagicStartingSlot.State.OPEN: "Open",
-                    MagicStartingSlot.State.REQUESTED: "Waiting on an admin",
+                    MagicStartingSlot.State.OPEN: "Pick an item",
+                    MagicStartingSlot.State.REQUESTED: "Waiting for an admin to decide",
                     MagicStartingSlot.State.PICKED: "Picked",
                 }[slot.state]
                 slot.decline_note = (

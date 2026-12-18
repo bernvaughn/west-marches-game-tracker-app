@@ -263,7 +263,7 @@ def test_tilda_has_unopened_priests_pack_that_opens():
     assert opening.result
     held = available_items(tilda)
     assert held.get(pack.pk, 0) == 0
-    assert held[Item.objects.get(club=club, name="Censer").pk] == 1
+    assert held[Item.objects.get(club=club, name="Holy Water").pk] == 1
 
 
 def test_stacked_items_exist():

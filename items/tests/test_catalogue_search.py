@@ -423,15 +423,15 @@ def test_empty_state_shows_clear_link(login, club_admin, club):
     # Quotes are HTML-escaped as &quot;
     assert "No items match &quot;nonexistent&quot;." in content
     assert 'href="' in content
-    assert "Clear" in content
+    assert "Reset" in content
     # Clear link should not have q - check the Clear link specifically
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(content, "html.parser")
-    clear_link = soup.select_one('a[href*="Clear"]') or soup.select_one('a:-soup-contains("Clear")')
+    clear_link = None
     # The Clear link is the one with "Clear" text
     for a in soup.find_all("a"):
-        if "Clear" in a.get_text():
+        if "Reset" in a.get_text():
             clear_link = a
             break
     assert clear_link is not None
@@ -561,7 +561,7 @@ def test_clear_link_drops_q(login, club_admin, club):
     soup1 = BeautifulSoup(content1, "html.parser")
     clear_link1 = None
     for a in soup1.find_all("a"):
-        if "Clear" in a.get_text():
+        if "Reset" in a.get_text():
             clear_link1 = a
             break
     assert clear_link1 is not None
@@ -576,7 +576,7 @@ def test_clear_link_drops_q(login, club_admin, club):
     soup2 = BeautifulSoup(content2, "html.parser")
     clear_link2 = None
     for a in soup2.find_all("a"):
-        if "Clear" in a.get_text():
+        if "Reset" in a.get_text():
             clear_link2 = a
             break
     assert clear_link2 is not None

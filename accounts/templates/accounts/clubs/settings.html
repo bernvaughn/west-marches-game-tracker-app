@@ -5,10 +5,16 @@
 {% url 'club_home' club.slug as club_url %}
 {% include "components/page_header.html" with title="Club settings" subtitle="Set the club time zone, weight options, and features." back_url=club_url back_label="Back to club home" %}
 
+{% if all_errors %}
+{% include "components/alert.html" with level="danger" title="Nothing was saved" text="Fix the errors below." %}
+{% endif %}
 {% if features_confirm %}
 <div class="wm-narrow-block wm-settings-card--secondary" id="features-confirm">
 {% include "components/card_open.html" with title="Confirm feature changes" subtitle="You are about to turn off the following features." %}
 {% include "components/alert.html" with level="warning" title="Nothing is deleted" text="Pending requests wait and show again when you switch the feature back on." %}
+{% if features_confirm_all %}
+<div class="wm-form">
+{% else %}
 <form method="post" action="" class="wm-form">
   {% csrf_token %}
   <input type="hidden" name="form" value="features">
@@ -20,6 +26,7 @@
       {% endif %}
     {% endwith %}
   {% endfor %}
+{% endif %}
   <dl class="wm-feature-counts">
     {% for feature_key, counts in features_confirm.items %}
       <dt>{{ feature_key|capfirst }}</dt>
@@ -36,18 +43,22 @@
     <p class="form-text mb-3">Draft and published issues are kept. They reappear when you switch Newsletter back on.</p>
   {% endif %}
   <div class="wm-form-actions">
+    {% if features_confirm_all %}
+    <button type="submit" form="club-settings-form" name="confirm" value="1" class="btn btn-danger">Turn off and save</button>
+    {% else %}
     <button type="submit" class="btn btn-danger">Turn off and save</button>
+    {% endif %}
     <a href="{% url 'accounts:club_settings' club.slug %}#features" class="btn btn-outline-secondary">Cancel</a>
   </div>
-</form>
+{% if features_confirm_all %}</div>{% else %}</form>{% endif %}
 {% include "components/card_close.html" %}
 </div>
-{% else %}
+{% endif %}
+<form method="post" action="" class="wm-form" id="club-settings-form">
+  {% csrf_token %}
+  <input type="hidden" name="form" value="all">
 <div class="wm-narrow-block wm-settings-card--secondary" id="features">
 {% include "components/card_open.html" with title="Features" %}
-<form method="post" action="" class="wm-form">
-  {% csrf_token %}
-  <input type="hidden" name="form" value="features">
   <div class="wm-feature-list">
     {% for field in features_form %}
       <div class="wm-feature-item">
@@ -69,32 +80,17 @@
       </div>
     {% endfor %}
   </div>
-  <div class="wm-form-actions">
-    <button type="submit" class="btn btn-outline-secondary">Save features</button>
-  </div>
-</form>
 {% include "components/card_close.html" %}
 </div>
-{% endif %}
 
 <div class="wm-narrow-block wm-settings-card--primary">
 {% include "components/card_open.html" with title="Time zone" %}
 {% include "components/alert.html" with level="warning" title="Changing the time zone shifts sessions on the clock" text="Changing the time zone keeps the moment of every session. Sessions can shift on the clock, for example 19:00 can become 16:00. Dates elsewhere in the app do not change." %}
-<form method="post" action="" class="wm-form">
-  {% csrf_token %}
-  <input type="hidden" name="form" value="timezone">
   {{ form }}
-  <div class="wm-form-actions">
-    <button type="submit" class="btn btn-primary">Save time zone</button>
-  </div>
-</form>
 {% include "components/card_close.html" %}
 </div>
 <div class="wm-narrow-block wm-settings-card--secondary" id="rules-edition">
 {% include "components/card_open.html" with title="Rules edition" subtitle="Which edition of the rules new characters use in this club." %}
-<form method="post" action="" class="wm-form">
-  {% csrf_token %}
-  <input type="hidden" name="form" value="rules_edition">
   <div class="mb-3">
     <label class="form-label" for="{{ rules_form.rules_edition.id_for_label }}">{{ rules_form.rules_edition.label }}</label>
     {{ rules_form.rules_edition }}
@@ -109,18 +105,11 @@
     <li>Options marked "Both editions" are always offered.</li>
     <li>Starting equipment has its own switch. Pick the active kit set on the <a href="{% url 'starting_equipment:templates' club.slug %}">Starting equipment templates</a> page.</li>
   </ul>
-  <div class="wm-form-actions">
-    <button type="submit" class="btn btn-outline-secondary">Save rules edition</button>
-  </div>
-</form>
 {% include "components/card_close.html" %}
 </div>
 
 <div class="wm-narrow-block wm-settings-card--secondary" id="starting-level">
 {% include "components/card_open.html" with title="Starting level" subtitle="The level new characters start at in this club." %}
-<form method="post" action="" class="wm-form">
-  {% csrf_token %}
-  <input type="hidden" name="form" value="starting_level">
   <div class="mb-3">
     <label class="form-label" for="{{ starting_level_form.starting_level.id_for_label }}">{{ starting_level_form.starting_level.label }}</label>
     {{ starting_level_form.starting_level }}
@@ -133,34 +122,17 @@
     <label class="form-check-label" for="{{ starting_level_form.require_starting_level.id_for_label }}">{{ starting_level_form.require_starting_level.label }}</label>
     <div class="form-text">{{ starting_level_form.require_starting_level.help_text }}</div>
   </div>
-  <div class="wm-form-actions">
-    <button type="submit" class="btn btn-outline-secondary">Save starting level</button>
-  </div>
-</form>
 {% include "components/card_close.html" %}
 </div>
 
 <div class="wm-narrow-block wm-settings-card--secondary">
 {% include "components/card_open.html" with title="Weight tracking" %}
-<form method="post" action="" class="wm-form">
-  {% csrf_token %}
-  <input type="hidden" name="form" value="weight">
   {{ weight_form }}
-  <div class="wm-form-actions">
-    <button type="submit" class="btn btn-outline-secondary">Save weight settings</button>
-  </div>
-</form>
 {% include "components/card_close.html" %}
 </div>
 {% if show_pets %}
 <div class="wm-narrow-block wm-settings-card--secondary" id="pets">
 {% include "components/card_open.html" with title="Pets" subtitle="Pets sell for a share of their value when a player sells them." %}
-{% if pets_form.errors %}
-  {% include "components/alert.html" with level="danger" title="Fix the errors below" %}
-{% endif %}
-<form method="post" action="" class="wm-form">
-  {% csrf_token %}
-  <input type="hidden" name="form" value="pets">
   <div class="input-group mb-3">
     <span class="input-group-text">{{ pets_form.pet_sale_percent.label }}</span>
     {{ pets_form.pet_sale_percent }}
@@ -170,15 +142,31 @@
   {% for error in pets_form.pet_sale_percent.errors %}
     <div class="text-danger small">{{ error }}</div>
   {% endfor %}
-  <div class="wm-form-actions">
-    <button type="submit" class="btn btn-outline-secondary">Save pets setting</button>
-  </div>
-</form>
 {% include "components/card_close.html" %}
 </div>
 {% endif %}
+  {% include "components/save_bar_open.html" %}<button type="submit" class="btn btn-primary">Save</button><a class="btn btn-outline-secondary" href="{{ club_url }}">Cancel</a>{% include "components/save_bar_close.html" %}
+</form>
+{% if show_session_settings or show_shop_settings %}
+<div class="wm-narrow-block wm-settings-card--secondary" id="other-settings">
+{% include "components/card_open.html" with title="Other settings" %}
+<ul class="list-unstyled mb-0">
+  {% if show_session_settings %}
+  <li><a href="{% url 'play_sessions:settings' club.slug %}">Session settings (attendance points, default location)</a></li>
+  {% endif %}
+  {% if show_shop_settings %}
+  <li><a href="{% url 'shops:manage_list' club.slug %}#street-settings">Shop settings (street gaps)</a></li>
+  {% endif %}
+</ul>
+{% include "components/card_close.html" %}
+</div>
+{% endif %}
+<h2 class="h5 mt-4" id="email">Email</h2>
 <div class="wm-narrow-block wm-settings-card--secondary">
 {% include "mail/_club_contact_card.html" %}
+</div>
+<div class="wm-narrow-block wm-settings-card--utility">
+{% include "mail/_club_test_card.html" %}
 </div>
 {% if user.is_superuser or club.owner_id == user.id %}
 <div class="wm-narrow-block wm-settings-card--secondary">
@@ -192,9 +180,6 @@
 {% include "components/card_close.html" %}
 </div>
 {% endif %}
-<div class="wm-narrow-block wm-settings-card--utility">
-{% include "mail/_club_test_card.html" %}
-</div>
 {% load archived_clubs %}
 {% if club|can_manage_archive:user %}
 <div class="wm-narrow-block wm-settings-card--utility">

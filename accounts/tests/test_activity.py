@@ -166,3 +166,26 @@ def test_answers_given_by_someone_else_are_not_activity(club):
     assert status(club, absent) == activity.INACTIVE
     PlayerRSVP.objects.filter(member=absent).update(answered_by=absent.user)
     assert status(club, absent) == activity.ACTIVE
+
+
+@pytest.mark.story("U657")
+def test_new_lasts_thirty_days_for_a_member_who_has_not_played(club):
+    assert status(club, member(club, "fresh", joined=29)) == activity.NEW
+    assert status(club, member(club, "settled", joined=31)) == activity.ACTIVE
+
+
+@pytest.mark.story("U657")
+def test_old_member_who_never_played_follows_the_seen_rule(club):
+    session(club, 20)
+    session(club, 10)
+    m = member(club, "old", joined=100)
+    Membership.objects.filter(pk=m.pk).update(created=ago(31), last_seen=ago(15))
+    # Joined 31 days ago and missed two sessions: inactive.
+    assert status(club, m) == activity.INACTIVE
+
+
+@pytest.mark.story("U657")
+def test_recent_member_who_played_is_not_new(club):
+    m = member(club, "keen", joined=10)
+    played(club, m, session(club, 5))
+    assert status(club, m) != activity.NEW

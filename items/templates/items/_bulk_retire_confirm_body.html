@@ -1,0 +1,11 @@
+{% if count %}
+<p>{{ names|join:", " }}{% if more %} and {{ more }} more{% endif %}.</p>
+<p>Retired items leave the list and shops. You can restore them later.</p>
+{% else %}
+<p>No item can be retired.</p>
+{% endif %}
+{% if already %}<p>{{ already }} already retired.</p>{% endif %}
+{% if gated %}<p>{{ gated }} skipped: they gate an adventure choice.</p>{% endif %}
+{% for pk in ids %}<input type="hidden" name="items" value="{{ pk }}">{% endfor %}
+<input type="hidden" name="next" value="{{ next }}">
+<input type="hidden" name="confirm" value="1">

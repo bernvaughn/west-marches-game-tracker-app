@@ -51,12 +51,12 @@ CLUB_HOME = "/c/demo/"
 PACK_CONTENTS = [
     ("Backpack", 1),
     ("Bedroll", 1),
-    ("Mess kit", 1),
+    ("Oil (flask)", 2),
+    ("Ration", 10),
+    ("Rope", 1),
     ("Tinderbox", 1),
     ("Torch", 10),
-    ("Ration", 10),
     ("Waterskin", 1),
-    ("Hempen rope (50 ft)", 1),
 ]
 
 # Extra rows added to the fresh demo database: 5 Explorer's Packs and the cache for Aria.

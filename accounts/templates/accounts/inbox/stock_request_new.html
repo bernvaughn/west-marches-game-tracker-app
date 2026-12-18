@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Request stock{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -25,7 +26,7 @@
     <td>{% include "components/status_badge.html" with value=m.status text=m.get_status_display %}</td>
     <td class="wm-msg-col">{{ m.body|linebreaksbr }}</td>
     <td class="wm-date">{{ m.created|date:"DATETIME_FORMAT" }}</td>
-    <td class="wm-col-optional">{{ m.character.name|default:"-" }}</td>
+    <td class="wm-col-optional">{{ m.character.name|or_dash }}</td>
   </tr>
   {% empty %}
   {% include "components/data_table_empty.html" with cols=4 text="No stock requests yet." %}

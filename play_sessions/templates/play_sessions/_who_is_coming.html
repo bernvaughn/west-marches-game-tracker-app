@@ -41,10 +41,10 @@
     {% if played_names %}
       <p class="text-muted small mt-2">Played: {{ played_names|join:", " }}</p>
     {% else %}
-      <p class="text-muted small mt-2">Nobody played.</p>
+      {% include "components/empty_state.html" with compact=True text="Nobody played. A GM can change this in Take attendance." icon="people" %}
     {% endif %}
   {% endif %}
 
 {% else %}
-  {% include "components/empty_state.html" with text="No active characters in this club." %}
+  {% include "components/empty_state.html" with compact=True text="No active characters in this club. Players make one from the Characters page." icon="people" %}
 {% endif %}

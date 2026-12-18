@@ -2,8 +2,8 @@
 {% block title %}Choices and history: {{ character.name }}{% endblock %}
 {% block content %}
 <div class="wm-build-history">
-  <p><a href="{% url 'characters:detail' club.slug character.pk %}">&larr; Back to {{ character.name }}</a></p>
-  <h1>Choices and history</h1>
+  {% url 'characters:detail' club.slug character.pk as sheet_url %}
+  {% include "components/page_header.html" with title="Choices and history" back_url=sheet_url back_label="Back to "|add:character.name %}
 
   <section aria-labelledby="bh-all">
     <h2 id="bh-all">All choices</h2>
@@ -13,7 +13,7 @@
       <tbody>
       {% for r in slot_rows %}
       <tr>
-        <td data-label="Feature">{{ r.feature.name }}{% if not r.active %} <span class="badge text-bg-secondary">Not active at this level</span>{% endif %}</td>
+        <td data-label="Feature">{{ r.feature.name }}{% if not r.active %} {% include "components/badge.html" with status="neutral" text="Not active at this level" %}{% endif %}</td>
         <td data-label="Source">{{ r.source }}, level {{ r.feature.level }}</td>
         <td data-label="Slot">{{ r.number }}</td>
         <td data-label="Pick">{{ r.value }}</td>
@@ -43,7 +43,7 @@
       <tbody>
       {% for c in changes %}
       <tr>
-        <td data-label="When">{{ c.at|date:"Y-m-d H:i" }}</td>
+        <td data-label="When">{{ c.at|date:"DATETIME_FORMAT" }}</td>
         <td data-label="Who">{% if c.by %}{{ c.by.user }}{% else %}Unknown{% endif %}</td>
         <td data-label="Feature">{{ c.feature.name }}</td>
         <td data-label="Slot">{{ c.slot|add:1 }}</td>

@@ -6,7 +6,7 @@
 {% if recap %}
   <div class="wm-prose">{{ recap|linebreaks }}</div>
 {% elif can_edit_recap %}
-  <p class="text-muted">No recap yet.</p>
+  {% include "components/empty_state.html" with compact=True text="No recap yet. Write one so players can read what happened." icon="journal-text" %}
 {% endif %}
 
 {% if gm_notes %}

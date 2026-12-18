@@ -26,6 +26,12 @@ Per club it:
 Safe to run once per existing club per deploy (dry run first, then
 ``--apply``). Idempotent: a second apply run changes nothing because
 corrections set weight_units != 1.
+
+SRD weight fixes (U154): seven seeded items had a weight that the SRD does not
+give (Waterskin, Manacles, Pole, Pot Iron, Ram Portable, Bullseye Lantern,
+Emblem). A row is corrected only while it still holds the old seeded value, so
+a weight an admin changed stays. The Emblem has no SRD weight, so its old 5 lb
+is cleared to blank.
 """
 
 from django.core.management.base import BaseCommand, CommandError
@@ -69,6 +75,20 @@ STALE_WEIGHTS: dict[str, set[int]] = {
     "Crossbow Bolts": {10},  # 0.10 lb per bolt
     "Arrows": {5},  # 0.05 lb per arrow
 }
+
+# Old seeded weights (weight_hundredth_lb) of non-stacked items that differed
+# from the SRD. A row is corrected only while it still holds this exact value.
+STALE_SRD_WEIGHTS: dict[str, int] = {
+    "Waterskin": 100,
+    "Manacles": 200,
+    "Pole": 400,
+    "Pot, Iron": 200,
+    "Ram, Portable": 3000,
+    "Lantern, Bullseye": 300,
+}
+
+# Items the SRD gives no weight: the old seeded weight is cleared.
+STALE_SRD_BLANKED: dict[str, int] = {"Emblem (Holy Symbol)": 500}
 
 
 class Command(BaseCommand):
@@ -139,12 +159,17 @@ class Command(BaseCommand):
                         self.stdout.write(f'  "{name}": retired, skipping')
                         continue
 
-                    # Check if this is a stale stacked item that needs correction
+                    # Check if this is a stale item that needs correction
                     is_stale = (
                         item.is_stacked
                         and item.weight_units == 1
                         and item.weight_hundredth_lb is not None
                         and item.weight_hundredth_lb in STALE_WEIGHTS.get(name, set())
+                    ) or (
+                        not item.is_stacked
+                        and item.weight_units == 1
+                        and item.weight_hundredth_lb is not None
+                        and item.weight_hundredth_lb == STALE_SRD_WEIGHTS.get(name)
                     )
 
                     if item.weight_hundredth_lb is not None and not is_stale:
@@ -185,6 +210,22 @@ class Command(BaseCommand):
                     self.stdout.write(self.style.WARNING("Dry run complete - rolled back"))
                 else:
                     record_catch_up(club, "seed_item_weights")
+
+            for name, old_weight in sorted(STALE_SRD_BLANKED.items()):
+                item = Item.objects.filter(club=club, name=name, retired=False).first()
+                if (
+                    item is not None
+                    and Item.objects.filter(club=club, name=name).count() == 1
+                    and not item.is_stacked
+                    and item.weight_hundredth_lb == old_weight
+                ):
+                    if apply:
+                        item.weight_hundredth_lb = None
+                        item.save(update_fields=["weight_hundredth_lb"])
+                    corrected += 1
+                    self.stdout.write(
+                        f'  "{name}": cleared {old_weight / 100:.2f} lb (no SRD weight)'
+                    )
 
             self.stdout.write("")
             self.stdout.write(self.style.SUCCESS("Done." if apply else "Dry run done."))

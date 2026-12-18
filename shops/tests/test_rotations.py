@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from items.models import Item
 from items.tests.factories import make_enchantment
@@ -86,9 +87,9 @@ def test_list_shows_statuses(club, club_admin, shop, login):
     make(club, shop, today - timedelta(days=9), today - timedelta(days=5), "Old")
     make(club, shop, today - timedelta(days=9), None, "Forever")
     html = login(club_admin).get(url("rotation_list", club)).content.decode()
-    for text in ("Fut", "Now", "Old", "Forever", "Lantern", "upcoming", "closed", "always open"):
+    for text in ("Fut", "Now", "Old", "Forever", "Lantern", "Upcoming", "Closed", "Always open"):
         assert text in html
-    assert "open</td>" in html
+    assert 'wm-badge--success">Open<' in html
 
 
 @pytest.mark.story("U4")
@@ -113,7 +114,7 @@ def test_no_close_date_stays_open(club, club_admin, shop, login):
     assert shop in open_shops(club, far)
     assert is_open(shop, far)
     html = login(club_admin).get(url("rotation_list", club)).content.decode()
-    assert "always open" in html
+    assert "Always open" in html
 
 
 @pytest.mark.story("S2")
@@ -441,3 +442,26 @@ def test_copy_stock_twice_updates_lines_without_duplicates(club, club_admin, sho
     copied = ShopEnchantment.objects.get(shop=target, enchantment=plus_one)
     assert (copied.quantity, copied.sell_percent) == (1, None)
     assert ShopEnchantment.objects.filter(shop=target).count() == 1
+
+
+@pytest.mark.story("U641")
+def test_list_pills_and_dates(club, club_admin, shop, login):
+    today = timezone.localdate()
+    make(club, shop, today + timedelta(days=5), None, "Fut")
+    make(club, shop, today - timedelta(days=5), today + timedelta(days=5), "Now")
+    make(club, shop, today - timedelta(days=9), today - timedelta(days=5), "Old")
+    make(club, shop, today - timedelta(days=9), None, "Forever")
+    html = login(club_admin).get(url("rotation_list", club)).content.decode()
+    assert 'wm-badge--success">Open<' in html
+    assert 'wm-badge--success">Always open<' in html
+    assert 'wm-badge--info">Upcoming<' in html
+    assert 'wm-badge--neutral">Closed<' in html
+    assert date_format(today + timedelta(days=5), "DATE_FORMAT") in html
+    assert (today + timedelta(days=5)).isoformat() not in html
+
+
+@pytest.mark.story("U639")
+def test_form_has_back_link(club, club_admin, login):
+    html = login(club_admin).get(url("rotation_create", club)).content.decode()
+    assert "wm-back-link" in html
+    assert "Back to rotations" in html

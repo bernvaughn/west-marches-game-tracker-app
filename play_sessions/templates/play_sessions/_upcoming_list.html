@@ -24,6 +24,6 @@
     {% endfor %}
   </div>
   {% empty %}
-  <p class="text-muted small">No other sessions this month.</p>
+  {% include "components/empty_state.html" with compact=True text="No other sessions this month. Pick another month to see more." icon="calendar3" %}
   {% endfor %}
 </div>

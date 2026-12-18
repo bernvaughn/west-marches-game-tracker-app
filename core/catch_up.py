@@ -164,6 +164,20 @@ ENTRIES = (
         "seed_rules_edition_templates --club {slug} --apply",
     ),
     Entry(
+        "srd_prices_2014_kits",
+        "fix_srd_prices_and_2014_kits",
+        _d("2026-12-18"),
+        "SRD prices for 10 tools, instruments and gaming sets, and SRD-only 2014 background kits",
+        "fix_srd_prices_and_2014_kits --club {slug} --apply",
+    ),
+    Entry(
+        "srd_pack_contents",
+        "fix_srd_pack_contents",
+        _d("2026-12-18"),
+        "SRD 5.2.1 pack contents and the 1 GP Bell",
+        "fix_srd_pack_contents --club {slug} --apply",
+    ),
+    Entry(
         "gold_options",
         "seed_gold_options",
         _d("2026-12-15"),
@@ -191,6 +205,13 @@ ENTRIES = (
         "Club owner",
         "assign_club_owners --owner <email> --apply",
         done=lambda club: club.owner_id is not None,
+    ),
+    Entry(
+        "srd_item_weights",
+        "seed_item_weights",
+        _d("2026-12-18"),
+        "SRD weights fixed on seven items and filled on sixteen more",
+        "seed_item_weights --club {slug} --apply",
     ),
 )
 

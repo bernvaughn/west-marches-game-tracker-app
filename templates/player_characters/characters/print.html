@@ -8,7 +8,7 @@
 
 <form data-print-frame method="post" action="{% url 'characters:print_items' club.slug character.pk %}?copies={{ copies }}" class="no-print">
   <div class="wm-toolbar" role="toolbar" aria-label="Item card actions">
-    <button type="submit" class="btn btn-sm btn-primary wm-print-btn">{% include "components/icon.html" with name="printer" %} Print</button>
+    {% include "components/print_button.html" with submit=True %}
   </div>
   <div data-print-note></div>
 </form>

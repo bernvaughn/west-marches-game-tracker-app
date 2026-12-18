@@ -9,6 +9,7 @@ INACTIVE = "inactive"
 DEACTIVATED = "deactivated"
 ORDER = {ACTIVE: 0, NEW: 1, INACTIVE: 2, DEACTIVATED: 3}
 SEEN_INTERVAL = timezone.timedelta(hours=1)
+NEW_DAYS = timezone.timedelta(days=30)
 
 
 def touch(membership):
@@ -81,13 +82,15 @@ def statuses(club, memberships):
     starts = completed_session_starts(club)
     cutoff = starts[1] if len(starts) > 1 else None
     latest, played = _activity(club)
+    now = timezone.now()
     result = {}
     for m in memberships:
         if m.deactivated_at is not None:
             result[m.pk] = DEACTIVATED
-        elif m.pk not in played:
-            missed = sum(1 for start in starts if start >= m.created)
-            result[m.pk] = INACTIVE if missed >= 2 else NEW
+        elif m.pk not in played and sum(1 for start in starts if start >= m.created) >= 2:
+            result[m.pk] = INACTIVE
+        elif m.pk not in played and m.created > now - NEW_DAYS:
+            result[m.pk] = NEW
         elif cutoff is None:
             result[m.pk] = ACTIVE
         else:
