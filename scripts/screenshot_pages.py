@@ -874,6 +874,7 @@ def _build_pages() -> list[Page]:
         ),
         # ledger
         P("ledger-index", "gm", _c("ledger:index")),
+        P("economy-index", "gm", _c("economy:index")),
         P("choices-history-gm", "gm", _c("character_build:choices_history", "aria.pk")),
         P("character-classes-alice", "alice", _c("characters:classes", "aria.pk")),
         P("ledger-character-history", "alice", _c("ledger:character_history", "aria.pk")),
