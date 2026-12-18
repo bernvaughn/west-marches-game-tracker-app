@@ -49,12 +49,14 @@ def has_hand_number(character, *, build=None):
     return not entries or any(r.method == "hand" for r in entries.values())
 
 
-def levels(character, *, build=None):
-    """Return a ``LevelHp`` for every class level, class by class."""
+def levels(character, *, build=None, rows=None):
+    """Return a ``LevelHp`` for every class level, class by class.
+
+    ``rows`` are the class rows when the caller has them without a query."""
     entries = build_module.hp_entries(character, build=build)
     hand = has_hand_number(character, build=build)
     result = []
-    for class_row in class_rows(character):
+    for class_row in class_rows(character) if rows is None else rows:
         option = class_row.character_class
         die = option.hit_die if option is not None else None
         pk = option.pk if option is not None else None

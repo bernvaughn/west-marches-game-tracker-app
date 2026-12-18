@@ -1,5 +1,6 @@
 """The max HP base: the hand number or the levels, plus the Constitution modifier."""
 
+from player_characters.classes import ClassRow
 from player_characters.sheet import ability_modifier, format_modifier
 
 from . import hit_points, numbers
@@ -107,9 +108,25 @@ def _computed(ctx, lvls):
     )
 
 
+def _rows(ctx):
+    """Class rows from the build state, so no query runs."""
+    character = ctx.character
+    if not any(lv.is_first for lv in ctx.state.levels):
+        return None  # custom or no first class: read the class rows
+    return [
+        ClassRow(
+            lv.character_class,
+            (character.char_class if lv.is_first else lv.character_class.name),
+            lv.level,
+            lv.is_first,
+        )
+        for lv in ctx.state.levels
+    ]
+
+
 def base(ctx, key):
     character = ctx.character
-    lvls = hit_points.levels(character, build=ctx.state)
+    lvls = hit_points.levels(character, build=ctx.state, rows=_rows(ctx))
     if hit_points.has_hand_number(character, build=ctx.state):
         return _hand(ctx, lvls)
     return _computed(ctx, lvls)
