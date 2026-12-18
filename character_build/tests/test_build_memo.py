@@ -23,6 +23,7 @@ def _count(ctx, table):
 
 def test_sheet_loads_build_once(club, character, player, login, setup):  # noqa: F811
     client = login(player)
+    client.get(_sheet(club, character))  # creates the lazy settings rows, which clear the memo
     with CaptureQueriesContext(connection) as ctx:
         assert client.get(_sheet(club, character)).status_code == 200
     assert _count(ctx, "character_build_characterchoice") == 1
@@ -33,6 +34,7 @@ def test_sheet_reads_added_classes_once(club, character, player, login, setup): 
     wizard = CharacterClass.objects.create(club=club, name="Wizard")
     CharacterAddedClass.objects.create(character=character, character_class=wizard, levels=1)
     client = login(player)
+    client.get(_sheet(club, character))  # creates the lazy settings rows, which clear the memo
     with CaptureQueriesContext(connection) as ctx:
         assert client.get(_sheet(club, character)).status_code == 200
     assert _count(ctx, "player_characters_characteraddedclass") == 1

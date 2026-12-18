@@ -69,9 +69,12 @@ def passive_perception_label(bonus):
 
 
 def ability_rows(character):
+    from character_build import numbers
+
+    scores = numbers.ability_scores(character)
     rows = []
     for field, abbr, label in ABILITIES:
-        score = getattr(character, field)
+        score = scores[field]
         rows.append(
             {
                 "field": field,
