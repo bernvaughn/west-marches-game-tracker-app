@@ -493,6 +493,7 @@ EXCLUDED = {
     "invites:links": "Stub view returning 404 until story U555 lands.",
     "invites:link_off": "Stub view returning 404 until story U555 lands.",
     "invites:link_qr": "Stub view returning 404 until story U555 lands.",
+    "invites:link_poster": "Print page for one live invite link; needs a link pk.",
     "invites:requests": "Stub view returning 404 until story U557 lands.",
     "invites:approve": "Stub view returning 404 until story U557 lands.",
     "invites:decline": "Stub view returning 404 until story U557 lands.",

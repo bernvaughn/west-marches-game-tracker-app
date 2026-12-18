@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Print poster{% endblock %}
+{% block main_class %}wm-poster-print{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/invite-poster.css' %}">
+<div class="no-print">
+  {% url 'invites:links' club.slug as back %}
+  {% include "components/page_header.html" with title="Print poster" back_url=back back_label="Invite links" %}
+  <div class="mb-3">
+    <button type="button" class="btn btn-sm btn-primary wm-print-btn" data-wm-print>Print</button>
+  </div>
+  {% include "components/form_layout.html" with form=form submit_label="Save numbers" %}
+</div>
+<section class="wm-poster">
+  <h1>{{ club.name }}</h1>
+  <p class="wm-poster-cta">Scan to ask to join</p>
+  <img class="wm-poster-qr" src="{% url 'invites:link_qr' club.slug link.pk %}" alt="QR code for the invite link">
+  <p class="wm-poster-url">{{ join_url }}</p>
+  {% if numbers %}
+  <dl class="wm-poster-stats">
+    {% for label, count in numbers %}
+    <div class="wm-poster-stat"><dt>{{ label }}</dt><dd>{{ count }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+  <p class="wm-poster-asof">Numbers as of {{ as_of|date }}</p>
+</section>
+{% endblock %}

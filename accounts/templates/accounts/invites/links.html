@@ -28,6 +28,7 @@
       <details><summary class="btn btn-sm btn-outline-secondary">QR code</summary>
         <img src="{% url 'invites:link_qr' club.slug link.pk %}" loading="lazy" width="200" height="200" alt="QR code for the invite link{% if link.label %} {{ link.label }}{% endif %}">
       </details>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'invites:link_poster' club.slug link.pk %}">Print poster</a>
       <form method="post" action="{% url 'invites:link_off' club.slug link.pk %}" hx-post="{% url 'invites:link_off' club.slug link.pk %}" hx-confirm="Switch off this link? People who open it will see that it no longer works.">
         {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Switch off</button>
       </form>

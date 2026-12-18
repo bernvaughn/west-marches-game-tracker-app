@@ -8,10 +8,13 @@ from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .. import invites
+from play_sessions.core import to_club_local
+
+from .. import invites, poster
 from ..htmx import htmx_or_redirect
 from ..models import ClubInviteLink
 from ..permissions import club_admin_required
@@ -100,3 +103,42 @@ def link_qr(request, club_slug, pk):
     response = HttpResponse(svg, content_type="image/svg+xml")
     add_never_cache_headers(response)
     return response
+
+
+class PosterStatsForm(forms.Form):
+    stats = forms.MultipleChoiceField(
+        label="Numbers on the poster",
+        required=False,
+        choices=[(s.key, s.label) for s in poster.STATS],
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+
+@club_admin_required
+@require_http_methods(["GET", "POST"])
+def link_poster(request, club_slug, pk):
+    link = club_get_object_or_404(request, ClubInviteLink, pk=pk)
+    if not link.is_live():
+        raise Http404
+    club = request.club
+    if request.method == "POST":
+        known = [k for k in request.POST.getlist("stats") if k in poster.STAT_KEYS]
+        form = PosterStatsForm({"stats": known})
+        if form.is_valid():
+            poster.save_keys(club, form.cleaned_data["stats"])
+            messages.success(request, "Poster numbers saved.")
+            return redirect("invites:link_poster", club_slug=club.slug, pk=link.pk)
+    else:
+        form = PosterStatsForm(initial={"stats": poster.chosen_keys(club)})
+    chosen = poster.chosen_keys(club)
+    return render(
+        request,
+        "accounts/invites/poster.html",
+        {
+            "link": link,
+            "join_url": _join_url(request, link),
+            "form": form,
+            "numbers": poster.poster_numbers(club, chosen),
+            "as_of": to_club_local(club, timezone.now()).date(),
+        },
+    )
