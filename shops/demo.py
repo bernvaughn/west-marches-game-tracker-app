@@ -118,6 +118,10 @@ def _seed_buy_list_and_enchanting(club):
     potion = Item.objects.filter(club=club, name="Healing potion").first()
     if potion is not None:
         ShopBuyEntry.objects.get_or_create(shop=shop, item=potion, defaults={"buy_percent": 60})
+    # Torch stays on the list so a junk-marked torch can still be sold here (sell-junk page).
+    torch = Item.objects.filter(club=club, name="Torch").first()
+    if torch is not None:
+        ShopBuyEntry.objects.get_or_create(shop=shop, item=torch, defaults={"buy_percent": 50})
     tag = ItemTag.objects.filter(club=club, name__iexact="weapon").first()
     if tag is not None:
         ShopBuyTagEntry.objects.get_or_create(shop=shop, tag=tag, defaults={"buy_percent": 40})

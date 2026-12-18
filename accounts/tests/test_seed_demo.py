@@ -815,6 +815,7 @@ def test_demo_shop_buy_list_enchantments_and_lines():
     caravan = Shop.objects.get(club__slug="demo", name="Wandering Caravan")
     assert caravan.buy_mode == "whitelist"
     assert ShopBuyEntry.objects.filter(shop=caravan, buy_percent=60).count() == 1
+    assert ShopBuyEntry.objects.filter(shop=caravan, item__name="Torch").exists()
     assert ShopBuyTagEntry.objects.filter(shop=caravan, buy_percent=40).count() == 1
     patterns = set(
         ShopEnchantment.objects.filter(shop=caravan).values_list(
