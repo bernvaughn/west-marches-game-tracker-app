@@ -6,7 +6,7 @@ from accounts.models import Message
 from ledger.models import AppendOnlyError
 from rewards.models import RewardGrant, RewardRequestLine, SelfXP
 
-pytestmark = pytest.mark.story("U698")
+pytestmark = pytest.mark.story("U699")
 
 CLUB = {"club_slug": "club-a"}
 OWNER_STUBS = [

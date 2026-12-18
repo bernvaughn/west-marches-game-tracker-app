@@ -5,7 +5,12 @@ used to verify that an item matches its seed before renaming.
 """
 
 from shops.gear import GENERAL_STORE_GEAR
-from starting_equipment.seeding import BACKGROUND_EQUIPMENT, CLASS_EQUIPMENT, STACKED_AMMO_SPECS
+from starting_equipment.seeding import (
+    BACKGROUND_EQUIPMENT,
+    CLASS_EQUIPMENT,
+    REPLACED_PRICES_CP,
+    STACKED_AMMO_SPECS,
+)
 
 
 def _build_seed_profile():
@@ -61,7 +66,7 @@ def _item_matches_seed(item, seed_name: str) -> tuple[bool, list[str]]:
 
     expected_value, expected_symbol, expected_desc = SEED_PROFILE[seed_name]
     reasons = []
-    if item.value_cp != expected_value:
+    if item.value_cp not in (expected_value, REPLACED_PRICES_CP.get(seed_name)):
         reasons.append(f"value_cp {item.value_cp} != seed {expected_value}")
     if item.symbol != expected_symbol:
         reasons.append(f"symbol {item.symbol!r} != seed {expected_symbol!r}")

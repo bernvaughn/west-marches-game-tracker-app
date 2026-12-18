@@ -3,12 +3,14 @@
 Covers U291, U295, U296, U297, U298, U299, U310.
 """
 
+import re
 from datetime import UTC, date, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from accounts.features import set_feature
 from accounts.models import Membership
@@ -69,7 +71,7 @@ class TestPreContentBuilder:
         sections = {sec["key"]: sec for sec in doc["sections"]}
         assert "session" in sections
         items = {it["key"]: it for it in sections["session"]["items"]}
-        assert items["date"]["title"] == starts_local.date().isoformat()
+        assert items["date"]["title"] == date_format(starts_local.date(), "DATE_FORMAT")
         assert items["date"]["detail"].startswith("From ")
         assert items["place"]["title"] == "Place"
         assert items["place"]["detail"] == "Tavern"
@@ -235,6 +237,30 @@ class TestPreContentBuilder:
         # Keys should be quest:<pk>
         for it in sections["quests"]["items"]:
             assert it["key"].startswith("quest:")
+
+    @pytest.mark.story("U640")
+    def test_quest_start_date_uses_house_format(self, nl_club):
+        """Quest detail shows "Starts 16 Jan 2027", never an ISO date."""
+        nl_club.timezone = "UTC"
+        nl_club.save()
+        curr = PlaySession.objects.create(
+            club=nl_club,
+            title="Curr",
+            starts_at=timezone.datetime(2027, 1, 20, 18, 0, tzinfo=UTC),
+            cancelled=False,
+        )
+        Quest.objects.create(club=nl_club, name="Dated", start_date=date(2027, 1, 16))
+        set_feature(nl_club, "quests", True)
+        issue, _ = get_or_create_draft(curr, "pre")
+        doc = build(issue)
+
+        sections = {sec["key"]: sec for sec in doc["sections"]}
+        assert sections["quests"]["items"][0]["detail"] == "Starts 16 Jan 2027"
+        iso = re.compile(r"\d{4}-\d{2}-\d{2}")
+        for sec in doc["sections"]:
+            for it in sec["items"]:
+                assert not iso.search(it["title"])
+                assert not iso.search(it.get("detail") or "")
 
     def test_quests_first_session_no_previous(self, nl_club):
         """First session: only upper bound applies."""
@@ -469,7 +495,10 @@ class TestPreContentBuilder:
         assert len(shop_items) == 1
         assert shop_items[0]["title"] == "Multi Shop"
         # Earliest close date should be today + 3 days
-        assert f"Closes {(today + timedelta(days=3)).isoformat()}" in shop_items[0]["detail"]
+        assert (
+            f"Closes {date_format(today + timedelta(days=3), 'DATE_FORMAT')}"
+            in shop_items[0]["detail"]
+        )
 
     def test_shop_other_club_excluded(self, nl_club, shop_club_today):
         """Shop from another club excluded even if rotation qualifies."""

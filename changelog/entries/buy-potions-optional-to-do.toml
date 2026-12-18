@@ -1,0 +1,3 @@
+summary = "Buying healing potions is now an optional row on your to-do card. It does not count toward your progress or the to-do badge."
+audience = "everyone"
+stories = ["U692"]

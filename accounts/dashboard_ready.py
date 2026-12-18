@@ -549,7 +549,22 @@ class ReadyDashboardProvider(BaseDashboardProvider):
         has_potions = "shops" in set(enabled_features(club)) and has_healing_potions(
             club, timezone.localdate()
         )
-        return {**cached, "has_potions": has_potions}
+        # Optional rows live outside build_ready, so no count or badge sees them.
+        optional_rows = []
+        if has_potions:
+            url = reverse("accounts:quick_action_buy_potions", args=[club.slug])
+            optional_rows.append(
+                {
+                    "key": "buy_potions",
+                    "label": "Buy healing potions",
+                    "detail": None,
+                    "optional": True,
+                    "done": False,
+                    "url": url,
+                    "modal_url": url,
+                }
+            )
+        return {**cached, "optional_rows": optional_rows}
 
     def should_show(self, request, club, character, membership):
         # Always render so the partial endpoint returns 200 for the refresh.

@@ -72,6 +72,12 @@ def first_int(text: str | None) -> int | None:
     return int(match.group(0).replace(",", "")) if match else None
 
 
+def open_row_menu(item):
+    """Open the Actions menu of the inventory row that holds `item`, so the item can be clicked."""
+    item.locator("xpath=ancestor::tr[1]").locator(".wm-row-menu-toggle").click()
+    item.wait_for(state="visible")
+
+
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
     """Poll a Python callable until it returns something truthy, else return None."""
     end = time.time() + timeout
@@ -1271,9 +1277,7 @@ def check_sheet_controls(w: Walker) -> None:
 
     # 3. Print dropdown on an item row (first row with actions)
     # Find first row with a print dropdown
-    print_dropdowns = page.locator(
-        '.wm-row-actions-cell .dropdown-toggle[data-bs-toggle="dropdown"]'
-    ).all()
+    print_dropdowns = page.locator(".wm-row-actions-cell .wm-row-menu-toggle").all()
     if print_dropdowns:
         dropdown = print_dropdowns[0]
         dropdown.click()
@@ -1327,6 +1331,8 @@ def check_sheet_controls(w: Walker) -> None:
     consume_btns = page.locator('.wm-row-actions-cell a[href*="/consume/"]').all()
     if consume_btns:
         btn = consume_btns[0]
+        btn.scroll_into_view_if_needed()
+        open_row_menu(btn)
         visible = btn.is_visible()
         w.ck(
             "sheet: row consume button visible",
@@ -1335,7 +1341,6 @@ def check_sheet_controls(w: Walker) -> None:
             visible,
         )
         if visible:
-            btn.scroll_into_view_if_needed()
             btn.click()
             modal = page.locator("#app-modal .modal-content")
             shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
@@ -1427,6 +1432,7 @@ def check_sheet_controls(w: Walker) -> None:
             aria_before,
             "Add note" in aria_before,
         )
+        open_row_menu(note_btns[0])
         note_btns[0].click()
         modal = page.locator("#app-modal .modal-content")
         shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
@@ -1486,6 +1492,7 @@ def check_sheet_controls(w: Walker) -> None:
     # 7. Container "Open" on Explorer's Pack
     open_btns = page.locator('button[aria-label^="Open "]').all()
     if open_btns:
+        open_row_menu(open_btns[0])
         open_btns[0].click()
         modal = page.locator("#app-modal .modal-content")
         shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
@@ -1845,6 +1852,7 @@ def check_sheet_note(w: Walker) -> None:
             False,
         )
         return
+    open_row_menu(note_btns[0])
     note_btns[0].click()
     textarea = page.locator("#app-modal .modal-content textarea[name='text']")
     shown = wait_until(lambda: textarea.count() == 1, 5)
@@ -2134,21 +2142,23 @@ def check_new_controls(w: Walker) -> None:
         page.goto(f"{w.base_url}{w.sheet_url}", wait_until="networkidle")
 
     # Favourite star on the first inventory row: flip, reload, check it stuck, flip back.
-    star = page.locator("button.wm-favorite-btn").first
+    star = page.locator("button.wm-row-menu-favorite").first
     if star.count() == 0:
         w.ck("favourite star present", "star on an inventory row", "missing", False)
     else:
         before = star.get_attribute("aria-pressed")
+        open_row_menu(star)
         star.click()
         page.wait_for_load_state("networkidle")
-        after = page.locator("button.wm-favorite-btn").first.get_attribute("aria-pressed")
+        after = page.locator("button.wm-row-menu-favorite").first.get_attribute("aria-pressed")
         w.ck("favourite star flips", f"not {before}", after, after != before)
         page.reload(wait_until="networkidle")
-        kept = page.locator("button.wm-favorite-btn").first.get_attribute("aria-pressed")
+        kept = page.locator("button.wm-row-menu-favorite").first.get_attribute("aria-pressed")
         w.ck("favourite star survives reload", after, kept, kept == after)
-        page.locator("button.wm-favorite-btn").first.click()
+        open_row_menu(page.locator("button.wm-row-menu-favorite").first)
+        page.locator("button.wm-row-menu-favorite").first.click()
         page.wait_for_load_state("networkidle")
-        back = page.locator("button.wm-favorite-btn").first.get_attribute("aria-pressed")
+        back = page.locator("button.wm-row-menu-favorite").first.get_attribute("aria-pressed")
         w.ck("favourite star flips back", before, back, back == before)
 
     # Add XP, then Level up.

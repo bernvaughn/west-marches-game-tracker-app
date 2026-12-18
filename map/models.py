@@ -84,7 +84,7 @@ class Location(models.Model):
     color = models.CharField(max_length=20, blank=True)
     symbol = models.CharField(max_length=20, blank=True)
     player_notes = models.TextField(blank=True)
-    gm_notes = models.TextField(blank=True)
+    gm_notes = models.TextField("GM notes", blank=True)
     target_band = models.CharField(max_length=10, choices=BANDS, blank=True)
     revealed_to_club = models.BooleanField(
         "Shown to the whole club", default=False, db_default=False

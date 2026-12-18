@@ -27,7 +27,7 @@ ROLES = {
     "joiner_new": "joiner-new@example.com",  # same, but has not confirmed the email yet
 }
 # Actions that act on the page itself, not on a modal. They need no modal selector.
-PAGE_ACTIONS = {"menu_open", "search_open"}
+PAGE_ACTIONS = {"menu_open", "search_open", "filter_open"}
 SEARCH_QUERY = "Ar"
 BOTH = (1280, 390)
 # Click targets for the modal actions. `screenshots._act` reads this; it has no Playwright import.
@@ -55,7 +55,14 @@ MODAL_SELECTORS = {
 }
 # Some triggers sit in a closed dropdown. `screenshots._act` clicks the opener first.
 _MORE_MENU = 'button.dropdown-toggle[aria-label="More"]'
-MODAL_OPENERS = {"archive_modal": _MORE_MENU, "unarchive_modal": _MORE_MENU}
+_ROW_MENU = "button.wm-row-menu-toggle"
+MODAL_OPENERS = {
+    "archive_modal": _MORE_MENU,
+    "unarchive_modal": _MORE_MENU,
+    "junk_modal": _ROW_MENU,
+    "note_modal": _ROW_MENU,
+    "consume_modal": _ROW_MENU,
+}
 MODAL_ACTIONS = set(MODAL_SELECTORS)
 
 
@@ -404,7 +411,14 @@ def demo_objects() -> SimpleNamespace:
     enchantment = Enchantment.objects.filter(club=club).first()
     from accounts.models import ClubInviteLink
     from goals.models import ClubGoal
+    from items.models import ItemTag
     from ledger.models import LootParcel
+    from pets.models import Pet
+    from starting_equipment.models import StartingEquipmentTemplate
+
+    se_template = (
+        StartingEquipmentTemplate.objects.filter(club=club, is_active=True).order_by("pk").first()
+    )
 
     return SimpleNamespace(
         newsletter_issue=NewsletterIssue.objects.filter(
@@ -446,6 +460,13 @@ def demo_objects() -> SimpleNamespace:
         parcel=LootParcel.objects.filter(club=club, name="Goblin cave haul").first(),
         wren=Character.objects.get(club=club, name="Wren Thistledown"),
         wrapped_session=PlaySession.objects.get(club=club, title="Ruins of Karth"),
+        pet=Pet.objects.get(character=aria, name="Mittens"),
+        tag=ItemTag.objects.filter(club=club).order_by("name").first(),
+        se_template=se_template,
+        se_class_entry=se_template.class_entries.order_by("pk").first(),
+        se_background_entry=se_template.background_entries.order_by("pk").first(),
+        se_level_coins=se_template.level_coins.order_by("pk").first(),
+        se_magic_entitlement=se_template.magic_entitlements.order_by("pk").first(),
     )
 
 
@@ -453,9 +474,10 @@ EXCLUDED = {
     "characters:bulk_award_loot": "Fragment for one container row; needs an item id.",
     "ledger:parcel_delete": "POST only.",
     "accounts:home_pin": "POST only.",
+    "accounts:invite_resend": "POST only.",
+    "accounts:invite_remove": "POST only; the confirm is a modal.",
     "accounts:home_unpin": "POST only.",
     "accounts:home_pin_move": "POST only.",
-    "achievements:give": "GM form on a character; a reviewer captures it by hand.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
     "achievements_year:current": "Redirects to the year review page.",
     "sandbox:landing": "Demo instance only; 404 on the live site.",
@@ -480,31 +502,17 @@ EXCLUDED = {
     "transfer_accept": "POST only.",
     "transfer_decline": "POST only.",
     "items:bulk_tag": "POST only.",
+    "items:bulk_untag": "POST only.",
+    "items:bulk_retire": "POST only; the confirm opens from the items list.",
     "items:sheet_export_csv": "CSV download; no HTML page to screenshot.",
     "accounts:donate": "Redirect to external URL; not a page to screenshot.",
     "donate": "Redirect to external URL; not a page to screenshot.",
-    "starting_equipment:templates": "Placeholder view for starting equipment (implemented in SE3).",
-    "starting_equipment:template_create": "Stub view, Template CRUD child task.",
-    "starting_equipment:template_detail": "Stub view, Template CRUD child task.",
-    "starting_equipment:template_edit": "Stub view, Template CRUD child task.",
-    "starting_equipment:template_delete": "Stub view, Template CRUD child task.",
-    "starting_equipment:template_set_active": "Stub view, Template CRUD child task.",
-    "starting_equipment:class_entry_list": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:class_entry_create": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:class_entry_edit": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:class_entry_delete": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:background_entry_list": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:background_entry_create": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:background_entry_edit": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:background_entry_delete": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:level_coins_list": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:level_coins_create": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:level_coins_edit": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:level_coins_delete": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_entitlement_list": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_entitlement_create": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_entitlement_edit": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_entitlement_delete": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:template_delete": "htmx confirm fragment opened as a modal.",
+    "starting_equipment:template_set_active": "POST only.",
+    "starting_equipment:class_entry_delete": "htmx confirm fragment opened as a modal.",
+    "starting_equipment:background_entry_delete": "htmx confirm fragment opened as a modal.",
+    "starting_equipment:level_coins_delete": "htmx confirm fragment opened as a modal.",
+    "starting_equipment:magic_entitlement_delete": "htmx confirm fragment opened as a modal.",
     "starting_equipment:claim": "POST only; claim starting equipment for a character.",
     "starting_equipment:request_decide": "POST only; admin/GM approve or decline.",
     "starting_equipment:request_decide_confirm": "HTMX confirm modal; needs a starting request PK.",
@@ -536,7 +544,6 @@ EXCLUDED = {
     "items:retire": "POST only.",
     "items:restore": "POST only.",
     "items:delete": "POST only.",
-    "items:convert": "Conversion preview/confirm page for stacked items (POST with confirm).",
     "shops:street_settings": "POST only.",
     "shops:stock_remove": "POST only.",
     "shops:buy_entry_remove": "POST only.",
@@ -562,7 +569,6 @@ EXCLUDED = {
     "downtime:spend": "POST only.",
     "downtime:request_approve": "POST only.",
     "downtime:request_decline": "POST only.",
-    "downtime:adventure_start": "Screenshot deferred to review stage (story A64).",
     "downtime:adventure_continue": "Screenshot deferred to review stage (story A64).",
     "agent_access:connection_revoke": "POST only.",
     "agent_access:batch_confirm": "POST only.",
@@ -597,9 +603,7 @@ EXCLUDED = {
     "shops:enchant": "Stub view returning 404 until the enchant slice lands.",
     "shops:remove_enchantment": "HTMX partial endpoint for the remove enchantment modal.",
     "shops:sell_junk_pick": "HTMX partial endpoint for shop picker modal.",
-    "characters:bulk_award": "GM-only page for bulk awarding loot to multiple characters.",
     "characters:favorite": "POST only; toggles item favorite on character sheet.",
-    "accounts:message_detail": "Read-only message detail page; requires specific message PK.",
     "play_sessions:rsvp_set": "POST only; set RSVP answer for a session.",
     # C1 death and archive stub views
     "characters:death": "C1 stub view returning 404.",
@@ -623,25 +627,15 @@ EXCLUDED = {
     "mail_public:email_rsvp": "Requires a valid RSVP token; not a demo page.",
     # P3 calendar URLs: club-scoped calendar page, admin-only feed reset (POST),
     # and the public token feed (needs a real token; not a demo page).
-    "play_sessions:calendar": "Club-scoped calendar page; covered by play_sessions tests.",
     "play_sessions:feed_reset": "POST only; admin resets the calendar link.",
-    "play_sessions:feed_reset_confirm": "Confirm page; admin only, plain form.",
     "play_sessions_public:feed": "Needs a real feed token; not a demo page.",
-    "play_sessions:recap_edit": "Recap and GM notes edit form; not screenshotted separately - the "
-    "session page with a seeded recap is captured via play-sessions-detail and "
-    "play-sessions-detail-player at 1280 and 390 px.",
-    "play_sessions:rumour_create": "Plain form; a reviewer captures it by hand.",
-    "play_sessions:rumour_edit": "Plain form; a reviewer captures it by hand.",
+    "play_sessions:rumour_edit": "The demo has no rumours; a fixture is needed.",
     "play_sessions:rumour_close": "POST only.",
     "play_sessions:rumour_reopen": "POST only.",
     "play_sessions:rumour_interest": "POST only.",
     # character_options - admin only, HTMX modals
     "character_options:index": "Admin redirect to species list.",
-    "character_options:list": "Admin list with HTMX partials; modals are separate.",
-    "character_options:create": "Admin create modal; POST only for non-HTMX.",
-    "character_options:edit": "Admin edit modal; POST only for non-HTMX.",
     "character_options:archive": "POST only.",
-    "character_options:custom_values": "Admin list of custom values; needs seeded custom text.",
     "character_options:custom_add": "POST only.",
     "character_options:custom_match": "POST only.",
     "character_options:custom_keep": "POST only.",
@@ -649,25 +643,22 @@ EXCLUDED = {
     "characters:xp_add": "POST only.",
     "characters:level_up": "POST only.",
     "character_options:restore": "POST only.",
-    "character_options:delete": "GET shows confirm modal; POST deletes.",
     "character_options:move": "POST only.",
-    "character_options:feat_create": "Admin create modal; POST only for non-HTMX.",
-    "character_options:feat_edit": "Admin edit modal; POST only for non-HTMX.",
+    "character_options:feat_edit": "The demo has no feats; a fixture is needed.",
     "character_options:feat_archive": "POST only.",
     "character_options:feat_restore": "POST only.",
-    "character_options:feat_delete": "GET shows confirm modal; POST deletes.",
+    "character_options:feat_delete": "The demo has no feats; a fixture is needed.",
     "character_options:feat_move": "POST only.",
-    "character_options:subclass_create": "Admin create modal; POST only for non-HTMX.",
-    "character_options:subclass_edit": "Admin edit modal; POST only for non-HTMX.",
+    "character_options:subclass_edit": "The demo has no subclasses; a fixture is needed.",
     "character_options:subclass_archive": "POST only.",
     "character_options:subclass_restore": "POST only.",
-    "character_options:subclass_delete": "GET shows confirm modal; POST deletes.",
+    "character_options:subclass_delete": "The demo has no subclasses; a fixture is needed.",
     "character_options:subclass_move": "POST only.",
-    "character_options:feature_create": "Needs a source; the feature list covers the area.",
-    "character_options:feature_edit": "Needs a feature; the edit page is a plain form.",
+    "character_options:feature_create": "The demo has no option features; a fixture is needed.",
+    "character_options:feature_edit": "The demo has no option features; a fixture is needed.",
     "character_options:feature_archive": "POST only.",
     "character_options:feature_restore": "POST only.",
-    "character_options:feature_delete": "GET shows confirm modal; POST deletes.",
+    "character_options:feature_delete": "The demo has no option features; a fixture is needed.",
     "character_options:feature_move": "POST only.",
     "character_options:feature_option_add": "POST only.",
     "character_options:feature_option_edit": "POST only.",
@@ -675,22 +666,15 @@ EXCLUDED = {
     "character_options:feature_option_restore": "POST only.",
     "character_options:feature_option_delete": "POST only.",
     # items:tags - admin only, HTMX modals
-    "items:tag_create": "Admin create modal; POST only for non-HTMX.",
-    "items:tag_rename": "Admin edit modal; POST only for non-HTMX.",
     "items:tag_retire": "POST only.",
     "items:tag_restore": "POST only.",
-    "items:tag_delete": "GET shows confirm modal; POST deletes.",
     "items:enchantment_retire": "POST only.",
     "items:enchantment_restore": "POST only.",
     "items:enchantment_preview": "POST only; the live preview fragment.",
-    "items:enchantment_delete": "GET shows confirm modal; POST deletes.",
     # play_sessions schedule - club-scoped, need specific session/club state
-    "play_sessions:session_create": "Needs a club and GM; create form.",
-    "play_sessions:session_edit": "Needs an existing session PK; edit form.",
     "play_sessions:session_cancel": "POST only; cancels a session.",
     # Play session attendance URLs require a session PK and club context
     "play_sessions:initiative_send": "Needs a saved pick; reached from the picker's Next button.",
-    "play_sessions:attendance": "Attendance page; requires session PK and club context.",
     "play_sessions:wrapup_undo": "POST only.",
     "play_sessions:rsvp_for": "POST-only RSVP override; requires session PK and club context.",
     "play_sessions:bringing": "POST-only HTMX endpoint; creates an AttendanceHint.",
@@ -707,7 +691,6 @@ EXCLUDED = {
     # Mail preferences (E8)
     "mail_public:unsubscribe": "Needs a one-time token; not a demo page.",
     # Mail forgot password (E4)
-    "mail_public:forgot_password": "Public page; no auth needed. Screenshots captured separately.",
     "mail_public:reset_password": "Needs a one-time token; not a demo page.",
     "accounts:member_reactivate": "POST only.",
     # Mail log clear flag and webhook (E2)
@@ -730,24 +713,14 @@ EXCLUDED = {
     "player_items:suggest": "HTMX partial endpoint for item suggestions; not a page.",
     "goals:give": "POST only; answers 405 on GET.",
     "goals:rewards": "POST only; answers 405 on GET.",
-    "pets:activate": "Stub page; P1 builds the real activate action.",
-    "pets:rename": "Stub page; P1 builds the real rename action.",
-    "pets:show": "Stub page; P1 builds the real show action.",
-    "pets:shared": "Stub page; P2 builds the real shared pets view.",
-    "pets:manage": "Stub page; P3 builds the real manage list.",
-    "pets:create": "Stub page; P3 builds the real create/award form.",
-    "pets:copy": "Stub page; P3 builds the real copy action.",
-    "pets:detail": "Stub page; P4 builds the real pet detail.",
-    "pets:edit": "Stub page; P4 builds the real edit form.",
-    "pets:remove": "Stub page; P4 builds the real remove action.",
-    "pets:reassign": "Stub page; P4 builds the real reassign action.",
-    "pets:sell": "Stub page; P5 builds the real sell action.",
+    "pets:activate": "POST only.",
+    "pets:rename": "POST only.",
+    "pets:show": "POST only.",
     # Newsletter management routes need GM actions or draft fixtures.
     "newsletter:preview": "Needs an unpublished issue and a GM login.",
     "newsletter:pre_edit": "Opening the editor creates a pre-session draft.",
     "newsletter:post_edit": "Opening the editor creates a post-session draft.",
     "newsletter:publish": "POST only. Publishes a draft issue.",
-    "newsletter:correct": "GM correction form for a published issue.",
 }
 
 
@@ -917,6 +890,149 @@ def _build_pages() -> list[Page]:
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
         ),
         P("options-feats", "club_admin", _c("character_options:feat_list")),
+        P("play-sessions-calendar", "gm", _c("play_sessions:calendar")),
+        P("play-sessions-calendar-player", "alice", _c("play_sessions:calendar")),
+        P("play-sessions-create", "gm", _c("play_sessions:session_create")),
+        P("play-sessions-edit", "gm", _c("play_sessions:session_edit", "play_session.pk")),
+        P("play-sessions-attendance", "gm", _c("play_sessions:attendance", "play_session.pk")),
+        P("play-sessions-recap-edit", "gm", _c("play_sessions:recap_edit", "wrapped_session.pk")),
+        P("rumour-create", "gm", _c("play_sessions:rumour_create")),
+        P("play-sessions-feed-reset-confirm", "gm", _c("play_sessions:feed_reset_confirm")),
+        P("pets-shared", "alice", _c("pets:shared")),
+        P("pets-manage", "gm", _c("pets:manage")),
+        P("pets-create", "gm", _c("pets:create")),
+        P("pets-detail", "gm", _c("pets:detail", "pet.pk")),
+        P("pets-edit", "gm", _c("pets:edit", "pet.pk")),
+        P("pets-remove", "gm", _c("pets:remove", "pet.pk")),
+        P("pets-reassign", "gm", _c("pets:reassign", "pet.pk")),
+        P("pets-copy", "gm", _c("pets:copy", "pet.pk")),
+        P("pets-sell", "alice", _c("pets:sell", "pet.pk")),
+        P("starting-equipment-templates", "gm", _c("starting_equipment:templates")),
+        P("starting-equipment-template-create", "gm", _c("starting_equipment:template_create")),
+        P(
+            "starting-equipment-template-detail",
+            "gm",
+            _c("starting_equipment:template_detail", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-template-edit",
+            "gm",
+            _c("starting_equipment:template_edit", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-class-entries",
+            "gm",
+            _c("starting_equipment:class_entry_list", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-class-entry-create",
+            "gm",
+            _c("starting_equipment:class_entry_create", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-class-entry-edit",
+            "gm",
+            _c("starting_equipment:class_entry_edit", "se_template.pk", "se_class_entry.pk"),
+        ),
+        P(
+            "starting-equipment-background-entries",
+            "gm",
+            _c("starting_equipment:background_entry_list", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-background-entry-create",
+            "gm",
+            _c("starting_equipment:background_entry_create", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-background-entry-edit",
+            "gm",
+            _c(
+                "starting_equipment:background_entry_edit",
+                "se_template.pk",
+                "se_background_entry.pk",
+            ),
+        ),
+        P(
+            "starting-equipment-level-coins",
+            "gm",
+            _c("starting_equipment:level_coins_list", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-level-coins-create",
+            "gm",
+            _c("starting_equipment:level_coins_create", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-level-coins-edit",
+            "gm",
+            _c("starting_equipment:level_coins_edit", "se_template.pk", "se_level_coins.pk"),
+        ),
+        P(
+            "starting-equipment-magic-entitlements",
+            "gm",
+            _c("starting_equipment:magic_entitlement_list", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-magic-entitlement-create",
+            "gm",
+            _c("starting_equipment:magic_entitlement_create", "se_template.pk"),
+        ),
+        P(
+            "starting-equipment-magic-entitlement-edit",
+            "gm",
+            _c(
+                "starting_equipment:magic_entitlement_edit",
+                "se_template.pk",
+                "se_magic_entitlement.pk",
+            ),
+        ),
+        P(
+            "options-class-create",
+            "club_admin",
+            lambda d: reverse("character_options:create", args=[d.slug, "classes"]),
+        ),
+        P(
+            "options-class-edit",
+            "club_admin",
+            lambda d: reverse(
+                "character_options:edit", args=[d.slug, "classes", d.character_class.pk]
+            ),
+        ),
+        P(
+            "options-class-delete",
+            "club_admin",
+            lambda d: reverse(
+                "character_options:delete", args=[d.slug, "classes", d.character_class.pk]
+            ),
+        ),
+        P("options-custom-values", "club_admin", _c("character_options:custom_values")),
+        P("options-feat-create", "club_admin", _c("character_options:feat_create")),
+        P(
+            "options-subclass-create",
+            "club_admin",
+            _c("character_options:subclass_create", "character_class.pk"),
+        ),
+        P("items-tag-create", "club_admin", _c("items:tag_create")),
+        P("items-tag-rename", "club_admin", _c("items:tag_rename", "tag.pk")),
+        P("items-tag-delete", "club_admin", _c("items:tag_delete", "tag.pk")),
+        P(
+            "items-enchantment-delete",
+            "club_admin",
+            _c("items:enchantment_delete", "enchantment.pk"),
+        ),
+        P("items-convert", "club_admin", _c("items:convert", "torch.pk")),
+        P("messages-detail", "gm", _c("accounts:message_detail", "message.pk")),
+        P("achievements-give", "gm", _c("achievements:give", "aria.pk")),
+        P("characters-bulk-award", "gm", _c("characters:bulk_award")),
+        P("newsletter-correct", "gm", _c("newsletter:correct", "newsletter_issue.pk")),
+        P("forgot-password", "anon", lambda d: reverse("mail_public:forgot_password")),
+        P("downtime-adventure-start", "alice", _c("downtime:adventure_start", "adventure.pk")),
+        P(
+            "options-classes",
+            "club_admin",
+            lambda d: reverse("character_options:list", args=[d.slug, "classes"]),
+        ),
         P(
             "options-subclasses",
             "club_admin",
@@ -949,6 +1065,14 @@ def _build_pages() -> list[Page]:
         P("downtime-agenda-action-new", "gm", _c("downtime:agenda_action_create")),
         # shops
         P("shops-index", "alice", _c("shops:index")),
+        P(
+            "shops-index-filter-open",
+            "alice",
+            _c("shops:index"),
+            action="filter_open",
+            widths=(390,),
+            audit_widths=(390,),
+        ),
         P("shops-detail-lantern", "alice", _c("shops:detail", "lantern.pk")),
         P("shops-detail-caravan", "alice", _c("shops:detail", "caravan.pk")),
         P("shops-buy", "alice", _c("shops:buy", "caravan.pk", "stock.pk")),

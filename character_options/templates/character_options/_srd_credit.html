@@ -1,1 +1,2 @@
-<p class="wm-text-sm text-muted text-break mt-3">{{ srd_attribution|urlize }}</p>
+{% for credit in srd_credits %}<p class="wm-text-sm text-muted text-break mt-3">{{ credit.text|urlize }}</p>
+{% endfor %}

@@ -1,0 +1,3 @@
+summary = "On a phone the top bar shows your character's portrait and the full club name. With one club, the club name shows as plain text."
+audience = "everyone"
+stories = ["U684", "U685"]

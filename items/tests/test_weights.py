@@ -1,9 +1,12 @@
 """Tests for item weight functionality (story U154)."""
 
+from decimal import Decimal
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from django.test import TestCase
+from django.urls import reverse
 
 from accounts.models import Membership, User
 from items.forms import ItemForm
@@ -384,7 +387,7 @@ def test_weight_value_saves_correctly(club):
         data={
             "name": "Test Item",
             "value": "100",
-            "weight": "125",
+            "weight": "1.25",
         },
         club=club,
     )
@@ -397,7 +400,7 @@ def test_weight_value_saves_correctly(club):
 def test_edit_form_shows_existing_weight(club):
     item = make_item(club, "Test Item", weight_hundredth_lb=250)
     form = ItemForm(instance=item, club=club)
-    assert form.initial["weight"] == 250
+    assert form.initial["weight"] == Decimal("2.5")
 
 
 @pytest.mark.django_db
@@ -733,3 +736,22 @@ def test_one_ball_bearing_item_card_shows_lt_01_lb(club):
     from items.weights import format_weight
 
     assert format_weight(result, precision=1) == "<0.01 lb"
+
+
+@pytest.mark.story("U654")
+@pytest.mark.django_db
+@pytest.mark.parametrize("bad", ["0.125", "-1", "abc"])
+def test_weight_rejects_bad_lb(club, bad):
+    form = ItemForm(data={"name": "Test Item", "value": "100", "weight": bad}, club=club)
+    assert not form.is_valid()
+    assert "weight" in form.errors
+
+
+@pytest.mark.story("U654")
+@pytest.mark.django_db
+def test_edit_page_shows_weight_in_lb(login, club_admin, club):
+    item = make_item(club, "Test Item", weight_hundredth_lb=125)
+    r = login(club_admin).get(reverse("items:edit", args=[club.slug, item.pk]))
+    body = r.content.decode()
+    assert 'value="1.25"' in body
+    assert "Weight (lb)" in body

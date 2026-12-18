@@ -95,7 +95,10 @@
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   column-gap: 0; row-gap: var(--wm-space-4);
 }
-.wm-street-lot--filler .wm-street-link { color: var(--wm-shop-slate-deep); }
+.wm-street-lot--filler .wm-street-link {
+  color: var(--wm-shop-slate-deep);
+  opacity: var(--wm-scene-filler-opacity, 0.45);
+}
 .wm-street-lot--stall .wm-street-link { color: var(--wm-stall-deep); }
 .wm-player-shop-figure .wm-building { width: 88px; height: 88px; color: var(--wm-stall-deep); }
 @media (min-width: 576px) { .wm-player-shop-figure .wm-building { width: 160px; height: 160px; } }
@@ -180,6 +183,10 @@
 }
 /* Phones: 4 lots per row. Less link padding gives whole words room to fit (U514). */
 @media (max-width: 575px) {
+  .wm-town-scene > .wm-street { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wm-town-scene .wm-street-lot--filler { display: none; }
+  .wm-town-filter-toggle { min-height: var(--wm-size-touch); margin-bottom: var(--wm-space-3); }
+  .wm-shop-tab, .wm-kind-chip { min-height: var(--wm-size-touch); }
   .wm-street-link { padding-left: calc(var(--wm-space-1) / 2); padding-right: calc(var(--wm-space-1) / 2); }
 }
 /* The narrowest lots: 8 per row at 768-991 px, and 4 per row below 360 px. */

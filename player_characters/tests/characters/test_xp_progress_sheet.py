@@ -36,7 +36,7 @@ def test_level_4_with_6500_xp_shows_level_up_ready_badge(club, login, player, ch
     content = login(player).get(detail_url(club, character)).content.decode()
     assert "Level up ready" in content
     assert f'href="{edit_url(club, character)}"' in content
-    assert f'class="no-print" href="{edit_url(club, character)}"' in content
+    assert f'class="no-print" href="{detail_url(club, character)}#level-up"' in content
 
 
 def test_level_4_with_6499_xp_shows_no_badge(club, login, player, character):
@@ -107,7 +107,7 @@ def test_bar_and_badge_carry_print_hidden_classes(club, login, player, character
     _set(character, level=4, xp=6500)
     content = login(player).get(detail_url(club, character)).content.decode()
     assert 'class="wm-xp-bar"' in content
-    assert f'class="no-print" href="{edit_url(club, character)}"' in content
+    assert f'class="no-print" href="{detail_url(club, character)}#level-up"' in content
 
 
 def test_print_css_hides_bar_and_keeps_text():

@@ -23,12 +23,16 @@
   <div class="container-fluid wm-topbar">
     {% if user.is_authenticated %}<a class="navbar-toggler wm-hamburger no-print" href="{% if club %}{% url 'club_home' club.slug %}{% else %}{% url 'home' %}{% endif %}" role="button" data-bs-toggle="offcanvas" data-bs-target="#site-menu" aria-controls="site-menu" aria-label="Open menu" title="Open menu" data-wm-tooltip>{% include "components/icon.html" with name="list" %}</a>{% endif %}
     {% if user.is_authenticated and club %}
+    {% if user_clubs|length > 1 %}
     <div class="dropdown club-switcher no-print">
       <a class="btn btn-sm btn-outline-secondary dropdown-toggle club-name" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Club: {{ club.name }}" title="{{ club.name }}">{{ club.name }}</a>
       <ul class="dropdown-menu">
         {% for c in user_clubs %}<li><a class="dropdown-item{% if c == club %} active{% endif %}" href="{% url 'club_home' c.slug %}"{% if c == club %} aria-current="page"{% endif %}>{{ c.name }}</a></li>{% endfor %}
       </ul>
     </div>
+    {% else %}
+    <div class="club-switcher no-print"><span class="navbar-text club-name" title="{{ club.name }}">{{ club.name }}</span></div>
+    {% endif %}
     {% endif %}
     {% if club %}{% nav_entries as nav %}<ul class="navbar-nav wm-shortcuts flex-row no-print">
       {% for l in nav.primary %}<li class="nav-item wm-shortcut-rank-{{ forloop.counter }}"><a class="nav-link wm-shortcut{% if l.active %} active{% endif %}" href="{{ l.url }}" aria-label="{{ l.label }}" title="{{ l.label }}" data-wm-tooltip{% if l.active %} aria-current="page"{% endif %}>{% if l.icon %}{% include "components/icon.html" with name=l.icon %}{% endif %}<span class="wm-shortcut-label">{{ l.label }}</span></a></li>{% endfor %}

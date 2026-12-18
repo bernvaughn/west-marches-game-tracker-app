@@ -324,7 +324,7 @@ def test_buy_block_reason_text(character):
     _mark_dead(character)
     from player_characters.life import buy_block_reason
 
-    assert buy_block_reason(character) == "Aria died on 2026-11-14"
+    assert buy_block_reason(character) == "Aria died on 14 Nov 2026"
 
 
 def test_sell_block_reason_archived_text(character):

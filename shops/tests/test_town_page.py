@@ -451,12 +451,16 @@ def test_town_kind_chips_toggle_and_wrap(live_server, login, player, club, chara
             assert chips.count() == 7
 
             # Select the Quest chip: only quest buildings remain.
+            page.click(".wm-town-filter-toggle")
+            page.wait_for_selector("#wm-town-filters.show")
             page.locator("a.wm-kind-chip").filter(has_text="Quest").click()
             assert "kind=quest" in page.url
             assert page.get_by_role("link", name="Quest: Wolf hunt").is_visible()
             assert page.locator('a[aria-label^="Shop:"]').count() == 0
 
             # Clicking again deselects it.
+            page.click(".wm-town-filter-toggle")
+            page.wait_for_selector("#wm-town-filters.show")
             page.locator("a.wm-kind-chip").filter(has_text="Quest").click()
             assert "kind=quest" not in page.url
 
@@ -521,7 +525,10 @@ def test_town_sign_words_stay_whole_at_390(live_server, login, player, club):
     script = """() => {
       const out = {split: [], over: [], sideways:
         document.documentElement.scrollWidth !== document.documentElement.clientWidth};
-      for (const el of document.querySelectorAll('.wm-street-name')) {
+      for (const el of document.querySelectorAll('.wm-street-name, .wm-kind-sign-label')) {
+        const lot = el.closest('.wm-street-lot').getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        if (box.left < lot.left - 0.5 || box.right > lot.right + 0.5) out.over.push(el.textContent);
         if (el.scrollWidth > el.clientWidth) out.over.push(el.textContent);
         for (const m of el.textContent.matchAll(/\\S+/g)) {
           const r = document.createRange();
@@ -545,3 +552,84 @@ def test_town_sign_words_stay_whole_at_390(live_server, login, player, club):
         finally:
             browser.close()
     assert result == {"split": [], "over": [], "sideways": False}
+
+
+@pytest.mark.story("U696")
+def test_town_filter_button_and_collapse(login, player, club, character):
+    town = reverse("shops:index", args=[club.slug])
+    client = login(player)
+    body = client.get(town).content.decode()
+    assert 'data-bs-toggle="collapse"' in body
+    assert 'aria-controls="wm-town-filters"' in body
+    assert 'aria-expanded="false"' in body
+    panel = body[body.index('id="wm-town-filters"') :]
+    assert 'class="collapse d-md-block wm-town-filters"' in body
+    assert 'aria-label="Town filters"' in panel and 'aria-label="Filter by kind"' in panel
+    assert "<span>Filter</span>" in body
+    two = client.get(town, {"tab": "favorites", "kind": "quest"}).content.decode()
+    assert "<span>Filter (2)</span>" in two
+    bogus = client.get(town, {"tab": "bogus", "kind": "quest"}).content.decode()
+    assert "<span>Filter (1)</span>" in bogus
+
+
+@pytest.mark.story("U696")
+def test_town_filter_button_hidden_without_character(login, game_master, club):
+    body = login(game_master).get(reverse("shops:index", args=[club.slug])).content.decode()
+    assert "wm-town-filter-toggle" not in body
+
+
+@pytest.mark.story("U697")
+def test_town_filler_dimmed_by_scene_token():
+    shops = finders.find("css/areas/shops.css")
+    scene = finders.find("css/areas/town_scene.css")
+    assert "--wm-scene-filler-opacity" in Path(scene).read_text()
+    css = Path(shops).read_text()
+    assert "opacity: var(--wm-scene-filler-opacity" in css
+    assert ".wm-town-scene .wm-street-lot--filler { display: none; }" in css
+
+
+@pytest.mark.browser
+@pytest.mark.story("U696")
+@pytest.mark.story("U697")
+def test_town_filter_and_labels_in_browser(live_server, login, player, club, character):
+    from playwright.sync_api import sync_playwright
+
+    Quest.objects.create(club=club, name="Maps for the Cartographer", street_position=1)
+    Quest.objects.create(club=club, name="Explore the old watchtower", street_position=2)
+    town = reverse("shops:index", args=[club.slug])
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            phone = browser.new_context(viewport={"width": 390, "height": 844})
+            phone.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+            page = phone.new_page()
+            page.goto(f"{live_server.url}{town}")
+            toggle = page.locator(".wm-town-filter-toggle")
+            assert not page.locator("#wm-town-filters").is_visible()
+            assert toggle.bounding_box()["height"] >= 44
+            toggle.click()
+            page.wait_for_selector("#wm-town-filters.show")
+            assert page.locator(".wm-kind-chip").first.is_visible()
+            assert toggle.get_attribute("aria-expanded") == "true"
+            assert page.evaluate(
+                "document.documentElement.scrollWidth === document.documentElement.clientWidth"
+            )
+            assert (
+                not page.locator(".wm-street-lot--filler").first.is_visible()
+                if page.locator(".wm-street-lot--filler").count()
+                else True
+            )
+            wide = browser.new_context(viewport={"width": 1280, "height": 900})
+            wide.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+            page = wide.new_page()
+            page.goto(f"{live_server.url}{town}")
+            assert not page.locator(".wm-town-filter-toggle").is_visible()
+            assert page.locator(".wm-kind-chip").first.is_visible()
+            opacity = page.evaluate(
+                "(() => { const l = document.querySelector('.wm-street-lot--filler a');"
+                " return l ? getComputedStyle(l).opacity : '0.5'; })()"
+            )
+            assert float(opacity) < 1
+        finally:
+            browser.close()

@@ -3,7 +3,7 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% url 'site_clubs' as clubs_url %}
-{% include "components/page_header.html" with title="New club" subtitle="Create a club and its first admin." %}
+{% include "components/page_header.html" with title="New club" subtitle="Create a club and its first admin." back_url=clubs_url back_label="Back to clubs" %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" %}
 {% if existing_user %}

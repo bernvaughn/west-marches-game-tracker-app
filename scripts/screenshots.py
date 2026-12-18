@@ -16,6 +16,8 @@ page that scrolls sideways. It prints `CLIPPED <page>` where a container cuts co
 off. With `--audit` or `--widths` it makes the same checks at 768 px and prints
 `OVERFLOW <page>@768` and `CLIPPED <page>@768`. It prints `FAIL <page> <status>` for a non-200 page
 and exits 1 if any page failed.
+It signs in the site admin through two-factor set-up or verify. A page that lands on a
+two-factor page prints `FAIL <page> two-factor <path>`.
 
 Browser setup (no root): see the wiki page `testing/browser-checks-without-root`.
 Env vars: PLAYWRIGHT_BROWSERS_PATH (where Chromium lives) and LD_LIBRARY_PATH
@@ -35,6 +37,7 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -43,6 +46,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.browser_env import check_browser, use_shared_browser, wait_for_expression  # noqa: E402
 
 use_shared_browser()
+TWO_FACTOR_PATHS = ("/accounts/two-factor/setup/", "/accounts/two-factor/verify/")
 HEIGHTS = {1920: 1080, 1280: 800, 992: 800, 768: 1024, 390: 844, 320: 640}
 DEFAULT_WIDTHS = (1280, 992, 768, 390, 320)
 AUDIT_WIDTHS = (1920, 1280, 768, 390)
@@ -132,10 +136,40 @@ def parse_widths(text: str) -> tuple[int, ...]:
     return widths
 
 
+def two_factor_detour(final_url: str, target: str) -> bool:
+    """True when a page ended on a two-factor page that it did not ask for."""
+    return urlsplit(final_url).path in TWO_FACTOR_PATHS and urlsplit(target).path not in (
+        TWO_FACTOR_PATHS
+    )
+
+
+def sign_in(page, base, email, password, secrets: dict[str, str]) -> None:
+    """Log in and pass the two-factor set-up or verify page when the gate shows."""
+    from scripts.flow_check_lib import pass_two_factor_setup, pass_two_factor_verify
+
+    page.goto(f"{base}/accounts/login/", wait_until="networkidle", timeout=10000)
+    page.fill("input[name=username]", email)
+    page.fill("input[name=password]", password)
+    page.locator("form button[type=submit], form input[type=submit]").first.click()
+    page.wait_for_load_state("networkidle")
+    path = urlsplit(page.url).path
+    if path == TWO_FACTOR_PATHS[0]:
+        secrets[email] = pass_two_factor_setup(page)
+    elif path == TWO_FACTOR_PATHS[1]:
+        if email not in secrets:
+            raise RuntimeError(f"two-factor verify for {email} but no secret was kept")
+        pass_two_factor_verify(page, secrets[email])
+
+
 def _act(page, action):
     if action == "menu_open":
         page.click(".navbar-toggler")
         page.wait_for_timeout(500)
+        return
+    if action == "filter_open":
+        page.click(".wm-town-filter-toggle")
+        page.wait_for_selector("#wm-town-filters.show")
+        page.wait_for_timeout(400)
         return
     if action == "search_open":
         from scripts.screenshot_pages import SEARCH_QUERY
@@ -261,6 +295,7 @@ def main() -> int:
         with sync_playwright() as pw:
             check_browser(pw)
             browser = pw.chromium.launch()
+            secrets: dict[str, str] = {}
             for width in widths:
                 if timeout_sec and time.time() - start_time > timeout_sec:
                     raise RuntimeError(f"Overall timeout of {timeout_sec}s exceeded")
@@ -280,15 +315,7 @@ def main() -> int:
                         )
                         if ROLES[role]:
                             pg = ctx.new_page()
-                            pg.goto(
-                                f"{base}/accounts/login/", wait_until="networkidle", timeout=10000
-                            )
-                            pg.fill("input[name=username]", ROLES[role])
-                            pg.fill("input[name=password]", demo_password)
-                            pg.locator(
-                                "form button[type=submit], form input[type=submit]"
-                            ).first.click()
-                            pg.wait_for_load_state("networkidle")
+                            sign_in(pg, base, ROLES[role], demo_password, secrets)
                             pg.close()
                         contexts[role] = ctx
                     page = contexts[role].new_page()
@@ -296,6 +323,10 @@ def main() -> int:
                         resp = page.goto(
                             base + resolved[page_def.name], wait_until="networkidle", timeout=10000
                         )
+                        if two_factor_detour(page.url, base + resolved[page_def.name]):
+                            print(f"FAIL {page_def.name} two-factor {urlsplit(page.url).path}")
+                            failed += 1
+                            continue
                         if resp is None or resp.status != 200:
                             print(f"FAIL {page_def.name} {resp.status if resp else 'none'}")
                             failed += 1

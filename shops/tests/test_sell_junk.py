@@ -138,7 +138,7 @@ def test_shop_page_and_buy_modal_junk_lines(club, login, player, junked, shop, i
     body = c.get(reverse("shops:detail", args=[club.slug, shop.pk])).content.decode()
     assert "Junk: " in body and "sells here for" in body and "Sell junk" in body
     buy = c.get(reverse("shops:buy", args=[club.slug, shop.pk, stock.pk])).content.decode()
-    assert "Junk: " in buy
+    assert "Junk: " not in buy  # the buy sheet shows junk only when the player is short
 
 
 def test_total_follows_ticks_and_quantities(

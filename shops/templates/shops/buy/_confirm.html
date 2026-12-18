@@ -1,7 +1,7 @@
 {% extends "components/modal_frame.html" %}
 {% load life_tags %}
 {% block content %}
-<form method="post" action="{% url 'shops:buy' request.club.slug shop.pk stock.pk %}" hx-post="{% url 'shops:buy' request.club.slug shop.pk stock.pk %}" hx-target="#app-modal .modal-content">
+<form class="wm-modal-sheet" method="post" action="{% url 'shops:buy' request.club.slug shop.pk stock.pk %}" hx-post="{% url 'shops:buy' request.club.slug shop.pk stock.pk %}" hx-target="#app-modal .modal-content">
   {% csrf_token %}
   {{ block.super }}
 </form>

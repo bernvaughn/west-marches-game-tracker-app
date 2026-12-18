@@ -18,7 +18,7 @@ from player_characters.models import Character
 from rewards import states
 from rewards.models import RewardGrant, RewardMark, SelfXP
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U698")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U699")]
 
 
 def get(club, character, session):

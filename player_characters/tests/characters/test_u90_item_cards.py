@@ -4,6 +4,7 @@ import pytest
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from items.models import Item, ItemTag
 from ledger.services import Line, record
@@ -82,7 +83,7 @@ def test_card_layout(login, club, player, character):
         "wm-pass-rule",
     ):
         assert s in b, s
-    assert f"printed {timezone.localdate():%Y-%m-%d}" in b
+    assert f"printed {date_format(timezone.localdate(), 'DATE_FORMAT')}" in b
     assert "Maya" in b or character.name in b
 
 
@@ -196,7 +197,7 @@ def test_sheet_dropdown_groups(login, club, player, funded):
 # footer
 def test_footer_owner(login, club, player, funded):
     _, b = get(login, player, all_url(club, funded))
-    assert f"{funded.name} · printed {timezone.localdate():%Y-%m-%d}" in b
+    assert f"{funded.name} · printed {date_format(timezone.localdate(), 'DATE_FORMAT')}" in b
 
 
 def test_footer_loot_without_owner(item):
@@ -205,7 +206,7 @@ def test_footer_loot_without_owner(item):
         "player_characters/characters/_item_card.html",
         {"card": card, "owner": None, "printed_on": datetime.date(2026, 1, 2)},
     )
-    assert "Loot · printed 2026-01-02" in html
+    assert "Loot · printed 2 Jan 2026" in html
 
 
 # isolation

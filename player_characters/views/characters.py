@@ -544,8 +544,8 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             magic_slots.sort(key=lambda slot: (rarity_rank.get(slot.rarity, 99), slot.position))
             for slot in magic_slots:
                 slot.state_label = {
-                    MagicStartingSlot.State.OPEN: "Open",
-                    MagicStartingSlot.State.REQUESTED: "Waiting on an admin",
+                    MagicStartingSlot.State.OPEN: "Pick an item",
+                    MagicStartingSlot.State.REQUESTED: "Waiting for an admin to decide",
                     MagicStartingSlot.State.PICKED: "Picked",
                 }[slot.state]
                 slot.decline_note = (

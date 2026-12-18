@@ -3,7 +3,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
 <div
   id="dashboard-card-ready"
   class="wm-dashboard-section wm-ready card wm-card-raised h-100 no-print"
-  {% if not provider_context.rows and not provider_context.session and not provider_context.has_potions %}hidden{% endif %}
+  {% if not provider_context.rows and not provider_context.session and not provider_context.optional_rows %}hidden{% endif %}
   data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'ready' %}"
 >
   <div class="card-header d-flex align-items-center justify-content-between py-2">
@@ -24,6 +24,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
       <span class="wm-ready-meter-text">{{ provider_context.done_count }} of {{ provider_context.total }} done</span>
     </div>
     {% endif %}
+    {% if provider_context.rows %}
     <ul class="list-group list-group-flush">
       {% for row in provider_context.rows %}
       <li class="list-group-item wm-ready-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
@@ -58,21 +59,29 @@ progress meter and a small celebration when every row is done.{% endcomment %}
           </div>
         </div>
       </li>
-      {% empty %}
-      <li class="list-group-item text-center py-4 text-muted small">
-        Nothing to do right now.
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="p-3">{% include "components/empty_state.html" with compact=True icon="check2-square" text="Nothing to do right now. New steps show here before the next session." %}</div>
+    {% endif %}
+    {% if provider_context.optional_rows %}
+    <h4 class="h6 small text-body-secondary fw-semibold px-3 pt-3 pb-1 mb-0">Optional</h4>
+    <ul class="list-group list-group-flush">
+      {% for row in provider_context.optional_rows %}
+      <li class="list-group-item wm-ready-row d-flex flex-wrap align-items-center gap-2 px-3 py-2">
+        {% include "components/icon.html" with name="circle" %}
+        <a
+          href="{{ row.url }}"
+          class="text-decoration-none stretched-link"
+          {% if row.modal_url %}
+          hx-get="{{ row.modal_url }}"
+          hx-target="#app-modal .modal-content"
+          data-app-modal
+          {% endif %}
+        >{{ row.label }}</a>
       </li>
       {% endfor %}
     </ul>
-    {% if provider_context.has_potions %}
-    <div class="px-3 py-2 small">
-      <a
-        href="{% url 'accounts:quick_action_buy_potions' club.slug %}"
-        hx-get="{% url 'accounts:quick_action_buy_potions' club.slug %}"
-        hx-target="#app-modal .modal-content"
-        data-app-modal
-      >Buy potions</a>
-    </div>
     {% endif %}
     {% if provider_context.celebrate %}
     <div class="wm-ready-banner" role="status">
