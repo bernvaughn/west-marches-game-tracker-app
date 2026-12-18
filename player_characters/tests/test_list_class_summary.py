@@ -63,7 +63,12 @@ def _count(ctx):
     return len([q for q in ctx.captured_queries if 'FROM "items_item"' not in q["sql"]])
 
 
-@pytest.mark.parametrize("page", PAGES)
+# Each slip loads its own build for the worked numbers (U634), so slips_print grows by design.
+# test_u634_worked_combat_numbers pins that cost.
+COUNTED_PAGES = [page for page in PAGES if page != "slips_print"]
+
+
+@pytest.mark.parametrize("page", COUNTED_PAGES)
 def test_query_count_does_not_grow(page, club, owner, char_class, wizard, club_admin, login):
     chars = [_make(club, owner, "M0", char_class, wizard, page)]
     client = login(club_admin)
