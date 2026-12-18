@@ -545,6 +545,7 @@ EXCLUDED = {
     "accounts:message_status": "POST only.",
     "accounts:message_bulk_status": "POST only.",
     "site_account_plan": "POST only; site admin sets an account's plan.",
+    "site_feedback_token_revoke": "POST only; site admin revokes a site feedback token.",
     "site_feedback_status": "POST only; site admin changes a report's status.",
     "characters:open_container": "POST only; opens a container from the character sheet via htmx.",
     "characters:select": "POST only.",
@@ -844,6 +845,7 @@ def _build_pages() -> list[Page]:
         P("site-settings", "site_admin", lambda d: reverse("site_settings")),
         P("site-design", "site_admin", lambda d: reverse("site_design")),
         P("site-feedback", "site_admin", lambda d: reverse("site_feedback")),
+        P("site-feedback-tokens", "site_admin", lambda d: reverse("site_feedback_tokens")),
         P("site-feedback-new", "alice", lambda d: reverse("feedback_new")),
         # accounts club settings
         P("accounts-club-settings", "gm", _c("accounts:club_settings")),
