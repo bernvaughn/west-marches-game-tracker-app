@@ -14,11 +14,14 @@ from django.utils import timezone
 
 from accounts.dashboard_providers import BaseDashboardProvider
 from accounts.features import enabled_features
+from character_build import choices as build_choices
+from character_build.build import choice_slots, load_build
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimePointEntry
 from ledger.models import LedgerEntry
 from ledger.services import available_items
 from play_sessions.last_session import latest_ended_session
+from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
 from player_characters import life
 from player_characters.junk import get_junk_summary
@@ -205,6 +208,63 @@ def _character_info_rows(character):
     return rows[:2]
 
 
+def _level_choice_rows(club, character, since_date):
+    """A row while level choices are open; a done row after a pick since the last session."""
+    build = load_build(character)
+    open_slots, _waiting = build_choices.split_pending(character, build=build)
+    url = reverse("character_build:choices", kwargs={"club_slug": club.slug, "pk": character.pk})
+    if open_slots:
+        n = len(open_slots)
+        return [
+            {
+                "key": "level_choices",
+                "label": "Make your level choices",
+                "detail": f"{n} choice{'s' if n != 1 else ''} open",
+                "url": url,
+                "done": False,
+            }
+        ]
+    if since_date is not None and any(
+        slot.pick is not None and timezone.localdate(slot.pick.chosen_at) >= since_date
+        for slot in choice_slots(character, build=build)
+    ):
+        return [
+            {
+                "key": "level_choices",
+                "label": "Made your level choices",
+                "detail": None,
+                "url": url,
+                "done": True,
+            }
+        ]
+    return []
+
+
+def _rumour_rows(club, membership):
+    """A row while open rumours exist; done once the member marks one."""
+    counts = (
+        Rumour.objects.for_club(club)
+        .filter(closed=False)
+        .aggregate(
+            open=Count("pk", distinct=True),
+            mine=Count("interests", filter=Q(interests__membership=membership), distinct=True),
+        )
+    )
+    if not counts["open"]:
+        return []
+    picked = counts["mine"] > 0
+    n = counts["open"]
+    return [
+        {
+            "key": "rumours",
+            "label": "Picked a rumour to chase" if picked else "Pick a rumour to chase",
+            "detail": None if picked else f"{n} open rumour{'s' if n != 1 else ''}",
+            "url": reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug}),
+            "done": picked,
+        }
+    ]
+
+
 def build_ready(request, club, character, membership, now):
     """Build the ready-card context dict.
 
@@ -237,6 +297,10 @@ def build_ready(request, club, character, membership, now):
                 "done": answer != "none",
             }
         )
+
+    # --- Rumour to chase (per member, open rumours only) -----------------
+    if "sessions" in enabled and membership is not None:
+        rows.extend(_rumour_rows(club, membership))
 
     # --- Quests to turn in -----------------------------------------------
     if "quests" in enabled:
@@ -302,10 +366,14 @@ def build_ready(request, club, character, membership, now):
                 "key": "level_up",
                 "label": "Level up",
                 "detail": None,
-                "url": reverse("characters:edit", args=[club.slug, character.pk]),
+                "url": reverse("characters:detail", args=[club.slug, character.pk]) + "#level-up",
                 "done": False,
             }
         )
+
+    # --- Level choices ---------------------------------------------------
+    if life.can_act(character):
+        rows.extend(_level_choice_rows(club, character, since_date))
 
     # --- Sell junk -------------------------------------------------------
     if "shops" in enabled:

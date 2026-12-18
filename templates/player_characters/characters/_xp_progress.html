@@ -19,7 +19,7 @@ request.user is available via context processors.{% endcomment %}
   {% endif %}
   <p class="wm-xp-text">{{ xp_progress.xp_label }}</p>
   {% if xp_progress.level_up_ready and can_edit %}
-    <a class="no-print" href="{% url 'characters:edit' club.slug character.pk %}">
+    <a class="no-print" href="{% url 'characters:detail' club.slug character.pk %}#level-up">
       {% include "components/badge.html" with status="warning" text="Level up ready" %}
     </a>
   {% endif %}
@@ -38,7 +38,7 @@ request.user is available via context processors.{% endcomment %}
 
     {% comment %}Level up form{% endcomment %}
     {% if xp_progress.level_up_ready %}
-    <form method="post" action="{% url 'characters:level_up' club.slug character.pk %}" class="d-inline-flex align-items-center gap-2 flex-wrap">
+    <form id="level-up" method="post" action="{% url 'characters:level_up' club.slug character.pk %}" class="d-inline-flex align-items-center gap-2 flex-wrap">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">
       <input type="hidden" name="level" value="{{ xp_progress.level_up_to }}">
