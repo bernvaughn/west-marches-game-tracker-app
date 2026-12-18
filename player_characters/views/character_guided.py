@@ -10,9 +10,16 @@ from accounts.permissions import club_member_required
 from accounts.plan_limits import LimitReached, require_room
 from sandbox.conf import demo_mode
 from sandbox.player_rules import existing_character
+from starting_equipment.models import StartingEquipmentTemplate
 
 from ..character_forms import CharacterForm
 from .characters import finish_new_character
+
+GUIDED_PLACEHOLDERS = {
+    "char_class": "Choose a class",
+    "species": "Choose a species",
+    "background": "Choose a background",
+}
 
 
 class GuidedCharacterForm(CharacterForm):
@@ -30,6 +37,12 @@ class GuidedCharacterForm(CharacterForm):
     def __init__(self, *args, club, **kwargs):
         kwargs["choose_owner"] = False
         super().__init__(*args, club=club, **kwargs)
+        for name, label in GUIDED_PLACEHOLDERS.items():
+            field = self.fields[name]
+            field.widget.choices = [
+                (value, label if value == "" else text) for value, text in field.widget.choices
+            ]
+            field.help_text = "You can pick this later."
 
 
 def _demo_repeat(club, membership):
@@ -45,8 +58,11 @@ def _step1_context(form):
     return {"form": form}
 
 
-def _step2_context(form, name, pronouns, plan_notice=None):
+def _step2_context(club, form, name, pronouns, plan_notice=None):
     return {
+        "has_starting_gear": StartingEquipmentTemplate.objects.filter(
+            club=club, is_active=True
+        ).exists(),
         "form": form,
         "name": name,
         "pronouns": pronouns,
@@ -56,7 +72,7 @@ def _step2_context(form, name, pronouns, plan_notice=None):
 
 @method_decorator(club_member_required, name="dispatch")
 class GuidedStep1View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
-    """Step 1 of 3: name and pronouns."""
+    """Step 1 of 2: name and pronouns."""
 
     def get(self, request, club_slug):
         if self.membership is None:
@@ -80,7 +96,7 @@ class GuidedStep1View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
 
 @method_decorator(club_member_required, name="dispatch")
 class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
-    """Step 2 of 3: class, species and background, then create the character."""
+    """Step 2 of 2: class, species and background, then create the character."""
 
     def get(self, request, club_slug):
         if self.membership is None:
@@ -101,7 +117,7 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         return render(
             request,
             "player_characters/characters/guided_step2.html",
-            _step2_context(form, name, pronouns),
+            _step2_context(self.club, form, name, pronouns),
         )
 
     def post(self, request, club_slug):
@@ -119,6 +135,7 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
                     request,
                     "player_characters/characters/guided_step2.html",
                     _step2_context(
+                        self.club,
                         form,
                         form.data.get("name", ""),
                         form.data.get("pronouns", ""),
@@ -140,5 +157,7 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         return render(
             request,
             "player_characters/characters/guided_step2.html",
-            _step2_context(form, form.data.get("name", ""), form.data.get("pronouns", "")),
+            _step2_context(
+                self.club, form, form.data.get("name", ""), form.data.get("pronouns", "")
+            ),
         )
