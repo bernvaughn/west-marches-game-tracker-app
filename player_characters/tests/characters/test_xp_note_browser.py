@@ -1,4 +1,4 @@
-"""Browser test for the live XP note on the new-character form (U660).
+"""Browser test for the live XP note on the new-character form (U666).
 
 Runs against a static fixture served by page.route. No live_server needed.
 """
@@ -38,7 +38,7 @@ def _serve(page):
 
 
 @pytest.mark.browser
-@pytest.mark.story("U660")
+@pytest.mark.story("U666")
 def test_note_follows_level_by_keyboard():
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
