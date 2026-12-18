@@ -28,6 +28,7 @@ def _row(slug, option):
         "is_active": option.is_active,
         "sort_order": option.sort_order,
         "edition": option.edition,
+        "is_srd": option.is_srd,
     }
 
 
@@ -55,7 +56,8 @@ def list_character_options(
     backgrounds. `active_only`: when true, hide deactivated options.
 
     Each row: option_id, option_type, name, is_active, sort_order, edition
-    (empty means both editions, else "2014" or "2024"). Rows are
+    (empty means both editions, else "2014" or "2024"), is_srd (true when the
+    name is in SRD 5.1 or SRD 5.2.1). Rows are
     ordered by type (species, classes, backgrounds), then sort_order, name, id.
     Returns total, has_more, offset and limit. Use offset to page.
     """

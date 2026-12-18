@@ -8,6 +8,9 @@ from character_options.defaults import (
     DEFAULT_CLASSES,
     DEFAULT_SPECIES,
     SPECIES_EDITIONS,
+    SRD_BACKGROUNDS,
+    SRD_CLASSES,
+    SRD_SPECIES,
 )
 from character_options.editions import edition_q
 from character_options.kinds import KINDS
@@ -38,16 +41,17 @@ def seed_default_options(club):
     """
     created_counts = {}
 
-    for model, defaults, key in [
-        (Species, DEFAULT_SPECIES, "species"),
-        (CharacterClass, DEFAULT_CLASSES, "classes"),
-        (Background, DEFAULT_BACKGROUNDS, "backgrounds"),
+    for model, defaults, key, srd_names in [
+        (Species, DEFAULT_SPECIES, "species", SRD_SPECIES),
+        (CharacterClass, DEFAULT_CLASSES, "classes", SRD_CLASSES),
+        (Background, DEFAULT_BACKGROUNDS, "backgrounds", SRD_BACKGROUNDS),
     ]:
 
-        def extra(name, model=model):
+        def extra(name, model=model, srd_names=srd_names):
+            fields = {"is_srd": name in srd_names}
             if model is Species:
-                return {"edition": SPECIES_EDITIONS.get(name, "")}
-            return {}
+                fields["edition"] = SPECIES_EDITIONS.get(name, "")
+            return fields
 
         # Find existing names case-insensitively
         existing_names = set(model.objects.for_club(club).values_list("name", flat=True))

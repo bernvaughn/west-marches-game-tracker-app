@@ -19,6 +19,7 @@ from character_options.services import (
     move_option,
     rename_option,
 )
+from character_options.views_content import srd_context
 
 
 def option_admin_required(view):
@@ -63,6 +64,7 @@ def list_options(request, club, kind):
         "kind": kind,
         "kind_obj": kind_obj,
         "options": qs,
+        **srd_context(qs),
     }
     return render(request, "character_options/list.html", ctx)
 

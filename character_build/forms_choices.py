@@ -14,6 +14,11 @@ class PickForm(forms.Form):
         self._allowed = {a.key: a for a in allowed}
         options = [(a.key, a.label) for a in allowed]
         if kind == "feat":
+            # A select cannot hold a badge, so the label carries the mark.
+            options = [
+                (a.key, f"{a.label} (SRD)" if getattr(a.value, "is_srd", False) else a.label)
+                for a in allowed
+            ]
             self.fields["value"] = forms.ChoiceField(
                 choices=[("", "Choose a feat")] + options, label="Feat"
             )
