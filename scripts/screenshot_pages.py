@@ -52,6 +52,7 @@ MODAL_SELECTORS = {
     "agenda_add_modal": "a.agenda-plus[data-app-modal]",
     "print_session_pack_modal": 'a[data-app-modal][hx-get*="print-session-pack-modal/"]',
     "roles_modal": 'a[data-app-modal][href*="/roles/"]',
+    "reward_decline_modal": 'a[data-app-modal][href*="/rewards/requests/"]',
 }
 # Some triggers sit in a closed dropdown. `screenshots._act` clicks the opener first.
 _MORE_MENU = 'button.dropdown-toggle[aria-label="More"]'
@@ -412,6 +413,13 @@ def demo_objects() -> SimpleNamespace:
     play_session = PlaySession.objects.filter(club=club).first()
     character_class = CharacterClass.objects.filter(club=club).order_by("sort_order").first()
     enchantment = Enchantment.objects.filter(club=club).first()
+    from rewards.demo import SESSION_TITLE as REWARD_SESSION_TITLE
+    from rewards.models import RewardRequest
+
+    reward_session = PlaySession.objects.get(club=club, title=REWARD_SESSION_TITLE)
+    open_reward_request = RewardRequest.objects.get(
+        character=aria, session=reward_session, message__status=Message.Status.OPEN
+    )
     from accounts.models import ClubInviteLink
     from goals.models import ClubGoal
     from items.models import ItemTag
@@ -463,6 +471,8 @@ def demo_objects() -> SimpleNamespace:
         parcel=LootParcel.objects.filter(club=club, name="Goblin cave haul").first(),
         wren=Character.objects.get(club=club, name="Wren Thistledown"),
         wrapped_session=PlaySession.objects.get(club=club, title="Ruins of Karth"),
+        reward_session=reward_session,
+        open_reward_request=open_reward_request,
         pet=Pet.objects.get(character=aria, name="Mittens"),
         tag=ItemTag.objects.filter(club=club).order_by("name").first(),
         se_template=se_template,
@@ -474,13 +484,9 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
-    "rewards:character_rewards": "Stub view until its slice builds the page.",
-    "rewards:decline": "Stub view until its slice builds the page.",
-    "rewards:grant": "Stub view until its slice builds the page.",
-    "rewards:grant_undo": "Stub view until its slice builds the page.",
-    "rewards:mark_nothing": "Stub view until its slice builds the page.",
-    "rewards:outside_dismiss": "Stub view until its slice builds the page.",
-    "rewards:request_new": "Stub view until its slice builds the page.",
+    "rewards:grant_undo": "POST only.",
+    "rewards:mark_nothing": "POST only.",
+    "rewards:outside_dismiss": "POST only.",
     "characters:bulk_award_loot": "Fragment for one container row; needs an item id.",
     "ledger:parcel_delete": "POST only.",
     "accounts:home_pin": "POST only.",
@@ -1443,6 +1449,29 @@ def _build_pages() -> list[Page]:
         P("invites-requests", "club_admin", _c("invites:requests")),
         P("review-inbox", "gm", _c("accounts:review_inbox")),
         P("play-sessions-wrapup", "gm", _c("play_sessions:wrapup", "play_session.pk")),
+        P(
+            "rewards-request-new",
+            "alice",
+            lambda d: (
+                reverse("rewards:request_new", args=[d.slug, d.aria.pk])
+                + f"?session={d.reward_session.pk}"
+            ),
+        ),
+        P("rewards-character", "alice", _c("rewards:character_rewards", "aria.pk")),
+        P("rewards-grant", "gm", _c("rewards:grant", "open_reward_request.pk")),
+        P(
+            "rewards-decline-modal",
+            "gm",
+            lambda d: reverse("accounts:message_inbox", args=[d.slug]) + "?kind=reward_request",
+            action="reward_decline_modal",
+            modal_url=_c("rewards:decline", "open_reward_request.pk"),
+        ),
+        P("play-sessions-wrapup-rewards", "gm", _c("play_sessions:wrapup", "reward_session.pk")),
+        P(
+            "play-sessions-detail-rewards",
+            "gm",
+            _c("play_sessions:session_detail", "reward_session.pk"),
+        ),
         P("ledger-parcels", "gm", _c("ledger:parcels")),
         P("ledger-parcel-create", "gm", _c("ledger:parcel_create")),
         P("ledger-parcel-edit", "gm", _c("ledger:parcel_edit", "parcel.pk")),
