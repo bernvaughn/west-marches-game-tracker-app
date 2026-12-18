@@ -11,6 +11,27 @@ from character_options.srd_seed import NUMBER_FIELDS
 SEEDED_FIELDS = {
     "Subclass": ("name", "description"),
     "Feat": ("name", "category", "prerequisite", "repeatable", "description", "effects"),
+    "Spell": (
+        "name",
+        "level",
+        "school",
+        "casting_time",
+        "range",
+        "verbal",
+        "somatic",
+        "material",
+        "duration",
+        "concentration",
+        "ritual",
+        "attack",
+        "save_ability",
+        "damage_dice",
+        "damage_type",
+        "description",
+        "scaling_by",
+        "scaling_table",
+        "scaling_text",
+    ),
     "OptionFeature": ("name", "level", "description", "effects", *NUMBER_FIELDS),
 }
 

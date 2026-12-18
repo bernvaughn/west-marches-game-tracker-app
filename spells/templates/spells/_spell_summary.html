@@ -1,0 +1,23 @@
+{% comment %}
+One spell in short. Pass `spell`; pass `own_number` (such as "+7 to hit") to show the character's own number.
+{% endcomment %}
+<div class="spell-summary">
+  <div class="fw-semibold">
+    {{ spell.name }}
+    <span class="text-body-secondary fw-normal">
+      {% if spell.level == 0 %}Cantrip{% else %}Level {{ spell.level }}{% endif %}{% if spell.school %}, {{ spell.get_school_display }}{% endif %}
+    </span>
+    {% if spell.concentration %}<span class="badge text-bg-secondary">Concentration</span>{% endif %}
+    {% if spell.ritual %}<span class="badge text-bg-secondary">Ritual</span>{% endif %}
+  </div>
+  <dl class="row mb-0 small">
+    {% if spell.casting_time %}<dt class="col-4">Casting time</dt><dd class="col-8">{{ spell.casting_time }}</dd>{% endif %}
+    {% if spell.range %}<dt class="col-4">Range</dt><dd class="col-8">{{ spell.range }}</dd>{% endif %}
+    {% if spell.verbal or spell.somatic or spell.material %}
+      <dt class="col-4">Components</dt>
+      <dd class="col-8">{% if spell.verbal %}V{% endif %}{% if spell.verbal and spell.somatic %}, {% endif %}{% if spell.somatic %}S{% endif %}{% if spell.material %}{% if spell.verbal or spell.somatic %}, {% endif %}M ({{ spell.material }}){% endif %}</dd>
+    {% endif %}
+    {% if spell.duration %}<dt class="col-4">Duration</dt><dd class="col-8">{{ spell.duration }}</dd>{% endif %}
+    {% if own_number %}<dt class="col-4">Your number</dt><dd class="col-8 fw-semibold">{{ own_number }}</dd>{% endif %}
+  </dl>
+</div>

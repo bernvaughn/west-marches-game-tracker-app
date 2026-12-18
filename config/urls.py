@@ -18,6 +18,7 @@ club_patterns = [
     path("characters/", include("player_characters.urls_characters")),
     path("characters/", include("character_build.urls")),
     path("characters/", include("character_ac.urls")),
+    path("spells/", include("spells.urls")),
     path("characters/", include("player_items.urls")),
     path("characters/", include("achievements.urls")),
     path("characters/", include("achievements.urls_year")),

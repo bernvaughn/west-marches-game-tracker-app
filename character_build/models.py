@@ -412,6 +412,9 @@ class NumberAdjustment(models.Model):
         if target.keys:
             if self.key not in target.keys:
                 raise ValidationError({"key": f"Unknown {target.label.lower()} key."})
+        elif target.source_keys:
+            if not self.key or len(self.key) > 30:
+                raise ValidationError({"key": "Name the item this number is for."})
         elif self.key:
             raise ValidationError({"key": "This target has no key."})
         limit = effect_rules.ADJUSTMENT_MAX

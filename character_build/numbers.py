@@ -165,6 +165,7 @@ class _Source:
 
 
 _BASES = {}
+_KEYS = {}
 _WORN = [None]
 _UNSET = object()
 
@@ -181,6 +182,20 @@ def register_base(target, provider, *, kind):
     if kind not in (HAND, COMPUTED):
         raise ValueError(f"Unknown base kind {kind!r}.")
     _BASES[target] = (provider, kind)
+
+
+def register_keys(target, keys_fn):
+    """Give a target one key for each item of a character, such as a casting source.
+
+    ``keys_fn(state)`` returns ``(key, label)`` pairs, where the label is the whole
+    number label. No pairs means the character has no number of this target. An effect
+    with a blank key on such a target counts on every key.
+
+    Raises ``ValueError`` for an unknown target.
+    """
+    if target not in effect_rules.TARGETS:
+        raise ValueError(f"Unknown target {target!r}.")
+    _KEYS[target] = keys_fn
 
 
 def base_kind(target, character):
@@ -277,8 +292,10 @@ register_base("skill", _skill, kind=COMPUTED)
 register_base("save", _save, kind=COMPUTED)
 
 
-def _number_label(target, key):
+def _number_label(target, key, labels=None):
     spec = effect_rules.TARGETS[target]
+    if labels and key in labels:
+        return labels[key]
     if not key:
         return spec.label
     label = spec.key_label(key)
@@ -402,7 +419,7 @@ def _line(ctx, kind, entry, new_levels=None):
     return Line(source.obj.name, amount, detail, True, source.obj)
 
 
-def _worked(ctx, target, key, gathered, state, bases=None):
+def _worked(ctx, target, key, gathered, state, bases=None, labels=None):
     provider, kind = (bases or _BASES).get(target) or _BASES[target]
     base = _as_base(provider(ctx, key))
     kind = base.kind or kind
@@ -412,7 +429,10 @@ def _worked(ctx, target, key, gathered, state, bases=None):
     for line in lines:
         if line.counted:
             total = None if total is None or line.amount is None else total + line.amount
-    for entry in gathered.get((target, key), ()):
+    entries = gathered.get((target, key), ())
+    if target in _KEYS and key:
+        entries = [*entries, *gathered.get((target, ""), ())]
+    for entry in entries:
         line = _line(ctx, kind, entry, base.new_levels)
         if line.advantage:
             lines.append(line)
@@ -435,7 +455,7 @@ def _worked(ctx, target, key, gathered, state, bases=None):
     return SheetNumber(
         target,
         key,
-        _number_label(target, key),
+        _number_label(target, key, labels),
         Line(base.label, value, base.detail, True),
         tuple(lines),
         adjustment,
@@ -445,8 +465,10 @@ def _worked(ctx, target, key, gathered, state, bases=None):
     )
 
 
-def _keys_of(target):
+def _keys_of(target, state=None):
     spec = effect_rules.TARGETS[target]
+    if target in _KEYS:
+        return [key for key, _label in _KEYS[target](state)]
     if target == "ability":
         return [key for key, _short, _label in rules.ABILITIES]
     if target == "skill":
@@ -497,8 +519,9 @@ def _compute(state, bases=None, *, worn=_UNSET):
     targets = [t for t in _ORDER if t in _BASES and t != "ability"]
     targets += [t for t in _BASES if t not in _ORDER]
     for target in targets:
-        for key in _keys_of(target):
-            result[(target, key)] = _worked(ctx, target, key, gathered, state, bases)
+        labels = dict(_KEYS[target](state)) if target in _KEYS else None
+        for key in labels if labels is not None else _keys_of(target):
+            result[(target, key)] = _worked(ctx, target, key, gathered, state, bases, labels)
     return result
 
 
@@ -562,6 +585,8 @@ def ability_scores(character, *, build=None):
 
 def _would_count(source, effect, character):
     """Return True when a choice effect would add to a number if its parts were set."""
+    if effect["target"] == "spellcasting":
+        return True
     if effect["target"] not in _BASES or effect.get("condition", "always") != "always":
         return False
     if effect.get("amount") == "advantage":
@@ -570,6 +595,26 @@ def _would_count(source, effect, character):
         return True
     kind = base_kind(effect["target"], character)
     return kind == COMPUTED or source.counts_on_hand
+
+
+def target_effects(state, target):
+    """Return ``(source, effect, key)`` for each effect on a target, in build order.
+
+    ``source`` has ``obj`` (the feature, feat or option), ``feature``, ``pick`` and
+    ``class_id``. ``key`` is the effect key, or the key a player chose for a choice
+    effect. It is None for a choice that has no valid parts yet.
+    """
+    found = []
+    for source in _sources(state):
+        for effect in source.obj.effects:
+            if effect.get("target") != target:
+                continue
+            if effect.get("key") == effect_rules.CHOICE:
+                keys = effect_rules.chosen_keys(effect, source.parts)
+                found.append((source, effect, keys[0] if keys else None))
+            else:
+                found.append((source, effect, effect.get("key", "")))
+    return found
 
 
 def pending_sources(state):
@@ -675,11 +720,12 @@ def preview(character, feature, slot, value, parts=None, *, build=None):
         changed = dataclasses.replace(state, parts_slots=MappingProxyType(parts_slots))
     before = _compute(state)
     after = _compute(changed)
-    return [
-        Change(after[k].label, before[k].total, after[k].total)
-        for k in after
-        if before[k].total != after[k].total
-    ]
+    changes = []
+    for key, number in after.items():
+        old = before[key].total if key in before else None
+        if old != number.total:
+            changes.append(Change(number.label, old, number.total))
+    return changes
 
 
 def build_slot(feature, slot, pick):
@@ -702,6 +748,8 @@ __all__ = [
     "register_base",
     "register_worn",
     "sheet_number",
+    "register_keys",
     "sheet_numbers",
+    "target_effects",
     "validate_parts",
 ]
