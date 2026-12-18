@@ -1,0 +1,5 @@
+summary = "Agents can see when a character has advantage on initiative, and can propose a feat, feature or option that gives it."
+audience = "admin"
+stories = ["A100"]
+agent_tools = ["get_character"]
+agent_fields = ["get_character.build.sheet_numbers.advantage"]

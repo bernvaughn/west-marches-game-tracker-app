@@ -41,7 +41,6 @@ FULL = {
     "wisdom": 16,
     "charisma": 30,
     "armor_class": 13,
-    "perception_bonus": 3,
     "xp": 900,
     "description": "Tall tales.",
 }
@@ -62,7 +61,7 @@ def test_fields_save_and_show(club, login, player, funded):
 @pytest.mark.story("U69")
 @pytest.mark.parametrize(
     "bad",
-    [{"strength": 0}, {"strength": 31}, {"armor_class": 41}, {"xp": -1}, {"perception_bonus": 31}],
+    [{"strength": 0}, {"strength": 31}, {"armor_class": 41}, {"xp": -1}],
 )
 def test_validation(club, login, player, funded, bad):
     r = login(player).post(u("characters:edit", club, funded.pk), {**FULL, **bad})
