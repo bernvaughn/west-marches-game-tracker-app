@@ -6,6 +6,7 @@ from django.db.models import Max
 from character_options import rules, spell_slots
 from character_options.editions import BOTH
 from character_options.forms import edition_field
+from character_options.forms_effects import EffectFormSet
 from character_options.models import CharacterClass, FeatureOption, OptionFeature, Subclass
 from player_characters.models import ABILITIES
 
@@ -107,7 +108,10 @@ def form_with_starter(data, *, club, source, instance):
     bound = FeatureForm(data, club=club, source=source, instance=instance)
     initial = {name: bound[name].data for name in bound.fields}
     initial["level_table"] = format_level_table(spell_slots.third_caster_table())
-    return FeatureForm(club=club, source=source, instance=instance, initial=initial)
+    form = FeatureForm(club=club, source=source, instance=instance, initial=initial)
+    if bound.effects_formset.posted:
+        form.effects_formset = bound.effects_formset.as_unbound()
+    return form
 
 
 class FeatureForm(forms.Form):
@@ -240,6 +244,9 @@ class FeatureForm(forms.Form):
         # Only a class feature shows the role; a role posted on another source meets the rule.
         self.show_class_role = isinstance(source, CharacterClass)
         self.show_slot_starter = isinstance(source, Subclass)
+        self.effects_formset = EffectFormSet(
+            self.data or None, effects=instance.effects if instance else [], prefix="effects"
+        )
         if not isinstance(source, CharacterClass):
             # Hide the subclass kind here; the field still accepts it so the rule speaks.
             self.fields["choice_kind"].widget.choices = [
@@ -307,6 +314,11 @@ class FeatureForm(forms.Form):
             "level_table": data.get("level_table") or {},
             "is_active": self.instance.is_active if self.instance else True,
         }
+        effects = self.effects_formset.collect(source_kind="feature", choice_kind=kind)
+        if effects is None:
+            self.add_error(None, "Fix the effects below.")
+        else:
+            fields["effects"] = effects
         # Skip rule checks only for fields that already failed basic parsing.
         replaced = {"level": 1, "choice_count": 0, "uses_count": 0, "level_table": {}}
         for key, value in replaced.items():
@@ -318,7 +330,7 @@ class FeatureForm(forms.Form):
                 continue
             if key == "choice_from":
                 key = "choice_from_feats" if kind == "feat" else "choice_from_skills"
-            elif key == "source" or (key == "class_role" and not self.show_class_role):
+            elif key in ("source", "effects") or (key == "class_role" and not self.show_class_role):
                 key = None
             self.add_error(key, message)
         data.update(fields)
@@ -346,6 +358,7 @@ class FeatureForm(forms.Form):
                 "level_table",
             )
         }
+        values["effects"] = data.get("effects", [])
         if self.instance is not None:
             for key, value in values.items():
                 setattr(self.instance, key, value)
@@ -359,6 +372,11 @@ class FeatureForm(forms.Form):
             **{source_field(self.source): self.source},
             **values,
         )
+
+
+def option_effects_formset(option, data=None):
+    """Return the effect rows of a saved option. Each option has its own prefix."""
+    return EffectFormSet(data, effects=option.effects, prefix=f"opt{option.pk}")
 
 
 class FeatureOptionForm(forms.ModelForm):
@@ -375,6 +393,19 @@ class FeatureOptionForm(forms.ModelForm):
     def __init__(self, *args, feature, **kwargs):
         super().__init__(*args, **kwargs)
         self.feature = feature
+        self.effects_formset = None
+        if self.instance.pk:
+            self.effects_formset = option_effects_formset(self.instance, self.data or None)
+
+    def clean(self):
+        data = super().clean()
+        if self.effects_formset is not None:
+            effects = self.effects_formset.collect(source_kind="option")
+            if effects is None:
+                self.add_error(None, "Fix the effects below.")
+            else:
+                self.instance.effects = effects
+        return data
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()

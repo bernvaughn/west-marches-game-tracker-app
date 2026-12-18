@@ -12,3 +12,6 @@
   {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
 </div>
 {% endfor %}
+{% if form.effects_formset %}
+{% include "character_options/_effects_fields.html" with formset=form.effects_formset %}
+{% endif %}

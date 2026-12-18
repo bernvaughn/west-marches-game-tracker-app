@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from character_options import rules
+from character_options import effects, rules
 from character_options import views_content as content
 from character_options.forms_content import FeatForm
 from character_options.models import Feat
@@ -29,6 +29,8 @@ def feat_list(request, club):
     if category:
         qs = qs.filter(category=category)
     rows = list(qs)
+    for row in rows:
+        row.effect_texts = [effects.describe(e) for e in row.effects]
     ctx = {
         "club": club,
         "rows": rows,
