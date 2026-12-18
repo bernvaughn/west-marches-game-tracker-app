@@ -251,6 +251,7 @@ from . import (  # noqa: E402,F401
     tools_pending,
     tools_quests,
     tools_rotations,
+    tools_sessions,
     tools_shops,
     tools_site_feedback,
     tools_starting_background,

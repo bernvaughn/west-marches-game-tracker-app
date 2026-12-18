@@ -4,7 +4,17 @@ _message_body: shared markup for the message body in both phone summary and desk
 Context: message (the Message object).
 Shows: kind badge, body line breaks, granted list.
 {% endcomment %}
-{% if message.kind == "stock_request" %}{% include "components/badge.html" with status="info" text="Stock request" %}{% if "shops" not in club_features %} {% include "components/badge.html" with status="warning" text="Waiting: shops are off" %}{% endif %}<br>{% elif message.kind == "starting_request" %}{% include "components/badge.html" with status="info" text="Starting request" %}<br>{% elif message.kind == "magic_item_request" %}{% include "components/badge.html" with status="info" text="Magic item request" %}<br>{% endif %}{{ message.body|linebreaksbr }}
+{% if message.kind == "stock_request" %}{% include "components/badge.html" with status="info" text="Stock request" %}{% if "shops" not in club_features %} {% include "components/badge.html" with status="warning" text="Waiting: shops are off" %}{% endif %}<br>{% elif message.kind == "starting_request" %}{% include "components/badge.html" with status="info" text="Starting request" %}<br>{% elif message.kind == "magic_item_request" %}{% include "components/badge.html" with status="info" text="Magic item request" %}<br>{% elif message.kind == "reward_request" %}{% include "components/badge.html" with status="info" text="Rewards earned in play" %}<br>{% endif %}{{ message.body|linebreaksbr }}
+{% if message.kind == "reward_request" and message.reward_request %}
+  {% with rr=message.reward_request %}
+  <ul class="small text-muted mb-0 mt-1">
+    {% for l in rr.lines.all %}<li>{{ l.quantity }} × {% if l.item %}{{ l.item.name }}{% else %}{{ l.text }}{% endif %}</li>{% endfor %}
+    {% if rr.coins %}<li>{{ rr.coins|coins }}</li>{% endif %}
+    {% if rr.ask_xp %}<li>{% if rr.xp %}{{ rr.xp }} XP{% else %}XP{% endif %}</li>{% endif %}
+    {% if rr.ask_points %}<li>{% if rr.points %}{{ rr.points }} downtime points{% else %}Downtime points{% endif %}</li>{% endif %}
+  </ul>
+  {% endwith %}
+{% endif %}
 {% if message.kind == "magic_item_request" and message.magic_request %}
   {% with mr=message.magic_request.first %}
   <div class="mt-2">

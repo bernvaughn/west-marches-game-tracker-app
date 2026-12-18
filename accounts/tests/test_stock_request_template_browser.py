@@ -93,11 +93,11 @@ def test_message_new_form_still_has_quick_template_buttons(club, player, charact
     assert 'name="template"' not in html
     assert 'id="id_template"' not in html
     # But the quick-template buttons are present
-    assert 'data-template="loot"' in html
+    assert reverse("rewards:request_new", args=[club.slug, character.pk]) in html
     assert 'data-template="map"' in html
     assert 'data-template="shop"' in html
     assert 'data-template="other"' in html
-    assert "Loot correction" in html
+    assert "Missing rewards" in html
     assert "Map credit" in html
     assert "Shop stock request" in html
     assert "Other" in html

@@ -1,0 +1,22 @@
+{% csrf_token %}
+<input type="hidden" name="filter" value="{{ filter }}">
+<input type="hidden" name="kind" value="{{ kind }}">
+<p>
+  <strong>{{ reward_request.message.sender.user.display_name }}</strong> asked for rewards for
+  <strong>{{ reward_request.character.name }}</strong> from {{ session_label }}.
+</p>
+{% if reward_request.source %}<p class="text-muted mb-2">Source: {{ reward_request.source }}</p>{% endif %}
+<p class="text-muted">{{ reward_request.message.body|linebreaksbr }}</p>
+{% if form.non_field_errors %}
+  <div class="alert alert-danger" role="alert">{{ form.non_field_errors|join:" " }}</div>
+{% endif %}
+{% if decided %}
+  <p class="mb-0">This request was already answered.</p>
+{% else %}
+  <div class="mb-0">
+    <label class="form-label" for="id_note">{{ form.note.label }}</label>
+    <textarea name="note" id="id_note" rows="4" maxlength="500" required class="form-control{% if form.note.errors %} is-invalid{% endif %}">{{ form.note.value|default:"" }}</textarea>
+    {% for error in form.note.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    <div class="form-text">{{ form.note.help_text }}</div>
+  </div>
+{% endif %}
