@@ -9,6 +9,7 @@ from player_characters import life
 from player_characters.models import Character, SelectedCharacter
 from player_characters.selection import selected_character
 from player_characters.selector_context import character_selector_context
+from rewards.models import OutsideRewardsDismissal
 
 pytestmark = pytest.mark.django_db
 
@@ -349,6 +350,7 @@ def test_character_selector_context_todo_requires_request(rf, club, player, char
 @pytest.mark.story("S1")
 def test_character_selector_context_todo_zero_for_living_no_ready(rf, club, player, complete_char):
     """Living character with nothing on Ready card has todo=0."""
+    OutsideRewardsDismissal.objects.create(character=complete_char)
     request = rf.get("/")
     request.club = club
     request.membership = Membership.objects.get(user=player, club=club)
@@ -459,7 +461,8 @@ def test_topbar_selector_no_badge_when_todo_zero(login, club, player, complete_c
     """Complete character keeps an empty slot; the fragment sends it no badge."""
     # Need a second character to make the dropdown appear (also complete)
     membership = Membership.objects.get(user=player, club=club)
-    Character.objects.create(
+    OutsideRewardsDismissal.objects.create(character=complete_char)
+    other = Character.objects.create(
         club=club,
         owner=membership,
         name="Other",
@@ -478,6 +481,7 @@ def test_topbar_selector_no_badge_when_todo_zero(login, club, player, complete_c
         description="Bold",
         starting_equipment_claimed=True,
     )
+    OutsideRewardsDismissal.objects.create(character=other)
     client = login(player)
     html = client.get(f"/c/{club.slug}/characters/directory/").content.decode()
     # Complete character has no info rows -> todo=0, slot keeps the space
