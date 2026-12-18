@@ -7,7 +7,7 @@
 <article class="wm-sheet wm-sheet--page wm-choices">
   <header class="wm-sheet-header">
     <h1>Choices for {{ character.name }}</h1>
-    <p>Pick one value for each choice. Past levels count too. A saved pick needs a game master to change it.</p>
+    <p>Pick one value for each choice. Past levels count too. You can undo your own pick for 24 hours. After that, a game master can change it.</p>
   </header>
   {% flash_messages %}
   {% if block_reason %}
@@ -35,7 +35,7 @@
     <h2 id="choices-waiting">Waiting</h2>
     <p class="small text-muted">Choices you put off. Pick one and save, or put it back.</p>
     {% for card in waiting %}
-    <details class="wm-choices-waiting-row"{% if card.form.errors %} open{% endif %}>
+    <details class="wm-choices-waiting-row"{% if card.open_details %} open{% endif %}>
       <summary>{{ card.summary }}</summary>
       {% include "character_build/_choice_card.html" %}
     </details>
@@ -57,9 +57,16 @@
       {% for s in made %}
       <li class="mb-2">
         <strong>{{ s.label }} &middot; {{ s.feature.name }}</strong>{% if s.feature.choice_count > 1 %} (choice {{ s.slot|add:1 }} of {{ s.feature.choice_count }}){% endif %}:
-        {{ s.pick.value_text }}
+        {{ s.text }}
         {% if s.pick.note %}<span class="text-muted">&mdash; {{ s.pick.note }}</span>{% endif %}
         {% if s.pick.chosen_by %}<small class="text-muted d-block">By {{ s.pick.chosen_by.user.display_name }}, {{ s.pick.chosen_at|date:"j M Y" }}</small>{% endif %}
+        {% if s.can_undo %}
+        <form method="post" action="{% url 'character_build:choice_clear' club.slug character.pk s.feature.pk s.slot %}" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="back" value="choices">
+          <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Undo {{ s.feature.name }} choice {{ s.slot|add:1 }}">Undo</button>
+        </form>
+        {% endif %}
       </li>
       {% endfor %}
     </ul>
