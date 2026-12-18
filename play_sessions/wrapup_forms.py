@@ -16,6 +16,53 @@ from player_characters.forms import BaseItemLineFormSet, ItemLineForm
 BLANK_ROWS = 2
 MAX_ITEM_ROWS = 20
 NO_ONE_PLAYED = "Tick at least one character who played."
+NOT_MARKED = "No one is marked as played yet. Take attendance first."
+
+
+def _plural(n, word):
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _amount_part(amounts, unit):
+    """'300 XP each to 2 characters' or '700 XP in total to 2 characters'."""
+    n = len(amounts)
+    if len(set(amounts)) == 1:
+        return f"{amounts[0]} {unit} each to {_plural(n, 'character')}"
+    return f"{sum(amounts)} {unit} in total to {_plural(n, 'character')}"
+
+
+def give_sentence(xp, points, loot_count, location_count):
+    """Say what Save will give. xp and points are lists of positive per-character amounts."""
+    parts = []
+    if xp:
+        parts.append(_amount_part(xp, "XP"))
+    if points:
+        unit = "downtime point" if len(set(points)) == 1 and points[0] == 1 else "downtime points"
+        if xp and len(points) == len(xp):
+            part = _amount_part(points, unit)
+            parts.append(part.rsplit(" to ", 1)[0])
+        else:
+            parts.append(_amount_part(points, unit))
+    if loot_count:
+        parts.append(f"coins or items to {_plural(loot_count, 'character')}")
+    if location_count:
+        parts.append(f"map credit for {_plural(location_count, 'location')}")
+    if not parts:
+        return "This will give no XP, points, loot or map credit."
+    if len(parts) == 1:
+        joined = parts[0]
+    elif len(parts) == 2:
+        joined = " and ".join(parts)
+    else:
+        joined = ", ".join(parts[:-1]) + ", and " + parts[-1]
+    return f"This will give {joined}."
+
+
+def _positive_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 class WrapupRow:
@@ -29,6 +76,7 @@ class WrapupRow:
         self.xp = form[f"c{character.pk}-xp"]
         self.points = form.fields.get(f"c{character.pk}-points") and form[f"c{character.pk}-points"]
         self.formset = form.formsets[character.pk]
+        self.is_played = bool(self.played.value())
 
 
 class WrapupForm(forms.Form):
@@ -51,7 +99,7 @@ class WrapupForm(forms.Form):
         if self.map_on:
             self.fields["locations"] = forms.ModelMultipleChoiceField(
                 queryset=Location.objects.for_club(club),
-                widget=forms.SelectMultiple,
+                widget=forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
                 required=False,
                 label="Locations to credit",
             )
@@ -76,9 +124,11 @@ class WrapupForm(forms.Form):
         )
 
         self.characters = {}
+        self.marked = False
         for group in attendance_rows(session, club):
             for entry in group["characters"]:
                 char = entry["character"]
+                self.marked = self.marked or bool(entry["checked"])
                 pk = char.pk
                 self.characters[pk] = char
                 self.fields[f"c{pk}-played"] = forms.BooleanField(
@@ -104,7 +154,9 @@ class WrapupForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if not any(cleaned.get(f"c{pk}-played") for pk in self.characters):
+        if not self.marked:
+            self.add_error(None, NOT_MARKED)
+        elif not any(cleaned.get(f"c{pk}-played") for pk in self.characters):
             self.add_error(None, NO_ONE_PLAYED)
         for pk, formset in self.formsets.items():
             if not formset.is_valid():
@@ -117,6 +169,38 @@ class WrapupForm(forms.Form):
                 detail = " ".join(messages) or "Check the items."
                 self.add_error(None, f"{name}: {detail}")
         return cleaned
+
+    @property
+    def played_count(self):
+        return sum(1 for row in self.rows if row.is_played)
+
+    def give_text(self):
+        """The 'This will give' sentence for the current (initial or posted) values."""
+        xp_all = _positive_int(self["xp_all"].value())
+        points_all = _positive_int(self["points_all"].value()) if self.points_on else None
+        xp, points, loot = [], [], 0
+        for row in self.rows:
+            if not row.is_played:
+                continue
+            amount = _positive_int(row.xp.value())
+            amount = xp_all if amount is None else amount
+            if amount and amount > 0:
+                xp.append(amount)
+            if row.points:
+                amount = _positive_int(row.points.value())
+                amount = points_all if amount is None else amount
+                if amount and amount > 0:
+                    points.append(amount)
+            coins = row.coins.value()
+            if isinstance(coins, (list, tuple)):
+                has_coins = any((_positive_int(c) or 0) > 0 for c in coins)
+            else:
+                has_coins = bool(_positive_int(coins))
+            has_items = any(sub["item"].value() for sub in row.formset.forms)
+            if has_coins or has_items:
+                loot += 1
+        places = len(self["locations"].value() or []) if self.map_on else 0
+        return give_sentence(xp, points, loot, places)
 
     def wrapup_data(self):
         cleaned = self.cleaned_data
