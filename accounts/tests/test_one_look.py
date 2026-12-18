@@ -161,21 +161,12 @@ def test_no_raw_date_formats():
 # ---- Rule 3: status (U641) ----
 
 BADGE_ALLOWLIST = {
-    "accounts/templates/accounts/clubs/settings.html": "raw badge; " + L2,
-    "accounts/templates/accounts/invites/links.html": "raw badge; " + L2,
-    "character_options/templates/character_options/_edition_badge.html": "raw badge; " + L2,
-    "downtime/templates/downtime/play/_jobs.html": "raw badge; " + L2,
-    "items/templates/items/_replacement_preview.html": "raw badge; " + L2,
-    "play_sessions/templates/play_sessions/_bringing_button.html": "raw badge; " + L2,
-    "player_items/templates/player_items/_notices.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_consumables.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_map.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_messages.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_notices.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_player_shop.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_section.html": "raw badge; " + L2,
-    "templates/accounts/modals/_buy_potions.html": "raw badge; " + L2,
-    "wishlist/templates/wishlist/_dashboard_wishlist.html": "raw badge; " + L2,
 }
 STATUS_CELL_RE = re.compile(
     r"<td[^>]*>\s*\{\{\s*[\w.]*(?:\.status|get_status_display|\.state|get_state_display)\s*\}\}\s*</td>"
