@@ -17,11 +17,14 @@
 </div>
 {% endif %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Name</th><th>Level</th><th>Class</th><th>Species</th><th>Owner</th></tr></thead>
+  <thead><tr><th>Name</th><th class="d-none d-sm-table-cell">Level</th><th class="d-none d-sm-table-cell">Class</th><th class="d-none d-sm-table-cell">Species</th><th class="d-none d-sm-table-cell">Owner</th></tr></thead>
   <tbody>
   {% for c in characters %}
   {% url 'characters:detail' club.slug c.pk as detail_url %}
-  <tr><td>{% include "components/character_chip.html" with name=c.name url=detail_url %} {% include "player_characters/characters/_life_badge.html" with character=c %}</td><td>{% if c.level %}Level {{ c.level }}{% else %}&mdash;{% endif %}</td><td>{{ c.class_summary|default:"—" }}</td><td>{{ c.species|default:"—" }}</td><td>{{ c.owner.user.display_name }}</td></tr>
+  <tr><td>{% include "components/character_chip.html" with name=c.name url=detail_url %}
+    <div class="wm-char-summary d-sm-none">{{ c.species|default:"" }}{% if c.species and c.class_summary %} · {% endif %}{{ c.class_summary|default:"" }}{% if c.level %}{% if c.species or c.class_summary %} · {% endif %}Level {{ c.level }}{% endif %}</div>
+    {% if c.is_dead %}<div class="wm-char-life">{% include "player_characters/characters/_life_badge.html" with character=c %}</div>{% endif %}
+    <div class="wm-char-owner d-sm-none">Owner: {{ c.owner.user.display_name }}</div></td><td class="d-none d-sm-table-cell">{% if c.level %}{{ c.level }}{% else %}&mdash;{% endif %}</td><td class="d-none d-sm-table-cell">{{ c.class_summary|default:"—" }}</td><td class="d-none d-sm-table-cell">{{ c.species|default:"—" }}</td><td class="d-none d-sm-table-cell">{{ c.owner.user.display_name }}</td></tr>
   {% empty %}
   {% include "components/data_table_empty.html" with cols=5 text=empty_text %}
   {% endfor %}
