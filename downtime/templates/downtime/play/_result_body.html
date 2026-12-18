@@ -19,8 +19,8 @@
     {% endif %}
   {% endif %}
   <p>{{ result.character.name }} now has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>
-  {% if not spin %}
-  {% if next_job %}<p><a class="btn btn-primary" href="{% url 'downtime:play' club.slug %}">Take another job ({{ balance }} point{{ balance|pluralize }} left)</a></p>{% endif %}
-  {% next_todo result.character skip="downtime" %}
-  {% endif %}
 </div>
+{% if not spin %}
+{% if next_job %}<p><a class="btn btn-primary" href="{% url 'downtime:play' club.slug %}">Take another job ({{ balance }} point{{ balance|pluralize }} left)</a></p>{% endif %}
+{% next_todo result.character skip="downtime" %}
+{% endif %}
