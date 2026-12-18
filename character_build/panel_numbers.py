@@ -72,10 +72,15 @@ def context(request, character):
     combat = [(target, "") for target in COMBAT]
     skills = [("save", key) for key, _label in rules.SAVES]
     skills += [("skill", key) for key, _label, _ability in rules.SKILLS]
+    unset = any(getattr(character, key) is None for key, _short, _label in rules.ABILITIES)
+    link = {
+        "label": "Set ability scores" if unset else "Ability scores",
+        "url": reverse("character_build:abilities", args=[club_slug, character.pk]),
+    }
     return {
         "character": character,
         "groups": [
-            {"title": "Ability scores", "numbers": build(abilities)},
+            {"title": "Ability scores", "numbers": build(abilities), "link": link},
             {"title": "Combat", "numbers": build(combat)},
         ],
         "skills": {"title": "Skills and saves", "numbers": build(skills)},
