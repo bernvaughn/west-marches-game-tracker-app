@@ -87,6 +87,8 @@
     {% endif %}{% endfor %}
   </fieldset>
 
+  {% include "character_options/_effects_fields.html" with formset=form.effects_formset %}
+
   <div class="wm-form-actions mt-3">
     <button type="submit" class="btn btn-primary">Save</button>
     {% if form.show_slot_starter %}<button type="submit" name="fill_table" value="third_caster" formaction="#id_level_table" class="btn btn-outline-secondary">Fill third-caster spell slots</button>{% endif %}
