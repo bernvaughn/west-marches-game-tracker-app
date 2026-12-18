@@ -2,8 +2,10 @@
 
 from player_characters.models import Character
 
+from .adjustments import set_adjustment
 from .build import pending_choices
 from .choices import allowed_values, defer_pick, record_pick
+from .models import ProficiencyMark
 
 
 def _pending(character, name):
@@ -35,3 +37,8 @@ def seed(club):
         slot = _pending(aria, "Ranger Subclass")
         if slot:
             defer_pick(aria, slot.feature, slot.slot, aria.owner)
+    if aria:
+        set_adjustment(aria, "passive_perception", "", 1, "Keen-eyed scout.", aria.owner)
+    tilda = Character.objects.filter(club=club, name="Tilda Brightwater").first()
+    if tilda:
+        ProficiencyMark.objects.get_or_create(character=tilda, kind="skill", key="history")
