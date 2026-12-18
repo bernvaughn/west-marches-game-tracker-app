@@ -7,6 +7,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+from character_build.models import CharacterChoice, NumberAdjustment, ProficiencyMark
+from character_build.tests import effect_factories as factories
+from character_options.effects import normalize
+from character_options.models import CharacterClass, Feat, OptionFeature
 from play_sessions import initiative
 from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.models import Character
@@ -66,15 +70,11 @@ def _form_action(response):
     return ""
 
 
-def test_initiative_modifier():
-    class C:
-        dexterity = 14
-
-    assert initiative.initiative_modifier(C) == 2
-    C.dexterity = 9
-    assert initiative.initiative_modifier(C) == -1
-    C.dexterity = None
-    assert initiative.initiative_modifier(C) is None
+def test_initiative_modifier(setup):
+    club, gm, _ = setup
+    assert initiative.initiative_modifier(_char(club, gm, "A", dexterity=14)) == 2
+    assert initiative.initiative_modifier(_char(club, gm, "B", dexterity=9)) == -1
+    assert initiative.initiative_modifier(_char(club, gm, "C")) is None
 
 
 def test_combatant_full_and_blank(setup):
@@ -230,3 +230,135 @@ def test_query_count_is_flat(client, setup):
         counts.append(len(ctx))
     assert counts[0] == counts[1]
     assert counts[1] <= 30
+
+
+U717 = "U717"
+ADVANTAGE = [{"target": "initiative", "amount": "advantage"}]
+
+
+def _hero(club, owner, name="Hero", *, effects=None, **kw):
+    """A fighter with a feat slot and, optionally, a feature with `effects`."""
+    kw.setdefault("dexterity", 14)
+    character = _char(club, owner, name, level=3, armor_class=15, max_hp=20, **kw)
+    fighter = CharacterClass.objects.get_or_create(club=club, name="Fighter")[0]
+    slot = OptionFeature.objects.get_or_create(
+        club=club,
+        character_class=fighter,
+        name="Feat slot",
+        level=1,
+        choice_kind="feat",
+        choice_count=1,
+    )[0]
+    character.class_option = fighter
+    character.save()
+    if effects:
+        OptionFeature.objects.create(
+            club=club,
+            character_class=fighter,
+            name=f"Granted {name}",
+            level=1,
+            effects=normalize(effects),
+        )
+    character.slot = slot
+    return character
+
+
+def _alert(club):
+    return Feat.objects.filter(club=club, name="Alert 2014").first() or factories.alert_2014(club)
+
+
+def _combatant(club, character):
+    return json.loads(initiative.combatants_json(club, [character]))[0]
+
+
+@pytest.mark.story(U717)
+def test_adjustment_line_changes_the_modifier(setup):
+    club, gm, _ = setup
+    hero = _hero(club, gm)
+    NumberAdjustment.objects.create(character=hero, target="initiative", key="", amount=3, note="n")
+    data = _combatant(club, hero)
+    assert data["InitiativeModifier"] == 5
+    assert "InitiativeAdvantage" not in data
+
+
+@pytest.mark.story(U717)
+def test_alert_feat_adds_five(setup):
+    club, gm, _ = setup
+    hero = _hero(club, gm)
+    CharacterChoice.objects.create(character=hero, feature=hero.slot, slot=0, feat=_alert(club))
+    assert _combatant(club, hero)["InitiativeModifier"] == 7
+
+
+@pytest.mark.story(U717)
+def test_advantage_is_sent_only_when_set(setup):
+    club, gm, _ = setup
+    hero = _hero(club, gm, "Quick", effects=ADVANTAGE)
+    plain = _char(club, gm, "Plain", dexterity=14, armor_class=15, max_hp=20)
+    assert _combatant(club, hero)["InitiativeAdvantage"] is True
+    assert initiative.initiative_advantage(hero) is True
+    assert "InitiativeAdvantage" not in _combatant(club, plain)
+    assert initiative.initiative_advantage(plain) is False
+
+
+@pytest.mark.story(U717)
+def test_blank_dexterity_sends_neither_key(setup):
+    club, gm, _ = setup
+    hero = _hero(club, gm, effects=ADVANTAGE, dexterity=None)
+    data = _combatant(club, hero)
+    assert "InitiativeModifier" not in data
+    assert "InitiativeAdvantage" not in data
+
+
+@pytest.mark.story(U717)
+def test_pages_mark_advantage(client, setup):
+    club, gm, session = setup
+    owner = _player(club, "adv", YES, session)
+    _hero(club, owner, effects=ADVANTAGE)
+    client.force_login(gm.user)
+    assert "Init +2 adv." in client.get(_url("initiative_picker", club, session)).content.decode()
+    client.post(_url("initiative_picker", club, session), {"action": "select_yes"})
+    html = client.get(_url("initiative_send", club, session)).content.decode()
+    assert "Init +2 adv." in html
+
+
+def _rich_characters(club, session, count, tag):
+    for i in range(count):
+        owner = _player(club, f"{tag}-{i}", YES, session)
+        hero = _hero(club, owner, f"R{tag}-{i}", effects=ADVANTAGE)
+        CharacterChoice.objects.create(character=hero, feature=hero.slot, slot=0, feat=_alert(club))
+        ProficiencyMark.objects.create(character=hero, kind="skill", key="perception")
+        NumberAdjustment.objects.create(
+            character=hero, target="initiative", key="", amount=1, note="n"
+        )
+
+
+def _count(client, url, method="get", data=None):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    with CaptureQueriesContext(connection) as ctx:
+        getattr(client, method)(url, data or {})
+    return len(ctx)
+
+
+@pytest.mark.story(U717)
+def test_query_count_is_flat_with_worked_numbers(client, setup):
+    club, gm, session = setup
+    client.force_login(gm.user)
+    url = _url("initiative_picker", club, session)
+    client.get(url)
+    counts = []
+    for n, tag in ((5, "a"), (55, "b")):
+        _rich_characters(club, session, n, tag)
+        counts.append(_count(client, url))
+    assert counts[0] == counts[1]
+    assert counts[1] <= 30
+
+
+@pytest.mark.story(U717)
+def test_picker_post_query_count_is_small(client, setup):
+    club, gm, session = setup
+    client.force_login(gm.user)
+    _rich_characters(club, session, 60, "p")
+    url = _url("initiative_picker", club, session)
+    assert _count(client, url, "post", {"action": "select_yes"}) <= 30

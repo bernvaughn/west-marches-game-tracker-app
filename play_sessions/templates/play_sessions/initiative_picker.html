@@ -32,7 +32,7 @@
               <span class="text-muted small">
                 Lv {{ row.level }} · AC {{ row.ac }}{% if row.ac_missing %}<span class="visually-hidden"> not set</span>{% endif %}
                 · HP {{ row.max_hp }}{% if row.hp_missing %}<span class="visually-hidden"> not set</span>{% endif %}
-                · Init {{ row.initiative }}{% if row.initiative_missing %}<span class="visually-hidden"> not set</span>{% endif %}
+                · Init {{ row.initiative }}{% if row.initiative_advantage %} adv.{% endif %}{% if row.initiative_missing %}<span class="visually-hidden"> not set</span>{% endif %}
               </span>
             </span>
           </label>

@@ -7,6 +7,7 @@ Our server sends nothing to Improved Initiative; the browser posts the form.
 
 import json
 
+from character_build import build, numbers
 from player_characters import sheet
 
 from .models import PlayerRSVP
@@ -23,12 +24,15 @@ ROW_OTHER = "other"
 def initiative_modifier(character):
     """The initiative modifier to send, or None when the character has no number.
 
-    This is the ONE place that decides it. Today it is the Dexterity modifier.
-    The open epic "Passive Perception and initiative worked out on the sheet" will
-    swap this body for ``character_build.numbers.sheet_number(character,
-    "initiative").total``, so the sheet and this export agree. Change nothing else.
+    This is the ONE place that decides it. It is the worked initiative from the sheet,
+    adjustment line included.
     """
-    return sheet.ability_modifier(character.dexterity)
+    return numbers.sheet_number(character, "initiative").total
+
+
+def initiative_advantage(character):
+    """True when a counted effect gives advantage on initiative rolls."""
+    return bool(numbers.sheet_number(character, "initiative").advantage)
 
 
 def combatant(club, character):
@@ -44,6 +48,8 @@ def combatant(club, character):
     modifier = initiative_modifier(character)
     if modifier is not None:
         data["InitiativeModifier"] = modifier
+        if initiative_advantage(character):
+            data["InitiativeAdvantage"] = True
     data["Player"] = "player"
     return data
 
@@ -54,8 +60,8 @@ def combatants_json(club, characters):
     )
 
 
-def _row(character, group):
-    modifier = initiative_modifier(character)
+def _row(character, group, *, numbers=True):
+    modifier = initiative_modifier(character) if numbers else None
     return {
         "character": character,
         "group": group,
@@ -66,14 +72,18 @@ def _row(character, group):
         "ac_missing": character.armor_class is None,
         "hp_missing": character.max_hp is None,
         "initiative_missing": modifier is None,
+        "initiative_advantage": modifier is not None and initiative_advantage(character),
     }
 
 
-def picker_rows(club, session):
+def picker_rows(club, session, *, numbers=True):
     """Active characters as rows: Yes first, then Maybe, then everyone else."""
     answers = dict(PlayerRSVP.objects.filter(session=session).values_list("member_id", "answer"))
     rows = []
-    for character in active_characters(club, session):
+    characters = active_characters(club, session)
+    if numbers:
+        build.preload_builds(characters)
+    for character in characters:
         answer = answers.get(character.owner_id)
         if answer == PlayerRSVP.Answer.YES:
             group = ROW_YES
@@ -81,7 +91,7 @@ def picker_rows(club, session):
             group = ROW_MAYBE
         else:
             group = ROW_OTHER
-        rows.append(_row(character, group))
+        rows.append(_row(character, group, numbers=numbers))
     order = {ROW_YES: 0, ROW_MAYBE: 1, ROW_OTHER: 2}
     rows.sort(key=lambda r: order[r["group"]])
     return rows
