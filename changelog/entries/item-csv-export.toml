@@ -1,0 +1,3 @@
+summary = "Club admins can download the item list as a CSV file. The file follows the search and filters on the page and holds every page of items."
+audience = "admin"
+stories = ["U591"]

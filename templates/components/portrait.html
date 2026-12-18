@@ -1,0 +1,6 @@
+{% comment %}portrait: a character's silhouette on a coloured disc.
+   Context: character (required), size (optional: sm, md or lg; default md).
+   Without character.portrait it draws the initial of the name on the same disc.
+   The disc is decorative (aria-hidden): put the name next to it in the page.
+   Example: {% include "components/portrait.html" with character=character size="lg" %}
+{% endcomment %}{% load static %}<span class="wm-portrait wm-portrait--{{ size|default:'md' }} wm-portrait--{{ character.portrait_color|default:'crimson' }}{% if not character.portrait %} wm-portrait--initial{% endif %}" aria-hidden="true">{% if character.portrait %}<svg viewBox="0 0 120 160" focusable="false"><use href="{% static 'img/portraits/' %}{{ character.portrait }}.svg#art"></use></svg>{% else %}{{ character.name|first|upper }}{% endif %}</span>

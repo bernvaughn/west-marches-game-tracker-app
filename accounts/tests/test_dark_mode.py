@@ -71,7 +71,7 @@ def _hex(tokens, name):
     return value
 
 
-@pytest.mark.story("U606")
+@pytest.mark.story("U612")
 @pytest.mark.parametrize("fg,bg", TEXT_PAIRS)
 def test_dark_text_pairs_pass_aa(fg, bg):
     tokens = read_tokens("dark")
@@ -79,14 +79,14 @@ def test_dark_text_pairs_pass_aa(fg, bg):
     assert ratio >= 4.5, f"dark {fg} on {bg} is {ratio:.2f}:1"
 
 
-@pytest.mark.story("U606")
+@pytest.mark.story("U612")
 def test_dark_platinum_chip_stands_out_from_the_page():
     tokens = read_tokens("dark")
     for page in ("surface", "surface-raised"):
         assert contrast_ratio(_hex(tokens, "coin-pp-bg"), _hex(tokens, page)) >= 3
 
 
-@pytest.mark.story("U606")
+@pytest.mark.story("U612")
 def test_dark_block_sets_every_light_colour_token():
     light = read_tokens("light")
     dark = read_tokens("dark")
@@ -105,7 +105,7 @@ def _props(css):
     return {n: v.strip() for n, v in re.findall(r"(--(?:wm|bs)-[a-z0-9-]+)\s*:\s*([^;]+);", css)}
 
 
-@pytest.mark.story("U607")
+@pytest.mark.story("U613")
 def test_print_block_restores_every_light_value():
     css = (ROOT / "static" / "css" / "tokens.css").read_text()
     dark_start = css.index('\n[data-bs-theme="dark"]')
@@ -121,7 +121,7 @@ def test_print_block_restores_every_light_value():
     assert read_print_tokens()["--wm-surface"] == read_tokens("light")["--wm-surface"]
 
 
-@pytest.mark.story("U604")
+@pytest.mark.story("U610")
 @pytest.mark.django_db
 def test_theme_script_loads_first_in_head_without_defer(client):
     html = client.get(reverse("login")).content.decode()
@@ -133,7 +133,7 @@ def test_theme_script_loads_first_in_head_without_defer(client):
     assert "js/theme.js" not in GLOBAL_JS
 
 
-@pytest.mark.story("U605")
+@pytest.mark.story("U611")
 @pytest.mark.django_db
 def test_menu_has_a_labelled_theme_switch(club, club_admin, login):
     resp = login(club_admin).get(reverse("club_home", args=[club.slug]), follow=True)
@@ -146,7 +146,7 @@ def test_menu_has_a_labelled_theme_switch(club, club_admin, login):
         assert f'for="wm-theme-{value}">{label}</label>' in html
 
 
-@pytest.mark.story("U604")
+@pytest.mark.story("U610")
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True)
 def test_theme_follows_device_and_switch_overrides(live_server, club, player):
