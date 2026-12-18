@@ -33,3 +33,5 @@ A new player scans a QR code and lands on the join page. These stories make each
 - The phone and desktop pictures share the same alt text. The page does not jump while they load.
 - The screenshot script makes the phone shots too.Triggering CI
 CI Trigger
+CI Trigger 2
+CI Trigger 3
