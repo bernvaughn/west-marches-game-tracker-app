@@ -56,6 +56,9 @@ def wrapup_status(club, session):
         every row counts. The newsletter row only appears when the newsletter
         feature is available, and the points row only when downtime is on.
         Points is done when a wrap-up is active or attendance points were given.
+        For a tracked session (rewards.states.is_tracked) the loot, XP and points
+        rows are done when played characters exist and none is Open. Only a tracked
+        session has the XP row.
     """
     attendance_rows = list(session.attendance.values_list("character_id", "played"))
     attendance_done = bool(attendance_rows)
@@ -76,8 +79,25 @@ def wrapup_status(club, session):
     recap_done = bool(session.recap.strip())
 
     session_day = core.to_club_local(club, session.starts_at).date()
+    from rewards import states
+
+    tracked = states.is_tracked(session)
+    reward_states = {}
+    if tracked and played_pks:
+        reward_states = states.states_for(club, [(pk, session.pk) for pk in played_pks])
+
+    def _none_open(reward):
+        if not played_pks:
+            return False
+        for row in reward_states.values():
+            value = getattr(row, reward)
+            if value is not None and value.state == states.OPEN:
+                return False
+        return True
+
     loot_done = (
-        bool(played_pks)
+        not tracked
+        and bool(played_pks)
         and LedgerEntry.objects.filter(
             club=club,
             kind=LedgerEntry.Kind.AWARD,
@@ -124,12 +144,23 @@ def wrapup_status(club, session):
         {
             "key": "loot",
             "label": "Award loot",
-            "done": loot_done or wrapped,
+            "done": _none_open("loot") if tracked else (loot_done or wrapped),
             "url": bulk_award_url,
             "link_done": "Award loot",
             "link_todo": "Award loot",
         },
     ]
+    if tracked:
+        rows.append(
+            {
+                "key": "xp",
+                "label": "XP recorded",
+                "done": _none_open("xp"),
+                "url": wrapup_url,
+                "link_done": "Award XP",
+                "link_todo": "Award XP",
+            }
+        )
 
     # Add newsletter row if feature is available
     if newsletter_available(club):
@@ -146,7 +177,8 @@ def wrapup_status(club, session):
 
     if feature_enabled(club, "downtime"):
         points_given = (
-            not wrapped
+            not tracked
+            and not wrapped
             and bool(played_pks)
             and (
                 DowntimePointEntry.objects.filter(
@@ -160,7 +192,7 @@ def wrapup_status(club, session):
             {
                 "key": "points",
                 "label": "Downtime points",
-                "done": wrapped or points_given,
+                "done": _none_open("points") if tracked else (wrapped or points_given),
                 "url": downtime_url,
                 "link_done": "Award downtime points",
                 "link_todo": "Award downtime points",
