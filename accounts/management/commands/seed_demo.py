@@ -72,6 +72,8 @@ class Command(BaseCommand):
 
             # Seed example enchantments and their tags.
             seed_club_enchantments(club)
+            from agent_access import demo as agent_demo
+            agent_demo.seed_srd_features(club)
 
             for module in (
                 characters_demo,
@@ -88,6 +90,9 @@ class Command(BaseCommand):
                 mail_demo,
             ):
                 module.seed(club)
+
+            # Seed invites (skipped in DEMO_MODE).
+            accounts_demo.seed_invites(club)
 
         out = self.stdout.write
         out(f"Demo club ready at /c/{club.slug}/")

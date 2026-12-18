@@ -66,3 +66,45 @@ def seed(*, usable_passwords=True, site_admin=True):
     WhitelistEntry.objects.get_or_create(club=club, email="newplayer@example.com")
 
     return club, password
+
+
+def seed_invites(club):
+    from accounts import demo as accounts_demo
+    from accounts.models import ClubInviteLink, JoinRequest
+    from django.conf import settings
+
+    if not accounts_demo.links_enabled():
+        # In DEMO_MODE, skip invite link seeding entirely.
+        return
+
+    # Live link: look up by label "Discord #recruiting", else create.
+    live_link = ClubInviteLink.objects.filter(club=club, label="Discord #recruiting").first()
+    if not live_link:
+        live_link = accounts_demo.create_link(
+            club, created_by=accounts_demo.gm, days=30, label="Discord #recruiting"
+        )
+
+    # Expired link: look up by label "Autumn one-shot sign-up", else create.
+    expired_link = ClubInviteLink.objects.filter(club=club, label="Autumn one-shot sign-up").first()
+    if not expired_link:
+        expired_link = accounts_demo.create_link(
+            club, created_by=accounts_demo.gm, days=1
+        )
+    expired_link.update(
+        created_at=settings.TZ.now() - settings.DAY * 9,
+        expires_at=settings.TZ.now() - settings.DAY * 2,
+    )
+
+    # Waiting person: user rowan@example.com, display "Rowan", no password, confirmed email.
+    rowan, _ = accounts_demo.seed_user(
+        club,
+        email="rowan@example.com",
+        display_name="Rowan",
+        password=None,
+        must_change_password=False,
+    )
+    # Ensure no JoinRequest exists for this club and user.
+    if not JoinRequest.objects.filter(club=club, user=rowan).exists():
+        accounts_demo.request_to_join(live_link, rowan)
+
+    return None

@@ -1,15 +1,31 @@
-from accounts.models import User
+from ledger.models import LootParcel
+from ledger.services import create_loot_parcel
+from accounts.tests.test_seed_demo import MODELS as ACCOUNTS_MODELS
+from accounts.tests.test_seed_demo import seed as accounts_seed
 
-from .services import Line, record
 
-STARTING_COINS = {"Aria Windrunner": 5000, "Borin Stonefist": 2000}
+def _seed_parcels(club):
+    # Goblin hoard: 1500 coins, Healing potion x1, Torch x2
+    create_loot_parcel(
+        club=club,
+        name="Goblin hoard",
+        coins=1500,
+        items=[
+            ("Healing potion", 1),
+            ("Torch", 2),
+        ],
+    )
+    # Wolf den spoils: 200 coins, Wolf pelt x2
+    create_loot_parcel(
+        club=club,
+        name="Wolf den spoils",
+        coins=200,
+        items=[
+            ("Wolf pelt", 2),
+        ],
+    )
 
 
 def seed(club):
-    from player_characters.models import Character
-
-    gm = User.objects.get(email="gm@example.com")
-    for name, coins in STARTING_COINS.items():
-        character = Character.objects.get(club=club, name=name)
-        if not character.ledger_entries.exists():
-            record(character, "award", [Line(coins=coins)], note="Starting coins", actor=gm)
+    _seed_parcels(club)
+    return None

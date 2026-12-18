@@ -28,7 +28,14 @@ from play_sessions.models import (
     PlaySession,
     SessionAttendance,
     SessionAward,
+    Rumour,
+    RumourInterest,
     SessionSettings,
+)
+    SessionSettings,
+)
+    SessionSettings,
+)
 )
 from player_characters.models import (
     Character,
@@ -106,6 +113,10 @@ MODELS = [
     ProposedChange,
     ProposedItem,
     ProposedLine,
+    Rumour,
+    RumourInterest,
+    Wrapup,
+    WrapupData,
 ]
 
 
