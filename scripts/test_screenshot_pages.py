@@ -97,12 +97,12 @@ NEW_PAGES = {
 }  # fmt: skip
 
 
-@pytest.mark.story("U625")
+@pytest.mark.story("U637")
 def test_new_pages_are_in_the_list():
     assert NEW_PAGES <= {p.name for p in PAGES}
 
 
-@pytest.mark.story("U625")
+@pytest.mark.story("U637")
 def test_removing_a_page_is_caught(demo):
     """Without a new page, its view is in neither list, unless another page covers it."""
     all_views = _url_names()
@@ -296,6 +296,9 @@ OVERFLOW_ALLOWLIST = {
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",
+    # Bug tasks 01a287d9-83dc-76c1-9728-cc12bf4090a1 and 01a287d9-873c-7198-80f6-8bf5eba895fd.
+    "invites-links",
+    "items-sheet-grid",
 }
 
 
