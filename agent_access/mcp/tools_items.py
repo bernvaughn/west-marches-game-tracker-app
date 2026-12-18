@@ -391,10 +391,24 @@ def propose_item_retire(
     name: str = "",
     note: str = "",
     idempotency_key: str = "",
+    replace_with: dict | None = None,
 ) -> dict[str, Any]:
     """Retire a catalogue item by setting retired=True.
 
     Never deletes an item. Nothing changes until a club admin approves it.
+
+    Optional `replace_with` names a replacement, in one of three forms:
+    {"name": "<active item name>"}, {"item_id": N}, or
+    {"base_item_id": N, "enchantment_id": N, "choice": "..."} (choice optional;
+    the enchanted item is made if it does not exist). On approval every copy a
+    character holds becomes the replacement, one for one, with no coin change.
+    The places that name the item (stalls, shop stock, wish lists, loot
+    parcels, starting equipment, open requests, quests, goals) follow it.
+    Refused when the replacement is retired, is the same item, belongs to
+    another club, or the enchantment cannot go on the base item; the error is
+    on `replace_with`. Undo swaps the copies back and skips copies sold, given
+    away or used since; the undo note says how many. Refs ($temp ids) work
+    only in propose_bundle.
 
     Identifies the item by name (case-insensitive). Refused if the item's
     retired status changed since the proposal (stale) at approval time.
@@ -417,6 +431,8 @@ def propose_item_retire(
         raise ToolError("idempotency_key must be at most 200 characters.")
 
     raw = {"name": name}
+    if replace_with is not None:
+        raw["replace_with"] = replace_with
 
     club = ctx.club
 
