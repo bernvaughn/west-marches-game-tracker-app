@@ -20,7 +20,7 @@
     rows.forEach(function (row, i) {
       var out = row.querySelector("[data-chance]");
       if (!out) return;
-      out.textContent = weights[i] && total ? (weights[i] * 100 / total).toFixed(1) + "%" : "-";
+      out.textContent = weights[i] && total ? (weights[i] * 100 / total).toFixed(1) + "%" : "—";
     });
   }
   form.addEventListener("input", update);

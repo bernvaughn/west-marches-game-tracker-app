@@ -4,7 +4,7 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% url 'accounts:index' club.slug as back %}
-{% include "components/page_header.html" with title="Invites" subtitle="Emails that may sign in to this club." back_url=back back_label="People" %}
+{% include "components/page_header.html" with title="Invites" subtitle="Emails that may sign in to this club." back_url=back back_label="Back to people" %}
 {% invites_tabs "email" as tabs %}{% include "components/tab_nav.html" with tabs=tabs label="Invites" %}
 {% if temp_password %}{% include "accounts/_temp_password.html" %}{% endif %}
 <div class="wm-narrow-block">

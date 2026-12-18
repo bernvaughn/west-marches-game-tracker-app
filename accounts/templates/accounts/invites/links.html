@@ -4,7 +4,7 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% url 'accounts:index' club.slug as back %}
-{% include "components/page_header.html" with title="Invites" subtitle="People who open a live link can ask to join. You approve them." back_url=back back_label="People" %}
+{% include "components/page_header.html" with title="Invites" subtitle="People who open a live link can ask to join. You approve them." back_url=back back_label="Back to people" %}
 {% invites_tabs "links" as tabs %}{% include "components/tab_nav.html" with tabs=tabs label="Invites" %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" with title="Make a link" %}

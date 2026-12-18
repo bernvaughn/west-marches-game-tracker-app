@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{% if item %}Edit {{ item.name }}{% else %}New item{% endif %}{% endblock %}
 {% block content %}
-{% if item %}{% include "components/page_header.html" with title="Edit "|add:item.name %}{% else %}{% include "components/page_header.html" with title="New item" %}{% endif %}
 {% url 'items:index' club.slug as back_url %}
+{% if item %}{% include "components/page_header.html" with title="Edit "|add:item.name back_url=back_url back_label="Back to catalogue" %}{% else %}{% include "components/page_header.html" with title="New item" back_url=back_url back_label="Back to catalogue" %}{% endif %}
 {% if next_url %}
 <form method="post" class="wm-form" id="item-form">
   {% csrf_token %}

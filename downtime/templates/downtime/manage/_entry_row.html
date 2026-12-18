@@ -2,7 +2,7 @@
   <summary class="wm-reward-summary">
     <span class="wm-reward-summary-label">{% if f.instance.label %}{{ f.instance.label }}{% elif f.label.value %}{{ f.label.value }}{% else %}New entry{% endif %}</span>
     <span class="wm-reward-summary-weight">Weight {{ f.weight.value|default:"1" }}</span>
-    <span class="wm-reward-summary-chance"><strong data-chance>{% if f.chance is not None %}{{ f.chance|floatformat:1 }}%{% else %}-{% endif %}</strong></span>
+    <span class="wm-reward-summary-chance"><strong data-chance>{% if f.chance is not None %}{{ f.chance|floatformat:1 }}%{% else %}—{% endif %}</strong></span>
     <span class="wm-reward-summary-reward text-muted">{% if f.instance.pk %}{% if f.instance.coins %}{{ f.instance.coins|coins }}{% endif %}{% for n in f.nested.forms %}{% if n.instance.pk %} {{ n.instance.quantity }} x {{ n.instance.item.name }}{% endif %}{% endfor %}{% endif %}</span>
   </summary>
   <div class="wm-reward-entry-body">
