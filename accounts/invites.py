@@ -207,7 +207,12 @@ def accept_offer(offer, user):
             if locked.character_name:
                 require_room(locked.club, "characters")
                 Character.objects.create(
-                    club=locked.club, owner=membership, name=locked.character_name
+                    club=locked.club,
+                    owner=membership,
+                    name=locked.character_name,
+                    level=locked.club.starting_level
+                    if locked.club.require_starting_level
+                    else None,
                 )
             _decide(locked, Status.APPROVED, user)
             offer.status = locked.status
