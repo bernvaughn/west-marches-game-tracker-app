@@ -6,6 +6,7 @@ from core.admin_safety import DeleteBlockedByHistoryMixin
 from .models import (
     Club,
     ClubInviteLink,
+    ClubPosterSettings,
     ClubTransfer,
     JoinRequest,
     Membership,
@@ -139,6 +140,14 @@ class ClubInviteLinkAdmin(ReadOnlyAdmin):
     list_display = ["club", "label", "created_by", "created_at", "expires_at", "disabled_at"]
     search_fields = ["club__name", "label"]
     ordering = ["-created_at"]
+
+
+@admin.register(ClubPosterSettings)
+class ClubPosterSettingsAdmin(ReadOnlyAdmin):
+    """Which club numbers each club's invite poster shows."""
+
+    list_display = ["club", "updated_at"]
+    search_fields = ["club__name"]
 
 
 @admin.register(JoinRequest)

@@ -23,6 +23,7 @@
     <p><a href="{% url 'club_home' club.slug %}">Open {{ club.name }}</a></p>
     {% elif state == "waiting" %}
     <div class="alert alert-info" role="status">Your request is waiting for a club admin.</div>
+    {% include "accounts/invites/_while_you_wait.html" %}
     {% elif state == "offer" %}
     <div class="alert alert-info" role="alert">
       This club invited you. Accept it on your home page.
