@@ -176,6 +176,16 @@ def test_close_leaves_a_finished_goal_alone(club, game_master, login, make_goal)
     assert goal.closed_at is None
 
 
+@pytest.mark.parametrize("name", ["create", "edit", "close"])
+def test_player_gets_403(club, player, login, make_goal, name):
+    goal = make_goal(club, points=1)
+    url = {"create": _create_url, "edit": _edit_url, "close": _close_url}[name]
+    url = url(club) if name == "create" else url(club, goal)
+    client = login(player)
+    assert client.get(url).status_code == 403
+    assert client.post(url).status_code == 403
+
+
 @pytest.mark.parametrize("name", ["edit", "close"])
 def test_other_club_goal_gives_404(club, other_club, game_master, login, make_goal, name):
     goal = make_goal(other_club, points=1)
