@@ -302,6 +302,7 @@ CLIPPED_INPUT_ALLOWLIST = {
 }
 ROOT = Path(__file__).resolve().parent.parent
 
+
 def _fail_lines(stdout):
     return [line for line in stdout.splitlines() if line.startswith("FAIL ")]
 
