@@ -296,7 +296,7 @@ OVERFLOW_ALLOWLIST = {
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",
-    # Bug tasks 01a287d9-83dc-76c1-9728-cc12bf4090a1 and 01a287d9-873c-7198-80f6-8bf5eba895fd.,
+    # Bug task 01a287d9-873c-7198-80f6-8bf5eba895fd (items-sheet-grid).
     "items-sheet-grid",
 }
 
