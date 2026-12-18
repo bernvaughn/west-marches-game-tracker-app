@@ -1,3 +1,4 @@
 summary = "The attendance report now lists every character that is not retired, with zero for those who never played. Its date boxes are labelled From and To."
 audience = "admin"
 stories = ["U658"]
+

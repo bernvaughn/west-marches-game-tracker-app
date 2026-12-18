@@ -84,7 +84,7 @@ def character_rows(club, qs):
     Sorted by sessions descending, then name case-insensitively.
     """
     counts = dict(
-        qs.order_by("character_id")
+        qs.order_by()
         .values("character_id")
         .annotate(n=Count("session_id", distinct=True))
         .values_list("character_id", "n")
