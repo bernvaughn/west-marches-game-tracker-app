@@ -27,7 +27,7 @@
       </td>
       <td class="text-center">
         {% if template.is_active %}
-        <span class="badge bg-success">Active</span>
+        {% include "components/badge.html" with status="success" text="Active" %}
         {% else %}
         <form method="post" action="{% url 'starting_equipment:template_set_active' club.slug template.pk %}">
           {% csrf_token %}

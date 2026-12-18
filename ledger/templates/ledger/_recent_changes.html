@@ -11,6 +11,6 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="wm-sheet-note">No consumes or adjustments in the last 30 days.</p>
+  {% include "components/empty_state.html" with compact=True text="No consumes or adjustments in the last 30 days." icon="clock-history" %}
   {% endif %}
 </section>

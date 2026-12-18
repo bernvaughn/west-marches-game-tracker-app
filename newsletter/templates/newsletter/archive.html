@@ -42,7 +42,7 @@
   {% endfor %}
 </ul>
 {% else %}
-<p class="text-muted">No published issues yet.</p>
+{% include "components/empty_state.html" with text="No published issues yet. A GM publishes one from a session page." %}
 {% endif %}
 
 {% if page_obj.has_other_pages %}

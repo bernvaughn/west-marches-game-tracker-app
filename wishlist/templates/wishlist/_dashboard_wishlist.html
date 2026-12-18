@@ -11,6 +11,7 @@
     <span class="badge text-bg-primary badge-pill">{{ provider_context.rows|length }}</span>
   </div>
   <div class="card-body p-0">
+    {% if provider_context.rows %}
     <ul class="list-group list-group-flush">
       {% for row in provider_context.rows %}
       <li class="list-group-item wm-wishlist-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
@@ -47,11 +48,10 @@
           </form>
         </div>
       </li>
-      {% empty %}
-      <li class="list-group-item text-center py-4 text-muted small">
-        No wishes yet.
-      </li>
       {% endfor %}
     </ul>
+    {% else %}
+    <div class="p-3">{% include "components/empty_state.html" with compact=True icon="star" text="No wishes yet. Press the star on an item to add it here." %}</div>
+    {% endif %}
   </div>
 </div>

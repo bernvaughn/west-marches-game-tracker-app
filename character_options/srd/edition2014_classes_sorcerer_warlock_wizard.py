@@ -9,7 +9,13 @@ Spell lists and per-rest choices stay as text. Uses, rests and class-table colum
 number fields.
 """
 
-from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
+from character_options.srd import (
+    SrdClass,
+    SrdFeature,
+    SrdOption,
+    SrdSubclass,
+    max_hp_per_class_level,
+)
 
 EDITION = "2014"
 
@@ -220,6 +226,7 @@ SORCERER = SrdClass(
                     1,
                     "Hit point maximum rises by 1 per Sorcerer level. Without armor, your base "
                     "AC is 13 plus your Dexterity modifier.",
+                    effects=(max_hp_per_class_level(1),),
                 ),
                 SrdFeature(
                     "Elemental Affinity",

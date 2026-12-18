@@ -4,9 +4,10 @@
 
 {% block body %}
 {% url 'starting_equipment:template_detail' club.slug template.pk as back_url %}
-{% include "components/page_header.html" with title=page_title subtitle=template.name back_url=back_url back_label="Template" action_url=create_url action_label="Add entry" action_icon="plus-lg" %}
+{% include "components/page_header.html" with title=page_title subtitle=template.name back_url=back_url back_label="Back to template" action_url=create_url action_label="Add entry" action_icon="plus-lg" %}
 
 {% if entries %}
+<div class="wm-table-scroll">
 <table class="table table-striped align-middle sm">
   <thead>
     <tr>
@@ -81,6 +82,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
 {% include "components/empty_state.html" with text="No entries yet." action_url=create_url action_label="Add entry" %}
 {% endif %}

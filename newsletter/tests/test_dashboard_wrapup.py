@@ -549,9 +549,8 @@ class TestWrapupNewsletterRow:
         _set_release_cutoff(FIXED_NOW - timedelta(days=30))
         session = _eligible_session(nl_club, days_ago=3)
         status = wrapup_status(nl_club, session)
-        # attendance, recap, loot, newsletter = 4 rows with done != None
-        # points has done=None and is not counted in total
-        assert status["total"] == 4
+        # attendance, recap, loot, newsletter, points: every row counts
+        assert status["total"] == 5
         assert status["done_count"] == 0
         assert status["all_done"] is False
 
@@ -585,9 +584,14 @@ class TestWrapupNewsletterRow:
             kind=NewsletterIssue.Kind.POST,
             status=NewsletterIssue.Status.PUBLISHED,
         )
+        from downtime.models import DowntimePointEntry
+
+        DowntimePointEntry.objects.create(
+            character=char, delta=1, kind="award", source=f"play_session:{session.pk}"
+        )
         status = wrapup_status(nl_club, session)
-        assert status["done_count"] == 4
-        assert status["total"] == 4
+        assert status["done_count"] == 5
+        assert status["total"] == 5
         assert status["all_done"] is True
 
 

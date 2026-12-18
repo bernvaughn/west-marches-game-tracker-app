@@ -1,0 +1,104 @@
+"""Tests for the one-save club settings page (U655)."""
+
+import pytest
+from django.urls import reverse
+
+from accounts.features import FEATURES, feature_enabled, set_feature
+from accounts.forms.club_settings import FeaturesForm
+from items.models import ClubWeightSettings
+
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U655")]
+
+
+def _url(club):
+    return reverse("accounts:club_settings", args=[club.slug])
+
+
+def _post_data(club, **changes):
+    """POST data for the whole page: the current state plus the change under test."""
+    weight, _ = ClubWeightSettings.objects.get_or_create(club=club)
+    data = {
+        "form": "all",
+        "timezone": club.timezone,
+        "rules_edition": club.rules_edition,
+        "starting_level": club.starting_level,
+    }
+    if club.require_starting_level:
+        data["require_starting_level"] = "on"
+    if weight.count_coin_weight:
+        data["count_coin_weight"] = "on"
+    if feature_enabled(club, "pets"):
+        data["pet_sale_percent"] = club.pet_sale_percent
+    for field in FeaturesForm(club):
+        if field.value():
+            data[field.name] = "on"
+    data.update(changes)
+    return data
+
+
+def test_one_post_saves_timezone_rules_and_weight(club_admin, login, club):
+    c = login(club_admin)
+    other = "Europe/London" if club.timezone != "Europe/London" else "UTC"
+    edition = "2014" if club.rules_edition != "2014" else "2024"
+    data = _post_data(club, timezone=other, rules_edition=edition, count_coin_weight="on")
+    r = c.post(_url(club), data)
+    assert r.status_code == 302
+    club.refresh_from_db()
+    assert club.timezone == other
+    assert club.rules_edition == edition
+    assert ClubWeightSettings.objects.get(club=club).count_coin_weight is True
+
+
+def test_error_in_one_part_saves_nothing(club_admin, login, club):
+    c = login(club_admin)
+    old = club.timezone
+    other = "Europe/London" if old != "Europe/London" else "UTC"
+    r = c.post(_url(club), _post_data(club, timezone=other, starting_level="0"))
+    assert r.status_code == 200
+    assert "Nothing was saved" in r.content.decode()
+    club.refresh_from_db()
+    assert club.timezone == old
+
+
+def test_turning_a_feature_off_asks_to_confirm(club_admin, login, club):
+    set_feature(club, "shops", True)
+    c = login(club_admin)
+    other = "Europe/London" if club.timezone != "Europe/London" else "UTC"
+    data = _post_data(club, timezone=other)
+    del data["feature_shops"]
+    r = c.post(_url(club), data)
+    assert r.status_code == 200
+    assert 'id="features-confirm"' in r.content.decode()
+    club.refresh_from_db()
+    assert club.timezone != other
+    assert feature_enabled(club, "shops")
+    data["confirm"] = "1"
+    assert c.post(_url(club), data).status_code == 302
+    club.refresh_from_db()
+    assert club.timezone == other
+    assert not feature_enabled(club, "shops")
+
+
+def test_page_has_one_primary_button_in_save_bar(club_admin, login, club):
+    body = login(club_admin).get(_url(club)).content.decode()
+    assert body.count("btn-primary") == 1
+    bar = body[body.index("wm-save-bar") :]
+    assert "btn-primary" in bar[: bar.index("</div>")]
+    assert body.count('name="form" value="all"') == 1
+
+
+def test_other_settings_links_follow_features(club_admin, login, club):
+    c = login(club_admin)
+    set_feature(club, "sessions", True)
+    set_feature(club, "shops", True)
+    body = c.get(_url(club)).content.decode()
+    assert "Session settings (attendance points, default location)" in body
+    assert reverse("shops:manage_list", args=[club.slug]) + "#street-settings" in body
+    set_feature(club, "shops", False)
+    body = c.get(_url(club)).content.decode()
+    assert "Shop settings (street gaps)" not in body
+    assert "Session settings" in body
+    for key in [f.key for f in FEATURES if f.key in ("sessions", "shops")]:
+        set_feature(club, key, False)
+    body = c.get(_url(club)).content.decode()
+    assert "Other settings" not in body

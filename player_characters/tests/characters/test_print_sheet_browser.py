@@ -103,7 +103,7 @@ def test_print_card_dropdown_opens_without_console_error(
     with sync_playwright() as pw:
         browser, page, errors = _open_sheet(pw, live_server, session_id, url)
         try:
-            toggle = page.locator('[aria-label="Print card"]').first
+            toggle = page.locator(".wm-row-menu-toggle").first
             expect(toggle).to_be_visible()
 
             toggle.click()

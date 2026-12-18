@@ -578,3 +578,54 @@ def test_map_option_prints_character_view(login, club, player, funded):
 def test_map_option_without_maps(login, club, player, funded):
     body = login(player).get(pack_url(club, funded) + "?map=1").content.decode()
     assert "No maps to print." in body
+
+
+@pytest.mark.story("S10")
+def test_pack_owner_name_shows_player_not_character(login, club, player, funded, item):
+    """Session pack shows owner_name (player's display name), not owner (character name).
+
+    Before the fix, the pack printed {{ owner }} (character name) like "Played by Aria".
+    After the fix, it prints {{ owner_name }} (player's display name) like "Played by Player".
+    The card footer still shows the character name via the unchanged `owner` context.
+    """
+    body = login(player).get(pack_url(club, funded)).content.decode()
+    # Header should show player's name, not character's name
+    assert "Played by Player" in body
+    assert "Played by Aria" not in body
+    # Card footer should still show character name
+    assert "Aria ·" in body
+
+
+@pytest.mark.story("S10")
+def test_print_options_box_removed_when_map_off(login, club, player, funded):
+    """Print Options box is removed entirely, Map not listed when off."""
+    url = reverse("characters:print_session_pack", args=[club.slug, funded.pk])
+    response = login(player).post(url, data={"sheet": "1", "items": "1", "quests": "1"})
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "wm-print-options" not in body
+    assert "Print Options" not in body
+    assert "wm-map-print" not in body
+
+
+@pytest.mark.story("S10")
+def test_quests_section_in_grid_without_pass_rule(login, club, player, funded, item):
+    """Quest notices are wrapped in a board grid without <hr class="wm-pass-rule">."""
+    from quests.models import Quest, QuestRequirement, QuestReward
+
+    quest = Quest.objects.create(
+        club=club,
+        name="Deliver the crates",
+        start_date=timezone.localdate() - timedelta(days=1),
+        max_completions=3,
+    )
+    QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
+    QuestReward.objects.create(quest=quest, coins=50)
+
+    url = reverse("characters:print_session_pack", args=[club.slug, funded.pk]) + "?items=0"
+    response = login(player).get(url)
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Deliver the crates" in body
+    assert '<ul class="wm-board-grid">' in body
+    assert '<hr class="wm-pass-rule">' not in body

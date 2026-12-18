@@ -85,7 +85,6 @@ def test_wordmark_on_every_card(club, login, player, owned, item, second_item):
 def test_owner_only_button(club, login, request, owned, item):
     url = consume_url(club, owned, item)
     assert url in _body(club, login, request.getfixturevalue("player"), sheet_url(club, owned))
-    assert TIP in _body(club, login, request.getfixturevalue("player"), sheet_url(club, owned))
     for who in ("game_master", "club_admin"):
         assert url not in _body(club, login, request.getfixturevalue(who), sheet_url(club, owned))
 

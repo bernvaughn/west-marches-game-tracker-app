@@ -1,12 +1,14 @@
 """Invite links, join requests and email offers to join a club."""
 
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models.functions import Lower
 from django.utils import timezone
 
-from .models import ClubInviteLink, JoinRequest, Membership, User
+from .models import ClubInviteLink, JoinRequest, Membership, User, WhitelistEntry
 from .passwords import get_or_create_member
 from .plan_limits import require_room
 
@@ -258,3 +260,95 @@ def pending_for_user(user):
         expires_at__gt=timezone.now(),
         club__archived_at__isnull=True,
     ).select_related("club")
+
+
+def withdraw(offer, *, by):
+    """Take back an email offer that nobody answered yet."""
+    with transaction.atomic():
+        jr = JoinRequest.objects.select_for_update().get(pk=offer.pk)
+        if jr.source != Source.EMAIL or jr.status not in (Status.PENDING, Status.EXPIRED):
+            raise InviteError("This invitation is no longer open.")
+        _decide(jr, Status.WITHDRAWN, by)
+        # An older expired offer to the same person must not show up once this one is gone.
+        JoinRequest.objects.filter(
+            club_id=jr.club_id, user_id=jr.user_id, source=Source.EMAIL, status=Status.EXPIRED
+        ).update(status=Status.WITHDRAWN, decided_at=jr.decided_at, decided_by=by)
+    offer.status = jr.status
+    return offer
+
+
+@dataclass
+class InviteRow:
+    kind: str  # "offer" or "account"
+    pk: int
+    email: str
+    invited: datetime
+    status: str  # invited, joined, expired or declined
+    can_resend: bool = False
+    can_remove: bool = False
+
+    @property
+    def status_text(self):
+        return self.status.capitalize()
+
+    @property
+    def badge(self):
+        return {"invited": "pending", "joined": "approved"}.get(self.status, self.status)
+
+
+def _offer_status(offer):
+    if offer.status == Status.APPROVED:
+        return "joined"
+    if offer.status == Status.DECLINED:
+        return "declined"
+    if offer.status == Status.EXPIRED or offer.is_expired():
+        return "expired"
+    return "invited"
+
+
+def invite_rows(club):
+    """One row per invited email: offers to existing accounts and new-account entries."""
+    rows = []
+    seen = set()
+    offers = (
+        JoinRequest.objects.for_club(club)
+        .filter(source=Source.EMAIL)
+        .exclude(status=Status.WITHDRAWN)
+        .select_related("user")
+        .order_by("-created_at", "-pk")
+    )
+    for offer in offers:
+        if offer.user_id in seen:
+            continue
+        seen.add(offer.user_id)
+        status = _offer_status(offer)
+        open_ = status in ("invited", "expired")
+        rows.append(
+            InviteRow("offer", offer.pk, offer.user.email, offer.created_at, status, open_, open_)
+        )
+    offer_emails = {r.email.lower() for r in rows}
+    entries = [
+        e for e in WhitelistEntry.objects.for_club(club) if e.email.lower() not in offer_emails
+    ]
+    users = {
+        u.email.lower(): u
+        for u in User.objects.annotate(lowered=Lower("email")).filter(
+            lowered__in=[e.email.lower() for e in entries]
+        )
+    }
+    member_ids = set(
+        Membership.objects.current()
+        .filter(club=club, user__in=users.values())
+        .values_list("user_id", flat=True)
+    )
+    for entry in entries:
+        user = users.get(entry.email.lower())
+        if user is None or user.pk not in member_ids:
+            continue
+        status = "invited" if user.last_login is None else "joined"
+        open_ = status == "invited" and user.pk != club.owner_id
+        rows.append(
+            InviteRow("account", entry.pk, entry.email, entry.created, status, open_, open_)
+        )
+    rows.sort(key=lambda r: (-r.invited.timestamp(), r.email.lower()))
+    return rows

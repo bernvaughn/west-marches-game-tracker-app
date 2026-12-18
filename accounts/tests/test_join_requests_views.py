@@ -26,7 +26,7 @@ def test_page_lists_requests_and_offers(club, club_admin, login):
     body = r.content.decode()
     assert r.status_code == 200
     assert "Ada Asker" in body and "asker@example.com" in body and "Flyer" in body
-    assert guest.email in body
+    assert guest.email not in body
     assert body.count("Approve ") == 1
 
 

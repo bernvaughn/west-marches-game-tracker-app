@@ -31,7 +31,7 @@ MEASURE = """
       if (tops.size > 1) split.push(match[0]);
     }
   }
-  const actions = Array.from(row.querySelectorAll('.wm-row-actions .btn, .wm-favorite-btn'))
+  const actions = Array.from(row.querySelectorAll('.wm-row-actions .btn'))
     .map(el => el.getBoundingClientRect())
     .map(r => ({width: r.width, height: r.height, left: r.left, right: r.right}));
   return {

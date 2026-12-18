@@ -17,7 +17,6 @@ class RecapForm(forms.ModelForm):
         }
         labels = {
             "recap": "Recap",
-            "gm_notes": "GM notes",
         }
         help_texts = {
             "gm_notes": "Only game masters and club admins can see this",

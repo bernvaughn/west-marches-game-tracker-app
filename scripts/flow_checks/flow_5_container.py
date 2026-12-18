@@ -51,12 +51,12 @@ CLUB_HOME = "/c/demo/"
 PACK_CONTENTS = [
     ("Backpack", 1),
     ("Bedroll", 1),
-    ("Mess kit", 1),
+    ("Oil (flask)", 2),
+    ("Ration", 10),
+    ("Rope", 1),
     ("Tinderbox", 1),
     ("Torch", 10),
-    ("Ration", 10),
     ("Waterskin", 1),
-    ("Hempen rope (50 ft)", 1),
 ]
 
 # Extra rows added to the fresh demo database: 5 Explorer's Packs and the cache for Aria.
@@ -241,6 +241,12 @@ class Walker:
         return [el.inner_text() for el in self.reveal_items().all()]
 
 
+def open_row_menu(item):
+    """Open the Actions menu of the inventory row that holds `item`, so the item can be clicked."""
+    item.locator("xpath=ancestor::tr[1]").locator(".wm-row-menu-toggle").click()
+    item.wait_for(state="visible")
+
+
 def open_form(row):
     """The Open form on a row. The favourite star form is a second form on the same row."""
     return row.locator("form:has(button:has-text('Open'))")
@@ -280,21 +286,17 @@ def check_sheet_baseline(w: Walker) -> dict:
         f"{sheet['coins_text']} pack={pack_available}",
         ok and sheet["cp"] is not None and sheet["cp"] > 0 and pack_available == 5,
     )
-    # Open button on the pack row: aria-label and tooltip.
+    # Open button on the pack row: aria-label.
     row = pack_row(w)
     open_btn = row.locator("form button:has-text('Open')")
     w.open_url = open_form(row).get_attribute("action")
-    tooltip = open_btn.first.get_attribute("data-bs-original-title") if open_btn.count() else None
     w.ck(
         "Open button present on the pack row",
-        "1 button with aria-label + tooltip",
+        "1 button with aria-label",
         f"count={open_btn.count()} "
-        f"aria-label={open_btn.first.get_attribute('aria-label') if open_btn.count() else None!r} "
-        f"tooltip={tooltip!r}",
+        f"aria-label={open_btn.first.get_attribute('aria-label') if open_btn.count() else None!r}",
         open_btn.count() == 1
-        and open_btn.first.get_attribute("aria-label") == "Open Explorer's Pack"
-        and tooltip
-        and "Open this container" in tooltip,
+        and open_btn.first.get_attribute("aria-label") == "Open Explorer's Pack",
     )
     return sheet
 
@@ -304,7 +306,7 @@ def check_favourite_star(w: Walker) -> None:
     page = w.page
 
     def star():
-        return pack_row(w).locator(".wm-favorite-btn")
+        return pack_row(w).locator("button.wm-row-menu-favorite")
 
     w.ck("favourite star present on the pack row", "1", star().count(), star().count() == 1)
     if star().count() != 1:
@@ -312,6 +314,7 @@ def check_favourite_star(w: Walker) -> None:
     start = star().get_attribute("aria-pressed")
     flipped = "false" if start == "true" else "true"
     for step, want in (("on", flipped), ("off", start)):
+        open_row_menu(star())
         star().click()
         page.wait_for_load_state("networkidle")
         wait_until(lambda want=want: star().get_attribute("aria-pressed") == want, 10, 0.2)
@@ -351,6 +354,7 @@ def check_open_and_reveal(w: Walker) -> int:
     page = w.page
     row = pack_row(w)
     open_btn = row.locator("form button:has-text('Open')")
+    open_row_menu(open_btn.first)
     w.ck("Open button enabled", "enabled", open_btn.is_enabled(), open_btn.is_enabled())
     open_btn.first.click()
     opened = w.wait_for_modal()
@@ -505,6 +509,7 @@ def check_close_controls(w: Walker, pack: int) -> tuple[int, int]:
                 True,
             )
             continue
+        open_row_menu(open_btn.first)
         open_btn.first.click()
         opened = w.wait_for_modal()
         w.ck(f"open for {close_control}", "modal opens", "open" if opened else "no modal", opened)
@@ -608,6 +613,7 @@ def check_stale_second_open(w: Walker) -> None:
         for n in range(pack):
             if open_btn.count() != 1:
                 break
+            open_row_menu(open_btn.first)
             open_btn.first.click()
             tab2_wait = wait_until(lambda: tab2.locator("#app-modal.show").count() > 0, 15, 0.2)
             w.ck(
@@ -640,6 +646,7 @@ def check_stale_second_open(w: Walker) -> None:
         )
         if stale_present:
             mark = w.rec.mark()
+            open_row_menu(open_btn.first)
             open_btn.first.click()
             opened = w.wait_for_modal()
             page.wait_for_timeout(700)
@@ -699,6 +706,7 @@ def check_enchanted_cache(w: Walker) -> None:
     w.ck("cache Open button present", "1", open_btn.count(), open_btn.count() == 1)
     if open_btn.count() != 1:
         return
+    open_row_menu(open_btn.first)
     open_btn.first.click()
     opened = w.wait_for_modal()
     w.ck("cache Open opens the result modal", "modal shows", opened, opened)

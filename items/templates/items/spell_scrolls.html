@@ -6,7 +6,7 @@
 {% block content %}
 {% url "items:index" club.slug as index_url %}
 
-{% include "components/page_header.html" with title="Add spell scrolls" subtitle=club.name action_url=index_url action_label="Back to catalogue" %}
+{% include "components/page_header.html" with title="Add spell scrolls" subtitle=club.name back_url=index_url back_label="Back to catalogue" %}
 
 <p class="wm-text-sm text-muted">
   Import one "Spell Scroll: <spell>" item per SRD 5.2.1 spell for the levels you

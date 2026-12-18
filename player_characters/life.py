@@ -17,6 +17,7 @@ Inventory lock:
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from accounts.plan_limits import require_room
 from player_characters.models import Character, CharacterStatusChange
@@ -55,7 +56,7 @@ def _life_block_reason(character):
     if character.is_archived:
         return f"{character.name} is archived"
     if character.is_dead:
-        return f"{character.name} died on {character.died_on.isoformat()}"
+        return f"{character.name} died on {date_format(character.died_on, 'DATE_FORMAT')}"
     return ""
 
 

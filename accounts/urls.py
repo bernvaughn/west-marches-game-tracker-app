@@ -13,6 +13,7 @@ from .views import (
     dashboard_quests,
     dashboard_quick_actions,
     inbox,
+    invites_manage,
     passwords,
     people,
     pins,
@@ -65,6 +66,16 @@ urlpatterns = [
         name="consumable_consume_partial",
     ),
     path("invited/", people.whitelist, name="whitelist"),
+    path(
+        "invited/<slug:kind>/<int:pk>/resend/",
+        invites_manage.invite_resend,
+        name="invite_resend",
+    ),
+    path(
+        "invited/<slug:kind>/<int:pk>/remove/",
+        invites_manage.invite_remove,
+        name="invite_remove",
+    ),
     path(
         "whitelist/",
         RedirectView.as_view(pattern_name="accounts:whitelist", permanent=True, query_string=True),

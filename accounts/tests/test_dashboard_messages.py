@@ -71,8 +71,8 @@ def test_dashboard_my_messages_shows_subject_date_status(
     # Subject (truncated to 50 chars)
     assert "Hello admins, I need help!" in content
     # Status badges
-    assert "Open" in content
-    assert "Handled" in content
+    assert "Waiting for a reply" in content
+    assert "Answered" in content
     # Date format matches Latest awards (j M Y), no time
     import re
 
@@ -80,7 +80,26 @@ def test_dashboard_my_messages_shows_subject_date_status(
     assert not re.search(r"\d{2}:\d{2}", content)
 
 
+@pytest.mark.story("U695")
+def test_dashboard_my_messages_use_player_words_and_gm_inbox_keeps_its_own(
+    club, club_admin, player, character, player_with_messages, login, dashboard_url
+):
+    """Player sees who acts next; the game master inbox keeps Open and Handled."""
+    content = login(player).get(dashboard_url(club.slug)).content.decode()
+    assert "Waiting for a reply" in content
+    assert "Answered" in content
+    assert "wm-badge--warning" in content
+    assert "wm-badge--success" in content
+
+    inbox = login(club_admin).get(reverse("accounts:message_inbox", args=[club.slug]))
+    inbox_content = inbox.content.decode()
+    assert "Open" in inbox_content
+    assert "Handled" in inbox_content
+    assert "Waiting for a reply" not in inbox_content
+
+
 @pytest.mark.story("S9")
+@pytest.mark.story("U641")
 def test_dashboard_my_messages_status_badge_classes(
     club, player, character, player_with_messages, login, dashboard_url
 ):
@@ -88,10 +107,10 @@ def test_dashboard_my_messages_status_badge_classes(
     c = login(player)
     resp = c.get(dashboard_url(club.slug))
     content = resp.content.decode()
-    # Open -> text-bg-warning
-    assert "text-bg-warning" in content
-    # Handled -> text-bg-success
-    assert "text-bg-success" in content
+    # Open -> warning pill
+    assert "wm-badge--warning" in content
+    # Handled -> success pill
+    assert "wm-badge--success" in content
 
 
 @pytest.mark.story("S9")
@@ -286,3 +305,28 @@ def test_dashboard_my_messages_order_by_created_desc(club, player, character, lo
 
     # Third (newest) should appear first
     assert pos3 < pos2 < pos1
+
+
+@pytest.mark.story("U691")
+def test_dashboard_my_messages_two_rows_have_no_see_all(
+    club, player, character, player_with_messages, login, dashboard_url
+):
+    """Two messages show as two rows with no fold."""
+    content = login(player).get(dashboard_url(club.slug)).content.decode()
+    assert "wm-dashboard-more" not in content
+    assert "See all" not in content
+
+
+@pytest.mark.story("U691")
+def test_dashboard_my_messages_rest_sit_in_details(club, player, character, login, dashboard_url):
+    """With three messages, two rows show and the oldest sits in the fold."""
+    mem = _mem(player, club)
+    for body in ("First message", "Second message", "Third message"):
+        Message.objects.create(club=club, sender=mem, character=character, body=body)
+
+    content = login(player).get(dashboard_url(club.slug)).content.decode()
+    fold = content.index('<details class="wm-dashboard-more">')
+    assert "See all 3 messages" in content
+    assert content.index("Third message") < fold
+    assert content.index("Second message") < fold
+    assert content.index("First message") > fold

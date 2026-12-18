@@ -2020,7 +2020,7 @@ def test_review_page_retire_shows_diff_and_preview(gm_connection, club_admin, cl
     content = response.content.decode()
     assert "Herbs" in content
     assert "End date" in content
-    assert "2026-01-01" in content
+    assert "1 Jan 2026" in content
 
 
 def test_review_page_retire_shows_requirements_and_rewards(

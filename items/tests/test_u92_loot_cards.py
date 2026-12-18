@@ -1,6 +1,7 @@
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from items.models import Item
 from ledger.models import LedgerEntry, LedgerLine
@@ -133,7 +134,7 @@ def test_print_cap_exactly_ok(login, club, game_master, item):
 
 def test_print_footer_loot_and_date(login, club, game_master, item):
     r, body = get(login, game_master, url("loot_cards_print", club, **{f"qty_{item.pk}": 1}))
-    today = timezone.localdate().strftime("%Y-%m-%d")
+    today = date_format(timezone.localdate(), "DATE_FORMAT")
     assert f"Loot · printed {today}" in body
     assert "Maya" not in visible_text(body)
 

@@ -53,7 +53,8 @@ def test_negative_coins_show_sign_once(login, player, club, character):
     record(character, "award", [Line(coins=500)])
     record(character, "adjustment", [Line(coins=-200)], note="fee")
     html = login(player).get(hist(club, character)).content.decode()
-    assert "-2 gp" in re.sub(r"<[^>]+>", "", html) and "--" not in html
+    text = re.sub(r"<[^>]+>", "", html)
+    assert "-2 gp" in text and "--" not in text
 
 
 def test_system_agent_and_reverses(login, player, club, character, item):

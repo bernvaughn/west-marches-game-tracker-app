@@ -269,23 +269,29 @@ def test_other_packs_unchanged(club):
                 assert opt.weight == 1
 
 
-def test_entertainers_pack_lute_renamed(club):
-    """Entertainer's Pack holds 'Lute (Musical Instrument)' with value 3500 and symbol 🎵."""
+@pytest.mark.story("U112")
+def test_entertainers_pack_has_no_lute(club):
+    """Entertainer's Pack is the SRD 5.2.1 list; it has no lute."""
     Item.objects.create(club=club, name="Entertainer's Pack", value_cp=1000)
     seed_pack_containers(club)
 
     pack = Item.objects.get(club=club, name="Entertainer's Pack")
-    lute_slot = pack.slots.get(position=5)
-    lute_opt = lute_slot.options.get()
+    names = [o.item.name for s in pack.slots.all() for o in s.options.all()]
+    assert "Lute (Musical Instrument)" not in names
+    assert "Costume" in names
 
-    assert lute_opt.item.name == "Lute (Musical Instrument)"
-    assert lute_opt.item.value_cp == 3500
-    assert lute_opt.item.symbol == "🎵"
-    assert lute_slot.chance_pct == 100
-    assert lute_slot.unknown is False
 
-    # No "Instrument (lute)" item or option exists
-    assert not Item.objects.filter(club=club, name="Instrument (lute)").exists()
+@pytest.mark.story("U112")
+def test_diplomats_pack_srd_oil_and_pens(club):
+    """Diplomat's Pack holds 4 flasks of oil and 5 ink pens."""
+    Item.objects.create(club=club, name="Diplomat's Pack", value_cp=3900)
+    seed_pack_containers(club)
+
+    pack = Item.objects.get(club=club, name="Diplomat's Pack")
+    qty = {o.item.name: o.qty_min for s in pack.slots.all() for o in s.options.all()}
+    assert qty["Oil (flask)"] == 4
+    assert qty["Ink Pen"] == 5
+    assert qty["Parchment (one sheet)"] == 5
 
 
 def test_case_items_seeded_at_100_cp(club):

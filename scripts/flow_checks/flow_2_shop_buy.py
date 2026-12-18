@@ -118,6 +118,12 @@ def first_int(text: str | None) -> int | None:
     return int(match.group(0).replace(",", "")) if match else None
 
 
+def open_row_menu(item):
+    """Open the Actions menu of the inventory row that holds `item`, so the item can be clicked."""
+    item.locator("xpath=ancestor::tr[1]").locator(".wm-row-menu-toggle").click()
+    item.wait_for(state="visible")
+
+
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
     """Poll a Python callable until it returns something truthy, else return None."""
     end = time.time() + timeout
@@ -369,6 +375,10 @@ def check_shop_index(w: Walker) -> dict | None:
     # Tabs: All / My shops / Favorites, then back to All Shops so the street
     # shows every shop again for the star and lot-link checks below.
     for label in ("All", "Player Shops", "Favorites", "All"):
+        toggle = page.locator(".wm-town-filter-toggle")
+        if toggle.is_visible():
+            toggle.click()
+            page.wait_for_selector("#wm-town-filters.show")
         tab = page.locator(".wm-shop-tabs a.wm-shop-tab", has_text=re.compile(f"^{label}$")).first
         w.click_nav(tab, f'index tab "{label}"', re.compile(re.escape(SHOP_INDEX)))
 
@@ -817,9 +827,11 @@ def check_buy_modal(
     def summary_vals() -> list[str] | None:
         return page.evaluate(
             """() => {
-          const dl = document.querySelector("#buy-summary dl.wm-shop-sums");
-          if (!dl) return null;
-          return [...dl.querySelectorAll("dd")].map(d => d.textContent.trim());
+          const box = document.querySelector("#buy-summary");
+          if (!box) return null;
+          const t = sel => (box.querySelector(sel) || {textContent: ""}).textContent.trim();
+          const short = t(".wm-buy-short");
+          return [t(".wm-buy-units"), t(".wm-buy-total"), "", short ? short : t(".wm-buy-after")];
         }"""
         )
 
@@ -851,9 +863,9 @@ def check_buy_modal(
         reopened = open_modal()
         w.ck("buy modal reopens after Cancel", "modal shows again", reopened, reopened)
 
-    # Bundles number input: type 2, wait for the htmx summary, check updates.
+    # Quantity number input: type 2, wait for the htmx summary, check updates.
     qty_input = page.locator('#app-modal input[name="quantity"]')
-    w.ck("bundles input present", "number input", qty_input.count(), qty_input.count() == 1)
+    w.ck("quantity input present", "number input", qty_input.count(), qty_input.count() == 1)
     if not qty_input.count():
         return {"bought": False}
 
@@ -881,7 +893,7 @@ def check_buy_modal(
         and parse_coins_text(vals[3]) == after2
     )
     w.ck(
-        "bundles=2 summary updates",
+        "quantity=2 summary updates",
         f"Units gained={units2} Total={total2}cp Coins after={after2}cp",
         vals if vals else "no summary",
         ok2,
@@ -890,16 +902,16 @@ def check_buy_modal(
     # Type a too-big number: 'not enough coins' shows.
     qty_input.fill("999999")
     wait_until(
-        lambda: summary_vals() and len(summary_vals()) >= 4 and "not enough" in summary_vals()[3],
+        lambda: summary_vals() and len(summary_vals()) >= 4 and "You need" in summary_vals()[3],
         5,
     )
     vals = summary_vals() or []
     after_text = vals[3] if len(vals) >= 4 else ""
     w.ck(
-        "too-big bundles shows not enough coins",
-        "Coins after shows not enough coins",
+        "too-big quantity shows the shortfall",
+        "the sheet says You need ... more",
         after_text,
-        "not enough" in after_text,
+        "You need" in after_text,
     )
 
     # Set back to 1: summary returns to 1 x price.
@@ -921,7 +933,7 @@ def check_buy_modal(
         and parse_coins_text(vals[3]) == available_cp - price_cp
     )
     w.ck(
-        "bundles back to 1",
+        "quantity back to 1",
         f"Total={price_cp}cp Coins after={available_cp - price_cp}cp",
         vals if vals else "no summary",
         ok1,
@@ -1267,7 +1279,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
         return {"marked": False}
 
     # Find a row with a "Mark as junk" tag icon that isn't already junk.
-    junk_icons = page.locator('a[aria-label="Mark as junk"]')
+    junk_icons = page.locator('.wm-row-menu a[aria-label="Mark as junk"]')
     w.ck("Mark as junk icons present", "at least one", junk_icons.count(), junk_icons.count() > 0)
     if junk_icons.count() == 0:
         return {"marked": False}
@@ -1309,6 +1321,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
     )
 
     # Open the modal.
+    open_row_menu(target_icon)
     target_icon.click()
     opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
     w.ck("mark junk modal opens", "modal opens", opened, opened)
@@ -1831,7 +1844,7 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
     if sell_junk_link.count() == 0:
         # Re-mark an item as junk (similar to check_mark_junk).
         w.nav_to("Character", SHEET_PATH_RE, "My character")
-        junk_icons = page.locator('a[aria-label="Mark as junk"]')
+        junk_icons = page.locator('.wm-row-menu a[aria-label="Mark as junk"]')
         w.ck(
             "re-mark junk: icons present",
             "at least one",
@@ -1841,6 +1854,7 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
         if junk_icons.count() == 0:
             return {"sold": False, "reason": "no item to mark as junk"}
         # Use first available item.
+        open_row_menu(junk_icons.first)
         junk_icons.first.click()
         opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
         w.ck("re-mark junk modal opens", "modal opens", opened, opened)
@@ -2224,22 +2238,20 @@ def check_unaffordable_buy(w: Walker, rows: list[dict], after: dict, shop_path: 
     qty_input = page.locator('#app-modal input[name="quantity"]')
     qty_input.fill("999999")
     page.wait_for_timeout(400)
-    vals = (
+    after_text = (
         page.evaluate(
             """() => {
-      const dl = document.querySelector("#buy-summary dl.wm-shop-sums");
-      if (!dl) return null;
-      return [...dl.querySelectorAll("dd")].map(d => d.textContent.trim());
+      const el = document.querySelector("#buy-summary .wm-buy-short");
+      return el ? el.textContent.trim() : "";
     }"""
         )
-        or []
+        or ""
     )
-    after_text = vals[3] if len(vals) >= 4 else ""
     w.ck(
-        "unaffordable buy shows not enough coins",
-        "Coins after shows not enough coins",
+        "unaffordable buy shows the shortfall",
+        "the sheet says You need ... more",
         after_text,
-        "not enough" in after_text,
+        "You need" in after_text,
     )
     submit = page.locator('#app-modal .modal-content form button[type="submit"]')
     if submit.count() and submit.is_enabled():

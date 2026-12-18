@@ -1,0 +1,3 @@
+summary = "On the Invites page, each invited email shows when it was sent and its status. You can send an invite again or take it back."
+audience = "admin"
+stories = ["U652"]

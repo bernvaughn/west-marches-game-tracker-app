@@ -43,9 +43,9 @@ def test_seed_command_creates_content_items_slots_and_options(club):
         for opt, (name, qty_min, qty_max, _value, _symbol) in zip(opts, options, strict=True):
             assert opt.item == Item.objects.get(club=club, name=name)
             assert opt.qty_min == qty_min == qty_max == opt.qty_max
-    # Oil is now at index 7 (two case slots before it)
+    # Oil is at index 7 (two case slots before it); SRD 5.2.1 gives 4 flasks
     oil = slots[7].options.get()
-    assert oil.item.name == "Oil (flask)" and oil.qty_min == 2
+    assert oil.item.name == "Oil (flask)" and oil.qty_min == 4
 
     # Validate
     validate_container_config(pack)
@@ -230,15 +230,11 @@ def test_seed_command_all_packs_pass_validation(club):
         pack = Item.objects.get(club=club, name=pack_name)
         validate_container_config(pack)  # Should not raise
 
-    # Verify Entertainer's Pack has the renamed lute
+    # The Entertainer's Pack is the SRD 5.2.1 list: no lute, a Bell and a Bullseye Lantern
     entertainer_pack = Item.objects.get(club=club, name="Entertainer's Pack")
-    lute_slot = entertainer_pack.slots.get(position=5)
-    lute_opt = lute_slot.options.get()
-    assert lute_opt.item.name == "Lute (Musical Instrument)"
-    assert lute_opt.item.value_cp == 3500
-    assert lute_opt.item.symbol == "🎵"
     all_names = [o.item.name for s in entertainer_pack.slots.all() for o in s.options.all()]
-    assert "Instrument (lute)" not in all_names
+    assert "Lute (Musical Instrument)" not in all_names
+    assert "Bell" in all_names and "Lantern, Bullseye" in all_names
 
     # Verify Diplomat's Pack case slots
     diplomat_pack = Item.objects.get(club=club, name="Diplomat's Pack")
@@ -280,3 +276,131 @@ def test_seed_command_existing_owner_can_open(club, character, player):
     held = available_items(character)
     assert held.get(pack.pk, 0) == 0
     assert held[Item.objects.get(club=club, name="Paper (one sheet)").pk] == 5
+
+
+SRD_521_PACKS = {
+    "Burglar's Pack": {
+        "Backpack": 1,
+        "Ball Bearings": 1000,
+        "Bell": 1,
+        "Candle": 10,
+        "Crowbar": 1,
+        "Lantern, Hooded": 1,
+        "Oil (flask)": 7,
+        "Ration": 5,
+        "Rope": 1,
+        "Tinderbox": 1,
+        "Waterskin": 1,
+    },
+    "Dungeoneer's Pack": {
+        "Backpack": 1,
+        "Caltrops": 20,
+        "Crowbar": 1,
+        "Oil (flask)": 2,
+        "Ration": 10,
+        "Rope": 1,
+        "Tinderbox": 1,
+        "Torch": 10,
+        "Waterskin": 1,
+    },
+    "Entertainer's Pack": {
+        "Backpack": 1,
+        "Bedroll": 1,
+        "Bell": 1,
+        "Lantern, Bullseye": 1,
+        "Costume": 3,
+        "Mirror": 1,
+        "Oil (flask)": 8,
+        "Ration": 9,
+        "Tinderbox": 1,
+        "Waterskin": 1,
+    },
+    "Explorer's Pack": {
+        "Backpack": 1,
+        "Bedroll": 1,
+        "Oil (flask)": 2,
+        "Ration": 10,
+        "Rope": 1,
+        "Tinderbox": 1,
+        "Torch": 10,
+        "Waterskin": 1,
+    },
+    "Priest's Pack": {
+        "Backpack": 1,
+        "Blanket": 1,
+        "Holy Water": 1,
+        "Lamp": 1,
+        "Ration": 7,
+        "Robe": 1,
+        "Tinderbox": 1,
+    },
+    "Scholar's Pack": {
+        "Backpack": 1,
+        "Book": 1,
+        "Ink (1 oz)": 1,
+        "Ink Pen": 1,
+        "Lamp": 1,
+        "Oil (flask)": 10,
+        "Parchment (one sheet)": 10,
+        "Tinderbox": 1,
+    },
+}
+
+
+@pytest.fixture
+def fresh_club(club):
+    from accounts.club_seeding import seed_new_club
+
+    seed_new_club(club)
+    return club
+
+
+@pytest.mark.story("U112")
+def test_new_club_packs_hold_srd_521_contents(fresh_club):
+    """Each pack of a new club opens into the SRD 5.2.1 list with the right counts."""
+    for pack_name, expected in SRD_521_PACKS.items():
+        pack = Item.objects.get(club=fresh_club, name=pack_name)
+        got = {}
+        for slot in pack.slots.all():
+            for opt in slot.options.all():
+                got[opt.item.name] = opt.qty_min
+        assert got == expected, pack_name
+    diplomat = Item.objects.get(club=fresh_club, name="Diplomat's Pack")
+    got = {o.item.name: o.qty_min for s in diplomat.slots.all() for o in s.options.all()}
+    assert got["Ink Pen"] == 5 and got["Oil (flask)"] == 4 and got["Tinderbox"] == 1
+    assert got["Parchment (one sheet)"] == 5
+
+
+@pytest.mark.story("U112")
+def test_new_club_has_no_pack_only_duplicates(fresh_club):
+    """Pack contents use the catalogue items; no pack-only twins are created."""
+    names = set(Item.objects.filter(club=fresh_club).values_list("name", flat=True))
+    for old in (
+        "Ball bearings (1,000)",
+        "Hooded lantern",
+        "Hempen rope (50 ft)",
+        "String (10 ft)",
+        "Parchment (10 sheets)",
+        "Alms box",
+        "Censer",
+        "Piton",
+    ):
+        assert old not in names
+
+
+@pytest.mark.story("U112")
+def test_new_club_bell_costs_one_gold_and_stacks_stay_stacked(fresh_club):
+    assert Item.objects.get(club=fresh_club, name="Bell").value_cp == 100
+    for name in ("Ball Bearings", "Caltrops"):
+        assert Item.objects.get(club=fresh_club, name=name).is_stacked
+
+
+@pytest.mark.story("U112")
+def test_pack_content_prices_match_the_general_store(fresh_club):
+    from shops.gear import GENERAL_STORE_GEAR
+
+    gear = {g.name: g for g in GENERAL_STORE_GEAR}
+    for contents in PACKS.values():
+        for slot in contents:
+            for name, _lo, _hi, value_cp, _symbol in slot_options(slot):
+                assert gear[name].value_cp == value_cp, name

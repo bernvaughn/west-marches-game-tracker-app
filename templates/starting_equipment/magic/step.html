@@ -20,18 +20,18 @@
           <legend class="wm-sheet-box-title wm-sheet-full wm-sheet-notice wm-sheet-box-title--inline-size">{{ rarity|title }} ({{ slot_list|length }})</legend>
           <div class="wm-sheet-magic-slots mt-2">
             {% for slot in slot_list %}
-            <div class="wm-magic-slot-row d-flex align-items-center gap-3 p-2 mb-2 rounded bg-body-tertiary" data-slot-pk="{{ slot.pk }}">
+            <div class="wm-magic-slot-row d-flex flex-wrap align-items-center gap-3 p-2 mb-2 rounded bg-body-tertiary" data-slot-pk="{{ slot.pk }}">
               <span class="wm-magic-slot-label fw-medium min-width-150">{{ slot.display_label }}</span>
               {% if slot.state == "picked" %}
                 <span class="wm-magic-slot-item flex-grow-1">
                   {% include "items/_item_name.html" with item=slot.item info=True %}
                 </span>
-                <span class="badge bg-success">Picked</span>
+                {% include "components/badge.html" with status="success" text="Picked" %}
               {% elif slot.state == "requested" %}
                 <span class="wm-magic-slot-item flex-grow-1 text-muted">
-                  Waiting on an admin{% if slot.request %}: {{ slot.request.name }}{% endif %}
+                  Requested{% if slot.request %}: {{ slot.request.name }}{% endif %}
                 </span>
-                <span class="badge bg-info">Waiting on admin</span>
+                {% include "components/badge.html" with status="warning" text="Waiting for an admin to decide" %}
               {% else %}
                 <span class="wm-magic-slot-item flex-grow-1 text-muted">Open</span>
                 <button

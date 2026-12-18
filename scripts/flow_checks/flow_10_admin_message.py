@@ -373,6 +373,11 @@ class Tab:
         )
         if link.count() == 0:
             raise MissingControl(f"inbox row #{pk} has no '{label}' action")
+        if label.startswith("Give "):
+            self.page.locator(
+                f"#inbox-list tbody tr:has(input[name=message_ids][value='{pk}']) "
+                ".wm-inbox-give-toggle"
+            ).first.click()
         link.first.click()
         if not self.modal_has(expect_text):
             raise MissingControl(f"'{label}' modal did not open")

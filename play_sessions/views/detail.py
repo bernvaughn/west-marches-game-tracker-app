@@ -1,10 +1,12 @@
 from django.shortcuts import render
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 
 from .. import core
+from ..hooks_wrapup import wrapup_button
 from ..models import PlaySession
 
 
@@ -46,5 +48,6 @@ def session_detail(request, club_slug, pk):
         "ends_local": ends_local,
         "zone_name": zone.key,
         "sections": sections_html,
+        "wrapup_button": (wrapup_button(club, session, timezone.now()) if can_manage else None),
     }
     return render(request, "play_sessions/session_detail.html", context)

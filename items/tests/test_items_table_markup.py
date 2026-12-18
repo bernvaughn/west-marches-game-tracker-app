@@ -213,9 +213,9 @@ def test_filter_form_structure_with_show_counts(login, club_admin, club, sample_
     assert details.select_one("#id_magic_type"), "Magic type should sit inside the details"
     assert details.select_one("div.form-check"), "Form-check should sit inside the details"
     assert filter_btn is not None, "Filter button should be direct child of form"
-    assert "Filter" in filter_btn.get_text()
+    assert "Apply" in filter_btn.get_text()
     assert clear_link is not None, "Clear link should be direct child of form"
-    assert "Clear" in clear_link.get_text()
+    assert "Reset" in clear_link.get_text()
 
 
 def test_css_vertical_align_middle_for_items_table():

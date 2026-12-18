@@ -1,0 +1,26 @@
+{% load coins %}<details name="entries" class="wm-reward-entry" data-entry-row{% if not f.instance.pk or f.errors or f.nested.total_error_count or f.nested.non_form_errors %} open{% endif %}>
+  <summary class="wm-reward-summary">
+    <span class="wm-reward-summary-label">{% if f.instance.label %}{{ f.instance.label }}{% elif f.label.value %}{{ f.label.value }}{% else %}New entry{% endif %}</span>
+    <span class="wm-reward-summary-weight">Weight {{ f.weight.value|default:"1" }}</span>
+    <span class="wm-reward-summary-chance"><strong data-chance>{% if f.chance is not None %}{{ f.chance|floatformat:1 }}%{% else %}-{% endif %}</strong></span>
+    <span class="wm-reward-summary-reward text-muted">{% if f.instance.pk %}{% if f.instance.coins %}{{ f.instance.coins|coins }}{% endif %}{% for n in f.nested.forms %}{% if n.instance.pk %} {{ n.instance.quantity }} x {{ n.instance.item.name }}{% endif %}{% endfor %}{% endif %}</span>
+  </summary>
+  <div class="wm-reward-entry-body">
+    {{ f.non_field_errors }}{{ f.id }}
+    {{ f.label.as_field_group }}
+    {{ f.weight.as_field_group }}
+    {{ f.order.as_field_group }}
+    {{ f.coins.as_field_group }}
+    {{ f.flavour.as_field_group }}
+    <h3 class="h6">Items</h3>
+    {{ f.nested.management_form }}
+    {{ f.nested.non_form_errors }}
+    <div data-item-list>
+      {% for n in f.nested %}{% include "downtime/manage/_entry_item_row.html" with n=n %}{% endfor %}
+    </div>
+    <template data-item-template>{% include "downtime/manage/_entry_item_row.html" with n=f.nested.empty_form %}</template>
+    <button type="button" class="btn btn-outline-primary btn-sm" data-add-item>Add item</button>
+    {% if f.DELETE %}<div class="form-check mt-2" data-delete-fallback>{{ f.DELETE }} <label class="form-check-label" for="{{ f.DELETE.id_for_label }}">Remove</label></div>{% endif %}
+    <button type="button" class="btn btn-outline-danger btn-sm mt-2" data-remove-row hidden>Remove</button>
+  </div>
+</details>

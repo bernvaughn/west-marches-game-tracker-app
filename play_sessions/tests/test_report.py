@@ -554,3 +554,183 @@ def test_csv_tab_and_return_guarded(client, prefix):
     url = reverse("play_sessions:report_csv", kwargs={"club_slug": club.slug})
     content = client.get(url).content.decode("utf-8")
     assert f"'{prefix}cmd" in content
+
+
+# ---------------------------------------------------------------------------
+# U658: attendance report features
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.story("U658")
+def test_labels_are_visible(client):
+    """The From and To labels should be visible (no visually-hidden class)."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
+    response = client.get(url)
+    assert response.status_code == 200
+
+    content = response.content.decode("utf-8")
+    assert '<label class="form-label" for="report-start">From</label>' in content
+    assert '<label class="form-label" for="report-end">To</label>' in content
+
+
+@pytest.mark.story("U658")
+def test_zero_row_for_character_with_no_attendance(client):
+    """A character who never played should have a row with 0 sessions."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    admin_mem = _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    # Create a character with no sessions
+    _make_character("Lonely", club, admin_mem)
+
+    # Page shows a zero row with the character name and 0 in the sessions column
+    url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
+    response = client.get(url)
+    assert response.status_code == 200
+    page = response.content.decode("utf-8")
+    # Check for the table row markup: character name and 0 sessions
+    assert "<td>Lonely</td>" in page
+    assert '<td class="num">0</td>' in page
+
+    # report_rows returns zero sessions
+    characters, _ = report_rows(club, None, None)
+    lonely_row = next((r for r in characters if r["name"] == "Lonely"), None)
+    assert lonely_row is not None
+    assert lonely_row["sessions"] == 0
+
+    # CSV has exact row
+    csv_url = reverse("play_sessions:report_csv", kwargs={"club_slug": club.slug})
+    response = client.get(csv_url)
+    assert response.status_code == 200
+    csv = response.content.decode("utf-8")
+    lonely_line = next(
+        (line for line in csv.strip().splitlines() if line.startswith("character,Lonely,")), None
+    )
+    assert lonely_line is not None
+    assert lonely_line == "character,Lonely,admin@test.com,0"
+
+
+@pytest.mark.story("U658")
+def test_character_sorting_by_sessions_and_name(client):
+    """Characters with more sessions should appear before those with fewer,
+    and ties are sorted by name case-insensitively."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    admin_mem = _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    # Characters with sessions: Alpha plays 2, Beta plays 1
+    char_a = _make_character("Alpha", club, admin_mem)
+    char_b = _make_character("Beta", club, admin_mem)
+    session_a = _make_session(club, "Session A", timezone.now())
+    session_b = _make_session(club, "Session B", timezone.now())
+    _make_attendance(session_a, char_a, played=True)
+    _make_attendance(session_b, char_a, played=True)  # 2 sessions for Alpha
+    _make_attendance(session_a, char_b, played=True)  # 1 session for Beta
+
+    # Character with zero sessions
+    _make_character("Zero", club, admin_mem)
+
+    characters, _ = report_rows(club, None, None)
+
+    # Extract names and session counts
+    names_and_counts = [(r["name"], r["sessions"]) for r in characters]
+    # Expected order: Alpha (2), Beta (1), Zero (0)
+    expected = [("Alpha", 2), ("Beta", 1), ("Zero", 0)]
+    assert names_and_counts == expected
+
+
+@pytest.mark.story("U658")
+def test_archived_character_exclusion_and_inclusion(client):
+    """Archived characters are excluded if they have no sessions in range,
+    but included if they have sessions in range."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    admin_mem = _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    # Create two characters: one active, one archived
+    active_char = _make_character("Active", club, admin_mem)
+    archived_char = _make_character("Archived", club, admin_mem)
+
+    # Archive the archived character
+    archived_char.archived_at = timezone.now()
+    archived_char.save()
+
+    # Sessions in range: Active plays once, Archived plays once (in range)
+    session_in_range = _make_session(
+        club, "In Range Session", datetime(2024, 6, 15, 12, 0, tzinfo=UTC)
+    )
+    _make_attendance(session_in_range, active_char, played=True)
+    _make_attendance(session_in_range, archived_char, played=True)
+
+    # Archived character also has an old session outside the range
+    old_session = _make_session(club, "Old Session", datetime(2023, 6, 15, 12, 0, tzinfo=UTC))
+    _make_attendance(old_session, archived_char, played=True)
+
+    # With a date range of 2024, both appear: Active has play in range,
+    # Archived also has play in range (the 2024 session)
+    start_date = date(2024, 1, 1)
+    end_date = date(2024, 12, 31)
+    characters, _ = report_rows(club, start_date, end_date)
+
+    active_row = next((r for r in characters if r["name"] == "Active"), None)
+    archived_row = next((r for r in characters if r["name"] == "Archived"), None)
+
+    assert active_row is not None
+    assert active_row["sessions"] == 1
+    assert archived_row is not None
+    assert archived_row["sessions"] == 1
+
+
+@pytest.mark.story("U658")
+def test_archived_character_no_play_in_range(client):
+    """Archived characters with no sessions in range should be excluded."""
+    club = _make_club()
+    admin_user = _make_user("admin@test.com")
+    admin_mem = _make_membership(admin_user, club, is_admin=True)
+    client.force_login(admin_user)
+
+    # Create an archived character with no sessions in range
+    archived_char = _make_character("Archived No Play", club, admin_mem)
+    archived_char.archived_at = timezone.now()
+    archived_char.save()
+
+    # Create a session for Active character (in range)
+    active_char = _make_character("Active", club, admin_mem)
+    session_in_range = _make_session(
+        club, "In Range Session", datetime(2024, 6, 15, 12, 0, tzinfo=UTC)
+    )
+    _make_attendance(session_in_range, active_char, played=True)
+
+    # With a date range of 2024, Active appears but Archived No Play is excluded
+    start_date = date(2024, 1, 1)
+    end_date = date(2024, 12, 31)
+    characters, _ = report_rows(club, start_date, end_date)
+
+    active_row = next((r for r in characters if r["name"] == "Active"), None)
+    archived_no_play_row = next((r for r in characters if r["name"] == "Archived No Play"), None)
+
+    assert active_row is not None
+    assert active_row["sessions"] == 1
+    assert archived_no_play_row is None
+
+    # Page HTML should not contain the archived character
+    url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
+    response = client.get(url, {"start": "2024-01-01", "end": "2024-12-31"})
+    assert response.status_code == 200
+    page = response.content.decode("utf-8")
+    assert "Archived No Play" not in page
+
+    # CSV should not contain the archived character
+    csv_url = reverse("play_sessions:report_csv", kwargs={"club_slug": club.slug})
+    response = client.get(csv_url, {"start": "2024-01-01", "end": "2024-12-31"})
+    assert response.status_code == 200
+    csv = response.content.decode("utf-8")
+    assert "Archived No Play" not in csv

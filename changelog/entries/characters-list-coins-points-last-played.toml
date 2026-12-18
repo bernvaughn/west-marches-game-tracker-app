@@ -1,0 +1,3 @@
+summary = "The game master Characters list now shows each character's coins, downtime points and last session played. You can search by character or owner name and sort by any of these columns."
+audience = "gm"
+stories = ["U656"]

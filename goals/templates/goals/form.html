@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if goal %}Edit {{ goal.name }}{% else %}New club goal{% endif %}{% endblock %}
 {% block content %}
-{% if goal %}{% include "components/page_header.html" with title="Edit "|add:goal.name %}{% else %}{% include "components/page_header.html" with title="New club goal" %}{% endif %}
+{% if goal %}{% url 'goals:detail' club.slug goal.pk as back_url %}{% include "components/page_header.html" with title="Edit "|add:goal.name back_url=back_url back_label="Back to "|add:goal.name %}{% else %}{% url 'goals:index' club.slug as back_url %}{% include "components/page_header.html" with title="New club goal" back_url=back_url back_label="Back to club goals" %}{% endif %}
 {% if error_summary %}
 <div class="alert alert-danger wm-alert wm-alert--danger" role="alert" tabindex="-1" data-error-summary>
   {% include "components/icon.html" with name="x-octagon-fill" %}
@@ -22,9 +22,9 @@
   <h2 id="needs-section">What it needs</h2>
   {% if locked %}
   <p class="form-text">Needs are locked after the first gift. You can still change the name, description, building and street position.</p>
-  <ul>
-    {% for need in needs %}<li>{{ need.label }}: {{ need.needed }}</li>{% empty %}<li>No needs.</li>{% endfor %}
-  </ul>
+  {% if needs %}<ul>
+    {% for need in needs %}<li>{{ need.label }}: {{ need.needed }}</li>{% endfor %}
+  </ul>{% else %}{% include "components/empty_state.html" with text="No needs set." compact=True %}{% endif %}
   {% else %}
   <p class="form-text">Set at least one need: coins, an item or downtime points.</p>
   {% if form.non_field_errors %}

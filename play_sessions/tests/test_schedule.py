@@ -1,6 +1,6 @@
 """Tests for scheduling, editing, and cancelling play sessions (P1, P2)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.urls import reverse
@@ -730,3 +730,64 @@ def test_session_create_prefills_date_from_query(client, query, expected):
     assert response.status_code == 200
     field = BeautifulSoup(response.content, "html.parser").find("input", {"name": "date"})
     assert (field.get("value") or "") == expected
+
+
+# ---------------------------------------------------------------------------
+# Played sessions cannot be cancelled
+# ---------------------------------------------------------------------------
+
+
+def _played_setup(client, with_attendance=True):
+    from play_sessions.models import SessionAttendance
+    from player_characters.models import Character
+
+    club = make_club()
+    gm = make_user("gm@test.com")
+    make_membership(gm, club, is_gm=True)
+    login_client(client, gm)
+    session = PlaySession.objects.create(
+        club=club, title="Played", starts_at=timezone.now() - timedelta(days=3)
+    )
+    if with_attendance:
+        owner = make_user("p@test.com")
+        membership = make_membership(owner, club)
+        character = Character.objects.create(club=club, owner=membership, name="Aria")
+        SessionAttendance.objects.create(session=session, character=character, played=True)
+    detail = reverse(
+        "play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk}
+    )
+    cancel = reverse(
+        "play_sessions:session_cancel", kwargs={"club_slug": club.slug, "pk": session.pk}
+    )
+    return session, gm, detail, cancel
+
+
+def test_cancel_hidden_and_refused_with_attendance(client):
+    session, _gm, detail, cancel = _played_setup(client)
+    html = client.get(detail).content.decode()
+    assert "Cancel session" not in html
+    assert "cannot be cancelled" in html
+    assert "Edit session" in html
+    response = client.post(cancel, follow=True)
+    session.refresh_from_db()
+    assert not session.cancelled
+    assert "cannot be cancelled" in response.content.decode()
+
+
+def test_cancel_hidden_and_refused_with_active_wrapup(client):
+    from play_sessions.models import SessionWrapup
+
+    session, gm, detail, cancel = _played_setup(client, with_attendance=False)
+    SessionWrapup.objects.create(session=session, created_by=gm)
+    assert "Cancel session" not in client.get(detail).content.decode()
+    client.post(cancel)
+    session.refresh_from_db()
+    assert not session.cancelled
+
+
+def test_cancel_still_works_for_unplayed_past_session(client):
+    session, _gm, detail, cancel = _played_setup(client, with_attendance=False)
+    assert "Cancel session" in client.get(detail).content.decode()
+    client.post(cancel)
+    session.refresh_from_db()
+    assert session.cancelled

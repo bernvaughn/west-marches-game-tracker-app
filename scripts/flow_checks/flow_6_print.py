@@ -642,7 +642,7 @@ def check_sheet(w: Walker) -> None:
     w.nav_to("My character", SHEET_PATH_RE)
 
     # Per-item print dropdown: open it and use each option
-    dropdown_toggles = w.page.locator('[data-bs-toggle="dropdown"][aria-label="Print card"]').all()
+    dropdown_toggles = w.page.locator(".wm-row-menu-toggle").all()
     if dropdown_toggles:
         for i, toggle in enumerate(dropdown_toggles[:1]):  # Test first item's dropdown
             item_name_el = toggle.locator(
@@ -970,7 +970,7 @@ def check_single_item_card(w: Walker) -> None:
     """Single item card print view: layout chooser, Print, Back to sheet, copies switch."""
     # Navigate to the first item's print choose page
     w.nav_to("My character", SHEET_PATH_RE)
-    first_print_link = w.page.locator('[data-bs-toggle="dropdown"][aria-label="Print card"]').first
+    first_print_link = w.page.locator(".wm-row-menu-toggle").first
     w.ck(
         "single card: per-item Print card toggle exists",
         "present",

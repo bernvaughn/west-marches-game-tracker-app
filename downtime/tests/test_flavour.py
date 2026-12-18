@@ -49,12 +49,12 @@ def test_new_result_stores_roll(character, action, entries):
     assert services.spend(character, action, None, PickRng(0)).roll == 0.0
 
 
-def test_flavour_shown_after_earned_line(character, action, entries):
+def test_flavour_shown_on_the_card_before_earned_line(character, action, entries):
     entries[0].flavour = "It smells wonderful."
     entries[0].save()
     html = _render(_spend(character, 0))
     assert "<em>It smells wonderful.</em>" in html
-    assert html.index("You earned:") < html.index("It smells wonderful.")
+    assert html.index("It smells wonderful.") < html.index("You earned:")
 
 
 def test_earning_entry_without_flavour_has_no_builtin_line(character, action, entries):
