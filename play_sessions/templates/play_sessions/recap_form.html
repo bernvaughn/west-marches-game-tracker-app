@@ -3,7 +3,9 @@
 
 {% block title %}Recap and GM notes - {{ club.name }}{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Recap and GM notes" back_url=cancel_url back_label=session.title %}
+{% with back="Back to "|add:session.title %}
+{% include "components/page_header.html" with title="Recap and GM notes" back_url=cancel_url back_label=back %}
 
 {% include "components/form_layout.html" with form=form submit_label="Save" cancel_url=cancel_url %}
+{% endwith %}
 {% endblock %}
