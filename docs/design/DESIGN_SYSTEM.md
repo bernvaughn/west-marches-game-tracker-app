@@ -117,7 +117,15 @@ The following automated tests enforce the rules above:
 | No Django admin header | `test_no_django_admin_header` | `accounts/tests/test_design_system.py` |
 | Exactly one `h1` per page | `test_every_page_has_exactly_one_h1` | `accounts/tests/test_design_system.py` |
 | `td.actions` buttons have an icon and a name | `test_td_actions_are_icon_buttons_with_tooltip` | `accounts/tests/test_design_system.py` |
-| No raw date formats | `test_no_raw_date_formats` | `accounts/tests/test_design_system.py` |
+| No raw date formats | `test_no_raw_date_formats` | `accounts/tests/test_one_look.py` |
+| Create, edit and confirm pages have a "Back to X" link | `test_create_edit_and_confirm_pages_have_a_back_link` | `accounts/tests/test_one_look.py` |
+| Status uses the shared pill | `test_status_uses_the_shared_pill` | `accounts/tests/test_one_look.py` |
+| Empty values use the em dash | `test_empty_value_uses_the_em_dash` | `accounts/tests/test_one_look.py` |
+| Empty lists use `empty_state` | `test_empty_lists_use_the_empty_state` | `accounts/tests/test_one_look.py` |
+| One print button per print page | `test_print_pages_have_one_print_button` | `accounts/tests/test_one_look.py` |
+| Header uses `page_header` and the plus icon | `test_header_uses_page_header_and_plus_icon` | `accounts/tests/test_one_look.py` |
+| House words (no "Log in", "Color", "Gm notes") | `test_house_words` | `accounts/tests/test_one_look.py` |
+| Each checker catches a broken template | `test_each_rule_catches_a_broken_template` | `accounts/tests/test_one_look.py` |
 | Scrollable `pre` has `tabindex="0"` | `test_scrollable_pre_has_tabindex` | `accounts/tests/test_design_system.py` |
 | One `btn-primary` per page | `test_one_btn_primary_per_page` | `accounts/tests/test_design_system.py` |
 | No OVERFLOW at 390px | `test_no_overflow_at_390px` | `scripts/test_screenshot_pages.py` (browser) |
