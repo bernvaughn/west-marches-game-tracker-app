@@ -106,11 +106,21 @@ class _Source:
         return self.pick is not None and not self.pick.pre_automation
 
 
+@dataclass(frozen=True)
+class Base:
+    """What a base provider returns. ``kind`` None means the registered kind."""
+
+    value: object
+    label: str
+    kind: object = None
+    detail: str = ""
+
+
 _BASES = {}
 
 
 def register_base(target, provider, *, kind):
-    """Set the base provider of a target. ``provider(ctx, key)`` gives (value, label).
+    """Set the base provider of a target. ``provider(ctx, key)`` gives a ``Base`` or (value, label).
 
     Raises ``ValueError`` for an unknown target or kind.
     """
@@ -121,8 +131,35 @@ def register_base(target, provider, *, kind):
     _BASES[target] = (provider, kind)
 
 
+def base_kind(target, character):
+    """Return the base kind of a target for this character.
+
+    The ability base is hand while the character's ability method is blank.
+    """
+    if target == "ability":
+        return HAND if not character.ability_method else COMPUTED
+    return _BASES[target][1]
+
+
+def _base(ctx, target, key):
+    """Return the provider's ``Base`` for a target, with its kind filled in."""
+    result = _BASES[target][0](ctx, key)
+    if not isinstance(result, Base):
+        result = Base(*result)
+    if result.kind is None:
+        result = dataclasses.replace(result, kind=base_kind(target, ctx.character))
+    return result
+
+
 def _ability(ctx, key):
-    return getattr(ctx.character, key), BY_HAND
+    from character_build.ability_methods import BASE_LABELS
+
+    method = ctx.character.ability_method
+    return Base(
+        getattr(ctx.character, key),
+        BASE_LABELS.get(method, BY_HAND),
+        base_kind("ability", ctx.character),
+    )
 
 
 def _passive_perception(ctx, key):
@@ -275,8 +312,8 @@ def _line(ctx, kind, entry):
 
 
 def _worked(ctx, target, key, gathered, state):
-    provider, kind = _BASES[target]
-    value, label = provider(ctx, key)
+    base = _base(ctx, target, key)
+    value, label, kind = base.value, base.label, base.kind
     lines = []
     total = value
     for entry in gathered.get((target, key), ()):
@@ -325,7 +362,7 @@ def _compute(state):
     bonus = build_module.proficiency_bonus(state.total)
     gathered = _gather(state)
     blank = Context(character, state, {}, {}, bonus)
-    base_scores = {key: _BASES["ability"][0](blank, key)[0] for key in _keys_of("ability")}
+    base_scores = {key: _base(blank, "ability", key).value for key in _keys_of("ability")}
     ctx = Context(
         character,
         state,
@@ -358,6 +395,7 @@ def _memo_key(character):
         character.species_option_id,
         character.background_option_id,
         character.rules_edition,
+        character.ability_method,
         character.strength,
         character.dexterity,
         character.constitution,
@@ -395,13 +433,13 @@ def ability_scores(character, *, build=None):
     return {key: numbers[("ability", key)].total for key in _keys_of("ability")}
 
 
-def _would_count(source, effect):
+def _would_count(source, effect, character):
     """Return True when a choice effect would add to a number if its parts were set."""
     if effect.get("condition", "always") != "always":
         return False
     if effect.get("amount") in _PROFICIENCY_AMOUNTS:
         return True
-    kind = _BASES[effect["target"]][1]
+    kind = base_kind(effect["target"], character)
     return kind == COMPUTED or source.counts_on_hand
 
 
@@ -413,7 +451,7 @@ def pending_sources(state):
             effect["id"]
             for effect in effect_rules.choice_effects(source.obj.effects)
             if effect_rules.chosen_keys(effect, source.parts) is None
-            and _would_count(source, effect)
+            and _would_count(source, effect, state.character)
         )
         if ids:
             pending.append((source.obj, source.feature, source.slot, ids))
@@ -521,11 +559,13 @@ def build_slot(feature, slot, pick):
 
 
 __all__ = [
+    "Base",
     "Change",
     "Context",
     "Line",
     "SheetNumber",
     "ability_scores",
+    "base_kind",
     "preview",
     "register_base",
     "sheet_number",

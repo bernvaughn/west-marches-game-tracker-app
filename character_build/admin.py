@@ -3,8 +3,11 @@
 from django.contrib import admin
 
 from .models import (
+    AbilityRoll,
+    AbilityScoreChange,
     CharacterChoice,
     CharacterChoiceChange,
+    ClubAbilityRules,
     DeferredChoice,
     NumberAdjustment,
     NumberAdjustmentChange,
@@ -105,3 +108,37 @@ class NumberAdjustmentChangeAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class _ReadOnlyAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AbilityRoll)
+class AbilityRollAdmin(_ReadOnlyAdmin):
+    list_display = ["character", "formula", "totals", "by", "at"]
+    search_fields = ["character__name"]
+    date_hierarchy = "at"
+    list_select_related = ["character", "by"]
+
+
+@admin.register(AbilityScoreChange)
+class AbilityScoreChangeAdmin(_ReadOnlyAdmin):
+    list_display = ["character", "action", "old_method", "new_method", "by", "at"]
+    list_filter = ["action"]
+    search_fields = ["character__name"]
+    date_hierarchy = "at"
+    list_select_related = ["character", "by"]
+
+
+@admin.register(ClubAbilityRules)
+class ClubAbilityRulesAdmin(admin.ModelAdmin):
+    list_display = ["club", "roll_formula", "point_buy_budget"]
+    raw_id_fields = ["club"]
