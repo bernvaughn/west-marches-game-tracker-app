@@ -1,0 +1,3 @@
+summary = "The join page now shows the app name, says what the app is and which button to press, and says that a club admin approves your request. The new account form labels the passwords Password and Password again."
+audience = "everyone"
+stories = ["U720", "U721"]

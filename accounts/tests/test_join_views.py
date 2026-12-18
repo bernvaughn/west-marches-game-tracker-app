@@ -283,3 +283,54 @@ def test_signup_post_rate_limited(club, club_admin):
     # GETs do not count (fresh client, the previous one is signed in)
     response = Client().get(url)
     assert response.status_code == 200
+
+
+# --- First five minutes: join page and account form (U720, U721) ---
+
+
+@pytest.mark.story("U720")
+def test_signed_out_join_page_shows_brand_and_approval_note(club, club_admin):
+    link = make_link(club, club_admin)
+    body = Client().get(join_url(link.token)).content.decode()
+    assert "wm-auth-brand" in body
+    assert "keeps your club's characters, shops and quests in one place." in body
+    assert "A club admin approves requests. You get an email." in body
+
+
+@pytest.mark.story("U720")
+def test_signed_out_join_page_make_account_is_primary(club, club_admin):
+    link = make_link(club, club_admin)
+    body = Client().get(join_url(link.token)).content.decode()
+    make = body.index(f'class="btn btn-primary w-100" href="{new_account_url(link.token)}"')
+    sign_in = body.index('class="btn btn-outline-primary w-100" href="' + reverse("login"))
+    assert make < sign_in
+
+
+@pytest.mark.story("U720")
+def test_signed_out_join_page_has_no_character_chip(club, club_admin):
+    link = make_link(club, club_admin)
+    body = Client().get(join_url(link.token)).content.decode()
+    assert "No character" not in body
+    assert "wm-shortcuts" not in body
+
+
+@pytest.mark.story("U720")
+def test_ask_to_join_state_shows_approval_note(club, club_admin):
+    link = make_link(club, club_admin)
+    user = User.objects.create_user("newbie@example.com", password="pw-12345-abc")
+    client = Client()
+    client.force_login(user)
+    body = client.get(join_url(link.token)).content.decode()
+    assert "Ask to join" in body
+    assert "A club admin approves requests. You get an email." in body
+
+
+@pytest.mark.story("U721")
+def test_new_account_form_labels_and_link_space(club, club_admin):
+    link = make_link(club, club_admin)
+    body = Client().get(new_account_url(link.token)).content.decode()
+    assert ">Password<" in body
+    assert ">Password again<" in body
+    assert "Password1" not in body
+    assert "Password2" not in body
+    assert "wm-auth-links mt-4" in body
