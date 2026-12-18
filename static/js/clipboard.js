@@ -43,11 +43,11 @@
 
 /**
  * Select an input's text when it receives focus.
- * Inputs with data-select-on-focus opt in (no inline handler: CSP is script-src 'self').
+ * Fields with data-select-on-focus opt in (no inline handler: CSP is script-src 'self').
  */
 (function () {
   function initSelectOnFocus() {
-    document.querySelectorAll("input[data-select-on-focus]").forEach(function (input) {
+    document.querySelectorAll("[data-select-on-focus]").forEach(function (input) {
       input.addEventListener("focus", function () {
         this.select();
       });
