@@ -1,0 +1,3 @@
+summary = "Your sheet has a Numbers section that shows how each score, AC, HP, Perception, initiative, skill and save is worked out. The owner, a GM or a club admin can add a plus or minus with a note to any of them."
+audience = "everyone"
+stories = ["U627", "U628"]

@@ -1,0 +1,3 @@
+summary = "The session page has a Rewards section that shows which characters still miss loot, XP or points. The After the session checklist uses the same rule."
+audience = "gm"
+stories = ["U704"]

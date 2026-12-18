@@ -1,0 +1,80 @@
+"""Context for the Numbers section of the character sheet.
+
+``working`` turns one ``SheetNumber`` into a display dict for ``_number_working.html``.
+Later epics reuse both for their own numbers.
+"""
+
+from django.urls import reverse
+
+from character_options import rules
+from player_characters.sheet import DASH, format_modifier
+
+from . import numbers
+from .adjustments import can_adjust
+
+COMBAT = ["ac", "max_hp", "passive_perception", "initiative"]
+
+
+def adjust_url(club_slug, pk, number):
+    """Return the URL of the Adjust modal of one number."""
+    if number.key:
+        return reverse(
+            "character_build:number_adjust_key", args=[club_slug, pk, number.target, number.key]
+        )
+    return reverse("character_build:number_adjust", args=[club_slug, pk, number.target])
+
+
+def _line(line):
+    return {
+        "label": line.label,
+        "amount_text": format_modifier(line.amount) if line.counted else "",
+        "detail": line.detail,
+        "counted": line.counted,
+    }
+
+
+def working(number, url=""):
+    """Return the display dict of a number: total, base, effect lines and adjustment."""
+    base = number.base
+    return {
+        "label": number.label,
+        "total_text": DASH if number.total is None else str(number.total),
+        "base": {
+            "label": base.label,
+            "value_text": DASH if base.amount is None else str(base.amount),
+        },
+        "lines": [_line(line) for line in number.effects],
+        "adjustment": _line(number.adjustment) if number.adjustment is not None else None,
+        "adjust_url": url,
+    }
+
+
+def context(request, character):
+    """Return the template context for _panel_numbers.html."""
+    all_numbers = numbers.sheet_numbers(character)
+    user = getattr(request, "user", None)
+    allowed = bool(user is not None and can_adjust(user, character))
+    club_slug = character.club.slug
+
+    def build(keys):
+        out = []
+        for key in keys:
+            number = all_numbers.get(key)
+            if number is not None:
+                out.append(
+                    working(number, adjust_url(club_slug, character.pk, number) if allowed else "")
+                )
+        return out
+
+    abilities = [("ability", key) for key, _short, _label in rules.ABILITIES]
+    combat = [(target, "") for target in COMBAT]
+    skills = [("save", key) for key, _label in rules.SAVES]
+    skills += [("skill", key) for key, _label, _ability in rules.SKILLS]
+    return {
+        "character": character,
+        "groups": [
+            {"title": "Ability scores", "numbers": build(abilities)},
+            {"title": "Combat", "numbers": build(combat)},
+        ],
+        "skills": {"title": "Skills and saves", "numbers": build(skills)},
+    }

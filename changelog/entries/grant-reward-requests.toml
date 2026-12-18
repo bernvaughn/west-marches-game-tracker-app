@@ -1,0 +1,3 @@
+summary = "Game masters can open a reward request from the inbox and grant it from a sheet that is already filled in. You can change any line, and undo a grant later."
+audience = "gm"
+stories = ["U705"]

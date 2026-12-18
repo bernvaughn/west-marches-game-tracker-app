@@ -1,0 +1,17 @@
+<div class="wm-build-number">
+  <div class="wm-build-head">
+    <h4 class="wm-sheet-subtitle mb-0">{{ w.label }}: <strong>{{ w.total_text }}</strong></h4>
+    {% if w.adjust_url %}
+    <button type="button" class="btn btn-sm btn-outline-secondary no-print" hx-get="{{ w.adjust_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-tooltip title="Add a plus or minus with a note" aria-label="Adjust {{ w.label }}">Adjust number</button>
+    {% endif %}
+  </div>
+  <ul class="wm-build-rows">
+    <li class="wm-build-row wm-number-line"><span class="wm-build-name">{{ w.base.label }}</span><span class="wm-build-mod">{{ w.base.value_text }}</span></li>
+    {% for line in w.lines %}
+    <li class="wm-build-row wm-number-line{% if not line.counted %} text-muted{% endif %}"><span class="wm-build-name">{{ line.label }}</span><span class="wm-build-mod">{{ line.amount_text }}</span><span class="wm-build-src">{{ line.detail }}</span></li>
+    {% endfor %}
+    {% if w.adjustment %}
+    <li class="wm-build-row wm-number-line"><span class="wm-build-name">{{ w.adjustment.label }}</span><span class="wm-build-mod">{{ w.adjustment.amount_text }}</span><span class="wm-build-src">{{ w.adjustment.detail }}</span></li>
+    {% endif %}
+  </ul>
+</div>

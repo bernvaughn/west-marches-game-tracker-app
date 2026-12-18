@@ -1,0 +1,7 @@
+{% extends "mail/base.html" %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">{{ text }}</p>
+
+{% include "mail/email/_button.html" with href=rewards_url label="See your rewards" %}
+{% endblock %}
