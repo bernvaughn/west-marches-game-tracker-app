@@ -172,6 +172,11 @@
     <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-items" id="sheet-inventory">
       <h2 class="wm-sheet-box-title" id="sheet-items">Inventory</h2>
       {% if can_view %}
+      {% if is_owner and not character.is_dead and not character.is_archived %}
+      <div class="no-print mb-2">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'rewards:request_new' club.slug character.pk %}">Ask for missing rewards</a>
+      </div>
+      {% endif %}
       {% if can_add_player_item %}
       <div class="no-print mb-2">
         <button

@@ -230,6 +230,15 @@ class MessagesDashboardProvider(BaseDashboardProvider):
                 "subtext": "Send a message to club admins",
             },
         ]
+        if character is not None and life.can_act(character):
+            message_items.append(
+                {
+                    "label": "Ask for missing rewards",
+                    "url": reverse("rewards:request_new", args=[club.slug, character.pk]),
+                    "icon": "gift",
+                    "subtext": "Loot, XP or points you earned in play",
+                }
+            )
 
         return {
             "message_items": message_items,
