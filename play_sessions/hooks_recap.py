@@ -6,8 +6,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.dashboard_providers import BaseDashboardProvider, register_provider
+from accounts.permissions import can_see_gm_details
 
-from . import core, last_session
+from . import core, haul, last_session
 
 
 def _context_fn(request, session):
@@ -32,6 +33,17 @@ def _visible_fn(request, session):
     return bool(session.recap.strip())
 
 
+def _haul_context(request, session):
+    return {
+        "haul_rows": haul.for_viewer(request.user, request.club, session),
+        "haul_all": can_see_gm_details(request.user, request.club),
+    }
+
+
+def _haul_visible(request, session):
+    return bool(haul.for_viewer(request.user, request.club, session))
+
+
 class LastSessionProvider(BaseDashboardProvider):
     """Dashboard provider for the 'Last session' card.
 
@@ -48,7 +60,12 @@ class LastSessionProvider(BaseDashboardProvider):
         context = last_session.build(club, membership, character, now)
         if context is None:
             return {}
-        return {"last_session": context}
+        session = last_session.latest_ended_session(club, now)
+        return {
+            "last_session": context,
+            "haul": haul.character_haul(session, character),
+            "haul_url": f"{context['session']['detail_url']}#section-haul",
+        }
 
     def should_show(self, request, club, character, membership):
         now = timezone.now()
@@ -63,5 +80,12 @@ def register():
         template="play_sessions/_recap_section.html",
         context_fn=_context_fn,
         visible_fn=_visible_fn,
+    )
+    core.register_session_section(
+        key="haul",
+        order=85,
+        template="play_sessions/_haul_section.html",
+        context_fn=_haul_context,
+        visible_fn=_haul_visible,
     )
     register_provider(LastSessionProvider())
