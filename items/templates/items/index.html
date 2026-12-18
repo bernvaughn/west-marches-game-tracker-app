@@ -16,6 +16,9 @@
   {% if is_admin %}
     <a class="btn btn-outline-secondary" href="{% url 'items:spell_scrolls' club.slug %}">Add spell scrolls</a>
   {% endif %}
+  {% for link in sheet_links %}
+    <a class="btn btn-outline-secondary" href="{{ link.url }}">{% if link.icon %}{% include "components/icon.html" with name=link.icon %} {% endif %}{{ link.label }}</a>
+  {% endfor %}
   {% include "components/page_header_close.html" %}
 {% elif is_game_master %}
   {% include "components/page_header_open.html" with title="Items" %}
