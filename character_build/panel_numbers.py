@@ -42,6 +42,7 @@ def working(number, url=""):
         "base": {
             "label": base.label,
             "value_text": DASH if base.amount is None else str(base.amount),
+            "detail": base.detail,
         },
         "lines": [_line(line) for line in number.effects],
         "adjustment": _line(number.adjustment) if number.adjustment is not None else None,
