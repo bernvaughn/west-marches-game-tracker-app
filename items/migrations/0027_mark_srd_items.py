@@ -117,6 +117,6 @@ def mark_srd_items(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("items", "0025_item_is_srd")]
+    dependencies = [("items", "0026_item_is_srd")]
 
     operations = [migrations.RunPython(mark_srd_items, migrations.RunPython.noop)]

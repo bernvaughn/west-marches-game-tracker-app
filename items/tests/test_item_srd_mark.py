@@ -48,7 +48,7 @@ def test_migration_marks_existing_items(club):
     Item.objects.create(
         club=club, name="Longsword +1", value_cp=1, base_item=base, enchantment=enchantment
     )
-    importlib.import_module("items.migrations.0026_mark_srd_items").mark_srd_items(apps, None)
+    importlib.import_module("items.migrations.0027_mark_srd_items").mark_srd_items(apps, None)
     assert _srd(club, "Longsword")
     assert _srd(club, "Spell Scroll: Fireball")
     assert not _srd(club, "Uniform")

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('items', '0024_item_tag_names_use_spaces'),
+        ('items', '0025_item_armor_fields'),
     ]
 
     operations = [
