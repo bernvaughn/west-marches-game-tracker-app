@@ -225,7 +225,7 @@
 .wm-dashboard-section .stretched-link::after { inset: 0; }
 .wm-dashboard-section .list-group-item .btn { position: relative; z-index: 2; }
 .wm-dashboard-section .list-group-item a.text-decoration-none { display: flex; align-items: center; gap: var(--wm-space-2); width: 100%; }
-.wm-dashboard-section small.text-muted { font-size: var(--wm-text-sm); }
+.wm-dashboard-section .list-group-item small.text-muted { font-size: var(--wm-text-sm); }
 .wm-dashboard-section strong { overflow-wrap: anywhere; }
 
 /* Latest awards card (U135) */
@@ -457,22 +457,22 @@
 .wm-session-desk__before-leaving-label {
   margin: var(--wm-space-2) 0 var(--wm-space-1);
   font-size: var(--wm-text-sm);
-  color: var(--wm-text-muted).
+  color: var(--wm-text-muted);
 }
 
 .wm-session-desk__before-list {
-  gap: var(--wm-space-1).
+  gap: var(--wm-space-1);
 }
 
 @media (max-width: 575.98px) {
   .wm-session-desk__wrapup-row {
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--wm-space-1).
+    gap: var(--wm-space-1);
   }
   .wm-session-desk__wrapup-row .wm-wrapup__link {
-    width: 100%.
-    justify-content: flex-start.
+    width: 100%;
+    justify-content: flex-start;
   }
 }
 
@@ -493,46 +493,46 @@
    Primary card = page purpose (time zone). Secondary/utility cards = subtler. */
 .wm-settings-card--secondary > .wm-card,
 .wm-settings-card--utility > .wm-card {
-  box-shadow: none.
+  box-shadow: none;
 }
 
 /* Features card: each switch and its help line form one block, with a gap between blocks. */
 .wm-feature-list {
-  display: flex.
-  flex-direction: column.
-  gap: var(--wm-space-3).
+  display: flex;
+  flex-direction: column;
+  gap: var(--wm-space-3);
 }
 
 /* Help line lines up under the switch label: Bootstrap's .form-switch pads its label by 2.5rem. */
 .wm-feature-hides {
-  padding-left: 2.5rem.
-  margin-top: var(--wm-space-1).
+  padding-left: 2.5rem;
+  margin-top: var(--wm-space-1);
 }
 
 /* Checkbox label layout at small widths: let the label wrap and the help text take full width.
    Feature switches keep Bootstrap's label padding so their help line still starts under the label. */
 @media (max-width: 575.98px) {
   .wm-settings-card--secondary .form-check:not(.form-switch) {
-    flex-wrap: wrap.
+    flex-wrap: wrap;
   }
   .wm-settings-card--secondary .form-check:not(.form-switch) .form-check-label {
-    flex: 1 1 0.
-    min-width: 0.
+    flex: 1 1 0;
+    min-width: 0;
   }
   .wm-settings-card--secondary .form-check:not(.form-switch) .form-text {
-    flex-basis: 100%.
-    margin-top: var(--wm-space-1).
+    flex-basis: 100%;
+    margin-top: var(--wm-space-1);
   }
   /* On phones the switch label sits wider (switch + label padding), so the help line needs
      more left padding to start within 1 px of the label text. */
   .wm-settings-card--secondary .form-check.form-switch ~ .wm-feature-hides {
-    padding-left: calc(2.5rem + 2rem + var(--wm-space-2)).
+    padding-left: calc(2.5rem + 2rem + var(--wm-space-2));
   }
 }
 
 /* Phone-only summary cell: text wraps, no clipping, small gap between children. */
-.wm-req-summary { white-space: normal; overflow-wrap: anywhere; min-width: 0. }
-.wm-req-summary > * + * { margin-top: var(--wm-space-1). }
+.wm-req-summary { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.wm-req-summary > * + * { margin-top: var(--wm-space-1); }
 
 /* Tap targets on action buttons below the 576 px phone breakpoint. */
 @media (max-width: 575.98px) {
@@ -544,98 +544,83 @@
   .wm-queue-table td.actions .btn,
   .wm-queue-table .wm-row-actions-cell .btn {
     min-height: var(--wm-size-touch);
-    min-width: var(--wm-size-touch).
+    min-width: var(--wm-size-touch);
   }
 
   /* Inbox: fixed 2-column grid so every row has the same sticky width regardless of icon count. */
   #inbox-list .wm-row-actions {
-    display: grid.
-    grid-template-columns: repeat(2, var(--wm-size-touch)).
+    display: grid;
+    grid-template-columns: repeat(2, var(--wm-size-touch));
   }
 
   /* Review page: checkbox labels and sort links reach 44 px tap target. */
   .wm-data-table .wm-check-tap,
   .wm-data-table .wm-sort-link {
-    min-height: var(--wm-size-touch).
-    min-width: var(--wm-size-touch).
-    display: inline-flex.
-    align-items: center.
-    justify-content: center.
+    min-height: var(--wm-size-touch);
+    min-width: var(--wm-size-touch);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
 /* Wrap-up panel (P21) */
 .wm-wrapup {
-  display: flex.
-  flex-direction: column.
-  gap: var(--wm-space-3).
+  display: flex;
+  flex-direction: column;
+  gap: var(--wm-space-3);
 }
 
 .wm-wrapup__row {
-  display: flex.
-  align-items: center.
-  gap: var(--wm-space-3).
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-3);
 }
 
 .wm-wrapup__label {
-  flex: 0 0 12rem.
-  font-weight: 500.
-  color: var(--wm-text).
+  flex: 0 0 12rem;
+  font-weight: 500;
+  color: var(--wm-text);
 }
 
 .wm-wrapup__status {
-  display: flex.
-  align-items: center.
-  flex-wrap: wrap.
-  gap: var(--wm-space-2).
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--wm-space-2);
 }
 
 .wm-wrapup__link {
-  display: inline-flex.
-  align-items: center.
-  gap: var(--wm-space-1).
-  padding: var(--wm-space-1) var(--wm-space-2).
-  color: var(--wm-accent).
-  text-decoration: none.
-  border: 1px solid var(--wm-accent).
-  border-radius: var(--wm-radius-sm).
-  transition: background-color .15s, border-color .15s.
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-1);
+  padding: var(--wm-space-1) var(--wm-space-2);
+  color: var(--wm-accent);
+  text-decoration: none;
+  border: 1px solid var(--wm-accent);
+  border-radius: var(--wm-radius-sm);
+  transition: background-color .15s, border-color .15s;
 }
 
 .wm-wrapup__link:hover {
-  background: var(--wm-accent-bg).
-  text-decoration: none.
+  background: var(--wm-accent-bg);
+  text-decoration: none;
 }
 
 .wm-wrapup__link:focus-visible {
-  outline: var(--wm-focus-outline).
-  outline-offset: var(--wm-space-1).
+  outline: var(--wm-focus-outline);
+  outline-offset: var(--wm-space-1);
 }
 
 @media (max-width: 575.98px) {
   .wm-wrapup__label {
-    flex: 0 0 100%.
-    margin-bottom: var(--wm-space-1).
+    flex: 0 0 100%;
+    margin-bottom: var(--wm-space-1);
   }
   .wm-wrapup__row {
-    flex-direction: column.
-    align-items: flex-start.
+    flex-direction: column;
+    align-items: flex-start;
   }
-}
-
-/* Dark mode overrides for accounts (D4) */
-[data-bs-theme="dark"] .bg-light:not(.text-dark) {
-  background-color: var(--wm-surface-sunken) !important;
-}
-
-[data-bs-theme="dark"] .btn-outline-dark {
-  --bs-btn-color: var(--wm-text);
-  --bs-btn-border-color: var(--wm-text);
-  --bs-btn-hover-bg: var(--wm-text);
-  --bs-btn-hover-color: var(--wm-surface);
-  --bs-btn-hover-border-color: var(--wm-text);
-  --bs-btn-active-bg: var(--wm-text);
-  --bs-btn-active-color: var(--wm-surface);
 }
 
 /* Review inbox: row actions, full-width list, no key hint on touch screens. */
@@ -686,4 +671,19 @@
   justify-content: center;
   min-height: var(--wm-size-touch);
   min-width: var(--wm-size-touch);
+}
+
+/* Dark mode overrides for accounts (D4) */
+[data-bs-theme="dark"] .bg-light:not(.text-dark) {
+  background-color: var(--wm-surface-sunken) !important;
+}
+
+[data-bs-theme="dark"] .btn-outline-dark {
+  --bs-btn-color: var(--wm-text);
+  --bs-btn-border-color: var(--wm-text);
+  --bs-btn-hover-bg: var(--wm-text);
+  --bs-btn-hover-color: var(--wm-surface);
+  --bs-btn-hover-border-color: var(--wm-text);
+  --bs-btn-active-bg: var(--wm-text);
+  --bs-btn-active-color: var(--wm-surface);
 }
