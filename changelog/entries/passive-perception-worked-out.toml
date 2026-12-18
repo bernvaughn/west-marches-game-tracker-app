@@ -1,0 +1,3 @@
+summary = "Passive Perception is worked out from your Perception skill. A bonus you typed by hand shows as an adjustment line you can clear."
+audience = "everyone"
+stories = ["U713", "U714", "U715"]

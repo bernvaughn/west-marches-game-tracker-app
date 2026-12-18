@@ -5,7 +5,8 @@ features and picks. Rules:
 
 * Order: ability scores first, with caps. Then modifiers come from the worked scores.
   Then skills, saves, initiative, passive Perception, AC and max HP.
-* A base is "hand" (the stored field, entered by hand) or "computed". On a hand base an
+* A base is "hand" (the stored field, entered by hand) or "computed". Passive Perception
+  is computed: 10 plus the worked Perception skill. On a hand base an
   effect adds only when it comes from a pick made after the switch
   (``pre_automation`` False). Other effects show "In the hand-entered number".
   On a computed base every effect adds.
@@ -57,6 +58,7 @@ class Line:
     detail: str = ""
     counted: bool = False
     source: object = None
+    advantage: bool = False
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,7 @@ class SheetNumber:
     adjustment: object
     total: object
     base_kind: str
+    advantage: bool = False
 
 
 @dataclass(frozen=True)
@@ -118,6 +121,7 @@ class Context:
     scores: dict
     modifiers: dict
     bonus: int
+    worked: dict = dataclasses.field(default_factory=dict)
     worn: object = None
     gathered: dict = field(default_factory=dict, repr=False, compare=False)
 
@@ -208,8 +212,10 @@ def _ability(ctx, key):
 
 
 def _passive_perception(ctx, key):
-    bonus = ctx.character.perception_bonus
-    return (None if bonus is None else 10 + bonus), BY_HAND
+    skill = ctx.worked.get(("skill", "perception"))
+    if skill is None or skill.total is None:
+        return None, "10 + Perception"
+    return 10 + skill.total, "10 + Perception"
 
 
 def _initiative(ctx, key):
@@ -244,7 +250,7 @@ def _stored(field):
 register_base("ability", _ability, kind=HAND)
 register_base("ac", _stored("armor_class"), kind=HAND)
 register_base("max_hp", _stored("max_hp"), kind=HAND)
-register_base("passive_perception", _passive_perception, kind=HAND)
+register_base("passive_perception", _passive_perception, kind=COMPUTED)
 register_base("initiative", _initiative, kind=COMPUTED)
 register_base("skill", _skill, kind=COMPUTED)
 register_base("save", _save, kind=COMPUTED)
@@ -349,6 +355,10 @@ def _line(ctx, kind, entry):
     if multiple > 1:
         detail += f" (chosen {multiple} times)"
     condition = effect.get("condition", "always")
+    if effect["amount"] == "advantage":
+        if condition != "always":
+            return Line(source.obj.name, None, _NEEDS[condition], False, source.obj)
+        return Line(source.obj.name, None, detail, True, source.obj, advantage=True)
     if condition != "always" and condition_holds(condition, ctx.worn) is not True:
         return Line(source.obj.name, amount, _NEEDS[condition], False, source.obj)
     if kind == HAND and not source.counts_on_hand:
@@ -356,8 +366,8 @@ def _line(ctx, kind, entry):
     return Line(source.obj.name, amount, detail, True, source.obj)
 
 
-def _worked(ctx, target, key, gathered, state):
-    provider, kind = _BASES[target]
+def _worked(ctx, target, key, gathered, state, bases=None):
+    provider, kind = (bases or _BASES).get(target) or _BASES[target]
     base = _as_base(provider(ctx, key))
     kind = base.kind or kind
     value = base.value
@@ -368,6 +378,9 @@ def _worked(ctx, target, key, gathered, state):
             total = None if total is None or line.amount is None else total + line.amount
     for entry in gathered.get((target, key), ()):
         line = _line(ctx, kind, entry)
+        if line.advantage:
+            lines.append(line)
+            continue
         cap = entry[1].get("cap")
         if line.counted and cap and total is not None and line.amount is not None:
             allowed = max(0, min(line.amount, cap - total)) if line.amount > 0 else line.amount
@@ -392,6 +405,7 @@ def _worked(ctx, target, key, gathered, state):
         adjustment,
         total,
         kind,
+        any(line.advantage and line.counted for line in lines),
     )
 
 
@@ -406,9 +420,10 @@ def _keys_of(target):
     return sorted(spec.keys) or [""]
 
 
-def _compute(state, *, worn=_UNSET):
+def _compute(state, bases=None, *, worn=_UNSET):
     """Work out every sheet number from a build state. Reads no memo.
 
+    ``bases`` maps a target to a (provider, kind) pair that replaces its registered base.
     ``worn`` is the worn state. When not given, the registered loader gives it.
     """
     character = state.character
@@ -416,7 +431,7 @@ def _compute(state, *, worn=_UNSET):
         worn = _load_worn(character, state)
     bonus = build_module.proficiency_bonus(state.total)
     gathered = _gather(state)
-    blank = Context(character, state, {}, {}, bonus, worn, gathered)
+    blank = Context(character, state, {}, {}, bonus, worn=worn, gathered=gathered)
     base_scores = {
         key: _as_base(_BASES["ability"][0](blank, key)).value for key in _keys_of("ability")
     }
@@ -426,8 +441,8 @@ def _compute(state, *, worn=_UNSET):
         dict(base_scores),
         {k: ability_modifier(v) for k, v in base_scores.items()},
         bonus,
-        worn,
-        gathered,
+        worn=worn,
+        gathered=gathered,
     )
     result = {}
     for key in _keys_of("ability"):
@@ -439,6 +454,7 @@ def _compute(state, *, worn=_UNSET):
         scores,
         {k: ability_modifier(v) for k, v in scores.items()},
         bonus,
+        result,
         worn,
         gathered,
     )
@@ -446,7 +462,7 @@ def _compute(state, *, worn=_UNSET):
     targets += [t for t in _BASES if t not in _ORDER]
     for target in targets:
         for key in _keys_of(target):
-            result[(target, key)] = _worked(ctx, target, key, gathered, state)
+            result[(target, key)] = _worked(ctx, target, key, gathered, state, bases)
     return result
 
 
@@ -494,6 +510,13 @@ def sheet_number(character, target, key="", *, build=None):
     return sheet_numbers(character, build=build)[(target, key)]
 
 
+def hand_rule_total(character, target, value, *, build=None):
+    """Return the total of a keyless number under the hand rule with base ``value``."""
+    state = build if build is not None else build_module.load_build(character)
+    bases = {target: (lambda ctx, key: (value, BY_HAND), HAND)}
+    return _compute(state, bases)[(target, "")].total
+
+
 def ability_scores(character, *, build=None):
     """Return the six worked ability scores: key to int, or None for a blank score."""
     numbers = sheet_numbers(character, build=build)
@@ -503,6 +526,8 @@ def ability_scores(character, *, build=None):
 def _would_count(source, effect):
     """Return True when a choice effect would add to a number if its parts were set."""
     if effect["target"] not in _BASES or effect.get("condition", "always") != "always":
+        return False
+    if effect.get("amount") == "advantage":
         return False
     if effect.get("amount") in _PROFICIENCY_AMOUNTS:
         return True
@@ -634,6 +659,7 @@ __all__ = [
     "SheetNumber",
     "ability_scores",
     "condition_holds",
+    "hand_rule_total",
     "preview",
     "register_base",
     "register_worn",

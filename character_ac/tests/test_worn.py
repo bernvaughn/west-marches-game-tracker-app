@@ -7,7 +7,7 @@ from character_ac.tests.factories import give, make_armor, make_shield, mark, se
 from character_build import numbers
 from core import request_memo
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U714")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U719")]
 
 
 def test_no_marks_is_hand_and_empty(character):

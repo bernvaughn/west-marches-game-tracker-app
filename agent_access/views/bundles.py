@@ -244,7 +244,12 @@ def bundle_undo(request, club_slug, pk):
     parent = club_get_object_or_404(request, ProposedChange, pk=pk)
     try:
         undo(parent, request.user)
-        messages.success(request, "Bundle undone.")
+        notes = [
+            note
+            for note in ((child.applied or {}).get("undo_note") for child in parent.children.all())
+            if note
+        ]
+        messages.success(request, " ".join(["Bundle undone.", *notes]))
     except ChangeNotApplicable:
         parent.refresh_from_db()
         messages.info(request, f"This bundle is already {parent.status}.")

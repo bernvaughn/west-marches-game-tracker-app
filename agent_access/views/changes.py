@@ -574,8 +574,9 @@ def change_reject(request, club_slug, pk):
 def change_undo(request, club_slug, pk):
     change = club_get_object_or_404(request, ProposedChange, pk=pk)
     try:
-        undo(change, request.user)
-        messages.success(request, "Proposal undone.")
+        change = undo(change, request.user)
+        note = (change.applied or {}).get("undo_note")
+        messages.success(request, f"Proposal undone. {note}" if note else "Proposal undone.")
     except ChangeNotApplicable:
         change.refresh_from_db()
         messages.info(request, f"This proposal is already {change.status}.")

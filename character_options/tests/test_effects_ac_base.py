@@ -2,7 +2,7 @@ import pytest
 
 from character_options import effects
 
-pytestmark = pytest.mark.story("U714")
+pytestmark = pytest.mark.story("U719")
 
 
 def _effect(**kw):

@@ -31,6 +31,7 @@ AMOUNTS = [
     ("ability_mod", "Ability modifier"),
     ("proficient", "Proficiency"),
     ("expertise", "Expertise"),
+    ("advantage", "Advantage on the roll"),
 ]
 AMOUNT_KEYS = frozenset(key for key, _label in AMOUNTS)
 VALUE_AMOUNTS = frozenset({"fixed", "per_level", "per_class_level"})
@@ -296,6 +297,8 @@ def _amount_errors(effect, amount, target):
             errors.append("Proficiency is only for a skill or a saving throw.")
         if amount == "expertise" and target_key != "skill":
             errors.append("Expertise is only for a skill.")
+        if amount == "advantage" and target_key != "initiative":
+            errors.append("Advantage is only for initiative.")
     return errors
 
 
@@ -341,6 +344,8 @@ def _describe_plain(effect, target, amount, value):
         return f"Proficiency in {subject}"
     if amount == "expertise":
         return f"Expertise in {subject}"
+    if amount == "advantage":
+        return f"Advantage on {subject} rolls"
     return f"{subject} {_amount_text(effect, amount, value)}"
 
 

@@ -6,7 +6,7 @@ from character_build import build, numbers
 from character_build.tests.test_numbers import grant, hero  # noqa: F401
 from core import request_memo
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U714")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U719")]
 
 
 @pytest.fixture(autouse=True)
@@ -107,7 +107,13 @@ def test_ac_base_effect_changes_nothing_and_never_crashes(club, hero):  # noqa: 
     assert {k: v.total for k, v in numbers.sheet_numbers(hero, build=state).items()} == before
     assert numbers.pending_sources(state) == []
     ctx = numbers.Context(
-        hero, state, {}, {"constitution": 3}, 2, FakeWorn(), numbers._gather(state)
+        hero,
+        state,
+        {},
+        {"constitution": 3},
+        2,
+        worn=FakeWorn(),
+        gathered=numbers._gather(state),
     )
     entries = ctx.entries("ac_base")
     assert [(e.label, e.amount, e.holds) for e in entries] == [(feature.name, 3, True)]

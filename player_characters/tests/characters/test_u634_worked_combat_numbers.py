@@ -30,7 +30,7 @@ def worked(club, character):
     character.level = 3
     character.max_hp = 20
     character.armor_class = 15
-    character.perception_bonus = 3
+    character.wisdom = 16
     character.save()
     character.slot_feature = slot
     return character
@@ -105,7 +105,8 @@ def test_adjustment_shows_everywhere(login, club, worked):
     assert slip_pills(slip)["AC"] == "16"
 
 
-def test_hand_entered_numbers_stay_with_an_older_pick(login, club, worked):
+def test_hand_numbers_stay_with_an_older_pick_but_passive_perception_counts(login, club, worked):
+    OptionFeature.objects.filter(pk=worked.slot_feature.pk).update(choice_count=2)
     pick(worked, factories.tough(club), pre=True)
     pick_two = CharacterChoice.objects.create(
         character=worked,
@@ -118,16 +119,14 @@ def test_hand_entered_numbers_stay_with_an_older_pick(login, club, worked):
     sheet, pack, slip = shown(login, club, worked)
     assert (sheet["AC"], sheet["Max HP"]) == ("15", "20")
     assert (pack["AC"], pack["Max HP"]) == ("15", "20")
-    assert sheet["Passive Perception"].startswith("13")
-    assert pack["Passive Perception"] == "13"
+    assert sheet["Passive Perception"].startswith("18")
+    assert pack["Passive Perception"] == "18"
     pills = slip_pills(slip)
-    assert (pills["AC"], pills["Max HP"], pills["Passive Perc."]) == ("15", "20", "13")
+    assert (pills["AC"], pills["Max HP"], pills["Passive Perc."]) == ("15", "20", "18")
 
 
 def test_blank_base_shows_a_dash_and_slip_leaves_pills_out(login, club, worked):
-    Character.objects.filter(pk=worked.pk).update(
-        armor_class=None, max_hp=None, perception_bonus=None
-    )
+    Character.objects.filter(pk=worked.pk).update(armor_class=None, max_hp=None, wisdom=None)
     sheet, pack, slip = shown(login, club, worked)
     for values in (sheet, pack):
         assert values["AC"] == values["Max HP"] == values["Passive Perception"] == "—"
