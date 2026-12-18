@@ -80,8 +80,14 @@ def test_create_form_renders(club, game_master, login):
     response = login(game_master).get(_create_url(club))
     assert response.status_code == 200
     assert "What it needs" in response.content.decode()
-    # New assertion: street_position field should have no value when creating a new goal
     assert response.context["form"]["street_position"].value() is None
+
+
+def test_edit_form_renders_street_position(club, game_master, login, make_goal):
+    goal = make_goal(club, points=1, street_position=7)
+    response = login(game_master).get(_edit_url(club, goal))
+    assert response.status_code == 200
+    assert response.context["form"]["street_position"].value() == 7
 
 
 def _assert_error(client, club, data, text):
