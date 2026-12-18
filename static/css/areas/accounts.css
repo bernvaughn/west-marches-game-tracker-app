@@ -568,6 +568,10 @@
     min-width: var(--wm-size-touch);
   }
 
+  /* Inbox: stack each button group so the worded cell fits at 390 px. */
+  .wm-inbox-actions .btn-group { flex-direction: column; align-items: stretch; }
+  .wm-inbox-actions .btn-group > .btn { border-radius: var(--bs-btn-border-radius); }
+
   /* Review page: checkbox labels and sort links reach 44 px tap target. */
   .wm-data-table .wm-check-tap,
   .wm-data-table .wm-sort-link {
