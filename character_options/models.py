@@ -49,6 +49,8 @@ class CharacterOption(models.Model):
 class Species(CharacterOption):
     """Playable species for a club."""
 
+    is_srd = models.BooleanField(default=False, db_default=False)
+
     class Meta(CharacterOption.Meta):
         verbose_name_plural = "Species"
 
@@ -56,12 +58,16 @@ class Species(CharacterOption):
 class CharacterClass(CharacterOption):
     """Character classes for a club."""
 
+    is_srd = models.BooleanField(default=False, db_default=False)
+
     class Meta(CharacterOption.Meta):
         pass
 
 
 class Background(CharacterOption):
     """Character backgrounds for a club."""
+
+    is_srd = models.BooleanField(default=False, db_default=False)
 
     class Meta(CharacterOption.Meta):
         pass

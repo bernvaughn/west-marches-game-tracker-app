@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from django.db import transaction
 
 from character_options import class_roles, rules
-from character_options.defaults import DEFAULT_SPECIES
+from character_options.defaults import DEFAULT_SPECIES, SRD_SPECIES
 from character_options.editions import BOTH, SEEDED_EDITIONS, edition_q
 from character_options.effects import effect_errors, normalize
 from character_options.models import (
@@ -263,6 +263,7 @@ def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
                         club=club,
                         name=srd.name,
                         edition=inherited,
+                        is_srd=srd.name in SRD_SPECIES,
                         sort_order=DEFAULT_SPECIES.index(srd.name) * 10,
                     )
                     report.created_species.append(srd.name)

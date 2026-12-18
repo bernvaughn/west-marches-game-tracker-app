@@ -50,3 +50,8 @@ DEFAULT_BACKGROUNDS = (
     "Soldier",
     "Wayfarer",
 )
+
+# Names in SRD 5.1 or SRD 5.2.1. Aasimar and 12 of the backgrounds are in neither.
+SRD_CLASSES = DEFAULT_CLASSES
+SRD_SPECIES = tuple(n for n in DEFAULT_SPECIES if n != "Aasimar")
+SRD_BACKGROUNDS = ("Acolyte", "Criminal", "Sage", "Soldier")
