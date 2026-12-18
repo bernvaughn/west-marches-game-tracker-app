@@ -1,4 +1,4 @@
-/* Design tokens (U35). Parchment and ink, light only. Loaded after Journal.
+/* Design tokens (U35). Parchment and ink, light and dark. Loaded after Journal.
    Every text colour pair here is tested for WCAG 2.2 AA (4.5:1) in accounts/tests/test_design_system.py. */
 @font-face {
   font-family: "Source Serif 4"; font-style: normal; font-weight: 600; font-display: swap;
@@ -181,4 +181,161 @@
   --wm-chalk-accent: #f3d77a;
   --wm-board-wood: #6b4527;
   --wm-board-wood-dark: #4a2e19;
+}
+
+/* Dark theme (D1). Set on <html> by static/js/theme.js. On-accent is dark ink here: accent,
+   success, danger and every *-deep colour are light; every *-soft colour is a dark tint. */
+[data-bs-theme="dark"] {
+  color-scheme: dark;
+  --wm-surface: #1c1916;
+  --wm-surface-raised: #26221d;
+  --wm-surface-sunken: #14110f;
+  --wm-border: #463d34;
+  --wm-text: #ede6db;
+  --wm-text-muted: #b8ad9f;
+  --wm-accent: #ec7a70;
+  --wm-accent-hover: #f4a39b;
+  --wm-accent-rgb: 236, 122, 112;
+  --wm-on-accent: #14110f;
+  --wm-success: #6cc58a;
+  --wm-success-bg: #173022;
+  --wm-warning: #e3b250;
+  --wm-warning-bg: #36290f;
+  --wm-danger: #f28b82;
+  --wm-danger-bg: #3b1917;
+  --wm-info: #82b9e4;
+  --wm-info-bg: #152838;
+  --wm-neutral: #8a8174;
+  --wm-neutral-bg: #2e2924;
+  --wm-coin-cp: #dc9662;
+  --wm-coin-sp: #bfc3ca;
+  --wm-coin-gp: #e3b53e;
+  --wm-coin-pp: #18212e;
+  --wm-coin-pp-bg: #a9bdd8;
+  --wm-coin-pp-text: #b9c8dc;
+  --wm-shop-parchment-deep: #d9bf86;
+  --wm-shop-parchment-soft: #33291a;
+  --wm-shop-forest-deep: #8fc79a;
+  --wm-shop-forest-soft: #1c2e20;
+  --wm-shop-ember-deep: #f0a07a;
+  --wm-shop-ember-soft: #3a2218;
+  --wm-shop-ocean-deep: #86b8e6;
+  --wm-shop-ocean-soft: #192a3a;
+  --wm-shop-violet-deep: #c3a2e8;
+  --wm-shop-violet-soft: #2c2238;
+  --wm-shop-slate-deep: #aab5c2;
+  --wm-shop-slate-soft: #262b31;
+  --wm-stall-deep: #6fcfc6;
+  --wm-stall-soft: #14302d;
+  --wm-role-gm: #84bbe3;
+  --wm-role-admin: #ef8e88;
+  --wm-shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
+  --wm-shadow-2: 0 4px 16px rgba(0, 0, 0, .5);
+  --wm-focus-ring: 0 0 0 3px rgba(236, 122, 112, .5);
+  --wm-board-cork: #6f5235;
+  --wm-board-cork-dot: #5e432a;
+  --wm-board-frame: #3a2616;
+  --wm-notice-paper: #2f2922;
+  --wm-notice-pin: #ec7a70;
+  --wm-stamp-ready: #6cc58a;
+  --wm-stamp-done: #82b9e4;
+  --wm-slate: #22302b;
+  --wm-slate-edge: #18221e;
+  --wm-chalk: #ece9dd;
+  --wm-chalk-muted: #c0c8be;
+  --wm-chalk-accent: #f3d77a;
+  --wm-board-wood: #5a3a21;
+  --wm-board-wood-dark: #3d2715;
+  --bs-body-color-rgb: 237, 230, 219;
+  --bs-primary-rgb: 236, 122, 112;
+  --bs-link-color-rgb: 236, 122, 112;
+  --bs-link-hover-color-rgb: 244, 163, 155;
+  --bs-success-rgb: 108, 197, 138;
+  --bs-success-border-subtle: #2f5a3d;
+  --bs-danger-rgb: 242, 139, 130;
+  --bs-danger-border-subtle: #6b2c28;
+  --bs-warning-rgb: 227, 178, 80;
+  --bs-warning-border-subtle: #5e4718;
+  --bs-info-rgb: 130, 185, 228;
+  --bs-info-border-subtle: #2a4a66;
+  --bs-focus-ring-color: rgba(236, 122, 112, .5);
+}
+
+/* Print is always light: put back every light value. */
+@media print {
+  [data-bs-theme="dark"] {
+    color-scheme: light;
+    --wm-surface: #fbf8f3;
+    --wm-surface-raised: #ffffff;
+    --wm-surface-sunken: #f3ede3;
+    --wm-border: #e2d9cc;
+    --wm-text: #2b2622;
+    --wm-text-muted: #6b625a;
+    --wm-accent: #b8322e;
+    --wm-accent-hover: #932825;
+    --wm-accent-rgb: 184, 50, 46;
+    --wm-on-accent: #ffffff;
+    --wm-success: #1e7a3c;
+    --wm-success-bg: #e6f3ea;
+    --wm-warning: #8a5a00;
+    --wm-warning-bg: #fbf0d9;
+    --wm-danger: #9e1f1f;
+    --wm-danger-bg: #f9e4e2;
+    --wm-info: #1f5d8a;
+    --wm-info-bg: #e3eef7;
+    --wm-neutral: #8c8477;
+    --wm-neutral-bg: #ece6dc;
+    --wm-coin-cp: #8b4513;
+    --wm-coin-sp: #5f6368;
+    --wm-coin-gp: #7a5c00;
+    --wm-coin-pp: #eef4ff;
+    --wm-coin-pp-bg: #3d4b5c;
+    --wm-coin-pp-text: #3d4b5c;
+    --wm-shop-parchment-deep: #6f5320;
+    --wm-shop-parchment-soft: #f5ecd6;
+    --wm-shop-forest-deep: #2f6b3a;
+    --wm-shop-forest-soft: #e1efe0;
+    --wm-shop-ember-deep: #a23d12;
+    --wm-shop-ember-soft: #fbe3d6;
+    --wm-shop-ocean-deep: #1f5f93;
+    --wm-shop-ocean-soft: #dcecf7;
+    --wm-shop-violet-deep: #6a3f9a;
+    --wm-shop-violet-soft: #ece3f6;
+    --wm-shop-slate-deep: #46505c;
+    --wm-shop-slate-soft: #e4e8ec;
+    --wm-stall-deep: #0b6b66;
+    --wm-stall-soft: #dcf0ee;
+    --wm-role-gm: #1d628c;
+    --wm-role-admin: #8c2d2d;
+    --wm-shadow-1: 0 1px 2px rgba(43, 38, 34, .08);
+    --wm-shadow-2: 0 4px 16px rgba(43, 38, 34, .14);
+    --wm-focus-ring: 0 0 0 3px rgba(184, 50, 46, .4);
+    --wm-board-cork: #b98b5a;
+    --wm-board-cork-dot: #a67847;
+    --wm-board-frame: #5e3d22;
+    --wm-notice-paper: #fffaf0;
+    --wm-notice-pin: #b8322e;
+    --wm-stamp-ready: #1e7a3c;
+    --wm-stamp-done: #1f5d8a;
+    --wm-slate: #263530;
+    --wm-slate-edge: #1b2723;
+    --wm-chalk: #f2f0e6;
+    --wm-chalk-muted: #c4cbc2;
+    --wm-chalk-accent: #f3d77a;
+    --wm-board-wood: #6b4527;
+    --wm-board-wood-dark: #4a2e19;
+    --bs-body-color-rgb: 43, 38, 34;
+    --bs-primary-rgb: 184, 50, 46;
+    --bs-link-color-rgb: 184, 50, 46;
+    --bs-link-hover-color-rgb: 147, 40, 37;
+    --bs-success-rgb: 30, 122, 60;
+    --bs-success-border-subtle: #b9dcc4;
+    --bs-danger-rgb: 158, 31, 31;
+    --bs-danger-border-subtle: #eab9b5;
+    --bs-warning-rgb: 138, 90, 0;
+    --bs-warning-border-subtle: #ecd49b;
+    --bs-info-rgb: 31, 93, 138;
+    --bs-info-border-subtle: #b5cfe3;
+    --bs-focus-ring-color: rgba(184, 50, 46, .4);
+  }
 }

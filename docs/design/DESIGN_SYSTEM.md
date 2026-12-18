@@ -1,6 +1,6 @@
 # Design system (U35)
 
-Parchment and ink. Warm off-white surfaces, dark ink text, one accent colour, serif headings, a plain sans-serif for data. Light only. One primary action per page.
+Parchment and ink. Warm off-white surfaces, dark ink text, one accent colour, serif headings, a plain sans-serif for data. Light and dark: the app follows the device, and a Theme switch in the site menu (Auto, Light, Dark) overrides it. Dark values live in one `[data-bs-theme="dark"]` block in `tokens.css`; in dark, `--wm-on-accent` is dark ink, accents and `*-deep` colours are light, and `*-soft` colours are dark tints. Print is always light. One primary action per page.
 
 ## Files and load order
 
