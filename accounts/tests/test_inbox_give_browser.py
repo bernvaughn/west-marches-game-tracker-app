@@ -24,6 +24,13 @@ MODAL = "#app-modal .modal-content"
 MODAL_CLOSED = "document.getElementById('app-modal').classList.contains('show') === false"
 
 
+def _click_give(page, selector):
+    """Open the row's Give menu, then click the item that matches ``selector``."""
+    row = page.locator("#inbox-list tbody tr").filter(has=page.locator(selector)).first
+    row.locator(".wm-inbox-give-toggle").click()
+    row.locator(selector).click()
+
+
 def _wait_for(page, expression, timeout=5.0):
     # The app CSP has no unsafe-eval, so page.wait_for_function cannot run.
     deadline = time.monotonic() + timeout
@@ -65,7 +72,7 @@ def test_inbox_give_flow_review_back_give_shows_granted(transactional_db, live_s
             page.wait_for_load_state("networkidle")
 
             # Open Give coins on Alice's message.
-            page.locator('[aria-label="Give coins"]').click()
+            _click_give(page, '[aria-label="Give coins"]')
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
 
             # Fill 5 gp.
@@ -87,7 +94,7 @@ def test_inbox_give_flow_review_back_give_shows_granted(transactional_db, live_s
             page.wait_for_selector(':has-text("5 gp")', timeout=5000)
 
             # Give -> modal closes.
-            page.locator('button:has-text("Give")').click()
+            page.locator(f'{MODAL} button:has-text("Give")').click()
             page.wait_for_selector(MODAL, state="hidden", timeout=5000)
 
             # The inbox list reloads (inboxChanged) once the modal closes.
@@ -119,7 +126,7 @@ def test_inbox_give_batch_back_returns_to_form(transactional_db, live_server, wi
             page.wait_for_load_state("networkidle")
 
             # Batch: add two coins grants.
-            page.locator('[aria-label="Give coins"]').click()
+            _click_give(page, '[aria-label="Give coins"]')
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
             page.locator('input[name="coins_gp"]').fill("10")
             page.locator('button:has-text("Add another item/coin")').click()
@@ -144,7 +151,7 @@ def test_inbox_give_batch_back_returns_to_form(transactional_db, live_server, wi
             # Review Batch then Give still grants.
             page.locator('button:has-text("Review Batch")').click()
             page.wait_for_selector('text="Batch Grant Summary"', timeout=5000)
-            page.locator('button:has-text("Give")').click()
+            page.locator(f'{MODAL} button:has-text("Give")').click()
             page.wait_for_selector(MODAL, state="hidden", timeout=5000)
             granted = page.locator(".wm-granted:visible").filter(has_text="Aria Windrunner")
             granted.first.wait_for(timeout=15000)
@@ -174,7 +181,7 @@ def test_inbox_give_map_only_batch_grants(transactional_db, live_server, width):
 
             # Map-only batch: pick Discovered and Wolf Den, add to batch, confirm.
             # The map_kind radios are rendered as labels; click the Discovered label.
-            page.locator('[aria-label="Give map credit"]').click()
+            _click_give(page, '[aria-label="Give map credit"]')
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
             page.locator('label[for="id_map_kind_1"]').click()
             page.locator('select[name="location"]').select_option(index=2)
@@ -182,7 +189,7 @@ def test_inbox_give_map_only_batch_grants(transactional_db, live_server, width):
             page.wait_for_selector('text="Batch: 1 grant"', timeout=5000)
             page.locator('button:has-text("Review Batch")').click()
             page.wait_for_selector('text="Batch Grant Summary"', timeout=5000)
-            page.locator('button:has-text("Give")').click()
+            page.locator(f'{MODAL} button:has-text("Give")').click()
             page.wait_for_selector(MODAL, state="hidden", timeout=5000)
 
             # The inbox list reloads (inboxChanged) once the modal closes.
@@ -228,7 +235,7 @@ def test_inbox_give_escape_closes_after_review_error(
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
             page.wait_for_load_state("networkidle")
 
-            page.locator(label).click()
+            _click_give(page, label)
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
             if pre_action:
                 page.locator(pre_action).click()
@@ -260,7 +267,7 @@ def test_inbox_give_escape_closes_after_confirm(transactional_db, live_server, w
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
             page.wait_for_load_state("networkidle")
 
-            page.locator('[aria-label="Give coins"]').click()
+            _click_give(page, '[aria-label="Give coins"]')
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
             page.locator('input[name="coins_gp"]').fill("5")
             page.locator('button:has-text("Review")').click()
