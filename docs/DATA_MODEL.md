@@ -146,6 +146,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Coin range fields**: **`coins_min_cp`** (int, nullable), **`coins_max_cp`** (int, nullable), **`coins_round_cp`** (int, nullable) define a coin range for a container item. All amounts are in copper. A container with a coin range rolls one amount when opened. DB CHECK constraints (migration 0012): both ends or neither; `max >= min`; `max >= 1`; `step >= 1`; step only with a range. "At least one multiple of step in range" is enforced by `validate_coin_range`, not by a DB constraint. "Only on a container" is enforced in forms and MCP, not in the DB; toggling `is_container` off clears the range.
 - **Leaves-behind fields**: **`leaves_behind`** (FK self, PROTECT, null, blank, `related_name="left_behind_by"`) names the empty item this item leaves behind when consumed (a potion leaves an empty vial); **`leaves_behind_qty`** (positive int, default 1) is how many per consumed unit. CHECK `item_leaves_behind_qty_1_99` (1–99) and CHECK `item_not_leave_itself`. Model `clean()` (via `items/leaves_behind.py`) also refuses a target from another club, a retired target (unless the stored link already is that target), and any loop. One consume runs one hop, so A→B→C is allowed. Generated (enchanted) items inherit both fields from the base. The player Consume action adds the empty item (`qty × units`) in the same ledger entry when the "keep" box is ticked; GM/admin consume is unchanged.
 - **Stacked item fields**: **`is_stacked`** (bool, default false) marks an item that is sold in bundles but used one unit at a time; an item is a container or stacked, never both. **`unit_name`** (char, 40, blank) names the unit, such as `sheet`, `ft`, or `arrow`; unit names are never pluralised. **`value_units`** (positive int, default 1) is the number of units that `value_cp` covers (1 for normal items). **`weight_units`** (positive int, default 1) is the number of units that `weight_hundredth_lb` covers (1 for normal items). For stacked items, `weight_hundredth_lb` is the weight of `weight_units` units (e.g., 200 for 2 lb per 1,000 ball bearings). CHECK rules: a stacked item cannot be a container; `value_units` is at least 1; `weight_units` is at least 1; a stacked item must have a non-blank `unit_name`; non-stacked items keep `weight_units = 1`.
+- **Armor fields**: **`armor_base_ac`** (small int, null, 1 to 30), **`armor_dex`** (`full`, `max2`, `none` or blank) and **`ac_bonus`** (small int, null, −10 to +10, not 0, for a shield, ring or magic plus). CHECK rules: the Dexterity rule is set exactly when base AC is set. `items/armor.py` holds the shared check (`armor_errors`).
 - **Container slot**: belongs to a container item. `chance_pct` (1–100), `unknown` (bool, masks the slot as `???` before opening), `position` (order). At least one slot or a coin range is required.
 - **Container slot option**: one row per possible outcome in a slot. `item` (FK Item, PROTECT), `qty_min`, `qty_max` (range, min≤max), `weight` (≥1). One option = fixed entry; several = weighted "pick one" table. Roll order: chance check, then weighted pick, then uniform quantity in [min, max].
 - **Container opening**: links one `opened` ledger entry to the container item, the character, and a JSON `result` (per-slot outcomes in slot order). Write-once; drives the replay and result page. The opening stores the rolled coins in **`coins_cp`** (int, default 0). Old rows hold 0. The ledger entry may carry one item-less coin line (a `Line` with `item=None`, `quantity=0`, `coins=N`) when `N > 0`. The `result` list stays slot outcomes only.
@@ -171,6 +172,13 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - Fixed values (18 skills with abilities, saves, choice kinds, feat categories, limits) and `validate_feature` live in `character_options/rules.py`. The admin form and the MCP kinds call it.
 - SRD data shape: frozen dataclasses and `iter_srd_modules()` in `character_options/srd/`. A module exposes any of `CLASSES`, `SPECIES`, `BACKGROUNDS`, `FEATS`. A shape test checks every module.
 - A recorded pick or pick history blocks deleting an option, subclass, feat, feature or choice option (`services.pick_usage`, `delete_blockers`). Archive it instead. Features with no picks delete with their source.
+
+### character_ac
+
+- **Worn item**: an owned item the player marked "Apply to AC" as `armor`, `shield` or `bonus`. Unique on character and item. A character has at most one armor and one shield. The mark stays when the item leaves the sheet, but only held items count (`character_ac/worn.py`).
+- **Character AC**: one row for each character with the method, `hand` (default) or `worked`. No row means hand. Links to `accounts.Membership`.
+- **AC change**: append-only history (worked, hand, worn, removed) with the item and role. Links to `accounts.Membership`.
+- `ac_base` effects (target "AC without armor") have no base of their own. The AC provider reads them with `Context.entries`.
 
 ### character_build
 
@@ -438,7 +446,7 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 2. **Protect, then archive.** Picks and history keep PROTECT links to features and picked values. A used option, subclass, feat or feature cannot be deleted. It is archived with `is_active`, and its stored picks stay.
 3. **Own club link.** `OptionFeature` has its own `club` FK, because one `club_path` cannot cover four source FKs.
 
-## Decisions: ability score methods (Round 121)
+## Decisions: ability score methods (Round 122)
 
 - `Character.ability_method` says how the six stored scores were made: `roll`, `array`, `point_buy` or `free`. Blank means entered by hand.
 - A blank method keeps a hand base: only picks made after the switch add to it. A set method gives a computed base, and every effect adds. The Numbers panel names the method on the base line.

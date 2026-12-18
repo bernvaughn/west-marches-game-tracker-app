@@ -11,16 +11,19 @@ features and picks. Rules:
   (``pre_automation`` False). Other effects show "In the hand-entered number".
   On a computed base every effect adds.
 * An effect with a condition other than "always" shows and adds nothing, until the
-  armor epic knows what the character wears.
+  worn state is known (a registered loader gives it) and the condition holds.
+* A target with no base (such as ``ac_base``) is never computed. Its effects are read
+  with ``Context.entries`` by the provider that owns it.
 * A blank base gives a total of None. A blank score that an effect needs also gives None.
 * The adjustment line comes last, after caps.
 
-Epics 2 to 5 replace a base with ``register_base`` from their own ``ready()``.
+Epics 2 to 5 replace a base with ``register_base`` from their own ``ready()``. A
+provider returns a ``Base`` or a (value, label) pair.
 An ability effect that uses ``ability_mod`` reads the modifier of the base score.
 """
 
 import dataclasses
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from django.core.exceptions import ValidationError
@@ -83,8 +86,35 @@ class Change:
 
 
 @dataclass(frozen=True)
+class Base:
+    """What a base provider returns. ``lines`` are counted first, before the effects.
+
+    ``kind`` overrides the registered kind of this number. Build it with keywords.
+    """
+
+    value: object
+    label: str
+    kind: object = None
+    detail: str = ""
+    lines: tuple = ()
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One effect on a target, for a provider that reads effects itself."""
+
+    label: str
+    amount: object
+    effect: dict
+    key: str
+    source: object
+    condition: str
+    holds: object
+
+
+@dataclass(frozen=True)
 class Context:
-    """What a base provider reads."""
+    """What a base provider reads. ``worn`` is the worn state, or None when unknown."""
 
     character: object
     state: object
@@ -92,6 +122,26 @@ class Context:
     modifiers: dict
     bonus: int
     worked: dict = dataclasses.field(default_factory=dict)
+    worn: object = None
+    gathered: dict = field(default_factory=dict, repr=False, compare=False)
+
+    def entries(self, target, key=""):
+        """Return an ``Entry`` for each effect on a target, in build order."""
+        found = []
+        for source, effect, effect_key, multiple in self.gathered.get((target, key), ()):
+            condition = effect.get("condition", "always")
+            found.append(
+                Entry(
+                    source.obj.name,
+                    _amount(self, source, effect, multiple),
+                    effect,
+                    effect_key,
+                    source.obj,
+                    condition,
+                    condition_holds(condition, self.worn),
+                )
+            )
+        return tuple(found)
 
 
 @dataclass(frozen=True)
@@ -110,21 +160,15 @@ class _Source:
         return self.pick is not None and not self.pick.pre_automation
 
 
-@dataclass(frozen=True)
-class Base:
-    """What a base provider returns. ``kind`` None means the registered kind."""
-
-    value: object
-    label: str
-    kind: object = None
-    detail: str = ""
-
-
 _BASES = {}
+_WORN = [None]
+_UNSET = object()
 
 
 def register_base(target, provider, *, kind):
-    """Set the base provider of a target. ``provider(ctx, key)`` gives a ``Base`` or (value, label).
+    """Set the base provider of a target. ``provider(ctx, key)`` gives a ``Base``.
+
+    A (value, label) pair also works.
 
     Raises ``ValueError`` for an unknown target or kind.
     """
@@ -145,21 +189,32 @@ def base_kind(target, character):
     return _BASES[target][1]
 
 
-def _base(ctx, target, key, bases=None):
-    """Return the provider's ``Base`` for a target, with its kind filled in.
+def register_worn(loader):
+    """Set the worn-state loader. ``loader(character, state)`` gives the state or None."""
+    _WORN[0] = loader
 
-    ``bases`` maps a target to a (provider, kind) pair that replaces its registered base.
-    """
-    override = (bases or {}).get(target)
-    provider = override[0] if override else _BASES[target][0]
-    result = provider(ctx, key)
-    if not isinstance(result, Base):
-        result = Base(*result)
-    if override:
-        result = dataclasses.replace(result, kind=override[1])
-    elif result.kind is None:
-        result = dataclasses.replace(result, kind=base_kind(target, ctx.character))
-    return result
+
+def _load_worn(character, state):
+    loader = _WORN[0]
+    return None if loader is None else loader(character, state)
+
+
+def condition_holds(condition, worn):
+    """Return True or False for a condition, or None when the worn state is unknown."""
+    if condition == "always":
+        return True
+    if worn is None:
+        return None
+    return {
+        "armor": worn.armor,
+        "no_armor": not worn.armor,
+        "no_shield": not worn.shield,
+        "no_armor_no_shield": not worn.armor and not worn.shield,
+    }[condition]
+
+
+def _as_base(result):
+    return result if isinstance(result, Base) else Base(value=result[0], label=result[1])
 
 
 def _ability(ctx, key):
@@ -321,7 +376,7 @@ def _line(ctx, kind, entry):
         if condition != "always":
             return Line(source.obj.name, None, _NEEDS[condition], False, source.obj)
         return Line(source.obj.name, None, detail, True, source.obj, advantage=True)
-    if condition != "always":
+    if condition != "always" and condition_holds(condition, ctx.worn) is not True:
         return Line(source.obj.name, amount, _NEEDS[condition], False, source.obj)
     if kind == HAND and not source.counts_on_hand:
         return Line(source.obj.name, None, IN_HAND_NUMBER, False, source.obj)
@@ -329,10 +384,15 @@ def _line(ctx, kind, entry):
 
 
 def _worked(ctx, target, key, gathered, state, bases=None):
-    base = _base(ctx, target, key, bases)
-    value, label, kind = base.value, base.label, base.kind
-    lines = []
+    provider, kind = (bases or _BASES).get(target) or _BASES[target]
+    base = _as_base(provider(ctx, key))
+    kind = base.kind or kind
+    value = base.value
+    lines = list(base.lines)
     total = value
+    for line in lines:
+        if line.counted:
+            total = None if total is None or line.amount is None else total + line.amount
     for entry in gathered.get((target, key), ()):
         line = _line(ctx, kind, entry)
         if line.advantage:
@@ -357,7 +417,7 @@ def _worked(ctx, target, key, gathered, state, bases=None):
         target,
         key,
         _number_label(target, key),
-        Line(label, value, "", True),
+        Line(base.label, value, base.detail, True),
         tuple(lines),
         adjustment,
         total,
@@ -377,22 +437,29 @@ def _keys_of(target):
     return sorted(spec.keys) or [""]
 
 
-def _compute(state, bases=None):
+def _compute(state, bases=None, *, worn=_UNSET):
     """Work out every sheet number from a build state. Reads no memo.
 
     ``bases`` maps a target to a (provider, kind) pair that replaces its registered base.
+    ``worn`` is the worn state. When not given, the registered loader gives it.
     """
     character = state.character
+    if worn is _UNSET:
+        worn = _load_worn(character, state)
     bonus = build_module.proficiency_bonus(state.total)
     gathered = _gather(state)
-    blank = Context(character, state, {}, {}, bonus)
-    base_scores = {key: _base(blank, "ability", key).value for key in _keys_of("ability")}
+    blank = Context(character, state, {}, {}, bonus, worn=worn, gathered=gathered)
+    base_scores = {
+        key: _as_base(_BASES["ability"][0](blank, key)).value for key in _keys_of("ability")
+    }
     ctx = Context(
         character,
         state,
         dict(base_scores),
         {k: ability_modifier(v) for k, v in base_scores.items()},
         bonus,
+        worn=worn,
+        gathered=gathered,
     )
     result = {}
     for key in _keys_of("ability"):
@@ -405,6 +472,8 @@ def _compute(state, bases=None):
         {k: ability_modifier(v) for k, v in scores.items()},
         bonus,
         result,
+        worn,
+        gathered,
     )
     targets = [t for t in _ORDER if t in _BASES and t != "ability"]
     targets += [t for t in _BASES if t not in _ORDER]
@@ -437,13 +506,16 @@ def _memo_key(character):
     )
 
 
-def sheet_numbers(character, *, build=None):
+def sheet_numbers(character, *, build=None, worn=_UNSET):
     """Return every sheet number as a dict keyed ``(target, key)``.
 
     Memoised per GET request, under the key of ``load_build`` and the stored number
     fields. A snapshot that is not the request's own build is never memoised.
+    A ``worn`` state (or None for unknown) replaces the loader's and is never memoised.
     """
     state = build if build is not None else build_module.load_build(character)
+    if worn is not _UNSET:
+        return _compute(state, worn=worn)
     if getattr(character, "pk", None) is None or not request_memo.is_active():
         return _compute(state)
     if state is not build_module.load_build(character):
@@ -471,7 +543,7 @@ def ability_scores(character, *, build=None):
 
 def _would_count(source, effect, character):
     """Return True when a choice effect would add to a number if its parts were set."""
-    if effect.get("condition", "always") != "always":
+    if effect["target"] not in _BASES or effect.get("condition", "always") != "always":
         return False
     if effect.get("amount") == "advantage":
         return False
@@ -600,13 +672,16 @@ __all__ = [
     "Base",
     "Change",
     "Context",
+    "Entry",
     "Line",
     "SheetNumber",
     "ability_scores",
     "base_kind",
+    "condition_holds",
     "hand_rule_total",
     "preview",
     "register_base",
+    "register_worn",
     "sheet_number",
     "sheet_numbers",
     "validate_parts",

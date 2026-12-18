@@ -18,7 +18,7 @@ from character_build.tests.ability_factories import (
     rolled,
 )
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U725")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U733")]
 
 ARRAY = dict(zip(KEYS, (15, 14, 13, 12, 10, 8), strict=True))
 
