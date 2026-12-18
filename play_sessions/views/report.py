@@ -10,6 +10,7 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from accounts.permissions import club_admin_required
+from core.csv_cells import safe_cell
 
 from .. import report as report_module
 
@@ -70,8 +71,8 @@ def report_csv(request, club_slug):
         writer.writerow(
             [
                 "character",
-                _csv_cell(row["name"]),
-                _csv_cell(row["owner"]),
+                safe_cell(row["name"]),
+                safe_cell(row["owner"]),
                 row["sessions"],
             ]
         )
@@ -79,21 +80,9 @@ def report_csv(request, club_slug):
         writer.writerow(
             [
                 "player",
-                _csv_cell(row["name"]),
-                _csv_cell(row["name"]),
+                safe_cell(row["name"]),
+                safe_cell(row["name"]),
                 row["sessions"],
             ]
         )
     return response
-
-
-def _csv_cell(value):
-    """Guard against CSV formula injection.
-
-    Cells starting with ``= + - @``, tab or carriage return are prefixed with ``'`` so
-    spreadsheet apps treat them as literal text.
-    """
-    text = str(value)
-    if text and text[0] in "=+-@\t\r":
-        return "'" + text
-    return text
