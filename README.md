@@ -81,6 +81,9 @@ Additional demo data:
 - **GM pins**: the game master has four pinned links on the club home.
 - **Sheet extras**: Aria has a Passive Perception adjustment. Tilda has a History skill mark. Every demo character except Tilda is linked to a species option, so Tilda is the one pending custom value.
 - **Favorites**: Aria favorites her Rope and The Rusty Lantern shop.
+- **Enchanted item**: Borin Stonefist holds a "Longsword +1", so the remove-enchantment list at a shop has a row.
+- **Deactivated member**: Dana (`dana@example.com`) left the club, so the People list shows a "Deactivated" state. The demo site does not seed her.
+- **Retired item**: the "Faded guild token" is retired and no shop, quest or kit uses it. Wren holds one.
 - **Pending proposals**: the demo agent has a pending `quest_create` ("Wolves on the Ridge"), a pending `rotation_create` ("Summer season" for The Rusty Lantern), and eight pending starting equipment proposals — one per starting equipment kind.
 
 ### Trying the MCP endpoint
