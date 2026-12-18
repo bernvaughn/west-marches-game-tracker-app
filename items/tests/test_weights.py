@@ -460,10 +460,10 @@ def test_card_shows_weight_for_normal_item(club):
 
 
 @pytest.mark.django_db
-def test_card_shows_per_unit_and_total_for_stacked(club):
+def test_card_shows_only_total_for_stacked(club):
     item = make_item(
         club, "Stacked Arrows", is_stacked=True, unit_name="arrow", weight_hundredth_lb=15
-def test_card_shows_only_total_for_stacked(club):
+    )
     html = render_to_string(
         "player_characters/characters/_item_card.html",
         {"card": type("Card", (), {"item": item, "qty": 20, "use_circles": []})},
