@@ -111,3 +111,23 @@ def test_demo_mode(club, club_admin, login, monkeypatch):
 def test_people_page_links_here(club, club_admin, login):
     html = login(club_admin).get(reverse("accounts:whitelist", args=[club.slug])).content.decode()
     assert url("links", club) in html
+
+
+def test_textarea_rendering(link, login):
+    """The invite link page should render the join URL in a readonly textarea, not an input."""
+    r = login(link.created_by).get(url("links", link.club))
+    assert r.status_code == 200
+    html = r.content.decode()
+    # Verify that the textarea with the correct id exists
+    assert f'id="invite-link-{link.pk}"' in html
+    # Ensure it is a textarea, not an input (check the specific element)
+    expected_attrs = (
+        'class="form-control form-control-sm font-monospace w-100 mb-2 min-width-0" '
+        f'id="invite-link-{link.pk}"'
+    )
+    assert f"<textarea {expected_attrs}" in html
+    # Ensure it is readonly
+    assert "readonly" in html
+    # Ensure the join URL is in the textarea content
+    expected_url = "http://testserver" + reverse("join", args=[link.token])
+    assert expected_url in html

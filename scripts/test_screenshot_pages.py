@@ -354,8 +354,6 @@ OVERFLOW_ALLOWLIST = {
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",
-    # Bug task 01a287d9-83dc-76c1-9728-cc12bf4090a1.
-    "invites-links",
 }
 
 
