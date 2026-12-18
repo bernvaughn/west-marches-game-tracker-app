@@ -6,9 +6,9 @@
 <link rel="stylesheet" href="{% static 'css/invite-poster.css' %}">
 <div class="no-print">
   {% url 'invites:links' club.slug as back %}
-  {% include "components/page_header.html" with title="Print poster" back_url=back back_label="Invite links" %}
-  <div class="mb-3">
-    <button type="button" class="btn btn-sm btn-primary wm-print-btn" data-wm-print>Print</button>
+  {% include "components/page_header.html" with title="Print poster" back_url=back back_label="Back to invite links" %}
+  <div class="wm-toolbar no-print mb-3">
+    {% include "components/print_button.html" %}
   </div>
   {% include "components/form_layout.html" with form=form submit_label="Save numbers" %}
 </div>

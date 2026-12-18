@@ -7,7 +7,9 @@ late-evening session on the right local day across DST changes.
 
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
+
+from player_characters.models import Character
 
 from . import core
 from .models import SessionAttendance
@@ -75,31 +77,37 @@ def _owner_display(display_name, email):
     return display_name or email
 
 
-def character_rows(qs):
-    """Group played sessions by character: name, owner, distinct session count."""
-    data = (
-        qs.values(
-            "character_id",
-            "character__name",
-            "character__owner__user__display_name",
-            "character__owner__user__email",
-        )
-        .annotate(sessions=Count("session_id", distinct=True))
-        .order_by("-sessions", "character__name")
+def character_rows(club, qs):
+    """List every club character not archived, with zero for none played.
+
+    Characters archived since but played in range also stay in.
+    Sorted by sessions descending, then name case-insensitively.
+    """
+    counts = dict(
+        qs.order_by()
+        .values("character_id")
+        .annotate(n=Count("session_id", distinct=True))
+        .values_list("character_id", "n")
+    )
+    chars = (
+        Character.objects.for_club(club)
+        .filter(Q(archived_at__isnull=True) | Q(pk__in=list(counts)))
+        .select_related("owner__user")
     )
     rows = []
-    for item in data:
+    for char in chars:
         rows.append(
             {
-                "character_id": item["character_id"],
-                "name": item["character__name"],
+                "character_id": char.pk,
+                "name": char.name,
                 "owner": _owner_display(
-                    item["character__owner__user__display_name"],
-                    item["character__owner__user__email"],
+                    char.owner.user.display_name,
+                    char.owner.user.email,
                 ),
-                "sessions": item["sessions"],
+                "sessions": counts.get(char.pk, 0),
             }
         )
+    rows.sort(key=lambda r: (-r["sessions"], r["name"].casefold()))
     return rows
 
 
@@ -134,10 +142,14 @@ def player_rows(qs):
 
 
 def report_rows(club, start, end):
-    """Return ``(character_rows, player_rows)`` for the club in the date range."""
+    """Return ``(character_rows, player_rows)`` for the club in the date range.
+
+    Every club character not archived appears, with zero sessions for
+    none played. Characters archived since but played in range stay in.
+    """
     utc_from, utc_to = range_bounds(club, start, end)
     qs = played_qs(club, utc_from, utc_to)
-    return character_rows(qs), player_rows(qs)
+    return character_rows(club, qs), player_rows(qs)
 
 
 def sheet_history(character):

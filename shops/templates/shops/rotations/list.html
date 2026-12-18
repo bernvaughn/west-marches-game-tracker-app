@@ -6,12 +6,12 @@
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
   <thead><tr><th>Name</th><th>Opens</th><th>Closes</th><th>Status</th><th>Shops</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>
-  {% for rotation, status in rows %}
+  {% for rotation, status_value, status_text in rows %}
     <tr>
       <td><a href="{% url 'shops:rotation_edit' club.slug rotation.id %}">{{ rotation.name }}</a></td>
-      <td>{{ rotation.open_date|date:"Y-m-d" }}</td>
-      <td>{% if rotation.close_date %}{{ rotation.close_date|date:"Y-m-d" }}{% else %}No close date{% endif %}</td>
-      <td>{{ status }}</td>
+      <td>{{ rotation.open_date|date }}</td>
+      <td>{% if rotation.close_date %}{{ rotation.close_date|date }}{% else %}No close date{% endif %}</td>
+      <td>{% include "components/status_badge.html" with value=status_value text=status_text %}</td>
       <td>{% for s in rotation.shops.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% empty %}No shops{% endfor %}</td>
       <td class="actions">
         {% url 'shops:rotation_copy_stock' club.slug rotation.id as copy_url %}

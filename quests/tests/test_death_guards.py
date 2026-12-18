@@ -3,6 +3,7 @@
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from accounts.models import Membership, User
 from ledger import services as ledger_services
@@ -71,7 +72,7 @@ def test_turn_in_detail_shows_reason(login, club, quest, character, item, give):
     give(dead, item, 2)
     c = login(user)
     body = c.get(_url("detail", quest.pk)).content.decode()
-    assert f"{dead.name} died on {dead.died_on.isoformat()}" in body
+    assert f"{dead.name} died on {date_format(dead.died_on, 'DATE_FORMAT')}" in body
 
 
 def test_living_character_still_turns_in(login, club, quest, character, item, give):

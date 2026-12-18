@@ -1338,3 +1338,113 @@ def test_todo_count_counts_new_rows(club, player, character, open_choice):
     assert {"level_choices", "rumours"} <= keys
     expected = sum(1 for r in result["rows"] if not r["done"])
     assert todo_count(request, club, character, _membership(player, club)) == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U630")
+def test_level_choices_row_counts_a_pending_parts_card(club, player, character):
+    from character_build.tests.test_numbers import grant
+    from character_options.models import CharacterClass
+
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    character.class_option = fighter
+    character.level = 1
+    character.save()
+    character.fighter = fighter
+    grant(
+        club,
+        character,
+        [{"target": "skill", "key": "choice", "choose": {"count": 2}, "amount": "proficient"}],
+        name="Skilled",
+    )
+    row = _row(club, player, character, "level_choices")
+    assert row is not None and row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U630")
+def test_a_background_ability_choice_adds_no_row_on_hand_scores(club, player, character):
+    from character_options.effects import normalize
+    from character_options.models import Background, OptionFeature
+
+    background = Background.objects.create(club=club, name="Acolyte")
+    character.background_option = background
+    character.save()
+    OptionFeature.objects.create(
+        club=club,
+        background=background,
+        name="Background scores",
+        level=1,
+        effects=normalize(
+            [
+                {
+                    "target": "ability",
+                    "key": "choice",
+                    "choose": {"count": 2, "same_max": 2},
+                    "amount": "fixed",
+                    "value": 1,
+                }
+            ]
+        ),
+    )
+    assert _row(club, player, character, "level_choices") is None
+
+
+# ---------------------------------------------------------------------------
+# Optional "Buy healing potions" row (U692)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def potions_on(monkeypatch):
+    monkeypatch.setattr("accounts.dashboard_ready.has_healing_potions", lambda *a: True)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U692")
+def test_optional_potions_row_shows(club, player, character, potions_on):
+    result = _ready_result(club, player, character)
+    url = reverse("accounts:quick_action_buy_potions", args=[club.slug])
+    assert [r["key"] for r in result["optional_rows"]] == ["buy_potions"]
+    row = result["optional_rows"][0]
+    assert row["optional"] is True
+    assert row["label"] == "Buy healing potions"
+    assert row["modal_url"] == url
+    assert all(r["key"] != "buy_potions" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U692")
+def test_optional_row_is_not_counted(club, player, character, potions_on):
+    from accounts.dashboard_ready import todo_count
+
+    before = _ready_result(club, player, character)
+    request = _provider_request(club, player)
+    counted = sum(1 for r in before["rows"] if not r["done"])
+    assert todo_count(request, club, character, _membership(player, club)) == counted
+    assert before["total"] == len(before["rows"])
+    assert before["done_count"] == sum(1 for r in before["rows"] if r["done"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U692")
+def test_optional_row_renders_and_old_link_is_gone(club, player, character, potions_on, login):
+    url = reverse("accounts:quick_action_buy_potions", args=[club.slug])
+    html = _dashboard_get(login, player, club).content.decode()
+    root = re.search(r'<div\s+id="dashboard-card-ready"[^>]*>', html)
+    assert root and not re.search(r"\shidden\s*(>|\s)", root.group(0))
+    assert "Optional" in html
+    assert "Buy healing potions" in html
+    assert f'hx-get="{url}"' in html
+    assert "Buy potions" not in html
+    assert "<progress" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U692")
+def test_optional_row_absent_without_potions(club, player, character, monkeypatch, login):
+    monkeypatch.setattr("accounts.dashboard_ready.has_healing_potions", lambda *a: False)
+    assert _ready_result(club, player, character)["optional_rows"] == []
+    content = _dashboard_get(login, player, club).content.decode()
+    root = re.search(r'<div\s+id="dashboard-card-ready"[^>]*>', content)
+    assert root and re.search(r"\shidden\s*(>|\s)", root.group(0))

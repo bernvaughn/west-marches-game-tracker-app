@@ -4,9 +4,12 @@
   {% if spin and not full_page and entry and not entry.shown %}
     <p>The wheel has spun. <a href="{% url 'downtime:result' club.slug result.pk %}">See what it landed on</a>.</p>
   {% else %}
-    <h2 class="h4">{% if entry %}{{ entry.label }}{% else %}No reward{% endif %}</h2>
+    <div class="wm-reveal-card" data-reveal-card>
+      <h2 class="h4">{% if entry %}{{ entry.label }}{% else %}No reward{% endif %}</h2>
+      {% if entry.flavour %}<p><em>{{ entry.flavour }}</em></p>{% elif not entry.coins and not items %}<p><em>{{ result.builtin_flavour }}</em></p>{% endif %}
+    </div>
+    <div class="wm-reveal-gains" data-reveal-gains>
     <p>{% if entry.coins or items %}<strong>You earned:</strong>{% if entry.coins %} {{ entry.coins|coins }}{% if items %},{% endif %}{% endif %}{% for ei in items %} {{ ei.quantity }} x {% include "items/_item_name.html" with item=ei.item info=True %}{% if not forloop.last %},{% endif %}{% endfor %}{% else %}You earned nothing this time.{% endif %}</p>
-    {% if entry.flavour %}<p><em>{{ entry.flavour }}</em></p>{% elif not entry.coins and not items %}<p><em>{{ result.builtin_flavour }}</em></p>{% endif %}
     {% if used_not_spent %}<p>Used, not spent: {{ used_not_spent|join:", " }}</p>{% endif %}
     <p class="text-muted">Spent: {{ result.action.cost }} downtime point{{ result.action.cost|pluralize }}. Nothing else was used up.</p>
     {% if result.path %}
@@ -17,6 +20,7 @@
       {% endfor %}
     </ol>
     {% endif %}
+    </div>
   {% endif %}
   <p>{{ result.character.name }} now has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>
 </div>

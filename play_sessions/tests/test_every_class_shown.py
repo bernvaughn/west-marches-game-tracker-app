@@ -100,8 +100,8 @@ def test_points_page_shows_every_class(club, login, game_master, member, char_cl
     _multi(club, member, char_class, wizard)
     client = login(game_master)
     html, _ = _points_get(client, club)
-    assert "<td>Fighter 3 / Wizard 2</td>" in html
-    assert "<td>Fighter</td>" in html
+    assert ">Fighter 3 / Wizard 2</td>" in html
+    assert ">Fighter</td>" in html
 
 
 def test_points_page_query_count_is_flat(club, login, game_master, member, char_class, wizard):

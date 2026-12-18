@@ -3,17 +3,10 @@
 {% block title %}{{ action }} Magic Item Request{% endblock %}
 {% block content %}
 <div class="container py-4">
-  <nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-      <li class="breadcrumb-item"><a href="{% url 'accounts:message_inbox' request.club.slug %}">Inbox</a></li>
-      <li class="breadcrumb-item active" aria-current="page">{{ action }} Magic Item Request</li>
-    </ol>
-  </nav>
+  {% url 'accounts:message_inbox' request.club.slug as inbox_url %}
+  {% with title=action|add:" magic item request" %}{% include "components/page_header.html" with title=title back_url=inbox_url back_label="Back to inbox" %}{% endwith %}
 
   <div class="card">
-    <div class="card-header">
-      <h1 class="h4 mb-0">{{ action }} Magic Item Request</h1>
-    </div>
     <div class="card-body">
       <form method="post" action="{% url 'starting_equipment:magic_request_decide' request.club.slug magic_request.pk decision %}">
         {% csrf_token %}
@@ -23,7 +16,7 @@
         <p>Are you sure you want to {{ decision }} the magic item request
         for <strong>{{ magic_request.character.name }}</strong>
         {% if magic_request.character.is_archived %}
-          <span class="badge text-bg-secondary">Archived</span>
+          {% include "components/badge.html" with status="neutral" text="Archived" %}
         {% endif %}
         ({{ magic_request.name }}, {{ magic_request.slot.get_rarity_display }})?</p>
 

@@ -5,7 +5,7 @@ from accounts.models import Club
 from newsletter import demo
 from newsletter.models import NewsletterIssue
 
-pytestmark = [pytest.mark.story("U639"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U708"), pytest.mark.django_db]
 
 
 def test_issue_is_seeded_once():

@@ -8,6 +8,6 @@ active. A link to the pets page is shown in both states.{% endcomment %}
 <p><strong>{{ pet.name }}</strong> — {{ pet.kind }}</p>
 {% if pet.boon %}<p class="wm-sheet-pet-boon">{{ pet.boon }}</p>{% endif %}
 {% else %}
-<p class="wm-sheet-note">No active pet</p>
+{% include "components/empty_state.html" with text="No active pet. Choose one on your pets page." compact=True %}
 {% endif %}
 <p class="small mt-2"><a href="{% url 'pets:corral' club.slug %}">See my pets</a></p>

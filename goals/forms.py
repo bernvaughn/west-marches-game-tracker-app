@@ -45,6 +45,8 @@ class GoalForm(forms.ModelForm):
         if locked:
             self.fields["coins_needed"].disabled = True
             self.fields["points_needed"].disabled = True
+        if not self.instance.pk:
+            self.initial.pop("street_position", None)
 
     def clean_street_position(self):
         value = self.cleaned_data.get("street_position")

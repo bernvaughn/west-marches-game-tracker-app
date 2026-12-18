@@ -112,7 +112,7 @@
     {% if starting_items_marked %}
     <section class="wm-sheet-box wm-sheet-full no-print" aria-labelledby="sheet-notice-starting-items-marked" role="status">
       <h2 class="wm-sheet-box-title" id="sheet-notice-starting-items-marked">Starting items marked done</h2>
-      <p class="wm-sheet-notice-text">Starting items marked done by {{ character.starting_items_marked_done_by.display_name }} on {{ character.starting_items_marked_done_at|date:"M d, Y" }}.</p>
+      <p class="wm-sheet-notice-text">Starting items marked done by {{ character.starting_items_marked_done_by.display_name }} on {{ character.starting_items_marked_done_at|date }}.</p>
       {% if can_mark_starting_items %}
       <form method="post" action="{% url 'characters:starting_items_undo' club.slug character.pk %}" class="d-inline">
         {% csrf_token %}
@@ -166,7 +166,7 @@
     <section class="wm-sheet-box wm-sheet-half" aria-labelledby="sheet-description">
       <h2 class="wm-sheet-box-title" id="sheet-description">Description</h2>
       {% if character.description %}{{ character.description|linebreaks }}
-      {% else %}<p class="wm-sheet-note">No description yet.{% if can_edit %} <a class="no-print" href="{% url 'characters:edit' club.slug character.pk %}" data-wm-tooltip title="Change this character's details: name, level, class, ability scores and more.">Edit</a>{% endif %}</p>{% endif %}
+      {% else %}{% if can_edit %}{% url 'characters:edit' club.slug character.pk as edit_url %}{% endif %}{% include "components/empty_state.html" with compact=True text="No description yet. Add one so the table knows who this is." action_url=edit_url action_label="Edit details" action_class="btn-outline-primary" %}{% endif %}
     </section>
     {% build_features_panel character %}
     <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-items" id="sheet-inventory">
@@ -217,7 +217,7 @@
         </tbody>
       </table></div>
       {% else %}
-      <p class="wm-sheet-note">No items.</p>
+      {% include "components/empty_state.html" with compact=True text="No items yet. Items you buy, find or are given show here." %}
       {% endif %}
       {% include "player_characters/characters/_carrying.html" %}
     </section>
@@ -231,8 +231,8 @@
         <tr>
           <td>{{ slot.rarity|title }}</td>
           <td>
-            {% if slot.state == "open" %}{% include "components/badge.html" with text="Open" status="info" %}
-            {% elif slot.state == "requested" %}{% include "components/badge.html" with text="Waiting on an admin" status="warning" %}
+            {% if slot.state == "open" %}{% include "components/badge.html" with text="Pick an item" status="info" %}
+            {% elif slot.state == "requested" %}{% include "components/badge.html" with text="Waiting for an admin to decide" status="warning" %}
             {% elif slot.state == "picked" %}{% include "components/badge.html" with text="Picked" status="success" %}
             {% else %}{% include "components/badge.html" with text=slot.state|title status="neutral" %}{% endif %}
           </td>
@@ -261,9 +261,9 @@
           <td>{% if req.note %}{{ req.note }}{% else %}<span class="wm-sheet-note">—</span>{% endif %}</td>
           <td>
             {% if req.status == "pending" %}
-              {% include "components/badge.html" with text="Pending" status="info" %}
+              {% include "components/badge.html" with text="Waiting for an admin to decide" status="info" %}
             {% elif req.status == "approved" %}
-              {% include "components/badge.html" with text="Approved" status="success" %}
+              {% include "components/badge.html" with text="Granted" status="success" %}
             {% elif req.status == "declined" %}
               {% include "components/badge.html" with text="Declined" status="danger" %}
             {% else %}
@@ -273,7 +273,7 @@
           <td class="no-print">
             {% if req.decided_by %}
               {{ req.decided_by.display_name }}<br>
-              {{ req.decided_at|date:"M d, Y H:i" }}
+              {{ req.decided_at|date:"DATETIME_FORMAT" }}
             {% else %}
               <span class="wm-sheet-note">—</span>
             {% endif %}
@@ -286,15 +286,17 @@
     {% endif %}
     <section class="wm-sheet-box wm-sheet-full wm-sheet-ledger-box" aria-labelledby="sheet-ledger">
       <h2 class="wm-sheet-box-title" id="sheet-ledger">Recent ledger entries</h2>
+      {% if recent_entries %}
       <ul class="wm-sheet-ledger">
       {% for e in recent_entries %}
         <li><span class="wm-sheet-date">{{ e.date|date }}</span> {{ e.get_kind_display }}:
           {% for line in e.lines.all %}{% if line.item %}{{ line|signed_units }} {% include "items/_item_name.html" with item=line.item %}{% endif %}{% if line.coins %}{% if line.coins > 0 %}+{% endif %}{{ line.coins|coins }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
         </li>
-      {% empty %}
-        <li class="wm-sheet-note">No entries yet.</li>
       {% endfor %}
       </ul>
+      {% else %}
+      {% include "components/empty_state.html" with compact=True text="No ledger entries yet. Coin and item changes show here." %}
+      {% endif %}
       <a class="no-print" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">Full ledger</a>
     </section>
     {% sheet_sections %}

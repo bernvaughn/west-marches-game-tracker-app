@@ -927,6 +927,7 @@ def test_calendar_coming_up_show_month_link_navigates_frozen_dates(
         _show_month_link_navigates(client, club, game_master)
 
 
+@pytest.mark.story("P3")
 def test_calendar_feed_input_has_accessible_name(client, club, game_master):
     """The feed address box has an accessible name and stays readonly."""
     club.timezone = "UTC"
@@ -939,6 +940,9 @@ def test_calendar_feed_input_has_accessible_name(client, club, game_master):
     assert 'aria-label="Calendar feed link"' in content
     assert "readonly" in content
     assert "data-select-on-focus" in content
+    assert "<textarea" in content
+    assert "/sessions/feed/" in content
+    assert '<input type="text" aria-label="Calendar feed link"' not in content
 
 
 def test_calendar_month_nav_links_keep_aria_labels(client, club, game_master):

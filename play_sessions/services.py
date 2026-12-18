@@ -69,8 +69,29 @@ def update_session(session, data):
     return session
 
 
+class SessionAlreadyPlayed(Exception):
+    """Raised when a session with attendance or a wrap-up is cancelled."""
+
+
+def has_been_played(session):
+    """True if the session has an attendance row or an active wrap-up."""
+    return session.attendance.exists() or session.wrapups.filter(undone_at__isnull=True).exists()
+
+
+def can_cancel(session):
+    """True if the session may still be cancelled."""
+    return not session.cancelled and not has_been_played(session)
+
+
 def cancel_session(session):
-    """Mark a session as cancelled. The row stays. Idempotent."""
+    """Mark a session as cancelled. The row stays. Idempotent.
+
+    Raises SessionAlreadyPlayed if the session has attendance or a wrap-up.
+    """
+    if session.cancelled:
+        return session
+    if has_been_played(session):
+        raise SessionAlreadyPlayed(session.pk)
     session.cancelled = True
     session.save()
     return session

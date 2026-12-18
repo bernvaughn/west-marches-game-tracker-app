@@ -14,7 +14,7 @@
       {% include "agent_access/batches/_status_badge.html" with batch=b %}
     </div>
     <dl class="wm-dl wm-dl--grid wm-code-wrap">
-      <div><dt>Date</dt><dd>{{ b.date }}</dd></div>
+      <div><dt>Date</dt><dd>{{ b.date|date }}</dd></div>
       <div><dt>Proposed by</dt><dd>{{ b.user.display_name }}</dd></div>
       <div><dt>Connection</dt><dd>{{ b.connection.label }}</dd></div>
       <div><dt>Lines</dt><dd>{{ b.line_count }}</dd></div>
@@ -35,7 +35,7 @@
   {% for b in recent %}
     <tr>
       <td><a href="{% url 'agent_access:batch_detail' club.slug b.pk %}">Batch #{{ b.pk }}</a></td>
-      <td>{{ b.date }}</td>
+      <td>{{ b.date|date }}</td>
       <td>{{ b.user.display_name }}</td>
       <td>{{ b.connection.label }}</td>
       <td class="num">{{ b.line_count }}</td>

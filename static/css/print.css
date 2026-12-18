@@ -53,3 +53,6 @@
   .wm-themed .wm-print-ink { background-color: #000 !important; }
   .wm-themed-decor { display: none !important; }
 }
+
+/* Add gap between item cards and inventory box */
+.wm-sheet--page + .wm-card-sheet, .wm-sheet--page + .wm-too-many { margin-top: var(--wm-space-5); }

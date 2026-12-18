@@ -2,26 +2,28 @@
 {% block title %}Choices and history: {{ character.name }}{% endblock %}
 {% block content %}
 <div class="wm-build-history">
-  <p><a href="{% url 'characters:detail' club.slug character.pk %}">&larr; Back to {{ character.name }}</a></p>
-  <h1>Choices and history</h1>
+  {% url 'characters:detail' club.slug character.pk as sheet_url %}
+  {% include "components/page_header.html" with title="Choices and history" back_url=sheet_url back_label="Back to "|add:character.name %}
 
   <section aria-labelledby="bh-all">
     <h2 id="bh-all">All choices</h2>
     {% if slot_rows %}
     <table class="table wm-bh-table">
-      <thead><tr><th scope="col">Feature</th><th scope="col">Source</th><th scope="col">Slot</th><th scope="col">Pick</th><th scope="col">Note</th>{% if can_correct %}<th scope="col">Actions</th>{% endif %}</tr></thead>
+      <thead><tr><th scope="col">Feature</th><th scope="col">Source</th><th scope="col">Slot</th><th scope="col">Pick</th><th scope="col">Note</th>{% if can_correct or can_undo_any %}<th scope="col">Actions</th>{% endif %}</tr></thead>
       <tbody>
       {% for r in slot_rows %}
       <tr>
-        <td data-label="Feature">{{ r.feature.name }}{% if not r.active %} <span class="badge text-bg-secondary">Not active at this level</span>{% endif %}</td>
+        <td data-label="Feature">{{ r.feature.name }}{% if not r.active %} {% include "components/badge.html" with status="neutral" text="Not active at this level" %}{% endif %}</td>
         <td data-label="Source">{{ r.source }}, level {{ r.feature.level }}</td>
         <td data-label="Slot">{{ r.number }}</td>
         <td data-label="Pick">{{ r.value }}</td>
         <td data-label="Note">{{ r.note|default:"—" }}</td>
-        {% if can_correct %}
+        {% if can_correct or can_undo_any %}
         <td data-label="Actions">
+          {% if not can_correct and r.can_undo %}<form method="post" action="{% url 'character_build:choice_clear' club.slug character.pk r.feature.pk r.slot %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Undo {{ r.feature.name }} slot {{ r.number }}">Undo</button></form>{% endif %}
+          {% if can_correct %}
           {% if r.active %}<a class="btn btn-sm btn-outline-primary" href="{% url 'character_build:choice_change' club.slug character.pk r.feature.pk r.slot %}" hx-get="{% url 'character_build:choice_change' club.slug character.pk r.feature.pk r.slot %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Change {{ r.feature.name }} slot {{ r.number }}">Change</a>{% endif %}
-          {% if r.pick %}<a class="btn btn-sm btn-outline-danger" href="{% url 'character_build:choice_clear' club.slug character.pk r.feature.pk r.slot %}" hx-get="{% url 'character_build:choice_clear' club.slug character.pk r.feature.pk r.slot %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Clear {{ r.feature.name }} slot {{ r.number }}">Clear</a>{% endif %}
+          {% if r.pick %}<a class="btn btn-sm btn-outline-danger" href="{% url 'character_build:choice_clear' club.slug character.pk r.feature.pk r.slot %}" hx-get="{% url 'character_build:choice_clear' club.slug character.pk r.feature.pk r.slot %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Clear {{ r.feature.name }} slot {{ r.number }}">Clear</a>{% endif %}{% endif %}
         </td>
         {% endif %}
       </tr>
@@ -41,7 +43,7 @@
       <tbody>
       {% for c in changes %}
       <tr>
-        <td data-label="When">{{ c.at|date:"Y-m-d H:i" }}</td>
+        <td data-label="When">{{ c.at|date:"DATETIME_FORMAT" }}</td>
         <td data-label="Who">{% if c.by %}{{ c.by.user }}{% else %}Unknown{% endif %}</td>
         <td data-label="Feature">{{ c.feature.name }}</td>
         <td data-label="Slot">{{ c.slot|add:1 }}</td>

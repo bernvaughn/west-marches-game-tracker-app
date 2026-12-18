@@ -2,7 +2,7 @@
 {% block title %}{% if entry %}Edit {{ entry }}{% else %}New {{ page_title }}{% endif %}{% endblock %}
 
 {% block content %}
-{% include "components/page_header.html" with title=page_title subtitle=template.name back_url=list_url back_label="Entries" %}
+{% include "components/page_header.html" with title=page_title subtitle=template.name back_url=list_url back_label="Back to entries" %}
 
 <form method="post" class="wm-form">
   {% csrf_token %}

@@ -1,0 +1,1 @@
+{% if pet.status == pet.Status.OWNED %}{% include "components/badge.html" with status="success" text=pet.get_status_display %}{% elif pet.status == pet.Status.REMOVED %}{% include "components/badge.html" with status="danger" text=pet.get_status_display %}{% else %}{% include "components/badge.html" with status="neutral" text=pet.get_status_display %}{% endif %}

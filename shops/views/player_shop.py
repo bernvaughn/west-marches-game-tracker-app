@@ -146,6 +146,7 @@ def buy(request, club_slug, character_id, item_id):
             "before": before,
             "after": after,
             "short": buyer is not None and after < 0,
+            "shortfall": -after if buyer is not None and after < 0 else 0,
             "form": form,
             "error": error,
             "buyer": buyer,

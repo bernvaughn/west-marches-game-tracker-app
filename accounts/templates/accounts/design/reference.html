@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static ui %}
 {% block title %}Design system - {{ APP_NAME }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -129,6 +129,7 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
     <div><dt><code>.wm-card-grid</code></dt><dd>An auto-fill grid of cards or links.</dd></div>
     <div><dt><code>.wm-fieldset</code> and <code>.wm-form-row</code></dt><dd>A grouped set of fields; the row is one column on phones.</dd></div>
     <div><dt><code>.wm-check-list</code></dt><dd>A list of checkboxes (<code>--inline</code> for a row).</dd></div>
+    <div><dt><code>.wm-check-list--chips</code></dt><dd>A checkbox list as wrapping pills.</dd></div>
     <div><dt><code>.wm-filter-pills</code></dt><dd>A row of filter buttons or tabs.</dd></div>
     <div><dt><code>.wm-section-bar</code></dt><dd>An h2 with an action at the right.</dd></div>
     <div><dt><code>.wm-code-wrap</code></dt><dd>Code and tokens that wrap instead of overflow.</dd></div>
@@ -140,6 +141,39 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
     <div class="wm-form-row"><div><label for="sample-first">First</label><input class="form-control" id="sample-first"></div><div><label for="sample-second">Second</label><input class="form-control" id="sample-second"></div></div>
   </fieldset>
   <div class="wm-section-bar"><h2>Section bar</h2><a class="btn btn-sm btn-outline-secondary" href="#">Action</a></div>
+</section>
+
+<section id="component-chips" class="wm-section">
+  <h3>.wm-check-list--chips</h3>
+  <pre tabindex="0">{% verbatim %}widget=CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}){% endverbatim %}</pre>
+  <div class="wm-check-list--chips">
+    <div><label><input type="checkbox" checked> Armour</label></div>
+    <div><label><input type="checkbox"> Weapon</label></div>
+    <div><label><input type="checkbox"> Potion</label></div>
+  </div>
+</section>
+
+<section id="component-tab-nav" class="wm-section">
+  <h3>tab_nav</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/tab_nav.html" with tabs=tabs label="Invites" %}{% endverbatim %}</pre>
+  {% include "components/tab_nav.html" with tabs=sample_tabs label="Sample tabs" %}
+</section>
+
+<section id="component-save-bar" class="wm-section">
+  <h3>save_bar</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/save_bar_open.html" %}<button class="btn btn-primary">Save</button><a href="{{ back }}">Cancel</a>{% include "components/save_bar_close.html" %}{% endverbatim %}</pre>
+  <form>
+    {% include "components/save_bar_open.html" %}<button class="btn btn-primary" type="button">Save</button><a class="btn btn-outline-secondary" href="#">Cancel</a>{% include "components/save_bar_close.html" %}
+  </form>
+</section>
+
+<section id="component-sort-header" class="wm-section">
+  <h3>sort_header</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/sort_header.html" with col=sort.columns.name label="Name" num=False %}{% endverbatim %}</pre>
+  <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+    <thead><tr>{% include "components/sort_header.html" with col=sample_sort.columns.name label="Name" %}{% include "components/sort_header.html" with col=sample_sort.columns.level label="Level" num=True %}{% include "components/sort_header.html" with col=sample_sort.columns.coins label="Coins" num=True %}</tr></thead>
+    <tbody><tr><td>Alice the Bold</td><td class="num">3</td><td class="num">120</td></tr></tbody>
+  </table></div>
 </section>
 
 <section id="component-coins" class="wm-section">
@@ -160,6 +194,24 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <h3>empty_state</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/empty_state.html" with text="No quests yet." action_url=u action_label="Add a quest" %}{% endverbatim %}</pre>
   {% include "components/empty_state.html" with text="No quests yet." action_url="#" action_label="Add a quest" %}
+  <p>Compact, with <code>action_class</code> (for a card or side panel, or a page that already has a primary button):</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/empty_state.html" with text="No parcels yet." compact=True action_url=u action_label="Make a parcel" action_class="btn-outline-primary" %}{% endverbatim %}</pre>
+  {% include "components/empty_state.html" with text="No parcels yet." compact=True action_url="#" action_label="Make a parcel" action_class="btn-outline-primary" %}
+  <p>Inside a table body, <code>data_table_empty.html</code>:</p>
+  <table class="table table-sm wm-data-table"><thead><tr><th>Name</th><th>Status</th></tr></thead><tbody>{% include "components/data_table_empty.html" with cols=2 text="No lines yet." %}</tbody></table>
+</section>
+
+<section id="component-print-button" class="wm-section">
+  <h3>print_button</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/print_button.html" %}
+{% include "components/print_button.html" with label="Print cards" submit=True %}{% endverbatim %}</pre>
+  <div class="wm-toolbar">{% include "components/print_button.html" %} {% include "components/print_button.html" with label="Print cards" submit=True %}</div>
+</section>
+
+<section id="component-empty-value" class="wm-section">
+  <h3>Empty value</h3>
+  <pre tabindex="0">{% verbatim %}{% load ui %}{{ value|or_dash }}{% endverbatim %}</pre>
+  <p>Empty: <strong>{{ ""|or_dash }}</strong>. Zero stays: <strong>{{ 0|or_dash }}</strong>.</p>
 </section>
 
 <section id="component-alert" class="wm-section">

@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -27,7 +29,7 @@ def test_htmx_get_returns_fragment(club, shop, always_open, stock, rich_characte
     assert "modal-header" in body
     assert stock.item.name in body
     assert "Buying as <strong>Aria" in body
-    assert "Coins before" in body and "Coins after" in body
+    assert "Price details" in body and "You will have" in body
     assert 'name="quantity"' in body
     assert "HX-Request" in resp["Vary"]
 
@@ -116,7 +118,7 @@ def test_stock_buy_link_and_trigger(club, shop, always_open, stock, rich_charact
 @pytest.mark.story("U33")
 def test_buy_modal_shows_base_value(club, shop, always_open, stock, rich_character, player, login):
     body = login(player).get(url(club, shop, stock), **HX).content.decode()
-    assert "Base value" in body
+    assert "Usual value" in body
     assert "1 gp" in body  # item.value_cp == 100 cp
 
 
@@ -125,7 +127,7 @@ def test_buy_modal_shows_shop_sell_percent(
     club, shop, always_open, stock, rich_character, player, login
 ):
     body = login(player).get(url(club, shop, stock), **HX).content.decode()
-    assert "Shop sell %" in body
+    assert "This shop charges" in body
     assert "100%" in body  # shop default sell_percent
 
 
@@ -135,12 +137,12 @@ def test_buy_modal_shows_vs_base_at_par(
 ):
     # value_cp == 100 and sell_percent == 100 -> unit price equals base value
     body = login(player).get(url(club, shop, stock), **HX).content.decode()
-    assert "Vs base</dt><dd>0 gp</dd>" in body
+    assert "Compared with usual value</dt><dd>0 gp</dd>" in body
     # No stray template comment text
     assert "{#" not in body
     assert "#}" not in body
     # "vs base" label appears exactly once (in the <dt>)
-    assert body.lower().count("vs base") == 1
+    assert body.count("Compared with usual value") == 1
 
 
 @pytest.mark.story("U33")
@@ -150,13 +152,13 @@ def test_buy_modal_stock_sell_percent_override(
     stock.sell_percent = 50
     stock.save()
     body = login(player).get(url(club, shop, stock), **HX).content.decode()
-    assert "Shop sell %" in body
+    assert "This shop charges" in body
     assert "50%" in body
     # unit price 50 cp vs base 100 cp -> -0.5 gp
-    assert "Vs base</dt><dd>-0.5 gp</dd>" in body
+    assert "Compared with usual value</dt><dd>-0.5 gp</dd>" in body
     assert "{#" not in body
     assert "#}" not in body
-    assert body.lower().count("vs base") == 1
+    assert body.count("Compared with usual value") == 1
 
 
 @pytest.mark.story("U33")
@@ -168,13 +170,13 @@ def test_buy_modal_uses_shop_default_when_stock_percent_none(
     stock.sell_percent = None
     stock.save()
     body = login(player).get(url(club, shop, stock), **HX).content.decode()
-    assert "Shop sell %" in body
+    assert "This shop charges" in body
     assert "60%" in body
     # unit price 60 cp vs base 100 cp -> -0.4 gp
-    assert "Vs base</dt><dd>-0.4 gp</dd>" in body
+    assert "Compared with usual value</dt><dd>-0.4 gp</dd>" in body
     assert "{#" not in body
     assert "#}" not in body
-    assert body.lower().count("vs base") == 1
+    assert body.count("Compared with usual value") == 1
 
 
 @pytest.mark.story("U33")
@@ -182,12 +184,12 @@ def test_buy_modal_unlimited_stock(
     club, shop, always_open, unlimited_stock, rich_character, player, login
 ):
     body = login(player).get(url(club, shop, unlimited_stock), **HX).content.decode()
-    assert "Base value" in body
-    assert "Shop sell %" in body
-    assert "Vs base</dt><dd>0 gp</dd>" in body
+    assert "Usual value" in body
+    assert "This shop charges" in body
+    assert "Compared with usual value</dt><dd>0 gp</dd>" in body
     assert "{#" not in body
     assert "#}" not in body
-    assert body.lower().count("vs base") == 1
+    assert body.count("Compared with usual value") == 1
 
 
 @pytest.mark.story("U33")
@@ -195,12 +197,12 @@ def test_buy_modal_zero_value_item(club, shop, always_open, rich_character, play
     freebie = Item.objects.create(club=club, name="Freebie", value_cp=0)
     free_stock = ShopStock.objects.create(shop=shop, item=freebie, quantity=2)
     body = login(player).get(url(club, shop, free_stock), **HX).content.decode()
-    assert "Base value" in body
+    assert "Usual value" in body
     assert "0 cp" in body  # format_coins(0)
-    assert "Vs base</dt><dd>0 gp</dd>" in body
+    assert "Compared with usual value</dt><dd>0 gp</dd>" in body
     assert "{#" not in body
     assert "#}" not in body
-    assert body.lower().count("vs base") == 1
+    assert body.count("Compared with usual value") == 1
 
 
 @pytest.mark.story("U33")
@@ -209,14 +211,14 @@ def test_buy_modal_htmx_quantity_keeps_price_comparison(
 ):
     base = login(player).get(url(club, shop, stock), **HX).content.decode()
     altered = login(player).get(url(club, shop, stock) + "?quantity=2", **HX).content.decode()
-    assert "Vs base</dt><dd>0 gp</dd>" in base
-    assert "Vs base</dt><dd>0 gp</dd>" in altered
-    assert "Base value" in altered
-    assert "Shop sell %" in altered
+    assert "Compared with usual value</dt><dd>0 gp</dd>" in base
+    assert "Compared with usual value</dt><dd>0 gp</dd>" in altered
+    assert "Usual value" in altered
+    assert "This shop charges" in altered
     assert "{#" not in base and "{#" not in altered
     assert "#}" not in base and "#}" not in altered
-    assert base.lower().count("vs base") == 1
-    assert altered.lower().count("vs base") == 1
+    assert base.count("Compared with usual value") == 1
+    assert altered.count("Compared with usual value") == 1
 
 
 @pytest.mark.story("U33")
@@ -260,3 +262,90 @@ def test_buy_modal_rejects_stale_price_and_warns(
     assert stock.quantity == 2
     # The hidden field is refreshed to the new price so a second click confirms.
     assert f'name="expected_price" value="{new_price}"' in body
+
+
+def text(html):
+    return " ".join(re.sub(r"<[^>]+>", " ", html).split()).replace(" .", ".")
+
+
+def summary(html):
+    return text(re.search(r'<div id="buy-summary">(.*?)</div>', html, re.S).group(1))
+
+
+@pytest.mark.story("U686")
+def test_buy_sentence_one_unit(club, shop, always_open, stock, rich_character, player, login):
+    body = login(player).get(url(club, shop, stock), **HX).content.decode()
+    assert summary(body).startswith("1 Rope for 1 gp. You will have 9 gp left.")
+
+
+@pytest.mark.story("U686")
+def test_buy_sentence_follows_quantity(
+    club, shop, always_open, stock, rich_character, player, login
+):
+    body = login(player).get(url(club, shop, stock) + "?quantity=2", **HX).content.decode()
+    assert summary(body).startswith("2 × Rope for 2 gp. You will have 8 gp left.")
+
+
+@pytest.mark.story("U686")
+def test_buy_short_shows_need_and_junk(club, shop, always_open, stock, character, player, login):
+    from ledger.services import Line, record
+
+    record(character, "award", [Line(coins=50)])
+    body = login(player).get(url(club, shop, stock), **HX).content.decode()
+    sentence = summary(body)
+    assert "1 Rope for 1 gp." in sentence
+    assert "You will have" not in sentence
+    assert "You need 5 sp more." in sentence
+    assert "wm-buy-short" in body
+    assert "Your junk would sell for" not in body
+
+
+@pytest.mark.story("U686")
+def test_buy_not_short_has_no_junk_line(
+    club, shop, always_open, stock, rich_character, player, login
+):
+    body = login(player).get(url(club, shop, stock), **HX).content.decode()
+    assert "Your junk would sell for" not in body
+    assert "You need" not in body
+
+
+@pytest.mark.story("U687")
+def test_buy_stepper_markup(club, shop, always_open, stock, rich_character, player, login):
+    body = login(player).get(url(club, shop, stock), **HX).content.decode()
+    assert "data-wm-stepper" in body
+    assert body.count("data-wm-step=") == 2
+    assert 'min="1"' in body and 'max="2"' in body
+    assert f'hx-get="{url(club, shop, stock)}"' in body
+    assert ">Quantity</label>" in body
+    assert 'class="wm-modal-sheet"' in body
+
+
+@pytest.mark.story("U687")
+def test_buy_stepper_unlimited_has_no_max(
+    club, shop, always_open, unlimited_stock, rich_character, player, login
+):
+    body = login(player).get(url(club, shop, unlimited_stock), **HX).content.decode()
+    assert "data-wm-stepper" in body
+    assert 'max="' not in body
+
+
+@pytest.mark.story("U687")
+def test_buy_price_details_closed_with_plain_words(
+    club, shop, always_open, stock, rich_character, player, login
+):
+    body = login(player).get(url(club, shop, stock), **HX).content.decode()
+    assert '<details class="wm-price-details">' in body
+    for word in ("Price each", "Usual value", "Compared with usual value", "Left in stock"):
+        assert word in body
+    assert "You have" in body
+
+
+@pytest.mark.story("U686")
+def test_buy_sentence_exact_for_zero_left(club, shop, always_open, character, player, login):
+    from ledger.services import Line, record
+
+    potion = Item.objects.create(club=club, name="Healing potion", value_cp=5000)
+    potion_stock = ShopStock.objects.create(shop=shop, item=potion, quantity=2)
+    record(character, "award", [Line(coins=5000)])
+    body = login(player).get(url(club, shop, potion_stock), **HX).content.decode()
+    assert text(body).count("1 Healing potion for 50 gp. You will have 0 gp left.") == 1

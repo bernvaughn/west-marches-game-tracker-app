@@ -3,7 +3,8 @@
 {% block title %}Correct Newsletter Issue{% endblock %}
 
 {% block content %}
-<h1>Correct Newsletter Issue</h1>
+{% url 'newsletter:issue' club_slug=issue.club.slug pk=issue.pk as issue_url %}
+{% include "components/page_header.html" with title="Correct newsletter issue" back_url=issue_url back_label="Back to issue" %}
 
 <form method="post" action="{% url 'newsletter:correct' club_slug=issue.club.slug pk=issue.pk %}">
     {% csrf_token %}

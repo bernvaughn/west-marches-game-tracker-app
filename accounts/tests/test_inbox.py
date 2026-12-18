@@ -496,7 +496,7 @@ def test_inbox_starting_request_shows_badge_in_phone_block(
     )
     _, inbox = _urls(club)
     page = login(club_admin).get(inbox).content.decode()
-    assert 'class="badge text-bg-primary">Starting request</span>' in page
+    assert 'wm-badge--info">Starting request</span>' in page
 
 
 def test_wm_check_sm_is_phone_scoped_in_css():
@@ -604,8 +604,10 @@ def test_every_action_link_keeps_label_and_tooltip(
     for cell in re.findall(r'<td class="actions">.*?</td>', page, re.S):
         for match in re.finditer(r"<a([^>]*)>", cell):
             attrs = match.group(1)
-            assert "title=" in attrs, attrs
             assert "aria-label=" in attrs, attrs
+            if "dropdown-item" in attrs:
+                continue  # menu items show their own word
+            assert "title=" in attrs, attrs
             assert "data-wm-tooltip" in attrs, attrs
 
 

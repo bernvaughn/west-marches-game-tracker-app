@@ -16,7 +16,7 @@
 {% block banner %}{% include "shops/player/_banner.html" %}{% endblock %}
 <div class="wm-shop-counter">
 {% if rows %}
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-shop-stock">
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-shop-stock wm-stall-stock">
   <thead><tr><th>Item</th><th class="num">Price</th><th class="num">Units</th><th><span class="visually-hidden">Buy</span></th></tr></thead>
   <tbody>
   {% for row in rows %}

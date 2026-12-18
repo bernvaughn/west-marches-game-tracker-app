@@ -45,7 +45,7 @@
         System
       {% endif %}
     </td>
-    <td class="wm-col-optional" data-label="When">{{ c.at|date:"j M Y H:i" }}</td>
+    <td class="wm-col-optional" data-label="When">{{ c.at|date:"DATETIME_FORMAT" }}</td>
   </tr>
   {% endfor %}
   </tbody>

@@ -1,6 +1,7 @@
 """Views for club settings."""
 
 from django.contrib import messages
+from django.db import transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -28,6 +29,8 @@ def club_settings(request, club_slug):
 
     if request.method == "POST":
         form_key = request.POST.get("form")
+        if form_key == "all":
+            return _save_all(request, club, weight_settings)
         if form_key == "features":
             # Features card ("Save features").
             form = ClubSettingsForm(instance=club)
@@ -184,6 +187,70 @@ def club_settings(request, club_slug):
     return render(request, "accounts/clubs/settings.html", context)
 
 
+def _save_all(request, club, weight_settings):
+    """Validate every part of the one-form page, then save all or save nothing."""
+    pets_on = feature_enabled(club, "pets")
+    form = ClubSettingsForm(request.POST, instance=club)
+    rules_form = RulesEditionForm(request.POST, instance=club)
+    level_form = StartingLevelForm(request.POST, instance=club)
+    weight_form = ClubWeightSettingsForm(request.POST, instance=weight_settings)
+    features_form = FeaturesForm(club, request.POST)
+    pets_form = PetSettingsForm(request.POST, instance=club) if pets_on else None
+    parts = [form, rules_form, level_form, weight_form, features_form]
+    if pets_form is not None:
+        parts.append(pets_form)
+    valid = all([part.is_valid() for part in parts])
+
+    def render_page(**extra):
+        # The ModelForms share the club instance and change it in memory.
+        club.refresh_from_db()
+        context = _build_context(
+            club,
+            form,
+            weight_form,
+            features_form,
+            pets_form=pets_form,
+            rules_form=rules_form,
+            starting_level_form=level_form,
+            **extra,
+        )
+        return render(request, "accounts/clubs/settings.html", context)
+
+    if not valid:
+        return render_page(all_errors=True)
+
+    turn_on, turn_off = features_form.changes()
+    if turn_off and not request.POST.get("confirm"):
+        confirm_context = {key: open_work_for(club, [key])[key] for key in turn_off}
+        return render_page(features_confirm=confirm_context, features_confirm_all=True)
+
+    fields = {
+        "timezone": form.cleaned_data["timezone"],
+        "rules_edition": rules_form.cleaned_data["rules_edition"],
+        "starting_level": level_form.cleaned_data["starting_level"],
+        "require_starting_level": level_form.cleaned_data["require_starting_level"],
+    }
+    if pets_form is not None:
+        fields["pet_sale_percent"] = pets_form.cleaned_data["pet_sale_percent"]
+    with transaction.atomic():
+        for name, value in fields.items():
+            setattr(club, name, value)
+        club.save(update_fields=list(fields))
+        weight_form.save()
+        for key in turn_on:
+            set_feature(club, key, True)
+        for key in turn_off:
+            set_feature(club, key, False)
+
+    message = "Club settings saved."
+    changed = [f"{_feature_label(k)} on" for k in turn_on]
+    changed += [f"{_feature_label(k)} off" for k in turn_off]
+    if changed:
+        message += f" Features: {', '.join(changed)}."
+    messages.success(request, message)
+    return redirect("accounts:club_settings", club_slug=club.slug)
+
+
 def _build_context(
     club,
     form,
@@ -194,6 +261,8 @@ def _build_context(
     pets_form=None,
     rules_form=None,
     starting_level_form=None,
+    all_errors=False,
+    features_confirm_all=False,
 ):
     """Build the template context for club settings."""
     from mail.models import ClubMailSettings, EmailMessage
@@ -224,6 +293,10 @@ def _build_context(
         "features_form": features_form,
         "pets_form": pets_form,
         "show_pets": feature_enabled(club, "pets"),
+        "show_session_settings": feature_enabled(club, "sessions"),
+        "show_shop_settings": feature_enabled(club, "shops"),
+        "all_errors": all_errors,
+        "features_confirm_all": features_confirm_all,
         "settings": ClubMailSettings.objects.get_or_create(club=club)[0],
         "admins": Membership.objects.filter(club=club, is_club_admin=True).select_related("user"),
         "email_on": email_enabled(),

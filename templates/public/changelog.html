@@ -7,16 +7,16 @@
 {% for release in releases %}
 <section class="wm-changelog-release"{% if release.version and release.version == current_version %} aria-current="true"{% endif %} aria-labelledby="release-{{ forloop.counter }}">
   <h2 id="release-{{ forloop.counter }}" class="h5">
-    {% if release.version %}{{ release.version }} · {{ release.date|date:"M j, Y" }}{% else %}Not released yet{% endif %}
-    {% if release.version and release.version == current_version %}<span class="wm-badge wm-badge--success">You are on this version</span>{% endif %}
+    {% if release.version %}{{ release.version }} · {{ release.date|date }}{% else %}Not released yet{% endif %}
+    {% if release.version and release.version == current_version %}{% include "components/badge.html" with status="success" text="You are on this version" %}{% endif %}
   </h2>
   <ul>
     {% for entry in release.entries %}
-    <li>{{ entry.summary }}{% if entry.audience == "gm" %} <span class="wm-badge wm-badge--info">Game masters</span>{% elif entry.audience == "admin" %} <span class="wm-badge wm-badge--info">Club admins</span>{% endif %}</li>
+    <li>{{ entry.summary }}{% if entry.audience == "gm" %} {% include "components/badge.html" with status="info" text="Game masters" %}{% elif entry.audience == "admin" %} {% include "components/badge.html" with status="info" text="Club admins" %}{% endif %}</li>
     {% endfor %}
   </ul>
 </section>
 {% empty %}
-<p>{% if error %}The list of changes cannot be shown right now.{% else %}Nothing to show yet.{% endif %}</p>
+{% if error %}{% include "components/empty_state.html" with icon="megaphone" text="The list of changes cannot be shown right now. Try again later." %}{% else %}{% include "components/empty_state.html" with icon="megaphone" text="Nothing to show yet. New changes show here after each release." %}{% endif %}
 {% endfor %}
 {% endblock %}

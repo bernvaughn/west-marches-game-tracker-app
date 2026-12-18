@@ -994,3 +994,23 @@ def test_get_gap_rows_use_gap_not_absolute_position(club_admin_client, club):
     page = club_admin_client.get(u(club))
     rows = page.context["gap_rows"]
     assert [r["gap"] for r in rows] == [0, 1, 1, 0, 0]
+
+
+@pytest.mark.story("U660")
+def test_empty_street_shows_panel(club, club_admin, login, monkeypatch):
+    monkeypatch.setattr("shops.views.manage.town_places", lambda club, today: [])
+    html = login(club_admin).get(u(club)).content.decode()
+    assert "wm-empty--compact" in html
+    assert "No shops or club places yet" in html
+
+
+@pytest.mark.story("U643")
+def test_manage_list_street_editor_in_header(club, club_admin, login):
+    html = (
+        login(club_admin)
+        .get(reverse("shops:manage_list", kwargs={"club_slug": club.slug}))
+        .content.decode()
+    )
+    actions = html.split("wm-page-actions", 1)[1].split("</header>", 1)[0]
+    assert "Street editor" in actions
+    assert "New shop" in actions

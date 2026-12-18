@@ -4,7 +4,9 @@
 {% block title %}{{ session.title }} - {{ club.name }}{% endblock %}
 {% block content %}
 {% url 'play_sessions:calendar' club.slug as calendar_url %}
-{% include "components/page_header.html" with title=session.title back_url=calendar_url back_label="Back to Sessions" %}
+{% include "components/page_header_open.html" with title=session.title back_url=calendar_url back_label="Back to Sessions" %}
+{% if wrapup_button %}<a class="btn {% if wrapup_button.wrapped %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}" href="{{ wrapup_button.url }}">{{ wrapup_button.label }}</a>{% endif %}
+{% include "components/page_header_close.html" %}
 
 <div class="wm-themed wm-theme-sessions wm-campaign-table">
 <span class="wm-themed-decor wm-campaign-candle" aria-hidden="true"></span>
@@ -40,7 +42,7 @@
   {{ section.html|safe }}
 </section>
 {% empty %}
-<p class="text-muted">No sections available.</p>
+{% include "components/empty_state.html" with text="No sections available. Sections show here when the club turns on session features." icon="calendar-event" %}
 {% endfor %}
 </div>
 {% endblock %}

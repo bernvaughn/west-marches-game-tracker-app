@@ -685,7 +685,7 @@ def test_invalid_weight_post_shows_features_correctly(club_admin, login, club):
     r = c.get(url)
     assert r.status_code == 200
     body = r.content.decode()
-    assert "Save features" in body  # Features card is present
+    assert 'id="features"' in body  # Features card is present
 
 
 # --- Defect regression test: parse confirm card hidden inputs from HTML -----

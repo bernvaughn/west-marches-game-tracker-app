@@ -6,6 +6,7 @@
   --wm-scene-star: #fff;
   --wm-scene-ground: transparent;
   --wm-scene-filler: var(--wm-shop-slate-deep);
+  --wm-scene-filler-opacity: 0.45;
   --wm-scene-bunting-1: #d64545;
   --wm-scene-bunting-2: #f2c230;
   --wm-scene-bunting-3: #3b82c4;
@@ -38,6 +39,7 @@
 .wm-town-scene--night {
   --wm-scene-sky-top: #0f1b3d; --wm-scene-sky-bottom: #26345f; --wm-scene-orb: #e8ecf5;
   --wm-scene-filler: #c9d3ea;
+  --wm-scene-filler-opacity: 0.6;
 }
 
 .wm-town-scene--winter { --wm-scene-ground: #f4f8fb; }

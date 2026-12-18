@@ -61,7 +61,13 @@ def give_items_page(club, club_admin, player, character, live_server):
 def test_item_picker_search_and_grant(give_items_page):
     """Open Give items, search, pick, add, review, give: the item shows under Granted."""
     page, posts = give_items_page
-    page.locator('a[aria-label="Give items"]').first.click()
+    row = (
+        page.locator("#inbox-list tbody tr")
+        .filter(has=page.locator('a[aria-label="Give items"]'))
+        .first
+    )
+    row.locator(".wm-inbox-give-toggle").click()
+    row.locator('a[aria-label="Give items"]').click()
     modal = page.locator("#app-modal")
     expect(modal.locator("input[name='items-0-item']").first).to_be_attached()
 

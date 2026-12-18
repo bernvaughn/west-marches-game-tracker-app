@@ -1,0 +1,3 @@
+summary = "The map print page has a Print button. Loot parcels, economy and map edit pages have Back links, New parcel sits beside its title, and empty lists show a short next step."
+audience = "everyone"
+stories = ["U639", "U640", "U642", "U643", "U644", "U660"]

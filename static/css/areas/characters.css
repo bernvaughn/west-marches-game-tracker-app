@@ -213,9 +213,7 @@
 .wm-item-card { width: 2.5in; height: 3.5in; box-sizing: border-box; overflow: hidden; font-size: 0.7rem; line-height: 1.2; padding: 0.12in 0.14in; display: flex; flex-direction: column; }
 .wm-item-card-body { flex: 1; overflow: hidden; min-height: 0; }
 .wm-item-card-footer { margin-top: auto; text-align: center; font-size: 0.85em; padding-top: 0.05in; }
-.wm-item-card h2 { font-size: 1.7em; margin: 0 0 0.2em; text-align: center; line-height: 1.05; overflow-wrap: anywhere; }
-.wm-item-card h2.wm-item-card-name--long { font-size: 1.3em; }
-.wm-item-card h2.wm-item-card-name--xlong { font-size: 1.05em; }
+.wm-item-card h2 { font-size: 1.3em; margin: 0 0 0.2em; text-align: center; line-height: 1.05; overflow-wrap: anywhere; }
 .wm-item-card p { margin: 0 0 0.4em; }
 .wm-item-card--full { width: 7.5in; height: 10.5in; font-size: 2.1rem; padding: 0.3in 0.36in; }
 .wm-card-sheet { display: grid; grid-template-columns: repeat(3, 2.5in); grid-auto-rows: 3.5in; width: 7.5in; margin-bottom: var(--wm-space-4); }
@@ -354,12 +352,17 @@
 .wm-item-card-brand { text-align: center; font-size: 0.85em; font-variant: small-caps; letter-spacing: 0.06em; margin: 0 0 0.2em; }
 .wm-item-card-icon { text-align: center; font-size: 2em; line-height: 1; margin: 0 0 0.1em; }
 .wm-item-card-pills { list-style: none; margin: 0 0 0.3em; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25em; }
-.wm-item-card-pills .wm-pill { display: inline-flex; gap: 0.3em; border: 1px solid currentColor; border-radius: 1em; padding: 0 0.5em; white-space: nowrap; background: none; }
+.wm-item-card-pills .wm-pill { display: inline-flex; gap: 0.3em; border: 1px solid currentColor; border-radius: 1em; padding: 0 0.5em; max-width: 100%; box-sizing: border-box; background: none; }
 .wm-item-card .wm-pill-label { font-size: 0.8em; }
-.wm-item-card .wm-pill-value { font-size: 0.95em; font-weight: 700; }
+.wm-item-card .wm-pill-value { font-size: 0.95em; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.wm-item-card .wm-pill-label { white-space: nowrap; }
 .wm-item-card-uses { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em; margin: 0 0 0.4em; }
 .wm-use-circle { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid currentColor; border-radius: 50%; background: transparent; }
 .wm-inline-number { display: inline-block; width: 5em !important; vertical-align: baseline; }
+/* Inventory row Actions menu and the favourite star beside the item name. */
+.wm-fav-mark { color: var(--wm-accent); flex: none; line-height: 1; font-size: var(--wm-text-sm); }
+.wm-row-menu form { margin: 0; }
+.wm-row-menu .dropdown-item { display: flex; align-items: center; gap: var(--wm-space-2); }
 /* Phone inventory: each row is the item on one line and its actions on the next, so the
    buttons never squeeze the name. Only the Item column shows here besides the actions. */
 @media screen and (max-width: 575.98px) {
@@ -374,9 +377,10 @@
     display: block; position: static; width: 100%; white-space: normal; border-left: 0; padding-top: 0;
   }
   .wm-sheet-inventory .wm-row-actions { display: flex; flex-wrap: wrap; white-space: normal; gap: var(--wm-space-1); }
-  .wm-sheet-inventory .wm-row-actions :is(.btn, .wm-favorite-btn) {
+  .wm-sheet-inventory .wm-row-actions .btn {
     min-width: var(--wm-size-touch); min-height: var(--wm-size-touch);
   }
+  .wm-sheet-inventory .wm-row-menu .dropdown-item { min-height: var(--wm-size-touch); }
   .wm-sheet-inventory .wm-sheet-item-name { overflow-wrap: break-word; }
 }
 

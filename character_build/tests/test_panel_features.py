@@ -239,3 +239,14 @@ def test_subclass_line_adds_no_query(club, hero, fighter):
             name=f"Choice {i}"
         )
     assert count() == before
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U334")
+def test_2014_srd_feature_shows_srd_51_credit(club, hero, fighter, login, player):
+    hero.rules_edition = "2014"
+    hero.save()
+    feature(club, character_class=fighter, name="Old Thing", is_srd=True, edition="2014")
+    html = render(hero, club, login, player)
+    assert "System Reference Document 5.1" in html
+    assert "System Reference Document 5.2.1" not in html

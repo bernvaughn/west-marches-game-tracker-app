@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 
+{% block title %}{% if parcel %}Edit loot parcel{% else %}New loot parcel{% endif %}{% endblock %}
+
 {% block content %}
-<div class="page-header">
-  <h1>{% if parcel %}Edit loot parcel{% else %}New loot parcel{% endif %}</h1>
-</div>
+{% url 'ledger:parcels' club.slug as list_url %}
+{% if parcel %}{% include "components/page_header.html" with title="Edit loot parcel" back_url=list_url back_label="Back to loot parcels" %}
+{% else %}{% include "components/page_header.html" with title="New loot parcel" back_url=list_url back_label="Back to loot parcels" %}{% endif %}
 
 <form method="post">
   {% csrf_token %}

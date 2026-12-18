@@ -27,12 +27,10 @@ Context:
                     hx-trigger="click"
                 >
                     {{ enchantment.name_pattern }}
-                    <span class="badge bg-secondary ms-2">{{ enchantment.get_rarity_display }}</span>
+                    <span class="ms-2">{% include "components/badge.html" with status="neutral" text=enchantment.get_rarity_display %}</span>
                 </button>
             {% empty %}
-                <div class="list-group-item text-muted">
-                    No enchantments available for this rarity.
-                </div>
+                {% include "components/empty_state.html" with compact=True text="No enchantments at this rarity. Pick a ready-made item above instead." %}
             {% endfor %}
         </div>
     </div>

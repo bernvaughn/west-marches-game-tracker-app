@@ -56,3 +56,12 @@ def test_bulk_award_lists_active_first(club, table, client):
     page = client.get(reverse("characters:bulk_award", args=[club.slug])).content.decode()
     assert "hero_d_gone" not in page
     assert page.index("hero_c_active") < page.index("hero_b_new") < page.index("hero_a_inactive")
+
+
+@pytest.mark.story("U657")
+def test_old_member_who_never_played_is_not_new_in_a_list(club, table, client):
+    member(club, "zed_old", joined=40)
+    client.force_login(table["boss"].user)
+    page = client.get(reverse("accounts:index", args=[club.slug])).content.decode()
+    row = page[page.index("zed_old") :].split("</tr>")[0]
+    assert "New" not in row
