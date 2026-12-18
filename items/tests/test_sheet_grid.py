@@ -31,7 +31,7 @@ def post_data(response, **changes):
         pk = row["item"].pk
         data["row"].append(str(pk))
         data[f"{pk}-fp"] = row["fp"]
-        for name in ("value", "weight", "rarity", "tags"):
+        for name in ("value", "weight", "rarity", "tags", "armor_base_ac", "armor_dex", "ac_bonus"):
             data[f"{pk}-{name}"] = row["cells"][name]
             data[f"{pk}-{name}-was"] = row["was"][name]
     for key, val in changes.items():
@@ -130,7 +130,7 @@ def test_generated_and_foreign_rows_refused(club, other_club, club_admin_client)
     for pk, fp in ((foreign.pk, "x"), (gen.pk, "x")):
         data["row"].append(str(pk))
         data[f"{pk}-fp"] = fp
-        for name in ("value", "weight", "rarity", "tags"):
+        for name in ("value", "weight", "rarity", "tags", "armor_base_ac", "armor_dex", "ac_bonus"):
             data[f"{pk}-{name}-was"] = ""
             data[f"{pk}-{name}"] = "5" if name == "value" else ""
     r = club_admin_client.post(grid_url(club), data)
@@ -179,3 +179,35 @@ def test_second_save_keeps_untouched_cells(club, club_admin_client):
     assert club_admin_client.post(grid_url(club), again).status_code == 302
     a.refresh_from_db()
     assert (a.value_cp, a.weight_hundredth_lb) == (12345, 300)
+
+
+@pytest.mark.story("U731")
+def test_grid_edits_armor_and_rejects_bad_cells(club, club_admin_client):
+    (a,) = make_items(club, 1)
+    data = post_data(club_admin_client.get(grid_url(club)))
+    data[f"{a.pk}-armor_base_ac"] = "14"
+    data[f"{a.pk}-armor_dex"] = "max2"
+    assert club_admin_client.post(grid_url(club), data).status_code == 302
+    a.refresh_from_db()
+    assert (a.armor_base_ac, a.armor_dex) == (14, "max2")
+    data = post_data(club_admin_client.get(grid_url(club)))
+    data[f"{a.pk}-ac_bonus"] = "0"
+    data[f"{a.pk}-value"] = "9"
+    r = club_admin_client.post(grid_url(club), data)
+    assert r.status_code == 200
+    assert f"cell-{a.pk}-ac_bonus" in r.content.decode()
+    a.refresh_from_db()
+    assert a.ac_bonus is None
+    assert a.value_cp == 100
+
+
+@pytest.mark.story("U731")
+def test_grid_conflict_names_armor(club, club_admin_client):
+    (a,) = make_items(club, 1)
+    data = post_data(club_admin_client.get(grid_url(club)))
+    data[f"{a.pk}-ac_bonus"] = "1"
+    Item.objects.filter(pk=a.pk).update(armor_base_ac=12, armor_dex="full")
+    r = club_admin_client.post(grid_url(club), data)
+    assert "base AC 12" in r.content.decode()
+    a.refresh_from_db()
+    assert a.ac_bonus is None

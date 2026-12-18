@@ -1,4 +1,4 @@
-{% load coins accounts_tags weights loot_tags trait_tags %}
+{% load coins accounts_tags weights loot_tags trait_tags item_armor %}
 <div class="wm-themed wm-theme-catalogue wm-ledger">
 {% if item.retired or item.is_srd %}<p>{% if item.retired %}{% include "components/badge.html" with status="neutral" text="Retired" %}{% endif %}{% if item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}</p>{% endif %}
 {% include "components/card_open.html" %}
@@ -6,6 +6,7 @@
 {% if item.is_stacked %}<dt>Stacked</dt><dd>Yes (unit: {{ item.unit_name }})</dd>{% endif %}
 {% if item.no_starting_equipment %}<dt>Starting equipment</dt><dd>Not allowed</dd>{% endif %}
 <dt>Weight</dt><dd>{{ item|item_weight_display }}</dd>
+{% with ac=item|armor_text %}{% if ac %}<dt>AC</dt><dd>{{ ac }}</dd>{% endif %}{% endwith %}
 {% with r=item|coin_range %}{% if r %}<dt>Coins</dt><dd>{{ r }}</dd>{% endif %}{% endwith %}
 {% if item.leaves_behind %}<dt>Leaves behind</dt><dd>{{ item.leaves_behind_qty }} × {{ item.leaves_behind.name }}</dd>{% endif %}
 {% if item.description %}<dt>Description</dt><dd>{{ item.description|linebreaks }}</dd>{% endif %}
