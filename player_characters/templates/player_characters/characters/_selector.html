@@ -6,8 +6,8 @@
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <input type="hidden" name="character" id="id_character_selector" value="{{ selected_character.pk }}">
   <div class="dropdown">
-    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Acting as {{ selected_character.name }}">
-      <span class="wm-avatar wm-avatar-sm me-1" aria-hidden="true">{{ selected_character.name|first|upper }}</span>
+    <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Acting as {{ selected_character.name }}">
+      <span class="d-none d-sm-inline-flex">{% include "components/portrait.html" with character=selected_character size="sm" %}</span>
       <span class="character-name-text">{{ selected_character.name }}</span>
     </button>
     <ul class="dropdown-menu dropdown-menu-end wm-character-dropdown" role="menu">
@@ -22,7 +22,7 @@
            data-wm-preview-url="{% url 'characters:preview' club.slug c.pk %}"
            title="Loading…"
            {% if c == selected_character %}aria-current="true"{% endif %}>
-          <span class="wm-avatar wm-avatar-sm" aria-hidden="true">{{ c.name|first|upper }}</span>
+          {% include "components/portrait.html" with character=c size="sm" %}
           <span class="flex-grow-1">{{ c.name }}</span>
           {% include "player_characters/characters/_life_badge.html" with character=c %}
           {% if ctx.coins %}<span class="small text-muted">{{ ctx.coins }}</span>{% endif %}
