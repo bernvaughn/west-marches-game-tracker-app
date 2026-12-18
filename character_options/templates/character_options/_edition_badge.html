@@ -1,1 +1,1 @@
-{% if row.edition %}<span class="badge bg-light text-dark border ms-2 wm-edition-badge" title="{{ row.get_edition_display }}">{{ row.edition }}</span>{% endif %}
+{% if row.edition %}<span class="ms-2 wm-edition-badge" title="{{ row.get_edition_display }}">{% include "components/badge.html" with status="neutral" text=row.edition %}</span>{% endif %}

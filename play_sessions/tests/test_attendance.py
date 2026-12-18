@@ -621,6 +621,7 @@ def test_bringing_post_returns_badge_not_button(client):
     assert not session.attendance.exists()
 
 
+@pytest.mark.story("U641")
 @pytest.mark.story("P6")
 def test_bringing_view_session_detail_shows_badge_and_button(client):
     """GET session_detail shows the badge for a hinted char and the button for an unhinted one."""
@@ -642,12 +643,12 @@ def test_bringing_view_session_detail_shows_badge_and_button(client):
 
     page = response.content.decode()
     # Exactly one Bringing badge for the hinted character
-    assert page.count("badge bg-success") == 1
-    assert 'title="This character is being brought to the session"' in page
+    assert page.count('title="This character is being brought to the session"') == 1
     # Exactly one Bring button for the unhinted character
     assert page.count("Bring this character") == 1
 
 
+@pytest.mark.story("U641")
 @pytest.mark.story("P6")
 def test_bringing_view_attendance_page_shows_badge_and_button(client):
     """GET the attendance page shows badge for hinted char and button for unhinted one."""
@@ -669,8 +670,7 @@ def test_bringing_view_attendance_page_shows_badge_and_button(client):
 
     page = response.content.decode()
     # Exactly one Bringing badge for the hinted character
-    assert page.count("badge bg-success") == 1
-    assert 'title="This character is being brought to the session"' in page
+    assert page.count('title="This character is being brought to the session"') == 1
     # Exactly one Bring button for the unhinted character
     assert page.count("Bring this character") == 1
 

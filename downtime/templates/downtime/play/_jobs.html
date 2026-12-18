@@ -12,7 +12,7 @@
       <p>Cost: <strong>{{ card.action.cost }}</strong> point{{ card.action.cost|pluralize }}</p>
       {% if card.is_adventure %}
         {% if not adventures_allowed %}
-          <p class="wm-sheet-note"><span class="badge text-bg-secondary">Needs Plus</span></p>
+          <p class="wm-sheet-note">{% include "components/badge.html" with status="warning" text="Needs Plus" %}</p>
         {% elif not character %}
           <p class="wm-sheet-note" role="status">You have no character.</p>
         {% elif reason %}
