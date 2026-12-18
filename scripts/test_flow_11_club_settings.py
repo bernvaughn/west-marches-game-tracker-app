@@ -212,12 +212,12 @@ def test_preferences_toggle_flips_and_survives_reload(club, player, login):
 
     # Reminder defaults to On; flipping it to Off sticks.
     reminder = _kind_card(soup, "Session reminders")
-    assert reminder.find("span", class_="badge").get_text(strip=True) == "On"
+    assert reminder.find("span", class_="wm-badge").get_text(strip=True) == "On"
     r = client.post(url, {"kind": "reminder", "enabled": "off"})
     assert r.status_code == 302
     soup = _parse(client.get(url).content)
     assert (
-        _kind_card(soup, "Session reminders").find("span", class_="badge").get_text(strip=True)
+        _kind_card(soup, "Session reminders").find("span", class_="wm-badge").get_text(strip=True)
         == "Off"
     )
 
@@ -226,7 +226,7 @@ def test_preferences_toggle_flips_and_survives_reload(club, player, login):
     assert r.status_code == 302
     soup = _parse(client.get(url).content)
     assert (
-        _kind_card(soup, "Session reminders").find("span", class_="badge").get_text(strip=True)
+        _kind_card(soup, "Session reminders").find("span", class_="wm-badge").get_text(strip=True)
         == "On"
     )
 
@@ -246,7 +246,7 @@ def test_preferences_always_on_kinds_have_no_button(club, player, login):
     for label in ("Welcome email", "Password reset email"):
         card = _kind_card(soup, label)
         assert card is not None
-        assert card.find("span", class_="badge").get_text(strip=True) == "Always on"
+        assert card.find("span", class_="wm-badge").get_text(strip=True) == "Always on"
         assert card.find("button") is None
     # Only the three optional kinds have toggle buttons (inside their cards).
     assert len(soup.select(".wm-card button[type=submit]")) == 3
