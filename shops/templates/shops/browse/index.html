@@ -25,6 +25,8 @@
 {% endif %}
 
 {% if has_buildings %}
+<div class="wm-themed wm-theme-shops wm-shops-panel">
+<div class="wm-shop-awning wm-themed-decor" aria-hidden="true"></div>
 <div class="wm-town-scene {{ scene.css_classes }}">
   <div class="wm-town-scene__sky" aria-hidden="true">
     <span class="wm-town-scene__orb"></span>
@@ -32,6 +34,7 @@
   </div>
   {% if scene.bunting %}<div class="wm-town-scene__bunting" aria-hidden="true"></div>{% endif %}
   {% include "shops/browse/_street.html" %}
+</div>
 </div>
 {% elif selected_kinds %}
 {% include "components/empty_state.html" with text="No buildings match these filters." icon="buildings" %}

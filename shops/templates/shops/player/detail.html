@@ -10,6 +10,9 @@
   <a href="{% url 'characters:detail' club.slug seller.pk %}">Change what is listed on the character sheet</a>.</div>
 </div>
 {% endif %}
+<section class="wm-themed wm-theme-shops wm-shops-panel" aria-label="{{ seller.name }}'s stall">
+<div class="wm-shop-awning wm-themed-decor" aria-hidden="true"></div>
+<p class="wm-shop-sign wm-themed-decor" aria-hidden="true">{{ seller.name }}'s stall</p>
 {% block banner %}{% include "shops/player/_banner.html" %}{% endblock %}
 <div class="wm-shop-counter">
 {% if rows %}
@@ -30,5 +33,6 @@
 {% include "components/empty_state.html" with text="Nothing is listed right now." icon="bag" %}
 {% endif %}
 </div>
+</section>
 {% include "shops/player/_your_inventory.html" %}
 {% endblock %}
