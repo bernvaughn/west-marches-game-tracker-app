@@ -204,3 +204,10 @@ def test_sold_pet_keeps_stored_percentage(club_admin, club, character):
     # A new quote reads the new club rate.
     quote = sale_quote(pet, club)
     assert quote.coins_cp == 250
+
+
+def test_pets_input_group_wraps_instead_of_squeezing(club_admin, club):
+    """The pets input group carries the class that keeps the number box wide on a phone."""
+    r = _client(club_admin).get(reverse(CLUB_SETTINGS, args=[club.slug]))
+    assert r.status_code == 200
+    assert 'class="input-group mb-3 wm-input-group-number"' in r.content.decode()

@@ -156,6 +156,7 @@ BARBARIAN = SrdClass(
             "Feral Instinct",
             7,
             "You have Advantage on Initiative rolls.",
+            effects=({"target": "initiative", "amount": "advantage"},),
         ),
         F(
             "Instinctive Pounce",

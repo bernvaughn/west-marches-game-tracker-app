@@ -6,7 +6,7 @@ from character_ac.models import AcChange, CharacterAc, WornItem
 from character_ac.tests.factories import make_armor, make_shield, mark, set_method
 from core import club_export
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U720")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U725")]
 
 
 def test_one_armor_and_one_shield(club, character):
