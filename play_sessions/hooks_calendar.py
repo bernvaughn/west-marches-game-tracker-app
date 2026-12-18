@@ -27,6 +27,7 @@ def register():
         icon="calendar-date",
         shortcut_order=55,
     )
+    reg("sessions", "Rumours", "play_sessions:rumour_board", is_member, 56, icon="megaphone")
 
     class NextSessionDashboardProvider(BaseDashboardProvider):
         """'Upcoming sessions' list for the player dashboard."""

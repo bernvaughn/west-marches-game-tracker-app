@@ -174,3 +174,25 @@ def test_quest_visibility(club, player, login, club_features_off):
 def test_calendar_links_to_board(club, player, login):
     body = login(player).get(_url(club, "calendar")).content.decode()
     assert _url(club, "rumour_board") in body
+
+
+@pytest.mark.story("U580")
+def test_side_menu_links_rumour_board(club, player, login):
+    body = (
+        login(player).get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+    )
+    menu = body[body.index('id="site-menu"') :]
+    assert _url(club, "rumour_board") in menu
+    assert "Rumours" in menu
+
+
+@pytest.mark.story("U580")
+def test_side_menu_hides_rumours_when_sessions_off(club, player, login):
+    from accounts.features import set_feature
+
+    set_feature(club, "sessions", False)
+    body = (
+        login(player).get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+    )
+    menu = body[body.index('id="site-menu"') :]
+    assert _url(club, "rumour_board") not in menu
