@@ -45,3 +45,55 @@ class ClubCatchUp(models.Model):
 
     def __str__(self):
         return f"{self.club_id}: {self.key}"
+
+
+class ClubExport(models.Model):
+    """A request for a full export of one club, and the ZIP file once built.
+
+    The file lives in the database, because a deploy switches the release
+    folder. See ``core.club_export``.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        RUNNING = "running", "Running"
+        READY = "ready", "Ready"
+        FAILED = "failed", "Failed"
+        EXPIRED = "expired", "Expired"
+
+    club_path = "club"
+
+    club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="exports")
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_default=Status.PENDING,
+    )
+    created = models.DateTimeField(default=timezone.now, db_default=Now())
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    size_bytes = models.PositiveBigIntegerField(default=0, db_default=0)
+    error = models.CharField(max_length=300, blank=True, default="", db_default="")
+    content = models.BinaryField(null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["-created", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["club"],
+                condition=models.Q(status__in=["pending", "running"]),
+                name="core_clubexport_one_active_per_club",
+            )
+        ]
+
+    def __str__(self):
+        return f"export of club {self.club_id}: {self.status}"
