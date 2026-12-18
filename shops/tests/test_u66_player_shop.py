@@ -150,9 +150,51 @@ def test_plain_buy_page_and_modal(login, club, seller, buyer, item):
     c = login(buyer.owner.user)
     page = c.get(buy_url(club, seller, item)).content.decode()
     assert "<html" in page and "Buying as <strong>Borin" in page
-    assert "<dt>Remaining</dt><dd>3 listed</dd>" in page
+    assert "<dt>Left in stock</dt><dd>3</dd>" in page
     frag = c.get(buy_url(club, seller, item), **HX).content.decode()
     assert "<html" not in frag and "modal-header" in frag
+
+
+@pytest.mark.story("U689")
+def test_stall_sheet_has_stepper_and_folded_details(login, club, seller, buyer, item):
+    c = login(buyer.owner.user)
+    frag = c.get(buy_url(club, seller, item), **HX).content.decode()
+    assert "wm-modal-sheet" in frag
+    assert "data-wm-stepper" in frag
+    assert "Quantity" in frag
+    assert 'max="3"' in frag
+    assert '<details class="wm-price-details">' in frag
+    assert "<summary>Price details</summary>" in frag
+
+
+@pytest.mark.story("U689")
+def test_stall_sheet_sentence_follows_quantity(login, club, seller, buyer, item):
+    c = login(buyer.owner.user)
+    frag = c.get(buy_url(club, seller, item) + "?quantity=2", **HX).content.decode()
+    summary = frag.split('id="buy-summary"')[1].split("</div>")[0]
+    assert "2 × Rope" in summary
+    assert "wm-buy-total" in summary
+    assert "You will have" in summary
+    assert "wm-buy-short" not in summary
+
+
+@pytest.mark.story("U689")
+def test_stall_sheet_short_case(login, club, seller, other_character, item):
+    record(other_character, "award", [Line(coins=100)])
+    c = login(other_character.owner.user)
+    frag = c.get(buy_url(club, seller, item) + "?quantity=3", **HX).content.decode()
+    summary = frag.split('id="buy-summary"')[1].split("</div>")[0]
+    assert "You need" in summary and "more." in summary
+    assert "You will have" not in summary
+
+
+@pytest.mark.story("U689")
+@pytest.mark.parametrize("bad", ["0", "abc"])
+def test_stall_sheet_bad_quantity_has_no_sentence(login, club, seller, buyer, item, bad):
+    c = login(buyer.owner.user)
+    resp = c.get(buy_url(club, seller, item) + f"?quantity={bad}", **HX)
+    assert resp.status_code == 200
+    assert "wm-buy-lead" not in resp.content.decode()
 
 
 def test_more_than_listed_refused(login, club, seller, buyer, item):
