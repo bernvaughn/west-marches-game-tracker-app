@@ -7,7 +7,7 @@ late-evening session on the right local day across DST changes.
 
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from player_characters.models import Character
 
@@ -88,7 +88,6 @@ def character_rows(club, qs):
     # Get character IDs that have played sessions in the range
     played_character_ids = set(counts.keys())
     # Get characters: not archived OR has played sessions in range
-    from django.db.models import Q
 
     chars = (
         Character.objects.for_club(club)

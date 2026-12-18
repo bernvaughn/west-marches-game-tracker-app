@@ -584,6 +584,9 @@ def test_labels_are_visible(client):
     # Ensure the labels do not have the 'visually-hidden' class
     assert "visually-hidden" not in start_label.get("class", [])
     assert "visually-hidden" not in end_label.get("class", [])
+    # Ensure the labels say From and To
+    assert start_label.get_text(strip=True) == "From"
+    assert end_label.get_text(strip=True) == "To"
 
 
 @pytest.mark.story("U658")
@@ -612,21 +615,15 @@ def test_zero_row_for_character_with_no_attendance(client):
     response = client.get(url)
     assert response.status_code == 200
     content = response.content.decode("utf-8")
-    content.strip().splitlines()
     # CSV header is line 0, data rows follow
     data_lines = content.strip().splitlines()[1:]
     # Find the row for Lonely
     lonely_csv_row = next((line for line in data_lines if "Lonely" in line), None)
     assert lonely_csv_row is not None
-    lonely_csv_row.split(",")
-    # The sessions column should be 0
-    assert data_lines[0].split(",")[0] == "character"  # header
-    # Find the row with Lonely name
-    for line in data_lines:
-        if "Lonely" in line:
-            sessions_col_index = 3  # kind,name,player,sessions
-            assert int(data_lines[0].split(",")[sessions_col_index]) == 0
-            break
+    # The sessions column should be 0 for Lonely
+    parts = lonely_csv_row.split(",")
+    sessions_col_index = 3  # kind,name,player,sessions
+    assert int(parts[sessions_col_index]) == 0
 
 
 @pytest.mark.story("U658")
