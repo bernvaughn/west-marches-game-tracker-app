@@ -1,0 +1,16 @@
+{% autoescape off %}
+You asked to join {{ club.name }}. Confirm your email so the club admins can see your request.
+
+{{ confirm_url }}
+
+This link works for 24 hours and only once.
+
+If you never confirm, we delete the new account after 7 days.
+
+If you did not ask to join, ignore this email.
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}

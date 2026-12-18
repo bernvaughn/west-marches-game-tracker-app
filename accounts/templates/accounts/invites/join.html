@@ -21,6 +21,16 @@
     {% elif state == "member" %}
     <div class="alert alert-info" role="status">You are already in this club.</div>
     <p><a href="{% url 'club_home' club.slug %}">Open {{ club.name }}</a></p>
+    {% elif state == "confirm" %}
+    <div class="alert alert-info" role="status">
+      <strong>Check your email.</strong>
+      We sent a link to {{ request.user.email }}. Open it to send your request to the club admins.
+    </div>
+    <form method="post" action="{% url 'join_resend' token=link.token %}" class="wm-form">
+      {% csrf_token %}
+      <div class="wm-form-actions"><button type="submit" class="btn btn-outline-primary w-100">Send it again</button></div>
+    </form>
+    {% include "accounts/invites/_while_you_wait.html" %}
     {% elif state == "waiting" %}
     <div class="alert alert-info" role="status">Your request is waiting for a club admin.</div>
     {% include "accounts/invites/_while_you_wait.html" %}

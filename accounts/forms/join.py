@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from accounts.models import User
 from accounts.passwords import save_password_history
@@ -57,6 +58,7 @@ class JoinSignUpForm(forms.Form):
                     self.cleaned_data["email"],
                     password=self.cleaned_data["password1"],
                     display_name=self.cleaned_data["display_name"],
+                    email_unconfirmed_since=timezone.now(),
                 )
                 save_password_history(user, self.cleaned_data["password1"])
         except IntegrityError:

@@ -102,6 +102,8 @@ def approve(join_request, *, by):
             .get(pk=join_request.pk)
         )
         _pending_link_request(jr)
+        if jr.user.email_unconfirmed_since is not None:
+            raise InviteError("That person has not confirmed their email yet.")
         membership, _ = get_or_create_member(
             jr.club,
             jr.user.email,
@@ -149,6 +151,10 @@ def offer_by_email(
         _expire_stale_offers(club, user)
         pending = JoinRequest.objects.filter(club=club, user=user, status=Status.PENDING).first()
         if pending is not None and pending.source == Source.LINK:
+            if user.email_unconfirmed_since is not None:
+                raise InviteError(
+                    "That person asked to join and has not confirmed their email yet."
+                )
             raise InviteError("That person asked to join. Approve it on Waiting to join.")
         require_room(club, "players")
         expires_at = timezone.now() + timedelta(days=OFFER_DAYS)
@@ -229,7 +235,11 @@ def decline_offer(offer, user):
 def pending_for_club(club):
     return (
         JoinRequest.objects.for_club(club)
-        .filter(source=Source.LINK, status=Status.PENDING)
+        .filter(
+            source=Source.LINK,
+            status=Status.PENDING,
+            user__email_unconfirmed_since__isnull=True,
+        )
         .select_related("user")
         .order_by("created_at")
     )

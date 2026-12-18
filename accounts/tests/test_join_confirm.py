@@ -1,0 +1,162 @@
+"""A new account confirms its email before club admins see the request (story U585)."""
+
+import re
+from datetime import timedelta
+
+import pytest
+from django.core.cache import cache
+from django.test import Client, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts import invites
+from accounts.models import JoinRequest, User
+from mail import tokens
+from mail.models import EmailMessage, OneTimeToken
+
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U585")]
+
+CACHE = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "join-confirm-tests",
+    }
+}
+
+
+@pytest.fixture(autouse=True)
+def _setup():
+    with override_settings(MAIL_ENABLED=True, CACHES=CACHE):
+        cache.clear()
+        yield
+
+
+@pytest.fixture
+def link(club, club_admin):
+    return invites.create_link(club, created_by=club_admin)
+
+
+def sign_up(link, email="newbie@example.com"):
+    client = Client()
+    response = client.post(
+        reverse("join_new_account", args=[link.token]),
+        {
+            "email": email,
+            "display_name": "Newbie",
+            "password1": "Abcd1234!",
+            "password2": "Abcd1234!",
+        },
+    )
+    assert response.status_code == 302
+    return client, User.objects.get(email=email)
+
+
+def confirm_path_from_mail():
+    msg = EmailMessage.objects.filter(kind="join_confirm").latest("pk")
+    return re.search(r"/join/confirm/[^/\s]+/", msg.payload.text).group(0)
+
+
+def join_page(client, link):
+    return client.get(reverse("join", args=[link.token])).content.decode()
+
+
+def test_sign_up_sends_email_and_shows_check_your_email(club, link):
+    client, user = sign_up(link)
+    assert user.email_unconfirmed_since is not None
+    assert EmailMessage.objects.filter(kind="join_confirm", to_address=user.email).count() == 1
+    body = join_page(client, link)
+    assert "Check your email" in body
+    assert "Send it again" in body
+
+
+def test_request_hidden_until_confirmed(club, link, club_admin_client):
+    client, user = sign_up(link)
+    assert invites.pending_for_club(club).count() == 0
+    page = club_admin_client.get(reverse("invites:requests", args=[club.slug]))
+    assert user.display_name not in page.content.decode()
+
+    response = Client().get(confirm_path_from_mail())
+    assert response.status_code == 200
+    assert "Email confirmed" in response.content.decode()
+    assert invites.pending_for_club(club).count() == 1
+    page = club_admin_client.get(reverse("invites:requests", args=[club.slug]))
+    assert user.display_name in page.content.decode()
+
+
+def test_confirm_works_once_and_does_not_sign_in(link):
+    client, user = sign_up(link)
+    path = confirm_path_from_mail()
+    anon = Client()
+    assert "Email confirmed" in anon.get(path).content.decode()
+    assert "_auth_user_id" not in anon.session
+    assert "This link no longer works" in anon.get(path).content.decode()
+
+
+def test_expired_link_shows_dead_text(link):
+    client, user = sign_up(link)
+    path = confirm_path_from_mail()
+    OneTimeToken.objects.filter(user=user).update(expires_at=timezone.now() - timedelta(minutes=1))
+    body = Client().get(path).content.decode()
+    assert "This link no longer works" in body
+    user.refresh_from_db()
+    assert user.email_unconfirmed_since is not None
+
+
+def test_resend_replaces_link_and_is_limited(link):
+    client, user = sign_up(link)
+    old = confirm_path_from_mail()
+    url = reverse("join_resend", args=[link.token])
+    assert client.get(url).status_code == 405
+    for _ in range(3):
+        assert client.post(url).status_code == 302
+    assert client.post(url).status_code == 429
+    assert EmailMessage.objects.filter(kind="join_confirm").count() == 4
+    assert "This link no longer works" in Client().get(old).content.decode()
+    assert "Email confirmed" in Client().get(confirm_path_from_mail()).content.decode()
+
+
+def test_resend_after_confirm_sends_nothing(link):
+    client, user = sign_up(link)
+    Client().get(confirm_path_from_mail())
+    client.post(reverse("join_resend", args=[link.token]))
+    assert EmailMessage.objects.filter(kind="join_confirm").count() == 1
+
+
+def test_resend_signed_out_goes_to_login(link):
+    response = Client().post(reverse("join_resend", args=[link.token]))
+    assert response.status_code == 302
+    assert reverse("login") in response.url
+
+
+def test_existing_account_has_no_confirm_step(club, link, login):
+    user = User.objects.create_user("old@example.com", password="Abcd1234!", display_name="Old")
+    client = login(user)
+    client.post(reverse("join", args=[link.token]))
+    assert user.email_unconfirmed_since is None
+    assert EmailMessage.objects.filter(kind="join_confirm").count() == 0
+    body = join_page(client, link)
+    assert "Check your email" not in body
+    assert invites.pending_for_club(club).count() == 1
+
+
+@override_settings(MAIL_ENABLED=False)
+def test_email_off_shows_failure_text(link):
+    client, user = sign_up(link)
+    body = join_page(client, link)
+    assert "We could not send the email" in body
+
+
+def test_offer_and_approve_refuse_unconfirmed(club, link, club_admin):
+    client, user = sign_up(link)
+    with pytest.raises(invites.InviteError, match="has not confirmed"):
+        invites.offer_by_email(club, user.email, created_by=club_admin)
+    jr = JoinRequest.objects.get(user=user)
+    with pytest.raises(invites.InviteError, match="has not confirmed"):
+        invites.approve(jr, by=club_admin)
+
+
+def test_token_extra_holds_link(link):
+    client, user = sign_up(link)
+    tok = OneTimeToken.objects.get(user=user, purpose="join_confirm")
+    assert tok.extra["link"] == link.token
+    assert tokens is not None

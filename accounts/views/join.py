@@ -6,12 +6,16 @@ from django.contrib.auth import login as auth_login
 from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.cache import patch_cache_control, patch_vary_headers
+from django.views.decorators.http import require_GET, require_POST
 
 from accounts.ratelimit import get_client_ip, rate_limit
+from mail import tokens
 
 from .. import invites
 from ..forms.join import JoinSignUpForm
+from ..join_confirm import SEND_FAILED, confirm, send_confirm, send_failed
 from ..models import JoinRequest, Membership
 
 
@@ -64,6 +68,12 @@ def join(request, token):
         state = "signed_out"
     elif is_member:
         state = "member"
+    elif (
+        pending is not None
+        and pending.source == JoinRequest.Source.LINK
+        and request.user.email_unconfirmed_since is not None
+    ):
+        state = "confirm"
     elif pending is not None and pending.source == JoinRequest.Source.LINK:
         state = "waiting"
     elif pending is not None:
@@ -118,6 +128,8 @@ def join_new_account(request, token):
                     {"club": club, "link": link, "form": form},
                 )
             auth_login(request, user)
+            if send_failed(send_confirm(request, user, link)):
+                messages.error(request, SEND_FAILED)
             return redirect("join", token=token)
     else:
         form = JoinSignUpForm()
@@ -126,5 +138,55 @@ def join_new_account(request, token):
         request,
         "accounts/invites/join_new_account.html",
         {"club": club, "link": link, "form": form},
+    )
+    return _no_shared_cache(response)
+
+
+def _user_key(request, **kwargs):
+    """Rate-limit key: the signed-in user, else the client IP."""
+    if request.user.is_authenticated:
+        return f"user:{request.user.pk}"
+    return get_client_ip(request)
+
+
+@require_POST
+@rate_limit(
+    prefix="join_resend",
+    limit=lambda: settings.RATELIMIT_JOIN_RESEND_ATTEMPTS,
+    window=lambda: settings.RATELIMIT_JOIN_RESEND_WINDOW,
+    key_func=_user_key,
+    count_methods=("POST",),
+    html_429=True,
+)
+def join_resend(request, token):
+    """Send a new confirm link to an account that has not confirmed yet."""
+    link = invites.live_link(token)
+    if link is None:
+        return render(request, "accounts/invites/join.html", {"dead": True}, status=404)
+    if not request.user.is_authenticated:
+        return redirect_to_login(reverse("join", args=[token]))
+    if request.user.email_unconfirmed_since is None:
+        return redirect("join", token=token)
+    if send_failed(send_confirm(request, request.user, link)):
+        messages.error(request, SEND_FAILED)
+    else:
+        messages.success(request, f"We sent a new link to {request.user.email}.")
+    return redirect("join", token=token)
+
+
+@require_GET
+def join_confirm(request, raw):
+    """Confirm the email from the link. Does not sign the person in."""
+    tok = confirm(raw)
+    ok = tok is not None
+    if ok:
+        link_token = tok.extra.get("link")
+    else:
+        found = tokens.find(raw, "join_confirm")
+        link_token = found.extra.get("link") if found is not None else None
+    response = render(
+        request,
+        "accounts/invites/join_confirmed.html",
+        {"ok": ok, "link_token": link_token},
     )
     return _no_shared_cache(response)

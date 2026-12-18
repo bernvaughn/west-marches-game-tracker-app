@@ -1,0 +1,17 @@
+{% extends "mail/base.html" %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">You asked to join <strong>{{ club.name }}</strong>. Confirm your email so the club admins can see your request.</p>
+
+{% include "mail/email/_button.html" with href=confirm_url label="Confirm your email" %}
+
+<p style="margin:16px 0 8px 0;">Or copy this link into your browser:</p>
+
+{% include "mail/email/_copy_box.html" with label="Confirmation link" url=confirm_url %}
+
+<p style="margin:16px 0 0 0;font-size:13px;color:#6b625a;">This link works for 24 hours and only once.</p>
+
+<p style="margin:16px 0 0 0;font-size:13px;color:#6b625a;">If you never confirm, we delete the new account after 7 days.</p>
+
+<p style="margin:16px 0 0 0;font-size:13px;color:#6b625a;">If you did not ask to join, ignore this email.</p>
+{% endblock %}
