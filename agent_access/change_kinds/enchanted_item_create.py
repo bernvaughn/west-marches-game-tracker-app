@@ -22,7 +22,7 @@ from ..mcp.limits import MAX_NAME
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .enchantment import enchanting_error_to_invalid
-from .item import item_fields
+from .item import item_fields, with_armor_defaults
 
 KIND_KEY = "enchanted_item_create"
 LABEL = "New enchanted item"
@@ -180,7 +180,7 @@ def undo(change, actor) -> None:
     )
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
-    if item_fields(item) != applied.get("fields"):
+    if item_fields(item) != with_armor_defaults(applied.get("fields") or {}):
         raise ChangeNotUndoable(
             "The item changed after it was created (its base item or enchantment was edited)"
         )

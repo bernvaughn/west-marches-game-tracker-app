@@ -20,7 +20,9 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     # Feats, features and options
     "effects": (
         "Effects",
-        "List of effects, such as {target, key, amount, value}. See effects_rule in describe_mcp.",
+        "List of effects, such as {target, key, amount, value}. See effects_rule in describe_mcp. "
+        "Target ac_base is an AC formula without armor: 10 + Dex + the amount "
+        "(ability_mod or fixed), with condition no_armor or no_armor_no_shield.",
         None,
     ),
     # Items
@@ -111,6 +113,18 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "How many of the empty item each consumed unit leaves (1-99).",
         None,
     ),
+    "armor_base_ac": ("Base AC", "Armor only, 1 to 30. Needs a Dexterity rule.", None),
+    "armor_dex": (
+        "Dexterity rule",
+        "full (light), max2 (medium) or none (heavy). Set it exactly when base AC is set.",
+        None,
+    ),
+    "ac_bonus": (
+        "AC bonus (shield, ring or magic armor)",
+        "-10 to 10, not 0.",
+        None,
+    ),
+    "armor": ("AC", "Armor data in words.", None),
     "leaves_behind_ref": (
         "Leaves behind (temp)",
         "Temp id of an earlier item_create in the same bundle; becomes leaves_behind_item_id.",

@@ -1,0 +1,5 @@
+summary = "Agents can propose and read item armor data: base AC, Dexterity rule and AC bonus. They can also read the AC base working and the worn items of a character."
+audience = "admin"
+stories = ["A101"]
+agent_tools = ["propose_item", "propose_item_update", "get_item", "search_items", "get_character"]
+agent_fields = ["get_item.armor_base_ac", "get_item.armor_dex", "get_item.ac_bonus", "search_items.armor", "get_character.build.worn", "get_character.build.ac_method", "get_character.build.sheet_numbers.base.detail"]

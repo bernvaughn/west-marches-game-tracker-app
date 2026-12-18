@@ -7,8 +7,11 @@ from ..field_help import field_label
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .item import (
+    ARMOR_KEYS,
     ITEM_FIELDS,
     active_name_clash,
+    armor_text,
+    clean_armor,
     clean_proposed_tags,
     comparable_fields,
     convert_legacy_traits,
@@ -62,6 +65,9 @@ EDITABLE_FIELDS = [
     "coins_round_cp",
     "leaves_behind_item_id",
     "leaves_behind_qty",
+    "armor_base_ac",
+    "armor_dex",
+    "ac_bonus",
     "tags",
 ]
 
@@ -77,6 +83,9 @@ SUMMARY_LABELS = {
     "coins_round_cp": "coins round",
     "leaves_behind_item_id": "leaves behind",
     "leaves_behind_qty": "leaves behind qty",
+    "armor_base_ac": "base AC",
+    "armor_dex": "Dexterity rule",
+    "ac_bonus": "AC bonus",
 }
 
 
@@ -151,6 +160,9 @@ def validate(club, raw: dict) -> dict:
         cleaned["value_units"] = validate_value_units(raw["value_units"])
     if "weight_units" in raw:
         cleaned["weight_units"] = validate_weight_units(raw["weight_units"])
+    if any(key in raw for key in ARMOR_KEYS):
+        current = {key: getattr(item, key) for key in ARMOR_KEYS}
+        cleaned.update(clean_armor(raw, current=current))
     if "slots" in raw:
         cleaned["slots"] = raw["slots"]
     if "tags" in raw:
@@ -307,6 +319,8 @@ def apply_payload_to_item(item, payload):
             item.leaves_behind_id = value
         elif field == "leaves_behind_qty":
             item.leaves_behind_qty = value or 1
+        elif field in ARMOR_KEYS:
+            setattr(item, field, value)
 
     # Handle rename
     if "new_name" in payload:
@@ -515,6 +529,9 @@ def undo(change, actor) -> None:
     item.coins_min_cp = before_fields.get("coins_min_cp")
     item.coins_max_cp = before_fields.get("coins_max_cp")
     item.coins_round_cp = before_fields.get("coins_round_cp")
+    for key in ARMOR_KEYS:
+        if key in before_fields:
+            setattr(item, key, before_fields[key])
     # Restore leaves-behind only if the snapshot recorded it
     if "leaves_behind_item_id" in before_fields:
         item.leaves_behind_id = before_fields["leaves_behind_item_id"]
@@ -560,7 +577,7 @@ def diff(change) -> list[DiffRow]:
     rows = []
 
     for field in ITEM_FIELDS:
-        if field in ("slots", "tags"):
+        if field in ("slots", "tags") or field in ARMOR_KEYS:
             continue
         before_val = before_fields.get(field)
         after_val = payload.get(field, before_val)
@@ -608,6 +625,16 @@ def diff(change) -> list[DiffRow]:
             before_str = fmt_value(before_val)
             after_str = fmt_value(after_val)
         rows.append(DiffRow(label=field_label(field), before=before_str, after=after_str))
+
+    before_armor = {k: before_fields.get(k) for k in ARMOR_KEYS if k in before_fields}
+    after_armor = {**before_armor, **{k: payload[k] for k in ARMOR_KEYS if k in payload}}
+    rows.append(
+        DiffRow(
+            label=field_label("armor"),
+            before=armor_text(before_armor),
+            after=armor_text(after_armor),
+        )
+    )
 
     # new_name row if present
     if "new_name" in payload:

@@ -5,6 +5,8 @@ from typing import Any
 from django.db.models import Case, IntegerField, Prefetch, Value, When
 from django.db.models.functions import Coalesce
 
+from character_ac.models import CharacterAc
+from character_ac.worn import worn_state
 from character_build import build as character_build
 from character_build import choices, numbers
 from character_build import feature_numbers as build_numbers
@@ -39,7 +41,7 @@ def _pick_value(pick):
     return pick.feat_id or pick.option_id or pick.subclass_id
 
 
-def _sheet_numbers(character, state) -> list[dict[str, Any]]:
+def _sheet_numbers(character, state, worn) -> list[dict[str, Any]]:
     """The worked sheet numbers, each with its base, lines and adjustment."""
 
     def line(item):
@@ -52,7 +54,7 @@ def _sheet_numbers(character, state) -> list[dict[str, Any]]:
         }
 
     rows = []
-    for n in numbers.sheet_numbers(character, build=state).values():
+    for n in numbers.sheet_numbers(character, build=state, worn=worn).values():
         adj = n.adjustment
         rows.append(
             {
@@ -62,7 +64,7 @@ def _sheet_numbers(character, state) -> list[dict[str, Any]]:
                 "total": n.total,
                 "advantage": n.advantage,
                 "base_kind": n.base_kind,
-                "base": {"label": n.base.label, "amount": n.base.amount},
+                "base": {"label": n.base.label, "amount": n.base.amount, "detail": n.base.detail},
                 "lines": [line(item) for item in n.effects],
                 "adjustment": {"amount": adj.amount, "note": adj.detail} if adj else None,
             }
@@ -101,6 +103,9 @@ def _pending_parts(character, state) -> list[dict[str, Any]]:
 def build_block(character) -> dict[str, Any]:
     """Return the `build` block of get_character. Loads the build once."""
     state = character_build.load_build(character)
+    # Load the worn state once. MCP has no request memo, so a second load is a second query set.
+    ws = worn_state(character, build=state)
+    worn_for_numbers = ws if ws.method == CharacterAc.Method.WORKED else None
     class_levels = []
     for cl in state.levels:
         sub = character_build.chosen_subclass(character, cl.character_class, build=state)
@@ -184,7 +189,17 @@ def build_block(character) -> dict[str, Any]:
         "skills": skills,
         "features": features,
         "pending_choices": pending,
-        "sheet_numbers": _sheet_numbers(character, state),
+        "sheet_numbers": _sheet_numbers(character, state, worn_for_numbers),
+        "ac_method": ws.method,
+        "worn": [
+            {
+                "item_id": mark.item_id,
+                "item_name": mark.item.name,
+                "role": mark.role,
+                "counts": ws.is_held(mark.item_id),
+            }
+            for mark in ws.marks
+        ],
         "pending_parts": _pending_parts(character, state),
     }
 

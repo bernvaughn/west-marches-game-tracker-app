@@ -9,6 +9,7 @@ from django.db.models.functions import Replace
 from django.utils import timezone
 
 from accounts.permissions import can_see_gm_details
+from items import armor
 from items.coin_range import format_coin_range
 from items.containers import loot_preview
 from items.models import (
@@ -175,6 +176,8 @@ def search_items(
     """Search this club's item catalogue. Retired items are never listed.
 
     Full rows carry ``is_srd``: true for an item seeded from the SRD.
+    Armor data: `armor_base_ac` (int or None), `armor_dex` ("full", "max2", "none"
+    or ""), `ac_bonus` (int or None) and `armor`, the same in words ("" when none).
 
     `query` is a case-insensitive match on item name, description or
     tag names; an empty query returns all items. `limit` is clamped to 1..100
@@ -314,6 +317,10 @@ def search_items(
         item_data["magic_type"] = item.magic_type
         if not compact:
             item_data["is_srd"] = item.is_srd
+            item_data["armor_base_ac"] = item.armor_base_ac
+            item_data["armor_dex"] = item.armor_dex
+            item_data["ac_bonus"] = item.ac_bonus
+            item_data["armor"] = armor.describe(item)
             item_data["tags"] = sorted((t.name for t in item.tags.all()), key=str.lower)
             item_data["base_item_id"] = item.base_item_id
             item_data["base_item_name"] = item.base_item.name if item.base_item_id else None
@@ -541,6 +548,8 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
     """Get a single item by id with all catalogue fields, club scoped.
 
     ``is_srd`` is true for an item seeded from the SRD.
+    Armor data: `armor_base_ac` (int or None), `armor_dex` ("full", "max2", "none"
+    or ""), `ac_bonus` (int or None) and `armor`, the same in words ("" when none).
 
     Retired items are readable (return `retired: true`). Other club or unknown
     id raises a clear error. Container items include `slots` with the raw loot
@@ -596,6 +605,10 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "is_stacked": item.is_stacked,
         "no_starting_equipment": item.no_starting_equipment,
         "is_srd": item.is_srd,
+        "armor_base_ac": item.armor_base_ac,
+        "armor_dex": item.armor_dex,
+        "ac_bonus": item.ac_bonus,
+        "armor": armor.describe(item),
         "unit_name": item.unit_name if item.is_stacked else "",
         "value_units": item.value_units if item.is_stacked else 1,
         "coins_min_cp": item.coins_min_cp,

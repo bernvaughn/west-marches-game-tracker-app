@@ -338,6 +338,9 @@ def _item_from_fields(fields):
         value_units=fields.get("value_units", 1) or 1,
         weight_units=fields.get("weight_units", 1) or 1,
         weight_hundredth_lb=weight_hundredths,
+        armor_base_ac=fields.get("armor_base_ac"),
+        armor_dex=fields.get("armor_dex") or "",
+        ac_bonus=fields.get("ac_bonus"),
         coins_min_cp=fields.get("coins_min_cp"),
         coins_max_cp=fields.get("coins_max_cp"),
         coins_round_cp=fields.get("coins_round_cp"),
@@ -389,6 +392,9 @@ def _item_changed_fields(base_item, effective_item, payload):
         "coins_round_cp": "coins_round_cp",
         "leaves_behind_item_id": "leaves_behind_id",
         "leaves_behind_qty": "leaves_behind_qty",
+        "armor_base_ac": "armor_base_ac",
+        "armor_dex": "armor_dex",
+        "ac_bonus": "ac_bonus",
     }
     for key, attr in field_attrs.items():
         if key in payload:
