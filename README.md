@@ -113,9 +113,11 @@ The enchantment MCP tools are:
 
 Spell names, levels and schools come from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, used for the spell scroll import. No full spell text is stored.
 
-Class, species, background, subclass and feat features (names, levels and short summaries) come from the SRD 5.2.1.
+Class, species, background, subclass and feat features (names, levels and short summaries) come from the SRD 5.2.1 for the 2024 rules and from the SRD 5.1 for the 2014 rules.
 
 This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
 # Trigger CI
  
  

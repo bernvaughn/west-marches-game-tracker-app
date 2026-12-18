@@ -4,15 +4,15 @@ _message_body: shared markup for the message body in both phone summary and desk
 Context: message (the Message object).
 Shows: kind badge, body line breaks, granted list.
 {% endcomment %}
-{% if message.kind == "stock_request" %}<span class="badge text-bg-info">Stock request</span>{% if "shops" not in club_features %} <span class="badge text-bg-warning">Waiting: shops are off</span>{% endif %}<br>{% elif message.kind == "starting_request" %}<span class="badge text-bg-primary">Starting request</span><br>{% elif message.kind == "magic_item_request" %}<span class="badge text-bg-warning">Magic item request</span><br>{% endif %}{{ message.body|linebreaksbr }}
+{% if message.kind == "stock_request" %}{% include "components/badge.html" with status="info" text="Stock request" %}{% if "shops" not in club_features %} {% include "components/badge.html" with status="warning" text="Waiting: shops are off" %}{% endif %}<br>{% elif message.kind == "starting_request" %}{% include "components/badge.html" with status="info" text="Starting request" %}<br>{% elif message.kind == "magic_item_request" %}{% include "components/badge.html" with status="info" text="Magic item request" %}<br>{% endif %}{{ message.body|linebreaksbr }}
 {% if message.kind == "magic_item_request" and message.magic_request %}
   {% with mr=message.magic_request.first %}
   <div class="mt-2">
     <strong>{{ mr.name }}</strong><br>
     <small class="text-muted">{{ mr.description|truncatewords:30 }}</small><br>
-    <span class="badge text-bg-secondary">{{ mr.slot.get_rarity_display }}</span>
+    {% include "components/badge.html" with text=mr.slot.get_rarity_display %}
     {% if mr.status != "pending" %}
-      <span class="badge ms-2 {% if mr.status == "approved" %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ mr.get_status_display }}</span>
+      <span class="ms-2">{% include "components/status_badge.html" with value=mr.status text=mr.get_status_display %}</span>
       {% if mr.decision_note %}
         <div class="mt-1 small text-muted">{{ mr.decision_note }}</div>
       {% endif %}

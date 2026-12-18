@@ -29,20 +29,20 @@ def test_no_filters_reads_plain(login, club_admin, club, tag, query):
     r, soup = _get(login, club_admin, club, query)
     assert r.context["active_filter_count"] == 0
     assert soup.select_one("details.wm-items-filter-more > summary").get_text(strip=True) == (
-        "Filters"
+        "Search and filter"
     )
 
 
 def test_one_tag_counts_one(login, club_admin, club, tag):
     r, soup = _get(login, club_admin, club, f"?tag={tag.pk}")
     assert r.context["active_filter_count"] == 1
-    assert soup.select_one("details > summary").get_text(strip=True) == "Filters (1)"
+    assert soup.select_one("details > summary").get_text(strip=True) == "Search and filter (1)"
 
 
 def test_tag_and_magic_type_count_two(login, club_admin, club, tag):
     r, soup = _get(login, club_admin, club, f"?tag={tag.pk}&magic_type=weapon")
     assert r.context["active_filter_count"] == 2
-    assert soup.select_one("details > summary").get_text(strip=True) == "Filters (2)"
+    assert soup.select_one("details > summary").get_text(strip=True) == "Search and filter (2)"
 
 
 def test_no_weight_counts_and_has_value(login, club_admin, club, tag):
@@ -59,3 +59,17 @@ def test_details_is_closed_and_holds_filters(login, club_admin, club, tag):
     assert details.select_one("#id_no_weight")
     assert details.select_one(f"#id_tag_{tag.pk}")
     assert not details.select_one("#id_q")
+
+
+@pytest.mark.story("U659")
+def test_control_names_are_clear_and_unique(login, club_admin, club, tag):
+    _, soup = _get(login, club_admin, club)
+    names = [
+        e.get_text(strip=True)
+        for e in soup.select("form.wm-items-filter button, form.wm-items-filter a")
+    ]
+    assert "Apply" in names and "Reset" in names
+    assert "Select none" in soup.get_text()
+    assert "Filter" not in names and "Clear" not in soup.get_text()
+    _, empty = _get(login, club_admin, club, "?q=zzzznothing")
+    assert "Reset filters" in empty.get_text()

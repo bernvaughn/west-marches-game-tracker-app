@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static ui %}
 {% block title %}Message admins{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block extra_scripts %}
@@ -50,7 +50,7 @@
       <div class="small text-muted wm-date d-sm-none">{{ m.created|date:"DATETIME_FORMAT" }}</div>
     </td>
     <td class="wm-col-optional wm-date">{{ m.created|date:"DATETIME_FORMAT" }}</td>
-    <td class="wm-col-optional">{{ m.character.name|default:"-" }}</td>
+    <td class="wm-col-optional">{{ m.character.name|or_dash }}</td>
   </tr>
   {% empty %}
   {% include "components/data_table_empty.html" with cols=4 text="No messages yet." %}

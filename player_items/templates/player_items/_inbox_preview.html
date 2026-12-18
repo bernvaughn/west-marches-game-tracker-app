@@ -6,10 +6,11 @@
   <dt class="col-sm-3">Open items</dt>
   <dd class="col-sm-9">{{ group.open_count }}</dd>
   <dt class="col-sm-3">First added</dt>
-  <dd class="col-sm-9">{{ group.first_date|date:"Y-m-d" }}</dd>
+  <dd class="col-sm-9">{{ group.first_date|date }}</dd>
   <dt class="col-sm-3">Last added</dt>
-  <dd class="col-sm-9">{{ group.last_date|date:"Y-m-d" }}</dd>
+  <dd class="col-sm-9">{{ group.last_date|date }}</dd>
 </dl>
+{% if group.items %}
 <table class="table table-sm mb-0">
   <thead>
     <tr><th>Character</th><th>Written as</th><th>Qty</th><th>Status</th><th>Added</th></tr>
@@ -20,9 +21,12 @@
         <td>{{ item.character.name }}</td>
         <td>{{ item.name }}</td>
         <td>{{ item.quantity }}</td>
-        <td>{{ item.get_review_display }}</td>
-        <td>{{ item.created|date:"Y-m-d" }}</td>
+        <td>{% include "components/status_badge.html" with value=item.review text=item.get_review_display %}</td>
+        <td>{{ item.created|date }}</td>
       </tr>
     {% endfor %}
   </tbody>
 </table>
+{% else %}
+{% include "components/empty_state.html" with compact=True text="No items in this group." %}
+{% endif %}

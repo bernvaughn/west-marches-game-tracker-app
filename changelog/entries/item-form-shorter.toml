@@ -1,0 +1,3 @@
+summary = "The item form shows the suggested value for the rarity you pick and takes weight in pounds, such as 1.25. Stacking and leftover fields sit under Advanced."
+audience = "gm"
+stories = ["U654"]

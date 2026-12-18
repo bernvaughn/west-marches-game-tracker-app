@@ -2,7 +2,8 @@
 {% load units coins %}
 {% block title %}{% if quest %}Edit {{ quest.name }}{% else %}New quest{% endif %}{% endblock %}
 {% block content %}
-{% if quest %}{% include "components/page_header.html" with title="Edit "|add:quest.name %}{% else %}{% include "components/page_header.html" with title="New quest" %}{% endif %}
+{% url 'quests:manage' club.slug as back_url %}
+{% if quest %}{% include "components/page_header.html" with title="Edit "|add:quest.name back_url=back_url back_label="Back to quests" %}{% else %}{% include "components/page_header.html" with title="New quest" back_url=back_url back_label="Back to quests" %}{% endif %}
 {% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% endif %}
 {% include "components/form_error_summary.html" with error_summary=error_summary %}
 <form method="post" class="wm-form">{% csrf_token %}

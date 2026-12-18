@@ -40,14 +40,13 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="5">{% include "components/empty_state.html" with text="No items." %}</td></tr>
+      {% include "components/data_table_empty.html" with cols=5 text="No items match. Clear the search to see every item." %}
     {% endfor %}
     </tbody>
   </table></div>
 
   <div class="mt-3 no-print">
     <button type="submit" class="btn btn-primary">{% include "components/icon.html" with name="printer" %} Print loot cards</button>
-    <a href="{{ index_url }}" class="btn btn-outline-secondary ms-2">{% include "components/icon.html" with name="arrow-left" %} Back</a>
   </div>
 </form>
 {% endblock %}

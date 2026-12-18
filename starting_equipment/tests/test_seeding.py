@@ -18,6 +18,7 @@ from starting_equipment.models import (
 )
 from starting_equipment.seeding import (
     BACKGROUND_EQUIPMENT,
+    CATALOGUE_ITEMS,
     CLASS_EQUIPMENT,
     DEFAULT_TEMPLATE_DESCRIPTION,
     DEFAULT_TEMPLATE_NAME,
@@ -104,6 +105,8 @@ class TestSeedDefaultStartingEquipment:
         for kit in [*CLASS_EQUIPMENT_2024.values(), *BACKGROUND_EQUIPMENT_2024.values()]:
             for item_data in kit["items"]:
                 expected_items_lower.add(item_data[0].lower())
+        for item_data in CATALOGUE_ITEMS:
+            expected_items_lower.add(item_data[0].lower())
         # Add pack content items (case-insensitive matching via name__iexact)
         for contents in PACKS.values():
             for entry in contents:

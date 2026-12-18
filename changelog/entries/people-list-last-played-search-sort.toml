@@ -1,0 +1,3 @@
+summary = "The People list shows when each member joined and last played. You can search it and sort by name, joined or last played. New now ends 30 days after a member joins."
+audience = "gm"
+stories = ["U657"]

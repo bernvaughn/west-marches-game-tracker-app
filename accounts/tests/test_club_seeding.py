@@ -307,13 +307,10 @@ def test_new_club_has_choice_groups():
     }
     assert class_choice_slugs == expected_class_groups
 
-    # Background choice groups exist (Artisan tools, Entertainer instrument, Soldier gaming_set)
-    bg_choice_lines = StartingEquipmentBackgroundLine.objects.filter(
+    # No 2014 background has choice lines: only Acolyte has items (SRD 5.1).
+    assert not StartingEquipmentBackgroundLine.objects.filter(
         background_entry__template=template, is_choice=True
-    )
-    assert bg_choice_lines.exists()
-    bg_choice_slugs = set(bg_choice_lines.values_list("choice_group", flat=True))
-    assert bg_choice_slugs == {"tools", "instrument", "gaming_set"}
+    ).exists()
 
 
 @pytest.mark.story("U366")

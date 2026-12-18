@@ -378,6 +378,9 @@ a.wm-chip:hover { color: var(--wm-accent); }
   .btn-close { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); }
   .form-check { display: flex; align-items: center; gap: var(--wm-space-2); min-height: var(--wm-size-touch); }
   .form-check .form-check-input { float: none; margin: 0; flex: none; }
+  .form-check:has(> .form-check-input) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--wm-space-2); row-gap: 0; align-items: center; }
+  .form-check:has(> .form-check-input) > .form-check-input { grid-column: 1; grid-row: 1; }
+  .form-check:has(> .form-check-input) > :not(.form-check-input) { grid-column: 2; }
 }
 
 /* ---- Top bar (U61): one row, never wraps; CSS-only narrowing ---- */
@@ -667,3 +670,8 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
 @media (max-width: 575.98px) {
   div.wm-check-list--chips > div > label { min-height: var(--wm-size-touch); }
 }
+
+/* A downtime action edits as a compact reward table */
+.wm-reward-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; min-height: 44px; cursor: pointer; }
+.wm-reward-summary-label { flex: 1 1 10rem; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.wm-reward-summary-reward { flex: 1 1 100%; }
