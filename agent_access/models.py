@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager
 
@@ -325,3 +326,80 @@ class ProposedChange(models.Model):
         if self.edited_payload is not None:
             return self.edited_payload
         return self.payload
+
+
+class SiteFeedbackToken(models.Model):
+    """A site-level token for the development agent. It belongs to no club.
+
+    Only a site admin (superuser) creates one. Club code never sees it.
+    """
+
+    label = models.CharField(max_length=100)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="site_feedback_tokens"
+    )
+    token_hash = models.CharField(max_length=128, unique=True, db_index=True)
+    token_prefix = models.CharField(max_length=16)
+    created = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["-created"]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def is_expired(self):
+        return timezone.now() >= self.expires_at
+
+    @property
+    def is_live(self):
+        creator = self.created_by
+        return (
+            self.revoked_at is None
+            and not self.is_expired
+            and creator.is_active
+            and creator.is_superuser
+        )
+
+
+class SiteFeedbackTokenAudit(models.Model):
+    """One row per create, call, revoke or expire of a site feedback token."""
+
+    class Action(models.TextChoices):
+        CREATE = "create", "Create"
+        CALL = "call", "Call"
+        REVOKE = "revoke", "Revoke"
+        EXPIRE = "expire", "Expire"
+
+    token = models.ForeignKey(SiteFeedbackToken, on_delete=models.CASCADE, related_name="audits")
+    action = models.CharField(max_length=20, choices=Action.choices)
+    tool = models.CharField(max_length=100, blank=True, db_default="")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    timestamp = models.DateTimeField(auto_now_add=True)
+    metadata = models.JSONField(blank=True, default=dict)
+
+    class Meta:
+        ordering = ["-timestamp"]
+        indexes = [
+            models.Index(fields=["token", "timestamp"], name="sftokenaudit_token_ts_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.action} {self.token_id} at {self.timestamp}"
