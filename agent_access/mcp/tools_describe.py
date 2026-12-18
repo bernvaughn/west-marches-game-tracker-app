@@ -64,7 +64,9 @@ CHARACTER_OPTIONS_RULE = (
     "No tool deletes an option. Only a club admin's connection may propose these "
     "changes, and nothing applies until a club admin approves. Undo restores the "
     "earlier state. A new class also gets the feature '<Class> Subclass' at level 3 "
-    "with a subclass choice. Undo of the class removes it."
+    "with a subclass choice. Undo of the class removes it. A class has a hit_die of "
+    "6, 8, 10 or 12, or null when not set. A proposal can set or clear it; species "
+    "and backgrounds refuse it."
 )
 
 
@@ -192,6 +194,9 @@ CHARACTER_BUILD_RULE = (
     "get_character build.abilities shows how the base ability scores were made and "
     "the latest roll. whoami ability_rules shows the club's methods, point buy "
     "budget and roll formula. No tool rolls or assigns ability scores; the player "
+    "does that on the site. get_character build.hit_points shows the club rule, each "
+    "class level with its die, method and value, the pending levels and whether a "
+    "hand-entered max HP is in use. No tool chooses or rolls hit points; the player "
     "does that on the site."
 )
 
@@ -1033,7 +1038,8 @@ def describe_mcp(ctx, topic: str | None = None, tool: str | None = None) -> dict
     - app_version: the running app version, or null
     - changelog_rule: how to read what is new with list_changelog
     - character_options_rule: species, classes and backgrounds: the 60-character unique
-      name, sort order, deactivate and reactivate, no delete, club admin only, undo
+      name, sort order, hit die of a class, deactivate and reactivate, no delete,
+      club admin only, undo
     - character_build_rule: subclasses, feats and features: limits, choice kinds, club admin only
     - effects_rule: the effects of feats, features and options: shape, limits, examples
     - paging_rule: how to page through the read lists that support it

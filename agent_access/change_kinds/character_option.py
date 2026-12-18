@@ -6,12 +6,14 @@ may propose them.
 """
 
 from character_options.editions import BOTH, covers, edition_label
+from character_options.models import HIT_DICE
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .edition_names import clash_message, clean_edition, pending_payloads, state_matches
 
 OPTION_TYPES = ("species", "classes", "backgrounds")
+HIT_DIE_VALUES = {value for value, _label in HIT_DICE}
 MAX_NAME = 60
 MAX_SORT = 2147483647
 CHANGED_MESSAGE = "This option changed since it was proposed. Open it again and re-propose."
@@ -25,7 +27,7 @@ def _kind(slug):
 
 def option_fields(slug, option) -> dict:
     """The option state used for `before`, `applied` and every stale check."""
-    return {
+    fields = {
         "option_type": slug,
         "option_id": option.pk,
         "name": option.name,
@@ -33,6 +35,9 @@ def option_fields(slug, option) -> dict:
         "is_active": option.is_active,
         "edition": option.edition,
     }
+    if slug == "classes":
+        fields["hit_die"] = option.hit_die
+    return fields
 
 
 def find_option(club, slug, option_id):
@@ -102,6 +107,25 @@ def _check_type(raw, errors):
     return raw
 
 
+def _check_hit_die(slug, raw, errors):
+    """Return ``(ok, value)``. Blank clears the die to None."""
+    if slug != "classes":
+        errors["hit_die"] = "Only a class has a hit die."
+        return False, None
+    if raw is None or raw == "":
+        return True, None
+    if isinstance(raw, str) and raw.strip().isdigit():
+        raw = int(raw.strip())
+    if not _is_whole(raw) or raw not in HIT_DIE_VALUES:
+        errors["hit_die"] = "Hit die must be 6, 8, 10 or 12, or blank to clear."
+        return False, None
+    return True, raw
+
+
+def _die_text(value) -> str:
+    return "Not set" if value is None else f"d{value}"
+
+
 def _fail(errors):
     raise ChangeInvalid(next(iter(errors.values())), errors=errors)
 
@@ -118,7 +142,7 @@ def _unknown(raw, allowed, errors):
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"option_type", "name", "sort_order", "edition"}, errors)
+    _unknown(raw, {"option_type", "name", "sort_order", "edition", "hit_die"}, errors)
     slug = _check_type(raw.get("option_type"), errors)
     name = _check_name(raw.get("name"), errors)
     holder = _name_holder(club, slug, name) if name and slug else None
@@ -127,9 +151,14 @@ def validate_create(club, raw: dict) -> dict:
     if "sort_order" in raw:
         _check_sort(raw["sort_order"], errors)
     edition = clean_edition(raw["edition"], errors) if "edition" in raw else None
+    hit_die = None
+    if "hit_die" in raw:
+        _ok, hit_die = _check_hit_die(slug, raw["hit_die"], errors)
     if errors:
         _fail(errors)
     cleaned = {"option_type": slug, "name": name}
+    if hit_die is not None:
+        cleaned["hit_die"] = hit_die
     if "edition" in raw:
         cleaned["edition"] = edition
     if "sort_order" in raw:
@@ -155,6 +184,9 @@ def apply_create(change, actor):
     if payload.get("sort_order") is not None:
         option.sort_order = payload["sort_order"]
         option.save(update_fields=["sort_order"])
+    if payload.get("hit_die") is not None:
+        option.hit_die = payload["hit_die"]
+        option.save(update_fields=["hit_die"])
     change.applied = option_fields(slug, option)
     change.target = option
     return option
@@ -192,6 +224,7 @@ def diff_create(change) -> list[DiffRow]:
         DiffRow("Active", "—", "Yes"),
     ]
     if payload["option_type"] == "classes":
+        rows.append(DiffRow("Hit die", "—", _die_text(payload.get("hit_die"))))
         rows.append(DiffRow("Subclass choice", "—", f"{payload.get('name')} Subclass at level 3"))
     return rows
 
@@ -203,7 +236,9 @@ def validate_update(club, raw: dict) -> dict:
     """Validate an update payload; collect every error and raise once."""
     errors = {}
     _unknown(
-        raw, {"option_type", "option_id", "name", "sort_order", "is_active", "edition"}, errors
+        raw,
+        {"option_type", "option_id", "name", "sort_order", "is_active", "edition", "hit_die"},
+        errors,
     )
     slug = _check_type(raw.get("option_type"), errors)
 
@@ -218,9 +253,9 @@ def validate_update(club, raw: dict) -> dict:
                 f"No {_kind(slug).singular.lower()} with id {option_id} in this club."
             )
 
-    fields = [f for f in ("name", "sort_order", "is_active", "edition") if f in raw]
+    fields = [f for f in ("name", "sort_order", "is_active", "edition", "hit_die") if f in raw]
     if not fields:
-        errors["fields"] = "Give at least one of name, sort_order, is_active or edition."
+        errors["fields"] = "Give at least one of name, sort_order, is_active, edition or hit_die."
 
     cleaned_values = {}
     if "name" in raw:
@@ -237,6 +272,10 @@ def validate_update(club, raw: dict) -> dict:
             cleaned_values["is_active"] = raw["is_active"]
         else:
             errors["is_active"] = "Active must be true or false."
+    if "hit_die" in raw:
+        ok, hit_die = _check_hit_die(slug, raw["hit_die"], errors)
+        if ok:
+            cleaned_values["hit_die"] = hit_die
     if "edition" in raw:
         edition = clean_edition(raw["edition"], errors)
         if edition is not None:
@@ -248,7 +287,7 @@ def validate_update(club, raw: dict) -> dict:
 
     if not errors and option is not None:
         current = option_fields(slug, option)
-        if all(current[k] == v for k, v in cleaned_values.items()):
+        if all(current.get(k) == v for k, v in cleaned_values.items()):
             errors["fields"] = "Nothing would change."
     if errors:
         _fail(errors)
@@ -295,6 +334,9 @@ def _set_flags(option, values: dict) -> None:
         if values.get(key) is not None:
             setattr(option, key, values[key])
             fields.append(key)
+    if "hit_die" in values:
+        option.hit_die = values["hit_die"]
+        fields.append("hit_die")
     if fields:
         option.save(update_fields=fields)
 
@@ -355,6 +397,10 @@ def diff_update(change) -> list[DiffRow]:
                 edition_label(before.get("edition", BOTH)),
                 edition_label(payload["edition"]),
             )
+        )
+    if "hit_die" in payload:
+        rows.append(
+            DiffRow("Hit die", _die_text(before.get("hit_die")), _die_text(payload["hit_die"]))
         )
     return rows
 

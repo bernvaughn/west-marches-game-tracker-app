@@ -1,0 +1,5 @@
+summary = "Agents can read each class's hit die and a character's hit points by level, and propose a hit die for a class."
+audience = "admin"
+stories = ["A103"]
+agent_tools = ["list_character_options", "propose_character_option", "propose_character_option_update", "get_character"]
+agent_fields = ["list_character_options.hit_die", "get_character.build.hit_points"]

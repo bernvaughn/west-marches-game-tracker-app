@@ -58,12 +58,14 @@ def get_character(
     - `history_total`, `has_more`, `offset`, `limit` for paging.
     - `build` = `{total_level, level_is_blank, proficiency_bonus, class_levels, saves,
       skills, features, pending_choices, sheet_numbers, ac_method, worn,
-      pending_parts, abilities}`, from the character build core. `sheet_numbers` holds
+      pending_parts, abilities, hit_points}`, from the character build core. `sheet_numbers` holds
       each worked number (total, advantage, base (label, amount, detail), lines,
       adjustment). `ac_method` is "hand" or "worked". `abilities` has `method`
       (roll, array, point_buy, free or blank), `method_label`, `base` (six ability keys
       to int or null, before any bonus) and `latest_roll` (`formula`, `formula_words`,
-      `totals`, `at`) or null.
+      `totals`, `at`) or null. `hit_points` has `rule` (fixed, roll or both),
+      `hand_number`, `max_hp_entered`, `levels` (class, class level, die, method,
+      value, pending) and `pending_levels`. No tool chooses or rolls hit points.
       `worn` lists the worn marks: item_id, item_name, role (armor, shield, bonus) and
       `counts` (true when the character holds the item). No tool sets marks or the method.
       `advantage` is true when a counted line gives advantage on
