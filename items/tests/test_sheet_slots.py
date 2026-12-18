@@ -17,7 +17,7 @@ def url(name, club):
     return reverse(f"items:{name}", args=[club.slug])
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", [n for n in NAMES if n != "sheet_import_csv"])
 def test_admin_gets_404(club, club_admin_client, name):
     assert club_admin_client.get(url(name, club)).status_code == 404
 
@@ -33,7 +33,8 @@ def test_anonymous_redirects(club, client, name):
 
 
 def test_no_sheet_links(club, club_admin_client, player, login):
-    assert club_admin_client.get(url("index", club)).context["sheet_links"] == []
+    links = club_admin_client.get(url("index", club)).context["sheet_links"]
+    assert [link["label"] for link in links] == ["Import CSV"]
     assert login(player).get(url("index", club)).context["sheet_links"] == []
 
 
