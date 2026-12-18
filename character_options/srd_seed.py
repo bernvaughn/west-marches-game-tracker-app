@@ -110,11 +110,28 @@ def _fill_numbers(existing, srd, edition, fields, report, label):
         report.lines.append(f"  {label}: filled numbers for {srd.name}")
 
 
+# Effect lists an earlier release seeded and a later one extended. A row that still holds
+# exactly the old list counts as blank, so the new list fills it. A list a club changed stays.
+PREVIOUS_SRD_EFFECTS = {
+    "draconic resilience": [{"target": "max_hp", "amount": "per_class_level", "value": 1}],
+}
+
+
+def _is_unchanged_previous(row, name):
+    old = PREVIOUS_SRD_EFFECTS.get(name.lower())
+    return old is not None and row.effects == normalize(list(old))
+
+
 def _fill_effects(rows, srd_effects, source_kind, report, label, name, choice_kind=""):
     """Fill the effects of blank SRD rows with the SRD list. Never overwrite a list."""
     if not srd_effects:
         return
-    blank = [row for row in rows if not row.effects and not getattr(row, "srd_edited", False)]
+    blank = [
+        row
+        for row in rows
+        if (not row.effects or _is_unchanged_previous(row, name))
+        and not getattr(row, "srd_edited", False)
+    ]
     if not blank:
         return
     effects = normalize(list(srd_effects))
