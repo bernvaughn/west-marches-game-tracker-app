@@ -8,6 +8,7 @@ admin's connection may propose them.
 """
 
 from character_options.editions import BOTH, clash_q, covers, edition_label
+from character_options.srd_edits import note_srd_edit
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
@@ -789,6 +790,7 @@ def apply_update(change, actor):
         for k in _SCALAR_KEYS:
             if k in payload:
                 setattr(feature, k, payload[k])
+        note_srd_edit(feature)
         feature.save()
         if "options" in payload:
             _sync_options(feature, payload["options"])

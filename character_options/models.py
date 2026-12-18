@@ -81,6 +81,7 @@ class Subclass(CharacterOption):
     )
     description = models.TextField(max_length=rules.DESCRIPTION_MAX, blank=True)
     is_srd = models.BooleanField(default=False)
+    srd_edited = models.BooleanField(default=False, db_default=False)
 
     class Meta(CharacterOption.Meta):
         constraints = [
@@ -107,6 +108,7 @@ class Feat(CharacterOption):
     repeatable = models.BooleanField(default=False)
     description = models.TextField(max_length=rules.DESCRIPTION_MAX, blank=True)
     is_srd = models.BooleanField(default=False)
+    srd_edited = models.BooleanField(default=False, db_default=False)
     effects = models.JSONField(default=list, blank=True, db_default=[])
 
     class Meta(CharacterOption.Meta):
@@ -175,6 +177,7 @@ class OptionFeature(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     is_srd = models.BooleanField(default=False)
+    srd_edited = models.BooleanField(default=False, db_default=False)
     grants_skills = models.JSONField(default=list, blank=True)
     grants_saves = models.JSONField(default=list, blank=True)
     choice_kind = models.CharField(max_length=10, choices=rules.CHOICE_KINDS, blank=True)

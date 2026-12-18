@@ -5,8 +5,8 @@ The 2014 rows are used only under 2014 rules.
 Dry run by default: nothing is written unless ``--apply`` is given. It matches
 the club's classes, species and backgrounds by name (ignoring case) and only
 adds what is missing. It never changes an existing entry, except to fill blank uses,
-recharge and level tables, and blank effects, on SRD rows. It never creates a class or
-background.
+recharge and level tables, and blank effects, on SRD rows that the club did not edit.
+It lists each edited SRD row it kept. It never creates a class or background.
 It creates a species only from a short catch-up list (Goliath).
 Safe to run twice.
 
@@ -26,7 +26,9 @@ class Command(BaseCommand):
         "Add missing SRD 5.2.1 and SRD 5.1 (2014) features, subclasses and feats to a club. "
         "2014 rows are used only under 2014 rules. "
         "Dry run by default; use --apply to write. Never changes an existing entry, "
-        "except to fill blank uses, recharge and level tables, and blank effects, on SRD rows. "
+        "except to fill blank uses, recharge and level tables, and blank effects, "
+        "on unedited SRD rows. "
+        "Lists the edited SRD rows it kept. "
         "Creates a missing Goliath species."
     )
 
@@ -58,6 +60,7 @@ class Command(BaseCommand):
         total_skipped = 0
         total_filled = 0
         total_filled_effects = 0
+        total_kept_edited = 0
         for club in clubs:
             self.stdout.write(f"Seeding SRD features for club '{club.name}' ({club.slug})")
             if not apply:
@@ -80,6 +83,10 @@ class Command(BaseCommand):
                 names = ", ".join(report.created_species)
                 self.stdout.write(f"  Created species: {len(report.created_species)} ({names})")
                 total_created_species += len(report.created_species)
+            self.stdout.write(f"  Kept edited SRD rows: {len(report.kept_edited)}")
+            for label in report.kept_edited:
+                self.stdout.write(f"    {label}")
+            total_kept_edited += len(report.kept_edited)
             self.stdout.write(f"  Skipped (already there): {report.skipped}")
             total_skipped += report.skipped
             self.stdout.write(f"  No matching option: {len(report.no_match)}")
@@ -98,4 +105,5 @@ class Command(BaseCommand):
             self.stdout.write(f"  Filled numbers: {total_filled}")
             self.stdout.write(f"  Filled effects: {total_filled_effects}")
             self.stdout.write(f"  Created species: {total_created_species}")
+            self.stdout.write(f"  Kept edited SRD rows: {total_kept_edited}")
             self.stdout.write(f"  Skipped (already there): {total_skipped}")

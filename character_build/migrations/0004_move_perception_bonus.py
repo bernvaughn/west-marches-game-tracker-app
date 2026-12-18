@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("character_build", "0003_parts_and_adjustments"),
         ("player_characters", "0025_character_portrait"),
-        ("character_options", "0011_option_is_srd"),
+        ("character_options", "0012_srd_edited"),
     ]
 
     operations = [migrations.RunPython(forwards, migrations.RunPython.noop)]

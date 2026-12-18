@@ -8,6 +8,7 @@ from character_options.editions import BOTH
 from character_options.forms import edition_field
 from character_options.forms_effects import EffectFormSet
 from character_options.models import CharacterClass, FeatureOption, OptionFeature, Subclass
+from character_options.srd_edits import note_srd_edit
 from player_characters.models import ABILITIES
 
 SOURCE_FIELDS = {
@@ -362,6 +363,7 @@ class FeatureForm(forms.Form):
         if self.instance is not None:
             for key, value in values.items():
                 setattr(self.instance, key, value)
+            note_srd_edit(self.instance)
             self.instance.save()
             return self.instance
         siblings = features_of(self.club, self.source).filter(level=values["level"])

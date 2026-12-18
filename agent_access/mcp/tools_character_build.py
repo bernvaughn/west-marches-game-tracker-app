@@ -204,7 +204,7 @@ def list_subclasses(
     subclasses.
 
     Each row: subclass_id, class_id, class_name, name, description, sort_order,
-    is_active, is_srd, edition. Rows are ordered by class sort order and name, then
+    is_active, is_srd, srd_edited, edition. Rows are ordered by class sort order and name, then
     sort_order, name, id. Returns subclasses, total, has_more, offset and limit.
     """
     qs = Subclass.objects.for_club(ctx.club).select_related("character_class")
@@ -233,6 +233,7 @@ def list_subclasses(
             "sort_order": s.sort_order,
             "is_active": s.is_active,
             "is_srd": s.is_srd,
+            "srd_edited": s.srd_edited,
             "edition": s.edition,
         }
         for s in page
@@ -255,7 +256,7 @@ def list_feats(
     hides deactivated feats.
 
     Each row: feat_id, name, category, prerequisite, repeatable, description,
-    sort_order, is_active, is_srd, edition, effects. Rows are ordered by sort_order,
+    sort_order, is_active, is_srd, srd_edited, edition, effects. Rows are ordered by sort_order,
     name, id.
     Returns feats, total, has_more, offset and limit.
     """
@@ -280,6 +281,7 @@ def list_feats(
             "sort_order": f.sort_order,
             "is_active": f.is_active,
             "is_srd": f.is_srd,
+            "srd_edited": f.srd_edited,
             "edition": f.edition,
             "effects": list(f.effects or []),
         }
@@ -304,7 +306,7 @@ def list_option_features(
     list to one source. `active_only` hides deactivated features.
 
     Each row: feature_id, source_type, source_id, source_name, name, level,
-    description, sort_order, is_active, is_srd, edition, grants_skills, grants_saves,
+    description, sort_order, is_active, is_srd, srd_edited, edition, grants_skills, grants_saves,
     choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
     uses_ability, recharge, level_table, effects, subclasses and options.
     For a class feature with choice_kind "subclass", subclasses lists the active
@@ -387,6 +389,7 @@ def list_option_features(
                 "sort_order": f.sort_order,
                 "is_active": f.is_active,
                 "is_srd": f.is_srd,
+                "srd_edited": f.srd_edited,
                 "edition": f.edition,
                 "grants_skills": list(f.grants_skills or []),
                 "grants_saves": list(f.grants_saves or []),
