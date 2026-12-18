@@ -13,7 +13,6 @@ def seed(club):
         character = Character.objects.get(club=club, name=name)
         if not character.ledger_entries.exists():
             record(character, "award", [Line(coins=coins)], note="Starting coins", actor=gm)
-    seed_parcels(club)
 
 
 PARCELS = {

@@ -102,6 +102,7 @@ class Command(BaseCommand):
             build_demo.seed(club)
             sessions_demo.seed_wrapup(club)
             sessions_demo.seed_rumours(club)
+            ledger_demo.seed_parcels(club)
             wishlist_demo.seed(club)
             goals_demo.seed(club)
             newsletter_demo.seed(club)

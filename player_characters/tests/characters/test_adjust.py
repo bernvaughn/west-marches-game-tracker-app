@@ -159,4 +159,4 @@ def test_demo_gear_idempotent(db):
         if i.pk in item_quantities(aria)
     }
     assert (owned["Rope"], owned["Healing potion"], owned["Torch"]) == (1, 2, 5)
-    assert coin_balance(aria) == 5000
+    assert coin_balance(aria) == 5200

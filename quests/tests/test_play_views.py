@@ -92,9 +92,9 @@ def test_demo_player_completes(db):
     call_command("seed_demo")
     club = Club.objects.get()
     aria = Character.objects.get(club=club, name="Aria Windrunner")
-    assert coin_balance(aria) == 5000
+    assert coin_balance(aria) == 5200
     from quests.models import Quest
 
     quest = Quest.objects.get(club=club, name="Pelts for the Tanner")
     services.turn_in(quest, aria, aria.owner.user)
-    assert coin_balance(aria) == 6000
+    assert coin_balance(aria) == 6200

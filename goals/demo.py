@@ -61,7 +61,7 @@ def seed(club):
             (
                 w.key
                 for w in waiting_rewards(club, timezone.localdate())
-                if w.kind == "location" and w.name == "Old Watchtower"
+                if w.kind == "location" and w.name == "Sunken Shrine"
             ),
             None,
         )
