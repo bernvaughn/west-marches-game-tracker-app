@@ -776,6 +776,8 @@ SITES: dict[str, str] = {
     "starting_equipment/views/requests::request_decide": "exempt:magic request decide (admin)",
     "ledger/demo::seed": "exempt:demo seeder",
     "player_characters/demo::_give_borin_spare_pelt": "exempt:demo seeder",
+    "player_characters/demo::_give_borin_enchanted_blade": "exempt:demo seeder",
+    "player_characters/demo::_give_wren_guild_token": "exempt:demo seeder",
     "player_characters/demo::_give_gear": "exempt:demo seeder",
     "player_characters/demo::_give_stacked_gear": "exempt:demo seeder",
     "quests/demo::_give_demo_pelts": "exempt:demo seeder",
