@@ -135,3 +135,11 @@ def test_player_is_403(login, player, url):
 def test_other_club_is_404(login, game_master, other_club, url):
     wrong = url.replace("club-a", other_club.slug)
     assert login(game_master).get(wrong).status_code == 404
+
+
+def test_htmx_400_fragment_shows_error_and_swaps(login, game_master, url):
+    response = login(game_master).post(url, {"note": " "}, HTTP_HX_REQUEST="true")
+    html = response.content.decode()
+    assert response.status_code == 400
+    assert "data-swap-on-400" in html
+    assert "This field is required." in html

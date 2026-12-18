@@ -1,6 +1,6 @@
 {% extends "components/modal_frame.html" %}
 {% block content %}
-<form method="post" action="{{ decline_url }}" hx-post="{{ decline_url }}" hx-target="#app-modal .modal-content">
+<form method="post" action="{{ decline_url }}" hx-post="{{ decline_url }}" hx-target="#app-modal .modal-content" data-swap-on-400>
 {{ block.super }}
 </form>
 {% endblock %}
