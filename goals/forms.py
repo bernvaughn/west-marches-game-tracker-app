@@ -8,7 +8,6 @@ from items.models import Item
 from items.widgets import ItemPickerWidget
 from ledger.coins import CoinsField
 from shops.widgets import BuildingSelect
-from shops.street_positions import first_free_street_position
 
 from .models import ClubGoal, GoalItemNeed
 
@@ -25,7 +24,6 @@ class GoalForm(forms.ModelForm):
         required=False,
         label="Street position",
         help_text="Leave blank to use the first free lot on the Town street.",
-        widget=forms.NumberInput(attrs={'value': ''})
     )
 
     class Meta:
@@ -44,21 +42,16 @@ class GoalForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.club = club
         self.locked = locked
-        print(f"DEBUG: instance.pk = {getattr(self.instance, 'pk', 'NO PK ATTR')}, type = {type(self.instance)}")
         if locked:
             self.fields["coins_needed"].disabled = True
             self.fields["points_needed"].disabled = True
         if not self.instance.pk:
             self.initial.pop("street_position", None)
-            self.fields["street_position"].value = None
 
     def clean_street_position(self):
         value = self.cleaned_data.get("street_position")
         if value is None:
-            # For unsaved instances, use first_free_street_position
-            if not self.instance.pk:
-                return first_free_street_position(self.club)
-            return self.instance.street_position
+            return self.instance.street_position if self.instance.pk else 0
         return value
 
     def clean_points_needed(self):
