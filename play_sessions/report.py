@@ -7,7 +7,6 @@ late-evening session on the right local day across DST changes.
 
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Count, Q
 
 from . import core
 from .models import SessionAttendance
@@ -86,13 +85,17 @@ def character_rows(club, qs):
     )
     # Get characters that are either not archived or have played sessions in range
     from django.db.models import Q
-    chars = Character.objects.for_club(club).filter(
-        Q(archived_at__isnull=True) | Q(pk__in=list(counts))
-    ).select_related("owner__user")
+    chars = (
+        Character.objects.for_club(club)
+        .select_related("owner__user")
+    )
     # Build rows preserving the order of the queryset, then sort
     rows = []
     for item in qs.values(
-        "character_id", "character__name", "character__owner__user__display_name", "character__owner__user__email"
+        "character_id",
+        "character__name",
+        "character__owner__user__display_name",
+        "character__owner__user__email",
     ):
         rows.append(
             {
