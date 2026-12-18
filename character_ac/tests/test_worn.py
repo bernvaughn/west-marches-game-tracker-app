@@ -70,3 +70,29 @@ def test_ac_stubs_keep_the_hand_number(character):
     assert numbers.sheet_number(character, "ac").total == 15
     assert numbers.sheet_number(character, "ac").base.label == numbers.BY_HAND
     assert ac.worn_loader(character, None) is None
+
+
+@pytest.mark.story("U717")
+def test_preload_worn_matches_worn_state(club, character):
+    plate = make_armor(club, "Plate", 18, "none")
+    shield = make_shield(club)
+    give(character, plate)
+    mark(character, plate, "armor")
+    mark(character, shield, "shield")
+    set_method(character, "worked")
+    expected = worn._compute(character)
+    token = request_memo._store.set({})
+    try:
+        worn.preload_worn([character])
+        with CaptureQueriesContext(connection) as ctx:
+            got = worn.worn_state(character)
+        assert len(ctx) == 0
+        assert got == expected
+    finally:
+        request_memo._store.reset(token)
+
+
+@pytest.mark.story("U717")
+def test_preload_worn_does_nothing_outside_a_memo(character, django_assert_num_queries):
+    with django_assert_num_queries(0):
+        worn.preload_worn([character])
