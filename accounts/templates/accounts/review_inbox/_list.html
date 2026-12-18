@@ -1,15 +1,42 @@
 {% if rows %}
 <div class="list-group" role="list">
   {% for item, label in rows %}
-  <a class="list-group-item list-group-item-action" role="listitem" data-inbox-row
-     href="{{ item.open_url }}"
+  <div class="list-group-item wm-inbox-row" role="listitem" data-inbox-row
+     data-open-url="{{ item.open_url }}"
      data-preview-url="{% url 'accounts:review_inbox_preview' club.slug item.source item.item_key %}?filter={{ source_filter|urlencode }}"
      data-item-key="{{ item.item_key }}"
      data-quick-approve="{{ item.quick_approve|yesno:'1,0' }}"
      data-quick-reject="{{ item.quick_reject|yesno:'1,0' }}">
-    <span class="fw-semibold">{{ item.title }}</span>
-    <span class="d-block small text-muted">{{ item.who }} · {{ label }} · {{ item.created|date:"j M Y" }}</span>
-  </a>
+    <a href="{{ item.open_url }}" class="wm-inbox-title text-decoration-none text-reset">
+      <span class="fw-semibold">{{ item.title }}</span>
+      <span class="d-block small text-muted">{{ item.who }} · {{ label }} · {{ item.created|date:"j M Y" }}</span>
+    </a>
+    <div class="wm-inbox-actions">
+      {% if item.quick_approve %}
+      <form method="post" action="{% url 'accounts:review_inbox_decide' club.slug %}"
+            hx-post="{% url 'accounts:review_inbox_decide' club.slug %}" hx-target="#inbox-list" hx-swap="innerHTML">
+        {% csrf_token %}
+        <input type="hidden" name="source" value="{{ item.source }}">
+        <input type="hidden" name="item_key" value="{{ item.item_key }}">
+        <input type="hidden" name="action" value="approve">
+        <input type="hidden" name="filter" value="{{ source_filter }}">
+        <button type="submit" class="btn btn-sm btn-success" data-inbox-approve aria-label="Approve {{ item.title }}">Approve</button>
+      </form>
+      {% endif %}
+      {% if item.quick_reject %}
+      <form method="post" action="{% url 'accounts:review_inbox_decide' club.slug %}"
+            hx-post="{% url 'accounts:review_inbox_decide' club.slug %}" hx-target="#inbox-list" hx-swap="innerHTML">
+        {% csrf_token %}
+        <input type="hidden" name="source" value="{{ item.source }}">
+        <input type="hidden" name="item_key" value="{{ item.item_key }}">
+        <input type="hidden" name="action" value="reject">
+        <input type="hidden" name="filter" value="{{ source_filter }}">
+        <button type="submit" class="btn btn-sm btn-danger" data-inbox-reject aria-label="Reject {{ item.title }}">Reject</button>
+      </form>
+      {% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ item.open_url }}" aria-label="Open {{ item.title }}">Open</a>
+    </div>
+  </div>
   {% endfor %}
 </div>
 {% else %}
