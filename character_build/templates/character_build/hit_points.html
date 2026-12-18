@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+{% block title %}Hit points of {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Hit points" back_url=sheet_url back_label="Back to sheet" %}
+<article class="wm-sheet wm-sheet--page wm-hit-points">
+  <header class="wm-sheet-header">
+    <h2 class="h4">{{ character.name }}</h2>
+  </header>
+  {% flash_messages %}
+  {% if block_reason %}
+  <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" role="status" aria-labelledby="hp-blocked">
+    <h2 class="wm-sheet-box-title" id="hp-blocked">You cannot choose hit points now</h2>
+    <p class="wm-sheet-notice-text">{{ block_reason }}</p>
+  </section>
+  {% endif %}
+  {% if missing_die %}
+  <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" role="status" aria-labelledby="hp-die">
+    <h2 class="wm-sheet-box-title" id="hp-die">A hit die is missing</h2>
+    <p class="wm-sheet-notice-text">Ask a club admin to set the hit die of {{ missing_die|join:", " }}.</p>
+  </section>
+  {% endif %}
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="hp-levels">
+    <h2 class="wm-sheet-box-title" id="hp-levels">Levels</h2>
+    <table class="table table-sm">
+      <thead><tr><th scope="col">Class</th><th scope="col">Level</th><th scope="col">Die</th><th scope="col">How</th><th scope="col">Hit points</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.lv.class_name }}</td>
+          <td>{{ r.lv.class_level }}</td>
+          <td>{% if r.lv.die %}d{{ r.lv.die }}{% else %}—{% endif %}</td>
+          <td>{{ r.label }}</td>
+          <td>{{ r.lv.value|default_if_none:"—" }}</td>
+          <td>
+            {% if r.clear_url %}
+            <form method="post" action="{{ r.clear_url }}" class="d-flex gap-2">
+              {% csrf_token %}
+              {% if r.can_clear %}<input type="text" class="form-control form-control-sm" name="note" maxlength="200" required aria-label="Note for clearing level {{ r.lv.class_level }} of {{ r.lv.class_name }}" placeholder="Note">{% endif %}
+              <button type="submit" class="btn btn-sm btn-outline-danger">{% if r.can_clear %}Clear{% else %}Undo{% endif %}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% if choose_form %}
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="hp-choose">
+    <h2 class="wm-sheet-box-title" id="hp-choose">Choose hit points</h2>
+    <form method="post" action="{{ page_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="choose">
+      {{ choose_form.non_field_errors }}
+      {% for field in choose_form %}
+      <fieldset class="mb-2">
+        <legend class="form-label">{{ field.label }}</legend>
+        {{ field.errors }}
+        {{ field }}
+      </fieldset>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Confirm</button>
+    </form>
+    <p class="small text-muted mb-0 mt-2">You can undo a fixed value for 24 hours. A roll stands.</p>
+  </section>
+  {% endif %}
+  {% if has_hand %}
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="hp-hand">
+    <h2 class="wm-sheet-box-title" id="hp-hand">Hand-entered number</h2>
+    {% if replace_form %}
+    <form method="post" action="{{ page_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="replace">
+      {{ replace_form.non_field_errors }}
+      {% for field in replace_form %}
+      <fieldset class="mb-2">
+        <legend class="form-label">{{ field.label }}</legend>
+        {{ field.errors }}
+        {{ field }}
+      </fieldset>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Replace the hand number</button>
+    </form>
+    {% elif can_replace %}
+    <p class="mb-1">Max HP comes from a number entered by hand. You can give each level its own value instead.</p>
+    <a class="btn btn-outline-primary" href="{{ replace_url }}">Replace the hand number</a>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if can_restore %}
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="hp-restore">
+    <h2 class="wm-sheet-box-title" id="hp-restore">Put back the hand number</h2>
+    <form method="post" action="{{ page_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="restore">
+      <button type="submit" class="btn btn-outline-danger">Put back the hand number</button>
+    </form>
+  </section>
+  {% endif %}
+  {% if set_form %}
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="hp-set">
+    <h2 class="wm-sheet-box-title" id="hp-set">Set a level</h2>
+    <form method="post" action="{{ page_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="set">
+      {{ set_form.as_div }}
+      <button type="submit" class="btn btn-outline-primary">Set</button>
+    </form>
+  </section>
+  {% endif %}
+  <p><a href="{{ history_url }}">Hit point history</a></p>
+</article>
+{% endblock %}

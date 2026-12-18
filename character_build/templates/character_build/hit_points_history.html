@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Hit point history of {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Hit point history" back_url=page_url back_label="Back to hit points" %}
+<article class="wm-sheet wm-sheet--page wm-hit-points">
+  {% if not entries %}
+  {% include "components/empty_state.html" with icon="list-check" text="No hit point changes yet." action_url=page_url action_label="Go to hit points" %}
+  {% else %}
+  <ul class="list-unstyled">
+    {% for row in entries %}
+    <li class="wm-sheet-box wm-sheet-full mb-3">
+      <h2 class="wm-sheet-box-title">{{ row.get_action_display }}{% if row.class_name %}: {{ row.class_name }} level {{ row.class_level }}{% endif %}</h2>
+      {% if row.new_method == "rolled" %}<p class="mb-1">Rolled: {{ row.new_value }}</p>
+      {% elif row.new_value is not None %}<p class="mb-1">{{ row.new_method }}: {{ row.new_value }}</p>
+      {% elif row.old_value is not None %}<p class="mb-1">Was {{ row.old_method }}: {{ row.old_value }}</p>{% endif %}
+      {% if row.old_max_hp is not None or row.new_max_hp is not None %}
+      <p class="mb-1">Max HP number: {{ row.old_max_hp|default_if_none:"—" }} &rarr; {{ row.new_max_hp|default_if_none:"—" }}</p>
+      {% endif %}
+      {% if row.note %}<p class="mb-1">Note: {{ row.note }}</p>{% endif %}
+      <small class="text-muted">{% if row.by %}By {{ row.by.user.display_name }}, {% endif %}{{ row.at|date:"DATETIME_FORMAT" }}</small>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</article>
+{% endblock %}
