@@ -166,14 +166,9 @@ BADGE_ALLOWLIST = {
     "accounts/templates/accounts/invites/links.html": "raw badge; " + L2,
     "character_options/templates/character_options/_edition_badge.html": "raw badge; " + L2,
     "downtime/templates/downtime/play/_jobs.html": "raw badge; " + L2,
-    "items/templates/items/_picker_results.html": "raw badge; " + L2,
     "items/templates/items/_replacement_preview.html": "raw badge; " + L2,
-    "items/templates/items/enchantments/_list.html": "raw badge; " + L2,
     "play_sessions/templates/play_sessions/_bringing_button.html": "raw badge; " + L2,
     "player_items/templates/player_items/_notices.html": "raw badge; " + L2,
-    "shops/templates/shops/browse/_enchanting.html": "raw badge; " + L2,
-    "shops/templates/shops/browse/_shelves.html": "raw badge; " + L2,
-    "shops/templates/shops/browse/_stock.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_consumables.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_map.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_messages.html": "raw badge; " + L2,
@@ -181,7 +176,6 @@ BADGE_ALLOWLIST = {
     "templates/accounts/_dashboard_player_shop.html": "raw badge; " + L2,
     "templates/accounts/_dashboard_section.html": "raw badge; " + L2,
     "templates/accounts/modals/_buy_potions.html": "raw badge; " + L2,
-    "templates/starting_equipment/magic/_picker_results.html": "raw badge; " + L2,
     "wishlist/templates/wishlist/_dashboard_wishlist.html": "raw badge; " + L2,
 }
 STATUS_CELL_RE = re.compile(

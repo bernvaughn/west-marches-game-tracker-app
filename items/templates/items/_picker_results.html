@@ -31,10 +31,10 @@ Context:
             <div class="wm-item-picker-meta">
               {% if item.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
               {% if item.magic_type %}
-                <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
+                {% include "components/badge.html" with status="neutral" text=item.get_magic_type_display%}
               {% endif %}
               {% if item.rarity %}
-                <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_rarity_display }}</span>
+                {% include "components/badge.html" with status="neutral" text=item.get_rarity_display%}
               {% endif %}
               {% tag_pills item.sorted_tags %}
             </div>
@@ -67,10 +67,10 @@ Context:
           <div class="wm-item-picker-meta">
             {% if item.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
             {% if item.magic_type %}
-              <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
+              {% include "components/badge.html" with status="neutral" text=item.get_magic_type_display%}
             {% endif %}
             {% if item.rarity %}
-              <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_rarity_display }}</span>
+              {% include "components/badge.html" with status="neutral" text=item.get_rarity_display%}
             {% endif %}
             {% tag_pills item.sorted_tags %}
           </div>

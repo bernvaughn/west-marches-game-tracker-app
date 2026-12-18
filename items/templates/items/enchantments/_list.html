@@ -20,32 +20,32 @@
         <td>
           <strong>{{ enc.name_pattern }}</strong>
           <div class="d-sm-none">
-            {% if enc.rarity %}<span class="badge bg-secondary-subtle text-secondary-emphasis">{{ enc.get_rarity_display }}</span>{% endif %}
-            {% if enc.retired %}<span class="badge bg-danger">Retired</span>{% endif %}
+            {% if enc.rarity %}{% include "components/badge.html" with status="neutral" text=enc.get_rarity_display%}{% endif %}
+            {% if enc.retired %}{% include "components/badge.html" with status="danger" text="Retired" %}{% endif %}
           </div>
         </td>
         <td class="wm-col-optional">
           {% if enc.rarity %}
-            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ enc.get_rarity_display }}</span>
+            {% include "components/badge.html" with status="neutral" text=enc.get_rarity_display%}
           {% else %} — {% endif %}
         </td>
         <td class="num wm-num-wrap">{{ enc.flat_cp|coins }}</td>
         <td class="wm-col-optional">
           {% for tag in enc.tags_added.all %}
-            <span class="badge bg-success">{{ tag.name }}</span>
+            {% include "components/badge.html" with status="neutral" text=tag.name %}
           {% empty %} — {% endfor %}
         </td>
         <td class="wm-col-optional">
           {% if enc.choices %}
-            <span class="badge bg-info">{{ enc.choices|length }}</span>
+            {% include "components/badge.html" with status="info" text=enc.choices|length %}
           {% else %} — {% endif %}
         </td>
         <td class="wm-col-optional">{{ enc.generated_count }}</td>
         <td class="wm-col-optional">
           {% if enc.retired %}
-            <span class="badge bg-danger">Yes</span>
+            {% include "components/badge.html" with status="danger" text="Yes" %}
           {% else %}
-            <span class="badge bg-secondary-subtle text-secondary-emphasis">No</span>
+            {% include "components/badge.html" with status="neutral" text="No" %}
           {% endif %}
         </td>
         <td class="actions wm-row-actions-cell">
