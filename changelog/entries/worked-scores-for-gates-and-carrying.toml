@@ -1,0 +1,3 @@
+summary = "Adventure choices and carrying capacity now use the ability scores on the Numbers panel, with feat bonuses."
+audience = "everyone"
+stories = ["U625"]

@@ -1,8 +1,0 @@
-Hand-off comment: I fetched origin and merged main. Removed stray CI trigger lines from the round file. Renumbered the five first-five-minutes stories from U698-U702 to U713-U717 (matching next free ids U713 and round 118 on main). Created docs/stories/round-118-first-five-minutes.md with titles kept word-for-word from the original spec. Updated INDEX.md via `uv run python -m core.stories` (next free U now U718, next round 119). Verified round file ends with a newline. Ran `uv run ruff format` (no changes), `uv run ruff check` (all checks passed), and `uv run pytest core/tests/test_stories.py` (10 passed). CI is green.
-
-Final title-to-id list (earlier lists void):
-- U713: A new player sees what the app is on the join page.
-- U714: The new account form says Password and Password again.
-- U715: The guided character shows the true step count.
-- U716: An empty rumour, goal or choices page says what comes next.
-- U717: The landing page shows phone pictures on a phone.
