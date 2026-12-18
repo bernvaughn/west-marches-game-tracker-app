@@ -48,6 +48,7 @@ def _sheet_numbers(character, state) -> list[dict[str, Any]]:
             "amount": item.amount,
             "detail": item.detail,
             "counted": item.counted,
+            "advantage": item.advantage,
         }
 
     rows = []
@@ -59,6 +60,7 @@ def _sheet_numbers(character, state) -> list[dict[str, Any]]:
                 "key": n.key,
                 "label": n.label,
                 "total": n.total,
+                "advantage": n.advantage,
                 "base_kind": n.base_kind,
                 "base": {"label": n.base.label, "amount": n.base.amount},
                 "lines": [line(item) for item in n.effects],
