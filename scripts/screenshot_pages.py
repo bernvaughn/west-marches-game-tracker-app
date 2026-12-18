@@ -510,6 +510,7 @@ EXCLUDED = {
     # archive and unarchive are implemented (U144), archived is implemented (U145)
     "play_sessions:report_csv": "CSV export; no HTML page to screenshot.",
     "characters:export_csv": "CSV download; no HTML page to screenshot.",
+    "ledger:export_csv": "CSV download; no HTML page to screenshot.",
     "mail_public:email_rsvp": "Requires a valid RSVP token; not a demo page.",
     # P3 calendar URLs: club-scoped calendar page, admin-only feed reset (POST),
     # and the public token feed (needs a real token; not a demo page).

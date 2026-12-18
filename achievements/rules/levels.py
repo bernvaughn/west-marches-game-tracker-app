@@ -24,6 +24,13 @@ def _earned_on(level):
     return earned_on
 
 
+def _progress(level):
+    def progress(character):
+        return character.level or 0, level
+
+    return progress
+
+
 for _level in (5, 10):
     register(
         Rule(
@@ -33,6 +40,7 @@ for _level in (5, 10):
             group="levels",
             order=_level,
             earned_on=_earned_on(_level),
+            progress=_progress(_level),
             triggers=(("player_characters.Character", ""),),
         )
     )
