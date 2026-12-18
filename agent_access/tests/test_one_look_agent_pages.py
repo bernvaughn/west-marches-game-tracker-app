@@ -97,3 +97,24 @@ def test_shop_create_preview_says_colour():
     )
     assert "Colour" in html
     assert "Color<" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U640")
+def test_batch_detail_shows_died_date(game_master, club, login, gm_connection, character, item):
+    from agent_access.models import ProposedLine
+
+    character.died_on = datetime.date(2026, 12, 1)
+    character.save()
+    conn, _ = gm_connection
+    batch = ProposedBatch.objects.create(
+        club=club,
+        connection=conn,
+        user=game_master,
+        date=datetime.date(2026, 12, 18),
+        idempotency_key="k3",
+    )
+    ProposedLine.objects.create(batch=batch, character=character, item=item, quantity=1)
+    url = reverse("agent_access:batch_detail", args=[club.slug, batch.pk])
+    body = login(game_master).get(url).content.decode()
+    assert "Died 1 Dec 2026" in body
