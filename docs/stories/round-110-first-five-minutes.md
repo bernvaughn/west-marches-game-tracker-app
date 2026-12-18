@@ -31,4 +31,5 @@ A new player scans a QR code and lands on the join page. These stories make each
 - Below 576 px the landing page shows phone shots of the town, the quest board and the character sheet.
 - The phone shots are 390 px wide at device scale 2, in the light theme, and each is under 200 KB.
 - The phone and desktop pictures share the same alt text. The page does not jump while they load.
-- The screenshot script makes the phone shots too.
+- The screenshot script makes the phone shots too.Triggering CI
+CI Trigger
