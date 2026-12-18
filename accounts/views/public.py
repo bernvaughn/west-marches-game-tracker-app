@@ -3,6 +3,7 @@ import logging
 from django.conf import settings
 from django.shortcuts import render
 
+from character_options.srd_credit import ALL_CREDITS
 from config import plans as plan_config
 from core.changelog import ChangelogError, load_changelog
 
@@ -10,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 def about(request):
-    return render(request, "public/about.html")
+    return render(request, "public/about.html", {"srd_credits": ALL_CREDITS})
 
 
 _LIMIT_ROWS = (
