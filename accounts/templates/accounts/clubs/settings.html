@@ -116,6 +116,30 @@
 {% include "components/card_close.html" %}
 </div>
 
+<div class="wm-narrow-block wm-settings-card--secondary" id="starting-level">
+{% include "components/card_open.html" with title="Starting level" subtitle="The level new characters start at in this club." %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  <input type="hidden" name="form" value="starting_level">
+  <div class="mb-3">
+    <label class="form-label" for="{{ starting_level_form.starting_level.id_for_label }}">{{ starting_level_form.starting_level.label }}</label>
+    {{ starting_level_form.starting_level }}
+    {% for error in starting_level_form.starting_level.errors %}
+      <div class="text-danger small">{{ error }}</div>
+    {% endfor %}
+  </div>
+  <div class="form-check mb-3">
+    {{ starting_level_form.require_starting_level }}
+    <label class="form-check-label" for="{{ starting_level_form.require_starting_level.id_for_label }}">{{ starting_level_form.require_starting_level.label }}</label>
+    <div class="form-text">{{ starting_level_form.require_starting_level.help_text }}</div>
+  </div>
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-outline-secondary">Save starting level</button>
+  </div>
+</form>
+{% include "components/card_close.html" %}
+</div>
+
 <div class="wm-narrow-block wm-settings-card--secondary">
 {% include "components/card_open.html" with title="Weight tracking" %}
 <form method="post" action="" class="wm-form">

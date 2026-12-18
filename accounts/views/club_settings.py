@@ -15,6 +15,7 @@ from ..forms.club_settings import (
     FeaturesForm,
     PetSettingsForm,
     RulesEditionForm,
+    StartingLevelForm,
 )
 from ..permissions import club_admin_required
 
@@ -136,6 +137,27 @@ def club_settings(request, club_slug):
                 club, form, weight_form, features_form_unbound, rules_form=rules_form
             )
             return render(request, "accounts/clubs/settings.html", context)
+        elif form_key == "starting_level":
+            # Starting level card. Writes only the two starting-level fields.
+            level_form = StartingLevelForm(request.POST, instance=club)
+            if level_form.is_valid():
+                club = level_form.save(commit=False)
+                club.save(update_fields=["starting_level", "require_starting_level"])
+                verb = "must start" if club.require_starting_level else "start"
+                messages.success(
+                    request,
+                    f"Starting level saved: new characters {verb} at level {club.starting_level}.",
+                )
+                return redirect(
+                    f"{reverse('accounts:club_settings', args=[club.slug])}#starting-level"
+                )
+            form = ClubSettingsForm(instance=club)
+            weight_form = ClubWeightSettingsForm(instance=weight_settings)
+            features_form_unbound = FeaturesForm(club)
+            context = _build_context(
+                club, form, weight_form, features_form_unbound, starting_level_form=level_form
+            )
+            return render(request, "accounts/clubs/settings.html", context)
         elif form_key == "timezone" or "timezone" in request.POST:
             # Time zone card ("Save time zone") — the default branch for any
             # other card POST.
@@ -171,6 +193,7 @@ def _build_context(
     features_form_posted=None,
     pets_form=None,
     rules_form=None,
+    starting_level_form=None,
 ):
     """Build the template context for club settings."""
     from mail.models import ClubMailSettings, EmailMessage
@@ -189,8 +212,12 @@ def _build_context(
     if rules_form is None:
         rules_form = RulesEditionForm(instance=club)
 
+    if starting_level_form is None:
+        starting_level_form = StartingLevelForm(instance=club)
+
     context = {
         "club": club,
+        "starting_level_form": starting_level_form,
         "rules_form": rules_form,
         "form": form,
         "weight_form": weight_form,

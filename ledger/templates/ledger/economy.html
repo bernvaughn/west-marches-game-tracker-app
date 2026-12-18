@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load coins %}
+
+{% block title %}Economy{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Economy" %}
+
+<p>Coins in are coins that reach characters, such as awards, quest rewards and sales. Coins out are coins they spend or lose, such as shop purchases. Net is coins in minus coins out.</p>
+
+<nav aria-label="Range" class="mb-3 d-flex flex-wrap gap-2">
+  {% for r in ranges %}
+  <a href="?weeks={{ r }}" class="btn btn-sm {% if r == weeks %}btn-primary{% else %}btn-outline-primary{% endif %}"{% if r == weeks %} aria-current="page"{% endif %}>{{ r }} weeks</a>
+  {% endfor %}
+</nav>
+
+<h2 class="h5">Week by week</h2>
+<div class="wm-table-scroll">
+  <table class="table table-sm wm-data-table">
+    <thead>
+      <tr>
+        <th scope="col">Week</th>
+        <th scope="col">Coins in</th>
+        <th scope="col">Coins out</th>
+        <th scope="col">Net</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for week in flows.weeks %}
+      <tr>
+        <th scope="row">
+          <details>
+            <summary>Week of {{ week.start|date:"j M Y" }}</summary>
+            {% if week.sources %}
+            <ul class="list-unstyled small mb-0">
+              {% for s in week.sources %}
+              <li>{{ s.label }}: in {{ s.coins_in|coins_text|default:"0 cp" }}, out {{ s.coins_out|coins_text|default:"0 cp" }}, net {% if s.net > 0 %}+{% endif %}{{ s.net|coins_text|default:"0 cp" }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="small mb-0">No coins moved.</p>
+            {% endif %}
+          </details>
+        </th>
+        <td>{% if week.coins_in %}{{ week.coins_in|coins }}{% else %}0 cp{% endif %}</td>
+        <td>{% if week.coins_out %}{{ week.coins_out|coins }}{% else %}0 cp{% endif %}</td>
+        <td>{% if week.net > 0 %}+{% endif %}{% if week.net %}{{ week.net|coins }}{% else %}0 cp{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="h5 mt-4">Totals for the last {{ weeks }} weeks</h2>
+<div class="wm-table-scroll">
+  <table class="table table-sm wm-data-table">
+    <thead>
+      <tr>
+        <th scope="col">Source</th>
+        <th scope="col">Coins in</th>
+        <th scope="col">Coins out</th>
+        <th scope="col">Net</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in flows.totals %}
+      <tr>
+        <th scope="row">{{ s.label }}</th>
+        <td>{% if s.coins_in %}{{ s.coins_in|coins }}{% else %}0 cp{% endif %}</td>
+        <td>{% if s.coins_out %}{{ s.coins_out|coins }}{% else %}0 cp{% endif %}</td>
+        <td>{% if s.net > 0 %}+{% endif %}{% if s.net %}{{ s.net|coins }}{% else %}0 cp{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row">Total</th>
+        <td>{% if flows.coins_in %}{{ flows.coins_in|coins }}{% else %}0 cp{% endif %}</td>
+        <td>{% if flows.coins_out %}{{ flows.coins_out|coins }}{% else %}0 cp{% endif %}</td>
+        <td>{% if flows.net > 0 %}+{% endif %}{% if flows.net %}{{ flows.net|coins }}{% else %}0 cp{% endif %}</td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% endblock %}

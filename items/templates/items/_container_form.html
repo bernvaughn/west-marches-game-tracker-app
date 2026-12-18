@@ -33,7 +33,7 @@ The "Is container" toggle is ItemForm.is_container, rendered by {{ form }}.
         
         <div id="slots-container">
           {% for slot_form in slot_formset.forms %}
-            <div class="slot-row border rounded p-3 mb-3 position-relative bg-light"
+            <div class="slot-row border rounded p-3 mb-3 position-relative"
                  data-slot-index="{{ forloop.counter0 }}">
               <div class="d-flex justify-content-between align-items-start mb-2">
                 <h5 class="h6 mb-0">Slot {{ forloop.counter }}</h5>

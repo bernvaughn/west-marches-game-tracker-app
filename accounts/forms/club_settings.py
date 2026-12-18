@@ -74,6 +74,29 @@ class PetSettingsForm(forms.ModelForm):
         fields = ["pet_sale_percent"]
 
 
+class StartingLevelForm(forms.ModelForm):
+    """Form for the club's suggested starting level and the switch that forces it."""
+
+    starting_level = forms.IntegerField(
+        min_value=1,
+        max_value=20,
+        label="Suggested starting level",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": 1, "max": 20}),
+    )
+    require_starting_level = forms.BooleanField(
+        required=False,
+        label="Require this level for new characters",
+        help_text=(
+            "When on, players cannot pick another level. Existing characters keep their level."
+        ),
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+
+    class Meta:
+        model = Club
+        fields = ["starting_level", "require_starting_level"]
+
+
 class FeaturesForm(forms.Form):
     """Form for editing per-club feature toggles (U226, U227)."""
 

@@ -1,3 +1,91 @@
+/* Shops theme: market street (docs/design/AREA_THEMES.md). Literal hex only, so the test can read it. */
+.wm-theme-shops {
+  --wm-area-surface: #f6efe2;
+  --wm-area-panel: #fffaf1;
+  --wm-area-text: #2b2622;
+  --wm-area-muted: #5f554b;
+  --wm-area-accent: #9c2f1f;
+  --wm-area-frame: #6b4527;
+  --wm-area-on-frame: #fdf6e3;
+  --wm-area-texture: #e6d9c3;
+  --wm-area-trim: #b8322e;
+}
+[data-bs-theme="dark"] .wm-theme-shops {
+  --wm-area-surface: #1f1a16;
+  --wm-area-panel: #2a231d;
+  --wm-area-text: #efe6d8;
+  --wm-area-muted: #c2b6a6;
+  --wm-area-accent: #f0937a;
+  --wm-area-frame: #b8814f;
+  --wm-area-on-frame: #1f1a16;
+  --wm-area-texture: #3a3028;
+  --wm-area-trim: #c8553d;
+}
+.wm-theme-shops:has(.wm-shop-banner--parchment) { --wm-area-trim: var(--wm-shop-parchment-deep); }
+.wm-theme-shops:has(.wm-shop-banner--forest) { --wm-area-trim: var(--wm-shop-forest-deep); }
+.wm-theme-shops:has(.wm-shop-banner--ember) { --wm-area-trim: var(--wm-shop-ember-deep); }
+.wm-theme-shops:has(.wm-shop-banner--ocean) { --wm-area-trim: var(--wm-shop-ocean-deep); }
+.wm-theme-shops:has(.wm-shop-banner--violet) { --wm-area-trim: var(--wm-shop-violet-deep); }
+.wm-theme-shops:has(.wm-shop-banner--slate) { --wm-area-trim: var(--wm-shop-slate-deep); }
+.wm-theme-shops:has(.wm-shop-banner--stall) { --wm-area-trim: var(--wm-stall-deep); }
+
+.wm-shops-panel {
+  --bs-body-color: var(--wm-area-text);
+  --bs-secondary-color: var(--wm-area-muted);
+  --bs-card-bg: var(--wm-area-panel);
+  --bs-table-bg: var(--wm-area-panel);
+  --bs-border-color: var(--wm-area-texture);
+  color: var(--wm-area-text);
+  background:
+    repeating-linear-gradient(0deg, var(--wm-area-texture) 0 1px, transparent 1px 2.5rem),
+    var(--wm-area-surface);
+  border: 12px solid var(--wm-area-frame);
+  border-radius: var(--wm-radius-md);
+  margin-bottom: var(--wm-space-5);
+  padding: 0 var(--wm-space-4) var(--wm-space-4);
+  overflow: hidden;
+}
+.wm-shop-awning {
+  height: 1.25rem;
+  margin: 0 calc(-1 * var(--wm-space-4)) var(--wm-space-3);
+  background: repeating-linear-gradient(90deg, var(--wm-area-trim) 0 1.5rem, var(--wm-area-panel) 1.5rem 3rem);
+  -webkit-mask: radial-gradient(circle at 0.75rem 100%, transparent 0.5rem, black 0.52rem) 0 0 / 1.5rem 100%;
+  mask: radial-gradient(circle at 0.75rem 100%, transparent 0.5rem, black 0.52rem) 0 0 / 1.5rem 100%;
+}
+.wm-shop-sign {
+  display: block; width: fit-content; max-width: 100%; margin: var(--wm-space-3) auto;
+  padding: var(--wm-space-1) var(--wm-space-4); overflow-wrap: anywhere; text-align: center;
+  background: var(--wm-area-frame); color: var(--wm-area-on-frame);
+  font-family: var(--wm-font-heading); font-size: var(--wm-text-lg); border-radius: var(--wm-radius-sm);
+}
+@media (max-width: 575.98px) {
+  .wm-shops-panel { border-width: 6px; padding: 0 var(--wm-space-2) var(--wm-space-2); }
+  .wm-shop-awning { height: 0.875rem; margin-inline: calc(-1 * var(--wm-space-2)); }
+}
+.wm-theme-shops .wm-shop-banner,
+.wm-theme-shops .wm-shop-counter,
+.wm-theme-shops .wm-shop-counter::before { margin-inline: 0; }
+.wm-theme-shops .wm-shop-banner { background: transparent; }
+.wm-theme-shops .wm-shop-keeper-name,
+.wm-theme-shops .wm-shop-about-box,
+.wm-theme-shops .wm-shop-greeting-bubble,
+.wm-theme-shops .wm-shop-greeting-bubble::before,
+.wm-theme-shops .wm-shelf-item,
+.wm-theme-shops .wm-shelf-info-dot {
+  background: var(--wm-area-panel); color: var(--wm-area-text); border-color: var(--wm-area-texture);
+}
+.wm-theme-shops .wm-shop-counter { background: var(--wm-area-panel); border-radius: var(--wm-radius-sm); padding-bottom: var(--wm-space-3); }
+.wm-theme-shops .wm-shop-counter::before { background: var(--wm-area-frame); box-shadow: none; }
+.wm-theme-shops .wm-shop-stock td { border-bottom: 1px dashed var(--wm-area-texture); }
+.wm-theme-shops .wm-shop-leave-note,
+.wm-theme-shops .wm-shelf-item-meta,
+.wm-theme-shops .wm-shop-held { color: var(--wm-area-muted); }
+.wm-theme-shops .wm-street { --wm-street-road: var(--wm-area-texture); --wm-street-road-edge: var(--wm-area-frame); }
+@media screen {
+  [data-bs-theme="dark"] .wm-shop-silhouette,
+  [data-bs-theme="dark"] .wm-silhouette-swatch img { filter: invert(1) hue-rotate(180deg); }
+}
+
 /* Shop street (U49). Built from existing tokens only. */
 .wm-street {
   --wm-street-road: var(--wm-border);
@@ -68,7 +156,7 @@
    Reduced motion keeps the static highlight but suppresses transitions. */
 .wm-street-lot:target .wm-street-link {
   transform: translateY(-6px);
-  box-shadow: 0 0 0 3px var(--wm-accent), 0 8px 24px rgba(0,0,0,.15);
+  box-shadow: 0 0 0 3px var(--wm-accent), var(--wm-shadow-2);
   z-index: 10;
 }
 .wm-street-lot:target .wm-building {
@@ -551,9 +639,12 @@
   overflow-wrap: break-word;
 }
 .wm-kind-sign--rose {
-  color: #9f1239;
-  background-color: #ffe4e6;
+  --wm-kind-rose: #9f1239;
+  --wm-kind-rose-bg: #ffe4e6;
+  color: var(--wm-kind-rose);
+  background-color: var(--wm-kind-rose-bg);
 }
+[data-bs-theme="dark"] .wm-kind-sign--rose { --wm-kind-rose: #f4a3b5; --wm-kind-rose-bg: #3a1a22; }
 
 /* ---- Kind filter chips (T9) ---- */
 .wm-kind-chips {
@@ -867,3 +958,11 @@
   .wm-shop-greeting-bubble::before { top: 50%; left: -7px; margin-top: -6px; border: 0; border-left: 1px solid var(--wm-border); border-bottom: 1px solid var(--wm-border); }
 }
 @media print { .wm-shop-greeting { display: none; } }
+
+[data-bs-theme="dark"] .wm-shelf {
+  --wm-shelf-rarity-common: #b8b1a7;
+  --wm-shelf-rarity-uncommon: #7fcf95;
+  --wm-shelf-rarity-rare: #86b8e6;
+  --wm-shelf-rarity-very-rare: #c3a2e8;
+  --wm-shelf-rarity-legendary: #f0a060;
+}

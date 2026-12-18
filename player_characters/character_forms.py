@@ -192,6 +192,8 @@ class CharacterForm(forms.ModelForm):
             self.fields[ability_name].help_text = ""
             self.fields[ability_name].widget.attrs["aria-describedby"] = ABILITY_HELP_ID
 
+        self._setup_starting_level(club)
+
         self.saved_values = dict(self.initial)
         self._match_saved_dropdowns()
 
@@ -272,6 +274,32 @@ class CharacterForm(forms.ModelForm):
         if self.instance.pk and "level" not in self.errors:
             self._check_class_levels(cleaned_data)
         return cleaned_data
+
+    def _setup_starting_level(self, club):
+        """On create, default Level to the club level and show or lock it."""
+        self._required_level = None
+        if self.instance.pk or "level" not in self.fields:
+            return
+        level = club.starting_level
+        field = self.fields["level"]
+        field.initial = level
+        self.initial.setdefault("level", level)
+        if club.require_starting_level:
+            self._required_level = level
+            field.help_text = f"This club requires level {level} for new characters."
+            field.widget.attrs["readonly"] = True
+        else:
+            field.help_text = f"This club suggests level {level}."
+
+    def clean_level(self):
+        level = self.cleaned_data.get("level")
+        required = self._required_level
+        if required is not None and level != required:
+            # Put the club level back in the re-rendered read-only field.
+            self.data = self.data.copy()
+            self.data[self.add_prefix("level")] = required
+            raise forms.ValidationError(f"This club requires level {required} for new characters.")
+        return level
 
     def _check_class_levels(self, cleaned_data):
         """Refuse an edit that breaks the levels of added classes."""

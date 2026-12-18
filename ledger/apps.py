@@ -25,3 +25,11 @@ class LedgerConfig(AppConfig):
             45,
             icon="box-seam",
         )
+        reg(
+            "downtime",
+            "Economy",
+            "economy:index",
+            is_gm_or_admin,
+            46,
+            icon="graph-up",
+        )

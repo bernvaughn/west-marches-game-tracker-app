@@ -23,6 +23,7 @@ club_patterns = [
     path("items/", include("items.urls")),
     path("shops/", include("shops.urls")),
     path("ledger/", include("ledger.urls")),
+    path("economy/", include("ledger.urls_economy")),
     path("map/", include("map.urls")),
     path("quests/", include("quests.urls")),
     path("downtime/", include("downtime.urls")),
