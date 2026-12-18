@@ -79,6 +79,7 @@ from ..selection import selected_character
 from ..sheet import (
     ability_groups,
     ability_rows,
+    combat_numbers,
     edit_current_values,
     inventory_values,
     passive_perception_label,
@@ -455,7 +456,10 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             char_ctx = self.get_character_context(character)
             junk_summary = get_junk_summary(character)
             ctx["custom_review"] = review_states(character)
-            ctx["passive_perception"] = passive_perception_label(character.perception_bonus)
+            combat = combat_numbers(character)
+            ctx["combat"] = combat
+            pp = combat["passive_perception"]
+            ctx["passive_perception"] = passive_perception_label(None if pp is None else pp - 10)
             ctx["xp_progress"] = xp_progress(character)
             rows = char_ctx["inventory_rows"]
             row_values = inventory_values(rows)

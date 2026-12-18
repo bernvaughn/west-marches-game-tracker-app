@@ -8,7 +8,7 @@ from player_characters.classes import prefetch_classes
 
 from ..forms_slips import SlipsForm
 from ..models import Character
-from ..sheet import ability_rows, passive_perception
+from ..sheet import ability_rows, combat_numbers
 
 SLIPS_PER_SHEET = 12
 T = "player_characters/characters/"
@@ -35,6 +35,7 @@ def _pills(pairs):
 
 
 def _slip(c):
+    combat = combat_numbers(c)
     return {
         "player": c.owner.user.display_name or c.owner.user.email,
         "name": c.name,
@@ -46,12 +47,12 @@ def _slip(c):
         ),
         "pills_bottom": _pills(
             [
-                ("AC", c.armor_class),
-                ("Passive Perc.", passive_perception(c.perception_bonus)),
-                ("Max HP", c.max_hp),
+                ("AC", combat["ac"]),
+                ("Passive Perc.", combat["passive_perception"]),
+                ("Max HP", combat["max_hp"]),
             ]
         ),
-        "abilities": ability_rows(c, worked=False),
+        "abilities": ability_rows(c),
     }
 
 
