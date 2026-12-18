@@ -1,0 +1,3 @@
+summary = "Newsletter, goal, pet and achievement pages now share one look: a Back to link at the top, one Print button, one date format, one status pill and a dashed panel when a list is empty."
+audience = "everyone"
+stories = ["U639", "U640", "U641", "U644", "U660"]
