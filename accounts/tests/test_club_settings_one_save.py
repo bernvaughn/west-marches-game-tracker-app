@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from accounts.features import FEATURES, feature_enabled, set_feature
 from accounts.forms.club_settings import FeaturesForm
+from character_build import hit_points
 from character_build.ability_scores import rules_for
 from items.models import ClubWeightSettings
 
@@ -39,6 +40,7 @@ def _post_data(club, **changes):
             data[name] = "on"
     data["point_buy_budget"] = rules.point_buy_budget
     data["roll_formula"] = rules.roll_formula
+    data["hit_point_method"] = hit_points.rule_for(club)
     data.update(changes)
     return data
 

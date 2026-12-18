@@ -5,6 +5,7 @@
     <thead>
       <tr>
         <th>Name</th>
+        {% if kind == "classes" %}<th class="text-center">Hit die</th>{% endif %}
         <th class="text-center">Characters</th>
         <th class="text-center wm-col-optional">Equipment entries</th>
         <th class="actions"><span class="visually-hidden">Actions</span></th>
@@ -28,6 +29,9 @@
             {% endif %}
           </div>
         </td>
+        {% if kind == "classes" %}
+        <td class="text-center">{% if option.hit_die %}{{ option.get_hit_die_display }}{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">Not set</span>{% endif %}</td>
+        {% endif %}
         <td class="text-center">{{ option.character_count }}</td>
         <td class="text-center wm-col-optional">{{ option.entry_count }}</td>
         <td class="actions wm-row-actions-cell">
@@ -111,7 +115,7 @@
         </td>
       </tr>
       {% empty %}
-      {% with plural=kind_obj.plural|lower %}{% include "components/data_table_empty.html" with cols=4 text="No "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% endwith %}
+      {% with plural=kind_obj.plural|lower %}{% if kind == "classes" %}{% include "components/data_table_empty.html" with cols=5 text="No "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% else %}{% include "components/data_table_empty.html" with cols=4 text="No "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% endif %}{% endwith %}
       {% endfor %}
     </tbody>
   </table>

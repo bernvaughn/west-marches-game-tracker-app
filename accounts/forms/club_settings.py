@@ -2,8 +2,9 @@
 
 from django import forms
 
+from character_build import hit_points
 from character_build.ability_methods import METHOD_LABELS
-from character_build.models import ClubAbilityRules
+from character_build.models import ClubAbilityRules, HitPointRule
 from core import dice
 from items.models import ClubWeightSettings
 from play_sessions.timefmt import timezone_choices as ps_timezone_choices
@@ -98,6 +99,32 @@ class StartingLevelForm(forms.ModelForm):
     class Meta:
         model = Club
         fields = ["starting_level", "require_starting_level"]
+
+
+class HitPointRuleForm(forms.Form):
+    """The club rule for choosing hit points at level up."""
+
+    CHOICES = [
+        (HitPointRule.Method.ROLL, "Roll the hit die"),
+        (HitPointRule.Method.FIXED, "Take the fixed value"),
+        (HitPointRule.Method.BOTH, "Player chooses roll or fixed value"),
+    ]
+
+    hit_point_method = forms.ChoiceField(
+        choices=CHOICES,
+        label="Hit points",
+        widget=forms.RadioSelect(attrs={"class": "form-check-input"}),
+    )
+
+    def __init__(self, club, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.club = club
+        self.fields["hit_point_method"].initial = hit_points.rule_for(club)
+
+    def save(self):
+        HitPointRule.objects.update_or_create(
+            club=self.club, defaults={"method": self.cleaned_data["hit_point_method"]}
+        )
 
 
 class FeaturesForm(forms.Form):

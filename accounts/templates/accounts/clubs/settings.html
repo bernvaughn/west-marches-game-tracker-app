@@ -170,6 +170,28 @@
 {% include "components/card_close.html" %}
 </div>
 
+<div class="wm-narrow-block wm-settings-card--secondary" id="hit-points">
+{% include "components/card_open.html" with title="Hit points" subtitle="How players take hit points when they gain a level." %}
+  <fieldset class="mb-3">
+    <legend class="visually-hidden">Hit point rule</legend>
+    {% for radio in hp_form.hit_point_method %}
+    <div class="form-check">
+      {{ radio.tag }}
+      <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+    </div>
+    {% endfor %}
+    {% for error in hp_form.hit_point_method.errors %}
+      <div class="text-danger small">{{ error }}</div>
+    {% endfor %}
+  </fieldset>
+  <ul class="form-text mb-0">
+    <li>Level 1 of the first class always gives the full hit die.</li>
+    <li>Fixed value is half the die plus 1: d6 4, d8 5, d10 6, d12 7.</li>
+    <li>Levels already chosen keep their value.</li>
+  </ul>
+{% include "components/card_close.html" %}
+</div>
+
 <div class="wm-narrow-block wm-settings-card--secondary">
 {% include "components/card_open.html" with title="Weight tracking" %}
   {{ weight_form }}
