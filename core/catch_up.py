@@ -150,6 +150,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_effects",
+        "seed_srd_features",
+        _d("2026-12-18"),
+        "SRD feat, feature and option effects",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "rules_edition_templates",
         "seed_rules_edition_templates",
         _d("2026-12-15"),

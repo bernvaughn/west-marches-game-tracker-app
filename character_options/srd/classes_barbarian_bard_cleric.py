@@ -12,7 +12,7 @@ belong to the subclass, not the class. Weapon training, spellcasting, spell list
 scaling numbers stay as text, except the uses, recharge and level-table fields.
 """
 
-from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
+from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass, raise_score
 
 F = SrdFeature
 
@@ -214,6 +214,7 @@ BARBARIAN = SrdClass(
             "Primal Champion",
             20,
             "Your Strength and Constitution scores increase by 4, to a maximum of 25.",
+            effects=(raise_score("strength", 4, 25), raise_score("constitution", 4, 25)),
         ),
     ),
     subclasses=(
