@@ -3,6 +3,7 @@
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from accounts.models import Membership, User
 from downtime import services
@@ -90,4 +91,4 @@ def test_play_page_shows_death_reason(login, club, player, character, action, en
     _fund(dead)
     c = login(user)
     body = c.get(reverse("downtime:play", args=[club.slug])).content.decode()
-    assert f"{dead.name} died on {dead.died_on.isoformat()}" in body
+    assert f"{dead.name} died on {date_format(dead.died_on, 'DATE_FORMAT')}" in body
