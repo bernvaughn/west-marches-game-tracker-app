@@ -25,8 +25,8 @@ class DepartmentsWidget(forms.Widget):
     """Renders one <select name="departments"> per slot.
 
     Each slot is a department position. The order of slots is the priority order.
-    Works without JavaScript: admin picks a tag in each blank slot, or "— none —" to clear.
-    JavaScript adds move up/down, remove, and add-slot buttons.
+    Only the departments in use get a slot (one blank slot when there are none).
+    JavaScript adds move up/down, remove, and an "Add department" button.
     """
 
     template_name = "shops/widgets/departments.html"
@@ -39,15 +39,13 @@ class DepartmentsWidget(forms.Widget):
         context = super().get_context(name, value, attrs)
         # value is a list of tag IDs (strings or ints) in priority order
         selected_ids = [str(v) for v in (value or [])]
-        # Build slots: existing selections + 2 blank slots, up to MAX_DEPARTMENTS total
-        slots = []
-        for idx, tag_id in enumerate(selected_ids):
-            slots.append({"index": idx, "value": tag_id, "is_blank": False})
-        blanks_to_add = max(2, MAX_DEPARTMENTS - len(selected_ids))
-        for _i in range(blanks_to_add):
-            if len(slots) >= MAX_DEPARTMENTS:
-                break
-            slots.append({"index": len(slots), "value": "", "is_blank": True})
+        # One slot per selected department; one blank slot when there are none.
+        slots = [
+            {"index": idx, "value": tag_id, "is_blank": False}
+            for idx, tag_id in enumerate(selected_ids[:MAX_DEPARTMENTS])
+        ]
+        if not slots:
+            slots.append({"index": 0, "value": "", "is_blank": True})
         context["widget"]["slots"] = slots
         context["widget"]["choices"] = self.choices
         context["widget"]["max_departments"] = MAX_DEPARTMENTS

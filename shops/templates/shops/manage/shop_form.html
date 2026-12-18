@@ -5,13 +5,10 @@
 {% url 'shops:manage_list' club.slug as back_url %}
 {% if shop %}{% include "components/page_header.html" with title="Edit "|add:shop.name back_url=back_url back_label="Back to Manage shops" %}{% else %}{% include "components/page_header.html" with title="New shop" back_url=back_url back_label="Back to Manage shops" %}{% endif %}
 {% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% endif %}
-{% include "components/form_layout.html" with form=form cancel_url=back_url %}
 {% if shop %}
-<section class="wm-section">
-<div class="wm-section-bar"><h2>Shopkeeper lines</h2><a class="btn btn-outline-primary" href="{% url 'shops:shop_lines' club.slug shop.pk %}">Edit lines</a></div>
-</section>
-<section class="wm-section wm-stock-section">
-<div class="wm-section-bar"><h2>Stock</h2><a class="btn btn-primary" href="{% url 'shops:stock_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a></div>
+{% include "components/tab_nav.html" with tabs=section_tabs label="Shop sections" %}
+<section id="stock" class="wm-section wm-stock-section">
+<div class="wm-section-bar"><h2>Stock</h2><a class="btn btn-outline-primary" href="{% url 'shops:stock_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a></div>
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
 <thead><tr><th>Item</th><th class="num">Bundle</th><th class="num">Value</th><th class="num">Amount in stock</th><th class="num">Sell %</th><th class="num">Buy %</th><th class="num">Sell price</th><th class="num">Buy price</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
 <tbody>
@@ -34,8 +31,8 @@
 </tbody>
 </table></div>
 </section>
-<section class="wm-section wm-buy-list-section">
-<div class="wm-section-bar"><h2>Buy list</h2><div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="{% url 'shops:buy_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a><a class="btn btn-outline-primary" href="{% url 'shops:buy_tag_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add tag</a></div></div>
+<section id="buy-list" class="wm-section wm-buy-list-section">
+<div class="wm-section-bar"><h2>Buy list</h2><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" href="{% url 'shops:buy_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a><a class="btn btn-outline-primary" href="{% url 'shops:buy_tag_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add tag</a></div></div>
 {% if not buy_list_in_use %}<div class="alert alert-info">This shop is set to {{ shop.get_buy_mode_display }}, so it does not use the buy list. The entries are kept. Set the mode to Whitelist only to use them.</div>{% elif buy_list_empty %}<div class="alert alert-info">Whitelist only with an empty buy list buys nothing.</div>{% endif %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
 <thead><tr><th>Item</th><th class="num">Value</th><th class="num">Buy %</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
@@ -70,8 +67,8 @@
 </table></div>
 <p class="form-text">Default on an item: a matching tag's buy %, else the stock line's buy %, else the shop's buy % ({{ shop.buy_percent }}%). Default on a tag: the stock line's buy %, else the shop's buy %. A retired tag stays on the list but matches no items.</p>
 </section>
-<section class="wm-section">
-<div class="wm-section-bar"><h2>Enchantments</h2><a class="btn btn-primary" href="{% url 'shops:enchantment_line_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add enchantment</a></div>
+<section id="enchantments" class="wm-section">
+<div class="wm-section-bar"><h2>Enchantments</h2><a class="btn btn-outline-primary" href="{% url 'shops:enchantment_line_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add enchantment</a></div>
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
 <thead><tr><th>Enchantment</th><th class="num">Flat amount</th><th class="num">Amount left</th><th class="num">Sell %</th><th class="num">Buy %</th><th class="num">Enchant price</th><th class="num">Removal credit</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
 <tbody>
@@ -93,7 +90,18 @@
 </tbody>
 </table></div>
 </section>
+<section id="shopkeeper-lines" class="wm-section">
+<div class="wm-section-bar"><h2>Shopkeeper lines</h2><a class="btn btn-outline-primary" href="{% url 'shops:shop_lines' club.slug shop.pk %}">Edit lines</a></div>
+</section>
 {% endif %}
+<section id="shop-details" class="wm-section">
+<div class="wm-section-bar"><h2>Shop details</h2></div>
+<form method="post" class="wm-form"{% if shop %} action="#shop-details"{% endif %}>
+{% csrf_token %}
+{{ form }}
+{% include "components/save_bar_open.html" %}<button type="submit" class="btn btn-primary">Save</button><a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>{% include "components/save_bar_close.html" %}
+</form>
+</section>
 {% endblock %}
 {% block extra_scripts %}
 <script src="{% static 'js/shop_departments.js' %}"></script>
