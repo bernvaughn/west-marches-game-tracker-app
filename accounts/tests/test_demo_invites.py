@@ -4,7 +4,7 @@ from django.test import override_settings
 
 from accounts.models import ClubInviteLink, JoinRequest, User
 
-pytestmark = [pytest.mark.story("U638"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U640"), pytest.mark.django_db]
 
 
 def test_invites_are_seeded_once():

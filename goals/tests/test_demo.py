@@ -5,7 +5,7 @@ from accounts.models import Club
 from goals import demo
 from goals.models import ClubGoal, GoalGift, GoalReward
 
-pytestmark = [pytest.mark.story("U637"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U639"), pytest.mark.django_db]
 
 
 def test_goals_are_seeded_once():

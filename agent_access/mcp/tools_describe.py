@@ -45,6 +45,7 @@ from agent_access.mcp.limits import (
 )
 from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
 from agent_access.mcp.tools_features import ROUTING_RULE
+from character_options import effects as effect_rules
 from character_options import rules
 
 CHANGELOG_RULE = (
@@ -113,6 +114,43 @@ BUILD_FIELD_LIMITS[("propose_subclass", "features")] = (
     "max_subclass_features",
     MAX_SUBCLASS_FEATURES,
 )
+
+
+def _effects_rule() -> str:
+    targets = ", ".join(
+        f"{key} ({', '.join(sorted(t.keys))})" if t.keys else key
+        for key, t in effect_rules.TARGETS.items()
+    )
+    amounts = ", ".join(key for key, _label in effect_rules.AMOUNTS)
+    conditions = ", ".join(key for key, _label in effect_rules.CONDITIONS)
+    return (
+        "An effect says what a feat, feature or feature option does to a sheet number. "
+        f"An item holds at most {effect_rules.EFFECTS_MAX} effects, as a list in `effects`. "
+        "An effect is {id, target, key, amount, value, ability, cap, condition}. "
+        f"target is one of: {targets}. "
+        f"amount is one of: {amounts}. "
+        f"value is a whole number from {effect_rules.VALUE_MIN} to {effect_rules.VALUE_MAX}, "
+        "used by fixed, per_level and per_class_level. "
+        f"cap is {effect_rules.CAP_MIN} to {effect_rules.CAP_MAX}, only on an ability. "
+        f"condition is one of: {conditions}. "
+        "An id fills in when left out. proficient and expertise grant a proficiency: "
+        "proficient works on a skill or a save, expertise on a skill only. "
+        'A player choice has key "choice" and a `choose` of {count, from, same_max}: '
+        f"count is 1 to {effect_rules.CHOOSE_COUNT_MAX}, and `from` is empty for any. "
+        "A player choice is not allowed on a feature with a choice_kind. "
+        "A condition other than always adds nothing until worn armor is known. "
+        "Left out on an update, effects stay; send [] to clear them. "
+        "On a feature option update, an option left without `effects` keeps its effects. "
+        "Example, an ability score improvement feat: "
+        '{"target":"ability","key":"choice","choose":{"count":2,"from":[],"same_max":2},'
+        '"amount":"fixed","value":1,"cap":20}. '
+        'Example, Tough: {"target":"max_hp","amount":"per_level","value":2}. '
+        "get_character build.sheet_numbers shows the worked numbers, and "
+        "build.pending_parts lists choices still to make."
+    )
+
+
+EFFECTS_RULE = _effects_rule()
 
 CHARACTER_BUILD_RULE = (
     "Subclasses, feats and features build a character. Read them with list_subclasses, "
@@ -657,6 +695,7 @@ def describe_all(ctx) -> dict[str, Any]:
         "rotation_rule": rotation_rule,
         "character_options_rule": CHARACTER_OPTIONS_RULE,
         "character_build_rule": CHARACTER_BUILD_RULE,
+        "effects_rule": EFFECTS_RULE,
         "weight_rule": weight_rule,
         "paging_rule": paging_rule,
         "units": units,
@@ -768,7 +807,7 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_option_feature",
             "propose_option_feature_update",
         ),
-        ("character_build_rule",),
+        ("character_build_rule", "effects_rule"),
     ),
     "enchantments": (
         "Enchantments and enchanted items.",
@@ -975,6 +1014,7 @@ def describe_mcp(ctx, topic: str | None = None, tool: str | None = None) -> dict
     - character_options_rule: species, classes and backgrounds: the 60-character unique
       name, sort order, deactivate and reactivate, no delete, club admin only, undo
     - character_build_rule: subclasses, feats and features: limits, choice kinds, club admin only
+    - effects_rule: the effects of feats, features and options: shape, limits, examples
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example

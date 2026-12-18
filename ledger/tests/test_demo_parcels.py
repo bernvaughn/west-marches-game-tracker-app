@@ -5,7 +5,7 @@ from accounts.models import Club
 from ledger import demo
 from ledger.models import LootParcel, LootParcelLine
 
-pytestmark = [pytest.mark.story("U637"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U639"), pytest.mark.django_db]
 
 
 def test_parcels_are_seeded_once():

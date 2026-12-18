@@ -188,6 +188,8 @@ def test_build_row_has_amount_for_non_staff_viewer(club, player, item):
 def test_player_and_gm_see_amounts_on_page(club, player, game_master, item, login):
     owner = _owner(club, player)
     _open_shop(club, owner, "Aria", [(item, 3)])
+    _open_shop(club, owner, "Borin", [(item, 2)])
+    _open_shop(club, owner, "Cade", [(item, 1)])
     expected = format_coins(300).encode()
 
     for user in (player, game_master):
@@ -204,6 +206,7 @@ def test_rank_appears_once_per_row(club, player, item, login):
     owner = _owner(club, player)
     _open_shop(club, owner, "Aria", [(item, 3)])
     _open_shop(club, owner, "Borin", [(item, 2)])
+    _open_shop(club, owner, "Cade", [(item, 1)])
     resp = login(player).get(reverse("characters:stats", args=[club.slug]))
     assert resp.status_code == 200
     html = resp.content.decode()
@@ -277,7 +280,7 @@ def test_stacked_item_uses_bundle_price(club, player, item):
 def test_empty_club_renders_empty_state(club, player, login):
     resp = login(player).get(reverse("characters:stats", args=[club.slug]))
     assert resp.status_code == 200
-    assert b"No open shops with junk for sale." in resp.content
+    assert b"Ranks open shops by the value of their junk." in resp.content
 
 
 def test_page_query_cost_is_per_open_shop(club, player, login):

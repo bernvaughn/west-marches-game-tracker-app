@@ -161,3 +161,28 @@ def test_page_loads_the_keyboard_script_and_hint(gm, club, fake):
     assert "js/review_inbox.js" in body
     assert "j/k move, a approve, r reject, o open" in body
     assert 'id="inbox-hint"' in body
+
+
+@pytest.mark.story("U575")
+def test_rows_have_approve_reject_and_open_buttons(gm, club, fake):
+    fake.add("a", NOW)
+    fake.add("b", NOW, quick_approve=False)
+    body = gm.get(_url("review_inbox", club)).content.decode()
+    decide = _url("review_inbox_decide", club)
+    assert body.count(f'action="{decide}"') == 3
+    assert body.count("data-inbox-approve") == 1
+    assert body.count("data-inbox-reject") == 2
+    assert body.count(">Open</a>") == 2
+    assert "wm-key-hint" in body
+    assert 'class="row g-3"' not in body
+
+
+@pytest.mark.story("U575")
+def test_row_form_posts_a_plain_approve(gm, club, fake):
+    fake.add("a", NOW)
+    response = gm.post(
+        _url("review_inbox_decide", club),
+        {"source": "fake", "item_key": "a", "action": "approve", "filter": ""},
+    )
+    assert response.status_code == 302
+    assert [c["action"] for c in fake.calls] == ["approve"]
