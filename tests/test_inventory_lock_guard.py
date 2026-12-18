@@ -756,6 +756,8 @@ SITES: dict[str, str] = {
     "accounts/views/inbox::_apply_grant": "exempt:admin grant via inbox",
     "play_sessions/wrapup::save_wrapup": "exempt:GM wrap-up awards",
     "play_sessions/wrapup::undo_wrapup": "exempt:GM wrap-up undo",
+    "rewards/grant::grant_request": "exempt:GM reward grant",
+    "rewards/grant::undo_grant": "exempt:GM reward grant undo",
     "accounts/views/inbox::_apply_batch_grant": "exempt:admin batch grant via inbox",
     "agent_access/services/confirm::confirm_batch": "exempt:MCP agent batch confirm",
     "agent_access/services/reversal::reverse_batch": "exempt:admin reversal",
