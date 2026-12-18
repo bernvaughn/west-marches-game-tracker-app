@@ -5,11 +5,12 @@ tests check the markup the server sends: the five items in order, the allow
 list (no Stats), feature gating, active states, and the More button.
 """
 
+import time
+
 import pytest
 from django.test import Client
 from django.urls import reverse
 from playwright.sync_api import sync_playwright
-import time
 
 
 def _wait_for(page, expression, timeout=5.0):
@@ -19,6 +20,7 @@ def _wait_for(page, expression, timeout=5.0):
             return
         page.wait_for_timeout(50)
     raise AssertionError(f"Timed out waiting for: {expression}")
+
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U553")]
 
@@ -124,18 +126,20 @@ def test_no_bar_on_club_less_site_home(login, player):
     body = login(player).get(reverse("home")).content.decode()
     assert "wm-bottom-bar" not in body
 
+
 @pytest.mark.parametrize("color_scheme", ["light", "dark"])
 def test_more_tab_computed_style_matches_home(login, club, player, live_server, color_scheme):
     """At 390 px, the More tab’s computed style matches the Home link in light and dark."""
     # Use Playwright to inspect computed styles
-    from playwright.sync_api import sync_playwright
 
     # Get the session cookie for login
     session_id = login  # login fixture provides the sessionid cookie value
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 390, "height": 844}, color_scheme=color_scheme)
+        context = browser.new_context(
+            viewport={"width": 390, "height": 844}, color_scheme=color_scheme
+        )
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
         page = context.new_page()
         try:
@@ -158,10 +162,16 @@ def test_more_tab_computed_style_matches_home(login, club, player, live_server, 
             home_color = home_link.evaluate("el => el.computedStyle('color')")
 
             # Assertions
-            assert more_bg == "rgba(0, 0, 0, 0)" or more_bg == "transparent" or more_bg == "rgba(255, 255, 255, 1)"  # transparent or white depending on theme
+            assert (
+                more_bg == "rgba(0, 0, 0, 0)"
+                or more_bg == "transparent"
+                or more_bg == "rgba(255, 255, 255, 1)"
+            )  # transparent or white depending on theme
             assert home_bg == more_bg  # same background color
             assert more_border == "0px" and home_border == "0px"  # both have no border
             assert more_color == home_color  # same text color
-            assert more_button.evaluate("el => el.evaluate('(el) => el.clientHeight')") >= 44  # tap target >= 44px
+            assert (
+                more_button.evaluate("el => el.evaluate('(el) => el.clientHeight')") >= 44
+            )  # tap target >= 44px
         finally:
             browser.close()
