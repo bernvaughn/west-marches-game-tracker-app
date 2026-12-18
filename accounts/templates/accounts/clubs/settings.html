@@ -186,6 +186,11 @@
 <a class="btn btn-outline-secondary" href="{% url 'accounts:club_transfer' club.slug %}">Transfer this club</a>
 {% include "components/card_close.html" %}
 </div>
+<div class="wm-narrow-block wm-settings-card--secondary">
+{% include "components/card_open.html" with title="Export this club" subtitle="Download every record of the club as a ZIP of JSON files. It leaves out emails, passwords and tokens." %}
+<a class="btn btn-outline-secondary" href="{% url 'accounts:club_export' club.slug %}">Export this club</a>
+{% include "components/card_close.html" %}
+</div>
 {% endif %}
 <div class="wm-narrow-block wm-settings-card--utility">
 {% include "mail/_club_test_card.html" %}
