@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from accounts.features import FEATURES, feature_enabled, set_feature
 from accounts.forms.club_settings import FeaturesForm
+from character_build.ability_scores import rules_for
 from items.models import ClubWeightSettings
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U655")]
@@ -32,6 +33,12 @@ def _post_data(club, **changes):
     for field in FeaturesForm(club):
         if field.value():
             data[field.name] = "on"
+    rules = rules_for(club)
+    for name in ("roll_on", "array_on", "point_buy_on", "free_on"):
+        if getattr(rules, name):
+            data[name] = "on"
+    data["point_buy_budget"] = rules.point_buy_budget
+    data["roll_formula"] = rules.roll_formula
     data.update(changes)
     return data
 

@@ -76,7 +76,7 @@ def test_club_admin_get_features_card(club_admin, login, club):
     assert 'id="features"' in body
     assert "wm-settings-card--secondary" in body
     # Eleven switches
-    assert body.count('role="switch"') == 11
+    assert body.count('role="switch"') == 15
     # Each feature has its hides text
     for feature_key in (
         "shops",
@@ -117,7 +117,7 @@ def test_site_admin_get_features_card(site_admin, login, club):
     assert r.status_code == 200
     body = r.content.decode()
     assert 'id="features"' in body
-    assert body.count('role="switch"') == 11
+    assert body.count('role="switch"') == 15
 
 
 def test_gm_get_settings_403(game_master, login, club):
