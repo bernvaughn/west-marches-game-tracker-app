@@ -6,7 +6,7 @@ import pytest
 
 from core import dice
 
-STORY = "U720"
+STORY = "U725"
 pytestmark = pytest.mark.story(STORY)
 
 

@@ -80,6 +80,8 @@ a { text-underline-offset: 2px; }
 .wm-field .errorlist li::before { content: "\26A0\FE0E\00a0"; }
 .wm-field input[type=number], .wm-field input[type=date], .wm-field input[type=time], .wm-field select[size] { max-width: 12rem; }
 .wm-field input[maxlength="10"], .wm-field input[maxlength="5"] { max-width: 12rem; }
+/* Keep the number box readable beside text on both sides; the row wraps instead (390 px). */
+.wm-input-group-number > .form-control { min-width: 6rem; }
 .wm-form { max-width: var(--wm-size-form); }
 .wm-form-actions { display: flex; flex-wrap: wrap; gap: var(--wm-space-2); align-items: center; margin-top: var(--wm-space-5); }
 fieldset.wm-field { border: 0; padding: 0; min-width: 0; }

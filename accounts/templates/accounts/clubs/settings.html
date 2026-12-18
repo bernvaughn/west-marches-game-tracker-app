@@ -133,7 +133,7 @@
 {% if show_pets %}
 <div class="wm-narrow-block wm-settings-card--secondary" id="pets">
 {% include "components/card_open.html" with title="Pets" subtitle="Pets sell for a share of their value when a player sells them." %}
-  <div class="input-group mb-3">
+  <div class="input-group mb-3 wm-input-group-number">
     <span class="input-group-text">{{ pets_form.pet_sale_percent.label }}</span>
     {{ pets_form.pet_sale_percent }}
     <span class="input-group-text">% of their value</span>

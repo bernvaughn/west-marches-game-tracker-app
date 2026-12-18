@@ -8,7 +8,7 @@ from character_build.tests import effect_factories as factories
 from character_build.tests.ability_factories import KEYS, assigned
 from character_build.tests.test_numbers import hero, number, pick  # noqa: F401
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U720")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U725")]
 
 
 def test_a_blank_method_keeps_the_hand_base(club, hero):
