@@ -3,7 +3,7 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% url 'club_home' club.slug as club_url %}
-{% include "components/page_header.html" with title="Reminders" subtitle="Choose how many days before a session to send reminders." %}
+{% include "components/page_header.html" with title="Reminders" subtitle="Choose how many days before a session to send reminders." back_url=club_url back_label="Back to club home" %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" %}
 <form method="post" class="wm-form">

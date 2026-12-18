@@ -27,7 +27,7 @@
             <td>
               {% include "components/status_badge.html" with value=msg.status text=msg.get_status_display %}
             </td>
-            <td>{{ msg.created|date:"Y-m-d H:i" }}</td>
+            <td>{{ msg.created|date:"DATETIME_FORMAT" }}</td>
             <td>
               {% if msg.status in "failed,bounced" and msg.kind == "welcome" %}
                 <form method="post" action="{% url 'mail:welcome_show_link' club.slug msg.pk %}">
@@ -108,7 +108,7 @@
           {% for job in job_runs %}
           <tr>
             <td>{{ job.name }}</td>
-            <td>{% if job.last_run_at %}{{ job.last_run_at|date:"Y-m-d H:i" }}{% else %}Never{% endif %}</td>
+            <td>{% if job.last_run_at %}{{ job.last_run_at|date:"DATETIME_FORMAT" }}{% else %}Never{% endif %}</td>
             <td>
               {% include "components/status_badge.html" with value=job.ok|yesno:"ok,failed" text=job.ok|yesno:"OK,Failed" %}
             </td>
