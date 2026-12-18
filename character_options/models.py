@@ -8,6 +8,7 @@ from django.db.models import CheckConstraint, Q, UniqueConstraint
 from django.db.models.functions import Lower
 
 from accounts.scoping import ClubScopedManager
+from character_options import effects as effect_rules
 from character_options import rules
 from character_options.editions import EDITION_CHOICES
 
@@ -100,6 +101,7 @@ class Feat(CharacterOption):
     repeatable = models.BooleanField(default=False)
     description = models.TextField(max_length=rules.DESCRIPTION_MAX, blank=True)
     is_srd = models.BooleanField(default=False)
+    effects = models.JSONField(default=list, blank=True, db_default=[])
 
     class Meta(CharacterOption.Meta):
         constraints = [
@@ -110,6 +112,18 @@ class Feat(CharacterOption):
                 name="character_options_feat_unique_club_name_edition_ci",
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        _clean_effects(self, "feat")
+
+
+def _clean_effects(instance, source_kind):
+    """Normalize an item's effects, then raise one error for each problem."""
+    instance.effects = effect_rules.normalize(instance.effects)
+    messages = effect_rules.effect_errors(instance.effects, source_kind=source_kind)
+    if messages:
+        raise ValidationError({"effects": messages})
 
 
 _SOURCE_FIELDS = ("species", "character_class", "subclass", "background")
@@ -171,6 +185,7 @@ class OptionFeature(models.Model):
     uses_ability = models.CharField(max_length=12, blank=True, default="")
     recharge = models.CharField(max_length=14, choices=rules.RECHARGES, blank=True, default="")
     level_table = models.JSONField(default=dict, blank=True)
+    effects = models.JSONField(default=list, blank=True, db_default=[])
 
     objects = ClubScopedManager()
 
@@ -214,6 +229,7 @@ class OptionFeature(models.Model):
 
     def clean(self):
         super().clean()
+        self.effects = effect_rules.normalize(self.effects)
         source = self.source
         if source is None or not self.club_id:
             return
@@ -235,6 +251,7 @@ class OptionFeature(models.Model):
                 "uses_ability": self.uses_ability,
                 "recharge": self.recharge,
                 "level_table": self.level_table,
+                "effects": self.effects,
                 "is_active": self.is_active,
             },
             instance=self,
@@ -253,6 +270,7 @@ class FeatureOption(models.Model):
     description = models.TextField(max_length=rules.OPTION_DESCRIPTION_MAX, blank=True)
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    effects = models.JSONField(default=list, blank=True, db_default=[])
 
     objects = ClubScopedManager()
 
@@ -268,6 +286,10 @@ class FeatureOption(models.Model):
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        _clean_effects(self, "option")
 
 
 class CustomValueReview(models.Model):

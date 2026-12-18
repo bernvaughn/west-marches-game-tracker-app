@@ -1,0 +1,3 @@
+summary = "On the Economy page, game masters can now see the average wealth of characters at each level on up to six dates in the chosen range."
+audience = "gm"
+stories = ["U603"]

@@ -14,7 +14,7 @@
             name="q"
             value="{{ query }}"
             placeholder="Search by name, type, or tag..."
-            hx-get="{{ pick_url }}"
+            hx-get="{{ pick_url }}" hx-vals='{"results": "1"}'
             hx-trigger="keyup changed delay:300ms, search"
             hx-target="#picker-results"
             hx-include="[name='q']"

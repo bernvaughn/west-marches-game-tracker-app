@@ -114,7 +114,7 @@ def feature_field_errors(fields):
     Args:
         fields: dict with any of name, level, description, grants_skills,
             grants_saves, choice_kind, choice_count, choice_from, class_role,
-            uses_kind, uses_count, uses_ability, recharge, level_table.
+            uses_kind, uses_count, uses_ability, recharge, level_table, effects.
 
     Returns:
         dict: field name to message. Empty when valid.
@@ -153,7 +153,23 @@ def feature_field_errors(fields):
     if msg:
         errors["level_table"] = msg
     _choice_errors(fields, errors)
+    _effects_errors(fields, errors)
     return errors
+
+
+def _effects_errors(fields, errors):
+    """Add the messages for a feature's ``effects`` key, when the dict has one."""
+    if "effects" not in fields:
+        return
+    from character_options import effects
+
+    messages = effects.effect_errors(
+        effects.normalize(fields["effects"]),
+        source_kind="feature",
+        choice_kind=fields.get("choice_kind") or "",
+    )
+    if messages:
+        errors["effects"] = " ".join(messages)
 
 
 def _is_int(value):

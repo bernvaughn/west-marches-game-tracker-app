@@ -82,4 +82,31 @@
     </tfoot>
   </table>
 </div>
+
+<h2 class="h5 mt-4">Average wealth by level</h2>
+<p class="small">Coins plus items held on each date. Items count at today's values. A level with fewer than 2 characters on a date shows —.</p>
+{% if wealth.rows %}
+<div class="wm-table-scroll">
+  <table class="table table-sm wm-data-table">
+    <thead>
+      <tr>
+        <th scope="col">Level</th>
+        {% for d in wealth.dates %}<th scope="col">{{ d|date:"j M Y" }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in wealth.rows %}
+      <tr>
+        <th scope="row">Level {{ row.level }}</th>
+        {% for cell in row.cells %}
+        <td>{% if cell %}{{ cell.gp_text }}<span class="small text-body-secondary d-block">{{ cell.count }} character{{ cell.count|pluralize }}</span>{% else %}<span aria-label="Hidden: fewer than 2 characters">—</span>{% endif %}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>No level has 2 or more characters yet.</p>
+{% endif %}
 {% endblock %}
