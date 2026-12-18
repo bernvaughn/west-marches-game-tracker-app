@@ -1,0 +1,4 @@
+summary = "Agents can read how a character's ability scores were made, with the latest roll, and the club's ability score rules."
+audience = "admin"
+stories = ["A102"]
+agent_fields = ["get_character.build.abilities", "whoami.ability_rules"]
