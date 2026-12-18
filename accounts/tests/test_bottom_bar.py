@@ -5,9 +5,22 @@ tests check the markup the server sends: the five items in order, the allow
 list (no Stats), feature gating, active states, and the More button.
 """
 
+import time
+
 import pytest
 from django.test import Client
 from django.urls import reverse
+from playwright.sync_api import sync_playwright
+
+
+def _wait_for(page, expression, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"Timed out waiting for: {expression}")
+
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U553")]
 
@@ -112,3 +125,63 @@ def test_no_bar_for_anonymous(club):
 def test_no_bar_on_club_less_site_home(login, player):
     body = login(player).get(reverse("home")).content.decode()
     assert "wm-bottom-bar" not in body
+
+
+@pytest.mark.browser
+@pytest.mark.story("U683")
+@pytest.mark.parametrize("color_scheme", ["light", "dark"])
+@pytest.mark.django_db(transaction=True)
+def test_more_tab_computed_style_matches_home(login, club, player, live_server, color_scheme):
+    """At 390 px, the More tab's computed style matches a non-active Home link in light and dark."""
+    # Use Playwright to inspect computed styles
+
+    # Get the session cookie for login
+    client = login(player)
+    session_id = client.cookies["sessionid"].value
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(
+            viewport={"width": 390, "height": 844}, color_scheme=color_scheme
+        )
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            # Navigate to the club home page (URL is /c/<club_slug>/)
+            page.goto(f"{live_server.url}/c/{club.slug}/", wait_until="networkidle")
+
+            # Wait for the page to load
+            page.wait_for_load_state("networkidle")
+
+            # Verify theme took effect
+            theme = page.evaluate("() => document.documentElement.dataset.bsTheme")
+            assert theme == color_scheme
+
+            # Get the More button element
+            more_button = page.locator(".wm-bottom-bar button.wm-bottom-bar-link")
+            # Use the Character link (second link, index 1) which is NOT active on club_home
+            non_active_link = page.locator(".wm-bottom-bar a.wm-bottom-bar-link").nth(1)
+
+            # Get computed styles using window.getComputedStyle
+            more_bg = more_button.evaluate("el => window.getComputedStyle(el).backgroundColor")
+            link_bg = non_active_link.evaluate("el => window.getComputedStyle(el).backgroundColor")
+            more_border = more_button.evaluate("el => window.getComputedStyle(el).borderTopWidth")
+            link_border = non_active_link.evaluate(
+                "el => window.getComputedStyle(el).borderTopWidth"
+            )
+            more_color = more_button.evaluate("el => window.getComputedStyle(el).color")
+            link_color = non_active_link.evaluate("el => window.getComputedStyle(el).color")
+            more_font_size = more_button.evaluate("el => window.getComputedStyle(el).fontSize")
+            link_font_size = non_active_link.evaluate("el => window.getComputedStyle(el).fontSize")
+            more_height = more_button.evaluate("el => el.clientHeight")
+
+            # Assertions
+            # More button should have transparent background (rgba(0, 0, 0, 0) or transparent)
+            assert more_bg in ("rgba(0, 0, 0, 0)", "transparent")
+            assert link_bg == more_bg  # same background color
+            assert more_border == "0px" and link_border == "0px"  # both have no border
+            assert more_color == link_color  # same text color
+            assert more_font_size == link_font_size  # same font size
+            assert more_height >= 44  # tap target >= 44px
+        finally:
+            browser.close()
