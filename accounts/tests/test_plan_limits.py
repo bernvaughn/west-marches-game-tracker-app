@@ -146,6 +146,16 @@ def test_unlimited_cases(small, settings):
     assert pl.can_own_another_club(free_club.owner).ok
 
 
+@pytest.mark.story("U390")
+def test_effective_plan_is_memoized_per_instance(django_assert_num_queries):
+    club = make_club(make_user(plan=plans.PLUS))
+    assert pl.effective_plan(club) == plans.PLUS
+    with django_assert_num_queries(0):
+        assert pl.effective_plan(club) == plans.PLUS
+    club.owner = make_user("n@example.com", plan=plans.MAX)
+    assert pl.effective_plan(club) == plans.MAX
+
+
 @pytest.mark.story("U378")
 @pytest.mark.parametrize("plan", [plans.FREE, plans.PLUS, plans.MAX])
 def test_club_count_at_limit_and_one_over(small, plan):

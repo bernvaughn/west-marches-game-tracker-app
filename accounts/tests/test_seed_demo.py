@@ -126,6 +126,32 @@ def test_seed_twice_is_idempotent(capsys):
         assert email in out
 
 
+def test_demo_club_owner_is_site_admin_on_unlimited(capsys):
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    assert club.owner.email == "admin@example.com"
+    assert club.owner.plan == "unlimited"
+    call_command("seed_demo")
+    club.refresh_from_db()
+    assert club.owner.email == "admin@example.com"
+    assert club.owner.plan == "unlimited"
+
+
+def test_demo_club_owner_set_by_hand_stays(capsys):
+    call_command("seed_demo")
+    other = User.objects.get(email="gm@example.com")
+    other.plan = "unlimited"
+    other.save(update_fields=["plan"])
+    Club.objects.filter(slug="demo").update(owner=other)
+    call_command("seed_demo")
+    assert Club.objects.get(slug="demo").owner == other
+
+
+def test_no_site_admin_leaves_demo_club_ownerless(capsys):
+    call_command("seed_demo", no_site_admin=True, unusable_passwords=True)
+    assert Club.objects.get(slug="demo").owner_id is None
+
+
 def test_balances_and_shops():
     call_command("seed_demo")
     assert coin_balance(Character.objects.get(name="Aria Windrunner")) == 5200
