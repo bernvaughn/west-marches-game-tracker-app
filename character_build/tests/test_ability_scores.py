@@ -174,3 +174,21 @@ def test_preview_writes_nothing(club, character):
     assert {c.label for c in got} >= {"Strength"}
     character.refresh_from_db()
     assert character.strength == before and character.ability_method == ""
+
+
+def test_purging_a_club_removes_its_rolls_and_score_changes(club, character):
+    from django.db import connection
+
+    from accounts.models import Club
+    from core.club_purge import _plain, purge_club
+
+    roll = rolled(character)
+    scores = dict(zip(KEYS, (15, 14, 12, 11, 10, 8), strict=True))
+    svc.assign(character, "roll", scores, by=owner_of(character), roll=roll)
+    assert AbilityRoll.objects.exists() and AbilityScoreChange.objects.exists()
+    Club.objects.filter(pk=club.pk).update(archived_at=timezone.now() - timedelta(days=31))
+    purge_club(Club.objects.get(pk=club.pk))
+    assert not Club.objects.filter(pk=club.pk).exists()
+    assert not _plain(AbilityRoll).filter(character_id=character.pk).exists()
+    assert not _plain(AbilityScoreChange).filter(character_id=character.pk).exists()
+    connection.check_constraints()
