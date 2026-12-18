@@ -234,6 +234,13 @@ ENTRIES = (
         "AC formulas for SRD Unarmored Defense and Draconic Resilience",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_hit_dice",
+        "seed_srd_features",
+        _d("2026-12-18"),
+        "Hit dice on SRD classes",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)
