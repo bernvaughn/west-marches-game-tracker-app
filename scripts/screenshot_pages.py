@@ -625,6 +625,8 @@ EXCLUDED = {
     # C1 death and archive stub views
     "characters:death": "C1 stub view returning 404.",
     "characters:death_undo": "C1 stub view returning 404.",
+    "character_ac:method": "Stub URL for now; the AC slice replaces this entry.",
+    "character_ac:worn": "Stub URL for now; the worn-marks slice replaces this entry.",
     "character_build:marks": "htmx modal fragment opened from the sheet; a plain GET redirects.",
     "character_build:number_adjust": "htmx modal opened from the sheet; a plain GET redirects.",
     "character_build:number_adjust_key": "htmx modal opened from the sheet; a plain GET redirects.",
