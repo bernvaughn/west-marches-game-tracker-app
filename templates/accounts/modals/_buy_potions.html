@@ -40,7 +40,7 @@
         <div class="fw-medium">{% include "items/_item_name.html" with item=sd.stock.item %}</div>
         <div class="text-muted small">{{ sd.stock.shop.name }} · {% if sd.available >= 999 %}Unlimited{% else %}{{ sd.available }} in stock{% endif %}</div>
       </div>
-      <span class="badge text-bg-primary">{{ sd.price|coins }} each</span>
+      {% with price_text=sd.price|coins|add:" each" %}{% include "components/badge.html" with status="info" text=price_text %}{% endwith %}
     </label>
     {% endfor %}
   </div>

@@ -124,7 +124,6 @@ def test_create_edit_and_confirm_pages_have_a_back_link():
 DATE_RE = re.compile(r"\|date:\s*([\"'])(.*?)\1")
 ALLOWED_DATE_FORMATS = {"DATE_FORMAT", "DATETIME_FORMAT", "j M Y", "l, j M Y", "F Y", "j M"}
 DATE_ALLOWLIST = {
-    ("accounts/templates/accounts/clubs/export.html", '"j M Y H:i"'): L2,
     ("play_sessions/templates/play_sessions/_month_grid.html", '"j F Y"'): (
         "spoken aria-label; test_calendar asserts the full month"
     ),
@@ -229,10 +228,6 @@ def test_empty_value_uses_the_em_dash():
 # ---- Rule 5: empty lists (U660) ----
 
 EMPTY_LIST_ALLOWLIST = {
-    "accounts/templates/accounts/clubs/export.html": L2,
-    "achievements/templates/achievements/year_review.html": L2,
-    "play_sessions/templates/play_sessions/initiative_picker.html": L2,
-    "templates/accounts/dashboard_no_character.html": L2,
     "quests/templates/quests/index.html": "themed quest board (decision 8)",
     "downtime/templates/downtime/play/_jobs.html": "themed chalk board",
     "templates/starting_equipment/magic/step.html": ("sheet notice with role=status"),

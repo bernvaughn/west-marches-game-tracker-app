@@ -35,7 +35,7 @@ items.replacement.replacement_preview. Fits 390 px: the prices stack on a phone.
       {% for place in preview.places %}
         <li class="list-group-item d-flex justify-content-between gap-2">
           <span class="text-break">{{ place.label }}</span>
-          <span class="badge text-bg-secondary align-self-start">{{ place.count }}</span>
+          <span class="align-self-start">{% include "components/badge.html" with status="neutral" text=place.count %}</span>
         </li>
       {% endfor %}
     </ul>
