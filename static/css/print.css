@@ -39,3 +39,17 @@
   .offcanvas, .offcanvas-backdrop, .toast, .wm-toolbar, .wm-row-actions, .wm-skip-link,
   [data-bs-toggle], [role="toolbar"], [role="switch"] { display: none !important; }
 }
+
+/* Area themes (docs/design/AREA_THEMES.md): a themed area prints plain, black on white. */
+@media print {
+  .wm-themed, .wm-themed *, .wm-themed::before, .wm-themed::after,
+  .wm-themed *::before, .wm-themed *::after {
+    background: none !important; box-shadow: none !important; text-shadow: none !important;
+    filter: none !important; rotate: none !important; transform: none !important;
+    translate: none !important; scale: none !important; color: #000 !important;
+    border-color: #000 !important;
+  }
+  .wm-themed { border: 1px solid #000 !important; border-radius: 0 !important; }
+  .wm-themed .wm-print-ink { background-color: #000 !important; }
+  .wm-themed-decor { display: none !important; }
+}
