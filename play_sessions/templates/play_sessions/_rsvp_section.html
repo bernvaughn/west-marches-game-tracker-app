@@ -34,7 +34,7 @@
           {% include "components/member_status.html" with status=member.status show_inactive=True %}
           {% with active_chars=member.active_characters %}
           {% if active_chars %}
-          <small class="text-muted">({% for c in active_chars %}{{ c.name }}{% if can_bring and c.owner_id == membership.id %}{% include "play_sessions/_bringing_button.html" with session=session character=c hinted_pks=hinted_pks %}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %})</small>
+          <small class="text-muted">{% for c in active_chars %}<span class="text-nowrap d-inline-flex align-items-center gap-1">{% include "components/portrait.html" with character=c size="sm" %}{{ c.name }}{% if can_bring and c.owner_id == membership.id %}{% include "play_sessions/_bringing_button.html" with session=session character=c hinted_pks=hinted_pks %}{% endif %}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</small>
           {% endif %}
           {% endwith %}
         </li>

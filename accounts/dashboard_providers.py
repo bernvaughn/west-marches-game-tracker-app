@@ -38,6 +38,7 @@ PROVIDER_FEATURES: dict[str, str] = {
     "next_session": "sessions",
     "last_session": "sessions",
     "newsletter": "newsletter",
+    "goal": "goals",
 }
 
 

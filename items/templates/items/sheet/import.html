@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Import items from CSV - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "items:index" club.slug as index_url %}
+
+{% include "components/page_header.html" with title="Import items from CSV" subtitle=club.name action_url=index_url action_label="Back to catalogue" %}
+
+{% if notice %}
+<div class="alert alert-danger" role="alert">{{ notice }}</div>
+{% endif %}
+
+{% if not plan or plan.file_error %}
+<p class="wm-text-sm text-muted">
+  The first row names the columns. <code>name</code> is required. <code>id</code> matches an
+  item in this club; without it the name is matched, ignoring case.
+  <code>rarity</code>, <code>value_gp</code>, <code>weight_lb</code> and <code>tags</code> change
+  an item. New rows also read <code>magic_type</code> and <code>description</code>. Other columns
+  are ignored. Tags must exist already. Generated items are skipped. You can add up to
+  {{ max_rows }} rows.
+  <a href="{% url 'items:sheet_export_csv' club.slug %}">Download the catalogue as CSV</a> to use as a template.
+</p>
+
+{% if plan.file_error %}
+<div class="alert alert-danger" role="alert">{{ plan.file_error }}</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="mt-3">
+  {% csrf_token %}
+  {% if form.file.errors %}
+  <div class="alert alert-danger" id="import-file-errors">
+    {% for error in form.file.errors %}{{ error }}{% endfor %}
+  </div>
+  {% endif %}
+  <div class="mb-3">
+    <label for="{{ form.file.id_for_label }}" class="form-label">{{ form.file.label }}</label>
+    <input type="file" name="file" id="{{ form.file.id_for_label }}" class="form-control"
+           accept=".csv,text/csv" required
+           {% if form.file.errors %}aria-describedby="import-file-errors" aria-invalid="true"{% endif %}>
+    <div class="form-text">At most 1 MB, saved as CSV UTF-8.</div>
+  </div>
+  <button type="submit" class="btn btn-primary">Upload and preview</button>
+</form>
+
+{% else %}
+
+<p class="fw-semibold" id="import-counts">
+  {{ plan.adds|length }} to add, {{ plan.changes|length }} to change,
+  {{ plan.skips|length }} to skip, {{ plan.errors|length }} error{{ plan.errors|length|pluralize }}
+</p>
+
+{% if not plan.plan_check.ok %}
+<div class="alert alert-warning" role="alert">
+  {{ plan.plan_check.message }} <a href="{% url 'plans' %}">See the plans</a>
+</div>
+{% endif %}
+
+{% if plan.errors %}
+<div class="table-responsive mb-4">
+  <table class="table table-sm table-bordered">
+    <caption class="caption-top fw-semibold">Errors</caption>
+    <thead><tr><th scope="col">Row</th><th scope="col">Column</th><th scope="col">Problem</th></tr></thead>
+    <tbody>
+      {% for e in plan.errors %}
+      <tr><td>{{ e.row }}</td><td>{{ e.column|default:"—" }}</td><td>{{ e.message }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if plan.adds %}
+<div class="table-responsive mb-4">
+  <table class="table table-sm table-bordered">
+    <caption class="caption-top fw-semibold">Items to add</caption>
+    <thead>
+      <tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">Rarity</th>
+          <th scope="col">Value</th><th scope="col">Weight</th><th scope="col">Tags</th></tr>
+    </thead>
+    <tbody>
+      {% for a in plan.adds %}
+      <tr><td>{{ a.row }}</td><td>{{ a.name }}</td><td>{{ a.rarity_text }}</td>
+          <td>{{ a.value_text }}</td><td>{{ a.weight_text }}</td><td>{{ a.tags_text }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if plan.changes %}
+<div class="table-responsive mb-4">
+  <table class="table table-sm table-bordered">
+    <caption class="caption-top fw-semibold">Items to change</caption>
+    <thead>
+      <tr><th scope="col">Row</th><th scope="col">Item</th><th scope="col">Field</th>
+          <th scope="col">Old</th><th scope="col">New</th></tr>
+    </thead>
+    <tbody>
+      {% for c in plan.changes %}{% for field, old, new in c.diffs %}
+      <tr><td>{{ c.row }}</td><td>{{ c.item.name }}</td><td>{{ field }}</td>
+          <td>{{ old }}</td><td>{{ new }}</td></tr>
+      {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if plan.skips %}
+<div class="table-responsive mb-4">
+  <table class="table table-sm table-bordered">
+    <caption class="caption-top fw-semibold">Rows skipped</caption>
+    <thead><tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      {% for s in plan.skips %}
+      <tr><td>{{ s.row }}</td><td>{{ s.name }}</td><td>{{ s.reason }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if plan.ok and plan.has_work %}
+<form method="post" class="d-inline">
+  {% csrf_token %}
+  <input type="hidden" name="signed" value="{{ signed }}">
+  <button type="submit" name="confirm" value="1" class="btn btn-primary">
+    Save {{ plan.adds|length }} add{{ plan.adds|length|pluralize }} and {{ plan.changes|length }} change{{ plan.changes|length|pluralize }}
+  </button>
+</form>
+{% else %}
+<p class="text-muted">
+  {% if plan.errors %}Nothing can be saved until you fix the errors.
+  {% elif not plan.plan_check.ok %}Nothing can be saved because the plan's item limit would be passed.
+  {% else %}Nothing to change.{% endif %}
+</p>
+{% endif %}
+<a href="{% url 'items:sheet_import_csv' club.slug %}" class="btn btn-outline-secondary">Choose another file</a>
+
+{% endif %}
+{% endblock %}

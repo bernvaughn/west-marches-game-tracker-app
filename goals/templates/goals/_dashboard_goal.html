@@ -1,0 +1,32 @@
+{% comment %}Club goal dashboard card (U584){% endcomment %}
+<div id="dashboard-card-goal" class="wm-dashboard-section card wm-card-raised h-100 no-print">
+  <div class="card-header d-flex align-items-center justify-content-between py-2">
+    <h3 class="h6 mb-0 d-flex align-items-center gap-2">
+      {% include "components/icon.html" with name="hammer" %}
+      Club goal
+    </h3>
+  </div>
+  <div class="card-body">
+    <p class="mb-2"><a href="{{ provider_context.detail_url }}" class="fw-semibold">{{ provider_context.goal.name }}</a></p>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <progress class="wm-goal-bar" max="100" value="{{ provider_context.percent }}" aria-label="{{ provider_context.goal.name }}: {{ provider_context.percent }}% built"></progress>
+      <span class="small">{{ provider_context.percent }}% built</span>
+    </div>
+    <h4 class="h6">Top helpers</h4>
+    {% if provider_context.top %}
+    <ul class="wm-goal-helpers mb-2">
+      {% for row in provider_context.top %}
+      <li class="d-flex justify-content-between gap-2"><span>{{ row.name }}</span><span>{{ row.share_text }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted small">Nobody has given yet.</p>
+    {% endif %}
+    {% if provider_context.own_name %}
+    <p class="small mb-3">
+      {% if provider_context.own_text %}{{ provider_context.own_name }}: {{ provider_context.own_text }} of the goal{% else %}{{ provider_context.own_name }} has not given yet.{% endif %}
+    </p>
+    {% endif %}
+    <a class="btn btn-sm btn-primary" href="{{ provider_context.give_url }}">Give</a>
+  </div>
+</div>
