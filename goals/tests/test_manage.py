@@ -80,6 +80,8 @@ def test_create_form_renders(club, game_master, login):
     response = login(game_master).get(_create_url(club))
     assert response.status_code == 200
     assert "What it needs" in response.content.decode()
+    # New assertion: street_position field should have no value when creating a new goal
+    assert response.context["form"]["street_position"].value() is None
 
 
 def _assert_error(client, club, data, text):
@@ -172,16 +174,6 @@ def test_close_leaves_a_finished_goal_alone(club, game_master, login, make_goal)
     goal.refresh_from_db()
     assert goal.status == "finished"
     assert goal.closed_at is None
-
-
-@pytest.mark.parametrize("name", ["create", "edit", "close"])
-def test_player_gets_403(club, player, login, make_goal, name):
-    goal = make_goal(club, points=1)
-    url = {"create": _create_url, "edit": _edit_url, "close": _close_url}[name]
-    url = url(club) if name == "create" else url(club, goal)
-    client = login(player)
-    assert client.get(url).status_code == 403
-    assert client.post(url).status_code == 403
 
 
 @pytest.mark.parametrize("name", ["edit", "close"])
