@@ -1,3 +1,4 @@
+{% load ui %}
 {# Shared rows for subclass and feat lists. Needs rows, club, kind_obj; character_class for subclasses. #}
 <div class="wm-table-scroll">
   <table class="table table-striped align-middle wm-data-table">
@@ -30,15 +31,15 @@
         <td>
           {{ row.name }}
           {% include "character_options/_edition_badge.html" %}
-          {% if row.is_srd %}<span class="badge bg-info text-dark ms-2">SRD</span>{% endif %}
-          {% if not row.is_active %}<span class="badge bg-secondary ms-2">Archived</span>{% endif %}
+          {% if row.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
+          {% if not row.is_active %}{% include "components/badge.html" with status="neutral" text="Archived" %}{% endif %}
           {% if character_class %}<div class="wm-text-sm"><a href="{% url 'character_options:feature_list' club.slug 'subclasses' row.pk %}">Features ({{ row.feature_count }})</a></div>{% endif %}
-          {% if not character_class and row.repeatable %}<span class="badge bg-light text-dark ms-2">Repeatable</span>{% endif %}
+          {% if not character_class and row.repeatable %}{% include "components/badge.html" with status="neutral" text="Repeatable" %}{% endif %}
           {% for t in row.effect_texts %}<div class="wm-text-sm">{{ t }}</div>{% endfor %}
         </td>
         {% if not character_class %}
         <td>{{ row.get_category_display }}</td>
-        <td class="wm-col-optional">{{ row.prerequisite|default:"-" }}</td>
+        <td class="wm-col-optional">{{ row.prerequisite|or_dash }}</td>
         {% endif %}
         <td class="actions wm-row-actions-cell">
           <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ row }}">
@@ -83,11 +84,7 @@
         </td>
       </tr>
       {% empty %}
-      <tr>
-        <td colspan="{% if character_class %}2{% else %}4{% endif %}" class="text-center text-muted py-4">
-          No {{ kind_obj.plural|lower }} yet.
-        </td>
-      </tr>
+      {% with plural=kind_obj.plural|lower %}{% if character_class %}{% include "components/data_table_empty.html" with cols=2 text="No "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% else %}{% include "components/data_table_empty.html" with cols=4 text="No "|add:plural|add:" yet. Add one so players can pick it." action_url=create_url action_label="Add" %}{% endif %}{% endwith %}
       {% endfor %}
     </tbody>
   </table>

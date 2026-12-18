@@ -1,0 +1,3 @@
+summary = "Character option pages and the choices history page have a Back link, and empty lists say what to do next."
+audience = "gm"
+stories = ["U639", "U640", "U641", "U642", "U660"]

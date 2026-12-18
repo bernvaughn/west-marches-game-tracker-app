@@ -154,13 +154,13 @@ NEW_PAGES_2 = {
 
 
 @pytest.mark.story("U666")
-@pytest.mark.story("U683")
+@pytest.mark.story("U698")
 def test_new_pages_are_in_the_list():
     assert NEW_PAGES | NEW_PAGES_2 <= {p.name for p in PAGES}
 
 
 @pytest.mark.story("U666")
-@pytest.mark.story("U683")
+@pytest.mark.story("U698")
 def test_removing_a_page_is_caught(demo):
     """Without a new page, its view is in neither list, unless another page covers it."""
     all_views = _url_names()

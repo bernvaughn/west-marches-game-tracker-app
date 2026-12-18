@@ -6,7 +6,7 @@
 {% block content %}
 {% url "items:enchantment_create" club.slug as create_url %}
 
-{% include "components/page_header.html" with title="Enchantments" subtitle=club.name action_url=create_url action_label="New enchantment" action_icon="magic" %}
+{% include "components/page_header.html" with title="Enchantments" subtitle=club.name action_url=create_url action_label="New enchantment" action_icon="plus-lg" %}
 
 <div id="enchantments-list"
      hx-get="{% url 'items:enchantments' club.slug %}"
