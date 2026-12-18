@@ -50,6 +50,7 @@ FEATURE_KEYS = (
     "recharge",
     "level_table",
     "edition",
+    "effects",
     "options",
 )
 _NUMBER_KEYS = ("uses_kind", "uses_count", "uses_ability", "recharge", "level_table")
@@ -91,6 +92,7 @@ def option_rows(feature) -> list[dict]:
             "description": o.description,
             "sort_order": o.sort_order,
             "is_active": o.is_active,
+            "effects": list(o.effects or []),
         }
         for o in feature.options.order_by("pk")
     ]
@@ -120,6 +122,7 @@ def feature_fields(feature) -> dict:
         "recharge": feature.recharge,
         "level_table": dict(feature.level_table or {}),
         "edition": feature.edition,
+        "effects": list(feature.effects or []),
         "options": option_rows(feature),
     }
 
@@ -127,6 +130,19 @@ def feature_fields(feature) -> dict:
 def _state(d):
     """Default class_role and the number fields in a state stored before they existed."""
     return {"class_role": "any", **number_defaults(), **d} if d else d
+
+
+def _matches(current, stored) -> bool:
+    """Like `state_matches`, but a stored state from before option effects ignores them."""
+    stored_rows = stored.get("options") or []
+    if any("effects" not in row for row in stored_rows):
+        current = {
+            **current,
+            "options": [
+                {k: v for k, v in row.items() if k != "effects"} for row in current["options"]
+            ],
+        }
+    return state_matches(current, stored)
 
 
 def find_feature(club, feature_id):
@@ -161,14 +177,14 @@ def _check_extras(raw, errors):
         errors["uses_count"] = "Uses count must be a whole number."
     if "level_table" in raw and not isinstance(raw["level_table"], dict):
         errors["level_table"] = "Level table must be an object with columns and rows."
-    for key in _LIST_KEYS:
+    for key in (*_LIST_KEYS, "effects"):
         if key in raw and not isinstance(raw[key], list):
-            errors[key] = f"{key} must be a list."
+            errors[key] = f"{key.capitalize()} must be a list."
 
 
 def clean_options(value, errors) -> list[dict] | None:
     """Return cleaned options, or None after adding errors under `options`."""
-    from character_options import rules
+    from character_options import effects, rules
 
     if not isinstance(value, list):
         errors["options"] = "Options must be a list of name and description."
@@ -178,7 +194,7 @@ def clean_options(value, errors) -> list[dict] | None:
         if not isinstance(opt, dict):
             problems.append(f"Option {i} must be an object with a name.")
             continue
-        extra = set(opt) - {"name", "description"}
+        extra = set(opt) - {"name", "description", "effects"}
         if extra:
             problems.append(f"Option {i} has unknown fields: {', '.join(sorted(extra))}.")
         name = opt.get("name")
@@ -198,7 +214,13 @@ def clean_options(value, errors) -> list[dict] | None:
         if name.lower() in seen:
             problems.append(f"Option {i} repeats the name {name}.")
         seen.add(name.lower())
-        cleaned.append({"name": name, "description": desc})
+        item = {"name": name, "description": desc}
+        if "effects" in opt:
+            normalized = effects.normalize(opt["effects"])
+            for message in effects.effect_errors(normalized, source_kind="option"):
+                problems.append(f"Option {i}: {message}")
+            item["effects"] = normalized
+        cleaned.append(item)
     if problems:
         errors["options"] = " ".join(problems)
         return None
@@ -219,7 +241,11 @@ def _check_options_against_choice(final, errors):
 
 def _normalise(raw_values) -> dict:
     """Fill defaults so `rules.validate_feature` sees complete fields."""
+    from character_options import effects
+
     out = dict(raw_values)
+    if "effects" in out:
+        out["effects"] = effects.normalize(out["effects"])
     if isinstance(out.get("name"), str):
         out["name"] = out["name"].strip()
     return out
@@ -296,6 +322,7 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         "choice_count": 0,
         "choice_from": [],
         "class_role": "any",
+        "effects": [],
         **number_defaults(),
     }
     fields.update({k: raw[k] for k in FEATURE_KEYS if k in raw and k not in ("options", "edition")})
@@ -431,7 +458,11 @@ def apply_create(change, actor):
         )
         for i, opt in enumerate(payload.get("options") or []):
             FeatureOption.objects.create(
-                feature=feature, name=opt["name"], description=opt["description"], sort_order=i
+                feature=feature,
+                name=opt["name"],
+                description=opt["description"],
+                effects=opt.get("effects", []),
+                sort_order=i,
             )
     change.applied = feature_fields(feature)
     change.target = feature
@@ -455,7 +486,7 @@ def undo_create(change, actor) -> None:
     feature = find_feature(change.club, (change.applied or {}).get("feature_id"))
     if feature is None:
         raise ChangeNotUndoable("The feature no longer exists")
-    if not state_matches(feature_fields(feature), _state(change.applied)):
+    if not _matches(feature_fields(feature), _state(change.applied)):
         raise ChangeNotUndoable("The feature was edited after it was added")
     blocked = _pick_message(feature, "The feature")
     if blocked:
@@ -539,6 +570,19 @@ def _options_change(before_rows, new_list) -> str:
     return " ".join(parts)
 
 
+def _effects_text(items) -> str:
+    from character_options import effects
+
+    if not items:
+        return "None"
+    return "; ".join(effects.describe(e) for e in items)
+
+
+def _option_effects_text(options) -> str:
+    parts = [f"{o['name']}: {_effects_text(o.get('effects'))}" for o in options]
+    return "; ".join(parts) or "None"
+
+
 def _uses_text(values) -> str:
     from types import SimpleNamespace
 
@@ -591,8 +635,11 @@ def diff_create(change) -> list[DiffRow]:
         ),
     ]
     rows.extend(_number_rows({}, p))
+    rows.append(DiffRow("Effects", "—", _effects_text(p.get("effects"))))
     if p.get("options"):
         rows.append(DiffRow("Options", "—", _options_names(p["options"])))
+        if any(o.get("effects") for o in p["options"]):
+            rows.append(DiffRow("Option effects", "—", _option_effects_text(p["options"])))
     return rows
 
 
@@ -663,8 +710,8 @@ def validate_update(club, raw: dict) -> dict:
             cleaned[k] = options
         elif k == "name":
             cleaned[k] = merged["name"]
-        elif k == "edition":
-            cleaned[k] = merged["edition"]
+        elif k in ("edition", "effects"):
+            cleaned[k] = merged[k]
         else:
             cleaned[k] = raw[k]
     return cleaned
@@ -682,6 +729,8 @@ def _options_same(current_rows, new_list) -> bool:
             new["description"],
             i,
         ):
+            return False
+        if "effects" in new and list(old.get("effects") or []) != new["effects"]:
             return False
     return True
 
@@ -701,13 +750,21 @@ def _sync_options(feature, new_list) -> None:
         obj = existing.get(key)
         if obj is None:
             FeatureOption.objects.create(
-                feature=feature, name=opt["name"], description=opt["description"], sort_order=i
+                feature=feature,
+                name=opt["name"],
+                description=opt["description"],
+                effects=opt.get("effects", []),
+                sort_order=i,
             )
         else:
             obj.description = opt["description"]
             obj.sort_order = i
             obj.is_active = True
-            obj.save(update_fields=["description", "sort_order", "is_active"])
+            fields = ["description", "sort_order", "is_active"]
+            if "effects" in opt:
+                obj.effects = opt["effects"]
+                fields.append("effects")
+            obj.save(update_fields=fields)
         keep.add(key)
     for key, obj in existing.items():
         if key not in keep and obj.is_active:
@@ -723,7 +780,7 @@ def apply_update(change, actor):
     if feature is None:
         raise ChangeInvalid(f"No feature with id {payload['feature_id']}.")
     current = feature_fields(feature)
-    if not state_matches(current, _state(change.before)):
+    if not _matches(current, _state(change.before)):
         raise ChangeInvalid(CHANGED_MESSAGE)
     merged = {k: current[k] for k in _SCALAR_KEYS}
     merged.update({k: payload[k] for k in _SCALAR_KEYS if k in payload})
@@ -751,7 +808,7 @@ def undo_update(change, actor) -> None:
     feature = find_feature(change.club, change.effective_payload["feature_id"])
     if feature is None:
         raise ChangeNotUndoable("The feature no longer exists")
-    if not state_matches(feature_fields(feature), _state(change.applied)):
+    if not _matches(feature_fields(feature), _state(change.applied)):
         raise ChangeNotUndoable("The feature was edited after it was approved")
     before = _state(change.before)
     old_ids = {o["option_id"] for o in before["options"]}
@@ -779,12 +836,15 @@ def undo_update(change, actor) -> None:
         for option in created:
             option.delete()
         for old in before["options"]:
-            feature.options.filter(pk=old["option_id"]).update(
-                name=old["name"],
-                description=old["description"],
-                sort_order=old["sort_order"],
-                is_active=old["is_active"],
-            )
+            restore = {
+                "name": old["name"],
+                "description": old["description"],
+                "sort_order": old["sort_order"],
+                "is_active": old["is_active"],
+            }
+            if "effects" in old:
+                restore["effects"] = old["effects"]
+            feature.options.filter(pk=old["option_id"]).update(**restore)
 
 
 def diff_update(change) -> list[DiffRow]:
@@ -839,6 +899,10 @@ def diff_update(change) -> list[DiffRow]:
             )
         )
     rows.extend(_number_rows(b, p))
+    if "effects" in p:
+        rows.append(
+            DiffRow("Effects", _effects_text(b.get("effects")), _effects_text(p["effects"]))
+        )
     if "options" in p:
         active = [o for o in b.get("options", []) if o["is_active"]]
         rows.append(
@@ -848,6 +912,17 @@ def diff_update(change) -> list[DiffRow]:
                 _options_change(b.get("options", []), p["options"]),
             )
         )
+        with_effects = [o for o in p["options"] if "effects" in o]
+        if with_effects:
+            old = {o["name"].lower(): o for o in b.get("options", [])}
+            before = [old[o["name"].lower()] for o in with_effects if o["name"].lower() in old]
+            rows.append(
+                DiffRow(
+                    "Option effects",
+                    _option_effects_text(before),
+                    _option_effects_text(with_effects),
+                )
+            )
     return rows
 
 
