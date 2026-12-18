@@ -1,0 +1,16 @@
+{% if group %}
+  <dl class="row mb-0">
+    <dt class="col-sm-3">Kind</dt>
+    <dd class="col-sm-9">{{ kind.singular }}</dd>
+    <dt class="col-sm-3">Written as</dt>
+    <dd class="col-sm-9">{{ group.display }}</dd>
+    <dt class="col-sm-3">Characters</dt>
+    <dd class="col-sm-9">{% for c in group.characters %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+    {% if group.suggested %}
+      <dt class="col-sm-3">Suggested</dt>
+      <dd class="col-sm-9">{{ group.suggested.name }}</dd>
+    {% endif %}
+  </dl>
+{% else %}
+  <p class="mb-0">{{ kind.singular }} {{ option.name }} was added from a custom value and has no features yet.</p>
+{% endif %}

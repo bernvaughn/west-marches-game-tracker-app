@@ -22,7 +22,8 @@ class CharacterOptionsConfig(AppConfig):
 
     @staticmethod
     def _register_custom_values(is_admin, register):
-        from accounts import approvals
+        from accounts import approvals, review_inbox
+        from character_options.hooks_inbox import SOURCE
         from character_options.views_custom import approvals_provider
 
         def label(request):
@@ -33,3 +34,4 @@ class CharacterOptionsConfig(AppConfig):
 
         register("items", label, "character_options:custom_values", is_admin, 57, icon="sliders")
         approvals.register(approvals_provider)
+        review_inbox.register(SOURCE)
