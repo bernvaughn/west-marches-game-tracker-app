@@ -14,7 +14,7 @@ Descriptions are short summaries. Spellcasting, weapon, armor and tool training 
 scaling numbers stay as text, except the uses, recharge and level-table fields.
 """
 
-from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
+from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass, raise_score
 
 ASI = "Gain the Ability Score Improvement feat or another feat you qualify for."
 
@@ -575,6 +575,7 @@ MONK = SrdClass(
             "Body and Mind",
             20,
             "Your Dexterity and Wisdom scores increase by 4, to a maximum of 25.",
+            effects=(raise_score("dexterity", 4, 25), raise_score("wisdom", 4, 25)),
         ),
     ),
     subclasses=(

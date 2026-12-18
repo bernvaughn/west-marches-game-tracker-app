@@ -19,7 +19,7 @@ gets no row of its own; the number stays in the text of the feature it scales. S
 training stay as text. Use counts, rests and class-table columns sit in the number fields.
 """
 
-from character_options.srd import SrdClass, SrdFeature, SrdSubclass
+from character_options.srd import SrdClass, SrdFeature, SrdSubclass, raise_score
 
 EDITION = "2014"
 
@@ -173,6 +173,7 @@ BARBARIAN = SrdClass(
             "Primal Champion",
             20,
             "Your Strength and Constitution scores increase by 4. Their maximum is now 24.",
+            effects=(raise_score("strength", 4, 24), raise_score("constitution", 4, 24)),
         ),
     ),
     subclasses=(

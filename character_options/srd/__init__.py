@@ -15,6 +15,7 @@ DATA_NAMES = ("CLASSES", "SPECIES", "BACKGROUNDS", "FEATS")
 class SrdOption:
     name: str
     description: str = ""
+    effects: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class SrdFeature:
     uses_ability: str = ""
     recharge: str = ""
     level_table: dict | None = None
+    effects: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,34 @@ class SrdFeat:
     prerequisite: str = ""
     repeatable: bool = False
     edition: str | None = None
+    effects: tuple = ()
+
+
+def raise_score(ability, value, cap=None):
+    """Return an effect that adds `value` to one ability score."""
+    return {"target": "ability", "key": ability, "amount": "fixed", "value": value, "cap": cap}
+
+
+def raise_choice(count, *, value=1, choose_from=(), same_max=1, cap=None):
+    """Return an effect that lets the player add `value` to `count` ability scores."""
+    return {
+        "target": "ability",
+        "key": "choice",
+        "choose": {"count": count, "from": list(choose_from), "same_max": same_max},
+        "amount": "fixed",
+        "value": value,
+        "cap": cap,
+    }
+
+
+def max_hp_per_level(value=1):
+    """Return an effect that adds `value` max HP per character level."""
+    return {"target": "max_hp", "amount": "per_level", "value": value}
+
+
+def max_hp_per_class_level(value=1):
+    """Return an effect that adds `value` max HP per level in the class."""
+    return {"target": "max_hp", "amount": "per_class_level", "value": value}
 
 
 def module_edition(module):
