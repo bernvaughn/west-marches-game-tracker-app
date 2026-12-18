@@ -1,0 +1,9 @@
+{% autoescape off %}
+A club admin approved your request to join {{ club.name }} on Downtime Market.
+{{ club_url }}
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}

@@ -1,0 +1,3 @@
+summary = "When a club admin approves your request to join, you get an email with a link to the club."
+audience = "everyone"
+stories = ["U586"]
