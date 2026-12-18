@@ -1,4 +1,4 @@
-"""Phone tables: sell junk, stall and points award fit at 390 px (U637)."""
+"""Phone tables: sell junk, stall and points award fit at 390 px (U638)."""
 
 import pytest
 from django.test import Client
@@ -12,7 +12,7 @@ from player_characters.junk import set_junk
 from player_characters.models import Character
 from shops.models import Rotation, Shop
 
-pytestmark = pytest.mark.story("U637")
+pytestmark = pytest.mark.story("U638")
 
 
 def _seed(club):

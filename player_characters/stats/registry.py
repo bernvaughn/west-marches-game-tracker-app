@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from accounts.models import Club
+from player_characters.stats.threshold import waiting_text
 from player_characters.stats.viewer import Viewer
 
 
@@ -92,7 +93,8 @@ def cards_for(
         List of ``{"card": Card, "data": dict}`` for cards that are visible
         and have non-None data. Staff-only cards are dropped for non-staff
         viewers BEFORE calling ``build``. Cards whose feature is off for the
-        club are also skipped.
+        club are also skipped. A board without enough data (see ``threshold``) keeps
+        its rows and gets a ``waiting`` line that the template shows instead.
 
     Raises:
         ValueError: If duplicate keys are found in the provided card list.
@@ -121,5 +123,8 @@ def cards_for(
                 continue
         data = card.build(club, viewer)
         if data is not None:
+            waiting = waiting_text(card.key, data)
+            if waiting:
+                data = {**data, "waiting": waiting}
             result.append({"card": card, "data": data})
     return result

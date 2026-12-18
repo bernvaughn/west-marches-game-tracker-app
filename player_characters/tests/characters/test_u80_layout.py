@@ -46,5 +46,5 @@ def test_full_width_pages(club, login, club_admin):
 @pytest.mark.story("U80")
 def test_directory_columns(club, login, player, character):
     html = login(player).get(reverse("characters:directory", args=[club.slug])).content.decode()
-    ths = re.findall(r"<th>(.*?)</th>", html)
-    assert ths[:4] == ["Name", "Species", "Class", "Level"] and ths[-1] == "Player"
+    ths = re.findall(r"<th(?: [^>]*)?>(.*?)</th>", html)
+    assert ths[:5] == ["Name", "Species", "Class", "Level", "Player"]

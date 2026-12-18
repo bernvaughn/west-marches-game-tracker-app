@@ -1,0 +1,3 @@
+summary = "A stats board now shows only when it has enough data. Until then it keeps its title and a line that says what it will show and when."
+audience = "everyone"
+stories = ["U637"]
