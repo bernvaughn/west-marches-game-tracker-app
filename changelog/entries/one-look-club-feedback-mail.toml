@@ -1,0 +1,3 @@
+summary = "Club, feedback, email and changelog pages now share the same back links, dates, status pills and empty lists. The invite poster has the standard Print button."
+audience = "everyone"
+stories = ["U639", "U640", "U641", "U642", "U644", "U660"]
