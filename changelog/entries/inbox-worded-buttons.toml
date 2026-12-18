@@ -1,0 +1,3 @@
+summary = "Inbox rows name each action: Handled, Close, Reopen, Grant, Decline and Approve. Give coins, items and map credit sit in one Give menu."
+audience = "gm"
+stories = ["U694"]

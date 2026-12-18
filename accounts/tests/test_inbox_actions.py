@@ -87,6 +87,24 @@ def test_buttons_apply_per_status(club, club_admin, msg, login):
         assert f'aria-label="{label}"' in page
 
 
+@pytest.mark.story("U694")
+def test_row_buttons_show_words_and_give_menu(club, club_admin, msg, login):
+    c = login(club_admin)
+    page = c.get(inbox(club)).content.decode()
+    cell = re.findall(r'<td class="actions">.*?</td>', page, re.S)[0]
+    assert "wm-inbox-actions" in cell and "wm-row-actions" not in cell
+    assert "Handled</a>" in cell and "Close</a>" in cell
+    assert "wm-inbox-give-toggle" in cell
+    assert 'data-bs-popper-config=\'{"strategy":"fixed"}\'' in cell
+    assert cell.count('class="dropdown-item"') == 3
+    for kind in ("coins", "items", "map"):
+        assert f'hx-get="{give_url(club, msg, kind)}?filter=' in cell
+    msg.status = "handled"
+    msg.save()
+    cell = re.findall(r'<td class="actions">.*?</td>', c.get(inbox(club)).content.decode(), re.S)[0]
+    assert "Reopen</a>" in cell
+
+
 def test_status_confirm_writes_nothing(club, club_admin, msg, login):
     c = login(club_admin)
     frag = c.get(confirm_url(club, msg, "handled"), **HX).content.decode()

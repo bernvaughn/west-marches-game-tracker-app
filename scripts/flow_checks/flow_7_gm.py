@@ -661,10 +661,12 @@ def gm_inbox_requests(g: Tab):
 
 
 def open_give(g: Tab, needle: str, label: str):
-    btn = row_loc(g, needle).locator(f"a[aria-label='{label}']")
+    row = row_loc(g, needle)
+    btn = row.locator(f"a[aria-label='{label}']")
     if btn.count() == 0:
         g.check(f"{label} button", "button on the row", "missing", False)
         raise MissingControl(label)
+    row.locator(".wm-inbox-give-toggle").first.click()
     btn.first.click()
     ok = g.modal_open() and g.modal_has(label)
     char = g.page.locator("#app-modal select[name=character]").first.input_value()
@@ -844,13 +846,18 @@ def gm_layout_390(g: Tab):
     )
     g.check("bulk bar fits the screen", "right edge <= width", fits, fits)
     small = g.page.evaluate(
-        "Array.from(document.querySelectorAll('#inbox-list .wm-row-actions .btn'))"
+        "Array.from(document.querySelectorAll('#inbox-list .wm-inbox-actions .btn'))"
         ".filter(b => b.offsetParent !== null)"
         ".map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); })"
-        ".filter(s => s < 24).length"
+        ".filter(s => s < 44).length"
     )
+    sticky = g.page.evaluate(
+        "Array.from(document.querySelectorAll('#inbox-list td.actions'))"
+        ".filter(c => getComputedStyle(c).position === 'sticky').length"
+    )
+    g.check("row action cell is not sticky", "0 sticky cells", f"{sticky} sticky", sticky == 0)
     g.check(
-        "row action buttons are tappable", "every button >= 24px", f"{small} smaller", small == 0
+        "row action buttons are tappable", "every button >= 44px", f"{small} smaller", small == 0
     )
 
 

@@ -604,8 +604,10 @@ def test_every_action_link_keeps_label_and_tooltip(
     for cell in re.findall(r'<td class="actions">.*?</td>', page, re.S):
         for match in re.finditer(r"<a([^>]*)>", cell):
             attrs = match.group(1)
-            assert "title=" in attrs, attrs
             assert "aria-label=" in attrs, attrs
+            if "dropdown-item" in attrs:
+                continue  # menu items show their own word
+            assert "title=" in attrs, attrs
             assert "data-wm-tooltip" in attrs, attrs
 
 
