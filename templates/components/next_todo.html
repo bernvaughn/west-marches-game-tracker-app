@@ -1,0 +1,12 @@
+{% if show %}
+<div class="mt-3 pt-2 border-top" data-next-todo>
+  <h3 class="h6 mb-1">Next on your list</h3>
+  {% if row %}
+  <a href="{{ row.url }}"
+    {% if row.modal_url %}hx-get="{{ row.modal_url }}" hx-target="#app-modal .modal-content" data-app-modal{% endif %}>{{ row.label }}</a>
+  {% if row.detail %}<small class="text-muted d-block">{{ row.detail }}</small>{% endif %}
+  {% else %}
+  <p class="mb-0">{{ character.name }} is ready for the next session.</p>
+  {% endif %}
+</div>
+{% endif %}

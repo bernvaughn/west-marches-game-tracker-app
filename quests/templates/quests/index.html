@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static next_todo_tags %}
 {% block title %}Quests{% endblock %}
 {% block content %}
 {% url 'quests:manage' club.slug as manage_url %}
@@ -25,6 +25,7 @@
     </div>
     <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
   </div>
+  {% next_todo character %}
 </section>
 {% include "player_characters/characters/_fanfare_assets.html" %}
 {% endif %}

@@ -23,3 +23,9 @@ def set_wish(character, item, wished: bool):
     else:
         WishlistEntry.objects.filter(character=character, item=item).delete()
     return wished
+
+
+def clear_on_purchase(character, item) -> bool:
+    """Remove the character's wish for a bought item. True when a wish was removed."""
+    deleted, _ = WishlistEntry.objects.filter(character=character, item=item).delete()
+    return deleted > 0
