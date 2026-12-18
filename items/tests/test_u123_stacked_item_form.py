@@ -288,3 +288,55 @@ def test_other_club_admin_404(login, club_admin, other_club, club, item):
     assert c.get(url("create", other_club)).status_code == 404
     item.refresh_from_db()
     assert not item.is_stacked
+
+
+def advanced_tag(body):
+    start = body.index("data-item-advanced")
+    return body[start : body.index(">", start)]
+
+
+@pytest.mark.story("U654")
+def test_advanced_closed_on_create(login, club_admin, club):
+    body = login(club_admin).get(url("create", club)).content.decode()
+    assert "<details" in body
+    assert " open" not in advanced_tag(body)
+    assert "Advanced: stacking and leftovers" in body
+
+
+@pytest.mark.story("U654")
+def test_advanced_closed_on_plain_edit(login, club_admin, club, item):
+    body = login(club_admin).get(url("edit", club, item.pk)).content.decode()
+    assert " open" not in advanced_tag(body)
+
+
+@pytest.mark.story("U654")
+def test_advanced_open_for_stacked_item(login, club_admin, club):
+    item = Item.objects.create(
+        club=club, name="Rope", is_stacked=True, unit_name="ft", value_units=50
+    )
+    body = login(club_admin).get(url("edit", club, item.pk)).content.decode()
+    assert " open" in advanced_tag(body)
+
+
+@pytest.mark.story("U654")
+def test_advanced_open_for_leaves_behind(login, club_admin, club, item):
+    vial = Item.objects.create(club=club, name="Empty vial")
+    item.leaves_behind = vial
+    item.save()
+    body = login(club_admin).get(url("edit", club, item.pk)).content.decode()
+    assert " open" in advanced_tag(body)
+
+
+@pytest.mark.story("U654")
+def test_advanced_open_after_error(login, club_admin, club):
+    r = login(club_admin).post(
+        url("create", club),
+        form(name="Parchment", value_cp="100", is_stacked="on", value_units="10"),
+    )
+    assert " open" in advanced_tag(r.content.decode())
+
+
+@pytest.mark.story("U654")
+def test_modal_has_advanced(login, club_admin, club):
+    body = login(club_admin).get(url("create", club), HTTP_HX_REQUEST="true").content.decode()
+    assert "data-item-advanced" in body

@@ -98,7 +98,15 @@ class AccountsConfig(AppConfig):
             30,
             icon="box-arrow-up",
         )
-        reg("club", "Invited people", "accounts:whitelist", is_admin, 30, icon="person-check")
+        reg(
+            "club",
+            "Invites",
+            "accounts:whitelist",
+            is_admin,
+            30,
+            icon="person-check",
+            also_current=("invites:links", "invites:requests"),
+        )
         reg("club", "Inbox", "accounts:message_inbox", is_admin, 40, icon="inbox")
         reg("club", "Review inbox", "accounts:review_inbox", is_gm_or_admin, 35, icon="inboxes")
         reg("club", "Club settings", "accounts:club_settings", is_admin, 50, icon="gear")

@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from .views import bulk as bulk_views
 from .views import enchantments as enchantment_views
 from .views import picker as picker_views
 from .views import sheet_export, sheet_grid, sheet_import
@@ -16,6 +17,8 @@ urlpatterns = [
     path("spell-scrolls/", spell_scroll_views.spell_scrolls, name="spell_scrolls"),
     # Tag management (club admin only)
     path("bulk-tag/", tag_views.bulk_tag, name="bulk_tag"),
+    path("bulk-untag/", tag_views.bulk_untag, name="bulk_untag"),
+    path("bulk-retire/", bulk_views.bulk_retire, name="bulk_retire"),
     path("tags/", tag_views.tag_list, name="tags"),
     path("tags/new/", tag_views.tag_create, name="tag_create"),
     path("tags/<int:pk>/rename/", tag_views.tag_rename, name="tag_rename"),

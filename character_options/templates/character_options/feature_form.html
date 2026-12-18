@@ -4,7 +4,7 @@
 {% block title %}{{ page_title }} - {{ club.name }}{% endblock %}
 
 {% block content %}
-{% include "components/page_header.html" with title=page_title subtitle=source.name back_url=list_url back_label="Features" %}
+{% include "components/page_header.html" with title=page_title subtitle=source.name back_url=list_url back_label="Back to features" %}
 
 <form method="post" class="wm-form" novalidate>
   {% csrf_token %}

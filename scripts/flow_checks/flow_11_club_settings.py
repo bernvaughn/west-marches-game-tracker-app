@@ -579,7 +579,7 @@ def check_width(server, width, spec, browser, password: str | None = None):
 
         def toggle_state(kind_label):
             card = kind_card(kind_label)
-            badge = card.locator(".badge").first
+            badge = card.locator(".wm-badge").first
             return badge.text_content() if badge.count() else ""
 
         def post_toggle(kind_label, value):

@@ -5,7 +5,7 @@
 
 {% block content %}
 {% url "character_options:list" club.slug kind as list_url %}
-{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label=kind_obj.plural %}
+{% with plural=kind_obj.plural|lower %}{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label="Back to "|add:plural %}{% endwith %}
 
 <form method="post" class="wm-form">
   {% csrf_token %}

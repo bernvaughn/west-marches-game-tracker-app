@@ -1,7 +1,7 @@
 """Tests for email RSVP (E6)."""
 
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.urls import reverse
@@ -409,3 +409,27 @@ def test_token_with_nonexistent_session(client, rsvp_setup):
     assert response.status_code == 200
     content = response.content.decode()
     assert "invalid" in content.lower()
+
+
+@pytest.mark.story("U640")
+def test_confirm_page_dates_use_house_order(client, rsvp_setup):
+    """The confirm page shows the session date as "Saturday, 16 Jan 2099", never "January"."""
+    session = rsvp_setup["session"]
+    session.starts_at = datetime(2099, 1, 16, 15, 0, tzinfo=UTC)
+    session.save()
+    token = _make_member_token(
+        rsvp_setup["player_user"],
+        rsvp_setup["club"],
+        session,
+        rsvp_setup["player_membership"],
+        "yes",
+    )
+    url = reverse("mail_public:email_rsvp", kwargs={"token": token})
+
+    content = client.get(url).content.decode()
+    assert "Friday, 16 Jan 2099" in content
+    assert "January" not in content
+
+    content = client.post(url).content.decode()
+    assert "Confirmed:" in content
+    assert timezone.now().strftime("%b %d, %Y") not in content

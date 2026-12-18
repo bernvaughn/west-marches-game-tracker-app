@@ -1,5 +1,7 @@
 """Builders for session reminder, cancel, and change emails (E5)."""
 
+from django.utils.formats import date_format
+
 from mail.builders import render_email
 from play_sessions.core import to_club_local
 
@@ -22,7 +24,7 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
     time_str = local_start.strftime("%l:%M %p").strip()
     if local_end:
         time_str = f"{time_str} - {local_end.strftime('%l:%M %p').strip()}"
-    date_str = local_start.strftime("%A, %B %d, %Y")
+    date_str = date_format(local_start, "l, j M Y")
 
     detail_rows = [
         {"label": "Date", "value": f"{date_str} at {time_str}"},
@@ -33,6 +35,7 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
         "club": club,
         "session": session,
         "local_start": local_start,
+        "date_str": date_str,
         "local_end": local_end,
         "days": days,
         "location": session.location or "Not specified",
@@ -61,7 +64,7 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
     time_str = local_start.strftime("%l:%M %p").strip()
     if local_end:
         time_str = f"{time_str} - {local_end.strftime('%l:%M %p').strip()}"
-    date_str = local_start.strftime("%A, %B %d, %Y")
+    date_str = date_format(local_start, "l, j M Y")
 
     detail_rows = [
         {"label": "Date", "value": f"{date_str} at {time_str}"},
@@ -72,6 +75,7 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
         "club": club,
         "session": session,
         "local_start": local_start,
+        "date_str": date_str,
         "local_end": local_end,
         "location": session.location or "Not specified",
         "subject": f"Session cancelled: {session.title}",
@@ -98,11 +102,11 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
     local_new_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
     old_time_str = local_old_start.strftime("%l:%M %p").strip()
-    old_date_str = local_old_start.strftime("%A, %B %d, %Y")
+    old_date_str = date_format(local_old_start, "l, j M Y")
     new_time_str = local_new_start.strftime("%l:%M %p").strip()
     if local_new_end:
         new_time_str = f"{new_time_str} - {local_new_end.strftime('%l:%M %p').strip()}"
-    new_date_str = local_new_start.strftime("%A, %B %d, %Y")
+    new_date_str = date_format(local_new_start, "l, j M Y")
 
     detail_rows = [
         {"label": "Old date", "value": f"{old_date_str} at {old_time_str}"},
@@ -114,6 +118,8 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
         "club": club,
         "session": session,
         "local_old_start": local_old_start,
+        "old_date_str": old_date_str,
+        "new_date_str": new_date_str,
         "local_new_start": local_new_start,
         "local_new_end": local_new_end,
         "location": session.location or "Not specified",

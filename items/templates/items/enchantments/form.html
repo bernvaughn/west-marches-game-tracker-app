@@ -5,7 +5,7 @@
 
 {% block content %}
 {% url "items:enchantments" club.slug as list_url %}
-{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label="Enchantments" %}
+{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label="Back to enchantments" %}
 
 <form method="post" class="wm-form" novalidate>
   {% csrf_token %}
@@ -39,6 +39,7 @@
       <div class="mb-3">
         <label for="{{ form.rarity.id_for_label }}" class="form-label">{{ form.rarity.label }}</label>
         {{ form.rarity }}
+        {% if form.rarity.help_text %}<div class="form-text" id="{{ form.rarity.auto_id }}_helptext">{{ form.rarity.help_text }}</div>{% endif %}
         {% if form.rarity.errors %}
         <div class="text-danger mt-1">{{ form.rarity.errors }}</div>
         {% endif %}

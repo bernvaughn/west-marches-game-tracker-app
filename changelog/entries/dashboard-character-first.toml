@@ -1,0 +1,3 @@
+summary = "Your dashboard now opens with your character and your to-do list. Latest awards and My messages show the two newest rows, with See all for the rest."
+audience = "everyone"
+stories = ["U690", "U691"]

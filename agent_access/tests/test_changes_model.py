@@ -790,7 +790,7 @@ def test_diff_rows(gm_connection):
     assert name_row.before == ""
     assert name_row.after == "Diff Shop"
 
-    color_row = next(r for r in rows if r.label == "Color")
+    color_row = next(r for r in rows if r.label == "Colour")
     assert color_row.before == ""
     assert color_row.after == "Forest"
 

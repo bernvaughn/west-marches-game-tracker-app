@@ -5,7 +5,7 @@
 
 {% block content %}
 {% url "items:tags" club.slug as list_url %}
-{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label="Item tags" %}
+{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label="Back to item tags" %}
 
 <form method="post" class="wm-form">
   {% csrf_token %}

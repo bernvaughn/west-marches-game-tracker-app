@@ -37,8 +37,8 @@ def _run(name, *args):
 
 
 def test_registry_shape():
-    assert len(ENTRIES) == 23
-    assert len({e.key for e in ENTRIES}) == 23
+    assert len(ENTRIES) == 26
+    assert len({e.key for e in ENTRIES}) == 26
     for e in ENTRIES:
         assert e.command in e.run
     assert next(e for e in ENTRIES if e.command == "assign_club_owners").done is not None
@@ -71,9 +71,9 @@ def test_record_catch_up(club):
     with override_settings(APP_VERSION="v1.2.3"):
         keys = record_catch_up(club, "seed_item_weights")
         record_catch_up(club, "seed_item_weights")
-    assert keys == ["item_weights_gear", "item_weights_all", "bundle_weights"]
+    assert keys == ["item_weights_gear", "item_weights_all", "bundle_weights", "srd_item_weights"]
     rows = ClubCatchUp.objects.filter(club=club)
-    assert rows.count() == 3
+    assert rows.count() == 4
     assert {(r.source, r.app_version) for r in rows} == {("command", "v1.2.3")}
     with pytest.raises(ValueError):
         record_catch_up(club, "no_such_command")
