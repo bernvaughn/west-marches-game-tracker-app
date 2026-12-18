@@ -23,14 +23,15 @@ from types import MappingProxyType
 
 from django.db.models import Prefetch, Q
 
+from character_options import effects as effect_rules
 from character_options import rules
 from character_options.editions import club_edition, edition_q
 from character_options.models import Feat, FeatureOption, OptionFeature, Subclass
 from core import request_memo
 from player_characters.classes import class_rows
-from player_characters.sheet import ability_modifier, format_modifier
+from player_characters.sheet import format_modifier
 
-from .models import CharacterChoice, ProficiencyMark
+from .models import CharacterChoice, NumberAdjustment, ProficiencyMark
 
 MARKED_BY_HAND = "Marked by hand"
 SOURCE_ORDER = {"class": 0, "subclass": 1, "species": 2, "background": 3, "feat": 4}
@@ -129,6 +130,8 @@ class BuildState:
     subclasses: dict
     feats: tuple
     chosen_subclasses: dict = field(default_factory=dict)
+    adjustments: dict = field(default_factory=lambda: MappingProxyType({}))
+    parts_slots: dict = field(default_factory=lambda: MappingProxyType({}))
 
 
 def _source(feature):
@@ -184,7 +187,7 @@ def load_build(character):
 
 
 def _load_build(character):
-    """Load a snapshot of the character's build in about six queries."""
+    """Load a snapshot of the character's build in about seven queries."""
     levels = tuple(class_levels(character))
     total = total_level(character)
     class_ids = [cl.character_class.pk for cl in levels]
@@ -224,6 +227,11 @@ def _load_build(character):
         )
     }
     marks = tuple(ProficiencyMark.objects.filter(character=character))
+    adjustments = {}
+    if character.pk is not None:
+        adjustments = {
+            (a.target, a.key): a for a in NumberAdjustment.objects.filter(character=character)
+        }
     subclasses = {}
     if class_ids:
         for sub in Subclass.objects.for_club(club).filter(
@@ -274,6 +282,11 @@ def _load_build(character):
     active.sort(key=_sort_key)
 
     slots = tuple(slot for feature in active for slot in slots_for(feature))
+    parts_slots = {
+        feature.pk: picks_by_slot[(feature.pk, 0)]
+        for feature in active
+        if not feature.choice_kind and (feature.pk, 0) in picks_by_slot
+    }
     return BuildState(
         character=character,
         levels=levels,
@@ -285,6 +298,8 @@ def _load_build(character):
         subclasses=MappingProxyType({cid: tuple(subs) for cid, subs in subclasses.items()}),
         feats=feats,
         chosen_subclasses=MappingProxyType(chosen),
+        adjustments=MappingProxyType(adjustments),
+        parts_slots=MappingProxyType(parts_slots),
     )
 
 
@@ -418,6 +433,9 @@ def proficiencies(character, *, build=None):
             add_skill(pick.skill, "proficient", feature.name)
         elif pick.skill and feature.choice_kind == "expertise":
             add_skill(pick.skill, "expertise", feature.name)
+    for obj, parts in _effect_sources(state):
+        for effect in obj.effects:
+            _add_proficiency_effect(effect, parts, obj.name, add_skill, add_save)
     for mark in state.marks:
         if mark.kind == ProficiencyMark.Kind.SKILL:
             add_skill(mark.key, mark.level, MARKED_BY_HAND)
@@ -427,6 +445,61 @@ def proficiencies(character, *, build=None):
         skills={k: SkillProficiency(lvl, tuple(src)) for k, (lvl, src) in skills.items()},
         saves={k: tuple(v) for k, v in saves.items()},
     )
+
+
+def _effect_sources(state):
+    """Return (object with effects, parts) for granted features, then picked feats and options."""
+    found = []
+    for feature in state.features:
+        row = state.parts_slots.get(feature.pk)
+        if feature.effects:
+            found.append((feature, row.parts if row is not None else {}))
+    for feature, pick in _active_picks(state):
+        obj = pick.feat if feature.choice_kind == "feat" else pick.option
+        if obj is not None and obj.effects:
+            found.append((obj, pick.parts))
+    return found
+
+
+def _add_proficiency_effect(effect, parts, name, add_skill, add_save):
+    """Add the proficiency or expertise an effect grants. Other effects add nothing here."""
+    amount = effect.get("amount")
+    if amount not in ("proficient", "expertise"):
+        return
+    key = effect.get("key")
+    keys = [key]
+    if key == effect_rules.CHOICE:
+        keys = effect_rules.chosen_keys(effect, parts) or []
+    for one in keys:
+        if effect.get("target") == "skill":
+            add_skill(one, "expertise" if amount == "expertise" else "proficient", name)
+        elif effect.get("target") == "save" and amount == "proficient":
+            add_save(one, name)
+
+
+@dataclass(frozen=True)
+class PendingParts:
+    """A pick or granted feature whose choice effects have no valid parts yet."""
+
+    feature: object
+    slot: int
+    source: object
+    effect_ids: tuple
+
+
+def pending_parts(character, *, build=None):
+    """Return the choices whose parts are missing, for effects that would count.
+
+    A choice on a hand-entered number is not pending for a granted feature or an
+    older pick, because it would add nothing.
+    """
+    from character_build import numbers
+
+    state = _state(character, build)
+    return [
+        PendingParts(feature, slot, source, ids)
+        for source, feature, slot, ids in numbers.pending_sources(state)
+    ]
 
 
 @dataclass(frozen=True)
@@ -457,13 +530,14 @@ def save_rows(character, *, build=None):
     """Return the six saving throw rows. A blank score gives a dash."""
     state = _state(character, build)
     profs = proficiencies(character, build=state)
-    bonus = proficiency_bonus(state.total)
+    from character_build import numbers
+
+    worked = numbers.sheet_numbers(character, build=state)
     rows = []
     for key, label in rules.SAVES:
-        score = getattr(character, key)
-        base = ability_modifier(score)
+        score = worked[("ability", key)].total
         proficient = key in profs.saves
-        mod = None if base is None else base + (bonus if proficient else 0)
+        mod = worked[("save", key)].total
         rows.append(
             SaveRow(
                 key,
@@ -480,17 +554,17 @@ def save_rows(character, *, build=None):
 
 
 def skill_rows(character, *, build=None):
-    """Return the 18 skill rows. Ability modifier plus the bonus, twice for expertise."""
+    """Return the 18 skill rows, worked from the sheet numbers."""
     state = _state(character, build)
     profs = proficiencies(character, build=state)
-    bonus = proficiency_bonus(state.total)
+    from character_build import numbers
+
+    worked = numbers.sheet_numbers(character, build=state)
     rows = []
     for key, label, ability in rules.SKILLS:
-        base = ability_modifier(getattr(character, ability))
         prof = profs.skills.get(key)
         expertise = prof is not None and prof.level == "expertise"
-        factor = 2 if expertise else 1 if prof else 0
-        mod = None if base is None else base + factor * bonus
+        mod = worked[("skill", key)].total
         rows.append(
             SkillRow(
                 key,
@@ -511,6 +585,7 @@ __all__ = [
     "ChoiceSlot",
     "ClassLevel",
     "FeatureRow",
+    "PendingParts",
     "Proficiencies",
     "SaveRow",
     "SkillProficiency",
@@ -522,6 +597,7 @@ __all__ = [
     "class_levels",
     "load_build",
     "pending_choices",
+    "pending_parts",
     "proficiencies",
     "proficiency_bonus",
     "save_rows",
