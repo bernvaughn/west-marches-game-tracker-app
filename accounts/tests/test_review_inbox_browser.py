@@ -111,3 +111,63 @@ def test_keys_move_decide_and_ignore_text_fields(
             page.wait_for_url("**/open/three/")
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+def test_touch_buttons_decide_and_hint_is_hidden(
+    transactional_db, live_server, club, game_master, source
+):
+    client = Client()
+    client.force_login(game_master)
+    session_id = client.cookies["sessionid"].value
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(
+            viewport={"width": 390, "height": 800}, has_touch=True, is_mobile=True
+        )
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{club.slug}/accounts/review/")
+            page.wait_for_load_state("networkidle")
+            assert not page.locator(".wm-key-hint").is_visible()
+            buttons = page.locator("[data-inbox-row] .btn")
+            for i in range(buttons.count()):
+                box = buttons.nth(i).bounding_box()
+                assert box["height"] >= 44 and box["width"] >= 44
+
+            page.locator("[data-inbox-row]").nth(1).locator("[data-inbox-reject]").tap()
+            _wait_for(page, _ready("two"))
+            _wait_for(page, "document.activeElement.id === 'inbox-reason'")
+
+            page.locator("[data-inbox-row]").nth(0).locator("[data-inbox-approve]").tap()
+            _wait_for(page, "document.querySelectorAll('[data-inbox-row]').length === 2")
+            assert [c["action"] for c in source.calls] == ["approve"]
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+def test_list_uses_the_page_width_on_desktop(
+    transactional_db, live_server, club, game_master, source
+):
+    client = Client()
+    client.force_login(game_master)
+    session_id = client.cookies["sessionid"].value
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{club.slug}/accounts/review/")
+            page.wait_for_load_state("networkidle")
+            assert page.locator("#inbox-list").bounding_box()["width"] > 900
+        finally:
+            browser.close()
