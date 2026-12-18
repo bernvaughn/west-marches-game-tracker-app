@@ -8,7 +8,7 @@ from character_build.models import ClubAbilityRules
 from character_build.tests.ability_factories import KEYS, rolled
 from player_characters.models import Character
 
-pytestmark = pytest.mark.story("U713")
+pytestmark = pytest.mark.story("U718")
 
 
 def scores(*values):

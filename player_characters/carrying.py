@@ -14,6 +14,7 @@ rounded once at the end (half-up). This avoids drift from per-row rounding.
 from decimal import Decimal
 from fractions import Fraction
 
+from character_build import numbers
 from items.weights import item_weight_exact, round_hundredths
 
 
@@ -50,12 +51,13 @@ def calculate_carried_weight(inventory_rows, character=None, club_weight_setting
 
 
 def default_capacity(character) -> int | None:
-    """Default carrying capacity in hundredths of a pound: 15 x Strength.
+    """Default carrying capacity in hundredths of a pound: 15 x worked Strength.
 
     Returns None when Strength is blank.
     """
-    if character.strength is not None:
-        return character.strength * 15 * 100
+    strength = numbers.ability_scores(character)["strength"]
+    if strength is not None:
+        return strength * 15 * 100
     return None
 
 
@@ -63,7 +65,7 @@ def carrying_capacity(character) -> int | None:
     """Carrying capacity for the character.
 
     Manual override (carrying_capacity_lb) replaces default if set.
-    Otherwise uses 15 x Strength.
+    Otherwise uses 15 x worked Strength.
     """
     if character.carrying_capacity_lb is not None:
         return character.carrying_capacity_lb * 100

@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('accounts', '0024_site_feedback_status'),
-        ('character_build', '0003_parts_and_adjustments'),
+        ('character_build', '0004_move_perception_bonus'),
         ('player_characters', '0026_character_ability_method'),
     ]
 
