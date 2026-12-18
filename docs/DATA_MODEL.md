@@ -437,3 +437,11 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 1. **Multiclass seam.** `character_build.build.class_levels(character)` (built in C2) is the only map from a character to its classes and levels. Today it returns one row from `class_option` and the total level. Nothing else reads `character.class_option` for features, so multiclass adds rows there and nowhere else.
 2. **Protect, then archive.** Picks and history keep PROTECT links to features and picked values. A used option, subclass, feat or feature cannot be deleted. It is archived with `is_active`, and its stored picks stay.
 3. **Own club link.** `OptionFeature` has its own `club` FK, because one `club_path` cannot cover four source FKs.
+
+## Decisions: ability score methods (Round 118)
+
+- `Character.ability_method` says how the six stored scores were made: `roll`, `array`, `point_buy` or `free`. Blank means entered by hand.
+- A blank method keeps a hand base: only picks made after the switch add to it. A set method gives a computed base, and every effect adds. The Numbers panel names the method on the base line.
+- `ClubAbilityRules` (one per club, created on first save) holds the four method switches, the point buy budget and the roll formula. Without a row, the defaults apply.
+- `AbilityRoll` and `AbilityScoreChange` are append-only, with PROTECT on the character. A roll is kept for good. Undo writes an `undone` row and never touches a roll.
+- The rules live in `core/dice.py`, `character_build/ability_methods.py` and `character_build/ability_scores.py`.
