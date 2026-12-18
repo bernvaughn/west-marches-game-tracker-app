@@ -1,0 +1,3 @@
+summary = "Your sheet can now work out your armor class from the armor you wear and from features such as Unarmored Defense, and show the sum. Press \"Work out my AC\" to switch, and go back to your own number within 24 hours."
+audience = "everyone"
+stories = ["U727", "U728", "U729"]
