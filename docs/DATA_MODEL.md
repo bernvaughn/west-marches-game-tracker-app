@@ -438,7 +438,7 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 2. **Protect, then archive.** Picks and history keep PROTECT links to features and picked values. A used option, subclass, feat or feature cannot be deleted. It is archived with `is_active`, and its stored picks stay.
 3. **Own club link.** `OptionFeature` has its own `club` FK, because one `club_path` cannot cover four source FKs.
 
-## Decisions: ability score methods (Round 119)
+## Decisions: ability score methods (Round 120)
 
 - `Character.ability_method` says how the six stored scores were made: `roll`, `array`, `point_buy` or `free`. Blank means entered by hand.
 - A blank method keeps a hand base: only picks made after the switch add to it. A set method gives a computed base, and every effect adds. The Numbers panel names the method on the base line.
