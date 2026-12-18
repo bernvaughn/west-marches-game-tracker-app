@@ -16,5 +16,5 @@
 <p class="wm-sheet-note">{{ history_total }} sessions in total (showing the most recent 50).</p>
 {% endif %}
 {% else %}
-<p class="wm-sheet-note">No sessions played yet.</p>
+{% include "components/empty_state.html" with compact=True text="No sessions played yet. Sessions show here after the GM takes attendance." icon="calendar-check" %}
 {% endif %}

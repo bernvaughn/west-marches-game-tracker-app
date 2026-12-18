@@ -29,6 +29,8 @@
     </ul>
   {% endfor %}
   {% if show_srd_credit %}
-    <p class="wm-sheet-note wm-build-credit">Includes material from the <a href="{{ srd_source_url }}">SRD 5.2.1</a> by Wizards of the Coast LLC, under <a href="{{ srd_license_url }}">CC-BY-4.0</a>.</p>
+    {% for credit in srd_credits %}
+      <p class="wm-sheet-note wm-build-credit">{{ credit.text|urlize }}</p>
+    {% endfor %}
   {% endif %}
 </section>

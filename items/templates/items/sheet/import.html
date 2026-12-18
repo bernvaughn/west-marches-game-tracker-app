@@ -5,7 +5,7 @@
 {% block content %}
 {% url "items:index" club.slug as index_url %}
 
-{% include "components/page_header.html" with title="Import items from CSV" subtitle=club.name action_url=index_url action_label="Back to catalogue" %}
+{% include "components/page_header.html" with title="Import items from CSV" subtitle=club.name back_url=index_url back_label="Back to catalogue" %}
 
 {% if notice %}
 <div class="alert alert-danger" role="alert">{{ notice }}</div>

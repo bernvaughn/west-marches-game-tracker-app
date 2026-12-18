@@ -93,8 +93,8 @@ _SRD_KITS = {
             ("Shortbow", 2500, "🏹", "fine", "", 1, False, ""),
             ("Arrows", 100, "🏹", "trivial", "", 20, False, ""),
             # gaming_set: one gaming set (same as above); Dice is the default
-            ("Dice (Gaming Set)", 100, "🎲", "trivial", "", 1, True, "gaming_set"),
-            ("Playing Cards (Gaming Set)", 100, "🎴", "trivial", "", 1, True, "gaming_set"),
+            ("Dice (Gaming Set)", 10, "🎲", "trivial", "", 1, True, "gaming_set"),
+            ("Playing Cards (Gaming Set)", 50, "🎴", "trivial", "", 1, True, "gaming_set"),
             ("Dragonchess (Gaming Set)", 100, "♟️", "trivial", "", 1, True, "gaming_set"),
             ("Three-Dragon Ante (Gaming Set)", 100, "🃏", "trivial", "", 1, True, "gaming_set"),
             ("Healer's Kit", 500, "🩹", "standard", "", 1, False, ""),

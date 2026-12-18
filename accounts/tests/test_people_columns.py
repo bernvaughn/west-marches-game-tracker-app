@@ -99,6 +99,7 @@ def test_query_count_is_fixed(club, admin, client):
 
     for i in range(2):
         played(club, member(club, f"p{i}"), session(club, 5 + i))
+    count()  # warm one-time caches
     small = count()
     for i in range(2, 6):
         played(club, member(club, f"p{i}"), session(club, 5 + i))

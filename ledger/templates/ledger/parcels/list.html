@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load coins %}
 
+{% block title %}Loot parcels{% endblock %}
+
 {% block content %}
-<div class="page-header">
-  <h1>Loot parcels</h1>
-</div>
-<p><a href="{% url 'ledger:parcel_create' club.slug %}" class="btn btn-primary">New parcel</a></p>
+{% url 'ledger:parcel_create' club.slug as new_url %}
+{% include "components/page_header.html" with title="Loot parcels" action_url=new_url action_label="New parcel" action_icon="plus-lg" %}
 
 {% if parcels %}
 <div class="table-responsive position-relative">
@@ -17,19 +17,19 @@
       {% for parcel in parcels %}
       <tr>
         <th scope="row"><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}">{{ parcel.name }}</a><br><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}" class="btn btn-sm btn-outline-secondary mt-1">Edit<span class="visually-hidden"> {{ parcel.name }}</span></a></th>
-        <td>{% if parcel.coins %}{{ parcel.coins|coins }}{% else %}None{% endif %}</td>
+        <td>{% if parcel.coins %}{{ parcel.coins|coins }}{% else %}—{% endif %}</td>
         <td>
           {% for line in parcel.lines.all %}
             <div>{{ line.quantity }} &times; {{ line.item.name }}{% if line.item.retired %} (retired){% endif %}</div>
-          {% empty %}None{% endfor %}
+          {% empty %}—{% endfor %}
         </td>
-        <td>{{ parcel.updated|date:"j M Y" }}</td>
+        <td>{{ parcel.updated|date }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 {% else %}
-<p>No parcels yet. <a href="{% url 'ledger:parcel_create' club.slug %}">Create one</a>.</p>
+{% include "components/empty_state.html" with text="No parcels yet. Make one to hand out loot after a session." icon="box-seam" action_url=new_url action_label="New parcel" action_class="btn-outline-primary" %}
 {% endif %}
 {% endblock %}

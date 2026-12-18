@@ -30,7 +30,7 @@
       <tr>
         <th scope="row">
           <details>
-            <summary>Week of {{ week.start|date:"j M Y" }}</summary>
+            <summary>Week of {{ week.start|date }}</summary>
             {% if week.sources %}
             <ul class="list-unstyled small mb-0">
               {% for s in week.sources %}
@@ -38,7 +38,7 @@
               {% endfor %}
             </ul>
             {% else %}
-            <p class="small mb-0">No coins moved.</p>
+            {% include "components/empty_state.html" with compact=True text="No coins moved." icon="graph-up" %}
             {% endif %}
           </details>
         </th>
@@ -52,6 +52,7 @@
 </div>
 
 <h2 class="h5 mt-4">Totals for the last {{ weeks }} weeks</h2>
+{% if flows.coins_in or flows.coins_out %}
 <div class="wm-table-scroll">
   <table class="table table-sm wm-data-table">
     <thead>
@@ -82,6 +83,9 @@
     </tfoot>
   </table>
 </div>
+{% else %}
+{% include "components/empty_state.html" with text="No coins moved in these weeks. Totals show here once characters earn or spend coins." icon="graph-up" %}
+{% endif %}
 
 <h2 class="h5 mt-4">Average wealth by level</h2>
 <p class="small">Coins plus items held on each date. Items count at today's values. A level with fewer than 2 characters on a date shows —.</p>
@@ -91,7 +95,7 @@
     <thead>
       <tr>
         <th scope="col">Level</th>
-        {% for d in wealth.dates %}<th scope="col">{{ d|date:"j M Y" }}</th>{% endfor %}
+        {% for d in wealth.dates %}<th scope="col">{{ d|date }}</th>{% endfor %}
       </tr>
     </thead>
     <tbody>
@@ -107,6 +111,6 @@
   </table>
 </div>
 {% else %}
-<p>No level has 2 or more characters yet.</p>
+{% include "components/empty_state.html" with text="No level has 2 or more characters yet. Averages show once two characters share a level." icon="graph-up" %}
 {% endif %}
 {% endblock %}
