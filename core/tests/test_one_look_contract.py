@@ -45,7 +45,7 @@ def test_print_button_submit_mode():
     assert "data-wm-print" not in html
 
 
-@pytest.mark.story("U646")
+@pytest.mark.story("U660")
 def test_empty_state_compact_and_action_class():
     base = {"text": "Nothing.", "action_url": "/x/", "action_label": "Go"}
     plain = render_to_string("components/empty_state.html", base)
@@ -60,7 +60,7 @@ def test_empty_state_compact_and_action_class():
     assert "btn-primary" not in compact
 
 
-@pytest.mark.story("U646")
+@pytest.mark.story("U660")
 def test_data_table_empty_renders_the_panel():
     html = render_to_string("components/data_table_empty.html", {"cols": 4, "text": "No lines."})
     assert 'colspan="4"' in html

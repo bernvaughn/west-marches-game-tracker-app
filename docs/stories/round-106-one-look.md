@@ -35,28 +35,28 @@
 - "Add another item" and "Add another coin" are outline buttons.
 - "Review Batch" is an outline button in the sheet and on the page.
 
-**U646 Every empty list shows the dashed panel and the next step.** As a player or game master, I want an empty list to say what to do next, so that I am not left with a blank table. *(design)*
+**U660 Every empty list shows the dashed panel and the next step.** As a player or game master, I want an empty list to say what to do next, so that I am not left with a blank table. *(design)*
 - An empty page list shows the empty state. A card or side panel shows the compact one.
 - An empty table shows the dashed panel in its body, not a bare header.
 - The line says what happens next. An action shows only to someone who can take it.
 
-**U647 One spelling and one sign-in word.** As a player, I want the same words on every page, so that the site reads as one product. *(design)*
+**U661 One spelling and one sign-in word.** As a player, I want the same words on every page, so that the site reads as one product. *(design)*
 - The site says "colour", "Sign in", "Sign out" and "GM notes".
 - Game text and code names do not change.
 
-**U648 A hint explains the two rarity scales.** As a game master, I want the rarity field to explain its scale, so that I pick the right one. *(design)*
+**U662 A hint explains the two rarity scales.** As a game master, I want the rarity field to explain its scale, so that I pick the right one. *(design)*
 - The item rarity help says everyday goods use Trivial to Exotic and magic items use Common to Legendary.
 - The enchantment rarity help says enchantments use the magic item scale.
 
-**U649 Checkbox help text sits under its label on a phone.** As a player on a phone, I want a checkbox, its label and its help in a tidy block, so that I can read and tap it. *(design)*
+**U663 Checkbox help text sits under its label on a phone.** As a player on a phone, I want a checkbox, its label and its help in a tidy block, so that I can read and tap it. *(design)*
 - Below 576 px the box is in column 1 and the label in column 2.
 - The help text and errors sit under the label in column 2.
 - The tap target stays at least 44 px.
 
-**U650 The screenshot tool passes two-factor for site admin pages.** As a developer, I want the screenshot tool to pass the two-factor gate, so that I can capture site admin pages. *(design)*
+**U664 The screenshot tool passes two-factor for site admin pages.** As a developer, I want the screenshot tool to pass the two-factor gate, so that I can capture site admin pages. *(design)*
 - A role that meets the gate passes setup or verify with the flow helpers.
 - A capture that lands on a two-factor page by mistake prints FAIL.
 
-**U651 Checks keep every page on the shared look.** As a developer, I want tests that fail when a page drifts, so that the look stays the same. *(design)*
+**U665 Checks keep every page on the shared look.** As a developer, I want tests that fail when a page drifts, so that the look stays the same. *(design)*
 - A test fails on a raw date format, a raw badge class or a hand-written print button.
 - A test fails on a header-only table or a wrong word.
