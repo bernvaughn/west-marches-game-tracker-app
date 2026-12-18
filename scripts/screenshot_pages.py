@@ -471,6 +471,13 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "rewards:character_rewards": "Stub view until its slice builds the page.",
+    "rewards:decline": "Stub view until its slice builds the page.",
+    "rewards:grant": "Stub view until its slice builds the page.",
+    "rewards:grant_undo": "Stub view until its slice builds the page.",
+    "rewards:mark_nothing": "Stub view until its slice builds the page.",
+    "rewards:outside_dismiss": "Stub view until its slice builds the page.",
+    "rewards:request_new": "Stub view until its slice builds the page.",
     "characters:bulk_award_loot": "Fragment for one container row; needs an item id.",
     "ledger:parcel_delete": "POST only.",
     "accounts:home_pin": "POST only.",
