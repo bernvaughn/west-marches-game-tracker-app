@@ -88,8 +88,9 @@ def test_slips_print_shows_portraits(club, cast, login, player):
     q = "&".join(f"characters={c.pk}" for c in cast[:2])
     url = reverse("characters:slips_print", args=[club.slug]) + "?" + q
     html = _html(login(player), url)
-    assert html.count("wm-portrait--sm") == 2
-    assert ART in html
+    slips = html.split('class="wm-slip-sheet"', 1)[1]
+    assert slips.count("wm-portrait--sm") == 2
+    assert ART in slips
     assert not re.search(r'<span class="wm-portrait[^>]*style=', html)
 
 
