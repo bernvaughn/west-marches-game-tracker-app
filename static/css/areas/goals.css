@@ -41,6 +41,13 @@
 }
 .goal-give .btn { justify-self: start; }
 
+/* Dark mode overrides for goals (D4) */
+[data-bs-theme="dark"] .goal-give-warning {
+  background: var(--wm-warning-bg);
+  border-left-color: var(--wm-warning);
+  color: var(--wm-text);
+}
+
 /* == rewards (S4) == */
 
 .wm-goal-rewards .wm-goal-reward-row {

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load once %}
+{% load once static %}
 {% block title %}Wrap up {{ session.title }} - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Wrap up this session" back_url=back_url back_label=session.title %}
@@ -28,14 +28,21 @@
   </form>
 </details>
 {% else %}
+{% if form.marked %}
 {% include "ledger/_parcel_picker.html" %}
+<p class="mb-2" data-who-played><strong>Who played (<span data-who-count>{{ form.played_count }}</span>)</strong></p>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  {% for row in form.rows %}<span data-who-chip="{{ row.character.pk }}" {% if not row.is_played %}hidden{% endif %}>{% include "components/character_chip.html" with name=row.character.name %}</span>{% endfor %}
+</div>
+{% else %}
+<p>No one is marked as played yet.</p>
+<p><a class="btn btn-primary" href="{{ attendance_url }}">Take attendance</a></p>
+{% endif %}
 
 <form method="post" class="wm-form" data-submit-once>
   {% csrf_token %}{% once_token %}
   {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-  {% if not form.rows %}
-  <p class="text-muted">No member answered yes yet. <a href="{{ attendance_url }}">Take attendance</a> first.</p>
-  {% endif %}
+  <fieldset {% if not form.marked %}disabled{% endif %}>
 
   <div class="row g-2 mb-3">
     <div class="col-12 col-md-6">
@@ -54,7 +61,7 @@
   </div>
 
   {% for row in form.rows %}
-  <fieldset class="mb-4">
+  <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}">
     <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span></legend>
     <div class="row g-2">
       <div class="col-12">
@@ -92,8 +99,10 @@
   {% if form.locations %}
   <div class="row g-2 mb-3">
     <div class="col-12 col-md-8">
-      <label class="form-label" for="{{ form.locations.id_for_label }}">{{ form.locations.label }}</label>
-      {{ form.locations }}{{ form.locations.errors }}
+      <fieldset>
+        <legend class="form-label fs-6">{{ form.locations.label }}</legend>
+        {{ form.locations }}{{ form.locations.errors }}
+      </fieldset>
     </div>
     <div class="col-12 col-md-4">
       <label class="form-label" for="{{ form.credit_kind.id_for_label }}">{{ form.credit_kind.label }}</label>
@@ -102,10 +111,14 @@
   </div>
   {% endif %}
 
+  <div class="alert alert-info" id="wrapup-give" aria-live="polite" data-wrapup-give>{{ give_text }}</div>
+
   <div class="wm-form-actions">
-    <button class="btn btn-primary" type="submit">Save wrap-up</button>
+    <button class="btn {% if form.marked %}btn-primary{% else %}btn-outline-secondary{% endif %}" type="submit">Save wrap-up</button>
     <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
   </div>
+  </fieldset>
 </form>
+<script src="{% static 'js/wrapup_summary.js' %}" defer></script>
 {% endif %}
 {% endblock %}

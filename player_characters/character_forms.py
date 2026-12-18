@@ -1,3 +1,5 @@
+import json
+
 from django import forms
 from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
@@ -17,6 +19,7 @@ from .models import (
     PRONOUNS_CHOICES,
     Character,
 )
+from .xp_levels import XP_THRESHOLDS, base_xp, xp_note
 
 ABILITY_HELP = "Whole number from 1 to 30. Leave blank until you choose."
 ABILITY_HELP_ID = "ability-help"
@@ -269,6 +272,7 @@ class CharacterForm(forms.ModelForm):
             self.fields["portrait_color"].required = False
 
         self._setup_starting_level(club)
+        self._setup_xp_note()
 
         self.saved_values = dict(self.initial)
         self._match_saved_dropdowns()
@@ -349,6 +353,10 @@ class CharacterForm(forms.ModelForm):
 
         if self.instance.pk and "level" not in self.errors:
             self._check_class_levels(cleaned_data)
+        if not self.instance.pk and "xp" in self.fields and cleaned_data.get("xp") is None:
+            default = base_xp(cleaned_data.get("level"))
+            if default is not None:
+                cleaned_data["xp"] = default
         return cleaned_data
 
     def _setup_starting_level(self, club):
@@ -366,6 +374,21 @@ class CharacterForm(forms.ModelForm):
             field.widget.attrs["readonly"] = True
         else:
             field.help_text = f"This club suggests level {level}."
+
+    def _setup_xp_note(self):
+        """On create, explain the blank-XP default and give the script its table."""
+        if self.instance.pk or "xp" not in self.fields or "level" not in self.fields:
+            return
+        try:
+            level = int(self["level"].value())
+        except (TypeError, ValueError):
+            level = None
+        field = self.fields["xp"]
+        field.help_text = xp_note(level) or "Leave blank to start at the level's base XP."
+        field.widget.attrs["data-level-xp"] = json.dumps(
+            {str(k): v for k, v in XP_THRESHOLDS.items()}
+        )
+        field.widget.attrs["data-level-input"] = self["level"].id_for_label
 
     def clean_level(self):
         level = self.cleaned_data.get("level")

@@ -89,7 +89,7 @@ EntryItemFormSet = inlineformset_factory(
     DowntimeEntry,
     DowntimeEntryItem,
     form=EntryItemForm,
-    extra=2,
+    extra=0,
     can_delete=True,
 )
 
@@ -143,6 +143,17 @@ class BaseEntryFormSet(BaseInlineFormSet):
         )
         return form
 
+    @property
+    def empty_form(self):
+        form = super().empty_form
+        form.nested = EntryItemFormSet(
+            None,
+            instance=DowntimeEntry(),
+            prefix=f"{form.prefix}-items",
+            form_kwargs={"club": self.club},
+        )
+        return form
+
     def is_valid(self):
         ok = super().is_valid()
         for form in self.forms:
@@ -191,6 +202,6 @@ EntryFormSet = inlineformset_factory(
     DowntimeEntry,
     form=EntryForm,
     formset=BaseEntryFormSet,
-    extra=3,
+    extra=0,
     can_delete=True,
 )

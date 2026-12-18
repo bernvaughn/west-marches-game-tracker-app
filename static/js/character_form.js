@@ -71,3 +71,27 @@ document.addEventListener("DOMContentLoaded", () => {
   syncPortrait();
   syncColor();
 });
+
+// XP note: "Level N starts at X XP." follows the Level field on the new-character form.
+document.addEventListener("DOMContentLoaded", () => {
+  const xpInput = document.querySelector("[data-level-xp]");
+  if (!xpInput) {
+    return;
+  }
+  const levelInput = document.getElementById(xpInput.dataset.levelInput);
+  const note = document.getElementById(`${xpInput.id}_helptext`);
+  if (!levelInput || !note) {
+    return;
+  }
+  const table = JSON.parse(xpInput.dataset.levelXp);
+  note.setAttribute("aria-live", "polite");
+  const syncNote = () => {
+    const level = levelInput.value.trim();
+    const xp = /^\d+$/.test(level) ? table[String(Number(level))] : undefined;
+    note.textContent = xp === undefined
+      ? "Leave blank to start at the level's base XP."
+      : `Level ${Number(level)} starts at ${xp.toLocaleString("en-US")} XP.`;
+  };
+  levelInput.addEventListener("input", syncNote);
+  levelInput.addEventListener("change", syncNote);
+});
