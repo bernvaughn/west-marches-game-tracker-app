@@ -1,4 +1,5 @@
-{% comment %}Latest awards dashboard section: recent ledger and downtime awards.
+{% comment %}Latest awards dashboard section: the two newest ledger and downtime awards,
+   with a See all link to the character ledger history.
    Context: recent_awards (list of dicts). Hidden when empty. Uses no-print.
    Each award dict: date, kind, coins, items (list of (name, qty)), points, note.
 {% endcomment %}
@@ -10,10 +11,11 @@
       {% include "components/icon.html" with name="trophy" %}
       Latest awards
     </h3>
+    <a class="btn btn-sm btn-link" href="{% url 'ledger:character_history' club.slug character.pk %}" aria-label="See all awards for {{ character.name }}">See all</a>
   </div>
   <div class="card-body p-0">
     <ul class="list-group list-group-flush wm-recent-awards">
-      {% for award in recent_awards %}
+      {% for award in recent_awards|slice:":2" %}
       <li class="list-group-item py-2">
         <div class="fw-medium small wm-award-lines">
           {% if award.points %}+{{ award.points }} downtime points{% endif %}
