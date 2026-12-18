@@ -1,0 +1,12 @@
+{% include "components/section_open.html" with title="What you got" id="section-haul" %}
+{% include "components/card_open.html" %}
+{% if haul_all %}
+  <p class="text-muted small">Every character in the wrap-up. Players see only their own.</p>
+{% endif %}
+<ul class="list-unstyled mb-0">
+  {% for row in haul_rows %}
+    <li><strong>{{ row.character.name }}</strong>: {{ row.parts|join:", " }}</li>
+  {% endfor %}
+</ul>
+{% include "components/card_close.html" %}
+{% include "components/section_close.html" %}

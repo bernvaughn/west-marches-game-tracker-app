@@ -42,6 +42,13 @@
       {% endif %}
     </div>
 
+    {% if provider_context.haul %}
+    <p class="last-session-haul mb-2">
+      {{ provider_context.haul.character.name }} got {{ provider_context.haul.parts|join:", " }}.
+      <a href="{{ provider_context.haul_url }}">What you got</a>
+    </p>
+    {% endif %}
+
     <div class="last-session-tally mb-2">
       <p class="mb-0">{{ provider_context.last_session.tally }} session{{ provider_context.last_session.tally|pluralize }} played.</p>
     </div>
