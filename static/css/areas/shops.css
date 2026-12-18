@@ -827,6 +827,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
   gap: var(--wm-space-2);
 }
+.wm-shops-panel .wm-shelf { grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); }
 .wm-shelf > li {
   position: relative;
   display: flex;
