@@ -371,6 +371,7 @@ FIGHTER = SrdClass(
                     3,
                     "Advantage on Initiative and Strength (Athletics) checks. After a "
                     "Critical Hit, move up to half your Speed without Opportunity Attacks.",
+                    effects=({"target": "initiative", "amount": "advantage"},),
                 ),
                 SrdFeature(
                     "Additional Fighting Style",
