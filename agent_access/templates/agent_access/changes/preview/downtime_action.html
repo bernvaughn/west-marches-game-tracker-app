@@ -24,7 +24,7 @@
 </table>
 {% include "components/card_close.html" %}
 {% elif not preview.adventure %}
-<p class="text-muted"><strong>No rewards yet.</strong> This action cannot be spent on until at least one reward entry is added.</p>
+{% include "components/empty_state.html" with compact=True text="No rewards yet. Players cannot spend on this action until it has a reward entry." %}
 {% endif %}
 {% if preview.adventure %}
 {% include "components/card_open.html" with title="Adventure" %}
@@ -36,7 +36,7 @@
   <li>
     <strong>{{ choice.label }}</strong>
     {% if choice.hint %}<em>({{ choice.hint }})</em>{% endif %}
-    {% if choice.gate %}<span class="badge text-bg-secondary">{{ choice.gate }}</span>{% endif %}
+    {% if choice.gate %}{% include "components/badge.html" with status="neutral" text=choice.gate %}{% endif %}
     {% if choice.target_prompt %}&rarr; prompt {{ choice.target_prompt }}{% endif %}
     {% if choice.rows is not None %}
     &rarr; outcome
