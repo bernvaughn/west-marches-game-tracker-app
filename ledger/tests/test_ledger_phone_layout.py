@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from downtime.models import DowntimePointEntry
 from ledger.services import Line, record
+from player_characters.models import CharacterStatusChange
 
 pytestmark = [pytest.mark.story("U635"), pytest.mark.django_db]
 
@@ -37,6 +38,10 @@ def test_ledger_and_points_tables_stack_on_a_phone(club, character, game_master,
     points = next(t for t in tables if "Points" in t.thead.get_text())
     _check_stacked(ledger, 2)
     _check_stacked(points, 2)
+    CharacterStatusChange.objects.create(character=character, kind="died", note="Fell")
+    r = login(game_master).get(reverse("ledger:index", args=[club.slug]))
+    deaths = next(t for t in _tables(r.content.decode()) if "Event" in t.thead.get_text())
+    _check_stacked(deaths, 2)
 
 
 def test_ledger_filter_is_one_column_on_a_phone():
