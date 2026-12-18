@@ -174,7 +174,7 @@ def test_dashboard_header_and_map_buttons_are_outline(club, player, character, l
     assert "btn-primary" not in html, f"btn-primary found in dashboard: {html}"
 
     # Badge on map button has border for readability.
-    assert "badge text-bg-light border" in html
+    assert "wm-badge--neutral" in html
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +187,7 @@ def test_dashboard_header_and_map_buttons_are_outline(club, player, character, l
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.story("U641")
 @pytest.mark.django_db
 def test_dashboard_notice_stacks_badge_above_text(club, player, character, login):
     """Notice card stacks the badge above the text with the dismiss button top right."""
@@ -208,7 +209,7 @@ def test_dashboard_notice_stacks_badge_above_text(club, player, character, login
     li_end = html.index("</li>", li_start)
     li = html[li_start:li_end]
     # Badge sits above the text within the <li>.
-    badge_index = li.index("text-bg-info")
+    badge_index = li.index("wm-badge--info")
     text_index = li.index("Your Iron Sword was promoted")
     assert badge_index < text_index, "badge should appear before the notice text"
     # Dismiss button is at the top right, outside the stacked text flow.

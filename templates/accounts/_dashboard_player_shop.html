@@ -6,7 +6,7 @@
       {% include "components/icon.html" with name="shop" %}
       Your stall
     </h3>
-    <span class="badge text-bg-success badge-pill">Open</span>
+    {% include "components/status_badge.html" with value="live" text="Open" %}
   </div>
   <div class="card-body p-0">
     <ul class="list-group list-group-flush">
