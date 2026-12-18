@@ -1,10 +1,13 @@
+import json
+from decimal import ROUND_HALF_UP, Decimal
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.forms import BaseInlineFormSet, inlineformset_factory
 from django.urls import reverse
-from django.utils.html import format_html, format_html_join
+from django.utils.html import format_html
 
 from ledger.coins import CoinsField
 
@@ -33,6 +36,14 @@ class OptionalCoinsField(CoinsField):
         if not data_list or all(v in (None, "") for v in data_list):
             return None
         return super().compress(data_list)
+
+
+def suggested_value_texts():
+    """Value help line for every rarity key, keyed by rarity value ("" = none picked)."""
+    texts = {"": "Pick a rarity to see a suggested value.", "special": "No suggested range."}
+    for key, name, text, ex in rarity.ranges():
+        texts[key] = f"Suggested value: {name} {text}" + (f" — e.g. {ex}" if ex else "")
+    return texts
 
 
 class ItemForm(forms.ModelForm):
@@ -76,13 +87,18 @@ class ItemForm(forms.ModelForm):
         widget=forms.NumberInput(attrs={"min": 1, "class": "form-control"}),
         help_text="How many units the value covers. 1 for a normal item.",
     )
-    weight = forms.IntegerField(
+    weight = forms.DecimalField(
         required=False,
         min_value=0,
-        label="Weight (hundredths of lb)",
-        widget=forms.NumberInput(attrs={"min": 0, "class": "form-control"}),
+        max_digits=9,
+        decimal_places=2,
+        label="Weight (lb)",
+        widget=forms.NumberInput(
+            attrs={"min": 0, "step": "0.01", "inputmode": "decimal", "class": "form-control"}
+        ),
         help_text=(
-            "Weight of the number of units in 'Weight units' (default 1). Leave blank if unknown."
+            "Weight of one item in lb, for example 1.25. For a stacked item, it is the weight "
+            'of the "Weight units" under Advanced. Leave blank if unknown.'
         ),
     )
     weight_units = forms.IntegerField(
@@ -167,6 +183,33 @@ class ItemForm(forms.ModelForm):
             "tags": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
         }
 
+    ADVANCED_FIELDS = (
+        "is_stacked",
+        "unit_name",
+        "value_units",
+        "weight_units",
+        "leaves_behind",
+        "leaves_behind_qty",
+    )
+    _ADVANCED_DEFAULTS = {"value_units": "1", "weight_units": "1", "leaves_behind_qty": "1"}
+
+    def basic_fields(self):
+        return [f for f in self.visible_fields() if f.name not in self.ADVANCED_FIELDS]
+
+    def advanced_fields(self):
+        return [self[name] for name in self.ADVANCED_FIELDS if name in self.fields]
+
+    def advanced_open(self):
+        for bf in self.advanced_fields():
+            if bf.errors:
+                return True
+            value = bf.value()
+            if value is False or value is None:
+                continue
+            if str(value) not in ("", self._ADVANCED_DEFAULTS.get(bf.name, "")):
+                return True
+        return False
+
     def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
@@ -206,29 +249,24 @@ class ItemForm(forms.ModelForm):
             self.fields["rarity"].help_text = "Locked to the slot's rarity"
         self.fields["magic_type"].choices = [("", NONE_LABEL), *MagicType.choices]
         self.fields["magic_type"].label = "Magic item type"
+        texts = suggested_value_texts()
+        key = self["rarity"].value() or ""
+        if key not in texts:
+            key = ""
         self.fields["value"].help_text = format_html(
-            '{}<span class="wm-stacked-hint">This price covers the units entered in '
-            '"Units the value covers" (1 for a normal item).</span>',
-            format_html(
-                '<span class="wm-rarity-hint" data-rarity-hint>Suggested value:{}'
-                '<span data-rarity-item="special" class="wm-rarity-item">'
-                "No suggested range.</span></span>",
-                format_html_join(
-                    "",
-                    '<span data-rarity-item="{}" class="wm-rarity-item">{} {}{}</span>',
-                    (
-                        (key, name, text, f" — e.g. {ex}" if ex else "")
-                        for key, name, text, ex in rarity.ranges()
-                    ),
-                ),
-            ),
+            '<span class="wm-rarity-hint" data-rarity-hint data-rarity-texts="{}">{}</span>'
+            '<br><span class="wm-stacked-hint">For a stacked item, this price covers the '
+            '"Units the value covers" under Advanced.</span>',
+            json.dumps(texts, ensure_ascii=False),
+            texts[key],
         )
         if self.instance.pk:
             self.initial["value"] = self.instance.value_cp
             self.initial["is_stacked"] = self.instance.is_stacked
             self.initial["unit_name"] = self.instance.unit_name
             self.initial["value_units"] = self.instance.value_units
-            self.initial["weight"] = self.instance.weight_hundredth_lb
+            h = self.instance.weight_hundredth_lb
+            self.initial["weight"] = None if h is None else Decimal(h) / 100
             self.initial["weight_units"] = self.instance.weight_units
             self.initial["coins_min"] = self.instance.coins_min_cp
             self.initial["coins_max"] = self.instance.coins_max_cp
@@ -350,7 +388,11 @@ class ItemForm(forms.ModelForm):
                 self.instance.coins_max_cp = None
                 self.instance.coins_round_cp = None
         weight = self.cleaned_data.get("weight")
-        self.instance.weight_hundredth_lb = weight if weight is not None else None
+        self.instance.weight_hundredth_lb = (
+            None
+            if weight is None
+            else int((weight * 100).to_integral_value(rounding=ROUND_HALF_UP))
+        )
         self.instance.no_starting_equipment = self.cleaned_data.get("no_starting_equipment", False)
         if not self.cleaned_data.get("leaves_behind"):
             # No empty item: reset the quantity to the default.
