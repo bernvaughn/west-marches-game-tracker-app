@@ -130,6 +130,17 @@ class Club(models.Model):
         help_text="Percent of a pet's value paid to the owner when it is sold (0 to 100).",
     )
 
+    # Upper bound 20 matches player_characters.xp_levels.MAX_LEVEL.
+    starting_level = models.PositiveSmallIntegerField(
+        "Suggested starting level",
+        default=1,
+        db_default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(20)],
+    )
+    require_starting_level = models.BooleanField(
+        "Require this level for new characters", default=False, db_default=False
+    )
+
     rules_edition = models.CharField(
         "Rules edition",
         max_length=4,

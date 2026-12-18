@@ -127,7 +127,7 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
                 )
             character = form.save(commit=False)
             character.owner = self.membership
-            character.level = 1
+            character.level = self.club.starting_level
             character.save()
             return finish_new_character(request, self.club, character)
         if form.errors.get("name"):
