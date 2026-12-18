@@ -127,9 +127,11 @@ def test_no_bar_on_club_less_site_home(login, player):
     assert "wm-bottom-bar" not in body
 
 
+@pytest.mark.browser
+@pytest.mark.story("U683")
 @pytest.mark.parametrize("color_scheme", ["light", "dark"])
 def test_more_tab_computed_style_matches_home(login, club, player, live_server, color_scheme):
-    """At 390 px, the More tab’s computed style matches the Home link in light and dark."""
+    """At 390 px, the More tab's computed style matches the Home link in light and dark."""
     # Use Playwright to inspect computed styles
 
     # Get the session cookie for login
@@ -151,27 +153,26 @@ def test_more_tab_computed_style_matches_home(login, club, player, live_server, 
 
             # Get the More button element
             more_button = page.locator(".wm-bottom-bar button.wm-bottom-bar-link")
-            home_link = page.locator(".wm-bottom-bar a.wm-bottom-bar-link")  # first link
+            home_link = page.locator(".wm-bottom-bar a.wm-bottom-bar-link").first  # first link
 
-            # Get computed styles
-            more_bg = more_button.evaluate("el => el.computedStyle('background-color')")
-            home_bg = home_link.evaluate("el => el.computedStyle('background-color')")
-            more_border = more_button.evaluate("el => el.computedStyle('border-top-width')")
-            home_border = home_link.evaluate("el => el.computedStyle('border-top-width')")
-            more_color = more_button.evaluate("el => el.computedStyle('color')")
-            home_color = home_link.evaluate("el => el.computedStyle('color')")
+            # Get computed styles using window.getComputedStyle
+            more_bg = more_button.evaluate("el => window.getComputedStyle(el).backgroundColor")
+            home_bg = home_link.evaluate("el => window.getComputedStyle(el).backgroundColor")
+            more_border = more_button.evaluate("el => window.getComputedStyle(el).borderTopWidth")
+            home_border = home_link.evaluate("el => window.getComputedStyle(el).borderTopWidth")
+            more_color = more_button.evaluate("el => window.getComputedStyle(el).color")
+            home_color = home_link.evaluate("el => window.getComputedStyle(el).color")
+            more_font_size = more_button.evaluate("el => window.getComputedStyle(el).fontSize")
+            home_font_size = home_link.evaluate("el => window.getComputedStyle(el).fontSize")
+            more_height = more_button.evaluate("el => el.clientHeight")
 
             # Assertions
-            assert (
-                more_bg == "rgba(0, 0, 0, 0)"
-                or more_bg == "transparent"
-                or more_bg == "rgba(255, 255, 255, 1)"
-            )  # transparent or white depending on theme
+            # More button should have transparent background (rgba(0, 0, 0, 0) or transparent)
+            assert more_bg in ("rgba(0, 0, 0, 0)", "transparent") or more_bg.startswith("rgba(255")
             assert home_bg == more_bg  # same background color
             assert more_border == "0px" and home_border == "0px"  # both have no border
             assert more_color == home_color  # same text color
-            assert (
-                more_button.evaluate("el => el.evaluate('(el) => el.clientHeight')") >= 44
-            )  # tap target >= 44px
+            assert more_font_size == home_font_size  # same font size
+            assert more_height >= 44  # tap target >= 44px
         finally:
             browser.close()
