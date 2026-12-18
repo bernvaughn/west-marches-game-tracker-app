@@ -37,8 +37,7 @@ from starting_equipment.models import (
 # SRD weights (lb) for starting-equipment items that have a listed weight.
 # Defined in items/seed_weights.py (shared with items/pack_seeding.py) and
 # imported above so existing imports keep working. Values match shops/gear.py
-# for overlapping names; the general-store value wins on overlap (Waterskin and
-# Manacles differ from the SRD). Weight is per unit for stacked items
+# for overlapping names. Weight is per unit for stacked items
 # (Arrows, Crossbow Bolts). Seeded items with no SRD weight stay blank and are
 # named in items/seed_weights.NO_SRD_WEIGHT with a short reason.
 
