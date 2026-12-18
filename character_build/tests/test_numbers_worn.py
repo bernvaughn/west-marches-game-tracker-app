@@ -6,7 +6,7 @@ from character_build import build, numbers
 from character_build.tests.test_numbers import grant, hero  # noqa: F401
 from core import request_memo
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U719")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U721")]
 
 
 @pytest.fixture(autouse=True)

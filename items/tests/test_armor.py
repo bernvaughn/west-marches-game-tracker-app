@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from items import armor
 from items.models import Item
 
-pytestmark = pytest.mark.story("U718")
+pytestmark = pytest.mark.story("U720")
 
 
 @pytest.mark.parametrize(
