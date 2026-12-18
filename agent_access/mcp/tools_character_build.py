@@ -7,8 +7,8 @@ from django.db.models.functions import Coalesce
 
 from character_ac.models import CharacterAc
 from character_ac.worn import worn_state
+from character_build import ability_methods, ability_scores, choices, numbers
 from character_build import build as character_build
-from character_build import choices, numbers
 from character_build import feature_numbers as build_numbers
 from character_options import effects as effect_rules
 from character_options import rules
@@ -22,6 +22,7 @@ from character_options.models import (
     Subclass,
 )
 from character_options.services import subclass_choices_by_class, subclasses_for_feature
+from core import dice
 
 from .paging import paginate
 from .server import ToolError, agent_tool
@@ -98,6 +99,35 @@ def _pending_parts(character, state) -> list[dict[str, Any]]:
             }
         )
     return rows
+
+
+def _abilities(character) -> dict[str, Any]:
+    """How a character's six base ability scores were made, and the latest roll."""
+    keys = ability_methods.ability_keys()
+    base = {k: getattr(character, k) for k in keys}
+    method = character.ability_method or ""
+    has_scores = any(v is not None for v in base.values())
+    label = ability_methods.BASE_LABELS[method] if (method or has_scores) else ""
+    roll = ability_scores.latest_roll(character)
+    return {
+        "method": method,
+        "method_label": label,
+        "base": base,
+        "latest_roll": _roll(roll) if roll else None,
+    }
+
+
+def _roll(roll) -> dict[str, Any]:
+    try:
+        words = dice.describe(roll.formula)
+    except dice.FormulaError:
+        words = ""
+    return {
+        "formula": roll.formula,
+        "formula_words": words,
+        "totals": list(roll.totals),
+        "at": roll.at.isoformat(),
+    }
 
 
 def build_block(character) -> dict[str, Any]:
@@ -201,6 +231,7 @@ def build_block(character) -> dict[str, Any]:
             for mark in ws.marks
         ],
         "pending_parts": _pending_parts(character, state),
+        "abilities": _abilities(character),
     }
 
 

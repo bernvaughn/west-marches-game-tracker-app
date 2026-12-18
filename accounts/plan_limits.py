@@ -36,9 +36,15 @@ def effective_plan(club):
 
     if _unlimited_site() or club.owner_id is None:
         return plans.UNLIMITED
+    cached = club.__dict__.get("_effective_plan")
+    if cached and cached[0] == club.owner_id:
+        return cached[1]
     if DemoSandbox.objects.filter(club_id=club.pk).exists():
-        return plans.UNLIMITED
-    return club.owner.plan
+        plan = plans.UNLIMITED
+    else:
+        plan = club.owner.plan
+    club.__dict__["_effective_plan"] = (club.owner_id, plan)
+    return plan
 
 
 def plan_for_user(user):

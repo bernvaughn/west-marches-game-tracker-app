@@ -28,7 +28,7 @@
       </ul>
       {% endif %}
       {% if row.note %}<p class="mb-1">Note: {{ row.note }}</p>{% endif %}
-      <small class="text-muted">{% if row.by %}By {{ row.by.user.display_name }}, {% endif %}{{ row.at|date:"j M Y H:i" }}</small>
+      <small class="text-muted">{% if row.by %}By {{ row.by.user.display_name }}, {% endif %}{{ row.at|date:"DATETIME_FORMAT" }}</small>
     </li>
     {% endwith %}
     {% endfor %}

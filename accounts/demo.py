@@ -2,7 +2,7 @@ import secrets
 
 from django.conf import settings
 
-from .models import Club, Membership, Message, SiteFeedback, User, WhitelistEntry
+from .models import Club, Membership, Message, Plan, SiteFeedback, User, WhitelistEntry
 
 DEMO_LOGINS = [
     ("admin@example.com", "Site admin"),
@@ -24,7 +24,13 @@ def seed(*, usable_passwords=True, site_admin=True):
     password = secrets.token_urlsafe(16) if usable_passwords else None
     club, _ = Club.objects.get_or_create(slug="demo", defaults={"name": "Demo Marches"})
     if site_admin:
-        _user("admin@example.com", "Site Admin", password, superuser=True)
+        admin = _user("admin@example.com", "Site Admin", password, superuser=True)
+        if club.owner_id is None:
+            if admin.plan != Plan.UNLIMITED:
+                admin.plan = Plan.UNLIMITED
+                admin.save(update_fields=["plan"])
+            club.owner = admin
+            club.save(update_fields=["owner"])
     gm = _user("gm@example.com", "Gwen the GM", password)
     Membership.objects.get_or_create(
         user=gm, club=club, defaults={"is_club_admin": True, "is_game_master": True}
