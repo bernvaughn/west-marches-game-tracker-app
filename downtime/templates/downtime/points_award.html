@@ -31,7 +31,7 @@
     </tbody>
   </table></div>
   {% else %}
-  <p class="wm-sheet-note">No characters in this club.</p>
+  {% include "components/empty_state.html" with compact=True icon="people" text="No characters in this club yet. Points appear here once players add characters." %}
   {% endif %}
   {% for field in form.visible_fields %}{% if field.name != "characters" %}
   <div class="mb-3">

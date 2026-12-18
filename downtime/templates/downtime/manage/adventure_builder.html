@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Adventure builder{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Adventure builder" subtitle=action.name %}
-<p><a href="{% url 'downtime:action_edit' club.slug action.pk %}">Back to {{ action.name }}</a></p>
+{% url 'downtime:action_edit' club.slug action.pk as edit_url %}
+{% include "components/page_header.html" with title="Adventure builder" subtitle=action.name back_url=edit_url back_label="Back to "|add:action.name %}
 {% if has_plain_rewards %}
   <p class="alert alert-warning">Remove the plain rewards on the action form before you save an adventure.</p>
 {% endif %}
