@@ -4,6 +4,8 @@
 {% block content %}
 {% include "components/page_header.html" with title="Sessions" subtitle="Club calendar" action_url=add_session_url action_label="Add session" action_icon="plus-lg" %}
 <p><a class="btn btn-sm btn-outline-secondary" href="{% url 'play_sessions:rumour_board' club.slug %}">Rumours</a></p>
+<div class="wm-themed wm-theme-sessions wm-campaign-table">
+<span class="wm-themed-decor wm-campaign-candle" aria-hidden="true"></span>
 <div class="sessions-nav">
   <a class="sessions-nav-link" href="?month={{ grid.prev_month }}" aria-label="Previous month">&lsaquo;</a>
   <span class="sessions-month">{{ month_name }} {{ year }}</span>
@@ -18,6 +20,7 @@
 <div class="mb-3">
   {% include "play_sessions/_month_grid.html" with grid=grid today=today club=club zone_name=zone_name add_session_url=add_session_url class="d-none d-md-block" %}
   {% include "play_sessions/_upcoming_list.html" with upcoming=upcoming today=today club=club zone_name=zone_name class="d-md-none" %}
+</div>
 </div>
 {% include "components/card_open.html" with title="Calendar feed" %}
   <p class="text-muted small">

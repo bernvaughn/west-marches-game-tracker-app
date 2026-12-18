@@ -1,5 +1,80 @@
 /* Area styles: characters and ledger (U35 story 4, U37). Tokens only. */
 
+/* ---- Sheet theme: adventurer's sheet (docs/design/AREA_THEMES.md) ---- */
+.wm-theme-sheet {
+  --wm-area-surface: #f6eedd;
+  --wm-area-panel: #fbf6ea;
+  --wm-area-text: #1e1a16;
+  --wm-area-muted: #5a4e40;
+  --wm-area-accent: #8c1f1a;
+  --wm-area-frame: #3b2f25;
+  --wm-area-on-frame: #f6eedd;
+  --wm-area-texture: #e3d3b0;
+  --wm-area-trim: #8c1f1a;
+}
+[data-bs-theme="dark"] .wm-theme-sheet {
+  --wm-area-surface: #1d1915;
+  --wm-area-panel: #28221c;
+  --wm-area-text: #efe4cc;
+  --wm-area-muted: #c4b69c;
+  --wm-area-accent: #ef8f7f;
+  --wm-area-frame: #a8957a;
+  --wm-area-on-frame: #1d1915;
+  --wm-area-texture: #2f2820;
+  --wm-area-trim: #ef8f7f;
+}
+.wm-theme-sheet {
+  --bs-body-color: var(--wm-area-text);
+  --bs-secondary-color: var(--wm-area-muted);
+  --bs-border-color: var(--wm-area-texture);
+  --bs-table-bg: transparent;
+  --wm-table-sticky-bg: var(--wm-area-panel);
+  color: var(--wm-area-text);
+  background: radial-gradient(ellipse at center, transparent 55%, var(--wm-area-texture) 100%), var(--wm-area-surface);
+  border: 4px double var(--wm-area-frame);
+  border-radius: var(--wm-radius-sm);
+  padding: var(--wm-space-3) var(--wm-space-4);
+  margin-bottom: var(--wm-space-4);
+}
+.wm-theme-sheet .wm-sheet-header {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--wm-area-frame);
+  border-radius: 0;
+}
+.wm-theme-sheet .wm-sheet-header h1 { font-variant: small-caps; letter-spacing: .03em; }
+.wm-theme-sheet .wm-sheet-header p { color: var(--wm-area-muted); }
+.wm-theme-sheet .wm-sheet-box { background: var(--wm-area-panel); border-color: var(--wm-area-frame); }
+.wm-theme-sheet .wm-sheet-box-title { color: var(--wm-area-accent); border-bottom-color: var(--wm-area-frame); }
+.wm-theme-sheet .wm-sheet-notice { background: var(--wm-warning-bg); border-color: var(--wm-warning); }
+.wm-theme-sheet .wm-sheet-notice .wm-sheet-box-title { color: var(--wm-warning); }
+.wm-theme-sheet .wm-sheet-note,
+.wm-theme-sheet .wm-sheet-date,
+.wm-theme-sheet .wm-sheet-stats dt,
+.wm-theme-sheet .wm-sheet-ability-abbr,
+.wm-theme-sheet .wm-sheet-ability-group-title,
+.wm-theme-sheet .wm-xp-text { color: var(--wm-area-muted); }
+.wm-theme-sheet .text-muted { color: var(--wm-area-muted) !important; }
+.wm-theme-sheet .wm-sheet-ability { border-color: var(--wm-area-texture); }
+.wm-theme-sheet .wm-sheet-subtitle { color: var(--wm-area-text); }
+.wm-theme-sheet .table {
+  --bs-table-color: var(--wm-area-text);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--wm-area-texture);
+}
+.wm-theme-sheet .table > thead > tr > th {
+  background: transparent;
+  color: var(--wm-area-muted);
+  border-bottom-color: var(--wm-area-frame);
+}
+.wm-theme-sheet .wm-table-scroll th.wm-row-actions-cell { background-color: var(--wm-area-panel); }
+.wm-theme-sheet .wm-inventory-divider td { border-top-color: var(--wm-area-frame); }
+.wm-theme-sheet .wm-xp-bar,
+.wm-theme-sheet .wm-xp-bar::-webkit-progress-bar { background: var(--wm-area-texture); }
+@media (max-width: 575.98px) {
+  .wm-theme-sheet { padding: var(--wm-space-2); border-width: 4px; }
+}
+
 /* Character sheet (U37): a paper sheet of ruled, titled boxes. */
 .wm-sheet { max-width: 64rem; }
 .wm-sheet-header {
@@ -21,7 +96,7 @@
 .wm-sheet-subtitle { font-family: var(--wm-font-heading); font-size: var(--wm-text-sm); margin: var(--wm-space-2) 0 var(--wm-space-1); }
 .wm-sheet-coins-total { font-size: var(--wm-text-xl); font-weight: 600; line-height: 1.3; }
 .wm-sheet-note { color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
-.wm-sheet-notice { border-color: var(--wm-warning); background: var(--wm-warning-bg, #fff8e1); }
+.wm-sheet-notice { border-color: var(--wm-warning); background: var(--wm-warning-bg); }
 .wm-sheet-notice .wm-sheet-box-title { color: var(--wm-warning); }
 .wm-sheet-notice-text { margin-bottom: var(--wm-space-2); color: var(--wm-text); }
 .wm-sheet-notice .btn { width: 100%; }
@@ -147,6 +222,7 @@
   @page { margin: 12mm; }
   body { background: white; color: black; font-size: 10pt; }
   .wm-sheet { max-width: none; }
+  .wm-theme-sheet { padding: 4pt; margin: 0; }
   .wm-sheet-header, .wm-sheet-box, .wm-item-card { background: white; border-color: black; box-shadow: none; break-inside: avoid; }
   .wm-sheet-header { padding: 4pt 8pt; margin-bottom: 6pt; }
   .wm-sheet-header h1 { font-size: 20pt; margin: 0; }
@@ -356,7 +432,7 @@
     width: 100%;
   }
   .wm-classes-history tr {
-    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    border-bottom: 1px solid var(--wm-border);
     padding: 0.5rem 0;
   }
   .wm-classes-history td {

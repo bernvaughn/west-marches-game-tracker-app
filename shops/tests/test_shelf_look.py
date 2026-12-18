@@ -58,7 +58,8 @@ def test_details_corner_button_keeps_label(login, player, club, shop, always_ope
 def test_rarity_colours_meet_contrast_and_icon_is_doubled():
     with open(finders.find("css/areas/shops.css"), encoding="utf-8") as fh:
         css = fh.read()
-    colours = re.findall(r"--wm-shelf-rarity-[a-z-]+:\s*(#[0-9a-fA-F]{6});", css)
+    light = css.split('[data-bs-theme="dark"] .wm-shelf')[0]
+    colours = re.findall(r"--wm-shelf-rarity-[a-z-]+:\s*(#[0-9a-fA-F]{6});", light)
     assert len(colours) == 5
     surface = read_tokens()["--wm-surface-raised"]
     for colour in colours:

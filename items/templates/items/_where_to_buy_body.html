@@ -1,4 +1,5 @@
 {% load coins %}
+<div class="wm-themed wm-theme-catalogue wm-ledger">
 {% if offers %}
 {% if offers.shops %}
 {% if offers.stalls %}<h3 class="h6">Shops</h3>{% endif %}
@@ -33,3 +34,4 @@
 {% else %}
 {% include "components/empty_state.html" with text="Not for sale anywhere today." icon="shop" %}
 {% endif %}
+</div>

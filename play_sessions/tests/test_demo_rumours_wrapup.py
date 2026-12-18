@@ -5,7 +5,7 @@ from accounts.models import Club
 from play_sessions import demo
 from play_sessions.models import Rumour, RumourInterest, SessionWrapup
 
-pytestmark = [pytest.mark.story("U625"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U637"), pytest.mark.django_db]
 
 
 def test_rumours_and_wrapup_are_seeded_once():

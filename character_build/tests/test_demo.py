@@ -5,7 +5,7 @@ from accounts.models import Club
 from character_build import demo
 from character_build.models import CharacterChoice, DeferredChoice
 
-pytestmark = [pytest.mark.story("U625"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U637"), pytest.mark.django_db]
 
 
 def test_picks_are_seeded_once():

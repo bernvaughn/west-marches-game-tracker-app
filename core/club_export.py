@@ -69,6 +69,8 @@ POLICY = {
     "character_build.CharacterChoice": Export(),
     "character_build.CharacterChoiceChange": Export(),
     "character_build.DeferredChoice": Export(),
+    "character_build.NumberAdjustment": Export(),
+    "character_build.NumberAdjustmentChange": Export(),
     "character_build.ProficiencyMark": Export(),
     "character_options.Background": Export(),
     "character_options.CharacterClass": Export(),
