@@ -34,6 +34,7 @@ from accounts.permissions import (
     is_club_admin,
 )
 from accounts.plan_limits import LimitReached, require_room
+from character_build.ability_scores import rules_for
 from character_options.custom_values import review_states
 from core.sorting import sort_from_request
 from downtime.models import DowntimePointEntry
@@ -275,7 +276,13 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             request.user, self.club
         )
         initial = {"owner": self.membership} if can_pick and self.membership else {}
-        form = CharacterForm(club=self.club, choose_owner=can_pick, initial=initial)
+        form = CharacterForm(
+            club=self.club,
+            choose_owner=can_pick,
+            initial=initial,
+            ability_rules=rules_for(self.club),
+            staff=can_pick,
+        )
         return render(
             request,
             "player_characters/characters/form.html",
@@ -289,7 +296,14 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             request.user, self.club
         )
         initial = {"owner": self.membership} if can_pick and self.membership else {}
-        form = CharacterForm(request.POST, club=self.club, choose_owner=can_pick, initial=initial)
+        form = CharacterForm(
+            request.POST,
+            club=self.club,
+            choose_owner=can_pick,
+            initial=initial,
+            ability_rules=rules_for(self.club),
+            staff=can_pick,
+        )
         if form.is_valid():
             try:
                 require_room(self.club, "characters")
@@ -578,12 +592,24 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
 
 
 @method_decorator(club_member_required, name="dispatch")
-class EditView(ClubScopedMixin, ClubContextMixin, View):
+class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
+    def _form(self, request, character, data=None):
+        staff = self.is_club_admin(request.user, self.club) or self.is_game_master(
+            request.user, self.club
+        )
+        return CharacterForm(
+            data,
+            instance=character,
+            club=self.club,
+            ability_rules=rules_for(self.club),
+            staff=staff,
+        )
+
     def get(self, request, club_slug, pk):
         character = self.get_club_object_or_404(Character, pk=pk)
         if not can_edit_character(request.user, character):
             raise PermissionDenied
-        form = CharacterForm(instance=character, club=self.club)
+        form = self._form(request, character)
         return render(
             request,
             "player_characters/characters/form.html",
@@ -600,7 +626,7 @@ class EditView(ClubScopedMixin, ClubContextMixin, View):
         if not can_edit_character(request.user, character):
             raise PermissionDenied
         before = edit_snapshot(character)
-        form = CharacterForm(request.POST, instance=character, club=self.club)
+        form = self._form(request, character, request.POST)
         if form.is_valid():
             with transaction.atomic():
                 form.save()
