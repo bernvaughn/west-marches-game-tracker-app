@@ -242,6 +242,10 @@ def test_item_value_page_gm_sees_amounts(club, game_master, item, client, login)
     c1 = Character.objects.create(club=club, owner=owner, name="Rich")
     entry = LedgerEntry.objects.create(club=club, character=c1, kind=LedgerEntry.Kind.AWARD)
     LedgerLine.objects.create(entry=entry, item=item, quantity=10)
+    for name, qty in (("Mid", 5), ("Poor", 1)):
+        other = Character.objects.create(club=club, owner=owner, name=name)
+        extra = LedgerEntry.objects.create(club=club, character=other, kind=LedgerEntry.Kind.AWARD)
+        LedgerLine.objects.create(entry=extra, item=item, quantity=qty)
 
     client = login(game_master)
     resp = client.get(reverse("characters:stats", args=[club.slug]))

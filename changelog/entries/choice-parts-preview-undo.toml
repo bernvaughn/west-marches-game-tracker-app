@@ -1,0 +1,3 @@
+summary = "On the choices page you can pick the parts of a choice, such as an Ability Score Improvement. You can preview what a pick changes before you confirm it, and undo your own pick for 24 hours."
+audience = "everyone"
+stories = ["U630", "U631", "U632"]

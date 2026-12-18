@@ -578,3 +578,19 @@ def test_map_option_prints_character_view(login, club, player, funded):
 def test_map_option_without_maps(login, club, player, funded):
     body = login(player).get(pack_url(club, funded) + "?map=1").content.decode()
     assert "No maps to print." in body
+
+
+@pytest.mark.story("S10")
+def test_pack_owner_name_shows_player_not_character(login, club, player, funded, item):
+    """Session pack shows owner_name (player's display name), not owner (character name).
+
+    Before the fix, the pack printed {{ owner }} (character name) like "Played by Aria".
+    After the fix, it prints {{ owner_name }} (player's display name) like "Played by Player".
+    The card footer still shows the character name via the unchanged `owner` context.
+    """
+    body = login(player).get(pack_url(club, funded)).content.decode()
+    # Header should show player's name, not character's name
+    assert "Played by Player" in body
+    assert "Played by Aria" not in body
+    # Card footer should still show character name
+    assert "Aria ·" in body
