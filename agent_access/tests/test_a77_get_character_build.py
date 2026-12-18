@@ -89,7 +89,7 @@ def test_level_5_fighter(call, secret, hero, fighter):
     assert strength["modifier"] == 6
     skills_feature = next(f for f in b["features"] if f["name"] == "Skills")
     assert skills_feature["picks"] == [
-        {"slot": 0, "value": "athletics", "value_text": "Athletics", "note": ""}
+        {"slot": 0, "value": "athletics", "value_text": "Athletics", "note": "", "parts": {}}
     ]
     pending = {(p["feature_id"], p["slot"]): p for p in b["pending_choices"]}
     assert (fighter["arche"].pk, 0) in pending

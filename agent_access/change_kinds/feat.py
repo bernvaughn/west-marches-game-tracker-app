@@ -29,7 +29,15 @@ LABEL_UPDATE = "Update feat"
 MAX_NAME = 60
 MAX_SORT = 2147483647
 CHANGED_MESSAGE = "This feat changed since it was proposed. Open it again and re-propose."
-_VALUE_FIELDS = ("name", "category", "prerequisite", "repeatable", "description", "sort_order")
+_VALUE_FIELDS = (
+    "name",
+    "category",
+    "prerequisite",
+    "repeatable",
+    "description",
+    "sort_order",
+    "effects",
+)
 _UPDATE_FIELDS = (*_VALUE_FIELDS, "edition", "is_active")
 
 
@@ -43,6 +51,7 @@ def feat_fields(feat) -> dict:
         "repeatable": feat.repeatable,
         "description": feat.description,
         "sort_order": feat.sort_order,
+        "effects": list(feat.effects or []),
         "edition": feat.edition,
         "is_active": feat.is_active,
     }
@@ -91,9 +100,16 @@ def _raise_if_taken(club, name, edition, exclude_pk=None) -> None:
 
 def _check_values(raw, errors) -> dict:
     """Check the fields present in `raw`; return the cleaned ones."""
-    from character_options import rules
+    from character_options import effects, rules
 
     values = {}
+    if "effects" in raw:
+        normalized = effects.normalize(raw["effects"])
+        messages = effects.effect_errors(normalized, source_kind="feat")
+        if messages:
+            errors["effects"] = " ".join(messages)
+        else:
+            values["effects"] = normalized
     if "name" in raw:
         name = raw["name"]
         if not isinstance(name, str) or not name.strip():
@@ -145,6 +161,14 @@ def _check_name_clash(club, values, errors, row=None) -> None:
     clash = _clash(club, name, edition, row.pk if row else None)
     if clash is not None:
         errors["name"] = _taken_message(name, clash.edition)
+
+
+def _effects_text(items) -> str:
+    from character_options import effects
+
+    if not items:
+        return "None"
+    return "; ".join(effects.describe(e) for e in items)
 
 
 def _yes_no(value) -> str:
@@ -199,6 +223,7 @@ def apply_create(change, actor):
         repeatable=payload.get("repeatable", False),
         description=payload.get("description", ""),
         sort_order=sort_order,
+        effects=payload.get("effects", []),
         edition=edition,
         is_srd=False,
     )
@@ -236,6 +261,7 @@ def diff_create(change) -> list[DiffRow]:
         DiffRow("Repeatable", "—", _yes_no(payload.get("repeatable", False))),
         DiffRow("Description", "—", fmt_value(payload.get("description"))),
         DiffRow("Sort order", "—", "End of list" if sort_order is None else str(sort_order)),
+        DiffRow("Effects", "—", _effects_text(payload.get("effects"))),
         DiffRow("Active", "—", "Yes"),
     ]
 
@@ -359,6 +385,14 @@ def diff_update(change) -> list[DiffRow]:
     if "sort_order" in payload:
         rows.append(
             DiffRow("Sort order", fmt_value(before.get("sort_order")), str(payload["sort_order"]))
+        )
+    if "effects" in payload:
+        rows.append(
+            DiffRow(
+                "Effects",
+                _effects_text(before.get("effects")),
+                _effects_text(payload["effects"]),
+            )
         )
     if "is_active" in payload:
         rows.append(
