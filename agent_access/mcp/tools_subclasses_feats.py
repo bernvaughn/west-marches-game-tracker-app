@@ -126,6 +126,7 @@ def propose_feat(
     repeatable: bool = False,
     description: str = "",
     sort_order: int | None = None,
+    effects: list[dict[str, Any]] | None = None,
     edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -142,6 +143,8 @@ def propose_feat(
         60 characters and is unique per club within an edition, ignoring case.
     `sort_order` is optional. `edition` is 2014, 2024 or both. Left out, the feat
     is for both editions. A "both" feat clashes with every edition.
+    `effects` lists what the feat does to sheet numbers; see effects_rule in
+    describe_mcp topic character_build.
 
         Limits: name 60 chars, description 4000 chars, note 2000 chars,
         idempotency_key 200 chars.
@@ -158,6 +161,7 @@ def propose_feat(
             "repeatable": repeatable,
             "description": description,
             "sort_order": sort_order,
+            "effects": effects,
             "edition": edition,
         },
         note,
@@ -177,6 +181,7 @@ def propose_feat_update(
     description: str | None = None,
     sort_order: int | None = None,
     is_active: bool | None = None,
+    effects: list[dict[str, Any]] | None = None,
     edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -191,6 +196,8 @@ def propose_feat_update(
     `is_active` false deactivates, true reactivates. Undo restores the earlier
     state. `edition` is 2014, 2024 or both. Left out, the edition stays. The name
     is unique within an edition; a "both" feat clashes with every edition.
+    `effects` lists what the feat does to sheet numbers; see effects_rule in
+    describe_mcp topic character_build. Left out, the effects stay.
 
     Limits: name 60 chars, description 4000 chars, note 2000 chars,
     idempotency_key 200 chars.
@@ -209,6 +216,7 @@ def propose_feat_update(
             "description": description,
             "sort_order": sort_order,
             "is_active": is_active,
+            "effects": effects,
             "edition": edition,
         },
         note,

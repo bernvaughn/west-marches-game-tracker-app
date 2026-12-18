@@ -1,4 +1,4 @@
-## Round 104: screenshot coverage (2026-12-18)
+## Round 105: screenshot coverage (2026-12-18)
 
 The screenshot tool and the console sweep visit the newer pages.
 

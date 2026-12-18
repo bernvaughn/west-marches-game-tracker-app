@@ -473,6 +473,8 @@ EXCLUDED = {
     "accounts:club_restore": "POST only.",
     "accounts:review_inbox_preview": "Fragment loaded by the inbox page.",
     "accounts:review_inbox_decide": "POST only.",
+    "accounts:club_export": "Owner-only export page; a reviewer captures it by hand.",
+    "accounts:club_export_download": "File download, not a page.",
     "accounts:club_transfer": "Offer form for the club owner; a reviewer captures it by hand.",
     "accounts:club_transfer_cancel": "POST only.",
     "transfer_accept": "POST only.",

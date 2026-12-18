@@ -9,11 +9,11 @@
   <a class="btn btn-sm {% if source_filter == source.key %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounts:review_inbox' club.slug %}?source={{ source.key }}">{{ source.label }} ({{ count }})</a>
   {% endfor %}
 </nav>
-<p class="text-muted small mb-2">j/k move, a approve, r reject, o open</p>
+<p class="text-muted small mb-2 wm-key-hint">j/k move, a approve, r reject, o open</p>
 <p id="inbox-hint" class="small text-muted" aria-live="polite"></p>
-<div class="row g-3">
-  <div class="col-12 col-lg-5" id="inbox-list">{% include "accounts/review_inbox/_list.html" %}</div>
-  <div class="col-12 col-lg-7" id="inbox-preview"></div>
+<div class="wm-inbox">
+  <div id="inbox-list">{% include "accounts/review_inbox/_list.html" %}</div>
+  <div id="inbox-preview"></div>
 </div>
 <script src="{% static 'js/review_inbox.js' %}" defer></script>
 {% endblock %}

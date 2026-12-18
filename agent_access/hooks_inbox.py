@@ -53,6 +53,19 @@ def _agent(connection):
     return connection.proposed_by_label if connection is not None else "Agent"
 
 
+def _change_title(kind, name):
+    """Join kind and name, dropping a name prefix that repeats the kind."""
+    if not name:
+        return kind
+    head, sep, rest = name.partition(": ")
+    if sep and rest:
+        kind_words = set(kind.casefold().split())
+        head_words = head.casefold().split()
+        if head_words and all(w in kind_words for w in head_words):
+            return f"{kind}: {rest}"
+    return f"{kind}: {name}"
+
+
 class BatchSource:
     key = "agent_batches"
     label = "Agent batches"
@@ -170,7 +183,7 @@ class ChangeSource:
                 InboxItem(
                     source=self.key,
                     item_key=str(c.pk),
-                    title=f"{kind}: {name}" if name else kind,
+                    title=_change_title(kind, name),
                     who=_agent(c.connection),
                     created=c.created,
                     open_url=reverse("agent_access:change_detail", args=[request.club.slug, c.pk]),

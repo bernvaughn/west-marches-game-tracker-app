@@ -6,8 +6,9 @@ from django.db.models import Case, IntegerField, Prefetch, Value, When
 from django.db.models.functions import Coalesce
 
 from character_build import build as character_build
-from character_build import choices
+from character_build import choices, numbers
 from character_build import feature_numbers as build_numbers
+from character_options import effects as effect_rules
 from character_options import rules
 from character_options.models import (
     Background,
@@ -36,6 +37,63 @@ def _pick_value(pick):
     if pick.skill:
         return pick.skill
     return pick.feat_id or pick.option_id or pick.subclass_id
+
+
+def _sheet_numbers(character, state) -> list[dict[str, Any]]:
+    """The worked sheet numbers, each with its base, lines and adjustment."""
+
+    def line(item):
+        return {
+            "label": item.label,
+            "amount": item.amount,
+            "detail": item.detail,
+            "counted": item.counted,
+        }
+
+    rows = []
+    for n in numbers.sheet_numbers(character, build=state).values():
+        adj = n.adjustment
+        rows.append(
+            {
+                "target": n.target,
+                "key": n.key,
+                "label": n.label,
+                "total": n.total,
+                "base_kind": n.base_kind,
+                "base": {"label": n.base.label, "amount": n.base.amount},
+                "lines": [line(item) for item in n.effects],
+                "adjustment": {"amount": adj.amount, "note": adj.detail} if adj else None,
+            }
+        )
+    return rows
+
+
+def _row_parts(row, state) -> dict:
+    """Parts of a granted feature with no choice. Picks carry their own."""
+    if row.feature is None or row.feature.choice_kind:
+        return {}
+    slot = state.parts_slots.get(row.feature.pk)
+    return dict(slot.parts or {}) if slot is not None else {}
+
+
+def _pending_parts(character, state) -> list[dict[str, Any]]:
+    kinds = {Feat: "feat", FeatureOption: "option"}
+    rows = []
+    for p in character_build.pending_parts(character, build=state):
+        by_id = {e.get("id"): e for e in p.source.effects or []}
+        rows.append(
+            {
+                "feature_id": p.feature.pk,
+                "feature_name": p.feature.name,
+                "slot": p.slot,
+                "source_type": kinds.get(type(p.source), "feature"),
+                "source_id": p.source.pk,
+                "source_name": p.source.name,
+                "effect_ids": list(p.effect_ids),
+                "effects": [effect_rules.describe(by_id[i]) for i in p.effect_ids if i in by_id],
+            }
+        )
+    return rows
 
 
 def build_block(character) -> dict[str, Any]:
@@ -96,9 +154,11 @@ def build_block(character) -> dict[str, Any]:
                         "value": _pick_value(p),
                         "value_text": p.value_text(),
                         "note": p.note,
+                        "parts": dict(p.parts or {}),
                     }
                     for p in row.picks
                 ],
+                "parts": _row_parts(row, state),
             }
         )
     pending = [
@@ -122,6 +182,8 @@ def build_block(character) -> dict[str, Any]:
         "skills": skills,
         "features": features,
         "pending_choices": pending,
+        "sheet_numbers": _sheet_numbers(character, state),
+        "pending_parts": _pending_parts(character, state),
     }
 
 
@@ -191,7 +253,8 @@ def list_feats(
     hides deactivated feats.
 
     Each row: feat_id, name, category, prerequisite, repeatable, description,
-    sort_order, is_active, is_srd, edition. Rows are ordered by sort_order, name, id.
+    sort_order, is_active, is_srd, edition, effects. Rows are ordered by sort_order,
+    name, id.
     Returns feats, total, has_more, offset and limit.
     """
     category = category.strip()
@@ -216,6 +279,7 @@ def list_feats(
             "is_active": f.is_active,
             "is_srd": f.is_srd,
             "edition": f.edition,
+            "effects": list(f.effects or []),
         }
         for f in page
     ]
@@ -240,11 +304,11 @@ def list_option_features(
     Each row: feature_id, source_type, source_id, source_name, name, level,
     description, sort_order, is_active, is_srd, edition, grants_skills, grants_saves,
     choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
-    uses_ability, recharge, level_table, subclasses and options.
+    uses_ability, recharge, level_table, effects, subclasses and options.
     For a class feature with choice_kind "subclass", subclasses lists the active
     subclasses of the class for the feature's edition, as subclass_id, name and
     edition, in sort order. It is empty for other rows. Each option has
-    option_id, name, description, sort_order and is_active. Rows are ordered by
+    option_id, name, description, sort_order, is_active and effects. Rows are ordered by
     source type, source, level, sort_order, name, id. Returns features, total,
     has_more, offset and limit.
     """
@@ -333,6 +397,7 @@ def list_option_features(
                 "uses_ability": f.uses_ability,
                 "recharge": f.recharge,
                 "level_table": dict(f.level_table or {}),
+                "effects": list(f.effects or []),
                 "subclasses": [
                     {"subclass_id": s.pk, "name": s.name, "edition": s.edition}
                     for s in subclasses_for_feature(f, by_class)
@@ -344,6 +409,7 @@ def list_option_features(
                         "description": o.description,
                         "sort_order": o.sort_order,
                         "is_active": o.is_active,
+                        "effects": list(o.effects or []),
                     }
                     for o in f.listed_options
                 ],
