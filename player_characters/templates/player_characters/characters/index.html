@@ -13,7 +13,7 @@
     <button type="submit" name="status" value="dead" class="btn btn-sm{% if status == 'dead' %} btn-primary{% else %} btn-outline-secondary{% endif %}" {% if status == 'dead' %}aria-current="true"{% endif %}>Dead</button>
   </form>
 </div>
-<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:export_csv' club.slug %}" download><i class="bi bi-download" aria-hidden="true"></i> Download CSV</a>
+<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:export_csv' club.slug %}" download>{% include "components/icon.html" with name="download" %} Download CSV</a>
 </div>
 {% endif %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
