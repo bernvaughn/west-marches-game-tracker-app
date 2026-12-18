@@ -78,23 +78,22 @@ def _owner_display(display_name, email):
 
 
 def character_rows(club, qs):
-    """Group played sessions by character: name, owner, distinct session count."""
-    # Count sessions per character in the given queryset
+    """List every club character not archived, with zero for none played.
+
+    Characters archived since but played in range also stay in.
+    Sorted by sessions descending, then name case-insensitively.
+    """
     counts = dict(
-        qs.values("character_id")
+        qs.order_by("character_id")
+        .values("character_id")
         .annotate(n=Count("session_id", distinct=True))
         .values_list("character_id", "n")
     )
-    # Get character IDs that have played sessions in the range
-    played_character_ids = set(counts.keys())
-    # Get characters: not archived OR has played sessions in range
-
     chars = (
         Character.objects.for_club(club)
-        .filter(Q(archived_at__isnull=True) | Q(pk__in=played_character_ids))
+        .filter(Q(archived_at__isnull=True) | Q(pk__in=list(counts)))
         .select_related("owner__user")
     )
-    # Build rows for all eligible characters
     rows = []
     for char in chars:
         rows.append(
@@ -108,7 +107,6 @@ def character_rows(club, qs):
                 "sessions": counts.get(char.pk, 0),
             }
         )
-    # Sort by sessions descending, then name case-insensitively
     rows.sort(key=lambda r: (-r["sessions"], r["name"].casefold()))
     return rows
 
@@ -144,7 +142,11 @@ def player_rows(qs):
 
 
 def report_rows(club, start, end):
-    """Return ``(character_rows, player_rows)`` for the club in the date range."""
+    """Return ``(character_rows, player_rows)`` for the club in the date range.
+
+    Every club character not archived appears, with zero sessions for
+    none played. Characters archived since but played in range stay in.
+    """
     utc_from, utc_to = range_bounds(club, start, end)
     qs = played_qs(club, utc_from, utc_to)
     return character_rows(club, qs), player_rows(qs)
