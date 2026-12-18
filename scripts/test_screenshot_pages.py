@@ -22,6 +22,7 @@ from scripts.screenshot_pages import (
     MODAL_ACTIONS,
     MODAL_OPENERS,
     MODAL_SELECTORS,
+    PAGE_ACTIONS,
     PAGES,
     ROLES,
     demo_objects,
@@ -83,6 +84,40 @@ def test_every_get_url_is_covered_or_excluded(demo):
     assert not missing, f"Add to PAGES, or to EXCLUDED with a reason: {sorted(missing)}"
 
 
+# Pages added for the screenshot coverage story. Dropping one must fail the guard.
+NEW_PAGES = {
+    "home-anon", "join", "join-new-account", "join-waiting", "join-check-email",
+    "characters-guided", "characters-guided-details", "goals-index", "goals-detail",
+    "goals-create", "goals-edit", "goals-close", "starting-equipment-choices",
+    "characters-starting-reveal", "play-sessions-detail-haul",
+    "play-sessions-detail-haul-player", "invites-links", "invites-link-poster",
+    "invites-requests", "review-inbox", "play-sessions-wrapup", "ledger-parcels",
+    "ledger-parcel-create", "ledger-parcel-edit", "items-sheet-grid", "items-sheet-import",
+    "command-palette-search",
+}  # fmt: skip
+
+
+@pytest.mark.story("U625")
+def test_new_pages_are_in_the_list():
+    assert NEW_PAGES <= {p.name for p in PAGES}
+
+
+@pytest.mark.story("U625")
+def test_removing_a_page_is_caught(demo):
+    """Without a new page, its view is in neither list, unless another page covers it."""
+    all_views = _url_names()
+
+    def views(page):
+        return {resolve(urlsplit(u(demo)).path).view_name for u in (page.url, page.modal_url) if u}
+
+    for name in NEW_PAGES:
+        page = next(p for p in PAGES if p.name == name)
+        others = set().union(*(views(p) for p in PAGES if p.name != name))
+        lost = views(page) - others
+        missing = all_views - others - EXCLUDED.keys()
+        assert lost <= missing, name
+
+
 def test_excluded_is_clean(demo):
     names = _url_names()
     for name, reason in EXCLUDED.items():
@@ -93,12 +128,13 @@ def test_excluded_is_clean(demo):
 
 @pytest.mark.story("U503")
 def test_modal_actions_have_selectors():
-    actions = {p.action for p in PAGES} - {None, "menu_open"}
+    actions = {p.action for p in PAGES} - {None} - PAGE_ACTIONS
     assert actions <= set(MODAL_SELECTORS)
     assert actions <= MODAL_ACTIONS
     assert set(MODAL_SELECTORS) <= actions
     assert set(MODAL_OPENERS) <= set(MODAL_SELECTORS)
-    assert all(p.modal_url for p in PAGES if p.action and p.action != "menu_open")
+    assert all(p.modal_url for p in PAGES if p.action and p.action not in PAGE_ACTIONS)
+    assert all(p.modal_url for p in PAGES if p.action == "search_open")
 
 
 def test_extra_fixtures_idempotent(db):
@@ -201,7 +237,10 @@ def _problems(client, demo, page):
     resp = client.get(page.url(demo), follow=follow)
     if resp.status_code != 200:
         return [f"{page.name}: GET {page.url(demo)} gave {resp.status_code}"]
-    if page.action and page.action != "menu_open":
+    if page.action == "search_open":
+        if "wm-command-input" not in resp.content.decode():
+            out.append(f"{page.name}: no command palette input")
+    elif page.action and page.action not in PAGE_ACTIONS:
         html = resp.content.decode()
         selector = MODAL_SELECTORS.get(page.action)
         matches = _find(html, selector) if selector else []

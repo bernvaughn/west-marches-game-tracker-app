@@ -33,9 +33,11 @@ from scripts.browser_env import check_browser, use_shared_browser, wait_for_expr
 
 use_shared_browser()
 
+from scripts.screenshot_pages import PAGE_ACTIONS  # noqa: E402
 from scripts.screenshots import (  # noqa: E402
     AUDIT_WIDTHS,
     HEIGHTS,
+    _act,
     _free_port,
     _wait_for,
     parse_demo_password,
@@ -223,9 +225,8 @@ def sweep(pages_glob="*", width=1280, widths=None) -> list[str]:
                             if resp is None or resp.status != 200:
                                 problems.append(f"{label}: status {resp.status if resp else None}")
                             else:
-                                if p.action == "menu_open":
-                                    page.click(".navbar-toggler")
-                                    page.wait_for_timeout(300)
+                                if p.action in PAGE_ACTIONS:
+                                    _act(page, p.action)
                                 _open_modals(page, base, urls[p.name], problems, label)
                         except Exception as exc:
                             problems.append(f"{label}: {type(exc).__name__}: {exc}")
