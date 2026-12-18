@@ -1,0 +1,3 @@
+summary = "A club admin can edit the value, weight, rarity and tags of up to 50 items on one page, then save them all at once."
+audience = "admin"
+stories = ["U597"]
