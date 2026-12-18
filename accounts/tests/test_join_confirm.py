@@ -26,8 +26,8 @@ CACHE = {
 
 @pytest.fixture(autouse=True)
 def _setup():
-    cache.clear()
     with override_settings(MAIL_ENABLED=True, CACHES=CACHE):
+        cache.clear()
         yield
 
 

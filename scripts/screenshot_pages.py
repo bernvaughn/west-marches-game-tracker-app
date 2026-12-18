@@ -498,6 +498,8 @@ EXCLUDED = {
     "invites:decline": "Stub view returning 404 until story U557 lands.",
     "join": "Stub view returning 404 until story U556 lands.",
     "join_new_account": "Stub view returning 404 until story U556 lands.",
+    "join_confirm": "Needs a live one-time token from an email; capture it by hand.",
+    "join_resend": "POST only.",
     "offer_accept": "Email offer page (story U558): GET shows Accept/Decline for the invited user.",
     "offer_decline": "POST only (story U558).",
     # archive and unarchive are implemented (U144), archived is implemented (U145)
