@@ -52,7 +52,7 @@
       {% if character.pronouns %} &middot; {{ character.pronouns }}{% endif %}
       {% if character.alignment %} &middot; {{ character.alignment }}{% endif %}
     </p>
-    <p>Played by {{ owner }} &middot; {{ club.name }}</p>
+    <p>Played by {{ owner_name }} &middot; {{ club.name }}</p>
   </header>
 
   <div class="wm-sheet-grid wm-sheet-layout">
@@ -101,7 +101,7 @@
     {% if inv_rows %}
     <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-items">
       <h2 class="wm-sheet-box-title" id="sheet-items">Inventory</h2>
-      <div class="wm-table-scroll wm-sheet-inventory"><table class="table table-sm wm-data-table wm-sheet-table">
+      <div class="wm-table-scroll wm-sheet-inventory"><table class="table table-sm wm-sheet-table">
         <thead><tr><th>Item</th><th class="num">Owned</th><th class="num">Available</th></tr></thead>
         <tbody>
         {% for r in inv_rows %}

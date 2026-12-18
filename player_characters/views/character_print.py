@@ -22,7 +22,7 @@ from ..sheet import DASH, ability_groups, ability_modifier, ability_rows, passiv
 LAYOUTS = ("full", "grid")
 COPIES = ("type", "item")
 
-# Session pack options and their defaults for a plain GET link.
+
 PACK_OPTIONS = {"sheet": "1", "items": "1", "quests": "1", "map": "0"}
 
 
@@ -205,6 +205,7 @@ def print_session_pack(request, club_slug, pk):
         {
             "character": character,
             "owner": character.name,
+            "owner_name": character.owner.user.display_name,
             "include_sheet": include_sheet,
             "include_items": include_items,
             "include_quests": include_quests,
