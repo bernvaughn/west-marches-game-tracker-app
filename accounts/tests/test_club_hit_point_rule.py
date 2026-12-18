@@ -14,9 +14,10 @@ def _url(club):
 
 
 def test_default_shown_and_nothing_written(club, club_admin, login):
-    assert login(club_admin).get(_url(club)).context["hp_form"]["hit_point_method"].value() == "both"
-        or "checked" in body
-    )
+    body = login(club_admin).get(_url(club)).content.decode()
+    assert "Player chooses roll or fixed value" in body
+    form = login(club_admin).get(_url(club)).context["hp_form"]
+    assert form["hit_point_method"].value() == "both"
     assert not HitPointRule.objects.filter(club=club).exists()
 
 
