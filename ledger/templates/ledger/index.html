@@ -18,6 +18,7 @@
     {% for field in form.visible_fields %}{% if field.field.widget.input_type == "checkbox" %}<div class="form-check mb-0">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>{% endif %}{% endfor %}
     <button class="btn btn-primary" type="submit">Filter</button>
     <a class="btn btn-outline-secondary" href="{% url 'ledger:index' club.slug %}">Clear</a>
+    {% if is_admin %}<a class="btn btn-outline-secondary" href="{% url 'ledger:export_csv' club.slug %}{% if filter_qs %}?{{ filter_qs }}{% endif %}">Download CSV</a>{% endif %}
   </div>
 </form>
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
