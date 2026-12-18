@@ -348,7 +348,9 @@ def test_level_up_row(club, player, character):
     row = next((row for row in result["rows"] if row["key"] == "level_up"), None)
     assert row is not None
     assert row["label"] == "Level up"
-    assert row["url"] == reverse("characters:edit", args=[club.slug, character.pk])
+    assert row["url"] == (
+        reverse("characters:detail", args=[club.slug, character.pk]) + "#level-up"
+    )
     assert row["done"] is False
 
 
@@ -1207,3 +1209,132 @@ def ItemFactory(club, name, value_cp):
     from items.models import Item
 
     return Item.objects.create(club=club, name=name, value_cp=value_cp)
+
+
+# ---------------------------------------------------------------------------
+# Level choices and rumour rows (U580)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def open_choice(club, character):
+    from character_options.models import CharacterClass, OptionFeature
+
+    cls = CharacterClass.objects.create(club=club, name="Fighter")
+    feature = OptionFeature.objects.create(
+        club=club,
+        character_class=cls,
+        name="Boost",
+        level=4,
+        choice_kind="feat",
+        choice_count=1,
+        choice_from=["general"],
+    )
+    character.class_option = cls
+    character.level = 4
+    character.save()
+    return feature
+
+
+def _row(club, player, character, key):
+    result = _ready_result(club, player, character)
+    return next((r for r in result["rows"] if r["key"] == key), None)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U580")
+def test_level_up_form_has_anchor_on_sheet(client, club, player, character, login):
+    character.xp = 50000
+    character.level = 1
+    character.save(update_fields=["xp", "level"])
+    url = reverse("characters:detail", args=[club.slug, character.pk])
+    body = login(player).get(url).content.decode()
+    assert 'id="level-up"' in body
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U580")
+def test_level_choices_row_open_and_waiting(club, player, character, open_choice):
+    from character_build import choices
+
+    row = _row(club, player, character, "level_choices")
+    assert row["label"] == "Make your level choices"
+    assert row["done"] is False
+    assert row["url"] == reverse(
+        "character_build:choices", kwargs={"club_slug": club.slug, "pk": character.pk}
+    )
+    choices.defer_pick(character, open_choice, 0, None)
+    assert _row(club, player, character, "level_choices") is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U580")
+def test_level_choices_row_absent_without_choices(club, player, character):
+    assert _row(club, player, character, "level_choices") is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U580")
+def test_level_choices_row_done_after_pick(club, player, character, open_choice):
+    from character_build.models import CharacterChoice
+    from character_options.models import Feat
+
+    _ended_session(club)
+    feat = Feat.objects.create(club=club, name="Tough", category="general")
+    CharacterChoice.objects.create(
+        character=character, feature=open_choice, slot=0, feat=feat, chosen_at=timezone.now()
+    )
+    row = _row(club, player, character, "level_choices")
+    assert row["label"] == "Made your level choices"
+    assert row["done"] is True
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U580")
+def test_rumour_row_states(club, other_club, player, character):
+    from play_sessions.models import Rumour, RumourInterest
+
+    assert _row(club, player, character, "rumours") is None
+    Rumour.objects.create(club=other_club, text="Elsewhere")
+    assert _row(club, player, character, "rumours") is None
+    closed = Rumour.objects.create(club=club, text="Old", closed=True)
+    RumourInterest.objects.create(rumour=closed, membership=_membership(player, club))
+    assert _row(club, player, character, "rumours") is None
+    other = Rumour.objects.create(club=club, text="Strange lights")
+    row = _row(club, player, character, "rumours")
+    assert row["label"] == "Pick a rumour to chase"
+    assert row["done"] is False
+    assert row["url"] == reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug})
+    gm = User.objects.create_user(email="gm2@example.com", password="x")
+    gm_member = Membership.objects.create(user=gm, club=club)
+    RumourInterest.objects.create(rumour=other, membership=gm_member)
+    assert _row(club, player, character, "rumours")["done"] is False
+    RumourInterest.objects.create(rumour=other, membership=_membership(player, club))
+    row = _row(club, player, character, "rumours")
+    assert row["label"] == "Picked a rumour to chase"
+    assert row["done"] is True
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U580")
+def test_rumour_row_absent_when_sessions_off(club, player, character):
+    from play_sessions.models import Rumour
+
+    Rumour.objects.create(club=club, text="Hook")
+    with patch("accounts.dashboard_ready.enabled_features", return_value=[]):
+        assert _row(club, player, character, "rumours") is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U580")
+def test_todo_count_counts_new_rows(club, player, character, open_choice):
+    from accounts.dashboard_ready import todo_count
+    from play_sessions.models import Rumour
+
+    Rumour.objects.create(club=club, text="Hook")
+    request = _provider_request(club, player)
+    result = _ready_result(club, player, character)
+    keys = {r["key"] for r in result["rows"]}
+    assert {"level_choices", "rumours"} <= keys
+    expected = sum(1 for r in result["rows"] if not r["done"])
+    assert todo_count(request, club, character, _membership(player, club)) == expected
