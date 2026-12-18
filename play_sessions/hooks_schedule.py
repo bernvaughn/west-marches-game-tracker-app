@@ -6,6 +6,7 @@ from accounts import navigation
 from accounts.apps import is_gm_or_admin
 
 from . import core
+from .services import can_cancel, has_been_played
 
 
 def _manage_context(request, session):
@@ -17,6 +18,8 @@ def _manage_context(request, session):
     return {
         "edit_url": reverse("play_sessions:session_edit", args=[club.slug, session.pk]),
         "cancel_url": reverse("play_sessions:session_cancel", args=[club.slug, session.pk]),
+        "can_cancel": can_cancel(session),
+        "played": has_been_played(session),
     }
 
 
