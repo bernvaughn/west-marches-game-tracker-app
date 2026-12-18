@@ -68,11 +68,15 @@ def _style(text, options):
         text,
         choice_kind="option",
         choice_count=1,
-        options=tuple(SrdOption(n, d) for n, d in options),
+        options=tuple(SrdOption(n, d, effects=e[0] if e else ()) for n, d, *e in options),
     )
 
 
-_DEFENSE = ("Defense", "While you wear armor, gain a +1 bonus to AC.")
+_DEFENSE = (
+    "Defense",
+    "While you wear armor, gain a +1 bonus to AC.",
+    ({"target": "ac", "amount": "fixed", "value": 1, "condition": "armor"},),
+)
 _DUELING = (
     "Dueling",
     "Wielding a melee weapon in one hand and no other weapons, gain +2 to its damage rolls.",

@@ -62,7 +62,7 @@ def test_data_shape():
     assert ancestry.choice_kind == "option"
     assert len(ancestry.options) == 10
     assert [b.name for b in data.BACKGROUNDS] == ["Acolyte"]
-    assert [f.name for f in data.FEATS] == ["Grappler"]
+    assert [f.name for f in data.FEATS] == ["Grappler", "Ability Score Improvement"]
     assert srd_module_errors(data) == []
 
 

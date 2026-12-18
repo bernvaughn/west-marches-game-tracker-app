@@ -8,7 +8,13 @@ Uses, rests and class-table columns are fields. Spell lists, spell slots and oth
 numbers stay as text.
 """
 
-from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
+from character_options.srd import (
+    SrdClass,
+    SrdFeature,
+    SrdOption,
+    SrdSubclass,
+    max_hp_per_class_level,
+)
 
 ASI_FROM = ("origin", "general")
 
@@ -360,6 +366,7 @@ SORCERER = SrdClass(
                     3,
                     "Hit Point maximum rises by 3, then 1 per Sorcerer level. Without armor, "
                     "your base AC is 10 plus Dexterity and Charisma modifiers.",
+                    effects=(max_hp_per_class_level(1),),
                 ),
                 SrdFeature(
                     "Draconic Spells",
