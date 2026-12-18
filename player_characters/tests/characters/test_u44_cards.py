@@ -5,6 +5,7 @@ import pytest
 from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 pytestmark = [pytest.mark.story("U44"), pytest.mark.django_db]
 
@@ -27,7 +28,7 @@ def test_cards_show_symbol_value_footer(login, club, player, funded, item):
     item.symbol = "🪢"
     item.value_cp = 1500
     item.save()
-    today = timezone.localdate().strftime("%Y-%m-%d")
+    today = date_format(timezone.localdate(), "DATE_FORMAT")
     c = login(player)
     for r in (
         c.get(all_url(club, funded)),

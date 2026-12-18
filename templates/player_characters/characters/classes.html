@@ -72,7 +72,7 @@
       <tbody>
       {% for c in changes %}
       <tr>
-        <td data-label="When">{{ c.at|date:"Y-m-d H:i" }}</td>
+        <td data-label="When">{{ c.at|date:"DATETIME_FORMAT" }}</td>
         <td data-label="Who">{% if c.by %}{{ c.by.user.display_name }}{% else %}Unknown{% endif %}</td>
         <td data-label="Kind">{{ c.get_kind_display }}</td>
         <td data-label="Before">{% if c.total_before %}Level {{ c.total_before }} &middot; {{ c.classes_before }}{% else %}&mdash;{% endif %}</td>
