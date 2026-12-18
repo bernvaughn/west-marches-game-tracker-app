@@ -31,6 +31,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |
+| SRD prices for 10 tools, instruments and gaming sets; the 2014 template keeps only the SRD Acolyte kit | 2026-12-18 (U366) | `fix_srd_prices_and_2014_kits --all --apply` (run after `seed_rules_edition_templates --all --apply`) | `srd_prices_2014_kits` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
 | General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` | `shop_departments` |
@@ -92,6 +93,7 @@ The commands are not all the same, so check this column before you run one:
 | --- | --- | --- |
 | `seed_item_weights` | Dry run | `--apply` |
 | `seed_coin_bags` | Dry run | `--apply` |
+| `fix_srd_prices_and_2014_kits` | Dry run | `--apply` |
 | `seed_rules_edition_templates` | Dry run | `--apply` |
 | `seed_item_tags` | Dry run | `--apply` |
 | `seed_enchantments` | Dry run | `--apply` |
@@ -143,6 +145,12 @@ Adds the General Store, run by Mabel Packwell, stocked with the basic adventurin
 Needed for clubs created before 2026-12-10. Clubs from 2026-11-24 only have 15 weights, so they need it too.
 
 Fills in the SRD weight on seeded items whose weight is blank. It also corrects known stale stacked-item weights (Ball Bearings, Caltrops, Spikes Iron, Crossbow Bolts, Arrows) that were seeded with per-unit weights and weight_units=1. It also corrects Waterskin, Manacles, Pole, Pot Iron, Ram Portable and Bullseye Lantern, and clears the Emblem weight, but only while the row still holds the old seeded value. It never changes a weight that an admin set, other than the listed stale values. `--all` covers every club.
+
+### `fix_srd_prices_and_2014_kits (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-18. Run it after `seed_rules_edition_templates`, because that command makes the 2014 template.
+
+Sets the SRD price on ten items: seven artisan's tools, the Lyre, Dice and Playing Cards. It changes an item only when it still holds the old seeded price. On the "2014 D&D Default" template it removes the lines of the 15 non-SRD background kits (it keeps their coins), but only for a kit that still matches the old seeded lines. It changes the Acolyte incense from 5 to 1, and updates the template description if it is still the old text. It never deletes items, so the old non-SRD items stay in the catalogue. Dry run by default; `--apply` writes. `--all` covers every club.
 
 ### `seed_coin_bags (--club <slug> | --all) [--apply]`
 
