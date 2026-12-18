@@ -13,3 +13,7 @@ class GoalsConfig(AppConfig):
         from accounts.apps import is_member
 
         navigation.register("club", "Club goals", "goals:index", is_member, 58, icon="hammer")
+
+        from .providers import register
+
+        register()
