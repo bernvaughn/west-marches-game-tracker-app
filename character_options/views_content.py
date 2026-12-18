@@ -22,6 +22,7 @@ def srd_context(rows):
     return {
         "srd_credits": credits,
         "show_srd_credit": bool(credits),
+        "srd_has_edits": any(row.is_srd and getattr(row, "srd_edited", False) for row in rows),
     }
 
 

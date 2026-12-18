@@ -1,0 +1,4 @@
+summary = "An SRD subclass, feat or feature that your club changed now shows \"SRD, edited\", and the page says that the club changed some entries."
+audience = "everyone"
+stories = ["U719"]
+agent_fields = ["list_subclasses.srd_edited", "list_feats.srd_edited", "list_option_features.srd_edited"]
