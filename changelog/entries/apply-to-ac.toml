@@ -1,0 +1,3 @@
+summary = "You can mark armor, a shield or a magic item you own as applying to your armor class, from the Actions menu of its inventory row."
+audience = "everyone"
+stories = ["U730"]

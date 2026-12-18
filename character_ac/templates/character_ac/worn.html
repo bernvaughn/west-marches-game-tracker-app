@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Apply to AC · {{ APP_NAME }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Apply to AC" back_url=sheet_url back_label="Back to the sheet" %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" %}
+<form method="post" action="{{ form_url }}">
+  {% csrf_token %}
+  {% include "character_ac/_worn_body.html" %}
+  <div class="d-flex gap-2 mt-3">
+    <a class="btn btn-outline-secondary" href="{{ sheet_url }}">Cancel</a>
+    {% if mark %}<button type="submit" name="action" value="clear" class="btn btn-outline-danger">Stop applying</button>{% endif %}
+    {% if held %}<button type="submit" class="btn btn-primary">Apply</button>{% endif %}
+  </div>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

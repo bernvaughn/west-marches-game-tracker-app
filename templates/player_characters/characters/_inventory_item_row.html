@@ -1,6 +1,7 @@
-{% load static character_tags accounts_tags trait_tags %}
+{% load static character_tags accounts_tags trait_tags ac_tags %}
+{% ac_row character r.item as ac %}
 <tr id="inventory-row-{{ r.item.pk }}">
-  <td><span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}{% if r.is_favorite %}<span class="wm-fav-mark">{% include "components/icon.html" with name="star-fill" label="Favourite" %}</span>{% endif %}</span>{% if r.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}
+  <td><span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}{% if r.is_favorite %}<span class="wm-fav-mark">{% include "components/icon.html" with name="star-fill" label="Favourite" %}</span>{% endif %}</span>{% if r.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}{% if ac.badge %} {% include "components/badge.html" with text=ac.badge status="info" %}{% endif %}
     {% for pk, qty in junk.items %}{% if pk == r.item.pk %} {% include "components/badge.html" with text="Junk" %} &times;{{ qty }}{% endif %}{% endfor %}
     {% with tags=r.item.sorted_tags %}{% if tags %}<div class="wm-sheet-item-tags">{% tag_pills tags %}</div>{% endif %}{% endwith %}
     {% feature_on "quests" %}{% for pk, quests in quest_needs.items %}{% if pk == r.item.pk %}<div class="wm-sheet-note">Needed for quest: {% for q in quests %}{{ q.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endfor %}{% endfeature_on %}
@@ -31,6 +32,7 @@
           </form>
         </li>
         {% if is_owner and r.available > 0 %}{% url 'characters:player_consume' club.slug character.pk r.item.pk as consume_url %}<li><a class="dropdown-item" href="{{ consume_url }}" hx-get="{{ consume_url }}" hx-target="#app-modal .modal-content" data-app-modal>{% include "components/icon.html" with name="dash-circle" %} Use up or lose</a></li>{% endif %}
+        {% if ac.can_apply %}{% url 'character_ac:worn' club.slug character.pk r.item.pk as worn_url %}<li><a class="dropdown-item" href="{{ worn_url }}" hx-get="{{ worn_url }}" hx-target="#app-modal .modal-content" data-app-modal>{% include "components/icon.html" with name="shield" %} Apply to AC</a></li>{% endif %}
         {% if r.item.is_container and r.available > 0 and can_edit %}{% url 'characters:open_container' club.slug character.pk r.item.pk as open_url %}<li><form method="post" action="{{ open_url }}" hx-post="{{ open_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML">{% csrf_token %}<button class="dropdown-item" type="submit" aria-label="Open {{ r.item.name }}">{% include "components/icon.html" with name="box" %} Open</button></form></li>{% endif %}
         <li><a class="dropdown-item" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Mark as junk">{% include "components/icon.html" with name="tag" %} Mark as junk</a></li>
         {% if is_owner %}
