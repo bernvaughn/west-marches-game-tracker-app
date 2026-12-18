@@ -1,5 +1,6 @@
 """Tests for RSVP (P13: per player)."""
 
+import re
 from datetime import UTC, timedelta
 from unittest.mock import patch
 
@@ -669,7 +670,11 @@ def test_session_detail_manager_sees_active_characters(client, rsvp_setup):
 
     # Player's active characters (Hero One, Hero Two) should appear
     assert "player@test.com" in rsvp_section
-    assert "(Hero One, Hero Two)" in rsvp_section
+    plain = re.sub(
+        r'<span class="wm-portrait [^>]*aria-hidden="true">.*?</span>\s*', "", rsvp_section
+    )
+    plain = re.sub(r"<[^>]+>", "", plain)
+    assert "Hero One, Hero Two" in plain
 
     # Archived and dead characters should NOT appear
     assert "Archived Hero" not in rsvp_section
