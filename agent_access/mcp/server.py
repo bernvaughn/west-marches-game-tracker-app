@@ -135,11 +135,32 @@ def agent_tool(
     return decorator(fn)
 
 
+def _ability_rules(club) -> dict[str, Any]:
+    """The club's ability score rules, read only. Never writes a row."""
+    from character_build import ability_scores
+    from core import dice
+
+    rules = ability_scores.rules_for(club)
+    try:
+        words = dice.describe(rules.roll_formula)
+    except dice.FormulaError:
+        words = ""
+    return {
+        "roll_on": rules.roll_on,
+        "array_on": rules.array_on,
+        "point_buy_on": rules.point_buy_on,
+        "free_on": rules.free_on,
+        "point_buy_budget": rules.point_buy_budget,
+        "roll_formula": rules.roll_formula,
+        "roll_formula_words": words,
+    }
+
+
 @agent_tool(read_only=True)
 def whoami(ctx: AgentContext) -> dict[str, Any]:
     """Say which club, user and connection this agent is acting for.
 
-    Also returns `app_version`. Call the changelog tool to see what is new.
+    Also returns `app_version` and `ability_rules`. Call the changelog tool to see what is new.
     """
     return {
         "club": ctx.club.name,
@@ -148,6 +169,7 @@ def whoami(ctx: AgentContext) -> dict[str, Any]:
         "connection": ctx.connection.label,
         "app_version": settings.APP_VERSION or None,
         "changelog_tool": "list_changelog",
+        "ability_rules": _ability_rules(ctx.club),
     }
 
 
