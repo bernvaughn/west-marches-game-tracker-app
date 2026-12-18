@@ -3,10 +3,7 @@
 {% block title %}{{ goal.name }}{% endblock %}
 {% block content %}
 <header class="wm-page-header">
-  <nav class="wm-breadcrumbs" aria-label="Breadcrumb"><ol>
-    <li><a href="{% url 'goals:index' club.slug %}">Club goals</a></li>
-    <li><span aria-current="page">{{ goal.name }}</span></li>
-  </ol></nav>
+  {% url 'goals:index' club.slug as index_url %}{% include "components/back_link.html" with url=index_url label="Back to club goals" %}
 </header>
 {% load accounts_tags %}{% flash_messages %}
 <div class="wm-goal-layout">
@@ -41,7 +38,7 @@
       </li>
       {% endwith %}{% endfor %}
     </ul>
-    {% else %}<p class="mb-0">This goal needs nothing.</p>{% endif %}
+    {% else %}{% include "components/empty_state.html" with text="This goal needs nothing." compact=True %}{% endif %}
     {% include "components/card_close.html" %}
 
     {% include "components/card_open.html" with title=helped_title %}
@@ -54,7 +51,7 @@
       </li>
       {% endfor %}
     </ul>
-    {% else %}<p class="mb-0">Nobody has given yet.</p>{% endif %}
+    {% else %}{% include "components/empty_state.html" with text="Nobody has given yet. Give from the card on this page." compact=True %}{% endif %}
     {% include "components/card_close.html" %}
   </div>
   <aside class="wm-goal-side">

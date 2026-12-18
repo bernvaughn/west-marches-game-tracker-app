@@ -28,6 +28,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` | `goliath` |
 | SRD 5.1 (2014) option set, used only under 2014 rules | 2026-12-15 (U372) | `seed_srd_features --all --apply` | `srd_2014` |
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
+| SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
@@ -200,7 +201,7 @@ Converts one item to a stacked item. It is not a seed command. Use it for an ite
 
 Needed for clubs created before 2026-12-14.
 
-Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, species and backgrounds by name, ignoring case and including archived ones. It adds only what is missing. It never edits an existing entry, with one exception: it changes `class_role` from `any` to `first` on SRD Core Traits. It never creates a class or background. Its one species exception is Goliath: it creates a missing Goliath species (a club that already has one, in any case or archived, keeps it). To drop a species, archive it instead of deleting it, or the next `--apply` brings Goliath back. A renamed option (for example "Fighter" renamed to "Warrior") gets nothing and shows in the "No matching option" list. Dry run by default; `--apply` writes. Idempotent.
+Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, species and backgrounds by name, ignoring case and including archived ones. It adds only what is missing. It never edits an existing entry, with one exception: it changes `class_role` from `any` to `first` on SRD Core Traits. It never creates a class or background. Its one species exception is Goliath: it creates a missing Goliath species (a club that already has one, in any case or archived, keeps it). To drop a species, archive it instead of deleting it, or the next `--apply` brings Goliath back. A renamed option (for example "Fighter" renamed to "Warrior") gets nothing and shows in the "No matching option" list. It also fills blank `effects` on SRD feats, features and options of the same edition, and adds the 2014 "Ability Score Improvement" feat. It never overwrites an effects list a club set. An admin who empties an SRD row's list gets the SRD list back on the next run, as with the number fields. Dry run by default; `--apply` writes. Idempotent.
 
 Run `seed_srd_features --all --apply` once after the multiclass traits deploy (U355). It adds the "Multiclass <Class> Traits" features and marks each SRD "Core <Class> Traits" as first class only.
 

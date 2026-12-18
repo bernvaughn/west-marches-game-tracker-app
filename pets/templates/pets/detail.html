@@ -11,15 +11,6 @@
         <div class="card-body">
           <h1 class="h3 mb-3">{{ pet.name }}</h1>
 
-          <!-- Pet status badge -->
-          {% if pet.status == pet.Status.OWNED %}
-            <span class="badge bg-primary me-2">{{ pet.get_status_display }}</span>
-          {% elif pet.status == pet.Status.REMOVED %}
-            <span class="badge bg-danger me-2">{{ pet.get_status_display }}</span>
-          {% elif pet.status == pet.Status.SOLD %}
-            <span class="badge bg-secondary me-2">{{ pet.get_status_display }}</span>
-          {% endif %}
-
           <!-- Owner info -->
           <p class="text-muted mb-2">
             <strong>Owner:</strong> {{ pet.character.owner.display_name }}<br>
@@ -41,7 +32,7 @@
             <dd class="col-sm-9">{{ pet.boon|default:"None" }}</dd>
 
             <dt class="col-sm-3">Status</dt>
-            <dd class="col-sm-9">{{ pet.get_status_display }}</dd>
+            <dd class="col-sm-9">{% include "pets/_status_pill.html" %}</dd>
           </dl>
 
           {% if pet.status == pet.Status.SOLD %}
@@ -88,7 +79,7 @@
               <tbody>
                 {% for entry in history %}
                   <tr>
-                    <td>{{ entry.created|date:"M d, Y H:i" }}</td>
+                    <td>{{ entry.created|date:"DATETIME_FORMAT" }}</td>
                     <td>{{ entry.actor|default:"System" }}</td>
                     <td>{{ entry.kind|title }}</td>
                     <td>

@@ -220,10 +220,10 @@ def check_width(server, width, spec, browser, password: str | None = None):
         else:
             primary_text = ""
         ctrl(
-            "one primary button ('Save time zone')",
-            "1 button, text 'Save time zone'",
+            "one primary button ('Save')",
+            "1 button, text 'Save'",
             f"count={primary.count()} text={primary_text!r}",
-            ok=primary.count() == 1 and primary_text == "Save time zone",
+            ok=primary.count() == 1 and primary_text == "Save",
         )
         assert_no_internals_visible()
 
@@ -302,13 +302,13 @@ def check_width(server, width, spec, browser, password: str | None = None):
         tz_card = card_with(page, "select[name=timezone]")
         tz_select = tz_card.locator("select[name=timezone]")
         tz_select.select_option(NEW_TIMEZONE)
-        status = post_status(page, SETTINGS_PATH, tz_card.locator("button[type=submit]"))
+        status = post_status(page, SETTINGS_PATH, page.locator(".wm-save-bar button.btn-primary"))
         page.wait_for_load_state("networkidle")
         ctrl("time zone save responds 302", "302", str(status), ok=status == 302)
-        saved = page.locator(".alert-success:has-text('Time zone saved.')")
+        saved = page.locator(".alert-success:has-text('Club settings saved.')")
         ctrl(
             "time zone saved flash",
-            "'Time zone saved.'",
+            "'Club settings saved.'",
             "present" if saved.count() else "missing",
             ok=saved.count() >= 1,
         )
@@ -326,13 +326,13 @@ def check_width(server, width, spec, browser, password: str | None = None):
             cb.uncheck()
         else:
             cb.check()
-        status = post_status(page, SETTINGS_PATH, w_card.locator("button[type=submit]"))
+        status = post_status(page, SETTINGS_PATH, page.locator(".wm-save-bar button.btn-primary"))
         page.wait_for_load_state("networkidle")
         ctrl("weight save responds 302", "302", str(status), ok=status == 302)
-        saved = page.locator(".alert-success:has-text('Weight settings saved.')")
+        saved = page.locator(".alert-success:has-text('Club settings saved.')")
         ctrl(
             "weight settings saved flash",
-            "'Weight settings saved.'",
+            "'Club settings saved.'",
             "present" if saved.count() else "missing",
             ok=saved.count() >= 1,
         )
@@ -694,13 +694,14 @@ def check_width(server, width, spec, browser, password: str | None = None):
             ok=not overflow,
         )
         for contains, label in (
-            ("select[name=timezone]", "Save time zone"),
-            ("input[name=count_coin_weight]", "Save weight settings"),
+            (".wm-save-bar", "Save (club settings)"),
             ("#id_contact_email", "Save (contact email)"),
             ("#id_recipient", "Send test email"),
         ):
-            card = card_with(page, contains)
-            btn = card.locator("button[type=submit]").first
+            if contains == ".wm-save-bar":
+                btn = page.locator(".wm-save-bar button.btn-primary").first
+            else:
+                btn = card_with(page, contains).locator("button[type=submit]").first
             ctrl(
                 f"{label} button reachable @390",
                 "button present and visible",

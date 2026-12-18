@@ -2,7 +2,8 @@
 {% block title %}Close {{ goal.name }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Close "|add:goal.name %}
+{% url 'goals:detail' club.slug goal.pk as back_url %}
+{% include "components/page_header.html" with title="Close "|add:goal.name back_url=back_url back_label="Back to "|add:goal.name %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" with title="Before you close" %}
 <ul>

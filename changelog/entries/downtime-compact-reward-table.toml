@@ -1,0 +1,3 @@
+summary = "Editing a downtime action shows each reward as a short row that you open one at a time. Add entry and Add item buttons add rows, and Save stays in view."
+audience = "gm"
+stories = ["U649"]

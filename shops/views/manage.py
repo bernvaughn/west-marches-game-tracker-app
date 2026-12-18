@@ -243,6 +243,18 @@ def shop_create(request, club_slug):
     )
 
 
+SHOP_SECTION_TABS = [
+    {"label": label, "url": f"#{anchor}", "active": False, "count": None}
+    for label, anchor in [
+        ("Stock", "stock"),
+        ("Buy list", "buy-list"),
+        ("Enchantments", "enchantments"),
+        ("Shopkeeper lines", "shopkeeper-lines"),
+        ("Shop details", "shop-details"),
+    ]
+]
+
+
 @club_admin_required
 def shop_edit(request, club_slug, shop_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
@@ -292,6 +304,7 @@ def shop_edit(request, club_slug, shop_id):
             "buy_list_in_use": in_use,
             "buy_tag_entries": buy_tag_entries,
             "buy_list_empty": not buy_entries and not buy_tag_entries,
+            "section_tabs": SHOP_SECTION_TABS,
         },
     )
 

@@ -1,5 +1,6 @@
 """Tests for wrap-up downtime prefill and loot "Done" badge (P24)."""
 
+import re
 from datetime import UTC
 from unittest.mock import patch
 
@@ -56,19 +57,24 @@ def _gm_session_page(client, gm, session):
         return client.get(url)
 
 
+def _not_done_link(content, text):
+    pattern = r'Not done</span>\s*<a href="[^"]*" class="wm-wrapup__link ms-2">' + text
+    return re.search(pattern, content) is not None
+
+
 def _loot_link_done(content):
     """The loot row shows a Done badge plus the link (ms-2 spacing)."""
     return 'class="wm-wrapup__link ms-2">Award loot</a>' in content
 
 
 def _loot_link_plain(content):
-    """The loot row shows only the link, no badge."""
-    return 'class="wm-wrapup__link">Award loot</a>' in content
+    """The loot row shows a Not done badge plus the link."""
+    return _not_done_link(content, "Award loot")
 
 
 def _points_link_plain(content):
-    """The points row shows only the link, never a badge."""
-    return 'class="wm-wrapup__link">Award downtime points</a>' in content
+    """The points row shows a Not done badge plus the link."""
+    return _not_done_link(content, "Award downtime points")
 
 
 # --- Downtime prefill -------------------------------------------------------
@@ -244,7 +250,7 @@ def test_loot_badge_on_when_club_local_day_differs(client):
 # --- Points row has no badge ------------------------------------------------
 
 
-def test_points_row_no_badge(client, wrapup_club_and_session):
+def test_points_row_not_done(client, wrapup_club_and_session):
     club, gm, player, session = wrapup_club_and_session
     char = Character.objects.create(name="Hero", club=club, owner=player)
     SessionAttendance.objects.create(
@@ -253,7 +259,7 @@ def test_points_row_no_badge(client, wrapup_club_and_session):
     _make_award_entry(session, char)
     response = _gm_session_page(client, gm, session)
     content = response.content.decode()
-    # Loot shows Done, points row shows only its link (no badge)
+    # Loot shows Done, points row shows Not done with its link
     assert _loot_link_done(content)
     assert _points_link_plain(content)
 

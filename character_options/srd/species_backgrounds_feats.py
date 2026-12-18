@@ -6,7 +6,15 @@ Pages read: 83 (Character Backgrounds), 84-86 (Character Species) and 87-88 (Fea
 Descriptions are short plain summaries of that text.
 """
 
-from character_options.srd import SrdBackground, SrdFeat, SrdFeature, SrdOption, SrdSpecies
+from character_options.srd import (
+    SrdBackground,
+    SrdFeat,
+    SrdFeature,
+    SrdOption,
+    SrdSpecies,
+    max_hp_per_level,
+    raise_choice,
+)
 
 
 def _table(columns, *rows):
@@ -24,12 +32,13 @@ def _origin(name, description, **kwargs):
     return SrdFeat(name, "origin", description, **kwargs)
 
 
-def _boon(name, description, prerequisite="Level 19+"):
-    return SrdFeat(name, "epic_boon", description, prerequisite)
+def _boon(name, description, prerequisite="Level 19+", choose_from=()):
+    effects = (raise_choice(1, choose_from=choose_from, cap=30),)
+    return SrdFeat(name, "epic_boon", description, prerequisite, effects=effects)
 
 
-def _style(name, description):
-    return SrdFeat(name, "fighting_style", description, "Fighting Style Feature")
+def _style(name, description, effects=()):
+    return SrdFeat(name, "fighting_style", description, "Fighting Style Feature", effects=effects)
 
 
 def _dragon(name, damage):
@@ -109,6 +118,7 @@ SPECIES = (
             _f(
                 "Dwarven Toughness",
                 "Your Hit Point maximum increases by 1, and by 1 again each time you gain a level.",
+                effects=(max_hp_per_level(1),),
             ),
             _f(
                 "Stonecunning",
@@ -372,7 +382,18 @@ def _background(name, abilities, feat, skills, tool, equipment):
     return SrdBackground(
         name,
         (
-            _f("Ability Scores", f"{abilities}. {_ABILITY_RULE}"),
+            _f(
+                "Ability Scores",
+                f"{abilities}. {_ABILITY_RULE}",
+                effects=(
+                    raise_choice(
+                        3,
+                        choose_from=[a.lower() for a in abilities.split(", ")],
+                        same_max=2,
+                        cap=20,
+                    ),
+                ),
+            ),
             _f("Feat", feat),
             _f(
                 "Skill Proficiencies",
@@ -429,6 +450,7 @@ FEATS = (
         "Alert",
         "Add your Proficiency Bonus to Initiative rolls. After rolling Initiative, you "
         "can swap it with a willing ally's.",
+        effects=({"target": "initiative", "amount": "proficiency"},),
     ),
     _origin(
         "Magic Initiate",
@@ -453,6 +475,7 @@ FEATS = (
         "score above 20.",
         "Level 4+",
         True,
+        effects=(raise_choice(2, same_max=2, cap=20),),
     ),
     SrdFeat(
         "Grappler",
@@ -460,11 +483,13 @@ FEATS = (
         "Increase Strength or Dexterity by 1 (max 20). Use Damage and Grapple on one "
         "Unarmed Strike per turn. Advantage against creatures you Grapple.",
         "Level 4+, Strength or Dexterity 13+",
+        effects=(raise_choice(1, choose_from=("strength", "dexterity"), cap=20),),
     ),
     _style("Archery", "You gain a +2 bonus to attack rolls with Ranged weapons."),
     _style(
         "Defense",
         "While wearing Light, Medium or Heavy armor, you gain a +1 bonus to Armor Class.",
+        effects=({"target": "ac", "amount": "fixed", "value": 1, "condition": "armor"},),
     ),
     _style(
         "Great Weapon Fighting",
@@ -495,12 +520,14 @@ FEATS = (
         "Boon of Irresistible Offense",
         "Increase Strength or Dexterity by 1 (max 30). Your physical damage ignores "
         "Resistance, and a natural 20 adds extra damage.",
+        choose_from=("strength", "dexterity"),
     ),
     _boon(
         "Boon of Spell Recall",
         "Increase Intelligence, Wisdom or Charisma by 1 (max 30). When you cast with a "
         "level 1-4 slot, roll 1d4; if it matches the slot level, the slot is not spent.",
         "Level 19+, Spellcasting Feature",
+        ("intelligence", "wisdom", "charisma"),
     ),
     _boon(
         "Boon of the Night Spirit",
