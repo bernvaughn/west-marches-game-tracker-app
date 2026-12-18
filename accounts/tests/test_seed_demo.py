@@ -751,3 +751,99 @@ def test_bob_has_generic_notice():
     assert "Wolf pelt" in notice.text
     assert notice.character is not None
     assert notice.character.name == "Borin Stonefist"
+
+
+def _row_counts():
+    from accounts.models import NavPin
+    from character_ac.models import AcChange, WornItem
+    from character_build.models import NumberAdjustment, ProficiencyMark
+    from player_characters.models import CharacterAddedClass
+    from shops.models import ShopBuyEntry, ShopBuyTagEntry, ShopEnchantment
+
+    return [
+        m.objects.count()
+        for m in (
+            NavPin,
+            AcChange,
+            WornItem,
+            NumberAdjustment,
+            ProficiencyMark,
+            CharacterAddedClass,
+            ShopBuyEntry,
+            ShopBuyTagEntry,
+            ShopEnchantment,
+            LedgerEntry,
+        )
+    ]
+
+
+def test_demo_armor_numbers_and_srd_marks():
+    call_command("seed_demo")
+    chain = Item.objects.get(club__slug="demo", name="Chain Mail")
+    shield = Item.objects.get(club__slug="demo", name="Shield")
+    assert (chain.armor_base_ac, chain.armor_dex) == (16, "none")
+    assert shield.ac_bonus == 2
+    for name in ("Rope", "Torch", "Longsword"):
+        assert Item.objects.get(club__slug="demo", name=name).is_srd
+
+
+def test_demo_borin_works_out_ac():
+    from character_ac import method, worn
+    from character_build.numbers import sheet_numbers
+
+    call_command("seed_demo")
+    borin = Character.objects.get(club__slug="demo", name="Borin Stonefist")
+    state = worn.worn_state(borin)
+    assert method.current(borin) == "worked"
+    assert {m.role for m in state.marks} == {"armor", "shield"}
+    assert sheet_numbers(borin, worn=state)[("ac", "")].total == 18
+
+
+def test_demo_wren_is_multiclass_with_history():
+    from player_characters.models import CharacterAddedClass
+
+    call_command("seed_demo")
+    wren = Character.objects.get(club__slug="demo", name="Wren Thistledown")
+    added = CharacterAddedClass.objects.get(character=wren)
+    assert (added.character_class.name, added.levels) == ("Fighter", 1)
+
+
+def test_demo_shop_buy_list_enchantments_and_lines():
+    from shops.models import ShopBuyEntry, ShopBuyTagEntry, ShopEnchantment
+
+    call_command("seed_demo")
+    caravan = Shop.objects.get(club__slug="demo", name="Wandering Caravan")
+    assert caravan.buy_mode == "whitelist"
+    assert ShopBuyEntry.objects.filter(shop=caravan, buy_percent=60).count() == 1
+    assert ShopBuyTagEntry.objects.filter(shop=caravan, buy_percent=40).count() == 1
+    patterns = set(
+        ShopEnchantment.objects.filter(shop=caravan).values_list(
+            "enchantment__name_pattern", flat=True
+        )
+    )
+    assert patterns == {"{base} +1", "{base} of Warning"}
+    lantern = Shop.objects.get(club__slug="demo", name="The Rusty Lantern")
+    assert "{keeper}" in lantern.lines_first
+    assert lantern.lines_return
+
+
+def test_demo_gm_pins_adjustment_mark_and_species():
+    from accounts.demo import GM_PINS
+    from accounts.models import NavPin
+    from character_build.models import NumberAdjustment, ProficiencyMark
+
+    call_command("seed_demo")
+    gm = Membership.objects.get(club__slug="demo", user__email="gm@example.com")
+    assert list(NavPin.objects.filter(membership=gm).values_list("url_name", flat=True)) == GM_PINS
+    assert NumberAdjustment.objects.get(character__name="Aria Windrunner").amount == 1
+    assert ProficiencyMark.objects.filter(character__name="Tilda Brightwater").count() == 1
+    unlinked = Character.objects.filter(club__slug="demo", species_option__isnull=True)
+    assert list(unlinked.values_list("name", flat=True)) == ["Tilda Brightwater"]
+
+
+def test_seed_demo_twice_keeps_new_rows():
+    call_command("seed_demo")
+    first = _row_counts()
+    assert all(first)
+    call_command("seed_demo")
+    assert _row_counts() == first
