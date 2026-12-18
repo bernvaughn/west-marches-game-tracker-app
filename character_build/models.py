@@ -461,3 +461,135 @@ class NumberAdjustmentChange(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.character} {self.action} {self.target} at {self.at}"
+
+
+class HitPointLevel(models.Model):
+    """The hit points of one class level. The first level of the first class has no row."""
+
+    club_path = "character__club"
+
+    class Method(models.TextChoices):
+        HAND = "hand", "Entered by hand"
+        FIXED = "fixed", "Fixed value"
+        ROLLED = "rolled", "Rolled"
+        SET = "set", "Set by a person"
+
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.CASCADE,
+        related_name="hit_point_levels",
+    )
+    character_class = models.ForeignKey(
+        "character_options.CharacterClass", on_delete=models.PROTECT, related_name="+"
+    )
+    class_level = models.PositiveSmallIntegerField()
+    method = models.CharField(max_length=10, choices=Method.choices)
+    die = models.PositiveSmallIntegerField(null=True, blank=True)
+    value = models.PositiveSmallIntegerField(null=True, blank=True)
+    note = models.CharField(max_length=rules.NOTE_MAX, blank=True, db_default="")
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["character_id", "character_class_id", "class_level"]
+        constraints = [
+            UniqueConstraint(
+                "character",
+                "character_class",
+                "class_level",
+                name="character_build_hpl_unique",
+            ),
+            CheckConstraint(
+                condition=Q(class_level__gte=1, class_level__lte=20),
+                name="character_build_hpl_level_range",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.character}: {self.character_class_id} level {self.class_level}"
+
+
+class HitPointChange(AppendOnlyModel):
+    """Append-only history of a character's hit points by level."""
+
+    club_path = "character__club"
+
+    class Action(models.TextChoices):
+        SET = "set", "Set"
+        CLEARED = "cleared", "Cleared"
+        REMOVED = "removed", "Removed with a level"
+        HAND_REPLACED = "hand_replaced", "Hand-entered number replaced"
+        HAND_RESTORED = "hand_restored", "Hand-entered number restored"
+
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.PROTECT,
+        related_name="hit_point_changes",
+    )
+    character_class = models.ForeignKey(
+        "character_options.CharacterClass",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    class_name = models.CharField(max_length=100, blank=True)
+    class_level = models.PositiveSmallIntegerField(null=True, blank=True)
+    action = models.CharField(max_length=15, choices=Action.choices)
+    old_method = models.CharField(max_length=10, blank=True, db_default="")
+    new_method = models.CharField(max_length=10, blank=True, db_default="")
+    old_value = models.PositiveSmallIntegerField(null=True, blank=True)
+    new_value = models.PositiveSmallIntegerField(null=True, blank=True)
+    old_max_hp = models.PositiveIntegerField(null=True, blank=True)
+    new_max_hp = models.PositiveIntegerField(null=True, blank=True)
+    note = models.CharField(max_length=rules.NOTE_MAX, blank=True, db_default="")
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = AppendOnlyManager()
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [
+            models.Index(fields=["character", "at"], name="character_build_hpc_char_at"),
+        ]
+
+    def __str__(self):
+        return f"{self.character} {self.action} at {self.at}"
+
+
+class HitPointRule(models.Model):
+    """A club's rule for choosing hit points at level up."""
+
+    club_path = "club"
+
+    class Method(models.TextChoices):
+        FIXED = "fixed", "Fixed value"
+        ROLL = "roll", "Roll"
+        BOTH = "both", "Either"
+
+    club = models.OneToOneField(
+        "accounts.Club", on_delete=models.CASCADE, related_name="hit_point_rule"
+    )
+    method = models.CharField(
+        max_length=10, choices=Method.choices, default=Method.BOTH, db_default=Method.BOTH
+    )
+
+    objects = ClubScopedManager()
+
+    def __str__(self):
+        return f"{self.club_id}: {self.method}"

@@ -25,7 +25,7 @@ def move_stored_bonus(character):
         character=character, target=TARGET, key="", note=NOTE
     ).exists():
         return 0
-    state = build.load_build(character)
+    state = build.load_build(character, hp=False)
     new = numbers.sheet_number(character, TARGET, build=state).total
     if new is None:
         return None

@@ -33,7 +33,7 @@ from player_characters.classes import class_rows
 from player_characters.models import CharacterAddedClass
 from player_characters.sheet import format_modifier
 
-from .models import CharacterChoice, NumberAdjustment, ProficiencyMark
+from .models import CharacterChoice, HitPointLevel, NumberAdjustment, ProficiencyMark
 
 MARKED_BY_HAND = "Marked by hand"
 SOURCE_ORDER = {"class": 0, "subclass": 1, "species": 2, "background": 3, "feat": 4}
@@ -134,6 +134,7 @@ class BuildState:
     chosen_subclasses: dict = field(default_factory=dict)
     adjustments: dict = field(default_factory=lambda: MappingProxyType({}))
     parts_slots: dict = field(default_factory=lambda: MappingProxyType({}))
+    hp_entries: dict = field(default_factory=lambda: MappingProxyType({}))
 
 
 def _source(feature):
@@ -171,10 +172,14 @@ def _subclass_choice_shown(feature, subclasses, picks_by_slot):
     return pick is not None and pick.subclass is not None
 
 
-def load_build(character):
-    """Return the character's build, loaded once per GET request."""
-    if character.pk is None:
-        return _load_build(character)
+def load_build(character, *, hp=True):
+    """Return the character's build, loaded once per GET request.
+
+    ``hp=False`` skips the hit point rows and is never memoised. A data migration uses it
+    before the hit point table exists.
+    """
+    if character.pk is None or not hp:
+        return _load_build(character, hp=hp)
     return request_memo.memo(_build_key(character), lambda: _load_build(character))
 
 
@@ -221,7 +226,7 @@ def _feature_query(club, edition_filter, source_q):
     )
 
 
-def _load_build(character):
+def _load_build(character, *, hp=True):
     """Load a snapshot of the character's build in about seven queries."""
     levels = tuple(class_levels(character))
     class_ids = [cl.character_class.pk for cl in levels]
@@ -243,6 +248,12 @@ def _load_build(character):
         adjustments = {
             (a.target, a.key): a for a in NumberAdjustment.objects.filter(character=character)
         }
+    hp_rows = {}
+    if character.pk is not None and hp:
+        hp_rows = {
+            (r.character_class_id, r.class_level): r
+            for r in HitPointLevel.objects.filter(character=character)
+        }
     subclasses = {}
     if class_ids:
         for sub in Subclass.objects.for_club(club).filter(
@@ -251,11 +262,29 @@ def _load_build(character):
             subclasses.setdefault(sub.character_class_id, []).append(sub)
     feats = tuple(Feat.objects.for_club(club).filter(edition_filter, is_active=True))
     return _assemble(
-        character, levels, candidates, picks_by_slot, marks, adjustments, subclasses, feats
+        character,
+        levels,
+        candidates,
+        picks_by_slot,
+        marks,
+        adjustments,
+        subclasses,
+        feats,
+        hp_rows,
     )
 
 
-def _assemble(character, levels, candidates, picks_by_slot, marks, adjustments, subclasses, feats):
+def _assemble(
+    character,
+    levels,
+    candidates,
+    picks_by_slot,
+    marks,
+    adjustments,
+    subclasses,
+    feats,
+    hp_rows=None,
+):
     """Build the snapshot from loaded rows. No queries."""
     total = total_level(character)
     class_level = {cl.character_class.pk: cl.level for cl in levels}
@@ -321,6 +350,7 @@ def _assemble(character, levels, candidates, picks_by_slot, marks, adjustments, 
         chosen_subclasses=MappingProxyType(chosen),
         adjustments=MappingProxyType(adjustments),
         parts_slots=MappingProxyType(parts_slots),
+        hp_entries=MappingProxyType(hp_rows or {}),
     )
 
 
@@ -354,6 +384,9 @@ def preload_builds(characters):
     adjustments = {}
     for adj in NumberAdjustment.objects.filter(character__in=chars):
         adjustments.setdefault(adj.character_id, {})[(adj.target, adj.key)] = adj
+    hp_rows = {}
+    for row in HitPointLevel.objects.filter(character__in=chars):
+        hp_rows.setdefault(row.character_id, {})[(row.character_class_id, row.class_level)] = row
 
     groups = {}
     for character in chars:
@@ -407,8 +440,14 @@ def preload_builds(characters):
                 adjustments.get(character.pk, {}),
                 subclasses,
                 group_feats,
+                hp_rows.get(character.pk, {}),
             )
             request_memo.memo(_build_key(character), lambda state=state: state)
+
+
+def hp_entries(character, *, build=None):
+    """Return {(class pk, class level): HitPointLevel} for the character."""
+    return _state(character, build).hp_entries
 
 
 def _state(character, build):

@@ -2,7 +2,14 @@
 
 from django.urls import path
 
-from . import views_abilities, views_adjust, views_choices, views_corrections, views_marks
+from . import (
+    views_abilities,
+    views_adjust,
+    views_choices,
+    views_corrections,
+    views_hp,
+    views_marks,
+)
 
 app_name = "character_build"
 
@@ -41,5 +48,12 @@ urlpatterns = [
         "<int:pk>/choices/history/<int:feature_pk>/<int:slot>/clear/",
         views_corrections.clear,
         name="choice_clear",
+    ),
+    path("<int:pk>/hit-points/", views_hp.hit_points, name="hit_points"),
+    path("<int:pk>/hit-points/history/", views_hp.history, name="hit_points_history"),
+    path(
+        "<int:pk>/hit-points/<int:row_pk>/clear/",
+        views_hp.clear,
+        name="hit_point_clear",
     ),
 ]
