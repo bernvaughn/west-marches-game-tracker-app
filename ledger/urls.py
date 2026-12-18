@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_parcels
+from . import views, views_export, views_parcels
 
 app_name = "ledger"
 
@@ -11,4 +11,5 @@ urlpatterns = [
     path("parcels/new/", views_parcels.parcel_create, name="parcel_create"),
     path("parcels/<int:pk>/edit/", views_parcels.parcel_edit, name="parcel_edit"),
     path("parcels/<int:pk>/delete/", views_parcels.parcel_delete, name="parcel_delete"),
+    path("export.csv", views_export.ledger_csv, name="export_csv"),
 ]
