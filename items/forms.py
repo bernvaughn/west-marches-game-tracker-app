@@ -164,7 +164,7 @@ class ItemForm(forms.ModelForm):
         ]
         widgets = {
             "rarity": forms.Select(attrs={"data-rarity-select": ""}),
-            "tags": forms.CheckboxSelectMultiple,
+            "tags": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
         }
 
     def __init__(self, *args, club, locked_rarity=None, **kwargs):

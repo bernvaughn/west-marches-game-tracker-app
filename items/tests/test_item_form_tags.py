@@ -191,3 +191,33 @@ def test_unsaved_item_details_body_shows_no_tags(login, club_admin, club):
         {"item": item, "weight_precision": 1},
     )
     assert "<dt>Tags</dt>" not in body
+
+
+@pytest.mark.story("U653")
+def test_tags_list_has_chip_class(login, club_admin, club):
+    ItemTagFactory.create(club, name="Alpha")
+    ItemTagFactory.create(club, name="Beta")
+    c = login(club_admin)
+    page = c.get(url("create", club)).content.decode()
+    pattern = (
+        r'<div[^>]*id="id_tags"[^>]*class="wm-check-list--chips"'
+        r'|<div[^>]*class="wm-check-list--chips"[^>]*id="id_tags"'
+    )
+    assert re.search(pattern, page)
+    assert "js/tag_chips.js" in page
+    modal = c.get(url("create", club), HTTP_HX_REQUEST="true").content.decode()
+    assert "wm-check-list--chips" in modal
+    assert "js/tag_chips.js" in modal
+
+
+@pytest.mark.story("U653")
+def test_saving_with_chips_keeps_tags(login, club_admin, club):
+    tags = [ItemTagFactory.create(club, name=f"chip-{i:02d}") for i in range(13)]
+    picked = [tags[0], tags[5], tags[12]]
+    c = login(club_admin)
+    assert c.post(url("create", club), data(club, tags=[t.pk for t in picked])).status_code == 302
+    lantern = Item.objects.get(club=club, name="Lantern")
+    assert set(lantern.tags.values_list("pk", flat=True)) == {t.pk for t in picked}
+    page = c.get(url("edit", club, lantern.pk)).content.decode()
+    checked = re.findall(r'<input[^>]*name="tags"[^>]*value="(\d+)"[^>]*checked', page)
+    assert {int(v) for v in checked} == {t.pk for t in picked}
