@@ -1,6 +1,6 @@
 {% load static %}
-<section id="pc-notes" class="wm-sheet-box wm-sheet-full">
-  <h3 class="h5">Notes and conditions</h3>
+<section id="pc-notes" class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-notes-title">
+  <h3 id="pc-notes-title" class="wm-sheet-box-title">Notes and conditions</h3>
   {% if can_track %}
   <form method="post" action="{% url 'play_tracker:notes' request.club.slug copy.pk %}" data-play-notes>
     {% csrf_token %}

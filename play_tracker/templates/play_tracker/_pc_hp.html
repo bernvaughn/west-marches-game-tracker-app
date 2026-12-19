@@ -7,9 +7,9 @@
   <form method="post" action="{{ act_url }}" class="wm-pc-hp-form" data-pc-act data-pc-hp-form>
     {% csrf_token %}
     <label class="visually-hidden" for="pc-amount">Amount of HP to change</label>
-    <button type="submit" name="op" value="damage" class="btn btn-outline-secondary wm-pc-hp-btn" aria-label="Damage"{% if not can_track %} disabled{% endif %}>&minus;</button>
+    <button type="submit" name="op" value="damage" class="btn btn-outline-secondary wm-pc-hp-btn"{% if not can_track %} disabled{% endif %}><span aria-hidden="true">&minus;</span> Damage</button>
     <input type="number" id="pc-amount" name="amount" class="form-control wm-pc-amount" inputmode="numeric" min="0" max="9999" placeholder="1"{% if not can_track %} disabled{% endif %}>
-    <button type="submit" name="op" value="heal" class="btn btn-outline-secondary wm-pc-hp-btn" aria-label="Heal"{% if not can_track %} disabled{% endif %}>+</button>
+    <button type="submit" name="op" value="heal" class="btn btn-outline-secondary wm-pc-hp-btn"{% if not can_track %} disabled{% endif %}><span aria-hidden="true">+</span> Heal</button>
   </form>
   <form method="post" action="{{ act_url }}" class="wm-pc-temp-form" data-pc-act>
     {% csrf_token %}
@@ -38,6 +38,6 @@
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-secondary"{% if not can_track %} disabled{% endif %}>Undo</button>
   </form>
-  <p class="visually-hidden" aria-live="polite" data-pc-live></p>
+  <p class="small text-body-secondary mb-0 wm-pc-live" aria-live="polite" data-pc-live></p>
   <script src="{% static 'js/play_copy.js' %}" defer></script>
 </section>
