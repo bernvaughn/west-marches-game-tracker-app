@@ -2,20 +2,26 @@
 {% block title %}Accounts{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Accounts" subtitle="Set each account's plan." %}
-<form method="get" class="wm-toolbar no-print">
-  <label for="account-q">Search by email</label>
-  <input type="search" id="account-q" name="q" value="{{ q }}" class="form-control form-control-sm">
-  <button type="submit" class="btn btn-outline-secondary btn-sm">Search</button>
-</form>
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Email</th><th>Name</th><th>Plan</th><th class="num">Clubs owned</th><th>Set plan</th></tr></thead>
+<div class="wm-toolbar no-print">
+  <form method="get" class="wm-inline-form" role="search">
+    <label for="account-q" class="mb-0">Search by email</label>
+    <input type="search" id="account-q" name="q" value="{{ q }}" class="form-control form-control-sm w-auto">
+    <button type="submit" class="btn btn-outline-secondary btn-sm">Search</button>
+  </form>
+</div>
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table align-middle">
+  <thead><tr><th class="d-sm-none">Account</th><th class="d-none d-sm-table-cell">Email</th><th class="wm-col-optional">Name</th><th class="wm-col-optional">Plan</th><th class="num wm-col-optional">Clubs owned</th><th>Set plan</th></tr></thead>
   <tbody>
   {% for u in page_obj %}
     <tr>
-      <td>{{ u.email }}</td>
-      <td>{{ u.display_name }}</td>
-      <td>{% include "components/badge.html" with status="info" text=u.get_plan_display %}</td>
-      <td class="num">{{ u.owned }}</td>
+      <td class="d-sm-none wm-req-summary">
+        <div>{{ u.email }}</div>
+        {% if u.display_name %}
+          <div>{{ u.display_name }}</div>
+        {% endif %}
+        {% include "components/badge.html" with status="info" text=u.get_plan_display %}
+      </td>
+      <td class="wm-col-optional">{{ u.owned }}</td>
       <td>
         <form method="post" action="{% url 'site_account_plan' u.pk %}">
           {% csrf_token %}
@@ -29,7 +35,7 @@
       </td>
     </tr>
   {% empty %}
-    {% include "components/data_table_empty.html" with cols=5 text="No accounts match." %}
+    {% include "components/data_table_empty.html" with cols=6 text="No accounts match." %>
   {% endfor %}
   </tbody>
 </table></div>
