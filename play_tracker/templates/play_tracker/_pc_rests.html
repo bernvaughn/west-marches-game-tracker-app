@@ -2,7 +2,7 @@
 {% if can_track %}
 {% rest_menu tracker state as menu %}
 <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-rests-heading">
-  <h3 class="h6" id="pc-rests-heading">Rests</h3>
+  <h3 class="wm-sheet-box-title" id="pc-rests-heading">Rests</h3>
   <div class="d-flex flex-wrap gap-2">
     {% for rest in menu.rests %}
     <a class="btn btn-outline-primary" href="?rest={{ rest.key }}#pc-rest-{{ rest.key }}" role="button" data-bs-toggle="modal" data-bs-target="#pc-rest-{{ rest.key }}-modal">{{ rest.label }}</a>

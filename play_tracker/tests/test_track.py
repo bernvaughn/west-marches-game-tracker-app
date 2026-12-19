@@ -227,4 +227,31 @@ def test_read_only_copy_renders_disabled(club, copy, wiz, login, player):
     wiz.save()
     url = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
     html = login(player).get(url).content.decode()
-    assert 'aria-label="Damage" disabled' in html
+    assert 'value="damage" class="btn btn-outline-secondary wm-pc-hp-btn" disabled' in html
+
+
+@pytest.mark.story("U764")
+def test_hp_buttons_show_words(club, copy, login, player):
+    url = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
+    html = login(player).get(url).content.decode()
+    assert '<span aria-hidden="true">&minus;</span> Damage</button>' in html
+    assert '<span aria-hidden="true">+</span> Heal</button>' in html
+    assert 'aria-label="Damage"' not in html
+
+
+@pytest.mark.story("U765")
+def test_live_line_is_on_screen(club, copy, login, player):
+    url = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
+    html = login(player).get(url).content.decode()
+    hp = html.split('id="pc-hp"', 1)[1].split("</section>", 1)[0]
+    assert hp.count("aria-live") == 1
+    tag = hp[hp.index("data-pc-live") - 120 :]
+    assert "visually-hidden" not in tag.split("</p>")[0]
+
+
+@pytest.mark.story("U764")
+def test_rests_and_notes_use_box_title(club, copy, login, player):
+    url = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
+    html = login(player).get(url).content.decode()
+    assert '<h3 class="wm-sheet-box-title" id="pc-rests-heading">' in html
+    assert '<h3 id="pc-notes-title" class="wm-sheet-box-title">' in html

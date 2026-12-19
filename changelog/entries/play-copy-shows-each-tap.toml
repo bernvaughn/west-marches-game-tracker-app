@@ -1,0 +1,3 @@
+summary = "The play copy page now shows the result of each tap, such as Nothing to undo or a failed save, under Undo. The HP buttons say Damage and Heal."
+audience = "everyone"
+stories = ["U764", "U765"]
