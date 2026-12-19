@@ -33,6 +33,8 @@ from player_characters.sheet import xp_progress
 from quests.models import Quest, QuestRequirement
 from rewards.todo import reward_rows
 from shops.services import has_healing_potions
+from spells import casting, pick_service
+from spells import picks as spell_picks
 from starting_equipment.models import StartingEquipmentTemplate
 
 _CACHE_ATTR = "_wm_ready_context_cache"
@@ -151,6 +153,25 @@ def _hit_point_rows(club, character, build):
             "url": reverse(
                 "character_build:hit_points", kwargs={"club_slug": club.slug, "pk": character.pk}
             ),
+            "done": False,
+        }
+    ]
+
+
+def _spell_rows(club, character, build):
+    """A row while a casting source has fewer spells than its count."""
+    if not casting.sources(character, build=build):
+        return []
+    counts = spell_picks.counts_for([character])
+    labels = pick_service.missing(character, counts, build=build)
+    if not labels:
+        return []
+    return [
+        {
+            "key": "spells",
+            "label": "Choose spells",
+            "detail": ", ".join(labels),
+            "url": reverse("spells:choose", args=[club.slug, character.pk]),
             "done": False,
         }
     ]
@@ -426,6 +447,7 @@ def build_ready(request, club, character, membership, now):
         build = load_build(character)
         rows.extend(_level_choice_rows(club, character, since_date, build))
         rows.extend(_hit_point_rows(club, character, build))
+        rows.extend(_spell_rows(club, character, build))
 
     # --- Sell junk -------------------------------------------------------
     if "shops" in enabled:

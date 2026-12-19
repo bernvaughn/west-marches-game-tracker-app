@@ -1,0 +1,11 @@
+{% comment %}One current pick with its Undo or Remove button. Pass `row`.{% endcomment %}
+<li class="d-flex flex-wrap align-items-center gap-2 mb-1">
+  <span class="me-auto">{{ row.pick.spell.name }}</span>
+  {% if row.can_remove %}
+  <form method="post" action="{{ row.url }}" class="d-flex flex-wrap gap-2">
+    {% csrf_token %}
+    {% if row.staff %}<input type="text" class="form-control form-control-sm" name="note" maxlength="200" required aria-label="Note for removing {{ row.pick.spell.name }}" placeholder="Note">{% endif %}
+    <button type="submit" class="btn btn-sm btn-outline-danger">{% if row.staff %}Remove{% else %}Undo{% endif %}</button>
+  </form>
+  {% endif %}
+</li>
