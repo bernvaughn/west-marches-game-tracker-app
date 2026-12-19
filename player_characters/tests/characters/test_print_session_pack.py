@@ -67,7 +67,7 @@ def test_owner_sees_pack(login, club, player, funded, item):
     # Should have character name
     assert funded.name in body
     # Should have all sections (sheet, items, quests)
-    assert "Character Sheet" in body or "Abilities" in body
+    assert "wm-table-sheet" in body
     assert "Item Cards" in body or "wm-item-card" in body
     assert "Ready Quests" in body or "wm-notice" in body
 
@@ -147,7 +147,7 @@ def test_modal_endpoint_returns_form(login, club, player, funded):
     assert r.status_code == 200
     body = r.content.decode()
     assert "Print session pack" in body
-    assert "Character Sheet" in body
+    assert "Table sheet" in body
     assert "Item Cards" in body
     assert "Ready Quests" in body
     assert "Map" in body
@@ -399,15 +399,36 @@ def test_print_items_post_updates_last_printed_at(login, club, player, funded):
     assert funded.last_printed_at is not None
 
 
-@pytest.mark.story("S10")
-def test_detail_view_post_updates_last_printed_at(login, club, player, funded):
-    """POST to character detail (Print sheet) updates last_printed_at."""
-    assert funded.last_printed_at is None
+@pytest.mark.story("U760")
+def test_detail_view_post_answers_405_and_does_not_stamp(login, club, player, funded):
+    """The detail page no longer takes the old print POST."""
     url = reverse("characters:detail", args=[club.slug, funded.pk])
-    r = login(player).post(url)
-    assert r.status_code == 200
+    assert login(player).post(url).status_code == 405
     funded.refresh_from_db()
-    assert funded.last_printed_at is not None
+    assert funded.last_printed_at is None
+
+
+@pytest.mark.story("U760")
+def test_pack_holds_the_table_sheet_of_the_page(login, club, player):
+    """With sheet=1 the pack prints the same table sheet as the table sheet page."""
+    from accounts.models import Membership
+    from play_tracker.tests import factories
+
+    owner = Membership.objects.get(user=player, club=club)
+    wizard = factories.wizard(club, owner)
+    client = login(player)
+    body = client.get(pack_url(club, wizard) + "?sheet=1&items=0&quests=0").content.decode()
+    page_url = reverse("play_tracker:table_sheet", args=[club.slug, wizard.pk])
+    page = client.get(page_url).content.decode()
+    assert "wm-table-sheet" in body
+    assert "Hit points" in body
+    assert "Spell slots" in body
+
+    def sheet_html(html):
+        start = html.index('<article class="wm-table-sheet">')
+        return html[start : html.index("</article>", start)]
+
+    assert sheet_html(body) == sheet_html(page)
 
 
 @pytest.mark.story("S10")
@@ -463,7 +484,7 @@ def test_modal_post_only_quests_hides_sheet_and_items(login, club, player, funde
     assert r.status_code == 200
     body = r.content.decode()
     assert "wm-item-card" not in body
-    assert "wm-sheet-abilities" not in body
+    assert "wm-table-sheet" not in body
     assert "No quests ready to turn in." in body
 
 
@@ -472,7 +493,7 @@ def test_modal_post_nothing_checked_prints_nothing(login, club, player, funded, 
     """With every box unchecked, no section prints."""
     body = login(player).post(pack_url(club, funded), {"pack": "1"}).content.decode()
     assert "wm-item-card" not in body
-    assert "wm-sheet-abilities" not in body
+    assert "wm-table-sheet" not in body
     assert "No quests ready to turn in." not in body
     assert "wm-map-print" not in body
 
@@ -500,7 +521,7 @@ def test_post_without_marker_reads_query(login, club, player, funded, item):
     """A POST without the marker reads the query string like a GET."""
     body = login(player).post(pack_url(club, funded) + "?items=0").content.decode()
     assert "wm-item-card" not in body
-    assert "wm-sheet-abilities" in body
+    assert "wm-table-sheet" in body
 
 
 # =============================================================================

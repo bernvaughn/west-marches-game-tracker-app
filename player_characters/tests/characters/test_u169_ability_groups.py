@@ -147,7 +147,7 @@ def test_sheet_detail_shows_groups(club, login, player, character):
 
 
 def test_print_pack_shows_groups(club, login, player, funded):
-    """Print session pack shows both headings and all six ability scores."""
+    """Print session pack shows all six ability scores."""
     funded.strength = 8
     funded.dexterity = 14
     funded.constitution = 12
@@ -156,11 +156,8 @@ def test_print_pack_shows_groups(club, login, player, funded):
     funded.charisma = 30
     funded.save()
     html = login(player).get(pack_url(club, funded)).content.decode()
-    physical = 'id="sheet-abilities-physical"'
-    mental = 'id="sheet-abilities-mental"'
-    assert physical in html and mental in html
-    assert html.index(physical) < html.index(mental)
-    assert html.count('<li class="wm-sheet-ability">') == 6
+    abilities = html.split('class="wm-ts-block wm-ts-abilities"', 1)[1].split("</section>", 1)[0]
+    assert abilities.count("<li>") == 6
 
 
 # ---------------------------------------------------------------------------

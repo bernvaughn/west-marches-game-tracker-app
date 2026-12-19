@@ -125,7 +125,7 @@ def test_selector_preview_json(login, player, club, single, wizard):
 def test_print_pack(login, player, club, single, wizard):
     url = ("characters:print_session_pack", club.slug, single.pk)
     single_count, resp = count_queries(login, player, *url)
-    assert "&middot; Fighter" in resp.content.decode()
+    assert "Fighter, Level 3." in resp.content.decode()
     make_multi(single, wizard)
     multi_count, resp = count_queries(login, player, *url)
     assert "Fighter 3 / Wizard 2" in resp.content.decode()

@@ -104,6 +104,14 @@ def class_line(header_text: str) -> str:
     return parts[1]
 
 
+def table_sheet_class_line(text: str) -> str:
+    """Return the class text of a table sheet line: "[Played by X. ]Class, Level N. Printed ..."."""
+    line = re.sub(r"\s+", " ", text or "").strip()
+    line = re.sub(r"^Played by .*?\. (?=.*, Level \d)", "", line)
+    m = re.match(r"(.*?), Level \S+\.", line)
+    return m.group(1).strip() if m else ""
+
+
 def year_from_path(path: str) -> int | None:
     """Return the year in a year-in-review path, or None."""
     m = re.search(r"/year/(\d{4})/?$", path or "")
@@ -531,29 +539,37 @@ def check_sheet(w: Walker) -> None:
     if m:
         w.character_id = m.group(0).split("/")[4]
 
-    # Check the Print sheet button (data-print-sheet)
-    print_sheet_btn = w.page.locator("[data-print-sheet]").first
+    # The Print menu links to the table sheet page, which holds the Print button.
+    w.open_sheet_print_menu()
+    table_link = w.page.locator('.wm-sheet-toolbar .dropdown-menu a:has-text("Table sheet")').first
     w.ck(
-        "sheet: Print sheet button exists",
-        "button present",
-        "present" if print_sheet_btn.count() else "missing",
-        print_sheet_btn.count() == 1,
+        "sheet: Table sheet link exists",
+        "link present",
+        "present" if table_link.count() else "missing",
+        table_link.count() == 1,
     )
-    if print_sheet_btn.count():
-        # Check no inline handler
+    if table_link.count():
+        w.click_nav(table_link, "sheet: Table sheet link", re.compile(r"/table-sheet/$"))
+        print_sheet_btn = w.page.locator("[data-print-sheet]").first
         w.ck(
-            "sheet: Print sheet has no inline onclick",
-            "no onclick",
-            "has onclick" if has_inline_handler(print_sheet_btn) else "none",
-            not has_inline_handler(print_sheet_btn),
+            "table sheet: Print button exists",
+            "button present",
+            "present" if print_sheet_btn.count() else "missing",
+            print_sheet_btn.count() == 1,
         )
-        w._reset_print_calls()
-        w.open_sheet_print_menu()
-        print_sheet_btn.click()
-        # Wait for POST to complete and print to fire
-        w.page.wait_for_load_state("networkidle")
-        time.sleep(0.5)
-        w._check_print_call("sheet: Print sheet", "print_sheet.js")
+        if print_sheet_btn.count():
+            w.ck(
+                "table sheet: Print has no inline onclick",
+                "no onclick",
+                "has onclick" if has_inline_handler(print_sheet_btn) else "none",
+                not has_inline_handler(print_sheet_btn),
+            )
+            w._reset_print_calls()
+            print_sheet_btn.click()
+            w.page.wait_for_load_state("networkidle")
+            time.sleep(0.5)
+            w._check_print_call("table sheet: Print", "print_sheet.js")
+        w.goto(f"/c/demo/characters/{w.character_id}/", "back to the character sheet")
 
     # Check the Print session pack button (data-app-modal)
     pack_btn = w.page.locator("[data-app-modal]", has_text="Print session pack").first
@@ -1150,7 +1166,7 @@ def check_dashboard_modal(w: Walker) -> None:
         w.ck("dashboard: modal opens", "visible", "visible" if shown else "hidden", shown)
 
         if shown:
-            # Four switches: Character Sheet, Item Cards, Ready Quests, Map
+            # Four switches: Table sheet, Item Cards, Ready Quests, Map
             switches = {
                 "sheet": w.page.locator("#opt-sheet"),
                 "items": w.page.locator("#opt-items"),
@@ -1265,11 +1281,10 @@ def get_sheet_reference(w: Walker, character_id: str) -> dict:
         return {}
     name_el = w.page.locator(".wm-sheet-header h1").first
     name = name_el.inner_text().strip() if name_el.count() else ""
-    coins = w.get_coins_text()
     inv_count = w.page.locator(".wm-sheet-inventory tbody tr:not(.no-print)").count()
     header_p = w.page.locator(".wm-sheet-header p").first
     cls = class_line(header_p.inner_text()) if header_p.count() else ""
-    return {"name": name, "coins": coins, "inv_count": inv_count, "class": cls}
+    return {"name": name, "inv_count": inv_count, "class": cls}
 
 
 def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
@@ -1315,8 +1330,8 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
             w.post_form(print_form, "pack view: Print submit")
             w._check_print_call("pack view: Print", "print_frame.js")
 
-    pack_p = w.page.locator(".wm-sheet-header p").first
-    pack_class = class_line(pack_p.inner_text()) if pack_p.count() else ""
+    pack_p = w.page.locator(".wm-table-sheet .wm-ts-line").first
+    pack_class = table_sheet_class_line(pack_p.inner_text()) if pack_p.count() else ""
     w.ck(
         "pack view: class line matches the sheet",
         ref.get("class", ""),
@@ -1410,7 +1425,7 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
         )
 
     # Print content not blank
-    main_els = w.page.locator("main, .wm-sheet.wm-sheet--page, .wm-card-sheet, article.wm-notice")
+    main_els = w.page.locator("main, .wm-table-sheet, .wm-card-sheet, article.wm-notice")
     main_count = main_els.count()
     w.ck(
         "pack view print media: print content not blank",
@@ -1427,39 +1442,22 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
     # Use expected_sections() to know what should be visible for default flags
     exp = expected_sections({"sheet": 1, "items": 1, "quests": 1, "map": 0})
 
-    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").first
+    sheet_section = w.page.locator(".wm-table-sheet").first
     sheet_count = sheet_section.count()
     w.ck(
-        f"pack view: Character Sheet section (expected={exp['sheet']})",
+        f"pack view: Table sheet section (expected={exp['sheet']})",
         "present" if exp["sheet"] else "absent",
         "present" if sheet_count else "absent",
         (sheet_count == 1) == exp["sheet"],
     )
     if sheet_count and ref:
         # Name matches sheet
-        pack_name = sheet_section.locator("h1").first.inner_text().strip()
+        pack_name = sheet_section.locator(".wm-ts-name").first.inner_text().strip()
         w.ck(
             f"pack view: Sheet name matches character sheet ({ref['name']})",
             ref["name"],
             pack_name,
             pack_name == ref["name"],
-        )
-        # Coins match sheet
-        pack_coins_el = sheet_section.locator(".wm-sheet-coins-total").first
-        pack_coins = pack_coins_el.inner_text().strip() if pack_coins_el.count() else ""
-        w.ck(
-            f"pack view: Sheet coins match character sheet ({ref['coins']})",
-            ref["coins"],
-            pack_coins,
-            pack_coins == ref["coins"],
-        )
-        # Inventory rows match sheet
-        pack_inv_rows = sheet_section.locator(".wm-sheet-inventory tbody tr").count()
-        w.ck(
-            f"pack view: Sheet inventory rows match character sheet ({ref['inv_count']})",
-            f"{ref['inv_count']} rows",
-            f"{pack_inv_rows} rows",
-            pack_inv_rows == ref["inv_count"],
         )
 
     # Item cards section: present when items=1 AND character has items;
@@ -1539,7 +1537,7 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
         "pack view: sheet=0",
     )
     exp_sheet_off = expected_sections({"sheet": 0, "items": 1, "quests": 1, "map": 0})
-    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").count()
+    sheet_section = w.page.locator(".wm-table-sheet").count()
     w.ck(
         f"pack view: Sheet section (sheet=0, expected={'absent'})",
         "0",
@@ -1591,7 +1589,7 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
         "pack view: quests=0",
     )
     exp_quests_off = expected_sections({"sheet": 1, "items": 1, "quests": 0, "map": 0})
-    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").count()
+    sheet_section = w.page.locator(".wm-table-sheet").count()
     sheet_label = (
         f"pack view: Sheet section (quests=0, expected="
         f"{'present' if exp_quests_off['sheet'] else 'absent'})"
@@ -1628,7 +1626,7 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
         f"{pack_path}?sheet=0&items=0&quests=0&map=0",
         "pack view: all-off",
     )
-    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").count()
+    sheet_section = w.page.locator(".wm-table-sheet").count()
     item_sheets = w.page.locator(".wm-card-sheet").count()
     quest_notices = w.page.locator("article.wm-notice").count()
     map_sections = w.page.locator(".wm-map-print").count()

@@ -60,6 +60,12 @@ def box_values(html):
     }
 
 
+def table_sheet_initiative(html):
+    """The Initiative number on the table sheet."""
+    match = re.search(r"<li><span>Initiative</span> <strong>(.*?)</strong></li>", html)
+    return {"Initiative": match.group(1).strip()}
+
+
 def slip_pills(html):
     return dict(
         re.findall(
@@ -82,7 +88,7 @@ def pages(login, club, character):
 
 def shown(login, club, character):
     sheet, pack, slip = pages(login, club, character)
-    return sheet, box_values(sheet), box_values(pack), slip_pills(slip)
+    return sheet, box_values(sheet), table_sheet_initiative(pack), slip_pills(slip)
 
 
 def test_dexterity_modifier_shows_everywhere(login, club, worked):
@@ -101,7 +107,9 @@ def test_negative_modifier_uses_the_minus_sign(login, club, worked):
 def test_advantage_shows_and_the_numbers_section_marks_it(login, club, worked):
     pick(worked, advantage_feat(club))
     html, sheet, pack, pills = shown(login, club, worked)
-    assert sheet["Initiative"] == pack["Initiative"] == "+3 (advantage)"
+    # The table sheet prints the number only, without the advantage note.
+    assert sheet["Initiative"] == "+3 (advantage)"
+    assert pack["Initiative"] == "+3"
     assert pills["Init"] == "+3 adv."
     assert "with advantage" in html
     assert re.search(r'wm-build-mod"></span>', html)

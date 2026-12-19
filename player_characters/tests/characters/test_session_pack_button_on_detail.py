@@ -58,6 +58,6 @@ def test_button_has_correct_tooltip(login, club, player, funded):
 
     # Check the tooltip title
     assert (
-        'title="Print a session pack: character sheet, item cards, ready quests, and map options."'
+        'title="Print a session pack: table sheet, item cards, ready quests, and map options."'
         in body
     )

@@ -10,6 +10,7 @@ from scripts.flow_checks.flow_6_print import (
     pack_flags,
     pack_url,
     print_origin,
+    table_sheet_class_line,
     year_from_path,
 )
 
@@ -274,3 +275,13 @@ def test_expected_sections_defaults_when_missing():
 
     flags = {"sheet": 1}
     assert expected_sections(flags) == {"sheet": True, "items": True, "quests": True, "map": False}
+
+
+def test_table_sheet_class_line_reads_text_before_level():
+    line = "Fighter 2 / Wizard 1, Level 3. Printed 4 May 2026."
+    assert table_sheet_class_line(line) == "Fighter 2 / Wizard 1"
+
+
+def test_table_sheet_class_line_skips_player_and_handles_missing():
+    assert table_sheet_class_line("Played by Sam. Rogue, Level 2. Printed 4 May 2026.") == "Rogue"
+    assert table_sheet_class_line("") == ""

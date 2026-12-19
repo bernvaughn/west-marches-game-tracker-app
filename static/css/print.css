@@ -55,4 +55,4 @@
 }
 
 /* Add gap between item cards and inventory box */
-.wm-sheet--page + .wm-card-sheet, .wm-sheet--page + .wm-too-many { margin-top: var(--wm-space-5); }
+.wm-table-sheet + .wm-card-sheet, .wm-table-sheet + .wm-too-many { margin-top: var(--wm-space-5); }
