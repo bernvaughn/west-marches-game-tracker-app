@@ -38,3 +38,75 @@ def test_tap_spends_without_reload(transactional_db, live_server, club, player, 
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
+
+
+def _session_id(player):
+    client = Client()
+    client.force_login(player)
+    return client.cookies["sessionid"].value
+
+
+def _open(pw, live_server, club, session_id, copy, width):
+    browser = pw.chromium.launch()
+    context = browser.new_context(viewport={"width": width, "height": 800})
+    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+    page = context.new_page()
+    page.goto(live_server.url + reverse("play_tracker:play_copy", args=[club.slug, copy.pk]))
+    page.wait_for_load_state("networkidle")
+    return browser, context, page
+
+
+@pytest.mark.browser
+@pytest.mark.story("U765")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_tap_results_show_on_screen(transactional_db, live_server, club, player, width):
+    from playwright.sync_api import sync_playwright
+
+    wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
+    copy = factories.make_play_copy(wiz)
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser, context, page = _open(pw, live_server, club, session_id, copy, width)
+        try:
+            live = page.locator("[data-pc-live]")
+            page.get_by_role("button", name="Undo").click()
+            live.filter(has_text="Nothing to undo.").wait_for()
+            assert live.is_visible()
+            assert "Nothing to undo." in live.inner_text()
+            context.set_offline(True)
+            page.locator('[aria-label="1st-level slot 1 of 4, ready"]').click()
+            live.filter(has_text="did not save").wait_for()
+            assert "That change did not save. Check your connection." in live.inner_text()
+            assert page.locator('[aria-label="1st-level slot 1 of 4, ready"]').count() == 1
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U764")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_play_copy_layout_is_even(transactional_db, live_server, club, player, width):
+    from playwright.sync_api import sync_playwright
+
+    wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
+    copy = factories.make_play_copy(wiz)
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser, context, page = _open(pw, live_server, club, session_id, copy, width)
+        try:
+            for name in ("Damage", "Heal"):
+                box = page.get_by_role("button", name=name).bounding_box()
+                assert box["height"] >= 44
+            rects = page.eval_on_selector_all(
+                ".wm-play-copy > section",
+                "els => els.map(e => { const r = e.getBoundingClientRect();"
+                " return [r.top, r.bottom]; })",
+            )
+            gaps = {round(b[0] - a[1]) for a, b in zip(rects, rects[1:], strict=False)}
+            assert len(gaps) == 1 and gaps.pop() > 0
+            left = page.eval_on_selector(".wm-play-copy", "e => e.getBoundingClientRect().left")
+            head = page.eval_on_selector(".wm-page-header", "e => e.getBoundingClientRect().left")
+            assert abs(left - head) < 1
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        finally:
+            browser.close()
