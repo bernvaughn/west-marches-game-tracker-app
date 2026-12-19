@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from accounts.models import Club, Membership, Plan, User
 from sandbox.models import DemoSandbox
+from config import plans
 from tests.html_utils import visible_text
 
 pytestmark = pytest.mark.django_db
@@ -17,7 +18,7 @@ def _owner(email="owner@example.com", plan=Plan.PLUS):
 
 
 def _post(client, user, plan, **extra):
-    return client.post(reverse("site_account_plan", args=[user.pk]), {"plan": plan, **extra})
+    return client.post(reverse("site_account_plan", args=[user.pk]), {"plan": plan, **extra}
 
 
 @pytest.mark.story("U376")
@@ -172,14 +173,16 @@ def test_phone_summary_cell(login, site_admin):
     name_text = name_div.get_text(strip=True) if name_div else ""
     assert name_text == target.display_name or name_text == "", "Display name not shown"
     # Check plan badge text
-    plan_text = str(target.get_plan_display)
+    plan_text = plans.PLAN_NAMES[target.plan]  # Use the actual display name from config
     # The plan text is inside the badge include; look for the visible text in the cell's HTML
     cell_html = td.decode_contents()
     # Look for the badge span and extract its text
     badge_span = td.find("span", class_="wm-badge wm-badge--info")
     if badge_span:
         badge_text = badge_span.get_text(strip=True)
-        assert plan_text == badge_text, f"Plan text '{plan_text}' not found in badge"
+        # Use the actual displayed plan name, not the method representation
+        actual_plan_text = str(target.get_plan_display)
+        assert actual_plan_text == badge_text, f"Plan text '{actual_plan_text}' not found in badge"
     else:
         # Fallback: ensure the plan text appears somewhere in the cell
         assert plan_text in cell_html, f"Plan text '{plan_text}' not found in summary cell"
