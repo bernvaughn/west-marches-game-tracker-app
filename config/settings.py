@@ -93,6 +93,7 @@ INSTALLED_APPS = [
     "player_characters",
     "character_build",
     "character_ac",
+    "spells",
     "items",
     "core",
     "shops",

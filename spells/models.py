@@ -1,0 +1,228 @@
+"""Spell records, a character's spell picks and the history of those picks."""
+
+import re
+
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
+from django.db import models
+from django.db.models import CheckConstraint, Q, UniqueConstraint
+from django.db.models.functions import Lower
+from django.utils import timezone
+
+from accounts.scoping import ClubScopedManager
+from character_options import rules
+from character_options.models import CharacterOption
+from core import dice
+from ledger.models import AppendOnlyManager, AppendOnlyModel
+
+SCHOOLS = [
+    ("abjuration", "Abjuration"),
+    ("conjuration", "Conjuration"),
+    ("divination", "Divination"),
+    ("enchantment", "Enchantment"),
+    ("evocation", "Evocation"),
+    ("illusion", "Illusion"),
+    ("necromancy", "Necromancy"),
+    ("transmutation", "Transmutation"),
+]
+DAMAGE_TYPES = [
+    (key, key.capitalize())
+    for key in (
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "psychic",
+        "radiant",
+        "slashing",
+        "thunder",
+    )
+]
+ATTACKS = [("melee", "Melee spell attack"), ("ranged", "Ranged spell attack")]
+SCALING_BY = [("character_level", "Character level"), ("slot_level", "Slot level")]
+LISTS = [("cantrip", "Cantrip"), ("spell", "Spell")]
+
+LEVEL_MAX = 9
+DICE_COUNT_MAX = 40
+DICE_BONUS_MAX = 99
+DAMAGE_DICE_RE = re.compile(r"^(\d{1,2})d(\d{1,3})([+-]\d{1,2})?$")
+
+
+def damage_dice_error(text):
+    """Return the problem with a damage formula such as ``8d6+2``, or None when valid.
+
+    ``core.dice.parse`` caps a roll at 30, so it refuses ``8d6``. A spell has its own limits:
+    1 to 40 dice of a standard die and a bonus of 0 to 99. Blank is valid. Pass the text
+    with spaces removed and in lower case.
+    """
+    if not text:
+        return None
+    match = DAMAGE_DICE_RE.match(text)
+    if match is None:
+        return "Write damage like 8d6 or 2d8+3."
+    count, sides, bonus = int(match[1]), int(match[2]), match[3]
+    if not 1 <= count <= DICE_COUNT_MAX:
+        return f"Use 1 to {DICE_COUNT_MAX} dice."
+    if sides not in dice.SIDES:
+        return "The die is one of " + ", ".join(f"d{s}" for s in dice.SIDES) + "."
+    if bonus is not None and abs(int(bonus)) > DICE_BONUS_MAX:
+        return f"The bonus is at most {DICE_BONUS_MAX}."
+    return None
+
+
+class Spell(CharacterOption):
+    """A spell a club keeps. Only the name and the level are required."""
+
+    level = models.PositiveSmallIntegerField(validators=[MaxValueValidator(LEVEL_MAX)])
+    school = models.CharField(max_length=14, choices=SCHOOLS, blank=True, default="", db_default="")
+    casting_time = models.CharField(max_length=200, blank=True, default="", db_default="")
+    range = models.CharField(max_length=100, blank=True, default="", db_default="")
+    verbal = models.BooleanField(default=False, db_default=False)
+    somatic = models.BooleanField(default=False, db_default=False)
+    material = models.CharField(max_length=300, blank=True, default="", db_default="")
+    duration = models.CharField(max_length=100, blank=True, default="", db_default="")
+    concentration = models.BooleanField(default=False, db_default=False)
+    ritual = models.BooleanField(default=False, db_default=False)
+    classes = models.ManyToManyField(
+        "character_options.CharacterClass", blank=True, related_name="spells"
+    )
+    attack = models.CharField(max_length=6, choices=ATTACKS, blank=True, default="", db_default="")
+    save_ability = models.CharField(
+        max_length=12,
+        choices=[(key, label) for key, _short, label in rules.ABILITIES],
+        blank=True,
+        default="",
+        db_default="",
+    )
+    damage_dice = models.CharField(max_length=20, blank=True, default="", db_default="")
+    damage_type = models.CharField(
+        max_length=14, choices=DAMAGE_TYPES, blank=True, default="", db_default=""
+    )
+    description = models.TextField(max_length=6000, blank=True, default="", db_default="")
+    scaling_by = models.CharField(
+        max_length=15, choices=SCALING_BY, blank=True, default="", db_default=""
+    )
+    scaling_table = models.JSONField(default=dict, blank=True, db_default={})
+    scaling_text = models.TextField(max_length=1000, blank=True, default="", db_default="")
+    is_srd = models.BooleanField(default=False, db_default=False)
+    srd_edited = models.BooleanField(default=False, db_default=False)
+
+    class Meta(CharacterOption.Meta):
+        constraints = [
+            UniqueConstraint(
+                "club",
+                Lower("name"),
+                "edition",
+                name="spells_spell_unique_club_name_edition_ci",
+            ),
+            CheckConstraint(
+                condition=Q(level__gte=0, level__lte=LEVEL_MAX), name="spells_spell_level_0_to_9"
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        self.damage_dice = (self.damage_dice or "").replace(" ", "").lower()
+        message = damage_dice_error(self.damage_dice)
+        if message:
+            errors["damage_dice"] = message
+        table = self.scaling_table or {}
+        message = rules._level_table_errors(table)
+        if message:
+            errors["scaling_table"] = message
+        elif table and not self.scaling_by:
+            errors["scaling_by"] = "Say what the scaling table follows."
+        if self.save_ability and self.save_ability not in rules.ABILITY_KEYS:
+            errors["save_ability"] = "Unknown ability."
+        if errors:
+            raise ValidationError(errors)
+
+
+def clean_classes(club, classes):
+    """Raise ``ValidationError`` for a class that belongs to another club.
+
+    A many-to-many value is not set when ``Spell.clean`` runs, so a form calls this.
+    """
+    club_id = getattr(club, "pk", club)
+    if any(c.club_id != club_id for c in classes):
+        raise ValidationError({"classes": "A class must belong to this club."})
+
+
+class CharacterSpell(models.Model):
+    """A spell a character picked for one casting source."""
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.CASCADE, related_name="spell_picks"
+    )
+    spell = models.ForeignKey(Spell, on_delete=models.PROTECT, related_name="picks")
+    source_key = models.CharField(max_length=30)
+    list = models.CharField(max_length=7, choices=LISTS)
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["spell__level", "spell__name"]
+        constraints = [
+            UniqueConstraint(
+                "character", "spell", "source_key", name="spells_characterspell_unique_pick"
+            ),
+        ]
+        indexes = [models.Index(fields=["character"], name="spells_cspell_char")]
+
+    def __str__(self):
+        return f"{self.character}: {self.spell}"
+
+
+class CharacterSpellChange(AppendOnlyModel):
+    """Append-only history of a character's spell picks."""
+
+    club_path = "character__club"
+
+    class Action(models.TextChoices):
+        ADDED = "added", "Added"
+        REMOVED = "removed", "Removed"
+        CLEARED = "cleared", "Cleared"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.PROTECT, related_name="spell_changes"
+    )
+    spell = models.ForeignKey(
+        Spell, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    spell_name = models.CharField(max_length=60)
+    source_label = models.CharField(max_length=60, blank=True)
+    action = models.CharField(max_length=10, choices=Action.choices)
+    note = models.CharField(max_length=rules.NOTE_MAX, blank=True)
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = AppendOnlyManager()
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [models.Index(fields=["character", "at"], name="spells_scc_char_at")]
+
+    def __str__(self):
+        return f"{self.character} {self.action} {self.spell_name} at {self.at}"

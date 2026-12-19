@@ -465,3 +465,14 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 - `HitPointChange` is append-only, with PROTECT on the character. It keeps every set, clear, removal and hand-number replacement. The hand rows keep the old and new max HP.
 - `HitPointRule` (one per club, optional) holds the club rule: `fixed`, `roll` or `both`. Without a row the rule is `both`.
 - `character_build/hit_points.py` reads the rows. Class level writers in `player_characters/classes.py` call registered level hooks in the same transaction.
+
+## Decisions: spells (Round 124)
+
+- `spells.Spell` is a club record on the `CharacterOption` base. Only the name and the level (0 to 9) are required. It is unique on club, name in any case, and edition. `is_srd` and `srd_edited` work like the same fields on `Feat`.
+- The save ability is `Spell.save_ability`, not `save`, because `save` would hide `Model.save()`.
+- `damage_dice` has its own check, `spells.models.damage_dice_error`: 1 to 40 dice of d4 to d20 and a bonus up to 99. `core.dice.parse` caps a roll at 30, so it refuses `8d6`.
+- `scaling_table` has the shape and checks of a feature `level_table`. `classes` is a many-to-many to the club's classes. A form calls `clean_classes`, because `clean` cannot see it.
+- `CharacterSpell` is a pick: unique on character, spell and source key. `CharacterSpellChange` is append-only, with PROTECT on the character and SET_NULL on the spell. It keeps the spell name.
+- A casting source comes from an effect on target `spellcasting` (key the ability, amount the caster type). A class or subclass feature gives key `class-<class pk>`, a feat `feat-<pk>`, any other source `feature-<pk>`. The first effect for a key wins.
+- Spell numbers (`spell_attack`, `spell_dc`, `cantrips_known`, `spells_prepared`) have one key for each source. `spell_slots` has keys `1` to `9` and `pact_slots` has the blank key. An effect with a blank key counts on every key. An adjustment on a per-source key may name any source key.
+- Multiclass slots: full levels add, half levels add and halve once (2024 rounds up, 2014 rounds down), third levels add and divide by 3, rounded down. Pact Magic has its own `PACT_SLOTS` table.

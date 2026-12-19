@@ -33,7 +33,23 @@ AMOUNTS = [
     ("expertise", "Expertise"),
     ("advantage", "Advantage on the roll"),
 ]
+CASTER_AMOUNTS = [
+    ("full_caster", "Full caster"),
+    ("half_caster", "Half caster"),
+    ("third_caster", "Third caster"),
+    ("pact_magic", "Pact Magic"),
+    ("no_slots", "No spell slots"),
+]
+AMOUNTS += CASTER_AMOUNTS
 AMOUNT_KEYS = frozenset(key for key, _label in AMOUNTS)
+CASTER_KEYS = frozenset(key for key, _label in CASTER_AMOUNTS)
+_CASTER_TEXT = {
+    "full_caster": "full caster",
+    "half_caster": "half caster",
+    "third_caster": "third caster",
+    "pact_magic": "Pact Magic",
+    "no_slots": "no slots",
+}
 VALUE_AMOUNTS = frozenset({"fixed", "per_level", "per_class_level"})
 
 CONDITIONS = [
@@ -68,6 +84,7 @@ class Target:
     keys: frozenset = frozenset()
     key_labels: dict = None
     cap: bool = False
+    source_keys: bool = False
 
     def key_label(self, key):
         """Return the label for one of this target's keys."""
@@ -77,11 +94,15 @@ class Target:
 TARGETS = {}
 
 
-def register_target(key, label, *, keys=frozenset(), key_labels=None, cap=False):
-    """Add a target. Raise ``ValueError`` when the key is already taken."""
+def register_target(key, label, *, keys=frozenset(), key_labels=None, cap=False, source_keys=False):
+    """Add a target. Raise ``ValueError`` when the key is already taken.
+
+    ``source_keys`` marks a number with one key for each casting source of a character.
+    An effect may leave its key blank and then counts on every key.
+    """
     if key in TARGETS:
         raise ValueError(f"Target {key!r} is already registered.")
-    TARGETS[key] = Target(key, label, frozenset(keys), dict(key_labels or {}), cap)
+    TARGETS[key] = Target(key, label, frozenset(keys), dict(key_labels or {}), cap, source_keys)
     return TARGETS[key]
 
 
@@ -101,6 +122,24 @@ register_target(
 )
 register_target("save", "Saving throw", keys=rules.SAVE_KEYS, key_labels=_ABILITY_LABELS)
 register_target("ac_base", "AC without armor")
+register_target(
+    "spellcasting",
+    "Spellcasting ability",
+    keys=rules.ABILITY_KEYS,
+    key_labels=_ABILITY_LABELS,
+)
+register_target("spell_attack", "Spell attack", source_keys=True)
+register_target("spell_dc", "Spell save DC", source_keys=True)
+register_target("cantrips_known", "Cantrips known", source_keys=True)
+register_target("spells_prepared", "Spells prepared", source_keys=True)
+register_target(
+    "spell_slots",
+    "Spell slots",
+    keys={str(n) for n in range(1, 10)},
+    key_labels={str(n): f"Level {n} slots" for n in range(1, 10)},
+    source_keys=True,
+)
+register_target("pact_slots", "Pact slots")
 _AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod"})
 _AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield"})
 
@@ -217,6 +256,8 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
             errors.append(
                 "AC without armor needs the condition no armor, or no armor and no shield."
             )
+    if target is not None and target.key == "spellcasting" and condition != "always":
+        errors.append("Spellcasting always applies.")
     cap = effect.get("cap")
     if cap is not None:
         if target is not None and not target.cap:
@@ -236,11 +277,14 @@ def _key_errors(effect, target, key, choice_kind):
         elif choice_kind:
             errors.append("A feature with a choice cannot also hold a player choice.")
         errors.extend(_choose_errors(effect.get("choose"), target))
+        choose = effect.get("choose")
+        if target.key == "spellcasting" and isinstance(choose, dict) and choose.get("count") != 1:
+            errors.append("A spellcasting choice picks one ability.")
         return errors
     if "choose" in effect:
         errors.append("Choose is only for a player choice.")
     if target.keys:
-        if key not in target.keys:
+        if key not in target.keys and not (key == "" and target.source_keys):
             errors.append(f"Unknown {target.label.lower()} key.")
     elif key:
         errors.append("This target has no key.")
@@ -293,6 +337,10 @@ def _amount_errors(effect, amount, target):
         errors.append("The ability is only for an ability modifier.")
     target_key = target.key if target is not None else None
     if target is not None:
+        if amount in CASTER_KEYS and target_key != "spellcasting":
+            errors.append("Caster types are only for spellcasting.")
+        if target_key == "spellcasting" and amount not in CASTER_KEYS:
+            errors.append("Spellcasting takes a caster type.")
         if amount == "proficient" and target_key not in ("skill", "save"):
             errors.append("Proficiency is only for a skill or a saving throw.")
         if amount == "expertise" and target_key != "skill":
@@ -340,6 +388,8 @@ def _describe_plain(effect, target, amount, value):
     subject = _subject(target, effect.get("key", ""))
     if target.key == "ac_base":
         return _describe_ac_base(effect, amount, value)
+    if target.key == "spellcasting":
+        return f"Spellcasting ability {subject}, {_CASTER_TEXT.get(amount, amount)}"
     if amount == "proficient":
         return f"Proficiency in {subject}"
     if amount == "expertise":
@@ -374,6 +424,10 @@ def _describe_choice(effect, target, amount, value):
     count = choose.get("count", 1)
     noun = _noun(target, count)
     allowed = choose.get("from") or []
+    if target.key == "spellcasting":
+        labels = [target.key_label(k) for k in allowed or [k for k, _s, _l in rules.ABILITIES]]
+        names = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + f" or {labels[-1]}"
+        return f"Spellcasting ability: {names}, {_CASTER_TEXT.get(amount, amount)}"
     if amount == "proficient":
         text = f"Proficiency in {count} {noun}"
     elif amount == "expertise":
