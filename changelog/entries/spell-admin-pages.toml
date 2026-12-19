@@ -1,0 +1,3 @@
+summary = "Club admins have a Spells page under Character options. You can add, edit, filter and turn off spells."
+audience = "admin"
+stories = ["U749"]

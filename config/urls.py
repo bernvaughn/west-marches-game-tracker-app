@@ -33,6 +33,7 @@ club_patterns = [
     path("starting-equipment/", include("starting_equipment.urls")),
     path("pets/", include("pets.urls")),
     path("goals/", include("goals.urls")),
+    path("options/spells/", include("spells.urls_admin")),
     path("options/", include("character_options.urls")),
     path("agent/", include("agent_access.urls")),
     path("mail/", include(club_urls)),
