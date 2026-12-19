@@ -1,0 +1,32 @@
+"""The play copy page."""
+
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.http import require_GET
+
+from accounts.permissions import club_member_required
+
+from . import access
+from . import state as state_mod
+from .tracker import Tracker
+
+
+@club_member_required
+@require_GET
+def play_copy(request, club_slug, copy_pk):
+    copy = access.get_copy_or_404(request, copy_pk)
+    tracker = Tracker.from_snapshot(copy.snapshot)
+    state = state_mod.clean(copy.state, copy.snapshot)
+    return render(
+        request,
+        "play_tracker/play_copy.html",
+        {
+            "copy": copy,
+            "character": copy.character,
+            "tracker": tracker,
+            "state": state,
+            "left": {b.key: state_mod.left(state, b) for b in tracker.boxes},
+            "can_track": access.can_track(request.user, copy),
+            "sheet_url": reverse("characters:detail", args=[request.club.slug, copy.character_id]),
+        },
+    )

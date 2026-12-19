@@ -32,6 +32,7 @@ GLOBAL_CSS = (
     ("css/areas/memorial.css", ""),
     ("css/areas/containers.css", ""),
     ("css/areas/downtime.css", ""),
+    ("css/areas/play-copy.css", ""),
     ("css/sessions.css", ""),
     ("css/item_picker.css", ""),
     ("css/print.css", "print"),

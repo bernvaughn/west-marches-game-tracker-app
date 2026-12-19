@@ -477,3 +477,13 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 - A casting source comes from an effect on target `spellcasting` (key the ability, amount the caster type). A class or subclass feature gives key `class-<class pk>`, a feat `feat-<pk>`, any other source `feature-<pk>`. The first effect for a key wins.
 - Spell numbers (`spell_attack`, `spell_dc`, `cantrips_known`, `spells_prepared`) have one key for each source. `spell_slots` has keys `1` to `9` and `pact_slots` has the blank key. An effect with a blank key counts on every key. An adjustment on a per-source key may name any source key.
 - Multiclass slots: full levels add, half levels add and halve once (2024 rounds up, 2014 rounds down), third levels add and divide by 3, rounded down. Pact Magic has its own `PACT_SLOTS` table.
+
+## Decisions: play tracking (Round 125)
+
+- `play_tracker.PlayCopy` is one play copy of a character's sheet. `snapshot` holds the tracker (header, reference numbers and boxes) as it was at start, with `version: 1`. `state` holds HP, temp HP, death saves and the spent count per box key. `character` is PROTECT.
+- A delete is soft: `deleted_at` is set, notes and conditions are blanked, and the row stays. The daily cap of five copies counts deleted rows. Use `PlayCopy.objects.live()` to skip them.
+- `started_by` and `PlayCopyChange.by` are nullable memberships (PROTECT), because a site admin can view a copy without a membership.
+- `play_tracker.PlayCopyChange` is append-only. It keeps `before` and `after` state for each tap, rest and undo. An `undo` row points to the change it takes back through `undoes`. Notes and conditions write no change rows.
+- Every state change goes through `play_tracker.services.apply_change` or `undo_last`. Both lock the copy row and refuse a deleted copy or a character that cannot act.
+- `play_tracker.tracker.tracker_for` is the one reader for the table sheet and the play copy. Box keys are `hd-d<n>`, `slot-<n>`, `pact`, `feature-<pk>` and `item-<pk>`. `feat-<pk>` is reserved: a chosen feat has no uses today.
+- Both models are in the club export.
