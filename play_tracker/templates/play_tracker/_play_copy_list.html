@@ -1,6 +1,6 @@
 {% if copies %}
 <h3 class="h6 mt-3">Play copies</h3>
-<a class="btn btn-outline-primary d-inline-flex align-items-center mb-2" style="min-height: 44px" href="{% url 'play_tracker:play_copy' request.club.slug newest.pk %}">Open {{ newest.display_name }}</a>
+<a class="btn btn-lg btn-outline-primary d-inline-flex align-items-center mb-2" href="{% url 'play_tracker:play_copy' request.club.slug newest.pk %}">Open {{ newest.display_name }}</a>
 <ul class="list-unstyled mb-2">
   {% for copy in copies %}
   <li class="mb-2">
