@@ -1,15 +1,203 @@
-"""Spell pick pages. Stubs: each answers 404 until the pages are built."""
+"""Spell pick pages: choose with a preview, remove a pick, and the history."""
 
-from django.http import Http404
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from accounts.permissions import club_member_required
+from accounts.scoping import club_get_object_or_404
+from character_build import hit_points, numbers
+from character_build.build import load_build
+from player_characters import life
+from player_characters.access import require_inventory_access
+from player_characters.models import Character
+
+from . import casting, pick_service, picks
+from .forms_picks import LISTS, ChooseForm, RemoveForm
+from .models import CharacterSpell
 
 
+def _load(request, pk):
+    character = club_get_object_or_404(request, Character, pk=pk)
+    require_inventory_access(request.user, character)
+    return character
+
+
+def _page_url(request, character):
+    return reverse("spells:choose", args=[request.club.slug, character.pk])
+
+
+def _spell_blocks(request, character, membership, state, form, picked):
+    """Return one block for each source with its lists, picks and offered spells."""
+    worked = numbers.sheet_numbers(character, build=state)
+    limit = pick_service.limits(character, build=state)
+    now = timezone.now()
+    blocks = []
+    for source in casting.sources(character, build=state):
+        lists = []
+        for list_name, title in LISTS:
+            rows = [p for p in picked if p.source_key == source.key and p.list == list_name]
+            offered = []
+            name = f"pick-{source.key}-{list_name}"
+            if form is not None and name in form.fields:
+                bound = {str(v) for v in form[name].value() or []}
+                offered = [
+                    {
+                        "spell": s,
+                        "value": str(s.pk),
+                        "checked": str(s.pk) in bound,
+                        "own_number": casting.own_number(s, source, worked),
+                        "id": f"id_{name}_{s.pk}",
+                    }
+                    for s in form.spells[name]
+                ]
+            lists.append(
+                {
+                    "list": list_name,
+                    "title": title,
+                    "name": name,
+                    "count": len(rows),
+                    "limit": limit.get((source.key, list_name)),
+                    "picks": [_pick_row(request, p, membership, now) for p in rows],
+                    "offered": offered,
+                }
+            )
+        blocks.append(
+            {
+                "source": source,
+                "attack": worked.get(("spell_attack", source.key)),
+                "dc": worked.get(("spell_dc", source.key)),
+                "lists": lists,
+            }
+        )
+    return blocks
+
+
+def _pick_row(request, pick, membership, now):
+    return {
+        "pick": pick,
+        "can_remove": picks.can_remove(membership, pick, now=now),
+        "staff": hit_points.can_correct(membership, pick.character),
+        "url": reverse("spells:remove", args=[request.club.slug, pick.character_id, pick.pk]),
+    }
+
+
+def _render(request, character, *, form=None, preview=None, status=200):
+    membership = getattr(request, "membership", None)
+    state = load_build(character)
+    sources = casting.sources(character, build=state)
+    picked = list(picks.for_character(character))
+    for p in picked:
+        p.character = character
+    can_choose = pick_service.may_choose(membership, character)
+    if can_choose and form is None:
+        form = _form(character, sources, picked)
+    keys = {s.key for s in sources}
+    ctx = {
+        "character": character,
+        "club": request.club,
+        "form": form if can_choose else None,
+        "blocks": _spell_blocks(request, character, membership, state, form, picked),
+        "other_picks": [
+            _pick_row(request, p, membership, timezone.now())
+            for p in picked
+            if p.source_key not in keys
+        ],
+        "preview": preview,
+        "ticked": [(n, form[n].value() or []) for n in form.names] if preview and form else [],
+        "can_choose": can_choose,
+        "block_reason": "" if life.can_act(character) else life.act_block_reason(character),
+        "sheet_url": reverse("characters:detail", args=[request.club.slug, character.pk]),
+        "history_url": reverse("spells:history", args=[request.club.slug, character.pk]),
+        "page_url": _page_url(request, character),
+    }
+    return render(request, "spells/choose.html", ctx, status=status)
+
+
+def _form(character, sources, picked, data=None):
+    have = {(p.source_key, p.spell_id) for p in picked}
+    offers = []
+    spells = {}
+    for source in sources:
+        for list_name, _title in LISTS:
+            found = [
+                s
+                for s in picks.available(character, source, list_name)
+                if (source.key, s.pk) not in have
+            ]
+            offers.append((source, list_name, found))
+            spells[f"pick-{source.key}-{list_name}"] = found
+    form = ChooseForm(data, offers=offers)
+    form.spells = spells
+    return form
+
+
+@club_member_required
 def choose(request, club_slug, pk):
-    raise Http404
+    """Show the page (GET), preview the ticked spells, or confirm them (POST)."""
+    character = _load(request, pk)
+    if request.method != "POST":
+        return _render(request, character)
+    membership = getattr(request, "membership", None)
+    if not pick_service.may_choose(membership, character):
+        raise PermissionDenied
+    state = load_build(character)
+    picked = list(picks.for_character(character))
+    form = _form(character, casting.sources(character, build=state), picked, request.POST)
+    try:
+        if not form.is_valid():
+            raise ValidationError("Check the spells you ticked.")
+        chosen = form.picks()
+        if request.POST.get("action") != "confirm":
+            if not chosen:
+                raise ValidationError("Tick at least one spell.")
+            block = pick_service.preview(character, chosen, build=state)
+            return _render(request, character, form=form, preview=block)
+        pick_service.choose(character, chosen, by=membership)
+    except ValidationError as exc:
+        for message in exc.messages:
+            messages.error(request, message)
+        return _render(request, character, form=form, status=400)
+    messages.success(request, "Your spells are saved.")
+    return redirect(_page_url(request, character))
 
 
-def history(request, club_slug, pk):
-    raise Http404
-
-
+@club_member_required
+@require_POST
 def remove(request, club_slug, pk, pick_pk):
-    raise Http404
+    """The owner undoes a pick for 24 hours. A GM or club admin removes it with a note."""
+    character = _load(request, pk)
+    membership = getattr(request, "membership", None)
+    pick = get_object_or_404(
+        CharacterSpell.objects.select_related("character", "spell"), pk=pick_pk, character=character
+    )
+    if not picks.can_remove(membership, pick):
+        raise PermissionDenied
+    form = RemoveForm(request.POST)
+    try:
+        if not form.is_valid():
+            raise ValidationError("Keep the note short.")
+        pick_service.remove(pick, by=membership, note=form.cleaned_data["note"])
+    except ValidationError as exc:
+        for message in exc.messages:
+            messages.error(request, message)
+    else:
+        messages.success(request, "The spell is removed.")
+    return redirect(_page_url(request, character))
+
+
+@club_member_required
+@require_GET
+def history(request, club_slug, pk):
+    """List every add and remove, newest first."""
+    character = _load(request, pk)
+    ctx = {
+        "character": character,
+        "club": request.club,
+        "entries": pick_service.history(character),
+        "page_url": _page_url(request, character),
+    }
+    return render(request, "spells/history.html", ctx)

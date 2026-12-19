@@ -1,0 +1,42 @@
+"""Forms of the spell pick pages."""
+
+from django import forms
+
+from character_options import rules
+
+LISTS = (("cantrip", "Cantrips"), ("spell", "Spells"))
+
+
+def field_name(source_key, list_name):
+    return f"pick-{source_key}-{list_name}"
+
+
+class ChooseForm(forms.Form):
+    """One group of checkboxes for each casting source and list."""
+
+    def __init__(self, data=None, *, offers):
+        """``offers`` is ``[(source, list, spells)]``: the spells not yet picked."""
+        super().__init__(data)
+        self.use_required_attribute = False
+        self.names = {}
+        for source, list_name, spells in offers:
+            name = field_name(source.key, list_name)
+            self.names[name] = (source.key, list_name)
+            self.fields[name] = forms.MultipleChoiceField(
+                choices=[(str(s.pk), s.name) for s in spells],
+                widget=forms.CheckboxSelectMultiple,
+                required=False,
+                label=f"{source.label}: {dict(LISTS)[list_name].lower()}",
+            )
+
+    def picks(self):
+        """Return the chosen ``(source_key, list, spell_id)`` triples."""
+        out = []
+        for name, (source_key, list_name) in self.names.items():
+            for value in self.cleaned_data.get(name, []):
+                out.append((source_key, list_name, int(value)))
+        return out
+
+
+class RemoveForm(forms.Form):
+    note = forms.CharField(max_length=rules.NOTE_MAX, required=False)

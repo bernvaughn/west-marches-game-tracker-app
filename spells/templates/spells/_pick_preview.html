@@ -1,0 +1,19 @@
+{% comment %}The preview of a pick. The Confirm button posts the ticked spells again.{% endcomment %}
+<section class="wm-sheet-box wm-sheet-full" aria-labelledby="sp-preview">
+  <h2 class="wm-sheet-box-title" id="sp-preview">Preview</h2>
+  {% for block in preview %}
+  <h3 class="h6">{{ block.label }}</h3>
+  {% for lst in block.lists %}
+  <p class="mb-1">{{ lst.title }} {{ lst.before }}{% if lst.limit is not None %} of {{ lst.limit }}{% endif %} &rarr; {{ lst.after }}{% if lst.limit is not None %} of {{ lst.limit }}{% endif %}</p>
+  {% for item in lst.spells %}
+  <div class="mb-2">{% include "spells/_spell_summary.html" with spell=item.spell own_number=item.own_number %}</div>
+  {% endfor %}
+  {% endfor %}
+  {% endfor %}
+  <form method="post" action="{{ page_url }}">
+    {% csrf_token %}
+    {% for name, values in ticked %}{% for v in values %}<input type="hidden" name="{{ name }}" value="{{ v }}">{% endfor %}{% endfor %}
+    <button type="submit" name="action" value="confirm" class="btn btn-primary">Confirm</button>
+  </form>
+  <p class="small text-muted mb-0 mt-2">Nothing is saved until you press Confirm. You can undo a pick for 24 hours.</p>
+</section>

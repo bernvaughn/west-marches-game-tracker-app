@@ -1,0 +1,36 @@
+<section class="wm-sheet-box wm-sheet-full wm-sheet-spells" aria-labelledby="sheet-spells">
+  <h2 class="wm-sheet-box-title" id="sheet-spells">Spells</h2>
+  {% for b in blocks %}
+  <div class="mb-3">
+    <h3 class="wm-sheet-subtitle">{{ b.label }}</h3>
+    {% if b.attack %}{% with w=b.attack %}{% include "character_build/_number_working.html" %}{% endwith %}{% endif %}
+    {% if b.dc %}{% with w=b.dc %}{% include "character_build/_number_working.html" %}{% endwith %}{% endif %}
+    {% for r in b.rows %}
+    <p class="mb-1 fw-semibold">{{ r.text }}</p>
+    {% for p in r.picks %}{% include "spells/_spell_summary.html" with spell=p.spell own_number=p.own %}{% endfor %}
+    {% endfor %}
+    <details class="mb-2">
+      <summary class="small">How the counts are worked out</summary>
+      {% for r in b.rows %}{% if r.working %}{% with w=r.working %}{% include "character_build/_number_working.html" %}{% endwith %}{% endif %}{% endfor %}
+    </details>
+  </div>
+  {% endfor %}
+  {% if orphans %}
+  <h3 class="wm-sheet-subtitle">Other picks</h3>
+  {% for spell in orphans %}{% include "spells/_spell_summary.html" with spell=spell %}{% endfor %}
+  {% endif %}
+  {% if slot_rows or pact %}
+  <h3 class="wm-sheet-subtitle">Spell slots</h3>
+  <ul class="list-unstyled d-flex flex-wrap gap-2 mb-1">
+    {% for s in slot_rows %}<li>Level {{ s.level }}: <strong>{{ s.total|default_if_none:"—" }}</strong></li>{% endfor %}
+    {% if pact %}<li>Pact slots (level {{ pact.level }}): <strong>{{ pact.working.total_text }}</strong></li>{% endif %}
+  </ul>
+  {% if slot_working %}<p class="small text-muted mb-1">{{ slot_working }}</p>{% endif %}
+  <details class="mb-2">
+    <summary class="small">How the slots are worked out</summary>
+    {% for s in slot_rows %}{% if s.working %}{% with w=s.working %}{% include "character_build/_number_working.html" %}{% endwith %}{% endif %}{% endfor %}
+    {% if pact and pact.working %}{% with w=pact.working %}{% include "character_build/_number_working.html" %}{% endwith %}{% endif %}
+  </details>
+  {% endif %}
+  {% if choose_url %}<p class="mb-0 no-print"><a class="btn btn-sm btn-outline-primary" href="{{ choose_url }}">Choose spells</a></p>{% endif %}
+</section>
