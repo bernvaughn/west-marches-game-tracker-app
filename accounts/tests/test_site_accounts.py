@@ -1,4 +1,5 @@
 import pytest
+from bs4 import BeautifulSoup
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -6,9 +7,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, Plan, User
-from config import plans
 from sandbox.models import DemoSandbox
-from tests.html_utils import visible_text
+from tests.html_utils import strip_tokens, visible_text
 
 pytestmark = pytest.mark.django_db
 
@@ -137,23 +137,29 @@ def test_links_for_superuser_only(login, site_admin, player):
     assert url not in login(player).get(reverse("home")).content.decode()
 
 
-# New tests for UI polish
 @pytest.mark.story("U376")
 def test_plan_label_is_visually_hidden(login, site_admin):
     """The plan label should be visually hidden but still name the select for screen readers."""
     target = _owner()
     c = login(site_admin)
     response = c.get(reverse("site_accounts"))
-    from bs4 import BeautifulSoup
-
     soup = BeautifulSoup(response.content, "html.parser")
     # Find the label for the plan select by its for attribute
     label = soup.find("label", {"for": f"plan-{target.pk}"})
     assert label is not None, f"Plan label for user {target.email} not found"
-    assert "visually-hidden" in label.get("class", ""), (
-        "Plan label should have visually-hidden class"
-    )
+    assert "visually-hidden" in label.get("class", ""), "Plan label should have visually-hidden class"
     assert f"Plan for {target.email}" in label.get_text(), "Label text should be 'Plan for <email>'"
+    # The select, save button and hidden q should sit in one form.wm-inline-form
+    form = label.find_parent("form")
+    assert form is not None, "Label should be inside a form"
+    assert "wm-inline-form" in form.get("class", ""), "Plan form should have wm-inline-form class"
+    select = form.find("select", id=f"plan-{target.pk}")
+    assert select is not None, "Plan select should be in the form"
+    save_btn = form.find("button", type="submit")
+    assert save_btn is not None, "Save button should be in the form"
+    hidden_q = form.find("input", {"name": "q", "type": "hidden"})
+    assert hidden_q is not None, "Hidden q field should be in the form"
+    assert hidden_q.get("value") == "", "Hidden q should carry the search query"
 
 
 @pytest.mark.story("U376")
@@ -162,9 +168,7 @@ def test_phone_summary_cell(login, site_admin):
     target = _owner()
     c = login(site_admin)
     response = c.get(reverse("site_accounts"))
-    from bs4 import BeautifulSoup
-
-    soup = BeautifulSoup(response.content, "html.parser")
+    soup = BeautifulSoup(strip_tokens(response.content), "html.parser")
     # Find the summary cell (first td with class d-sm-none wm-req-summary)
     td = soup.find("td", class_="d-sm-none wm-req-summary")
     assert td is not None, "Summary cell not found"
@@ -172,53 +176,77 @@ def test_phone_summary_cell(login, site_admin):
     email_div = td.find("div", string=lambda s: s and len(s) > 0 and not s.startswith("{%"))
     email_text = email_div.get_text(strip=True) if email_div else ""
     assert email_text == target.email, "Email not shown in summary cell"
-    # Check display name
+    # Check display name (target has display_name="Olive")
     name_div = td.find(
         "div", string=lambda s: s and len(s) > 0 and not s.startswith("{%") and s != email_text
     )
     name_text = name_div.get_text(strip=True) if name_div else ""
-    assert name_text == target.display_name or name_text == "", "Display name not shown"
-    # Check plan badge text
-    plan_text = plans.PLAN_NAMES[target.plan]  # Use the actual display name from config
-    # The plan text is inside the badge include; look for the visible text in the cell's HTML
-    cell_html = td.decode_contents()
-    # Look for the badge span and extract its text
+    assert name_text == target.display_name, "Display name should be shown in summary cell"
+    # Check plan badge text - must be in a badge span
     badge_span = td.find("span", class_="wm-badge wm-badge--info")
-    if badge_span:
-        badge_text = badge_span.get_text(strip=True)
-        # Use the actual displayed plan name, not the method representation
-        actual_plan_text = target.get_plan_display()
-        assert actual_plan_text == badge_text, f"Plan text '{actual_plan_text}' not found in badge"
-    else:
-        # Fallback: ensure the plan text appears somewhere in the cell
-        assert plan_text in cell_html, f"Plan text '{plan_text}' not found in summary cell"
+    assert badge_span is not None, "Plan badge span not found in summary cell"
+    badge_text = badge_span.get_text(strip=True)
+    actual_plan_text = target.get_plan_display()
+    assert actual_plan_text == badge_text, f"Plan text '{actual_plan_text}' not found in badge"
+    # Verify desktop columns: Name, Plan, Clubs owned have wm-col-optional
+    # and Clubs owned has num class; header has 6 th
+    all_th = soup.find_all("th")
+    assert len(all_th) == 6, f"Header should have 6 columns, got {len(all_th)}"
+    # Check the row's cells
+    row = td.find_parent("tr")
+    assert row is not None, "Row not found"
+    cells = row.find_all("td")
+    # Cell 0: summary (d-sm-none wm-req-summary) - already checked
+    # Cell 1: Email (d-none d-sm-table-cell)
+    assert "d-none d-sm-table-cell" in cells[1].get("class", []), "Email cell should have d-none d-sm-table-cell"
+    # Cell 2: Name (wm-col-optional)
+    assert "wm-col-optional" in cells[2].get("class", []), "Name cell should have wm-col-optional"
+    assert cells[2].get_text(strip=True) == target.display_name, "Name cell should show display_name"
+    # Cell 3: Plan (wm-col-optional) with badge
+    assert "wm-col-optional" in cells[3].get("class", []), "Plan cell should have wm-col-optional"
+    plan_badge = cells[3].find("span", class_="wm-badge wm-badge--info")
+    assert plan_badge is not None, "Plan cell should have badge"
+    assert plan_badge.get_text(strip=True) == actual_plan_text, "Plan cell badge should show plan text"
+    # Cell 4: Clubs owned (num wm-col-optional)
+    assert "num" in cells[4].get("class", []), "Clubs owned cell should have num class"
+    assert "wm-col-optional" in cells[4].get("class", []), "Clubs owned cell should have wm-col-optional"
+    # Cell 5: Set plan form
 
 
 @pytest.mark.story("U376")
-def test_search_form_is_one_row(login, site_admin):
-    """The search form should be on one row with w-auto input."""
+def test_search_form_carries_q_in_rows(login, site_admin):
+    """Search form: q value in input and each row's hidden q carries it."""
     c = login(site_admin)
-    response = c.get(reverse("site_accounts"))
-    from bs4 import BeautifulSoup
+    # Search for a non-existent email to get empty state
+    resp = c.get(reverse("site_accounts"), {"q": "nobody-here@example.com"})
+    soup = BeautifulSoup(strip_tokens(resp.content), "html.parser")
+    # Check search input has the q value
+    search_input = soup.find("input", {"id": "account-q"})
+    assert search_input is not None, "Search input not found"
+    assert search_input.get("value") == "nobody-here@example.com", "Search input should carry q value"
+    # Check empty row message shows (no raw template tag)
+    empty_text = visible_text(resp.content.decode())
+    assert "No accounts match." in empty_text, "Empty message should show"
+    assert "{%" not in empty_text, "Raw template tag should not appear"
+    # Now search for an existing account
+    target = _owner()
+    resp = c.get(reverse("site_accounts"), {"q": "owner@"})
+    soup = BeautifulSoup(strip_tokens(resp.content), "html.parser")
+    # Check search input has the q value
+    search_input = soup.find("input", {"id": "account-q"})
+    assert search_input.get("value") == "owner@", "Search input should carry q value"
+    # Check each row's hidden q carries the search query
+    for form in soup.find_all("form", class_="wm-inline-form"):
+        hidden_q = form.find("input", {"name": "q", "type": "hidden"})
+        if hidden_q:  # Skip the search form itself
+            assert hidden_q.get("value") == "owner@", "Row hidden q should carry search query"
 
-    soup = BeautifulSoup(response.content, "html.parser")
-    form = soup.find("form", {"role": "search"})
-    assert form is not None, "Search form not found"
-    assert "wm-inline-form" in form.get("class", ""), "Form should have wm-inline-form class"
-    input_field = soup.find("input", {"id": "account-q"})
-    assert input_field is not None, "Search input not found"
-    assert "w-auto" in input_field.get("class", ""), "Input should have w-auto class"
-    # Check hidden q field
-    hidden_q = soup.find("input", {"name": "q", "type": "hidden"})
-    assert hidden_q is not None, "Hidden q field not found"
-    # Ensure the form is on one line (no line breaks in the rendered HTML)
-    # This is a simple check: the form tag should not contain newline characters inside it.
-    # Since we are using BeautifulSoup, we can check the original response text.
-    # Parse the original HTML to ensure form and closing tag are on the same line.
-    # For simplicity, we check that there is no newline between <form> and </form>.
-    form_start = response.text.find("<form")
-    form_end = response.text.find("</form>")
-    if form_start != -1 and form_end != -1:
-        # Ensure there is no newline between the opening and closing tags
-        segment = response.text[form_start : form_end + 6]  # include </form>
-        assert "\n" not in segment, "Form tags should be on the same line"
+
+@pytest.mark.story("U376")
+def test_empty_search_shows_no_raw_tag(login, site_admin):
+    """Search with no matches shows 'No accounts match.' without raw template tag."""
+    c = login(site_admin)
+    resp = c.get(reverse("site_accounts"), {"q": "nobody-here@example.com"})
+    text = visible_text(resp.content.decode())
+    assert "No accounts match." in text
+    assert "{%" not in text
