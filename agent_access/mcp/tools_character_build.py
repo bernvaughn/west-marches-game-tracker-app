@@ -24,6 +24,7 @@ from character_options.models import (
 from character_options.services import subclass_choices_by_class, subclasses_for_feature
 from core import dice
 from spells import casting, picks
+from spells.casting import slots as spell_slot_table
 
 from .paging import paginate
 from .server import ToolError, agent_tool
@@ -119,24 +120,24 @@ def _spellcasting(character, state, sheet) -> dict[str, Any]:
                 "picks": pick_rows,
             }
         )
-    slots = casting.slots(character, build=state)
+    table = spell_slot_table(character, build=state)
     pact = None
-    if slots.pact is not None:
+    if table.pact is not None:
         pact = {
             "count": _total(sheet, "pact_slots") or 0,
-            "level": slots.pact[1],
-            "working": slots.pact_working,
+            "level": table.pact[1],
+            "working": table.pact_working,
         }
     return {
         "sources": rows,
         "slots": {
             "levels": {
                 str(n): _total(sheet, "spell_slots", str(n)) or 0
-                for n, count in enumerate(slots.levels, 1)
+                for n, count in enumerate(table.levels, 1)
                 if count
             },
-            "caster_level": slots.caster_level,
-            "working": slots.working,
+            "caster_level": table.caster_level,
+            "working": table.working,
             "pact": pact,
         },
     }
