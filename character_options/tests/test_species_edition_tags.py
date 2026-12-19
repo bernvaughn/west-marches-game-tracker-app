@@ -1,5 +1,7 @@
 """Edition tags of Half-Elf, Half-Orc, Goliath and Aasimar."""
 
+import importlib
+
 import pytest
 
 from accounts.club_seeding import seed_new_club
@@ -9,17 +11,17 @@ from character_build.models import CharacterChoice
 from character_options.defaults import SPECIES_EDITIONS
 from character_options.models import OptionFeature, Species
 from character_options.services import active_options, seed_default_options
-from character_options.species_editions import (
-    ASI,
-    ASI_TEXTS,
-    GOLIATH_FEATURES,
-    restore_species_editions,
-    retag_species_editions,
-)
 from character_options.srd import edition2014_species_backgrounds_feats as data2014
 from character_options.srd import species_backgrounds_feats as data2024
 from character_options.srd_seed import seed_srd_features
 from player_characters.models import Character
+
+_m = importlib.import_module("character_options.migrations.0009_species_edition_tags")
+ASI = _m.ASI
+ASI_TEXTS = _m.ASI_TEXTS
+GOLIATH_FEATURES = _m.GOLIATH_FEATURES
+restore_species_editions = _m.restore_species_editions
+retag_species_editions = _m.retag_species_editions
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U518")]
 
