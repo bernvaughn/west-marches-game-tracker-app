@@ -1,1 +1,10 @@
-{# Stub owned by S4. #}
+{% if can_start %}
+{% if next_allowed %}
+<p id="play-next-allowed" class="mb-2">This character started five play copies in the last 24 hours. The next one can start at {{ next_allowed_text }}.</p>
+{% else %}
+<form method="post" action="{% url 'play_tracker:start' character.club.slug character.pk %}" class="mb-2">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-outline-secondary">Start play</button>
+</form>
+{% endif %}
+{% endif %}

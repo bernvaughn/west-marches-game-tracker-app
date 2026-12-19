@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Play copy limit: {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Play copy limit" back_url=sheet_url back_label="Back to sheet" %}
+<section class="wm-sheet-box wm-sheet-full" role="status">
+  <p class="mb-0">{{ character.name }} started five play copies in the last 24 hours. The next one can start at {{ next_allowed_text }}.</p>
+</section>
+{% endblock %}
