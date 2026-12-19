@@ -260,6 +260,7 @@ BARD = SrdClass(
                 (17, "4", "20"),
                 (18, "4", "22"),
             ),
+            effects=({"target": "spellcasting", "key": "charisma", "amount": "full_caster"},),
         ),
         F(
             "Bardic Inspiration",
@@ -405,6 +406,7 @@ CLERIC = SrdClass(
             "rest, prepare Wisdom modifier plus cleric level spells. A holy symbol works as "
             "a focus. You can cast prepared ritual spells as rituals.",
             level_table=_table(["Cantrips"], (1, "3"), (4, "4"), (10, "5")),
+            effects=({"target": "spellcasting", "key": "wisdom", "amount": "full_caster"},),
         ),
         _subclass(
             "Divine Domain",

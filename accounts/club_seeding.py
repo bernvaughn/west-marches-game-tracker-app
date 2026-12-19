@@ -13,6 +13,7 @@ from items.tags import seed_club_tags
 from map.xp import copy_default_xp_table
 from shops.department_seed import seed_general_store_departments
 from shops.seeding import seed_default_general_store
+from spells.srd_seed import seed_srd_spells
 from starting_equipment.seeding import seed_default_starting_equipment
 
 
@@ -25,6 +26,7 @@ def seed_new_club(club) -> dict:
     2. ``seed_default_options`` - species, character classes, backgrounds.
     3. ``seed_srd_features`` - SRD 5.2.1 and SRD 5.1 (2014) class, species, background, subclass
        and feat features.
+    3b. ``seed_srd_spells`` - the 339 SRD 5.2.1 spells with their full text and classes.
     4. ``seed_default_starting_equipment`` - the item catalogue and the
        active "2024 D&D Default" starting-equipment template and the inactive
        "2014 D&D Default" template.
@@ -45,6 +47,7 @@ def seed_new_club(club) -> dict:
     Returns:
         dict: ``{"options": <seed_default_options result>,
                  "srd_features": <SeedReport>,
+                 "srd_spells": <SpellSeedReport>,
                  "starting_equipment": <SeedSummary>,
                  "general_store": <GeneralStoreSummary>,
                  "item_tags": {"tags_created": [str], "srd_items": <SrdTagResult>,
@@ -55,6 +58,7 @@ def seed_new_club(club) -> dict:
     copy_default_xp_table(club)
     options = seed_default_options(club)
     srd_features = seed_srd_features(club)
+    srd_spells = seed_srd_spells(club)
     starting_equipment = seed_default_starting_equipment(club)
     general_store = seed_default_general_store(club)
     item_armor = seed_srd_armor(club)
@@ -65,6 +69,7 @@ def seed_new_club(club) -> dict:
     return {
         "options": options,
         "srd_features": srd_features,
+        "srd_spells": srd_spells,
         "starting_equipment": starting_equipment,
         "general_store": general_store,
         "item_tags": {

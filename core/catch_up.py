@@ -241,6 +241,20 @@ ENTRIES = (
         "Hit dice on SRD classes",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_spells",
+        "seed_srd_spells",
+        _d("2026-12-19"),
+        "SRD 5.2.1 spells with their full text",
+        "seed_srd_spells --club {slug} --apply",
+    ),
+    Entry(
+        "srd_spellcasting",
+        "seed_srd_features",
+        _d("2026-12-19"),
+        "Spellcasting ability on SRD Spellcasting and Pact Magic features",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

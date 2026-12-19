@@ -190,6 +190,7 @@ DRUID = SrdClass(
             "(Wisdom modifier plus druid level). You can cast prepared rituals. A druidic "
             "focus works.",
             level_table=_table(["Cantrips"], (1, "2"), (4, "3"), (10, "4")),
+            effects=({"target": "spellcasting", "key": "wisdom", "amount": "full_caster"},),
         ),
         _f(
             "Wild Shape",
