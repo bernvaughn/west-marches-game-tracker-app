@@ -1,0 +1,231 @@
+"""The tracker reader: turns a loaded character build into header, reference and boxes.
+
+The table sheet renders a live ``Tracker``. A play copy stores ``snapshot(tracker)``.
+"""
+
+from dataclasses import asdict, dataclass, field
+
+from accounts.dashboard_providers import is_consumable
+from character_build import build as build_module
+from character_build import numbers
+from character_options import feature_numbers, rules
+from character_options.editions import club_edition
+from core import request_memo
+from items.models import Item
+from ledger import services as ledger_services
+from player_characters.sheet import ability_modifier, format_modifier
+from spells import casting
+
+SNAPSHOT_VERSION = 1
+ITEM_COUNT_MAX = 30
+_ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
+_RECHARGE_ORDER = {"short": 0, "short_or_long": 1, "long": 2, "dawn": 3, "": 4}
+
+
+@dataclass(frozen=True)
+class Box:
+    """One group of circles. ``count`` is how many there are."""
+
+    key: str
+    kind: str
+    label: str
+    count: int
+    recharge: str
+    group: str
+    detail: str = ""
+    item_id: int | None = None
+
+
+@dataclass(frozen=True)
+class Tracker:
+    header: dict
+    reference: dict
+    max_hp: int | None
+    boxes: tuple = field(default_factory=tuple)
+    edition: str = ""
+
+    @classmethod
+    def from_snapshot(cls, data):
+        return cls(
+            header=dict(data.get("header", {})),
+            reference=dict(data.get("reference", {})),
+            max_hp=data.get("max_hp"),
+            boxes=tuple(Box(**b) for b in data.get("boxes", [])),
+            edition=data.get("edition", ""),
+        )
+
+
+def snapshot(tracker):
+    """Return the tracker as plain JSON types."""
+    return {
+        "version": SNAPSHOT_VERSION,
+        "edition": tracker.edition,
+        "header": dict(tracker.header),
+        "max_hp": tracker.max_hp,
+        "reference": tracker.reference,
+        "boxes": [asdict(b) for b in tracker.boxes],
+    }
+
+
+def _ordinal(n):
+    return _ORDINALS.get(n, f"{n}th")
+
+
+def _hit_dice(state):
+    totals = {}
+    for row in state.levels:
+        die = row.character_class.hit_die
+        if die:
+            totals[die] = totals.get(die, 0) + row.level
+    return [
+        Box(f"hd-d{die}", "hit_dice", f"d{die}", totals[die], "hit_dice", "hit_dice")
+        for die in sorted(totals, reverse=True)
+    ]
+
+
+def _slot_boxes(character, state, shown):
+    boxes = []
+    for n in range(1, 10):
+        number = shown.get(("spell_slots", str(n)))
+        if number is not None and number.total and number.total > 0:
+            boxes.append(
+                Box(
+                    f"slot-{n}",
+                    "spell_slot",
+                    f"{_ordinal(n)} level",
+                    number.total,
+                    "long",
+                    "spell_slots",
+                )
+            )
+    pact_number = shown.get(("pact_slots", ""))
+    if pact_number is not None and pact_number.total and pact_number.total > 0:
+        pact = casting.slots(character, build=state).pact
+        if pact is not None:
+            boxes.append(
+                Box(
+                    "pact",
+                    "pact_slot",
+                    f"Pact Magic, {_ordinal(pact[1])} level",
+                    pact_number.total,
+                    "short",
+                    "pact",
+                )
+            )
+    return boxes
+
+
+def _feature_boxes(character, state):
+    bonus = build_module.proficiency_bonus(state.total)
+    scores = numbers.ability_scores(character, build=state)
+    boxes = []
+    for row in build_module.active_features(character, build=state):
+        feature = row.feature
+        if feature is None:
+            continue
+        uses = feature_numbers.uses_value(feature, bonus, scores)
+        if not uses or uses < 1:
+            continue
+        boxes.append(
+            Box(
+                f"feature-{feature.pk}",
+                "feature_use",
+                row.name,
+                uses,
+                feature.recharge,
+                "features",
+                feature_numbers.uses_line(feature, bonus, scores),
+            )
+        )
+    boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 4))
+    return boxes
+
+
+def _item_boxes(character):
+    held = ledger_services.item_quantities(character)
+    if not held:
+        return []
+    items = request_memo.memo(
+        ("play_tracker_items", character.pk),
+        lambda: list(Item.objects.filter(pk__in=list(held)).prefetch_related("tags")),
+    )
+    boxes = [
+        Box(
+            f"item-{item.pk}",
+            "item_use",
+            item.name,
+            min(held[item.pk], ITEM_COUNT_MAX),
+            "",
+            "items",
+            item_id=item.pk,
+        )
+        for item in items
+        if held.get(item.pk, 0) > 0 and is_consumable(item)
+    ]
+    return sorted(boxes, key=lambda b: b.label.lower())
+
+
+def _reference(character, state, shown):
+    abilities = []
+    for key, _short, label in rules.ABILITIES:
+        score = _total(shown.get(("ability", key)))
+        abilities.append(
+            {
+                "key": key,
+                "label": label,
+                "score": score,
+                "modifier": format_modifier(ability_modifier(score)),
+            }
+        )
+    return {
+        "ac": shown[("ac", "")].total,
+        "initiative": format_modifier(shown[("initiative", "")].total),
+        "passive_perception": shown[("passive_perception", "")].total,
+        "speed": None,
+        "abilities": abilities,
+        "saves": [
+            {"label": r.label, "modifier": r.modifier_text, "proficient": r.proficient}
+            for r in build_module.save_rows(character, build=state)
+        ],
+        "skills": [
+            {"label": r.label, "modifier": r.modifier_text, "proficient": r.proficient}
+            for r in build_module.skill_rows(character, build=state)
+        ],
+        "casting": [
+            {
+                "label": s.label,
+                "attack": _signed(shown.get(("spell_attack", s.key))),
+                "dc": _total(shown.get(("spell_dc", s.key))),
+            }
+            for s in casting.sources(character, build=state)
+        ],
+    }
+
+
+def _total(number):
+    return None if number is None else number.total
+
+
+def _signed(number):
+    return format_modifier(_total(number))
+
+
+def tracker_for(character, *, build=None):
+    """Return the ``Tracker`` of a character from the request's build."""
+    state = build or build_module.load_build(character)
+    shown = numbers.sheet_numbers(character, build=state)
+    owner = character.owner
+    boxes = _hit_dice(state) + _slot_boxes(character, state, shown)
+    boxes += _feature_boxes(character, state) + _item_boxes(character)
+    return Tracker(
+        header={
+            "name": character.name,
+            "player": str(owner.user) if owner is not None else "",
+            "class_line": character.class_summary,
+            "level": state.total,
+        },
+        reference=_reference(character, state, shown),
+        max_hp=shown[("max_hp", "")].total,
+        boxes=tuple(boxes),
+        edition=character.rules_edition or club_edition(character.club),
+    )

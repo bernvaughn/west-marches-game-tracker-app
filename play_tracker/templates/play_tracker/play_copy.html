@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ copy.display_name }}: {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=copy.display_name back_url=sheet_url back_label="Back to sheet" %}
+<article class="wm-sheet wm-sheet--page wm-play-copy">
+  <header class="wm-sheet-header">
+    <h2 class="h4">{{ character.name }}</h2>
+    <p class="small text-body-secondary mb-0">{{ tracker.header.class_line }}{% if tracker.header.player %}, played by {{ tracker.header.player }}{% endif %}</p>
+  </header>
+  {% if not can_track %}
+  <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" role="status">
+    <p class="wm-sheet-notice-text mb-0">This play copy is read only.</p>
+  </section>
+  {% endif %}
+  {% include "play_tracker/_pc_moved.html" %}
+  {% include "play_tracker/_pc_hp.html" %}
+  {% include "play_tracker/_pc_boxes.html" %}
+  {% include "play_tracker/_pc_rests.html" %}
+  {% include "play_tracker/_pc_notes.html" %}
+</article>
+{% endblock %}
