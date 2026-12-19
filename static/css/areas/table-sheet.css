@@ -41,3 +41,4 @@
   .wm-ts-line-blank { height: 1rem; }
   .wm-ts-box--large { height: 2rem; }
 }
+.wm-ts-page + .wm-ts-page { break-before: page; }

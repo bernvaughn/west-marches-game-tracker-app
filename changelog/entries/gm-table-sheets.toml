@@ -1,0 +1,3 @@
+summary = "Game masters can tick several characters and print their table sheets at once, from the slips page or from a play session."
+audience = "gm"
+stories = ["U761"]

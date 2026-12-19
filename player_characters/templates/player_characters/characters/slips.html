@@ -2,6 +2,7 @@
 {% block title %}Character slips{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Character slips" subtitle="Tick the characters to print slips for drawing tables. 12 slips fit on a page." %}
+<p class="no-print">Need boxes for a pencil? <a href="{% url 'play_tracker:table_sheets' club.slug %}">Print table sheets</a>.</p>
 <p class="d-none d-print-block">Tick characters on screen and press Print slips to print their slips.</p>
 {% if form.errors and request.GET %}<div class="alert alert-danger no-print" role="alert">{% for e in form.characters.errors %}{{ e }} {% endfor %}</div>{% endif %}
 {% if characters %}
