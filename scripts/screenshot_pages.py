@@ -487,6 +487,9 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "spells:choose": "Stub that answers 404 until the pick pages land.",
+    "spells:history": "Stub that answers 404 until the pick pages land.",
+    "spells:remove": "Stub that answers 404; POST only.",
     "rewards:grant_undo": "POST only.",
     "rewards:mark_nothing": "POST only.",
     "rewards:outside_dismiss": "POST only.",

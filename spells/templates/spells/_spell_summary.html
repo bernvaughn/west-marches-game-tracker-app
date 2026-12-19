@@ -7,8 +7,8 @@ One spell in short. Pass `spell`; pass `own_number` (such as "+7 to hit") to sho
     <span class="text-body-secondary fw-normal">
       {% if spell.level == 0 %}Cantrip{% else %}Level {{ spell.level }}{% endif %}{% if spell.school %}, {{ spell.get_school_display }}{% endif %}
     </span>
-    {% if spell.concentration %}<span class="badge text-bg-secondary">Concentration</span>{% endif %}
-    {% if spell.ritual %}<span class="badge text-bg-secondary">Ritual</span>{% endif %}
+    {% if spell.concentration %}{% include "components/badge.html" with status="neutral" text="Concentration" %}{% endif %}
+    {% if spell.ritual %}{% include "components/badge.html" with status="neutral" text="Ritual" %}{% endif %}
   </div>
   <dl class="row mb-0 small">
     {% if spell.casting_time %}<dt class="col-4">Casting time</dt><dd class="col-8">{{ spell.casting_time }}</dd>{% endif %}
