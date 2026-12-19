@@ -147,7 +147,9 @@ def test_plan_label_is_visually_hidden(login, site_admin):
     # Find the label for the plan select by its for attribute
     label = soup.find("label", {"for": f"plan-{target.pk}"})
     assert label is not None, f"Plan label for user {target.email} not found"
-    assert "visually-hidden" in label.get("class", ""), "Plan label should have visually-hidden class"
+    assert "visually-hidden" in label.get("class", ""), (
+        "Plan label should have visually-hidden class"
+    )
     assert f"Plan for {target.email}" in label.get_text(), "Label text should be 'Plan for <email>'"
     # The select, save button and hidden q should sit in one form.wm-inline-form
     form = label.find_parent("form")
@@ -190,7 +192,9 @@ def test_phone_summary_cell(login, site_admin):
     assert actual_plan_text == badge_text, f"Plan text '{actual_plan_text}' not found in badge"
     # Verify desktop columns: Name, Plan, Clubs owned have wm-col-optional
     # and Clubs owned has num class; header has 6 th
-    all_th = soup.find_all("th")
+    accounts_table = soup.find("table", class_="wm-data-table")
+    assert accounts_table is not None, "Accounts table not found"
+    all_th = accounts_table.find_all("th")
     assert len(all_th) == 6, f"Header should have 6 columns, got {len(all_th)}"
     # Check the row's cells
     row = td.find_parent("tr")
@@ -198,18 +202,26 @@ def test_phone_summary_cell(login, site_admin):
     cells = row.find_all("td")
     # Cell 0: summary (d-sm-none wm-req-summary) - already checked
     # Cell 1: Email (d-none d-sm-table-cell)
-    assert "d-none d-sm-table-cell" in cells[1].get("class", []), "Email cell should have d-none d-sm-table-cell"
+    email_classes = cells[1].get("class", [])
+    assert "d-none" in email_classes and "d-sm-table-cell" in email_classes, (
+        "Email cell should have d-none d-sm-table-cell"
+    )
     # Cell 2: Name (wm-col-optional)
     assert "wm-col-optional" in cells[2].get("class", []), "Name cell should have wm-col-optional"
-    assert cells[2].get_text(strip=True) == target.display_name, "Name cell should show display_name"
+    assert cells[2].get_text(strip=True) == target.display_name, (
+        "Name cell should show display_name"
+    )
     # Cell 3: Plan (wm-col-optional) with badge
     assert "wm-col-optional" in cells[3].get("class", []), "Plan cell should have wm-col-optional"
     plan_badge = cells[3].find("span", class_="wm-badge wm-badge--info")
     assert plan_badge is not None, "Plan cell should have badge"
-    assert plan_badge.get_text(strip=True) == actual_plan_text, "Plan cell badge should show plan text"
+    assert plan_badge.get_text(strip=True) == actual_plan_text, (
+        "Plan cell badge should show plan text"
+    )
     # Cell 4: Clubs owned (num wm-col-optional)
-    assert "num" in cells[4].get("class", []), "Clubs owned cell should have num class"
-    assert "wm-col-optional" in cells[4].get("class", []), "Clubs owned cell should have wm-col-optional"
+    clubs_classes = cells[4].get("class", [])
+    assert "num" in clubs_classes, "Clubs owned cell should have num class"
+    assert "wm-col-optional" in clubs_classes, "Clubs owned cell should have wm-col-optional"
     # Cell 5: Set plan form
 
 
@@ -223,13 +235,15 @@ def test_search_form_carries_q_in_rows(login, site_admin):
     # Check search input has the q value
     search_input = soup.find("input", {"id": "account-q"})
     assert search_input is not None, "Search input not found"
-    assert search_input.get("value") == "nobody-here@example.com", "Search input should carry q value"
+    assert search_input.get("value") == "nobody-here@example.com", (
+        "Search input should carry q value"
+    )
     # Check empty row message shows (no raw template tag)
     empty_text = visible_text(resp.content.decode())
     assert "No accounts match." in empty_text, "Empty message should show"
     assert "{%" not in empty_text, "Raw template tag should not appear"
     # Now search for an existing account
-    target = _owner()
+    _owner()
     resp = c.get(reverse("site_accounts"), {"q": "owner@"})
     soup = BeautifulSoup(strip_tokens(resp.content), "html.parser")
     # Check search input has the q value
