@@ -4,7 +4,9 @@
 
 {% block content %}
 {% url 'starting_equipment:magic_step' club.slug character.pk as step_url %}
-{% include "components/page_header.html" with title="Pick a " | add:slot.get_rarity_display | add:" magic item" back_url=step_url back_label="Back to magic items" %}
+{% with title="Pick a "|add:slot.get_rarity_display|add:" magic item" %}
+{% include "components/page_header.html" with title=title back_url=step_url back_label="Back to magic items" %}
+{% endwith %}
 <article class="wm-sheet wm-sheet--page">
   <header class="wm-sheet-header">
     <h1>Pick a {{ slot.get_rarity_display }} magic item</h1>

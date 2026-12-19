@@ -2,7 +2,8 @@
 {% block title %}{{ action }} Request{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title=action subtitle="Confirm the decision before it is recorded." back_url="{% url 'accounts:message_inbox' request.club.slug %}" back_label="Back to inbox" %}
+{% url 'accounts:message_inbox' request.club.slug as inbox_url %}
+{% include "components/page_header.html" with title=action subtitle="Confirm the decision before it is recorded." back_url=inbox_url back_label="Back to inbox" %}
 <form method="post" action="{{ confirm_url }}" class="wm-form">
   {% csrf_token %}
   <p>Are you sure you want to {{ decision }} the starting equipment request for <strong>{{ starting_request.character.name }}</strong> ({{ starting_request.item.name }} × {{ starting_request.quantity }})?</p>
