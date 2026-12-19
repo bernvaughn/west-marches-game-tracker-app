@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Table sheets{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Table sheets" subtitle="Tick the characters to print table sheets for. Each sheet starts on a new page." %}
+{% if form.errors and request.GET %}<div class="alert alert-danger no-print" role="alert">{% for e in form.characters.errors %}{{ e }} {% endfor %}</div>{% endif %}
+{% if characters %}
+<form method="get" action="{% url 'play_tracker:table_sheets_print' club.slug %}">
+  {% if session %}<input type="hidden" name="session" value="{{ session.pk }}">{% endif %}
+  <div class="wm-table-scroll no-print"><table class="table table-sm wm-data-table wm-slips-picker">
+    <thead><tr><th scope="col">Print</th><th scope="col">Name</th><th scope="col" class="wm-col-optional">Player</th><th scope="col" class="wm-col-optional">Level</th><th scope="col">Class</th><th scope="col">Species</th></tr></thead>
+    <tbody>
+    {% for c in characters %}
+      <tr>
+        <td class="wm-slips-tick"><label class="wm-slips-tick-label"><input class="form-check-input" type="checkbox" name="characters" value="{{ c.pk }}" id="ts-{{ c.pk }}" aria-label="Print table sheet for {{ c.name }}"{% if c.pk in ticked %} checked{% endif %}></label></td>
+        <td><label for="ts-{{ c.pk }}">{{ c.name }}</label></td>
+        <td class="wm-col-optional">{{ c.owner.user.display_name|default:c.owner.user.email }}</td>
+        <td class="wm-col-optional">{{ c.level|default_if_none:"—" }}</td>
+        <td>{{ c.class_summary|default:"—" }}</td>
+        <td>{{ c.species|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <button class="btn btn-primary no-print" type="submit">{% include "components/icon.html" with name="printer" %} Print table sheets</button>
+</form>
+{% else %}
+{% include "components/empty_state.html" with text="No characters." %}
+{% endif %}
+{% endblock %}
