@@ -1,0 +1,22 @@
+<form method="post" action="{% url 'play_tracker:rest' request.club.slug copy.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="rest" value="{{ rest.key }}">
+  <p>{{ rest.effect }}</p>
+  {% if rest.key == "short" %}
+    {% for box, left_n in menu.hit_dice %}
+    <div class="mb-2">
+      <label class="form-label" for="{{ rest.key }}-{{ box.key }}-{{ idsuffix }}">{{ box.label }} hit dice to spend ({{ left_n }} left)</label>
+      <input class="form-control" type="number" min="0" max="{{ left_n }}" value="0" name="dice-{{ box.key }}" id="{{ rest.key }}-{{ box.key }}-{{ idsuffix }}">
+    </div>
+    {% endfor %}
+    <div class="mb-2">
+      <label class="form-label" for="short-hp-{{ idsuffix }}">HP gained</label>
+      <input class="form-control" type="number" min="0" max="999" value="0" name="hp" id="short-hp-{{ idsuffix }}">
+    </div>
+  {% endif %}
+  <div class="d-flex gap-2 justify-content-end">
+    {% if idsuffix == "modal" %}<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+    {% else %}<a class="btn btn-outline-secondary" href="{% url 'play_tracker:play_copy' request.club.slug copy.pk %}">Cancel</a>{% endif %}
+    <button type="submit" class="btn btn-primary">{{ rest.confirm }}</button>
+  </div>
+</form>
