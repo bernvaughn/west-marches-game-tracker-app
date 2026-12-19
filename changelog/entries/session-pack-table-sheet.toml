@@ -1,0 +1,3 @@
+summary = "The session pack now prints the table sheet, with empty boxes for HP, slots and uses, in place of the old character sheet."
+audience = "everyone"
+stories = ["U760"]

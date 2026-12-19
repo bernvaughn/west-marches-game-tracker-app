@@ -9,15 +9,15 @@ from map.hexgrid import DEFAULT_RADIUS
 from map.models import HexMap
 from map.render import build_cells
 from map.visibility import location_reveal, visible_positions
+from play_tracker import printing
+from play_tracker.tracker import tracker_for
 from quests.services import completions_left, missing_items, needed_by_open_quests
 
 from ..access import require_inventory_access
 from ..classes import prefetch_classes
 from ..inventory import coin_summary, inventory_rows
 from ..item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
-from ..junk import junk_rows
 from ..models import Character
-from ..sheet import DASH, ability_groups, ability_rows, combat_numbers, initiative_label
 
 LAYOUTS = ("full", "grid")
 COPIES = ("type", "item")
@@ -135,15 +135,14 @@ def print_item(request, club_slug, pk, item_pk):
 
 @club_member_required
 def print_session_pack(request, club_slug, pk):
-    """Combined print view for session pack: character sheet, item cards,
+    """Combined print view for session pack: table sheet, item cards,
     quests, map."""
     character = get_object_or_404(prefetch_classes(club_queryset(request, Character)), pk=pk)
     require_inventory_access(request.user, character)
 
     # Handle POST: update last_printed_at when user clicks Print
     if request.method == "POST":
-        character.last_printed_at = timezone.now()
-        character.save(update_fields=["last_printed_at"])
+        printing.mark_printed(character)
 
     from accounts.features import feature_enabled
 
@@ -153,19 +152,13 @@ def print_session_pack(request, club_slug, pk):
     include_quests = options["quests"] and feature_enabled(request.club, "quests")
     include_map = options["map"] and feature_enabled(request.club, "map")
 
-    # Character sheet data
+    sheet = (
+        printing.sheet_context(tracker_for(character), timezone.localdate())
+        if include_sheet
+        else None
+    )
     coins = coin_summary(character)
     inv_rows = inventory_rows(character)
-    junk = junk_rows(character)
-    junk_val = sum(r.item.value_cp * r.quantity for r in junk)
-
-    # Abilities (using shared sheet helper)
-    abilities = ability_rows(character)
-    ability_groups_val = ability_groups(character)
-    combat = combat_numbers(character)
-    passive_perception_val = combat["passive_perception"]
-    if passive_perception_val is None:
-        passive_perception_val = DASH
 
     # Item cards data
     pairs = [(r.item, r.owned) for r in inv_rows]
@@ -205,20 +198,13 @@ def print_session_pack(request, club_slug, pk):
         {
             "character": character,
             "owner": character.name,
-            "owner_name": character.owner.user.display_name,
             "include_sheet": include_sheet,
+            "sheet": sheet,
             "include_items": include_items,
             "include_quests": include_quests,
             "include_map": include_map,
             "coins": coins,
             "inv_rows": inv_rows,
-            "junk": junk,
-            "junk_value": junk_val,
-            "abilities": abilities,
-            "ability_groups": ability_groups_val,
-            "combat": combat,
-            "passive_perception": passive_perception_val,
-            "initiative": initiative_label(combat),
             "item_sheets": item_sheets,
             "too_many": over,
             "card_cap": CARD_CAP,

@@ -117,9 +117,9 @@ def test_modal_submit_prints_from_hidden_frame(transactional_db, live_server, cl
 
             assert page.evaluate("window.__printCalls") == 1
             # The frame got the pack, and the page did not.
-            assert "wm-sheet" in page.evaluate("window.__frameHtml[0]")
+            assert "wm-table-sheet" in page.evaluate("window.__frameHtml[0]")
             assert "<script" not in page.evaluate("window.__frameHtml[0]")
-            assert page.locator(".wm-sheet").count() == 0
+            assert page.locator(".wm-table-sheet").count() == 0
             # afterprint removed the frame.
             assert page.locator("iframe[data-print-frame-target]").count() == 0
             # The page still scrolls.
@@ -277,10 +277,11 @@ def test_sheet_modal_submit_prints_from_hidden_frame(
 
             assert page.evaluate("window.__printCalls") == 1
             # The frame got the pack, and the page did not
-            assert "wm-sheet" in page.evaluate("window.__frameHtml[0]")
+            assert "wm-table-sheet" in page.evaluate("window.__frameHtml[0]")
             assert "<script" not in page.evaluate("window.__frameHtml[0]")
             # Character sheet is still on the page (we're on the detail page)
             assert page.locator(".wm-sheet").count() == 1
+            assert page.locator(".wm-table-sheet").count() == 0
             # afterprint removed the frame
             assert page.locator("iframe[data-print-frame-target]").count() == 0
             # The page still scrolls

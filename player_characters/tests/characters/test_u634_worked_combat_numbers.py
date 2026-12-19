@@ -58,6 +58,19 @@ def box_values(html):
     }
 
 
+def table_sheet_values(html):
+    """The table sheet's AC, Passive Perception and Max HP, keyed like the sheet's combat box."""
+    values = {
+        label: value.strip()
+        for label, value in re.findall(
+            r"<li><span>(AC|Passive Perception)</span> <strong>(.*?)</strong></li>", html
+        )
+    }
+    max_hp = re.search(r'<p class="wm-ts-max">Max (\d+)</p>', html)
+    values["Max HP"] = max_hp.group(1) if max_hp else "—"
+    return values
+
+
 def pages(login, club, character):
     client = login(character.owner.user)
     sheet = client.get(reverse("characters:detail", args=[club.slug, character.pk]))
@@ -80,7 +93,7 @@ def slip_pills(html):
 
 def shown(login, club, character):
     sheet, pack, slip = pages(login, club, character)
-    return box_values(sheet), box_values(pack), slip
+    return box_values(sheet), table_sheet_values(pack), slip
 
 
 def test_tough_raises_max_hp_everywhere(login, club, worked):
