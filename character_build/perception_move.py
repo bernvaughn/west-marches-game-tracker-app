@@ -57,7 +57,8 @@ def move_all():
     for character in characters:
         delta = move_stored_bonus(character)
         if delta is None:
-            blank = numbers.sheet_number(character, TARGET).total is None
+            state = build.load_build(character, hp=False)
+            blank = numbers.sheet_number(character, TARGET, build=state).total is None
             counts["skipped_blank" if blank else "skipped_range"] += 1
         elif delta == 0:
             counts["unchanged"] += 1

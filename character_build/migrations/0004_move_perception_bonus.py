@@ -15,6 +15,9 @@ class Migration(migrations.Migration):
         ("character_build", "0003_parts_and_adjustments"),
         ("player_characters", "0025_character_portrait"),
         ("character_options", "0012_srd_edited"),
+        ("character_options", "0013_characterclass_hit_die"),
+        ("player_characters", "0026_character_ability_method"),
+        ("character_ac", "0001_initial"),
     ]
 
     operations = [migrations.RunPython(forwards, migrations.RunPython.noop)]

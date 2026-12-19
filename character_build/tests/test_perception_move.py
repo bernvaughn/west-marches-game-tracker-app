@@ -144,3 +144,16 @@ def test_the_move_does_not_read_hit_point_rows(hero, monkeypatch):
 
     monkeypatch.setattr(build.HitPointLevel, "objects", type("M", (), {"filter": boom})())
     assert perception_move.move_stored_bonus(hero) == 5
+
+
+def test_move_all_with_blank_wisdom_does_not_read_hit_point_rows(hero, monkeypatch):
+    """A blank passive Perception takes the skipped branch of move_all."""
+    from character_build import build
+
+    def boom(*args, **kwargs):
+        raise AssertionError("hit point rows were read")
+
+    monkeypatch.setattr(build.HitPointLevel, "objects", type("M", (), {"filter": boom})())
+    hero.wisdom = None
+    hero.save()
+    assert perception_move.move_all()["skipped_blank"] == 1
