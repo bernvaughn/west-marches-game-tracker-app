@@ -1,0 +1,3 @@
+summary = "A play copy now warns you when your sheet has changed since it started, and lets you start a new play copy with one tap."
+audience = "everyone"
+stories = ["U769"]
