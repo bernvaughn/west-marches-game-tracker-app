@@ -32,6 +32,10 @@ MAX_SLOT_OPTIONS = 20
 MAX_BUNDLE_CHILDREN = 25
 MAX_TERRAIN_TILES = 200
 MAX_SUBCLASS_FEATURES = 30
+MAX_SPELL_DESCRIPTION = 6000
+MAX_SPELL_SCALING_TEXT = 1000
+MAX_SPELL_CLASSES = 20
+SPELL_LEVEL_MAX = 9
 
 # Starting equipment limits
 MAX_STARTING_LINES = 50
@@ -239,6 +243,10 @@ LIMITS = {
     "starting_level_max": STARTING_LEVEL_MAX,
     "magic_bands": tuple({"min_level": lo, "max_level": hi} for lo, hi in MAGIC_BANDS),
     "max_limit": MAX_LIMIT,
+    "max_spell_description": MAX_SPELL_DESCRIPTION,
+    "max_spell_scaling_text": MAX_SPELL_SCALING_TEXT,
+    "max_spell_classes": MAX_SPELL_CLASSES,
+    "spell_level_max": SPELL_LEVEL_MAX,
     "default_list_limit": DEFAULT_LIST_LIMIT,
     "min_cost": MIN_COST,
     "max_entries": MAX_ENTRIES,

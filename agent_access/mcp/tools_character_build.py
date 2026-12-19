@@ -23,6 +23,7 @@ from character_options.models import (
 )
 from character_options.services import subclass_choices_by_class, subclasses_for_feature
 from core import dice
+from spells import casting, picks
 
 from .paging import paginate
 from .server import ToolError, agent_tool
@@ -42,7 +43,7 @@ def _pick_value(pick):
     return pick.feat_id or pick.option_id or pick.subclass_id
 
 
-def _sheet_numbers(character, state, worn) -> list[dict[str, Any]]:
+def _sheet_numbers(sheet) -> list[dict[str, Any]]:
     """The worked sheet numbers, each with its base, lines and adjustment."""
 
     def line(item):
@@ -55,7 +56,7 @@ def _sheet_numbers(character, state, worn) -> list[dict[str, Any]]:
         }
 
     rows = []
-    for n in numbers.sheet_numbers(character, build=state, worn=worn).values():
+    for n in sheet.values():
         adj = n.adjustment
         rows.append(
             {
@@ -71,6 +72,74 @@ def _sheet_numbers(character, state, worn) -> list[dict[str, Any]]:
             }
         )
     return rows
+
+
+def _total(sheet, target, key=""):
+    number = sheet.get((target, key))
+    return number.total if number is not None else None
+
+
+def _pick_rows(all_picks, source, sheet) -> list[dict[str, Any]]:
+    return [
+        {
+            "spell_id": p.spell_id,
+            "name": p.spell.name,
+            "level": p.spell.level,
+            "list": p.list,
+            "own_number": casting.own_number(p.spell, source, sheet),
+            "at": p.at.isoformat(),
+        }
+        for p in all_picks
+        if p.source_key == source.key
+    ]
+
+
+def _spellcasting(character, state, sheet) -> dict[str, Any]:
+    """The casting sources with their numbers and picks, and the slots."""
+    found = casting.sources(character, build=state)
+    all_picks = picks.for_character(character) if found else ()
+    rows = []
+    for source in found:
+        pick_rows = _pick_rows(all_picks, source, sheet)
+        rows.append(
+            {
+                "key": source.key,
+                "label": source.label,
+                "ability": source.ability,
+                "caster_type": source.progression,
+                "class_id": source.class_id,
+                "class_level": source.class_level,
+                "spell_attack": _total(sheet, "spell_attack", source.key),
+                "save_dc": _total(sheet, "spell_dc", source.key),
+                "cantrips_known": _total(sheet, "cantrips_known", source.key),
+                "spells_prepared": _total(sheet, "spells_prepared", source.key),
+                "max_spell_level": casting.max_spell_level(source, build=state),
+                "cantrips_picked": sum(1 for p in pick_rows if p["list"] == "cantrip"),
+                "spells_picked": sum(1 for p in pick_rows if p["list"] == "spell"),
+                "picks": pick_rows,
+            }
+        )
+    slots = casting.slots(character, build=state)
+    pact = None
+    if slots.pact is not None:
+        pact = {
+            "count": _total(sheet, "pact_slots") or 0,
+            "level": slots.pact[1],
+            "working": slots.pact_working,
+        }
+    return {
+        "sources": rows,
+        "slots": {
+            "levels": {
+                str(n): _total(sheet, "spell_slots", str(n)) or 0
+                for n, count in enumerate(slots.levels, 1)
+                if count
+            },
+            "caster_level": slots.caster_level,
+            "working": slots.working,
+            "pact": pact,
+        },
+    }
 
 
 def _row_parts(row, state) -> dict:
@@ -168,6 +237,7 @@ def build_block(character) -> dict[str, Any]:
     # Load the worn state once. MCP has no request memo, so a second load is a second query set.
     ws = worn_state(character, build=state)
     worn_for_numbers = ws if ws.method == CharacterAc.Method.WORKED else None
+    sheet = numbers.sheet_numbers(character, build=state, worn=worn_for_numbers)
     class_levels = []
     for cl in state.levels:
         sub = character_build.chosen_subclass(character, cl.character_class, build=state)
@@ -206,11 +276,11 @@ def build_block(character) -> dict[str, Any]:
     ]
     features = []
     for row in character_build.active_features(character, build=state):
-        numbers = build_numbers.for_row(row, state)
+        row_numbers = build_numbers.for_row(row, state)
         features.append(
             {
-                "uses_text": numbers.uses_text,
-                "level_values": numbers.level_values,
+                "uses_text": row_numbers.uses_text,
+                "level_values": row_numbers.level_values,
                 "feature_id": row.feature.pk if row.feature else None,
                 "feat_id": row.feat.pk if row.feat else None,
                 "name": row.name,
@@ -251,7 +321,7 @@ def build_block(character) -> dict[str, Any]:
         "skills": skills,
         "features": features,
         "pending_choices": pending,
-        "sheet_numbers": _sheet_numbers(character, state, worn_for_numbers),
+        "sheet_numbers": _sheet_numbers(sheet),
         "ac_method": ws.method,
         "worn": [
             {
@@ -265,6 +335,7 @@ def build_block(character) -> dict[str, Any]:
         "pending_parts": _pending_parts(character, state),
         "abilities": _abilities(character),
         "hit_points": _hit_points(character, state),
+        "spellcasting": _spellcasting(character, state, sheet),
     }
 
 

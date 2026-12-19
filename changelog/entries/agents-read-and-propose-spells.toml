@@ -1,0 +1,5 @@
+summary = "An agent can now read your club's spells and a character's spellcasting. It can also propose new spells and changes for a club admin to approve."
+audience = "admin"
+stories = ["A104", "A105"]
+agent_tools = ["list_spells", "get_spell", "propose_spell", "propose_spell_update", "propose_bundle"]
+agent_fields = ["get_character.build.spellcasting"]

@@ -70,6 +70,7 @@ def propose_bundle(
     subclasses: list[dict] | None = None,
     feats: list[dict] | None = None,
     features: list[dict] | None = None,
+    spells: list[dict] | None = None,
     item_retires: list[dict] | None = None,
     item_updates: list[dict] | None = None,
     items: list[dict] | None = None,
@@ -104,6 +105,11 @@ def propose_bundle(
     ``starting_background_entry`` in the same bundle names the new class or
     background by its name, so the option need not exist first. Options are
     created first, approve before their entries and undo after them.
+
+    Each ``spells`` entry (club admin's connection only) takes a ``kind``
+    (``spell_create`` or ``spell_update``), the fields of ``propose_spell`` or
+    ``propose_spell_update`` and an optional ``temp_id`` (default ``$spell1``...).
+    A class named in ``classes`` must already exist.
 
     Each ``subclasses``, ``feats`` and ``features`` entry (club admin's connection
     only) takes a ``kind`` (``subclass_create`` or ``subclass_update``,
@@ -263,7 +269,12 @@ def propose_bundle(
         flat["new_tags"] = new_tags
     if character_options is not None:
         flat["character_options"] = character_options
-    for key, value in (("subclasses", subclasses), ("feats", feats), ("features", features)):
+    for key, value in (
+        ("subclasses", subclasses),
+        ("feats", feats),
+        ("features", features),
+        ("spells", spells),
+    ):
         if value is not None:
             flat[key] = value
     if starting_entries is not None:
@@ -277,7 +288,7 @@ def propose_bundle(
     if not children_raw:
         raise ToolError(
             "A bundle needs 1 or more children: provide new_tags, character_options, "
-            "subclasses, feats, features, item_retires, item_updates, items, "
+            "subclasses, feats, features, spells, item_retires, item_updates, items, "
             "enchantment_retires, enchantment_updates, enchantments, "
             "enchanted_items, shops, stock, a rotation, an action, a quest or starting_entries."
         )
