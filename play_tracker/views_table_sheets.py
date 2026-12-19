@@ -104,6 +104,6 @@ def table_sheets_print(request, club_slug):
         back_label = "Back to table sheets"
     return render(
         request,
-        "play_tracker/table_sheets_print.html",
+        "play_tracker/table_sheets_pages.html",
         {"sheets": sheets, "back_url": back_url, "back_label": back_label},
     )
