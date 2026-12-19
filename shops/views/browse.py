@@ -1,6 +1,7 @@
 from urllib.parse import urlencode
 
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import prefetch_related_objects
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
@@ -453,6 +454,9 @@ def _inventory_context(character, shop):
     from player_characters.sheet import inventory_values
 
     rows = inventory_rows(character)
+    prefetch_related_objects([r.item for r in rows], "tags")
+    junk = junk_rows(character)
+    junk_qty = {j.item.pk: j.quantity for j in junk}
     row_values = inventory_values(rows)
     terms = buy_terms(shop, [r.item for r in rows])
     priced = [
@@ -460,6 +464,7 @@ def _inventory_context(character, shop):
             "item": r.item,
             "owned": r.owned,
             "available": r.available,
+            "junk": junk_qty.get(r.item.pk, 0),
             "price": percent_price(r.item.value_cp, terms[r.item.pk]),
             "weight_text": v["weight_text"],
             "weight_hundredths": v["weight_hundredths"],
@@ -474,7 +479,6 @@ def _inventory_context(character, shop):
         removals = {r.item.pk: r for r in removable_rows(character, shop)}
         for row in priced:
             row["removal"] = removals.get(row["item"].pk)
-    junk = junk_rows(character)
     junk_terms = buy_terms(shop, [j.item for j in junk])
     sell_reason = sell_block_reason(character)
     return {

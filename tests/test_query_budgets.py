@@ -20,7 +20,7 @@ BUDGETS = {
     "player_sheet": 72,
     "player_town": 69,
     "player_shops": 40,
-    "player_shop": 40,
+    "player_shop": 41,
     "player_quests": 40,
     "player_downtime": 71,
     "gm_items": 41,
