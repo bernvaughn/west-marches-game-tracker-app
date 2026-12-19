@@ -919,6 +919,7 @@ Next round: 128
 | U767 | I keep notes and conditions with my play copy | [round-125-play-tracking.md](round-125-play-tracking.md) |
 | U768 | I look back at, rename and delete my play copies | [round-125-play-tracking.md](round-125-play-tracking.md) |
 | U769 | My play copy warns me when my sheet has changed | [round-125-play-tracking.md](round-125-play-tracking.md) |
+| U770 | The sell menu shows item tags | [round-126-sell-menu-tags.md](round-126-sell-menu-tags.md) |
 | U771 | Each item in my inventory is one short row | [round-127-compact-inventory-rows.md](round-127-compact-inventory-rows.md) |
 
 ## Files
@@ -1061,6 +1062,7 @@ Next round: 128
 - [round-123-max-hp-by-level.md](round-123-max-hp-by-level.md): Round 123: Max HP worked out by level (2026-12-18)
 - [round-124-spells.md](round-124-spells.md): Round 124: Spells (2026-12-18)
 - [round-125-play-tracking.md](round-125-play-tracking.md): Round 125: Play tracking on paper and on screen (2026-12-19)
+- [round-126-sell-menu-tags.md](round-126-sell-menu-tags.md): Round 126: Item tags in the shop sell menu (2026-12-19)
 - [round-127-compact-inventory-rows.md](round-127-compact-inventory-rows.md): Round 127: Compact inventory rows (2026-12-19)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
