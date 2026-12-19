@@ -1,1 +1,42 @@
-{# Stub owned by S7. #}
+{% load static %}
+<section id="pc-notes" class="wm-sheet-box wm-sheet-full">
+  <h3 class="h5">Notes and conditions</h3>
+  {% if can_track %}
+  <form method="post" action="{% url 'play_tracker:notes' request.club.slug copy.pk %}" data-play-notes>
+    {% csrf_token %}
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true" data-notes-default>Save</button>
+    <div class="mb-3">
+      <label for="pc-notes-text" class="form-label">Notes</label>
+      <textarea id="pc-notes-text" name="notes" class="form-control" rows="6" maxlength="5000">{{ copy.notes }}</textarea>
+    </div>
+    <h4 class="h6" id="pc-conditions-heading">Conditions</h4>
+    <ul class="list-unstyled mb-2" aria-labelledby="pc-conditions-heading" data-notes-conditions>
+      {% for condition in copy.conditions %}
+      <li class="d-flex align-items-center gap-2 mb-1">
+        <span class="flex-grow-1 text-break">{{ condition }}</span>
+        <input type="hidden" name="conditions" value="{{ condition }}">
+        <button type="submit" name="remove" value="{{ forloop.counter0 }}" class="btn btn-lg btn-outline-secondary" aria-label="Remove condition {{ condition }}">Remove</button>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="small text-body-secondary mb-2{% if copy.conditions|length < 10 %} d-none{% endif %}" data-notes-full>At most 10 conditions.</p>
+    <div class="mb-3{% if copy.conditions|length >= 10 %} d-none{% endif %}" data-notes-add>
+      <label for="pc-new-condition" class="form-label">New condition</label>
+      <div class="input-group">
+        <input type="text" id="pc-new-condition" name="new_condition" class="form-control form-control-lg" maxlength="60" autocomplete="off">
+        <button type="submit" class="btn btn-lg btn-outline-primary">Add</button>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-lg btn-primary" data-notes-save>Save</button>
+    <p class="small mt-2 mb-0" role="status" aria-live="polite" data-notes-status></p>
+  </form>
+  <script src="{% static 'js/play_notes.js' %}" defer></script>
+  {% else %}
+  {% if copy.notes %}<div class="text-break mb-3">{{ copy.notes|linebreaksbr }}</div>{% endif %}
+  {% if copy.conditions %}
+  <h4 class="h6">Conditions</h4>
+  <ul class="mb-0">{% for condition in copy.conditions %}<li class="text-break">{{ condition }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if not copy.notes and not copy.conditions %}<p class="mb-0">No notes or conditions.</p>{% endif %}
+  {% endif %}
+</section>
