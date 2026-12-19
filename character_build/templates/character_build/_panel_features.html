@@ -30,8 +30,8 @@
   {% endfor %}
   {% if show_srd_credit %}
     {% for credit in srd_credits %}
-      <p class="wm-sheet-note wm-build-credit">{{ credit.text|urlize }}</p>
+      <p class="wm-sheet-note wm-build-credit text-break">{{ credit.text|urlize }}</p>
     {% endfor %}
-    {% if srd_has_edits %}<p class="wm-sheet-note wm-build-credit">This club has changed some of these entries.</p>{% endif %}
+    {% if srd_has_edits %}<p class="wm-sheet-note wm-build-credit text-break">This club has changed some of these entries.</p>{% endif %}
   {% endif %}
 </section>

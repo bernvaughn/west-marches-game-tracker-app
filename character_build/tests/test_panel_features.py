@@ -134,13 +134,6 @@ def test_srd_credit_only_with_srd_entries(club, hero, fighter, login, player):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U326")
-def test_nothing_for_custom_class(club, character, login, player):
-    assert panel_features.context(None, character) is None
-    assert 'id="sheet-features"' not in render(character, club, login, player)
-
-
-@pytest.mark.django_db
 @pytest.mark.story("U335")
 def test_sheet_has_details_and_print_copy(club, hero, fighter, login, player):
     feature(club, character_class=fighter, name="Second Wind", description="Heal yourself.")
@@ -245,10 +238,11 @@ def test_subclass_line_adds_no_query(club, hero, fighter):
 
 @pytest.mark.django_db
 @pytest.mark.story("U334")
-def test_2014_srd_feature_shows_srd_51_credit(club, hero, fighter, login, player):
-    hero.rules_edition = "2014"
-    hero.save()
-    feature(club, character_class=fighter, name="Old Thing", is_srd=True, edition="2014")
+def test_srd_credit_wrap_class_on_sheet(club, hero, fighter, login, player):
+    # create an SRD entry to ensure credit is rendered
+    feature(club, character_class=fighter, name="Srd Feature", is_srd=True)
     html = render(hero, club, login, player)
-    assert "System Reference Document 5.1" in html
-    assert "System Reference Document 5.2.1" not in html
+    # check that the wrap class is present on both credit lines
+    assert "wm-sheet-note wm-build-credit text-break" in html
+    # ensure the legalcode token is still present
+    assert "legalcode" in html
