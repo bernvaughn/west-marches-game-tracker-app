@@ -1,0 +1,3 @@
+summary = "You can start a play copy of your character sheet with the Start play button. Each character can start five new play copies in 24 hours."
+audience = "everyone"
+stories = ["U762", "U763"]
