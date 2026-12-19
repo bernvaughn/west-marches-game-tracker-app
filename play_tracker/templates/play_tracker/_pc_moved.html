@@ -1,1 +1,13 @@
-{# Stub owned by S9. #}
+{% load play_moved %}
+{% play_moved copy can_track as moved %}
+{% if moved %}
+<section class="wm-sheet-box wm-sheet-full wm-sheet-notice" role="status" id="play-moved">
+  <h3 class="wm-sheet-box-title h6">Your sheet has changed since this play copy started</h3>
+  <ul class="wm-sheet-notice-text">
+    {% for line in moved %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  <form method="post" action="{% url 'play_tracker:start' character.club.slug character.pk %}">
+    {% csrf_token %}<button type="submit" class="btn btn-primary">Start a new play copy</button>
+  </form>
+</section>
+{% endif %}
