@@ -1,1 +1,37 @@
-{# Stub owned by S6. #}
+{% load play_rests %}
+{% if can_track %}
+{% rest_menu tracker state as menu %}
+<section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-rests-heading">
+  <h3 class="h6" id="pc-rests-heading">Rests</h3>
+  <div class="d-flex flex-wrap gap-2">
+    {% for rest in menu.rests %}
+    <a class="btn btn-outline-primary" href="?rest={{ rest.key }}#pc-rest-{{ rest.key }}" role="button" data-bs-toggle="modal" data-bs-target="#pc-rest-{{ rest.key }}-modal">{{ rest.label }}</a>
+    {% endfor %}
+  </div>
+  {% for rest in menu.rests %}
+  {% if request.GET.rest == rest.key %}
+  <div class="card mt-3" id="pc-rest-{{ rest.key }}">
+    <div class="card-body">
+      <h4 class="h6">{{ rest.label }}</h4>
+      {% include "play_tracker/_pc_rest_form.html" with idsuffix="page" %}
+    </div>
+  </div>
+  {% endif %}
+  {% endfor %}
+</section>
+{% for rest in menu.rests %}
+<div class="modal fade" id="pc-rest-{{ rest.key }}-modal" tabindex="-1" aria-labelledby="pc-rest-{{ rest.key }}-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4 class="modal-title h5" id="pc-rest-{{ rest.key }}-title">{{ rest.label }}</h4>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        {% include "play_tracker/_pc_rest_form.html" with idsuffix="modal" %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
