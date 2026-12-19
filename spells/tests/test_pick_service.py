@@ -111,6 +111,19 @@ def test_preview_saves_nothing(wizard, catalog):
     assert not CharacterSpell.objects.exists()
 
 
+@pytest.mark.story("U755")
+def test_preview_says_how_many_to_untick_and_choose_still_refuses(wizard, catalog, owner):
+    character, key, _cls = wizard
+    cantrips, _, _ = catalog
+    four = [(key, "cantrip", c.pk) for c in cantrips]
+    over = pick_service.preview(character, four)[0]["lists"][0]["over"]
+    assert over == "Wizard can have 3 cantrips. You ticked 4. Untick 1."
+    within = pick_service.preview(character, four[:3])[0]["lists"][0]["over"]
+    assert within == ""
+    with pytest.raises(ValidationError, match="Wizard can have 3 cantrips. Choose fewer."):
+        pick_service.choose(character, four, by=owner)
+
+
 @pytest.mark.story("U756")
 def test_the_owner_undoes_for_24_hours_with_a_fixed_clock(wizard, catalog, owner):
     character, key, _cls = wizard

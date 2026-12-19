@@ -69,7 +69,7 @@
       <p class="small text-body-secondary">No {{ lst.title|lower }} of your class and level are on the club's list.</p>
       {% endif %}
       {% endfor %}
-      <button type="submit" name="action" value="preview" class="btn btn-primary">Preview</button>
+      <button type="submit" name="action" value="preview" class="btn {% if preview and not preview_problems %}btn-outline-primary{% else %}btn-primary{% endif %}">Preview</button>
     </form>
     {% endif %}
   </section>
