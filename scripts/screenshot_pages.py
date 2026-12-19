@@ -487,6 +487,11 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "spell_admin:detail": "Needs a spell row; the demo club has none.",
+    "spell_admin:edit": "Needs a spell row; the demo club has none.",
+    "spell_admin:delete": "Needs a spell row; the demo club has none.",
+    "spell_admin:turn_off": "POST only.",
+    "spell_admin:turn_on": "POST only.",
     "spells:choose": "Stub that answers 404 until the pick pages land.",
     "spells:history": "Stub that answers 404 until the pick pages land.",
     "spells:remove": "Stub that answers 404; POST only.",
@@ -923,6 +928,8 @@ def _build_pages() -> list[Page]:
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
         ),
         P("options-feats", "club_admin", _c("character_options:feat_list")),
+        P("options-spells", "club_admin", _c("spell_admin:list")),
+        P("options-spells-new", "club_admin", _c("spell_admin:create")),
         P("play-sessions-calendar", "gm", _c("play_sessions:calendar")),
         P("play-sessions-calendar-player", "alice", _c("play_sessions:calendar")),
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
