@@ -47,4 +47,7 @@
   {% if ctx.junk_qty > 0 %} · <span class="wm-badge wm-badge--warning">Junk {{ ctx.junk_qty }}</span>{% endif %}
   {% feature_on "downtime" %}{% if ctx.downtime > 0 %} · <span class="wm-badge wm-badge--success">DT {{ ctx.downtime }}</span>{% endif %}{% endfeature_on %}</span>
 </span>
-{% else %}<span class="navbar-text character-name">No character</span>{% endif %}
+{% else %}<span class="navbar-text character-name" title="No character" data-wm-tooltip>
+  <span class="d-sm-none">{% include "components/icon.html" with name="person" %}</span>
+  <span class="character-name-text">No character</span>
+</span>{% endif %}
