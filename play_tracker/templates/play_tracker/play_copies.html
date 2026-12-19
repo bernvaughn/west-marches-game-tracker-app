@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Play copies: {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Play copies" subtitle=character.name back_url=sheet_url back_label="Back to sheet" %}
+{% if not copies %}
+{% include "components/empty_state.html" with text="No play copies yet." %}
+{% else %}
+<ul class="list-unstyled">
+  {% for copy in copies %}
+  <li class="card mb-2">
+    <div class="card-body">
+      <a class="fw-bold" href="{% url 'play_tracker:play_copy' request.club.slug copy.pk %}">{{ copy.display_name }}</a>
+      <p class="small text-body-secondary mb-1">
+        Started {{ copy.started_at|date:'j M Y' }}{% if copy.started_by %} by {{ copy.started_by.user }}{% endif %}.
+        Last change {{ copy.updated_at|timesince }} ago.
+      </p>
+      <p class="small mb-2">
+        {{ copy.snapshot.header.class_line }}, Level {{ copy.snapshot.header.level }}{% if copy.snapshot.max_hp is not None %}, Max HP {{ copy.snapshot.max_hp }}{% endif %}
+      </p>
+      {% if can_manage %}
+      <form method="post" action="{% url 'play_tracker:rename' request.club.slug copy.pk %}" class="d-flex flex-wrap gap-2 align-items-end">
+        {% csrf_token %}
+        <div>
+          <label class="form-label small mb-0" for="rename-{{ copy.pk }}">Name</label>
+          <input class="form-control" id="rename-{{ copy.pk }}" name="name" maxlength="80" value="{{ copy.name }}" placeholder="{{ copy.display_name }}">
+        </div>
+        <button type="submit" class="btn btn-outline-secondary">Rename</button>
+        <a href="{% url 'play_tracker:delete' request.club.slug copy.pk %}"
+           hx-get="{% url 'play_tracker:delete' request.club.slug copy.pk %}"
+           hx-target="#app-modal .modal-content"
+           hx-swap="innerHTML"
+           data-app-modal
+           class="btn btn-outline-danger">Delete</a>
+      </form>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

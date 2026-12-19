@@ -1,1 +1,13 @@
-{# Stub owned by S8. #}
+{% if copies %}
+<h3 class="h6 mt-3">Play copies</h3>
+<a class="btn btn-lg btn-outline-primary d-inline-flex align-items-center mb-2" href="{% url 'play_tracker:play_copy' request.club.slug newest.pk %}">Open {{ newest.display_name }}</a>
+<ul class="list-unstyled mb-2">
+  {% for copy in copies %}
+  <li class="mb-2">
+    <a href="{% url 'play_tracker:play_copy' request.club.slug copy.pk %}">{{ copy.display_name }}</a>
+    <span class="small text-body-secondary d-block">Started {{ copy.started_at|date:'j M Y' }}. Last change {{ copy.updated_at|timesince }} ago.</span>
+  </li>
+  {% endfor %}
+</ul>
+<a href="{% url 'play_tracker:list' request.club.slug character.pk %}">All play copies</a>
+{% endif %}

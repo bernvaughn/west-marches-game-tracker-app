@@ -1,0 +1,14 @@
+{% comment %}_dashboard_play: a link to the newest play copy. Context: provider_context {copy, url}{% endcomment %}
+<div
+  class="wm-dashboard-section card wm-card-raised h-100"
+  id="dashboard-card-play-copy"
+  data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'play_copy' %}"
+>
+  <div class="card-header py-2">
+    <h3 class="h6 mb-0">Play copy</h3>
+  </div>
+  <div class="card-body">
+    <a href="{{ provider_context.url }}">{{ provider_context.copy.display_name }}</a>
+    <span class="small text-body-secondary d-block">Last change {{ provider_context.copy.updated_at|timesince }} ago</span>
+  </div>
+</div>

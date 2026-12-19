@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Delete {{ copy.display_name }}?{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Delete this play copy?" back_url=list_url back_label="Back to play copies" %}
+<div class="card">
+  <div class="card-body">
+    <p>{{ copy.display_name }}: its notes and conditions are deleted too. The copy leaves every list.</p>
+    <form method="post" action="{{ confirm_url }}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger">Delete</button>
+      <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
+    </form>
+  </div>
+</div>
+{% endblock %}
