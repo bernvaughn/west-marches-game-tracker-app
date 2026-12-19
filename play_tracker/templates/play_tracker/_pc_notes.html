@@ -4,6 +4,7 @@
   {% if can_track %}
   <form method="post" action="{% url 'play_tracker:notes' request.club.slug copy.pk %}" data-play-notes>
     {% csrf_token %}
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true" data-notes-default>Save</button>
     <div class="mb-3">
       <label for="pc-notes-text" class="form-label">Notes</label>
       <textarea id="pc-notes-text" name="notes" class="form-control" rows="6" maxlength="5000">{{ copy.notes }}</textarea>

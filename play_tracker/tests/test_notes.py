@@ -130,3 +130,13 @@ def test_save_keeps_state(club, copy, login, player):
     _post(login(player), club, copy, {"notes": "x"})
     copy.refresh_from_db()
     assert copy.state == other.state
+
+
+def test_default_submit_button_comes_first(club, copy, login, player):
+    """Enter in a text box uses the first submit button, so it must not be a Remove button."""
+    copy.conditions = ["Prone"]
+    copy.save()
+    form = login(player).get(_page(club, copy)).content.decode().split("data-play-notes", 1)[1]
+    first = form[form.index("<button") :]
+    assert "data-notes-default" in first.split(">", 1)[0]
+    assert 'name="remove"' not in first.split("</button>", 1)[0]

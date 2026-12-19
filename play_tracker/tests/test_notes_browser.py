@@ -38,8 +38,14 @@ def test_notes_autosave_and_conditions(
             field.fill("Prone")
             field.press("Enter")
             page.locator("[data-notes-conditions] li").get_by_text("Prone").wait_for()
+            field.fill("Dazed")
+            field.press("Enter")
+            page.locator("[data-notes-conditions] li").get_by_text("Dazed").wait_for()
+            assert page.locator("[data-notes-conditions] li").count() == 2
+            page.get_by_role("button", name="Remove condition Dazed").click()
+            page.locator("[data-notes-conditions] li").nth(1).wait_for(state="detached")
             assert page.evaluate("window.__marker") == 1
-            for button in page.locator("#pc-notes button:visible").all():
+            for button in page.locator("#pc-notes button:visible:not([data-notes-default])").all():
                 assert button.bounding_box()["height"] >= 44
             page.get_by_role("button", name="Remove condition Prone").click()
             page.locator("[data-notes-conditions] li").first.wait_for(state="detached")
