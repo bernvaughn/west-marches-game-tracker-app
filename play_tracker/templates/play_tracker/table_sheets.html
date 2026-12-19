@@ -2,7 +2,7 @@
 {% block title %}Table sheets{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Table sheets" subtitle="Tick the characters to print table sheets for. Each sheet starts on a new page." %}
-{% if form.errors and request.GET %}<div class="alert alert-danger no-print" role="alert">{% for e in form.characters.errors %}{{ e }} {% endfor %}</div>{% endif %}
+{% if form.errors %}<div class="alert alert-danger no-print" role="alert">{% for e in form.characters.errors %}{{ e }} {% endfor %}</div>{% endif %}
 {% if characters %}
 <form method="get" action="{% url 'play_tracker:table_sheets_print' club.slug %}">
   {% if session %}<input type="hidden" name="session" value="{{ session.pk }}">{% endif %}

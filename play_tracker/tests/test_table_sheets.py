@@ -148,3 +148,27 @@ def test_session_page_section(login, club, game_master, player, play_session):
 def test_slips_page_links_to_picker(login, club, game_master):
     body = login(game_master).get(reverse("characters:slips", args=[club.slug])).content.decode()
     assert picker(club) in body
+
+
+@pytest.mark.story("U761")
+def test_empty_print_shows_tick_character_message(login, club, game_master):
+    response = login(game_master).get(reverse("play_tracker:table_sheets_print", args=[club.slug]))
+    assert response.status_code == 200
+    assert "Tick at least one character." in response.content.decode()
+
+
+@pytest.mark.story("U761")
+def test_picker_without_errors_hides_message(login, club, game_master):
+    body = login(game_master).get(picker(club)).content.decode()
+    assert "Tick at least one character." not in body
+
+
+@pytest.mark.story("U761")
+def test_empty_print_with_session_keeps_session_input(login, club, game_master, play_session, gms):
+    response = login(game_master).get(
+        reverse("play_tracker:table_sheets_print", args=[club.slug]) + f"?session={play_session.pk}"
+    )
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Tick at least one character." in body
+    assert f'name="session" value="{play_session.pk}"' in body
