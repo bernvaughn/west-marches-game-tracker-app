@@ -1,0 +1,3 @@
+summary = "You can print a table sheet for a character, with empty boxes for hit points, spell slots, feature uses and potions to fill in with a pencil."
+audience = "everyone"
+stories = ["U759"]

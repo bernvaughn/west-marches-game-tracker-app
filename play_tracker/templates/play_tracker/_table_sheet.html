@@ -1,0 +1,92 @@
+{% comment %}One table sheet. Context: sheet (from play_tracker.printing.sheet_context).{% endcomment %}
+{% with ref=sheet.reference head=sheet.header %}
+<article class="wm-table-sheet">
+  <header class="wm-ts-header">
+    <h2 class="wm-ts-name">{{ head.name }}</h2>
+    <p class="wm-ts-line">{% if head.player %}Played by {{ head.player }}. {% endif %}{{ head.class_line }}, Level {{ head.level }}. Printed {{ sheet.printed_on|date:"j M Y" }}.</p>
+  </header>
+  <div class="wm-ts-grid">
+    <div class="wm-ts-col">
+      <section class="wm-ts-block wm-ts-reference">
+        <h3>Numbers</h3>
+        <ul class="wm-ts-numbers">
+          <li><span>AC</span> <strong>{{ ref.ac }}</strong></li>
+          <li><span>Initiative</span> <strong>{{ ref.initiative }}</strong></li>
+          <li><span>Passive Perception</span> <strong>{{ ref.passive_perception }}</strong></li>
+          <li><span>Speed</span> <span class="wm-ts-box wm-ts-box--small">{% if ref.speed %}{{ ref.speed }}{% endif %}</span></li>
+        </ul>
+        {% for c in ref.casting %}<p class="wm-ts-casting">{{ c.label }}: attack {{ c.attack }}, DC {{ c.dc }}</p>{% endfor %}
+      </section>
+      <section class="wm-ts-block wm-ts-abilities">
+        <h3>Abilities</h3>
+        <ul class="wm-ts-list">
+          {% for a in ref.abilities %}<li><span>{{ a.label }}</span> <strong>{{ a.score }} ({{ a.modifier }})</strong></li>{% endfor %}
+        </ul>
+      </section>
+      <section class="wm-ts-block wm-ts-saves">
+        <h3>Saves</h3>
+        <ul class="wm-ts-list">
+          {% for s in ref.saves %}<li><span>{% if s.proficient %}* {% endif %}{{ s.label }}</span> <strong>{{ s.modifier }}</strong></li>{% endfor %}
+        </ul>
+      </section>
+      <section class="wm-ts-block wm-ts-skills">
+        <h3>Skills</h3>
+        <ul class="wm-ts-list wm-ts-list--cols">
+          {% for s in ref.skills %}<li><span>{% if s.proficient %}* {% endif %}{{ s.label }}</span> <strong>{{ s.modifier }}</strong></li>{% endfor %}
+        </ul>
+      </section>
+    </div>
+    <div class="wm-ts-col">
+      <section class="wm-ts-block wm-ts-hp">
+        <h3>Hit points</h3>
+        {% if sheet.max_hp is not None %}<p class="wm-ts-max">Max {{ sheet.max_hp }}</p>{% endif %}
+        <div class="wm-ts-box wm-ts-box--large" aria-label="Current hit points"></div>
+        <p class="wm-ts-row"><span>Temp HP</span> <span class="wm-ts-box wm-ts-box--small"></span></p>
+        <p class="wm-ts-row"><span>Death saves: successes</span> {% for _ in sheet.death %}<span class="wm-ts-circle" aria-hidden="true"></span>{% endfor %}</p>
+        <p class="wm-ts-row"><span>Failures</span> {% for _ in sheet.death %}<span class="wm-ts-circle" aria-hidden="true"></span>{% endfor %}</p>
+      </section>
+      {% if sheet.hit_dice %}
+      <section class="wm-ts-block wm-ts-hit-dice">
+        <h3>Hit dice</h3>
+        {% for r in sheet.hit_dice %}<p class="wm-ts-row"><span>{{ r.label }}</span> {% for _ in r.circles %}<span class="wm-ts-circle" aria-hidden="true"></span>{% endfor %}<span class="visually-hidden">{{ r.count }} dice</span></p>{% endfor %}
+      </section>
+      {% endif %}
+      {% if sheet.slots %}
+      <section class="wm-ts-block wm-ts-slots">
+        <h3>Spell slots</h3>
+        {% for r in sheet.slots %}<p class="wm-ts-row"><span>{{ r.label }}</span> {% for _ in r.circles %}<span class="wm-ts-circle" aria-hidden="true"></span>{% endfor %}<span class="visually-hidden">{{ r.count }} slots</span></p>{% endfor %}
+      </section>
+      {% endif %}
+      {% if sheet.pact %}
+      <section class="wm-ts-block wm-ts-pact">
+        <h3>Pact Magic <small>short rest</small></h3>
+        <p class="wm-ts-row"><span>{{ sheet.pact.label }}</span> {% for _ in sheet.pact.circles %}<span class="wm-ts-circle" aria-hidden="true"></span>{% endfor %}<span class="visually-hidden">{{ sheet.pact.count }} slots</span></p>
+      </section>
+      {% endif %}
+      {% if sheet.feature_groups %}
+      <section class="wm-ts-block wm-ts-features">
+        <h3>Feature uses</h3>
+        {% for label, rows in sheet.feature_groups %}
+        <h4>{{ label }}</h4>
+        {% for r in rows %}<p class="wm-ts-row"><span>{{ r.label }}{% if r.detail %} <small>{{ r.detail }}</small>{% endif %}</span> {% for _ in r.circles %}<span class="wm-ts-circle" aria-hidden="true"></span>{% endfor %}<span class="visually-hidden">{{ r.count }} uses</span></p>{% endfor %}
+        {% endfor %}
+      </section>
+      {% endif %}
+      {% if sheet.items %}
+      <section class="wm-ts-block wm-ts-items">
+        <h3>Consumables</h3>
+        {% for r in sheet.items %}<p class="wm-ts-row"><span>{{ r.label }}</span> {% for _ in r.circles %}<span class="wm-ts-circle" aria-hidden="true"></span>{% endfor %}<span class="visually-hidden">{{ r.count }} held</span></p>{% endfor %}
+      </section>
+      {% endif %}
+      <section class="wm-ts-block wm-ts-conditions">
+        <h3>Conditions</h3>
+        {% for _ in sheet.condition_lines %}<div class="wm-ts-line-blank"></div>{% endfor %}
+      </section>
+    </div>
+  </div>
+  <section class="wm-ts-block wm-ts-notes">
+    <h3>Notes</h3>
+    {% for _ in sheet.note_lines %}<div class="wm-ts-line-blank"></div>{% endfor %}
+  </section>
+</article>
+{% endwith %}

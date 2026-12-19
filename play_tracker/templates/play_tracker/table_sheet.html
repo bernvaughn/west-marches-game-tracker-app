@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Table sheet: {{ character.name }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/areas/table-sheet.css' %}">
+<div class="no-print">
+  {% include "components/page_header.html" with title="Table sheet" back_url=sheet_url back_label="Back to sheet" %}
+  <div class="wm-toolbar">
+    <button type="button" class="btn btn-primary wm-print-btn" data-print-sheet data-print-sheet-url="{% url 'play_tracker:table_sheet' club.slug character.pk %}" data-csrf-token="{{ csrf_token }}">{% include "components/icon.html" with name="printer" %} Print</button>
+  </div>
+</div>
+{% include "play_tracker/_table_sheet.html" %}
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/print_sheet.js' %}" defer></script>{% endblock %}

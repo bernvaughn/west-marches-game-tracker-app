@@ -1037,10 +1037,15 @@ def check_sheet(
         ("History", "ledger:character_history", HISTORY_RE, "link"),
         ("Print item cards", "characters:print_items", PRINT_ITEMS_RE, "link"),
         ("Print slip", "characters:slips_print", PRINT_SLIP_RE, "link"),
-        ("Print sheet", None, None, "button"),  # JavaScript button, no nav
+        (
+            "Table sheet",
+            "play_tracker:table_sheet",
+            re.compile(r"/c/demo/characters/\d+/table-sheet/$"),
+            "link",
+        ),
     ]
     for label, _url_name, expect_path, role in controls:
-        # Print item cards, Print slip and Print sheet sit inside the "Print" dropdown.
+        # Print item cards, Print slip and Table sheet sit inside the "Print" dropdown.
         if label.startswith("Print") and not page.locator(".dropdown-menu.show").count():
             page.get_by_role("button", name="Print", exact=True).first.click()
             wait_until(lambda: page.locator(".dropdown-menu.show").count() > 0, 3)

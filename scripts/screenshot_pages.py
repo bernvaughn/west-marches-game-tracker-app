@@ -503,7 +503,6 @@ EXCLUDED = {
     "play_tracker:rename": "Stub that answers 404 until its slice lands.",
     "play_tracker:rest": "Stub that answers 404 until its slice lands.",
     "play_tracker:start": "Stub that answers 404 until its slice lands.",
-    "play_tracker:table_sheet": "Stub that answers 404 until its slice lands.",
     "play_tracker:table_sheets": "Stub that answers 404 until its slice lands.",
     "play_tracker:table_sheets_print": "Stub that answers 404 until its slice lands.",
     "play_tracker:undo": "Stub that answers 404 until its slice lands.",
@@ -910,6 +909,7 @@ def _build_pages() -> list[Page]:
             _c("characters:player_consume", "aria.pk", "owned_item.pk"),
         ),
         P("characters-print-items", "alice", _c("characters:print_items", "aria.pk")),
+        P("play-tracker-table-sheet", "alice", _c("play_tracker:table_sheet", "aria.pk")),
         P(
             "characters-year-review",
             "alice",

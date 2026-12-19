@@ -39,16 +39,14 @@ def test_print_sheet_click_prints_once_and_records(
 ):
     from playwright.sync_api import sync_playwright
 
-    url = reverse("characters:detail", args=[club.slug, funded.pk])
+    url = reverse("play_tracker:table_sheet", args=[club.slug, funded.pk])
     session_id = _session_id(player)
     with sync_playwright() as pw:
         browser, page, errors = _open_sheet(pw, live_server, session_id, url)
         try:
-            page.click('[aria-label="Print"]')
-            page.wait_for_selector(".dropdown-menu.show")
             with page.expect_response(lambda r: r.request.method == "POST") as resp:
                 page.click("[data-print-sheet]")
-            assert resp.value.status == 200
+            assert resp.value.status == 204
             wait_for_expression(page, "window.__printCalls >= 1")
             page.wait_for_timeout(300)
             assert page.evaluate("window.__printCalls") == 1
@@ -63,7 +61,7 @@ def test_print_sheet_click_prints_once_and_records(
 def test_print_sheet_prints_when_record_fails(transactional_db, live_server, club, player, funded):
     from playwright.sync_api import sync_playwright
 
-    url = reverse("characters:detail", args=[club.slug, funded.pk])
+    url = reverse("play_tracker:table_sheet", args=[club.slug, funded.pk])
     session_id = _session_id(player)
     with sync_playwright() as pw:
         browser, page, _errors = _open_sheet(pw, live_server, session_id, url)
@@ -76,8 +74,6 @@ def test_print_sheet_prints_when_record_fails(transactional_db, live_server, clu
                     route.continue_()
 
             page.route(live_server.url + url, fail_post)
-            page.click('[aria-label="Print"]')
-            page.wait_for_selector(".dropdown-menu.show")
             page.click("[data-print-sheet]")
             wait_for_expression(page, "window.__printCalls >= 1")
             assert page.evaluate("window.__printCalls") == 1

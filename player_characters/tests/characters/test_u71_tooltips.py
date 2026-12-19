@@ -14,7 +14,7 @@ EXPECTED = {
     "Hand over": "Give this character to another player.",
     "History": HISTORY,
     "Print item cards": "Print cards for all items, nine to a page, to bring to the table.",
-    "Print sheet": "Print this character sheet in black and white.",
+    "Table sheet": "Print a sheet with empty boxes to track play in pencil.",
     "Full ledger": HISTORY,
 }
 SWITCH = "List your junk in your own stall on the street for other players to buy."
