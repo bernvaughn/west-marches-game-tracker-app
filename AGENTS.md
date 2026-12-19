@@ -56,6 +56,8 @@ Long tasks stall agents. Keep each task small.
 - Model index names must match the migration.
 - Check with `uv run python manage.py makemigrations --check --dry-run`.
 - Give every new NOT NULL column a `db_default`, so that the previous release can still insert rows.
+- A data migration must not call app code that reads tables or columns from a later migration. If it calls app code, list every migration that code reads in `dependencies`.
+- Test a data migration with the migration executor on rows from the previous release, including rows that reach each branch. A fresh-database `migrate` does not prove it.
 
 ## Scope
 
