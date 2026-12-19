@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.models import Club
 from newsletter.access import get_or_create_draft
 from newsletter.document import freeze
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U300"), pytest.mark.story("U303")]
 
@@ -165,7 +166,7 @@ class TestPreviewLive:
     def test_preview_has_no_edit_controls(self, client, issue, nl_club, nl_gm, nl_session):
         client.force_login(nl_gm.user)
         response = client.get(_url("newsletter:preview", nl_club, issue.pk))
-        html = response.content.decode()
+        html = strip_tokens(response)
         assert "Edit" not in html
         assert "Publish" not in html
         assert "Correct" not in html
@@ -204,7 +205,7 @@ class TestIssueRouteGmActions:
         freeze(issue, nl_gm.user)
         client.force_login(nl_member.user)
         response = client.get(_url("newsletter:issue", nl_club, issue.pk))
-        html = response.content.decode()
+        html = strip_tokens(response)
         assert "Edit" not in html
         assert "Publish" not in html
         assert "Correct" not in html

@@ -12,6 +12,7 @@ from character_options.models import (
     Species,
     Subclass,
 )
+from tests.html_utils import strip_tokens
 
 TABLE = "Level | Energy dice | Die\n3 | 4d6 | d6\n5 | 6d8 | d8"
 STORED = {
@@ -100,7 +101,7 @@ def test_blank_fields_store_defaults_and_show_no_new_summary(club, club_admin, l
     feature = OptionFeature.objects.get()
     assert (feature.uses_kind, feature.uses_count, feature.uses_ability) == ("", 0, "")
     assert (feature.recharge, feature.level_table) == ("", {})
-    body = c.get(url("list", club, "classes", fighter)).content.decode()
+    body = strip_tokens(c.get(url("list", club, "classes", fighter)))
     assert "uses" not in body.split("Second Wind", 1)[1].split("</tr>")[0]
 
 

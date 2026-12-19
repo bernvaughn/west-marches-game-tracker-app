@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ledger.models import LootParcel
+from tests.html_utils import strip_tokens
 
 
 def _parcels_url(club):
@@ -43,7 +44,7 @@ def test_empty_parcels_show_dashed_panel(login, club, game_master):
 
 @pytest.mark.story("U642")
 def test_parcel_without_coins_or_items_shows_dash(login, club, game_master, bare_parcel):
-    body = login(game_master).get(_parcels_url(club)).content.decode()
+    body = strip_tokens(login(game_master).get(_parcels_url(club)))
     assert "—" in body
     assert "None" not in body
 

@@ -14,6 +14,7 @@ from character_options.models import CharacterClass, Feat, OptionFeature
 from play_sessions import initiative
 from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U636")]
 
@@ -111,7 +112,7 @@ def test_picker_order_and_nothing_ticked(client, setup):
     client.force_login(gm.user)
     response = client.get(_url("initiative_picker", club, session))
     assert response.status_code == 200
-    html = response.content.decode()
+    html = strip_tokens(response)
     assert html.index("Ccc") < html.index("Bbb") < html.index("Aaa")
     assert "checked" not in _form(html)
     assert "0 characters selected" in html
