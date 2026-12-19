@@ -5,7 +5,7 @@
       <div class="wm-inv-main">
         <span class="wm-sheet-item-name">{{ entry.name }}</span>
         {% include "components/badge.html" with text="Player-written" status="neutral" %}
-        {% if entry.note %}<span class="wm-inv-chip wm-sheet-note">{{ entry.note|linebreaksbr }}</span>{% endif %}
+        {% if entry.note %}<span class="wm-inv-chip wm-sheet-note">{{ entry.note|truncatechars:24 }}</span>{% endif %}
       </div>
       <small class="wm-sheet-owned-inline">&times; {% if entry.quantity > 0 %}{{ entry.quantity }}{% else %}0{% endif %}</small>
     </div>

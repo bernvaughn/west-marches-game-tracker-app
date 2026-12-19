@@ -38,6 +38,13 @@ MEASURE = """
     name: name.textContent.trim(),
     nameBottom: name.getBoundingClientRect().bottom,
     height: row.getBoundingClientRect().height,
+    owned: (() => { const o = row.querySelector('.wm-sheet-owned-inline');
+      const c = row.querySelector('.wm-row-actions-cell').getBoundingClientRect();
+      if (!o) return null; const r = o.getBoundingClientRect();
+      return {left: r.left, right: r.right, cellLeft: c.left, width: r.width}; })(),
+    overChips: Array.from(row.querySelectorAll('.wm-inv-main > *')).filter(e =>
+      e.getBoundingClientRect().right > row.querySelector('.wm-row-actions-cell')
+        .getBoundingClientRect().left + 0.5).length,
     chips: row.querySelectorAll('.wm-badge, .wm-trait, .wm-note-pill').length,
     actionsTop: cell.getBoundingClientRect().top,
     split, actions,
@@ -48,12 +55,12 @@ MEASURE = """
 
 DIVIDER = """
 () => {
-  const d = document.querySelector('.wm-inventory-divider td');
+  const d = document.querySelector('.wm-inventory-divider');
   const t = document.querySelector('.wm-sheet-inventory table');
   if (!d) return null;
   const b = d.getBoundingClientRect();
   return {width: b.width, table: t.getBoundingClientRect().width,
-          border: getComputedStyle(d).borderTopWidth};
+          border: getComputedStyle(d.querySelector('td')).borderTopWidth};
 }
 """
 
@@ -88,6 +95,10 @@ def _open_sheet(live_server, width, shot=None):
             rows = page.evaluate(MEASURE)
             divider = page.evaluate(DIVIDER)
             scroll_width = page.evaluate("document.documentElement.scrollWidth")
+            _open_sheet.box = page.evaluate(
+                "(() => { const b = document.querySelector('.wm-sheet-inventory');"
+                " return b.scrollWidth - b.clientWidth; })()"
+            )
         finally:
             browser.close()
     _open_sheet.divider = divider
@@ -99,7 +110,11 @@ def test_phone_rows_are_compact_with_actions_on_the_row(transactional_db, live_s
     rows, scroll_width = _open_sheet(live_server, 390)
     assert rows
     assert scroll_width <= 390
+    assert _open_sheet.box <= 1, "inventory box scrolls sideways"
     for row in rows:
+        assert row["owned"] and row["owned"]["width"] > 0, f"{row['name']}: no quantity"
+        assert row["owned"]["right"] <= row["owned"]["cellLeft"] + 0.5, f"{row['name']}: qty hidden"
+        assert row["overChips"] == 0, f"{row['name']}: chip under the menu cell"
         assert row["split"] == [], f"{row['name']}: word broken inside {row['split']}"
         assert row["actionsTop"] < row["nameBottom"], f"{row['name']}: actions below name"
         assert row["height"] <= 100, f"{row['name']}: row {row['height']}px tall"
