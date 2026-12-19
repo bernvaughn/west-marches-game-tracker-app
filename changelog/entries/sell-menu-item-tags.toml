@@ -1,0 +1,3 @@
+summary = "The sell list in a shop now shows each item's tags and its Junk mark, like your inventory page."
+audience = "everyone"
+stories = ["U770"]
