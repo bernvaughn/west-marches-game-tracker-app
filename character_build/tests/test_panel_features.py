@@ -252,3 +252,15 @@ def test_2014_srd_feature_shows_srd_51_credit(club, hero, fighter, login, player
     html = render(hero, club, login, player)
     assert "System Reference Document 5.1" in html
     assert "System Reference Document 5.2.1" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U334")
+def test_srd_credit_wrap_class_on_sheet(club, hero, fighter, login, player):
+    # create an SRD entry to ensure credit is rendered
+    feature(club, character_class=fighter, name="Srd Feature", is_srd=True)
+    html = render(hero, club, login, player)
+    # check that the wrap class is present on both credit lines
+    assert "wm-sheet-note wm-build-credit text-break" in html
+    # ensure the legalcode token is still present
+    assert "legalcode" in html
