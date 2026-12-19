@@ -1,14 +1,16 @@
 """The seeded subclass text no longer names the SRD subclass."""
 
+import importlib
+
 import pytest
 
 from character_options import srd_seed
 from character_options.models import CharacterClass, OptionFeature
-from character_options.subclass_text import (
-    SUBCLASS_SENTENCE_FIXES,
-    remove_srd_subclass_sentence,
-    restore_srd_subclass_sentence,
-)
+
+_m = importlib.import_module("character_options.migrations.0007_remove_srd_subclass_sentence")
+SUBCLASS_SENTENCE_FIXES = _m.SUBCLASS_SENTENCE_FIXES
+remove_srd_subclass_sentence = _m.remove_srd_subclass_sentence
+restore_srd_subclass_sentence = _m.restore_srd_subclass_sentence
 
 
 @pytest.fixture
