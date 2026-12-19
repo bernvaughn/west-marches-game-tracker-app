@@ -204,3 +204,9 @@ def test_nav_links_to_spells_and_detail_shows_text(club, club_admin, login):
     assert "A bright streak." in body
     assert "1d6 for each slot level" in body
     assert "Casting time" in body
+
+
+def test_classes_label_comes_before_the_checkboxes(club, club_admin, login):
+    factories.wizard_class(club)
+    body = login(club_admin).get(url("create", club)).content.decode()
+    assert body.index('class="form-label">Classes</label>') < body.index('name="classes"')
