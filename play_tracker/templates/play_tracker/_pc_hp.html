@@ -1,1 +1,43 @@
-{# Stub owned by S5. #}
+{% load static play_copy_tags %}
+{% url 'play_tracker:act' request.club.slug copy.pk as act_url %}
+{% url 'play_tracker:undo' request.club.slug copy.pk as undo_url %}
+<section id="pc-hp" class="wm-sheet-box wm-sheet-full wm-pc-hp" aria-labelledby="pc-hp-title">
+  <h3 id="pc-hp-title" class="wm-sheet-box-title">Hit points</h3>
+  <p class="wm-pc-hp-value" data-pc-hp>{{ state.hp }}{% if tracker.max_hp is not None %} of {{ tracker.max_hp }}{% endif %}</p>
+  <form method="post" action="{{ act_url }}" class="wm-pc-hp-form" data-pc-act data-pc-hp-form>
+    {% csrf_token %}
+    <label class="visually-hidden" for="pc-amount">Amount of HP to change</label>
+    <button type="submit" name="op" value="damage" class="btn btn-outline-secondary wm-pc-hp-btn" aria-label="Damage"{% if not can_track %} disabled{% endif %}>&minus;</button>
+    <input type="number" id="pc-amount" name="amount" class="form-control wm-pc-amount" inputmode="numeric" min="0" max="9999" placeholder="1"{% if not can_track %} disabled{% endif %}>
+    <button type="submit" name="op" value="heal" class="btn btn-outline-secondary wm-pc-hp-btn" aria-label="Heal"{% if not can_track %} disabled{% endif %}>+</button>
+  </form>
+  <form method="post" action="{{ act_url }}" class="wm-pc-temp-form" data-pc-act>
+    {% csrf_token %}
+    <label for="pc-temp" class="form-label mb-0">Temp HP</label>
+    <input type="number" id="pc-temp" name="amount" class="form-control wm-pc-amount" inputmode="numeric" min="0" max="9999" value="{{ state.temp_hp }}" data-pc-temp{% if not can_track %} disabled{% endif %}>
+    <button type="submit" name="op" value="temp_hp" class="btn btn-outline-secondary"{% if not can_track %} disabled{% endif %}>Set</button>
+  </form>
+  <div class="wm-pc-death">
+    <h4 class="h6">Death saves</h4>
+    <form method="post" action="{{ act_url }}" class="wm-pc-circles" data-pc-act data-pc-death="success">
+      {% csrf_token %}
+      <input type="hidden" name="which" value="success">
+      <span class="wm-pc-row-title">Successes</span>
+      {% pc_death state "success" as circles %}
+      {% for c in circles %}<button type="submit" name="op" value="{% if c.spent %}death_clear{% else %}death_mark{% endif %}" class="wm-pc-circle" aria-pressed="{% if c.spent %}true{% else %}false{% endif %}" aria-label="{{ c.label }}"{% if not can_track %} disabled{% endif %}></button>{% endfor %}
+    </form>
+    <form method="post" action="{{ act_url }}" class="wm-pc-circles" data-pc-act data-pc-death="fail">
+      {% csrf_token %}
+      <input type="hidden" name="which" value="fail">
+      <span class="wm-pc-row-title">Failures</span>
+      {% pc_death state "fail" as circles %}
+      {% for c in circles %}<button type="submit" name="op" value="{% if c.spent %}death_clear{% else %}death_mark{% endif %}" class="wm-pc-circle" aria-pressed="{% if c.spent %}true{% else %}false{% endif %}" aria-label="{{ c.label }}"{% if not can_track %} disabled{% endif %}></button>{% endfor %}
+    </form>
+  </div>
+  <form method="post" action="{{ undo_url }}" class="wm-pc-undo" data-pc-act>
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary"{% if not can_track %} disabled{% endif %}>Undo</button>
+  </form>
+  <p class="visually-hidden" aria-live="polite" data-pc-live></p>
+  <script src="{% static 'js/play_copy.js' %}" defer></script>
+</section>

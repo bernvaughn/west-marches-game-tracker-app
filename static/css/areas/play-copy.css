@@ -1,2 +1,28 @@
-/* Play copy page frame. Slice S5 adds the boxes. */
+/* Play copy page: one-hand layout with 44 px tap targets. */
 .wm-play-copy { max-width: 48rem; margin-inline: auto; }
+.wm-pc-hp-value { font-size: 2rem; font-weight: 700; margin: 0 0 .5rem; }
+.wm-pc-hp-form,
+.wm-pc-temp-form,
+.wm-pc-undo { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.wm-pc-hp-btn { min-width: 44px; min-height: 44px; border-radius: 50%; font-size: 1.5rem; line-height: 1; padding: 0; }
+.wm-pc-amount { width: 6rem; min-height: 44px; text-align: center; }
+.wm-pc-temp-form .btn,
+.wm-pc-undo .btn { min-height: 44px; }
+.wm-pc-circles { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.wm-pc-row-title { min-width: 5.5rem; }
+.wm-pc-box { margin-bottom: 1rem; }
+.wm-pc-box-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin-bottom: .25rem; }
+.wm-pc-box-label { font-weight: 600; }
+.wm-pc-circle {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: var(--bs-body-color);
+  padding: 0;
+}
+.wm-pc-circle[aria-pressed="true"] { background: currentColor; }
+.wm-pc-circle:disabled { opacity: .5; }
+.wm-pc-circle:focus-visible,
+.wm-pc-hp-btn:focus-visible { outline: 3px solid var(--bs-primary); outline-offset: 2px; }

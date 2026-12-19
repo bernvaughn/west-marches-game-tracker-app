@@ -1,0 +1,76 @@
+"""Template helpers for the play copy circles."""
+
+from django import template
+
+from player_characters.access import owns_character
+
+register = template.Library()
+
+
+def circle_name(box):
+    """The name a circle label starts with, by kind of box."""
+    if box.kind == "spell_slot":
+        return f"{box.label.replace(' level', '-level')} slot"
+    if box.kind == "pact_slot":
+        return "Pact Magic slot"
+    if box.kind == "hit_dice":
+        return f"{box.label} hit die"
+    if box.kind == "feature_use":
+        return f"{box.label} use"
+    return box.label
+
+
+@register.simple_tag
+def pc_name(box):
+    return circle_name(box)
+
+
+@register.simple_tag
+def pc_circles(box, state):
+    spent = int((state.get("spent") or {}).get(box.key, 0))
+    name = circle_name(box)
+    return [
+        {
+            "n": n,
+            "spent": n <= spent,
+            "label": f"{name} {n} of {box.count}, {'spent' if n <= spent else 'ready'}",
+        }
+        for n in range(1, box.count + 1)
+    ]
+
+
+@register.simple_tag
+def pc_death(state, which):
+    marked = int((state.get("death") or {}).get(which, 0))
+    return [
+        {
+            "n": n,
+            "spent": n <= marked,
+            "label": f"Death save {which} {n} of 3, {'marked' if n <= marked else 'not marked'}",
+        }
+        for n in range(1, 4)
+    ]
+
+
+@register.filter
+def owns(user, character):
+    return owns_character(user, character)
+
+
+GROUP_TITLES = {
+    "hit_dice": "Hit dice",
+    "spell_slots": "Spell slots",
+    "pact": "Pact Magic",
+    "features": "Feature uses",
+    "items": "Items",
+}
+
+
+@register.filter
+def group_title(group):
+    return GROUP_TITLES.get(group, group.replace("_", " ").title())
+
+
+@register.filter
+def get_item(mapping, key):
+    return mapping.get(key)

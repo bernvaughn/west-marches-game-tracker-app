@@ -1,0 +1,3 @@
+summary = "On a play copy you can tap a circle to spend a slot, use or hit die, tap again to give it back, change HP and temp HP, and press Undo to take the last change back."
+audience = "everyone"
+stories = ["U764", "U765"]
