@@ -34,6 +34,8 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD armor and shield AC numbers | 2026-12-18 (U732) | `seed_item_armor --all --apply` | `srd_item_armor` |
 | AC formulas for SRD Unarmored Defense (both editions) and Draconic Resilience (both editions) | 2026-12-18 (U732) | `seed_srd_features --all --apply` | `srd_ac_formulas` |
 | Hit die on the twelve SRD classes | 2026-12-18 (U740) | `seed_srd_features --all --apply` | `srd_hit_dice` |
+| SRD 5.2.1 spells with their full text and classes | 2026-12-19 (U750) | `seed_srd_spells --all --apply` | `srd_spells` |
+| Spellcasting ability and caster type on the SRD Spellcasting and Pact Magic features (both editions) | 2026-12-19 (U751) | `seed_srd_features --all --apply` | `srd_spellcasting` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |
 | SRD prices for 10 tools, instruments and gaming sets; the 2014 template keeps only the SRD Acolyte kit | 2026-12-18 (U366) | `fix_srd_prices_and_2014_kits --all --apply` (run after `seed_rules_edition_templates --all --apply`) | `srd_prices_2014_kits` |
 | SRD 5.2.1 pack contents; the Bell costs 1 GP | 2026-12-18 (U112) | `fix_srd_pack_contents --all --apply` (run after `rename_seeded_items --apply`) | `srd_pack_contents` |
@@ -104,6 +106,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_item_tags` | Dry run | `--apply` |
 | `seed_enchantments` | Dry run | `--apply` |
 | `seed_srd_features` | Dry run | `--apply` |
+| `seed_srd_spells` | Dry run | `--apply` |
 | `seed_subclass_choices` | Dry run | `--apply` |
 | `seed_shop_departments` | Dry run | `--apply` |
 | `assign_club_owners` | Dry run | `--apply` |
@@ -225,6 +228,14 @@ Needed for clubs created before 2026-12-14.
 Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, species and backgrounds by name, ignoring case and including archived ones. It adds only what is missing. It never edits an existing entry, with one exception: it changes `class_role` from `any` to `first` on SRD Core Traits. It never creates a class or background. Its one species exception is Goliath: it creates a missing Goliath species (a club that already has one, in any case or archived, keeps it). To drop a species, archive it instead of deleting it, or the next `--apply` brings Goliath back. A renamed option (for example "Fighter" renamed to "Warrior") gets nothing and shows in the "No matching option" list. It also fills blank `effects` on SRD feats, features and options of the same edition, and adds the 2014 "Ability Score Improvement" feat. It never overwrites an effects list a club set. It also fills a blank hit die on classes with an SRD name, in both editions, and never changes a die a club set. An admin who empties an SRD row's list gets the SRD list back on the next run, as with the number fields. Dry run by default; `--apply` writes. Idempotent.
 
 Run `seed_srd_features --all --apply` once after the multiclass traits deploy (U355). It adds the "Multiclass <Class> Traits" features and marks each SRD "Core <Class> Traits" as first class only.
+
+### `seed_srd_spells (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-19.
+
+Adds the 339 spells of the SRD 5.2.1 (edition 2024, marked SRD) with their full text, scaling text and classes. It adds only the spells the club lacks, matched by name in any case, archived ones included. On an SRD spell the club did not edit, it fills blank fields and links classes when the spell has none. It never overwrites a club's value. It skips a spell that the club wrote itself and lists each edited SRD spell it kept. A class the club renamed gets no link and shows in the "No matching class" line. Dry run by default; `--apply` writes. Idempotent.
+
+Run `seed_srd_features --all --apply` as well. It gives the SRD Spellcasting and Pact Magic features their spellcasting ability (U751), so the sheet can work out spell numbers.
 
 ### `seed_shop_departments (--club <slug> | --all) [--apply]`
 

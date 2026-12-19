@@ -149,6 +149,7 @@ SORCERER = SrdClass(
                 (15, "6", "14"),
                 (17, "6", "15"),
             ),
+            effects=({"target": "spellcasting", "key": "charisma", "amount": "full_caster"},),
         ),
         SrdFeature(
             "Sorcerous Origin",
@@ -469,6 +470,7 @@ WARLOCK = SrdClass(
                 (17, "4", "14"),
                 (19, "4", "15"),
             ),
+            effects=({"target": "spellcasting", "key": "charisma", "amount": "pact_magic"},),
         ),
         SrdFeature(
             "Eldritch Invocations",
@@ -585,6 +587,7 @@ WIZARD = SrdClass(
                 (4, "4"),
                 (10, "5"),
             ),
+            effects=({"target": "spellcasting", "key": "intelligence", "amount": "full_caster"},),
         ),
         SrdFeature(
             "Arcane Recovery",

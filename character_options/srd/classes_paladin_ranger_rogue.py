@@ -117,6 +117,7 @@ PALADIN = SrdClass(
                 (17, "14"),
                 (19, "15"),
             ),
+            effects=({"target": "spellcasting", "key": "charisma", "amount": "half_caster"},),
         ),
         F(
             "Weapon Mastery",
@@ -290,6 +291,7 @@ RANGER = SrdClass(
                 (17, "14"),
                 (19, "15"),
             ),
+            effects=({"target": "spellcasting", "key": "wisdom", "amount": "half_caster"},),
         ),
         F(
             "Favored Enemy",

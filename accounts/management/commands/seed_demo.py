@@ -25,6 +25,7 @@ from player_items import demo as player_items_demo
 from quests import demo as quests_demo
 from rewards import demo as rewards_demo
 from shops import demo as shops_demo
+from spells.srd_seed import seed_srd_spells
 from starting_equipment import demo as starting_equipment_demo
 from wishlist import demo as wishlist_demo
 
@@ -86,6 +87,7 @@ class Command(BaseCommand):
 
             # Class, species and background features, as a new club gets them.
             seed_srd_features(club)
+            seed_srd_spells(club)
 
             for module in (
                 characters_demo,

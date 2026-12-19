@@ -1,0 +1,120 @@
+"""Tests of the Choose spells page, the remove URL and the history page."""
+
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import Membership
+from spells.models import CharacterSpell, CharacterSpellChange, Spell
+from spells.tests import factories
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def owner(club, player):
+    return Membership.objects.get(user=player, club=club)
+
+
+@pytest.fixture
+def setup(club, owner):
+    cls = factories.wizard_class(club)
+    character = factories.caster(club, owner, [(cls, 3)], intelligence=16)
+    key = f"class-{cls.pk}"
+    bolt = factories.fire_bolt(club)
+    bolt.classes.add(cls)
+    spell = Spell.objects.create(club=club, name="Shield", level=1, edition="2024")
+    spell.classes.add(cls)
+    fireball = factories.fireball(club)
+    fireball.classes.add(cls)
+    return character, key, bolt, spell, fireball
+
+
+def _url(club, character, name="choose", *extra):
+    return reverse(f"spells:{name}", args=[club.slug, character.pk, *extra])
+
+
+@pytest.mark.story("U755")
+def test_preview_then_confirm(club, setup, player, login):
+    character, key, bolt, spell, fireball = setup
+    client = login(player)
+    html = client.get(_url(club, character)).content.decode()
+    assert "Fireball" not in html and "Fire Bolt" in html
+    assert "<script" not in html.split("<article")[1].split("</article>")[0]
+    data = {f"pick-{key}-cantrip": [str(bolt.pk)], "action": "preview"}
+    response = client.post(_url(club, character), data)
+    body = response.content.decode()
+    assert response.status_code == 200
+    assert "Cantrips 0 of 3" in body and "→ 1 of 3" in body or "&rarr; 1 of 3" in body
+    assert "+5 to hit" in body
+    assert not CharacterSpell.objects.exists() and not CharacterSpellChange.objects.exists()
+    data["action"] = "confirm"
+    response = client.post(_url(club, character), data)
+    assert response.status_code == 302
+    assert CharacterSpell.objects.filter(spell=bolt, source_key=key).count() == 1
+    assert CharacterSpellChange.objects.filter(action="added").count() == 1
+
+
+@pytest.mark.story("U755")
+def test_too_many_is_refused_and_a_stranger_cannot_choose(club, setup, player, other_player, login):
+    character, key, bolt, spell, fireball = setup
+    for n in range(3):
+        Spell.objects.create(club=club, name=f"X{n}", level=0, edition="2024")
+    ids = [str(s.pk) for s in Spell.objects.filter(level=0)]
+    response = login(player).post(
+        _url(club, character), {f"pick-{key}-cantrip": ids, "action": "confirm"}
+    )
+    assert response.status_code == 400 or response.status_code == 200
+    assert not CharacterSpell.objects.exists()
+    other = login(other_player).post(
+        _url(club, character), {f"pick-{key}-cantrip": [str(bolt.pk)], "action": "confirm"}
+    )
+    assert other.status_code in (403, 404)
+    assert not CharacterSpell.objects.exists()
+
+
+@pytest.mark.story("U755")
+def test_a_dead_character_cannot_choose(club, setup, player, login):
+    character, key, bolt, *_ = setup
+    character.died_on = timezone.localdate()
+    character.save()
+    client = login(player)
+    assert client.get(_url(club, character)).status_code == 200
+    response = client.post(
+        _url(club, character), {f"pick-{key}-cantrip": [str(bolt.pk)], "action": "confirm"}
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.story("U756")
+def test_undo_by_the_owner_and_remove_by_a_gm_with_history(
+    club, setup, player, game_master, login, monkeypatch
+):
+    character, key, bolt, *_ = setup
+    client = login(player)
+    client.post(_url(club, character), {f"pick-{key}-cantrip": [str(bolt.pk)], "action": "confirm"})
+    pick = CharacterSpell.objects.get()
+    remove = _url(club, character, "remove", pick.pk)
+    assert "Undo" in client.get(_url(club, character)).content.decode()
+    later = timezone.now() + timedelta(hours=25)
+    monkeypatch.setattr(timezone, "now", lambda: later)
+    assert client.post(remove).status_code == 403
+    gm = login(game_master)
+    gm.post(remove, {"note": ""})
+    assert CharacterSpell.objects.exists()
+    gm.post(remove, {"note": "Wrong list"})
+    assert not CharacterSpell.objects.exists()
+    html = gm.get(_url(club, character, "history")).content.decode()
+    assert "Added" in html and "Removed" in html and "Wrong list" in html and "Fire Bolt" in html
+
+
+@pytest.mark.story("U756")
+def test_the_owner_undo_works_inside_24_hours(club, setup, player, login):
+    character, key, bolt, *_ = setup
+    client = login(player)
+    client.post(_url(club, character), {f"pick-{key}-cantrip": [str(bolt.pk)], "action": "confirm"})
+    pick = CharacterSpell.objects.get()
+    assert client.post(_url(club, character, "remove", pick.pk)).status_code == 302
+    assert not CharacterSpell.objects.exists()

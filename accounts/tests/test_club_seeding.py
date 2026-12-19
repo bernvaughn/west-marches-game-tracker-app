@@ -198,6 +198,7 @@ def test_seed_new_club_return_value(club):
     assert set(result) == {
         "options",
         "srd_features",
+        "srd_spells",
         "starting_equipment",
         "general_store",
         "item_tags",

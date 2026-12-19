@@ -1,0 +1,3 @@
+summary = "You can choose your cantrips and spells on a new page, see a preview before you confirm, and undo a pick for 24 hours. A to-do row reminds you while spells are left to choose."
+audience = "everyone"
+stories = ["U755", "U756", "U757"]

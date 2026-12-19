@@ -6,7 +6,6 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.template.loader import render_to_string
-from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership
@@ -403,18 +402,6 @@ def test_can_add_and_remove(club_x, owner_m, gm_m):
     assert not picks.can_remove(owner_m, row, now=later)
     assert picks.can_remove(gm_m, row, now=later)
     assert not picks.can_remove(None, row)
-
-
-@pytest.mark.story("U755")
-def test_stub_urls_reverse_and_answer_404(client, club_x, owner_m):
-    character = factories.caster(club_x, owner_m, [(factories.wizard_class(club_x), 1)])
-    client.force_login(owner_m.user)
-    for name, args in (
-        ("choose", [club_x.slug, character.pk]),
-        ("history", [club_x.slug, character.pk]),
-        ("remove", [club_x.slug, character.pk, 1]),
-    ):
-        assert client.get(reverse(f"spells:{name}", args=args)).status_code == 404
 
 
 @pytest.mark.story("U754")
