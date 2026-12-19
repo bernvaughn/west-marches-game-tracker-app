@@ -100,7 +100,7 @@ def test_quests_off_hides_quest_needed_note(
     QuestReward.objects.create(quest=quest, coins=100)
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
-    assert "Needed for quest" not in html
+    assert "wm-inv-chip wm-sheet-note" not in html
 
 
 def test_quests_on_shows_quest_needed_note(club, login, player, character, item):
@@ -123,7 +123,7 @@ def test_quests_on_shows_quest_needed_note(club, login, player, character, item)
     QuestReward.objects.create(quest=quest, coins=100)
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
-    assert "Needed for quest" in html
+    assert "Quest: " in html
     assert "Test Quest" in html
 
 

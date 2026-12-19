@@ -114,7 +114,7 @@ def test_sheet_shows_badge_coins_line_and_quest_warning(club, login, player, own
     body = body.decode()
     assert re.search(r"Junk: <span class=\"coin coin-gp\">2 gp", body)
     assert "&times;2" in body
-    assert "Needed for quest: Rope Run" in body
+    assert "Quest: Rope Run" in body
 
 
 def test_isolation_of_junk_between_characters(club, login, other_player, owned, item, player):

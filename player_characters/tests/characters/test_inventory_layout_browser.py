@@ -37,6 +37,15 @@ MEASURE = """
   return {
     name: name.textContent.trim(),
     nameBottom: name.getBoundingClientRect().bottom,
+    height: row.getBoundingClientRect().height,
+    owned: (() => { const o = row.querySelector('.wm-sheet-owned-inline');
+      const c = row.querySelector('.wm-row-actions-cell').getBoundingClientRect();
+      if (!o) return null; const r = o.getBoundingClientRect();
+      return {left: r.left, right: r.right, cellLeft: c.left, width: r.width}; })(),
+    overChips: Array.from(row.querySelectorAll('.wm-inv-main > *')).filter(e =>
+      e.getBoundingClientRect().right > row.querySelector('.wm-row-actions-cell')
+        .getBoundingClientRect().left + 0.5).length,
+    chips: row.querySelectorAll('.wm-badge, .wm-trait, .wm-note-pill').length,
     actionsTop: cell.getBoundingClientRect().top,
     split, actions,
   };
@@ -46,12 +55,12 @@ MEASURE = """
 
 DIVIDER = """
 () => {
-  const d = document.querySelector('.wm-inventory-divider td');
+  const d = document.querySelector('.wm-inventory-divider');
   const t = document.querySelector('.wm-sheet-inventory table');
   if (!d) return null;
   const b = d.getBoundingClientRect();
   return {width: b.width, table: t.getBoundingClientRect().width,
-          border: getComputedStyle(d).borderTopWidth};
+          border: getComputedStyle(d.querySelector('td')).borderTopWidth};
 }
 """
 
@@ -86,6 +95,10 @@ def _open_sheet(live_server, width, shot=None):
             rows = page.evaluate(MEASURE)
             divider = page.evaluate(DIVIDER)
             scroll_width = page.evaluate("document.documentElement.scrollWidth")
+            _open_sheet.box = page.evaluate(
+                "(() => { const b = document.querySelector('.wm-sheet-inventory');"
+                " return b.scrollWidth - b.clientWidth; })()"
+            )
         finally:
             browser.close()
     _open_sheet.divider = divider
@@ -93,13 +106,20 @@ def _open_sheet(live_server, width, shot=None):
 
 
 @pytest.mark.browser
-def test_phone_rows_put_actions_under_the_name(transactional_db, live_server):
+def test_phone_rows_are_compact_with_actions_on_the_row(transactional_db, live_server):
     rows, scroll_width = _open_sheet(live_server, 390)
     assert rows
     assert scroll_width <= 390
+    assert _open_sheet.box <= 1, "inventory box scrolls sideways"
     for row in rows:
+        assert row["owned"] and row["owned"]["width"] > 0, f"{row['name']}: no quantity"
+        assert row["owned"]["right"] <= row["owned"]["cellLeft"] + 0.5, f"{row['name']}: qty hidden"
+        assert row["overChips"] == 0, f"{row['name']}: chip under the menu cell"
         assert row["split"] == [], f"{row['name']}: word broken inside {row['split']}"
-        assert row["actionsTop"] >= row["nameBottom"], f"{row['name']}: actions beside name"
+        assert row["actionsTop"] < row["nameBottom"], f"{row['name']}: actions below name"
+        assert row["height"] <= 100, f"{row['name']}: row {row['height']}px tall"
+        if not row["chips"]:
+            assert row["height"] <= 60, f"{row['name']}: plain row {row['height']}px tall"
         assert row["actions"], f"{row['name']}: no actions"
         for box in row["actions"]:
             assert box["width"] >= 43.5 and box["height"] >= 43.5, f"{row['name']}: {box}"
@@ -123,3 +143,36 @@ def test_divider_shows_across_the_table(transactional_db, live_server, width):
     assert divider is not None
     assert divider["width"] >= divider["table"] - 1
     assert divider["border"] == "2px"
+
+
+@pytest.mark.browser
+@pytest.mark.story("U771")
+def test_menu_works_by_keyboard(transactional_db, live_server):
+    call_command("seed_demo", verbosity=0)
+    character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
+    client = Client()
+    client.force_login(character.owner.user)
+    session_id = client.cookies["sessionid"].value
+    url = live_server.url + reverse("characters:detail", args=["demo", character.pk])
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(url)
+            page.wait_for_load_state("networkidle")
+            toggle = page.locator(".wm-sheet-inventory .wm-row-menu-toggle").first
+            toggle.focus()
+            page.keyboard.press("Enter")
+            menu = page.locator(".wm-sheet-inventory .wm-row-menu.show").first
+            menu.wait_for(state="visible")
+            page.keyboard.press("ArrowDown")
+            assert page.evaluate("document.activeElement.classList.contains('dropdown-item')")
+            page.keyboard.press("Escape")
+            menu.wait_for(state="hidden")
+            assert page.evaluate("document.activeElement.classList.contains('wm-row-menu-toggle')")
+        finally:
+            browser.close()
