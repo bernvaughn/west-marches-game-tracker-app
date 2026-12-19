@@ -1,0 +1,3 @@
+summary = "The Accounts page fits a phone: each row shows the email, name and plan, and you can set the plan without scrolling sideways."
+audience = "admin"
+stories = ["U376"]
