@@ -1,0 +1,4 @@
+summary = "Your agent can now read your current play copy: boxes, what is left, notes and conditions. It cannot change anything."
+audience = "everyone"
+stories = ["A106"]
+agent_tools = ["get_play_copy"]
