@@ -26,7 +26,7 @@
         <form method="post" action="{% url 'site_account_plan' u.pk %}">
           {% csrf_token %}
           <input type="hidden" name="q" value="{{ q }}">
-          <label for="plan-{{ u.pk }}">Plan for {{ u.email }}</label>
+          <label for="plan-{{ u.pk }}" class="visually-hidden">Plan for {{ u.email }}</label>
           <select id="plan-{{ u.pk }}" name="plan" class="form-select form-select-sm">
             {% for value, label in plan_choices %}<option value="{{ value }}"{% if value == u.plan %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>

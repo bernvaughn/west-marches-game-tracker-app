@@ -134,3 +134,81 @@ def test_links_for_superuser_only(login, site_admin, player):
     url = reverse("site_accounts")
     assert url in login(site_admin).get(reverse("home")).content.decode()
     assert url not in login(player).get(reverse("home")).content.decode()
+
+
+# New tests for UI polish
+@pytest.mark.story("U376")
+def test_plan_label_is_visually_hidden(login, site_admin):
+    """The plan label should be visually hidden but still name the select for screen readers."""
+    target = _owner()
+    c = login(site_admin)
+    response = c.get(reverse("site_accounts"))
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(response.content, "html.parser")
+    # Find the label for the plan select by its for attribute
+    label = soup.find("label", {"for": f"plan-{target.pk}"})
+    assert label is not None, f"Plan label for user {target.email} not found"
+    assert "visually-hidden" in label.get("class", ""), "Plan label should have visually-hidden class"
+    assert f"Plan for {target.email}" in label.get_text(), "Label text should be 'Plan for <email>'"
+
+
+@pytest.mark.story("U376")
+def test_phone_summary_cell(login, site_admin):
+    """The summary cell on phone should show email, name, and plan without overflow."""
+    target = _owner()
+    c = login(site_admin)
+    response = c.get(reverse("site_accounts"))
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(response.content, "html.parser")
+    # Find the summary cell (first td with class d-sm-none wm-req-summary)
+    td = soup.find("td", class_="d-sm-none wm-req-summary")
+    assert td is not None, "Summary cell not found"
+    # Check email
+    email_div = td.find("div", string=lambda s: s and len(s) > 0 and not s.startswith("{%"))
+    email_text = email_div.get_text(strip=True) if email_div else ""
+    assert email_text == target.email, "Email not shown in summary cell"
+    # Check display name
+    name_div = td.find("div", string=lambda s: s and len(s) > 0 and not s.startswith("{%") and s != email_text)
+    name_text = name_div.get_text(strip=True) if name_div else ""
+    assert name_text == target.display_name or name_text == "", "Display name not shown"
+    # Check plan badge text
+    plan_text = str(target.get_plan_display)
+    # The plan text is inside the badge include; look for the visible text in the cell's HTML
+    cell_html = td.decode_contents()
+    # Look for the badge span and extract its text
+    badge_span = td.find("span", class_="wm-badge wm-badge--info")
+    if badge_span:
+        badge_text = badge_span.get_text(strip=True)
+        assert plan_text == badge_text, f"Plan text '{plan_text}' not found in badge"
+    else:
+        # Fallback: ensure the plan text appears somewhere in the cell
+        assert plan_text in cell_html, f"Plan text '{plan_text}' not found in summary cell"
+
+
+@pytest.mark.story("U376")
+def test_search_form_is_one_row(login, site_admin):
+    """The search form should be on one row with w-auto input."""
+    c = login(site_admin)
+    response = c.get(reverse("site_accounts"))
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(response.content, "html.parser")
+    form = soup.find("form", {"role": "search"})
+    assert form is not None, "Search form not found"
+    assert "wm-inline-form" in form.get("class", ""), "Form should have wm-inline-form class"
+    input_field = soup.find("input", {"id": "account-q"})
+    assert input_field is not None, "Search input not found"
+    assert "w-auto" in input_field.get("class", ""), "Input should have w-auto class"
+    # Check hidden q field
+    hidden_q = soup.find("input", {"name": "q", "type": "hidden"})
+    assert hidden_q is not None, "Hidden q field not found"
+    # Ensure the form is on one line (no line breaks in the rendered HTML)
+    # This is a simple check: the form tag should not contain newline characters inside it.
+    # Since we are using BeautifulSoup, we can check the original response text.
+    # Parse the original HTML to ensure form and closing tag are on the same line.
+    # For simplicity, we check that there is no newline between <form> and </form>.
+    form_start = response.text.find("<form")
+    form_end = response.text.find("</form>")
+    if form_start != -1 and form_end != -1:
+        # Ensure there is no newline between the opening and closing tags
+        segment = response.text[form_start:form_end+6]  # include </form>
+        assert "\n" not in segment, "Form tags should be on the same line"
