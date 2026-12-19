@@ -31,6 +31,9 @@ from agent_access.mcp.limits import (
     MAX_LINE_QUANTITY,
     MAX_NAME,
     MAX_OPTION_NAME,
+    MAX_SPELL_CLASSES,
+    MAX_SPELL_DESCRIPTION,
+    MAX_SPELL_SCALING_TEXT,
     MAX_STARTING_LINES,
     MAX_SUBCLASS_FEATURES,
     PLAYER_ENCHANTING_RULE,
@@ -47,6 +50,7 @@ from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
 from agent_access.mcp.tools_features import ROUTING_RULE
 from character_options import effects as effect_rules
 from character_options import rules
+from spells.models import DAMAGE_TYPES, SCHOOLS
 
 CHANGELOG_RULE = (
     "Call list_changelog with since set to the last app_version you saw to learn "
@@ -112,6 +116,12 @@ ENCHANTMENT_FIELD_LIMITS = {
     ("propose_shop_stock", "enchantment_lines"): ("max_enchantment_lines", MAX_ENCHANTMENT_LINES),
 }
 BUILD_FIELD_LIMITS = {**BUILD_FIELD_LIMITS, **ENCHANTMENT_FIELD_LIMITS}
+for _spell_tool in ("propose_spell", "propose_spell_update"):
+    BUILD_FIELD_LIMITS[(_spell_tool, "name")] = ("max_subclass_feat_name", MAX_OPTION_NAME)
+    BUILD_FIELD_LIMITS[(_spell_tool, "description")] = (
+        "max_spell_description",
+        MAX_SPELL_DESCRIPTION,
+    )
 BUILD_FIELD_LIMITS[("propose_subclass", "features")] = (
     "max_subclass_features",
     MAX_SUBCLASS_FEATURES,
@@ -151,6 +161,9 @@ def _effects_rule() -> str:
         '"amount":"fixed","value":1,"cap":20}. '
         'Example, Tough: {"target":"max_hp","amount":"per_level","value":2}. '
         'Example, Feral Instinct: {"target":"initiative","amount":"advantage","value":0}. '
+        "target spellcasting gives a casting ability as its key and takes only the amounts "
+        "full_caster, half_caster, third_caster, pact_magic or no_slots. Example, Wizard: "
+        '{"target":"spellcasting","key":"intelligence","amount":"full_caster"}. '
         "get_character build.sheet_numbers shows the worked numbers, and "
         "build.pending_parts lists choices still to make. "
         "Passive Perception is 10 + the worked Perception skill, so a Perception skill "
@@ -159,6 +172,35 @@ def _effects_rule() -> str:
 
 
 EFFECTS_RULE = _effects_rule()
+
+SPELLS_RULE = (
+    "Spells are the club's spell records. Read them with list_spells (filters level, "
+    "school, class_id or class_name, edition, active_only and name text; paged) and "
+    "get_spell (every field, the scaling table and text, and the SRD credit of an SRD "
+    "spell). propose_spell and propose_spell_update add and change a spell; only a club "
+    "admin's connection may propose them, and nothing applies until a club admin "
+    "approves. No tool deletes: set is_active false to turn a spell off. Only name and "
+    "level are required. Level is 0 to 9; level 0 is a cantrip. "
+    f"The name has at most {MAX_OPTION_NAME} characters and is unique per club within an "
+    f"edition, ignoring case. The description has at most {MAX_SPELL_DESCRIPTION} and "
+    f"scaling_text {MAX_SPELL_SCALING_TEXT}. casting_time 200, range 100, material 300 "
+    "and duration 100 characters. school is one of "
+    + ", ".join(key for key, _label in SCHOOLS)
+    + ". attack is melee or ranged. save_ability is an ability key such as dexterity. "
+    "damage_type is one of "
+    + ", ".join(key for key, _label in DAMAGE_TYPES)
+    + ". damage_dice reads like 8d6 or 2d8+3: 1 to 40 dice of d4, d6, d8, d10, d12, d20 "
+    "or d100 and a bonus up to 99. verbal, somatic, concentration and ritual are true "
+    f"or false. `classes` is a list of at most {MAX_SPELL_CLASSES} class ids or names; "
+    "a class must already exist, so a class made in the same bundle cannot be named. "
+    "scaling_by is character_level or slot_level. scaling_table has the shape of a "
+    "feature level_table: {columns, rows:[{level, values}]}, and needs scaling_by. "
+    "edition is 2014, 2024 or both; left out, a new spell is for both. A both spell "
+    "clashes with every edition. Undo is refused once a character picked the spell. "
+    "An update of an SRD spell marks it edited. get_character build.spellcasting shows "
+    "each casting source's spell attack, save DC, counts, picks and the slots. No tool "
+    "picks spells for a player; the player does that on the site."
+)
 
 CHARACTER_BUILD_RULE = (
     "Subclasses, feats and features build a character. Read them with list_subclasses, "
@@ -716,6 +758,7 @@ def describe_all(ctx) -> dict[str, Any]:
         "character_options_rule": CHARACTER_OPTIONS_RULE,
         "character_build_rule": CHARACTER_BUILD_RULE,
         "effects_rule": EFFECTS_RULE,
+        "spells_rule": SPELLS_RULE,
         "weight_rule": weight_rule,
         "paging_rule": paging_rule,
         "units": units,
@@ -828,6 +871,12 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_option_feature_update",
         ),
         ("character_build_rule", "effects_rule"),
+    ),
+    "spells": (
+        "Spells and their proposals.",
+        None,
+        ("list_spells", "get_spell", "propose_spell", "propose_spell_update"),
+        ("spells_rule",),
     ),
     "enchantments": (
         "Enchantments and enchanted items.",
@@ -1042,6 +1091,7 @@ def describe_mcp(ctx, topic: str | None = None, tool: str | None = None) -> dict
       club admin only, undo
     - character_build_rule: subclasses, feats and features: limits, choice kinds, club admin only
     - effects_rule: the effects of feats, features and options: shape, limits, examples
+    - spells_rule: spells: read tools, limits, choice keys, classes, scaling, club admin only
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example

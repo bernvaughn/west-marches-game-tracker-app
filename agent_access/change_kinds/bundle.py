@@ -78,6 +78,7 @@ FLAT_KEYS = (
     "subclasses",
     "feats",
     "features",
+    "spells",
     "item_retires",
     "item_updates",
     "items",
@@ -116,6 +117,8 @@ CHILD_KINDS = {
     "feat_update",
     "option_feature_create",
     "option_feature_update",
+    "spell_create",
+    "spell_update",
     *STARTING_TABLES,
 }
 
@@ -123,13 +126,19 @@ CHILD_KINDS = {
 # entry in the same bundle names the new option, so the option goes first.
 OPTION_KINDS = {"character_option_create", "character_option_update"}
 
-# Subclass, feat and feature children (club admin only). A feature or subclass
+# Subclass, feat, feature and spell children (club admin only). A feature or subclass
 # child may name a class or subclass child of the same bundle by temp id.
-CHARACTER_UPDATE_KINDS = {"subclass_update", "feat_update", "option_feature_update"}
+CHARACTER_UPDATE_KINDS = {
+    "subclass_update",
+    "feat_update",
+    "option_feature_update",
+    "spell_update",
+}
 CHARACTER_KINDS = {
     "subclass_create",
     "feat_create",
     "option_feature_create",
+    "spell_create",
     *CHARACTER_UPDATE_KINDS,
 }
 
@@ -1394,11 +1403,12 @@ _CHARACTER_FLAT = (
     ("subclasses", ("subclass_create", "subclass_update"), "$subclass"),
     ("feats", ("feat_create", "feat_update"), "$feat"),
     ("features", ("option_feature_create", "option_feature_update"), "$feature"),
+    ("spells", ("spell_create", "spell_update"), "$spell"),
 )
 
 
 def _flat_character_children(flat: dict) -> list[dict]:
-    """Children for the subclasses, feats and features flat keys, in that order."""
+    """Children for the subclasses, feats, features and spells flat keys, in that order."""
     children = []
     for key, kinds, prefix in _CHARACTER_FLAT:
         entries = flat.get(key)
@@ -1457,7 +1467,7 @@ def flat_to_children(flat: dict) -> list[dict]:
     item_updates, items,
     enchantment_retires, enchantment_updates, enchantments, enchanted_items,
     shops, stock, action, quest.
-    Order: new_tags, character_options, subclasses, feats, features, item_retires,
+    Order: new_tags, character_options, subclasses, feats, features, spells, item_retires,
     item_updates, items, enchantment_retires, enchantment_updates, enchantments,
     enchanted_items, shops, stock, rotation, action,
     quest, then starting entries. This order ensures refs resolve and names free up: a retire or
@@ -1471,9 +1481,9 @@ def flat_to_children(flat: dict) -> list[dict]:
     character_option_update), the fields for that kind and an optional
     ``temp_id`` (default $option1..).
 
-    Each subclasses, feats and features entry takes a ``kind`` (the create or update
+    Each subclasses, feats, features and spells entry takes a ``kind`` (the create or update
     kind of that family), the fields for that kind and an optional ``temp_id``
-    (default $subclass1.., $feat1.., $feature1..). A subclass create entry may use
+    (default $subclass1.., $feat1.., $feature1.., $spell1..). A subclass create entry may use
     ``class_ref`` in place of ``class_id``. A feature create entry may use
     ``source_ref`` in place of ``source_id``; it must match ``source_type``
     (``subclasses`` or ``classes``).
@@ -1553,7 +1563,7 @@ def flat_to_children(flat: dict) -> list[dict]:
         temp_id = payload.pop("temp_id", f"$option{idx + 1}")
         _validate_temp_id(temp_id, where)
         children.append({"temp_id": temp_id, "kind": kind, "payload": payload})
-    # Subclasses, feats and features (a feature may name a class or subclass above it)
+    # Subclasses, feats, features and spells (a feature may name a class or subclass above it)
     children.extend(_flat_character_children(flat))
     # Item retires (first: they free item names for later children)
     ref_retires = []

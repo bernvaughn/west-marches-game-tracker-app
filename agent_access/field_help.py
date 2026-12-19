@@ -22,9 +22,49 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Effects",
         "List of effects, such as {target, key, amount, value}. See effects_rule in describe_mcp. "
         "Target ac_base is an AC formula without armor: 10 + Dex + the amount "
-        "(ability_mod or fixed), with condition no_armor or no_armor_no_shield.",
+        "(ability_mod or fixed), with condition no_armor or no_armor_no_shield. "
+        "Target spellcasting takes the casting ability as its key and one of full_caster, "
+        "half_caster, third_caster, pact_magic or no_slots as its amount.",
         None,
     ),
+    # Spells
+    "spell_id": ("Spell", "Existing spell ID in this club, from list_spells.", None),
+    "level": ("Level", "Spell level, 0 to 9. 0 is a cantrip.", None),
+    "school": (
+        "School",
+        "One of abjuration, conjuration, divination, enchantment, evocation, illusion, "
+        "necromancy or transmutation. Blank for none.",
+        None,
+    ),
+    "casting_time": ("Casting time", "Free text, up to 200 characters.", None),
+    "range": ("Range", "Free text, up to 100 characters.", None),
+    "verbal": ("Verbal", "True when the spell needs a verbal component.", None),
+    "somatic": ("Somatic", "True when the spell needs a somatic component.", None),
+    "material": ("Material", "The material component, up to 300 characters.", None),
+    "duration": ("Duration", "Free text, up to 100 characters.", None),
+    "concentration": ("Concentration", "True when the spell needs concentration.", None),
+    "ritual": ("Ritual", "True when the spell can be cast as a ritual.", None),
+    "classes": (
+        "Classes",
+        "Up to 20 class ids or class names that have this spell. A class must already exist. "
+        "On an update, the list replaces the old one.",
+        None,
+    ),
+    "attack": ("Attack", "melee or ranged for a spell attack. Blank for none.", None),
+    "save_ability": ("Save", "Ability key of the saving throw, such as dexterity.", None),
+    "damage_dice": ("Damage dice", "Like 8d6 or 2d8+3. Blank for none.", None),
+    "damage_type": ("Damage type", "A damage type such as fire. Blank for none.", None),
+    "scaling_by": (
+        "Scaling by",
+        "character_level or slot_level. Needed when there is a scaling table.",
+        None,
+    ),
+    "scaling_table": (
+        "Scaling table",
+        "An object {columns, rows:[{level, values}]} like a feature level table.",
+        None,
+    ),
+    "scaling_text": ("Scaling text", "How the spell grows, up to 1000 characters.", None),
     # Items
     "name": ("Name", "Up to 200 characters.", None),
     "new_name": ("New name", "Up to 200 characters.", None),

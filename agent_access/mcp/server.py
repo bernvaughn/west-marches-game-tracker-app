@@ -311,6 +311,7 @@ from . import (  # noqa: E402,F401
     tools_shops,
     tools_site_feedback,
     tools_site_feedback_admin,
+    tools_spells,
     tools_starting_background,
     tools_starting_class,
     tools_starting_level,

@@ -139,6 +139,7 @@ from . import (  # noqa: E402
     rotation_update,  # noqa: F401
     shop_create,  # noqa: F401
     shop_stock_update,  # noqa: F401
+    spell,  # noqa: F401
     starting_background_entry,  # noqa: F401
     starting_background_entry_remove,  # noqa: F401
     starting_class_entry,  # noqa: F401

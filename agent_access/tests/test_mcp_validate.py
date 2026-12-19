@@ -26,6 +26,7 @@ from items.models import Enchantment, Item, ItemTag
 from player_characters.models import Character
 from quests.models import Quest
 from shops.models import Rotation, Shop
+from spells.models import Spell
 from starting_equipment.models import (
     MagicEntitlement,
     StartingEquipmentBackgroundEntry,
@@ -461,6 +462,8 @@ VALID_SAMPLES = {
     "subclass_update": {"subclass_id": 1, "name": "Placeholder"},
     "feat_create": {"name": "Placeholder", "category": "general", "description": "d"},
     "feat_update": {"feat_id": 1, "name": "Placeholder"},
+    "spell_create": {"name": "Placeholder", "level": 1},
+    "spell_update": {"spell_id": 1, "name": "Placeholder"},
     "option_feature_create": {
         "source_type": "classes",
         "source_id": 1,
@@ -474,6 +477,7 @@ VALID_SAMPLES = {
 _OPTION_KINDS = {"character_option_create", "character_option_update"}
 _FEATURE_KINDS = {"option_feature_create", "option_feature_update"}
 _SUBCLASS_FEAT_KINDS = {"subclass_create", "subclass_update", "feat_create", "feat_update"}
+_SPELL_KINDS = {"spell_create", "spell_update"}
 
 _ENCHANTMENT_KINDS = {
     "enchantment_create",
@@ -573,6 +577,12 @@ def _setup_for_kind(club, kind_key):
             return {"subclass_id": sub.pk, "name": "New"}
         feat = Feat.objects.create(club=club, name="Old")
         return {"feat_id": feat.pk, "name": "New"}
+    elif kind_key in _SPELL_KINDS:
+        Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
+        if kind_key == "spell_create":
+            return {"name": "Sample Spell", "level": 1}
+        spell = Spell.objects.create(club=club, name="Old", level=1)
+        return {"spell_id": spell.pk, "name": "New"}
     elif kind_key in _OPTION_KINDS:
         # The sample connection is a GM only; these kinds need a club admin.
         Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
@@ -896,6 +906,8 @@ PROPOSE_TOOL_LIMITS = [
             "propose_feat_update",
             "propose_option_feature",
             "propose_option_feature_update",
+            "propose_spell",
+            "propose_spell_update",
         )
         for field, limit_key in (("note", "max_note"), ("idempotency_key", "max_idempotency_key"))
     ],
@@ -1473,6 +1485,8 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_feat_update",
         "propose_option_feature",
         "propose_option_feature_update",
+        "propose_spell",
+        "propose_spell_update",
     }:
         pytest.skip("tool base payload is covered in its own test module")
     _, secret = gm_connection
