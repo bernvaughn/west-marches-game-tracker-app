@@ -116,8 +116,8 @@ class TestOnePrimaryButton:
         content = _get(login(player), club, character)
         soup = _soup(content)
 
-        print_btn = soup.select_one("[data-print-sheet]")
-        assert print_btn is not None, "Print sheet button missing"
+        print_btn = soup.select_one('a[aria-label="Table sheet"]')
+        assert print_btn is not None, "Table sheet link missing"
         classes = print_btn.get("class", [])
         assert "btn-primary" not in classes, f"Print sheet should not be btn-primary: {classes}"
         assert "btn-outline-secondary" in classes, (
@@ -277,9 +277,10 @@ class TestPrintAndMoreDropdowns:
         print_dropdown = soup.select_one(".wm-toolbar .dropdown-menu")
         assert print_dropdown is not None, "Print dropdown missing"
 
-        print_sheet = print_dropdown.find("button", attrs={"aria-label": "Print sheet"})
-        assert print_sheet is not None, "Print sheet missing from dropdown"
-        assert print_sheet.get("data-print-sheet") is not None
+        print_sheet = print_dropdown.find("a", attrs={"aria-label": "Table sheet"})
+        assert print_sheet is not None, "Table sheet missing from dropdown"
+        url = reverse("play_tracker:table_sheet", args=[club.slug, character.pk])
+        assert print_sheet.get("href") == url
 
     def test_more_dropdown_exists_for_owner(self, club, login, player, character, active_template):
         """More dropdown exists for the character owner."""
