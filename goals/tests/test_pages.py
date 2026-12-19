@@ -7,6 +7,7 @@ from accounts import navigation
 from accounts.models import Membership
 from goals.models import ClubGoal
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U543")]
 
@@ -82,7 +83,7 @@ def test_detail_shows_needs_percent_and_helpers(
     make_gift(goal, character, coins=100, items={item: 1})
     make_gift(goal, other, points=5)
     make_gift(goal, character, points=1)
-    html = login(player).get(_detail(club, goal)).content.decode()
+    html = strip_tokens(login(player).get(_detail(club, goal)))
     assert "1 of 4" in html
     assert "6 of 10" in html
     assert "Who helped (2)" in html

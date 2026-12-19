@@ -112,7 +112,7 @@ def test_no_cue_when_affordable(login, view_url, club, shop, always_open, rich_c
     # rich_character has 1000 cp; torch costs 10 cp
     stock_rows(shop, [(torch, 2)])
     c = login(rich_character.owner.user)
-    body = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    body = strip_tokens(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
     assert "Need" not in body
     assert 'data-afford="1"' in body
 
@@ -121,7 +121,7 @@ def test_exactly_affordable_no_cue(login, view_url, club, shop, always_open, cha
     record(character, "award", [Line(coins=100)])  # 100 cp available
     stock_rows(shop, [(rope, 2)])  # 100 cp price
     c = login(character.owner.user)
-    body = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    body = strip_tokens(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
     assert "Need" not in body
     assert 'data-afford="1"' in body
 
@@ -229,7 +229,7 @@ def test_sold_out_row_not_affordable_no_cue(
     record(character, "award", [Line(coins=1000)])  # plenty of coins
     ShopStock.objects.create(shop=shop, item=rope, quantity=0, sell_percent=100)
     c = login(character.owner.user)
-    body = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    body = strip_tokens(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
     assert 'data-afford="0"' in body
     assert "Need" not in body
 

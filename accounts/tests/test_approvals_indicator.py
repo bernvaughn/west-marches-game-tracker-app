@@ -12,6 +12,7 @@ from agent_access.models import ProposedBatch, ProposedItem
 from agent_access.tokens import create_token
 from map.approvals import open_map_requests
 from map.models import MapRequest
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U26")]
 
@@ -183,7 +184,7 @@ def test_no_trade_or_transfer_category_for_any_role(rf, login):
     c = login(player)
     # Character detail page: no transfer link, no "In open trades" text, no "Held"
     detail_url = reverse("characters:detail", args=[club.slug, character.pk])
-    detail_html = c.get(detail_url).content.decode()
+    detail_html = strip_tokens(c.get(detail_url))
     assert f"/c/{club.slug}/characters/transfer/" not in detail_html
     assert "In open trades" not in detail_html
     assert "Held" not in detail_html
