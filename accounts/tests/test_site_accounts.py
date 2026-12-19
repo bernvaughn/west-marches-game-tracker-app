@@ -6,8 +6,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, Plan, User
-from sandbox.models import DemoSandbox
 from config import plans
+from sandbox.models import DemoSandbox
 from tests.html_utils import visible_text
 
 pytestmark = pytest.mark.django_db
@@ -18,7 +18,7 @@ def _owner(email="owner@example.com", plan=Plan.PLUS):
 
 
 def _post(client, user, plan, **extra):
-    return client.post(reverse("site_account_plan", args=[user.pk]), {"plan": plan, **extra}
+    return client.post(reverse("site_account_plan", args=[user.pk]), {"plan": plan, **extra})
 
 
 @pytest.mark.story("U376")
@@ -145,11 +145,14 @@ def test_plan_label_is_visually_hidden(login, site_admin):
     c = login(site_admin)
     response = c.get(reverse("site_accounts"))
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(response.content, "html.parser")
     # Find the label for the plan select by its for attribute
     label = soup.find("label", {"for": f"plan-{target.pk}"})
     assert label is not None, f"Plan label for user {target.email} not found"
-    assert "visually-hidden" in label.get("class", ""), "Plan label should have visually-hidden class"
+    assert "visually-hidden" in label.get("class", ""), (
+        "Plan label should have visually-hidden class"
+    )
     assert f"Plan for {target.email}" in label.get_text(), "Label text should be 'Plan for <email>'"
 
 
@@ -160,6 +163,7 @@ def test_phone_summary_cell(login, site_admin):
     c = login(site_admin)
     response = c.get(reverse("site_accounts"))
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(response.content, "html.parser")
     # Find the summary cell (first td with class d-sm-none wm-req-summary)
     td = soup.find("td", class_="d-sm-none wm-req-summary")
@@ -169,7 +173,9 @@ def test_phone_summary_cell(login, site_admin):
     email_text = email_div.get_text(strip=True) if email_div else ""
     assert email_text == target.email, "Email not shown in summary cell"
     # Check display name
-    name_div = td.find("div", string=lambda s: s and len(s) > 0 and not s.startswith("{%") and s != email_text)
+    name_div = td.find(
+        "div", string=lambda s: s and len(s) > 0 and not s.startswith("{%") and s != email_text
+    )
     name_text = name_div.get_text(strip=True) if name_div else ""
     assert name_text == target.display_name or name_text == "", "Display name not shown"
     # Check plan badge text
@@ -181,7 +187,7 @@ def test_phone_summary_cell(login, site_admin):
     if badge_span:
         badge_text = badge_span.get_text(strip=True)
         # Use the actual displayed plan name, not the method representation
-        actual_plan_text = str(target.get_plan_display)
+        actual_plan_text = target.get_plan_display()
         assert actual_plan_text == badge_text, f"Plan text '{actual_plan_text}' not found in badge"
     else:
         # Fallback: ensure the plan text appears somewhere in the cell
@@ -194,6 +200,7 @@ def test_search_form_is_one_row(login, site_admin):
     c = login(site_admin)
     response = c.get(reverse("site_accounts"))
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(response.content, "html.parser")
     form = soup.find("form", {"role": "search"})
     assert form is not None, "Search form not found"
@@ -213,5 +220,5 @@ def test_search_form_is_one_row(login, site_admin):
     form_end = response.text.find("</form>")
     if form_start != -1 and form_end != -1:
         # Ensure there is no newline between the opening and closing tags
-        segment = response.text[form_start:form_end+6]  # include </form>
+        segment = response.text[form_start : form_end + 6]  # include </form>
         assert "\n" not in segment, "Form tags should be on the same line"
