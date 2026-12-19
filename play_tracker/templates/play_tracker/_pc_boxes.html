@@ -1,1 +1,27 @@
-{# Stub owned by S5. #}
+{% load play_copy_tags %}
+{% url 'play_tracker:act' request.club.slug copy.pk as act_url %}
+{% regroup tracker.boxes by group as groups %}
+{% for group in groups %}
+<section class="wm-sheet-box wm-sheet-full wm-pc-group" aria-labelledby="pc-group-{{ group.grouper }}">
+  <h3 id="pc-group-{{ group.grouper }}" class="wm-sheet-box-title">{{ group.grouper|group_title }}</h3>
+  {% for box in group.list %}
+  {% pc_name box as name %}
+  {% pc_circles box state as circles %}
+  <form method="post" action="{{ act_url }}" id="pc-box-{{ box.key }}" class="wm-pc-box" data-pc-act data-pc-box="{{ box.key }}" data-pc-name="{{ name }}" data-pc-count="{{ box.count }}">
+    {% csrf_token %}
+    <input type="hidden" name="box" value="{{ box.key }}">
+    <div class="wm-pc-box-head">
+      <span class="wm-pc-box-label">{{ box.label }}</span>
+      {% if box.detail %}<span class="small text-body-secondary">{{ box.detail }}</span>{% endif %}
+      <span class="small" data-pc-left>{{ left|get_item:box.key }} of {{ box.count }} left</span>
+      {% if box.kind == "item_use" and can_track and request.user|owns:character %}
+      <a class="small" href="{% url 'characters:player_consume' request.club.slug character.pk box.item_id %}" aria-label="Consume {{ box.label }} on your sheet">Consume</a>
+      {% endif %}
+    </div>
+    <div class="wm-pc-circles">
+      {% for c in circles %}<button type="submit" name="op" value="{% if c.spent %}restore{% else %}spend{% endif %}" class="wm-pc-circle" aria-pressed="{% if c.spent %}true{% else %}false{% endif %}" aria-label="{{ c.label }}"{% if not can_track %} disabled{% endif %}></button>{% endfor %}
+    </div>
+  </form>
+  {% endfor %}
+</section>
+{% endfor %}

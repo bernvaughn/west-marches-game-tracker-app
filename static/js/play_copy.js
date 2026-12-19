@@ -1,0 +1,90 @@
+/* Play copy: post each tap at once and update the page in place. */
+(function () {
+  'use strict';
+
+  var queue = Promise.resolve();
+
+  function live() { return document.querySelector('[data-pc-live]'); }
+
+  function say(text) {
+    var el = live();
+    if (!el) { return; }
+    el.textContent = '';
+    window.setTimeout(function () { el.textContent = text; }, 30);
+  }
+
+  function apply(data) {
+    if (!data || !data.state) { return; }
+    var state = data.state;
+    var hp = document.querySelector('[data-pc-hp]');
+    if (hp) { hp.textContent = state.hp + (data.max_hp === null || data.max_hp === undefined ? '' : ' of ' + data.max_hp); }
+    var temp = document.querySelector('[data-pc-temp]');
+    if (temp && document.activeElement !== temp) { temp.value = state.temp_hp; }
+    document.querySelectorAll('form[data-pc-death]').forEach(function (form) {
+      var which = form.getAttribute('data-pc-death');
+      var marked = state.death[which];
+      form.querySelectorAll('.wm-pc-circle').forEach(function (button, index) {
+        var n = index + 1;
+        var on = n <= marked;
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        button.value = on ? 'death_clear' : 'death_mark';
+        button.setAttribute('aria-label', 'Death save ' + which + ' ' + n + ' of 3, ' + (on ? 'marked' : 'not marked'));
+      });
+    });
+    document.querySelectorAll('form[data-pc-box]').forEach(function (form) {
+      var key = form.getAttribute('data-pc-box');
+      var count = parseInt(form.getAttribute('data-pc-count'), 10);
+      var name = form.getAttribute('data-pc-name');
+      var spent = (state.spent && state.spent[key]) || 0;
+      form.querySelectorAll('.wm-pc-circle').forEach(function (button, index) {
+        var n = index + 1;
+        var on = n <= spent;
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        button.value = on ? 'restore' : 'spend';
+        button.setAttribute('aria-label', name + ' ' + n + ' of ' + count + ', ' + (on ? 'spent' : 'ready'));
+      });
+      var left = form.querySelector('[data-pc-left]');
+      if (left) { left.textContent = (count - spent) + ' of ' + count + ' left'; }
+    });
+    if (data.announce) { say(data.announce); }
+  }
+
+  function send(form, submitter) {
+    var body = new FormData(form);
+    if (submitter && submitter.name) { body.append(submitter.name, submitter.value); }
+    var token = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    return fetch(form.action, {
+      method: 'POST',
+      body: body,
+      credentials: 'same-origin',
+      headers: {
+        'X-CSRFToken': token ? token.value : '',
+        'Accept': 'application/json'
+      }
+    }).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        if (!response.ok) { say(data.error || 'That change did not save.'); return; }
+        apply(data);
+        if (form.hasAttribute('data-pc-hp-form')) {
+          var amount = form.querySelector('input[name="amount"]');
+          if (amount) { amount.value = ''; }
+        }
+      });
+    }).catch(function () {
+      say('That change did not save. Check your connection.');
+    });
+  }
+
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form.matches || !form.matches('form[data-pc-act]')) { return; }
+    event.preventDefault();
+    var submitter = event.submitter || null;
+    if (!submitter && form.contains(document.activeElement) && document.activeElement.type === 'submit') {
+      submitter = document.activeElement;
+    }
+    queue = queue.then(function () { return send(form, submitter); });
+  });
+
+  document.addEventListener('wm:play-copy-state', function (event) { apply(event.detail); });
+})();

@@ -1,11 +1,186 @@
-"""Stub owned by S5. It answers 404 until that slice lands."""
+"""Tap to track: spend, restore, HP, death saves and Undo. Both views take POST only."""
 
-from django.http import Http404
+from django.contrib import messages
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from accounts.permissions import club_member_required
+
+from . import access, actions, services
+from . import state as state_mod
+from .models import PlayCopyChange
+from .tracker import Tracker
+
+K = PlayCopyChange.Kind
+AMOUNT_MAX = 9999
+HP_OPS = {"damage", "heal"}
+BOX_OPS = {"spend", "restore"}
+DEATH_OPS = {"death_mark", "death_clear"}
+TEMP_OPS = {"temp_hp"}
 
 
+class BadRequest(Exception):
+    """A field the view cannot use."""
+
+
+def _wants_json(request):
+    return request.headers.get("Accept", "").startswith("application/json")
+
+
+def payload(copy, announce=""):
+    """The JSON the page script applies. S6 imports this after a rest."""
+    tracker = Tracker.from_snapshot(copy.snapshot)
+    state = state_mod.clean(copy.state, copy.snapshot)
+    return {
+        "state": state,
+        "left": {b.key: state_mod.left(state, b) for b in tracker.boxes},
+        "max_hp": tracker.max_hp,
+        "announce": announce,
+    }
+
+
+def _hp_text(state, max_hp):
+    if max_hp is None:
+        text = f"HP {state['hp']}"
+    else:
+        text = f"HP {state['hp']} of {max_hp}"
+    if state["temp_hp"]:
+        text += f", temp HP {state['temp_hp']}"
+    return text + "."
+
+
+def _announce(copy, text, box=None):
+    data = payload(copy)
+    out = f"{text}. {_hp_text(data['state'], data['max_hp'])}"
+    if box is not None:
+        out += f" {data['left'][box.key]} of {box.count} left."
+    return out
+
+
+def _fail(request, copy, message, status):
+    if _wants_json(request):
+        return JsonResponse({"error": message}, status=status)
+    if status == 400:
+        messages.error(request, message)
+        return _back(request, copy, "pc-hp")
+    return HttpResponse(message, status=status)
+
+
+def _back(request, copy, anchor):
+    url = reverse("play_tracker:play_copy", args=[request.club.slug, copy.pk])
+    return redirect(f"{url}#{anchor}")
+
+
+def _amount(request, blank):
+    raw = request.POST.get("amount", "").strip()
+    if not raw:
+        return blank
+    if not raw.isascii() or not raw.isdigit() or int(raw) > AMOUNT_MAX:
+        raise BadRequest("Type a whole number from 0 to 9999.")
+    return int(raw)
+
+
+def _plan(request, tracker, state):
+    """Return (kind, box, anchor, summary, mutate) for the posted op."""
+    op = request.POST.get("op", "")
+    max_hp = tracker.max_hp
+    if op in HP_OPS:
+        amount = _amount(request, 1)
+        if op == "damage":
+            return K.HP, None, "pc-hp", f"Damage {amount}", lambda s: actions.damage(s, amount)
+        return K.HP, None, "pc-hp", f"Heal {amount}", lambda s: actions.heal(s, amount, max_hp)
+    if op in TEMP_OPS:
+        amount = _amount(request, 0)
+        return K.TEMP_HP, None, "pc-hp", f"Temp HP {amount}", lambda s: actions.set_temp(s, amount)
+    if op in BOX_OPS:
+        box = next((b for b in tracker.boxes if b.key == request.POST.get("box")), None)
+        if box is None:
+            raise BadRequest("Unknown box.")
+        anchor = f"pc-box-{box.key}"
+        if op == "spend":
+            return (
+                K.SPEND,
+                box,
+                anchor,
+                f"Spend {box.label}",
+                lambda s: actions.spend(s, box.key, box.count),
+            )
+        return K.RESTORE, box, anchor, f"Restore {box.label}", lambda s: actions.restore(s, box.key)
+    if op in DEATH_OPS:
+        which = request.POST.get("which", "")
+        if which not in ("success", "fail"):
+            raise BadRequest("Unknown death save.")
+        if op == "death_mark":
+            return (
+                K.DEATH_SAVE,
+                None,
+                "pc-hp",
+                f"Death save: {which}",
+                lambda s: actions.death_mark(s, which),
+            )
+        return (
+            K.DEATH_SAVE,
+            None,
+            "pc-hp",
+            f"Clear death save: {which}",
+            lambda s: actions.death_clear(s, which),
+        )
+    raise BadRequest("Unknown action.")
+
+
+def _guard(request, copy_pk):
+    copy = access.get_copy_or_404(request, copy_pk)
+    if not access.can_track(request.user, copy):
+        return copy, _fail(request, copy, "This play copy is read only.", 409)
+    return copy, None
+
+
+def _done(request, copy, announce, anchor):
+    if _wants_json(request):
+        return JsonResponse(payload(copy, announce))
+    messages.info(request, announce)
+    return _back(request, copy, anchor)
+
+
+@club_member_required
+@require_POST
 def act(request, club_slug, copy_pk):
-    raise Http404
+    copy, refused = _guard(request, copy_pk)
+    if refused:
+        return refused
+    tracker = Tracker.from_snapshot(copy.snapshot)
+    current = state_mod.clean(copy.state, copy.snapshot)
+    try:
+        kind, box, anchor, text, mutate = _plan(request, tracker, current)
+    except BadRequest as error:
+        return _fail(request, copy, str(error), 400)
+    if state_mod.clean(mutate(current), copy.snapshot) == current:
+        return _done(request, copy, _announce(copy, f"No change: {text}", box), anchor)
+    try:
+        services.apply_change(
+            copy,
+            by=request.membership,
+            kind=kind,
+            box_key=box.key if box else "",
+            summary=actions.summary(text),
+            mutate=mutate,
+        )
+    except services.ReadOnlyCopy:
+        return _fail(request, copy, "This play copy is read only.", 409)
+    return _done(request, copy, _announce(copy, text, box), anchor)
 
 
+@club_member_required
+@require_POST
 def undo(request, club_slug, copy_pk):
-    raise Http404
+    copy, refused = _guard(request, copy_pk)
+    if refused:
+        return refused
+    try:
+        change = services.undo_last(copy, by=request.membership)
+    except services.ReadOnlyCopy:
+        return _fail(request, copy, "This play copy is read only.", 409)
+    text = "Nothing to undo." if change is None else _announce(copy, change.summary)
+    return _done(request, copy, text, "pc-hp")
