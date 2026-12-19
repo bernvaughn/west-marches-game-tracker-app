@@ -1,0 +1,3 @@
+summary = "When you tick more spells than your list allows, the preview now says so and how many to untick, before you confirm."
+audience = "everyone"
+stories = ["U755"]

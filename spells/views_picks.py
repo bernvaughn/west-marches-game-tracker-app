@@ -85,7 +85,7 @@ def _pick_row(request, pick, membership, now):
     }
 
 
-def _render(request, character, *, form=None, preview=None, status=200):
+def _render(request, character, *, form=None, preview=None, preview_problems=(), status=200):
     membership = getattr(request, "membership", None)
     state = load_build(character)
     sources = casting.sources(character, build=state)
@@ -107,6 +107,7 @@ def _render(request, character, *, form=None, preview=None, status=200):
             if p.source_key not in keys
         ],
         "preview": preview,
+        "preview_problems": list(preview_problems),
         "ticked": [(n, form[n].value() or []) for n in form.names] if preview and form else [],
         "can_choose": can_choose,
         "block_reason": "" if life.can_act(character) else life.act_block_reason(character),
@@ -155,7 +156,8 @@ def choose(request, club_slug, pk):
             if not chosen:
                 raise ValidationError("Tick at least one spell.")
             block = pick_service.preview(character, chosen, build=state)
-            return _render(request, character, form=form, preview=block)
+            problems = [lst["over"] for b in block for lst in b["lists"] if lst["over"]]
+            return _render(request, character, form=form, preview=block, preview_problems=problems)
         pick_service.choose(character, chosen, by=membership)
     except ValidationError as exc:
         for message in exc.messages:

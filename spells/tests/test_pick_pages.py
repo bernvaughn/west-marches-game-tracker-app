@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 from django.utils import timezone
 
@@ -73,6 +74,46 @@ def test_too_many_is_refused_and_a_stranger_cannot_choose(club, setup, player, o
     )
     assert other.status_code in (403, 404)
     assert not CharacterSpell.objects.exists()
+
+
+def _primary_buttons(response):
+    soup = BeautifulSoup(response.content, "html.parser")
+    return soup.find("article").find_all("button", class_="btn-primary")
+
+
+@pytest.mark.story("U755")
+def test_preview_over_the_limit_warns_and_hides_confirm(club, setup, player, login):
+    character, key, bolt, *_ = setup
+    for n in range(3):
+        Spell.objects.create(club=club, name=f"X{n}", level=0, edition="2024")
+    ids = [str(s.pk) for s in Spell.objects.filter(level=0)]
+    assert len(ids) == 4
+    response = login(player).post(
+        _url(club, character), {f"pick-{key}-cantrip": ids, "action": "preview"}
+    )
+    body = response.content.decode()
+    assert response.status_code == 200
+    assert "alert-danger" in body
+    assert "Wizard can have 3 cantrips. You ticked 4. Untick 1." in body
+    assert 'value="confirm"' not in body
+    soup = BeautifulSoup(response.content, "html.parser")
+    boxes = soup.find_all("input", attrs={"name": f"pick-{key}-cantrip"})
+    assert [b for b in boxes if b.has_attr("checked")] and len(
+        [b for b in boxes if b.has_attr("checked")]
+    ) == 4
+    buttons = _primary_buttons(response)
+    assert [b["value"] for b in buttons] == ["preview"]
+    assert not CharacterSpell.objects.exists()
+
+
+@pytest.mark.story("U755")
+def test_preview_within_the_limit_has_one_primary_button(club, setup, player, login):
+    character, key, bolt, *_ = setup
+    response = login(player).post(
+        _url(club, character), {f"pick-{key}-cantrip": [str(bolt.pk)], "action": "preview"}
+    )
+    assert "alert-danger" not in response.content.decode()
+    assert [b["value"] for b in _primary_buttons(response)] == ["confirm"]
 
 
 @pytest.mark.story("U755")

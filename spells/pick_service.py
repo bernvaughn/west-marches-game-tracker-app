@@ -80,6 +80,30 @@ def _check_picks(locked, by_key, found, new):
     return out
 
 
+def _over_limit(by_key, limit, counts, chosen):
+    """Return ``{(source_key, list): entry}`` for each list the picks push over its cap."""
+    added = {}
+    for source, list_name, _spell in chosen:
+        key = (source.key, list_name)
+        added[key] = added.get(key, 0) + 1
+    out = {}
+    for (source_key, list_name), n in added.items():
+        cap = limit.get((source_key, list_name))
+        have = counts.get((source_key, list_name), 0)
+        if cap is None or have + n <= cap:
+            continue
+        word = "cantrips" if list_name == "cantrip" else "spells"
+        base = f"{by_key[source_key].label} can have {cap} {word}."
+        untick = min(n, have + n - cap)
+        out[(source_key, list_name)] = {
+            "base": base,
+            "ticked": n,
+            "untick": untick,
+            "message": f"{base} You ticked {n}. Untick {untick}.",
+        }
+    return out
+
+
 def choose(character, new, *, by):
     """Add picks. A pick is ``(source_key, list, spell_id)``. Return the new picks."""
     with transaction.atomic():
@@ -97,16 +121,9 @@ def choose(character, new, *, by):
         counts = {}
         for p in existing:
             counts[(p.source_key, p.list)] = counts.get((p.source_key, p.list), 0) + 1
-        added = {}
-        for source, list_name, _spell in chosen:
-            key = (source.key, list_name)
-            added[key] = added.get(key, 0) + 1
-        for (source_key, list_name), n in added.items():
-            cap = limit.get((source_key, list_name))
-            if cap is not None and counts.get((source_key, list_name), 0) + n > cap:
-                label = by_key[source_key].label
-                word = "cantrips" if list_name == "cantrip" else "spells"
-                raise ValidationError(f"{label} can have {cap} {word}. Choose fewer.")
+        over = _over_limit(by_key, limit, counts, chosen)
+        if over:
+            raise ValidationError(f"{next(iter(over.values()))['base']} Choose fewer.")
         now = timezone.now()
         rows = []
         for source, list_name, spell in chosen:
@@ -170,6 +187,7 @@ def preview(character, new, *, build=None):
         {(p.source_key, p.spell_id) for p in picks.for_character(character)},
         new,
     )
+    over = _over_limit(by_key, limit, counts, chosen)
     blocks = []
     for source in by_key.values():
         lists = []
@@ -185,6 +203,7 @@ def preview(character, new, *, build=None):
                     "before": before,
                     "after": before + len(mine),
                     "limit": limit.get((source.key, list_name)),
+                    "over": over.get((source.key, list_name), {}).get("message", ""),
                     "spells": [
                         {"spell": sp, "own_number": casting.own_number(sp, source, worked)}
                         for _s, sp in mine
