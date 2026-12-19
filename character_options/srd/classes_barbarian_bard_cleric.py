@@ -313,6 +313,7 @@ BARD = SrdClass(
                 (19, "4", "21"),
                 (20, "4", "22"),
             ),
+            effects=({"target": "spellcasting", "key": "charisma", "amount": "full_caster"},),
         ),
         F(
             "Expertise",
@@ -444,6 +445,7 @@ CLERIC = SrdClass(
                 (19, "5", "21"),
                 (20, "5", "22"),
             ),
+            effects=({"target": "spellcasting", "key": "wisdom", "amount": "full_caster"},),
         ),
         F(
             "Divine Order",

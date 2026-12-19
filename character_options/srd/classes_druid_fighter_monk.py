@@ -99,6 +99,7 @@ DRUID = SrdClass(
                 (19, "4", "21"),
                 (20, "4", "22"),
             ),
+            effects=({"target": "spellcasting", "key": "wisdom", "amount": "full_caster"},),
         ),
         _f(
             "Druidic",

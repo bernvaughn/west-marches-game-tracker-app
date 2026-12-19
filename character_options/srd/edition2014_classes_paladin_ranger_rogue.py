@@ -171,6 +171,7 @@ PALADIN = SrdClass(
             "You prepare Paladin spells, a number equal to your Charisma modifier plus half "
             "your Paladin level, and cast them with spell slots. Charisma is your "
             "spellcasting ability and a holy symbol is your focus.",
+            effects=({"target": "spellcasting", "key": "charisma", "amount": "half_caster"},),
         ),
         F(
             "Divine Smite",
@@ -366,6 +367,7 @@ RANGER = SrdClass(
                 (17, "10"),
                 (19, "11"),
             ),
+            effects=({"target": "spellcasting", "key": "wisdom", "amount": "half_caster"},),
         ),
         _subclass("Ranger Archetype", "Ranger"),
         F(
