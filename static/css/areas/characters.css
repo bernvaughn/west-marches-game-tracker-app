@@ -116,8 +116,18 @@
 }
 .wm-sheet-item-name .wm-item-symbol { margin-right: var(--wm-space-1); }
 
+.wm-inv-line { display: flex; align-items: center; gap: var(--wm-space-2); min-width: 0; }
+.wm-inv-main { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-1); }
+.wm-inv-main > * { min-width: 0; }
+.wm-inv-chip {
+  display: inline-block; font-size: var(--wm-text-xs); padding: 1px 6px;
+  border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm);
+  overflow-wrap: anywhere;
+}
+.wm-sheet-item-tags { display: contents; }
+.wm-row-menu-toggle { color: var(--wm-text); line-height: 1; }
 .wm-sheet-owned-inline {
-  display: block;
+  display: block; flex: none; margin-left: auto; white-space: nowrap;
   font-size: var(--wm-text-xs);
   color: var(--wm-text-muted);
   font-variant-numeric: tabular-nums;
@@ -338,20 +348,10 @@
 .wm-fav-mark { color: var(--wm-accent); flex: none; line-height: 1; font-size: var(--wm-text-sm); }
 .wm-row-menu form { margin: 0; }
 .wm-row-menu .dropdown-item { display: flex; align-items: center; gap: var(--wm-space-2); }
-/* Phone inventory: each row is the item on one line and its actions on the next, so the
-   buttons never squeeze the name. Only the Item column shows here besides the actions. */
+/* Phone inventory: one compact row per item. Only the Item column and the actions menu show. */
 @media screen and (max-width: 575.98px) {
-  .wm-sheet-inventory .wm-sheet-table,
-  .wm-sheet-inventory .wm-sheet-table :is(thead, tbody, tr) { display: block; width: 100%; }
-  .wm-sheet-inventory .wm-sheet-table thead th:not(:first-child),
+  .wm-sheet-inventory .wm-sheet-table thead th:not(:first-child, .wm-row-actions-cell),
   .wm-sheet-inventory .wm-sheet-table tbody td:not(:first-child, .wm-row-actions-cell) { display: none; }
-  .wm-sheet-inventory .wm-sheet-table thead th:first-child,
-  .wm-sheet-inventory .wm-sheet-table tbody td:first-child { display: block; width: 100%; }
-  .wm-sheet-inventory .wm-sheet-table tbody td:first-child { border-bottom: 0; }
-  .wm-table-scroll.wm-sheet-inventory .wm-sheet-table tbody td.wm-row-actions-cell {
-    display: block; position: static; width: 100%; white-space: normal; border-left: 0; padding-top: 0;
-  }
-  .wm-sheet-inventory .wm-row-actions { display: flex; flex-wrap: wrap; white-space: normal; gap: var(--wm-space-1); }
   .wm-sheet-inventory .wm-row-actions .btn {
     min-width: var(--wm-size-touch); min-height: var(--wm-size-touch);
   }
@@ -428,7 +428,6 @@
   }
 }
 
-.wm-sheet-item-tags { margin-top: 0.25rem; }
 .wm-inventory-divider td { padding: 0; height: 0; border-top: 2px solid var(--wm-text-muted); }
 
 /* U511: stats cards. Level rows and bars. */

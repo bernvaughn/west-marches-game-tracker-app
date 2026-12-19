@@ -37,6 +37,8 @@ MEASURE = """
   return {
     name: name.textContent.trim(),
     nameBottom: name.getBoundingClientRect().bottom,
+    height: row.getBoundingClientRect().height,
+    chips: row.querySelectorAll('.wm-badge, .wm-trait, .wm-note-pill').length,
     actionsTop: cell.getBoundingClientRect().top,
     split, actions,
   };
@@ -93,13 +95,16 @@ def _open_sheet(live_server, width, shot=None):
 
 
 @pytest.mark.browser
-def test_phone_rows_put_actions_under_the_name(transactional_db, live_server):
+def test_phone_rows_are_compact_with_actions_on_the_row(transactional_db, live_server):
     rows, scroll_width = _open_sheet(live_server, 390)
     assert rows
     assert scroll_width <= 390
     for row in rows:
         assert row["split"] == [], f"{row['name']}: word broken inside {row['split']}"
-        assert row["actionsTop"] >= row["nameBottom"], f"{row['name']}: actions beside name"
+        assert row["actionsTop"] < row["nameBottom"], f"{row['name']}: actions below name"
+        assert row["height"] <= 100, f"{row['name']}: row {row['height']}px tall"
+        if not row["chips"]:
+            assert row["height"] <= 60, f"{row['name']}: plain row {row['height']}px tall"
         assert row["actions"], f"{row['name']}: no actions"
         for box in row["actions"]:
             assert box["width"] >= 43.5 and box["height"] >= 43.5, f"{row['name']}: {box}"
@@ -123,3 +128,36 @@ def test_divider_shows_across_the_table(transactional_db, live_server, width):
     assert divider is not None
     assert divider["width"] >= divider["table"] - 1
     assert divider["border"] == "2px"
+
+
+@pytest.mark.browser
+@pytest.mark.story("U771")
+def test_menu_works_by_keyboard(transactional_db, live_server):
+    call_command("seed_demo", verbosity=0)
+    character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
+    client = Client()
+    client.force_login(character.owner.user)
+    session_id = client.cookies["sessionid"].value
+    url = live_server.url + reverse("characters:detail", args=["demo", character.pk])
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(url)
+            page.wait_for_load_state("networkidle")
+            toggle = page.locator(".wm-sheet-inventory .wm-row-menu-toggle").first
+            toggle.focus()
+            page.keyboard.press("Enter")
+            menu = page.locator(".wm-sheet-inventory .wm-row-menu.show").first
+            menu.wait_for(state="visible")
+            page.keyboard.press("ArrowDown")
+            assert page.evaluate("document.activeElement.classList.contains('dropdown-item')")
+            page.keyboard.press("Escape")
+            menu.wait_for(state="hidden")
+            assert page.evaluate("document.activeElement.classList.contains('wm-row-menu-toggle')")
+        finally:
+            browser.close()

@@ -21,7 +21,8 @@ def sheet(login, user, club, character):
 def test_owner_menu_words_in_order(club, login, player, owned, item):
     body = sheet(login, player, club, owned)
     assert f'aria-label="Actions for {item.name}"' in body
-    assert "Actions</button>" in body
+    assert "Actions</button>" not in body
+    assert "three-dots-vertical" in body
     words = [
         "Favourite</button>",
         "Use up or lose</a>",
