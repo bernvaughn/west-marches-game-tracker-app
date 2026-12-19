@@ -4,7 +4,7 @@
 {% else %}
 <form method="post" action="{% url 'play_tracker:start' character.club.slug character.pk %}" class="mb-2">
   {% csrf_token %}
-  <button type="submit" class="btn btn-primary">Start play</button>
+  <button type="submit" class="btn btn-outline-secondary">Start play</button>
 </form>
 {% endif %}
 {% endif %}
