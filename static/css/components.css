@@ -441,6 +441,7 @@ a.wm-chip:hover { color: var(--wm-accent); }
   .site-header .character-selector .character-name-text { display: none; }
   .site-header .character-name { display: inline-flex; align-items: center; gap: var(--wm-space-1); }
   .site-header .character-name .character-name-text { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .site-header .character-name > .d-sm-none > .wm-icon { width: 1.25em; height: 1.25em; }
   .site-header .approvals-menu { font-size: 0; padding-inline: .4rem; }
   .site-header .approvals-menu .badge { font-size: .75rem; }
   .site-header .approvals-menu::after { margin-left: .15rem; }
