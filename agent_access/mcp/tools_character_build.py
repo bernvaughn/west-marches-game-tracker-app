@@ -513,7 +513,8 @@ def list_option_features(
     choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
     uses_ability, recharge, resource, level_table, formulas, effects, subclasses, options
     and spells.
-    Each spell grant has spell_id, name, spell_level, level and always_prepared.
+    Each spell grant has spell_id, name, spell_level, level, always_prepared and option
+    (an option name, or null for a grant to everyone).
     For a class feature with choice_kind "subclass", subclasses lists the active
     subclasses of the class for the feature's edition, as subclass_id, name and
     edition, in sort order. It is empty for other rows. Each option has
@@ -550,8 +551,8 @@ def list_option_features(
             Prefetch(
                 "spell_grants",
                 queryset=FeatureSpell.objects.for_club(ctx.club)
-                .filter(spell__club=ctx.club, option__isnull=True)
-                .select_related("spell"),
+                .filter(spell__club=ctx.club)
+                .select_related("spell", "option"),
             ),
         )
         .annotate(
@@ -624,7 +625,12 @@ def list_option_features(
                     for s in subclasses_for_feature(f, by_class)
                 ],
                 "spells": [
-                    {**_grant_spell(grant), "level": grant.level} for grant in f.spell_grants.all()
+                    {
+                        **_grant_spell(grant),
+                        "level": grant.level,
+                        "option": grant.option.name if grant.option_id else None,
+                    }
+                    for grant in f.spell_grants.all()
                 ],
                 "options": [
                     {
