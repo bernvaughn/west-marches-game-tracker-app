@@ -46,8 +46,10 @@ def propose_subclass(
     class must cover it. A name is unique per class within an edition, and a
     both row clashes with every edition. `features` holds at most 30 features
     with the keys of propose_option_feature, except source_type and source_id.
-    A feature without `edition` takes the subclass's edition. The whole
-    subclass applies or fails as one. Undo is refused once a character picked
+    Each feature may hold `options` (for choice_kind option). A feature without
+    `edition` takes the subclass's edition. The whole subclass, with all its
+    features and options, is one pending proposal and applies or fails as one.
+    For several subclasses use propose_bundle `subclasses`. Undo is refused once a character picked
     it or one of its features.
 
     Limits: name 60 chars, description 4000 chars, note 2000 chars,

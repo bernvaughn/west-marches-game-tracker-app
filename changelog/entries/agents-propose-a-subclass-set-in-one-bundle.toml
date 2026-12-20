@@ -1,0 +1,3 @@
+summary = "Agents now learn from describe_mcp that a whole subclass, with its features and their options, goes in one proposal. Several subclasses fit in one bundle, so a class set no longer hits the 20-pending limit."
+audience = "gm"
+agent_tools = ["describe_mcp", "propose_bundle", "propose_subclass"]

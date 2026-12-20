@@ -207,7 +207,12 @@ def submit_proposal(
         try:
             check_pending_cap(connection, kind, label, MAX_PENDING_PER_CONNECTION)
         except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
+            from agent_access.change_kinds.bundle import CHILD_KINDS
+
+            message = exc.message
+            if kind in CHILD_KINDS:
+                message += " To send many changes, use propose_bundle: it counts as one proposal."
+            raise ToolError(message) from exc
 
         # 4. Propose the change
         try:
