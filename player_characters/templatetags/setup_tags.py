@@ -1,0 +1,46 @@
+from django import template
+
+from player_characters import setup
+from player_characters.access import can_edit_character
+
+register = template.Library()
+
+
+def _in_setup(context, character):
+    request = context.get("request")
+    return bool(character.setup_open and request and can_edit_character(request.user, character))
+
+
+@register.inclusion_tag("components/setup_progress.html", takes_context=True)
+def setup_progress(context, character, key):
+    if character is None:
+        before_creation = {"name": (1, "Name"), "origin": (2, "Class and origin")}
+        if key in before_creation:
+            position, label = before_creation[key]
+            return {"position": position, "label": label}
+        return {}
+    if not _in_setup(context, character):
+        return {}
+    state = setup.progress(character, key)
+    if state.position is None or state.step is None:
+        return {}
+    return {
+        "position": state.position,
+        "total": state.total,
+        "label": state.step.label,
+        "hub_url": setup.hub_url(character),
+    }
+
+
+@register.inclusion_tag("components/setup_actions.html", takes_context=True)
+def setup_actions(context, character, key, submit_label, cancel_url=None):
+    sheet = setup.sheet_url(character)
+    if not _in_setup(context, character):
+        return {"submit_label": submit_label, "cancel_url": cancel_url or sheet}
+
+    following = setup.step_after(character, key)
+    return {
+        "submit_label": "Save and continue",
+        "skip_url": following.url if following else setup.hub_url(character),
+        "sheet_url": sheet,
+    }

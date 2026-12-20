@@ -5,7 +5,7 @@ from django.urls import reverse
 
 from character_options.models import Species
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U822")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U825")]
 
 
 @pytest.fixture(params=[False, True], ids=["page", "modal"])

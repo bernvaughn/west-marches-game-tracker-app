@@ -1,1 +1,11 @@
-<div{% if widget.attrs.id %} id="{{ widget.attrs.id }}"{% endif %}>{% for group, options, index in widget.optgroups %}<p class="small fw-semibold mt-3 mb-2">{{ group }}</p><div class="wm-portrait-grid">{% for option in options %}{% include option.template_name with widget=option %}{% endfor %}</div>{% endfor %}</div>
+<div{% if widget.attrs.id %} id="{{ widget.attrs.id }}"{% endif %} data-saved-portrait="{{ widget.saved_key }}" data-saved-set="{{ widget.saved_set }}">
+  {% for group, options, index in widget.optgroups %}
+    <div{% if group == "current" %} data-current-portrait{% if not options %} hidden{% endif %}{% elif group %} data-portrait-set="{{ group }}"{% if group != widget.active_set %} hidden{% endif %}{% endif %}>
+      {% if group == "current" %}<p class="small fw-semibold mt-3 mb-2">Current portrait</p>{% endif %}
+      <div class="wm-portrait-grid">
+        {% for option in options %}{% include option.template_name with widget=option %}{% endfor %}
+      </div>
+    </div>
+  {% endfor %}
+  <p class="form-text" data-no-portrait-set{% if widget.active_set %} hidden{% endif %}>This species has no portraits yet.</p>
+</div>

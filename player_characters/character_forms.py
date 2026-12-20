@@ -91,6 +91,21 @@ class PortraitSelect(forms.RadioSelect):
     color = portraits.DEFAULT_COLOR
     character_name = ""
 
+    active_set = None
+    saved = None
+
+    def format_value(self, value):
+        return super().format_value(portraits.canonical(value))
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context["widget"].update(
+            active_set=self.active_set,
+            saved_key=self.saved.key if self.saved else "",
+            saved_set=portraits.set_key_for_name(self.saved.species) if self.saved else "",
+        )
+        return context
+
     def _render(self, template_name, context, renderer=None):
         # The form renderer cannot find project templates, and the tiles include
         # components/portrait.html. Render with the project template engine.
@@ -106,17 +121,23 @@ class PortraitSelect(forms.RadioSelect):
         return option
 
 
-def portrait_choices(species):
-    """Group radio choices by whether they match the species."""
-    ordered = portraits.ordered_for(species)
-    matches = portraits.in_set(portraits.set_key_for_name(species))
-    none = ("", "No portrait")
-    if not matches:
-        return [("All portraits", [none, *[(s.key, s.label) for s in ordered]])]
-    return [
-        (f"Matches {species.strip()}", [none, *[(s.key, s.label) for s in matches]]),
-        ("All other portraits", [(s.key, s.label) for s in ordered if s not in matches]),
-    ]
+def portrait_choices(active_set, saved):
+    groups = [(None, [("", "No portrait")])]
+    if saved:
+        current = [(saved.key, saved.label)] if saved not in portraits.in_set(active_set) else []
+        groups.append(("current", current))
+    for set_key, _ in portraits.SPECIES_SETS:
+        groups.append(
+            (
+                set_key,
+                [
+                    (entry.key, entry.label)
+                    for entry in portraits.in_set(set_key)
+                    if entry != saved or set_key == active_set
+                ],
+            )
+        )
+    return groups
 
 
 HAND_NUMBERS = ("armor_class", "max_hp", "carrying_capacity_lb")
@@ -188,13 +209,6 @@ class CharacterForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
         }
-
-    def clean_portrait(self):
-        value = self.cleaned_data["portrait"]
-        key = portraits.canonical(value)
-        if value and not key:
-            raise forms.ValidationError("Select a valid portrait.", code="invalid_choice")
-        return key
 
     def clean_portrait_color(self):
         return (
@@ -321,18 +335,15 @@ class CharacterForm(forms.ModelForm):
             self.fields[ability_name].widget.attrs["aria-describedby"] = ABILITY_HELP_ID
 
         if "portrait" in self.fields:
-            widget = self.fields["portrait"].widget
-            widget.choices = portrait_choices(self.instance.species)
             self.initial["portrait"] = portraits.canonical(self.initial.get("portrait"))
-            widget.color = self.instance.portrait_color or portraits.DEFAULT_COLOR
-            widget.character_name = self.instance.name
-            self.fields["portrait_color"].required = False
 
         self._setup_starting_level(club)
         self._setup_xp_note()
 
         self.saved_values = dict(self.initial)
         self._match_saved_dropdowns()
+        if "portrait" in self.fields:
+            self._setup_portraits()
 
         # Compute custom flags before is_valid() mutates the instance.
         # A field is "custom" when the FK is null and the text is non-empty.
@@ -432,6 +443,53 @@ class CharacterForm(forms.ModelForm):
                 for message in self.assign_form.errors.get(key, []):
                     self.add_error(None, f"{new_abilities.LABELS[key]}: {message}")
 
+    def _portrait_set(self, species):
+        return self.portrait_sets.get(species.strip().lower())
+
+    def _setup_portraits(self):
+        # Archived options can still be used by existing characters.
+        self.portrait_sets = {label.lower(): key for key, label in portraits.SPECIES_SETS}
+        self.portrait_sets.update(
+            (row.name.lower(), row.portrait_set_key) for row in Species.objects.for_club(self.club)
+        )
+        self.saved_portrait = (
+            portraits.canonical(self.instance.portrait) if self.instance.pk else ""
+        )
+        species = self["species"].value()
+        if species == OTHER:
+            species = self["species_freetext"].value()
+        widget = self.fields["portrait"].widget
+        widget.active_set = self._portrait_set(species or "")
+        widget.saved = portraits.silhouette(self.saved_portrait)
+        widget.choices = portrait_choices(widget.active_set, widget.saved)
+        widget.color = self.instance.portrait_color or portraits.DEFAULT_COLOR
+        widget.character_name = self["name"].value() or ""
+        self.fields["portrait_color"].required = False
+
+    def _clean_portrait(self, cleaned_data):
+        value = cleaned_data["portrait"]
+        if not value and self.add_prefix("portrait") not in self.data:
+            cleaned_data["portrait"] = self.saved_portrait
+            return
+        key = portraits.canonical(value)
+        species = cleaned_data["species"]
+        allowed = portraits.in_set(self._portrait_set(species))
+        if value and (
+            not key or (key != self.saved_portrait and portraits.silhouette(key) not in allowed)
+        ):
+            self.add_error(
+                "portrait",
+                forms.ValidationError(
+                    "Pick a portrait for %(species)s, or No portrait."
+                    if species
+                    else "Choose a species for this portrait, or pick No portrait.",
+                    code="invalid_choice",
+                    params={"species": species},
+                ),
+            )
+            return
+        cleaned_data["portrait"] = key
+
     def _match_saved_dropdowns(self):
         """Preselect the right option for a saved value that is not an exact choice.
 
@@ -488,6 +546,9 @@ class CharacterForm(forms.ModelForm):
                 else:
                     # No match (legacy POSTs, unseeded test clubs): keep as custom text, no FK.
                     self._options[field_name] = None
+
+        if "portrait" in cleaned_data:
+            self._clean_portrait(cleaned_data)
 
         # Pronouns: handle "Other" -> freetext (no FK for pronouns).
         if cleaned_data.get("pronouns") == OTHER:

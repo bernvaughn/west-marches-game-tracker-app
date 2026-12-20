@@ -374,6 +374,8 @@ def extra_fixtures(password=None):
         defaults={"level": ancestry.level},
     )
     aria = Character.objects.get(club=club, name="Aria Windrunner")
+    aria.setup_open = True
+    aria.save(update_fields=["setup_open"])
     alice = Membership.objects.get(user__email="alice@example.com", club=club)
     old_brannoc, _ = Character.objects.get_or_create(
         club=club,
@@ -672,6 +674,8 @@ EXCLUDED = {
     "shops:enchant": "Stub view returning 404 until the enchant slice lands.",
     "shops:remove_enchantment": "HTMX partial endpoint for the remove enchantment modal.",
     "shops:sell_junk_pick": "HTMX partial endpoint for shop picker modal.",
+    "characters:setup_next": "GET redirect to the next setup step.",
+    "characters:setup_finish": "POST only; closes the setup guide.",
     "characters:favorite": "POST only; toggles item favorite on character sheet.",
     "play_sessions:rsvp_set": "POST only; set RSVP answer for a session.",
     # C1 death and archive stub views
@@ -926,6 +930,7 @@ def _build_pages() -> list[Page]:
         P("characters-slips-gm", "gm", _c("characters:slips")),
         P("characters-slips-alice", "alice", _c("characters:slips")),
         P("characters-detail-alice", "alice", _c("characters:detail", "aria.pk")),
+        P("characters-setup-alice", "alice", _c("characters:setup", "aria.pk")),
         P("character-choices-alice", "alice", _c("character_build:choices", "aria.pk")),
         P("character-abilities-alice", "alice", _c("character_build:abilities", "aria.pk")),
         P("characters-detail-gm", "gm", _c("characters:detail", "aria.pk")),
