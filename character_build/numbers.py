@@ -44,6 +44,7 @@ _NEEDS = {
     "no_armor": "Needs no armor",
     "no_shield": "Needs no shield",
     "no_armor_no_shield": "Needs no armor and no shield",
+    "while_on": "Needs the feature on",
 }
 _PROFICIENCY_AMOUNTS = frozenset({"proficient", "expertise"})
 _ORDER = ["ability", "skill", "save", "initiative", "passive_perception", "ac", "max_hp"]
@@ -224,6 +225,8 @@ def condition_holds(condition, worn):
     """Return True or False for a condition, or None when the worn state is unknown."""
     if condition == "always":
         return True
+    if condition == "while_on":
+        return False
     if worn is None:
         return None
     return {
