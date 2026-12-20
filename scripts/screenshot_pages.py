@@ -305,6 +305,15 @@ def _starting_reveal(club):
         claim_starting_equipment(wren, active_template(club), gm)
 
 
+def _play_copy(aria, alice):
+    """Start one play copy for Aria. A second call would raise `CapReached`."""
+    from play_tracker.models import PlayCopy
+    from play_tracker.start import start_play_copy
+
+    if not PlayCopy.objects.filter(character=aria).exists():
+        start_play_copy(aria, by=alice)
+
+
 def _wrapup(club):
     """Wrap up a past session, so its page shows what each character got."""
     from django.db import transaction
@@ -411,6 +420,7 @@ def extra_fixtures(password=None):
     _parcel(club)
     _starting_reveal(club)
     _wrapup(club)
+    _play_copy(aria, alice)
 
 
 def demo_objects() -> SimpleNamespace:
@@ -423,9 +433,10 @@ def demo_objects() -> SimpleNamespace:
     from map.models import Encounter, HexMap, Location, MapRequest
     from newsletter.models import NewsletterIssue
     from play_sessions.models import PlaySession
+    from play_tracker.models import PlayCopy
     from player_characters.models import Character
     from quests.models import Quest
-    from shops.models import Rotation, Shop, ShopStock
+    from shops.models import Rotation, Shop, ShopEnchantment, ShopStock
 
     club = Club.objects.get(slug="demo")
     batch = ProposedBatch.objects.get(idempotency_key="demo-session-1")
@@ -456,7 +467,14 @@ def demo_objects() -> SimpleNamespace:
         StartingEquipmentTemplate.objects.filter(club=club, is_active=True).order_by("pk").first()
     )
 
+    borin_armor = Item.objects.get(club=club, name="Chain Mail")
+    play_copy = PlayCopy.objects.filter(character=aria).order_by("pk").first()
+    enchant_line = ShopEnchantment.objects.filter(shop=caravan).order_by("pk").first()
+
     return SimpleNamespace(
+        play_copy=play_copy,
+        enchant_line=enchant_line,
+        borin_armor=borin_armor,
         newsletter_issue=NewsletterIssue.objects.filter(
             club=club, status=NewsletterIssue.Status.PUBLISHED
         ).first(),
@@ -525,20 +543,13 @@ EXCLUDED = {
     "spell_admin:turn_on": "POST only.",
     "spell_admin:grant_add": "POST only.",
     "spell_admin:grant_remove": "POST only.",
-    "spells:choose": "Stub that answers 404 until the pick pages land.",
-    "spells:history": "Stub that answers 404 until the pick pages land.",
-    "spells:remove": "Stub that answers 404; POST only.",
-    "play_tracker:act": "Stub that answers 404 until its slice lands.",
-    "play_tracker:delete": "Stub that answers 404 until its slice lands.",
-    "play_tracker:list": "Stub that answers 404 until its slice lands.",
-    "play_tracker:notes": "Stub that answers 404 until its slice lands.",
-    "play_tracker:play_copy": "Needs a started play copy, which no seed makes yet.",
-    "play_tracker:rename": "Stub that answers 404 until its slice lands.",
-    "play_tracker:rest": "Stub that answers 404 until its slice lands.",
-    "play_tracker:start": "Stub that answers 404 until its slice lands.",
-    "play_tracker:table_sheets": "Stub that answers 404 until its slice lands.",
-    "play_tracker:table_sheets_print": "Stub that answers 404 until its slice lands.",
-    "play_tracker:undo": "Stub that answers 404 until its slice lands.",
+    "spells:remove": "POST only.",
+    "play_tracker:act": "POST only.",
+    "play_tracker:notes": "POST only.",
+    "play_tracker:rename": "POST only.",
+    "play_tracker:rest": "POST only.",
+    "play_tracker:start": "POST only.",
+    "play_tracker:undo": "POST only.",
     "rewards:grant_undo": "POST only.",
     "rewards:mark_nothing": "POST only.",
     "rewards:outside_dismiss": "POST only.",
@@ -671,26 +682,20 @@ EXCLUDED = {
     "accounts:dashboard_downtime_spend": "HTMX partial endpoint for downtime spend wheel modal.",
     "accounts:dashboard_quest_turnin": "HTMX partial endpoint for quest turn-in modal.",
     "accounts:consumable_consume_partial": "HTMX partial endpoint for consumable confirm modal.",
-    "shops:enchant": "Stub view returning 404 until the enchant slice lands.",
     "shops:remove_enchantment": "HTMX partial endpoint for the remove enchantment modal.",
     "shops:sell_junk_pick": "HTMX partial endpoint for shop picker modal.",
     "characters:setup_next": "GET redirect to the next setup step.",
     "characters:setup_finish": "POST only; closes the setup guide.",
     "characters:favorite": "POST only; toggles item favorite on character sheet.",
     "play_sessions:rsvp_set": "POST only; set RSVP answer for a session.",
-    # C1 death and archive stub views
-    "characters:death": "C1 stub view returning 404.",
-    "characters:death_undo": "C1 stub view returning 404.",
-    "character_ac:method": "Stub URL for now; the AC slice replaces this entry.",
-    "character_ac:worn": "Stub URL for now; the worn-marks slice replaces this entry.",
+    "characters:death": "Redirects on GET.",
+    "characters:death_undo": "POST only.",
     "character_build:marks": "htmx modal fragment opened from the sheet; a plain GET redirects.",
     "character_build:number_adjust": "htmx modal opened from the sheet; a plain GET redirects.",
     "character_build:number_adjust_key": "htmx modal opened from the sheet; a plain GET redirects.",
     "character_build:abilities_roll": "POST-only; redirects to the abilities page.",
     "character_build:abilities_undo": "POST-only; redirects to the abilities page.",
-    "character_build:hit_points": "Stub URL for now; a hit point slice replaces it.",
-    "character_build:hit_points_history": "Stub URL for now; a hit point slice replaces it.",
-    "character_build:hit_point_clear": "Stub URL for now; a hit point slice replaces it.",
+    "character_build:hit_point_clear": "POST only.",
     "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
     "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # Invite links stub views (stories U555-U558)
@@ -945,6 +950,30 @@ def _build_pages() -> list[Page]:
         ),
         P("characters-print-items", "alice", _c("characters:print_items", "aria.pk")),
         P("play-tracker-table-sheet", "alice", _c("play_tracker:table_sheet", "aria.pk")),
+        P("spells-choose", "alice", _c("spells:choose", "aria.pk")),
+        P("spells-history", "alice", _c("spells:history", "aria.pk")),
+        P("play-tracker-list", "alice", _c("play_tracker:list", "aria.pk")),
+        P("play-tracker-play-copy", "alice", _c("play_tracker:play_copy", "play_copy.pk")),
+        P("play-tracker-delete", "alice", _c("play_tracker:delete", "play_copy.pk")),
+        P("play-tracker-table-sheets", "gm", _c("play_tracker:table_sheets")),
+        P("play-tracker-table-sheets-print", "gm", _c("play_tracker:table_sheets_print")),
+        P("character-hit-points", "alice", _c("character_build:hit_points", "aria.pk")),
+        P(
+            "character-hit-points-history",
+            "alice",
+            _c("character_build:hit_points_history", "aria.pk"),
+        ),
+        P(
+            "shops-enchant",
+            "alice",
+            _c("shops:enchant", "caravan.pk", "enchant_line.pk"),
+        ),
+        P(
+            "character-ac-method",
+            "alice",
+            lambda d: _c("character_ac:method", "aria.pk")(d) + "?to=worked",
+        ),
+        P("character-ac-worn", "gm", _c("character_ac:worn", "borin.pk", "borin_armor.pk")),
         P(
             "characters-year-review",
             "alice",
