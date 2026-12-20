@@ -13,7 +13,7 @@ from play_tracker.tracker import Box, Tracker, tracker_for
 pytestmark = pytest.mark.django_db
 
 JSON = {"HTTP_ACCEPT": "application/json"}
-STORY = "U845"
+STORY = "U850"
 
 
 @pytest.fixture

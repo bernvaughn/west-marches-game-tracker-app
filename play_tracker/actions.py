@@ -126,3 +126,59 @@ def death_clear(state, which):
 
 def summary(text):
     return text[:SUMMARY_MAX]
+
+
+def turn_on(state, snapshot, key, pick=None):
+    """Turn a feature state on. It spends one use of the feature's box, if it has one.
+
+    Args:
+        pick: The option key for a feature whose pick is made at each use.
+
+    Raises:
+        ValueError: for an unknown state, no uses left, or a missing or unknown pick.
+    """
+    entry = next((s for s in snapshot.get("states", []) if s["key"] == key), None)
+    if entry is None:
+        raise ValueError("Unknown state.")
+    new = _new(state)
+    if key in new.setdefault("on", []):
+        return new
+    box = next((b for b in snapshot.get("boxes", []) if b["key"] == entry["box"]), None)
+    if box is not None:
+        if box["count"] - int(new["spent"].get(box["key"], 0)) < 1:
+            raise ValueError("No uses left.")
+    timed = next(
+        (
+            p
+            for p in snapshot.get("picks", [])
+            if p["feature"] == entry["feature"] and p["timing"] == "use"
+        ),
+        None,
+    )
+    if timed is not None and pick not in {o["key"] for o in timed["options"]}:
+        raise ValueError("Choose one of the options.")
+    if box is not None:
+        new = spend(new, box["key"], box["count"])
+    new["on"].append(key)
+    if timed is not None:
+        new.setdefault("picked", {})[timed["feature"]] = pick
+    return new
+
+
+def turn_off(state, snapshot, key):
+    """Turn a feature state off. It is free. It drops the feature's pick made at use."""
+    new = _new(state)
+    on = new.setdefault("on", [])
+    if key not in on:
+        return new
+    on.remove(key)
+    entry = next((s for s in snapshot.get("states", []) if s["key"] == key), None)
+    if entry is not None:
+        timed = {
+            p["feature"]
+            for p in snapshot.get("picks", [])
+            if p["feature"] == entry["feature"] and p["timing"] == "use"
+        }
+        for feature in timed:
+            new.setdefault("picked", {}).pop(feature, None)
+    return new

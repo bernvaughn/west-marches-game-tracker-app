@@ -39,6 +39,7 @@ class PortraitColor:
 
 
 SPECIES_SETS = (
+    ("aarakocra", "Aarakocra"),
     ("aasimar", "Aasimar"),
     ("changeling", "Changeling"),
     ("dragonborn", "Dragonborn"),
@@ -53,10 +54,13 @@ SPECIES_SETS = (
     ("halfling", "Halfling"),
     ("human", "Human"),
     ("kalashtar", "Kalashtar"),
+    ("kenku", "Kenku"),
     ("khoravar", "Khoravar"),
     ("orc", "Orc"),
     ("shifter", "Shifter"),
+    ("tabaxi", "Tabaxi"),
     ("tiefling", "Tiefling"),
+    ("tortle", "Tortle"),
     ("warforged", "Warforged"),
 )
 
@@ -165,6 +169,26 @@ SILHOUETTES = (
     _sil("warforged", 3),
     _sil("warforged", 4),
     _sil("warforged", 5),
+    _sil("aarakocra", 1),
+    _sil("aarakocra", 2),
+    _sil("aarakocra", 3),
+    _sil("aarakocra", 4),
+    _sil("aarakocra", 5),
+    _sil("kenku", 1),
+    _sil("kenku", 2),
+    _sil("kenku", 3),
+    _sil("kenku", 4),
+    _sil("kenku", 5),
+    _sil("tabaxi", 1),
+    _sil("tabaxi", 2),
+    _sil("tabaxi", 3),
+    _sil("tabaxi", 4),
+    _sil("tabaxi", 5),
+    _sil("tortle", 1),
+    _sil("tortle", 2),
+    _sil("tortle", 3),
+    _sil("tortle", 4),
+    _sil("tortle", 5),
 )
 
 ALIASES = {
