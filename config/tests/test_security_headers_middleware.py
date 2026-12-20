@@ -4,7 +4,10 @@ import pytest
 from django.conf import settings
 from django.http import HttpResponse
 from django.test import RequestFactory
+from django.urls import reverse
+from django.utils.csp import CSP
 
+from config.csp import csp_with
 from config.middleware import SecurityHeadersMiddleware
 from conftest import csp_violations
 
@@ -175,7 +178,7 @@ class TestCspSettingsStrict:
 
     def test_script_src_has_no_unsafe_inline(self):
         """script-src must not contain 'unsafe-inline' (real production CSP)."""
-        directives = settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]
+        directives = settings.SECURE_CSP
         script_src = directives.get("script-src", ())
         assert "'unsafe-inline'" not in script_src, (
             f"script-src contains 'unsafe-inline': {script_src}"
@@ -183,7 +186,7 @@ class TestCspSettingsStrict:
 
     def test_style_src_has_no_unsafe_inline(self):
         """style-src must not contain 'unsafe-inline' (real production CSP)."""
-        directives = settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]
+        directives = settings.SECURE_CSP
         style_src = directives.get("style-src", ())
         assert "'unsafe-inline'" not in style_src, (
             f"style-src contains 'unsafe-inline': {style_src}"
@@ -191,7 +194,7 @@ class TestCspSettingsStrict:
 
     def test_default_src_has_no_unsafe_inline(self):
         """default-src must not contain 'unsafe-inline' (real production CSP)."""
-        directives = settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]
+        directives = settings.SECURE_CSP
         default_src = directives.get("default-src", ())
         assert "'unsafe-inline'" not in default_src, (
             f"default-src contains 'unsafe-inline': {default_src}"
@@ -236,3 +239,57 @@ class TestCspViolationsHelper:
     def test_csp_violations_empty(self):
         """Empty input returns empty list."""
         assert csp_violations([]) == []
+
+
+@pytest.mark.story("U800")
+class TestBuiltInCsp:
+    base_policy = {
+        "base-uri": {"'self'"},
+        "default-src": {"'self'"},
+        "connect-src": {"'self'"},
+        "object-src": {"'none'"},
+        "font-src": {"'self'"},
+        "style-src": {"'self'"},
+        "script-src": {"'self'"},
+        "frame-ancestors": {"'none'"},
+        "form-action": {"'self'"},
+        "img-src": {"'self'", "data:"},
+    }
+
+    @staticmethod
+    def _policy(response):
+        assert response.status_code == 200
+        return {
+            directive: set(sources)
+            for directive, *sources in (
+                part.split() for part in response["Content-Security-Policy"].split(";")
+            )
+        }
+
+    @pytest.mark.django_db
+    def test_plain_page_keeps_full_policy(self, client):
+        assert self._policy(client.get(reverse("login"))) == self.base_policy
+
+    def test_design_page_keeps_full_policy_with_inline_style_attributes(self, login, site_admin):
+        response = login(site_admin).get(reverse("site_design"))
+        assert self._policy(response) == {
+            **self.base_policy,
+            "style-src-attr": {"'unsafe-inline'"},
+        }
+
+    def test_appends_sources_without_mutating_the_base_policy(self):
+        origin = "https://x.example"
+        policy = csp_with("form-action", origin, origin)
+        assert policy == {**settings.SECURE_CSP, "form-action": (CSP.SELF, origin)}
+        assert csp_with("form-action", origin) == policy
+        assert settings.SECURE_CSP["form-action"] == (CSP.SELF,)
+
+    def test_adds_a_directive_missing_from_the_base_policy(self):
+        policy = csp_with("style-src-attr", CSP.UNSAFE_INLINE)
+        assert policy == {**settings.SECURE_CSP, "style-src-attr": (CSP.UNSAFE_INLINE,)}
+        assert "style-src-attr" not in settings.SECURE_CSP
+
+    def test_uses_django_csp_middleware(self):
+        assert "csp" not in settings.INSTALLED_APPS
+        assert all(not entry.startswith("csp.") for entry in settings.MIDDLEWARE)
+        assert "django.middleware.csp.ContentSecurityPolicyMiddleware" in settings.MIDDLEWARE

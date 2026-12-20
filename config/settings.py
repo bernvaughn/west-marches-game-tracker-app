@@ -2,7 +2,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from csp.constants import NONCE
+from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -84,7 +84,6 @@ INSTALLED_APPS = [
     "django.contrib.humanize",
     "rest_framework",
     "oauth2_provider",
-    "csp",
     "django_otp",
     "django_otp.plugins.otp_totp",
     "django_otp.plugins.otp_static",
@@ -119,7 +118,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "config.middleware.SecurityHeadersMiddleware",
-    "csp.middleware.CSPMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -152,6 +151,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.template.context_processors.csp",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "accounts.context_processors.app_name",
@@ -381,19 +381,17 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = os.environ.get(
 X_FRAME_OPTIONS = "DENY"
 
 # Content Security Policy
-CONTENT_SECURITY_POLICY = {
-    "DIRECTIVES": {
-        "default-src": ("'self'",),
-        "script-src": ("'self'",),
-        "style-src": ("'self'", NONCE),
-        "img-src": ("'self'", "data:"),
-        "font-src": ("'self'",),
-        "connect-src": ("'self'",),
-        "frame-ancestors": ("'none'",),
-        "form-action": ("'self'",),
-        "base-uri": ("'self'",),
-        "object-src": ("'none'",),
-    }
+SECURE_CSP = {
+    "default-src": (CSP.SELF,),
+    "script-src": (CSP.SELF,),
+    "style-src": (CSP.SELF, CSP.NONCE),
+    "img-src": (CSP.SELF, "data:"),
+    "font-src": (CSP.SELF,),
+    "connect-src": (CSP.SELF,),
+    "frame-ancestors": (CSP.NONE,),
+    "form-action": (CSP.SELF,),
+    "base-uri": (CSP.SELF,),
+    "object-src": (CSP.NONE,),
 }
 
 OAUTH2_PROVIDER = {
