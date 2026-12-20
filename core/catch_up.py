@@ -228,6 +228,13 @@ ENTRIES = (
         "seed_item_armor --club {slug} --apply",
     ),
     Entry(
+        "srd_item_weapons",
+        "seed_item_weapons",
+        _d("2026-12-20"),
+        "SRD weapon damage, properties, range and category",
+        "seed_item_weapons --club {slug} --apply",
+    ),
+    Entry(
         "srd_ac_formulas",
         "seed_srd_features",
         _d("2026-12-18"),
