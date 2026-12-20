@@ -1,0 +1,5 @@
+summary = "Club admin agents can propose spells granted by subclass features and choose which class's spell list a subclass uses. Agents can read spell grants and list overrides in the character build tools."
+audience = "admin"
+stories = ["A108"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update", "propose_subclass", "propose_subclass_update"]
+agent_fields = ["list_subclasses.subclasses.spell_list_class_id", "list_subclasses.subclasses.spell_list_class_name", "list_option_features.features.spells", "get_character.build.spellcasting.sources.list_class_id", "get_character.build.spellcasting.sources.granted"]

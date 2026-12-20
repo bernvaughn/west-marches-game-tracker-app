@@ -198,13 +198,19 @@ SPELLS_RULE = (
     "edition is 2014, 2024 or both; left out, a new spell is for both. A both spell "
     "clashes with every edition. Undo is refused once a character picked the spell. "
     "An update of an SRD spell marks it edited. get_character build.spellcasting shows "
-    "each casting source's spell attack, save DC, counts, picks and the slots. No tool "
+    "each source's spell attack, save DC, counts, picks, granted spells and list_class_id. "
+    "A subclass can use another class's list and grant spells from a class level. "
+    "Always prepared grants are automatic and use no prepared slots. Other grants add options "
+    "for the player to pick. The block also shows spell slots. No tool "
     "picks spells for a player; the player does that on the site."
 )
 
 CHARACTER_BUILD_RULE = (
     "Subclasses, feats and features build a character. Read them with list_subclasses, "
-    "list_feats and list_option_features. A subclass or feat name has at most 60 "
+    "list_feats and list_option_features. Set spell_list_class_id to borrow another class's "
+    "spell list. Subclass features take spells with spell_id, level and always_prepared. "
+    "Always prepared grants use no space in the prepared limit. Other grants expand the list. "
+    "A subclass or feat name has at most 60 "
     f"characters. A feature or feature option name has at most {rules.FEATURE_NAME_MAX}. "
     f"A description has at most {rules.DESCRIPTION_MAX}, an option description "
     f"{rules.OPTION_DESCRIPTION_MAX} and a prerequisite {rules.PREREQUISITE_MAX}. "

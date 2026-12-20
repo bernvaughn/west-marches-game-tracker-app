@@ -7,6 +7,8 @@ ever deleted on apply: an option left out of an update is archived. Only a club
 admin's connection may propose them.
 """
 
+from django.core.exceptions import ValidationError
+
 from character_options.editions import BOTH, clash_q, covers, edition_label
 from character_options.srd_edits import note_srd_edit
 
@@ -31,6 +33,7 @@ SOURCE_TYPES = {
     "subclasses": ("Subclass", "subclass", "Subclass"),
     "backgrounds": ("Background", "background", "Background"),
 }
+MAX_FEATURE_SPELLS = 40
 MAX_SORT = 2147483647
 CHANGED_MESSAGE = "This feature changed since it was proposed. Open it again and re-propose."
 FEATURE_KEYS = (
@@ -55,10 +58,11 @@ FEATURE_KEYS = (
     "edition",
     "effects",
     "options",
+    "spells",
 )
 _NUMBER_KEYS = ("uses_kind", "uses_count", "uses_ability", "recharge", "level_table")
 _LIST_KEYS = ("grants_skills", "grants_saves", "grants_tools", "choice_from")
-_SCALAR_KEYS = tuple(k for k in FEATURE_KEYS if k != "options")
+_SCALAR_KEYS = tuple(k for k in FEATURE_KEYS if k not in ("options", "spells"))
 
 
 def number_defaults() -> dict:
@@ -101,6 +105,102 @@ def option_rows(feature) -> list[dict]:
     ]
 
 
+def _spell_rows(feature) -> list[dict]:
+    # Spell names can change without changing the grant snapshot.
+    return list(
+        feature.spell_grants.order_by("spell_id").values("spell_id", "level", "always_prepared")
+    )
+
+
+def clean_spells(club, value, fields, source_type, errors) -> list[dict]:
+    from character_options import rules
+    from character_options.models import OptionFeature
+    from spells.models import FeatureSpell, Spell
+
+    if not isinstance(value, list):
+        errors["spells"] = "Spells must be a list."
+        return []
+    if len(value) > MAX_FEATURE_SPELLS:
+        errors["spells"] = f"A feature takes at most {MAX_FEATURE_SPELLS} grants."
+        return []
+    if value and source_type and source_type != "subclasses":
+        errors["spells"] = "Only a subclass feature grants spells."
+
+    feature_level = fields.get("level", 1)
+    feature = OptionFeature(
+        club=club,
+        level=feature_level if _is_whole(feature_level) else rules.LEVEL_MIN,
+        edition=fields.get("edition", BOTH),
+    )
+    ids = {
+        row["spell_id"] for row in value if isinstance(row, dict) and _is_whole(row.get("spell_id"))
+    }
+    spells = Spell.objects.for_club(club).in_bulk(ids)
+    seen = set()
+    cleaned = []
+    for i, row in enumerate(value):
+        key = f"spells[{i}]"
+        if not isinstance(row, dict):
+            errors[key] = "A spell grant must be an object."
+            continue
+        for field in sorted(row.keys() - {"spell_id", "level", "always_prepared"}):
+            errors[f"{key}.{field}"] = f"Unknown grant field {field}."
+        spell_id = row.get("spell_id")
+        spell = None
+        if not _is_whole(spell_id):
+            errors[f"{key}.spell_id"] = "Spell id must be a whole number."
+        else:
+            spell = spells.get(spell_id)
+            if spell is None:
+                errors[f"{key}.spell_id"] = f"No spell with id {spell_id} in this club."
+            elif spell_id in seen:
+                errors[f"{key}.spell_id"] = "A feature can grant a spell only once."
+            seen.add(spell_id)
+
+        level = row.get("level", feature_level)
+        level_ok = _is_whole(level) and rules.LEVEL_MIN <= level <= rules.LEVEL_MAX
+        if not level_ok:
+            errors[f"{key}.level"] = f"Level must be {rules.LEVEL_MIN} to {rules.LEVEL_MAX}."
+        always_prepared = row.get("always_prepared", True)
+        if not isinstance(always_prepared, bool):
+            errors[f"{key}.always_prepared"] = "Always prepared must be true or false."
+
+        # The subclass can be unsaved. Its source type was checked above.
+        grant = FeatureSpell(feature=feature, spell=spell, level=level if level_ok else None)
+        try:
+            grant.clean()
+        except ValidationError as exc:
+            for field, messages in exc.message_dict.items():
+                if field != "feature":
+                    field = "spell_id" if field == "spell" else field
+                    errors.setdefault(f"{key}.{field}", messages[0])
+        if spell is not None:
+            cleaned.append(
+                {"spell_id": spell_id, "level": level, "always_prepared": always_prepared}
+            )
+    return sorted(cleaned, key=lambda row: row["spell_id"])
+
+
+def replace_spells(feature, rows) -> None:
+    from spells.models import FeatureSpell
+
+    feature.spell_grants.all().delete()
+    FeatureSpell.objects.bulk_create([FeatureSpell(feature=feature, **row) for row in rows])
+
+
+def spells_text(club, rows) -> str:
+    from spells.models import Spell
+
+    spells = Spell.objects.for_club(club).in_bulk(row["spell_id"] for row in rows)
+    labels = []
+    for row in rows:
+        spell = spells.get(row["spell_id"])
+        name = spell.name if spell else f"Spell {row['spell_id']}"
+        status = "always prepared" if row["always_prepared"] else "on the list"
+        labels.append(f"{name} (from {row['level']}, {status})")
+    return ", ".join(labels) or "None"
+
+
 def feature_fields(feature) -> dict:
     """The feature state used for `before`, `applied` and every stale check."""
     source_type = _source_type_of(feature)
@@ -129,6 +229,7 @@ def feature_fields(feature) -> dict:
         "edition": feature.edition,
         "effects": list(feature.effects or []),
         "options": option_rows(feature),
+        "spells": _spell_rows(feature),
     }
 
 
@@ -150,10 +251,11 @@ def _matches(current, stored) -> bool:
     return state_matches(current, stored)
 
 
-def find_feature(club, feature_id):
+def find_feature(club, feature_id, *, for_update=False):
     from character_options.models import OptionFeature
 
-    return OptionFeature.objects.for_club(club).filter(pk=feature_id).first()
+    qs = OptionFeature.objects.for_club(club).filter(pk=feature_id)
+    return (qs.select_for_update() if for_update else qs).first()
 
 
 def _unknown(raw, allowed, errors):
@@ -334,7 +436,7 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         **number_defaults(),
         "formulas": [],
     }
-    fields.update({k: raw[k] for k in FEATURE_KEYS if k in raw and k not in ("options", "edition")})
+    fields.update({k: raw[k] for k in _SCALAR_KEYS if k in raw and k != "edition"})
     fields = _normalise(fields)
     edition = source_edition
     if "edition" in raw:
@@ -365,6 +467,8 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         )
     if options:
         fields["options"] = options
+    if "spells" in raw:
+        fields["spells"] = clean_spells(club, raw["spells"], fields, source_type, errors)
     return fields
 
 
@@ -455,6 +559,10 @@ def apply_create(change, actor):
     fields = {k: payload[k] for k in _SCALAR_KEYS if k in payload}
     fields["edition"] = _create_edition(payload, source)
     _recheck(change, source, fields)
+    errors = {}
+    spells = clean_spells(change.club, payload.get("spells", []), fields, source_type, errors)
+    if errors:
+        _fail(errors)
     sort_order = payload.get("sort_order")
     if sort_order is None:
         sort_order = _next_sort(source_type, source)
@@ -465,6 +573,8 @@ def apply_create(change, actor):
             **{k: v for k, v in fields.items() if k != "sort_order"},
             sort_order=sort_order,
         )
+        if spells:
+            replace_spells(feature, spells)
         for i, opt in enumerate(payload.get("options") or []):
             FeatureOption.objects.create(
                 feature=feature,
@@ -656,6 +766,8 @@ def diff_create(change) -> list[DiffRow]:
             ),
         ),
     ]
+    if "spells" in p:
+        rows.append(DiffRow("Spells", "—", spells_text(change.club, p["spells"])))
     rows.extend(_number_rows({}, p))
     rows.append(DiffRow("Effects", "—", _effects_text(p.get("effects"))))
     if p.get("options"):
@@ -718,8 +830,15 @@ def validate_update(club, raw: dict) -> dict:
             _check_options_against_choice(
                 {"choice_kind": merged.get("choice_kind"), "options": final_options}, errors
             )
+    spells = []
+    if feature is not None:
+        spells = _update_spells(club, raw, current, merged, errors)
+    elif "spells" in raw:
+        clean_spells(club, raw["spells"], {}, None, errors)
     if not errors and feature is not None:
-        same = all(current[k] == merged[k] for k in sent if k != "options")
+        same = all(current[k] == merged[k] for k in sent if k in _SCALAR_KEYS)
+        if "spells" in raw:
+            same = same and current["spells"] == spells
         if "options" in raw:
             same = same and _options_same(current["options"], options)
         if same:
@@ -730,6 +849,8 @@ def validate_update(club, raw: dict) -> dict:
     for k in sent:
         if k == "options":
             cleaned[k] = options
+        elif k == "spells":
+            cleaned[k] = spells
         elif k == "name":
             cleaned[k] = merged["name"]
         elif k in ("edition", "effects", "formulas"):
@@ -737,6 +858,20 @@ def validate_update(club, raw: dict) -> dict:
         else:
             cleaned[k] = raw[k]
     return cleaned
+
+
+def _update_spells(club, payload, current, merged, errors):
+    if "spells" not in payload and not {"level", "edition"}.intersection(payload):
+        return current["spells"]
+    before_error_count = len(errors)
+    rows = clean_spells(
+        club, payload.get("spells", current["spells"]), merged, current["source_type"], errors
+    )
+    if "spells" not in payload and len(errors) > before_error_count:
+        errors["spells"] = (
+            "Send a replacement list compatible with the new feature level and edition."
+        )
+    return rows
 
 
 def _options_same(current_rows, new_list) -> bool:
@@ -798,7 +933,7 @@ def apply_update(change, actor):
     from django.db import transaction
 
     payload = change.effective_payload
-    feature = find_feature(change.club, payload["feature_id"])
+    feature = find_feature(change.club, payload["feature_id"], for_update=True)
     if feature is None:
         raise ChangeInvalid(f"No feature with id {payload['feature_id']}.")
     current = feature_fields(feature)
@@ -807,6 +942,10 @@ def apply_update(change, actor):
     merged = {k: current[k] for k in _SCALAR_KEYS}
     merged.update({k: payload[k] for k in _SCALAR_KEYS if k in payload})
     _recheck(change, feature.source, merged, instance=feature)
+    errors = {}
+    spells = _update_spells(change.club, payload, current, merged, errors)
+    if errors:
+        _fail(errors)
     with transaction.atomic():
         for k in _SCALAR_KEYS:
             if k in payload:
@@ -815,6 +954,8 @@ def apply_update(change, actor):
         feature.save()
         if "options" in payload:
             _sync_options(feature, payload["options"])
+        if "spells" in payload:
+            replace_spells(feature, spells)
     feature = find_feature(change.club, feature.pk)
     change.applied = feature_fields(feature)
     change.target = feature
@@ -828,7 +969,7 @@ def undo_update(change, actor) -> None:
 
     if change.status != ProposedChange.Status.APPROVED:
         raise ChangeNotUndoable("Only approved changes can be undone")
-    feature = find_feature(change.club, change.effective_payload["feature_id"])
+    feature = find_feature(change.club, change.effective_payload["feature_id"], for_update=True)
     if feature is None:
         raise ChangeNotUndoable("The feature no longer exists")
     if not _matches(feature_fields(feature), _state(change.applied)):
@@ -849,6 +990,15 @@ def undo_update(change, actor) -> None:
     clash = _name_clash(change.club, feature.source, merged["name"], merged["edition"], feature)
     if clash:
         errors["name"] = clash
+    restore_spells = "spells" in change.effective_payload and "spells" in before
+    if restore_spells or {"level", "edition"}.intersection(change.effective_payload):
+        clean_spells(
+            change.club,
+            before["spells"] if restore_spells else _spell_rows(feature),
+            merged,
+            _source_type_of(feature),
+            errors,
+        )
     if errors:
         raise ChangeNotUndoable(f"The earlier state now clashes. {next(iter(errors.values()))}")
     with transaction.atomic():
@@ -856,6 +1006,8 @@ def undo_update(change, actor) -> None:
             if k in before:
                 setattr(feature, k, before[k])
         feature.save()
+        if restore_spells:
+            replace_spells(feature, before["spells"])
         for option in created:
             option.delete()
         for old in before["options"]:
@@ -879,6 +1031,14 @@ def diff_update(change) -> list[DiffRow]:
     ]
     if "level" in p:
         rows.append(DiffRow("Level", str(b.get("level")), str(p["level"])))
+    if "spells" in p:
+        rows.append(
+            DiffRow(
+                "Spells",
+                spells_text(change.club, b.get("spells", [])),
+                spells_text(change.club, p["spells"]),
+            )
+        )
     if "edition" in p:
         rows.append(
             DiffRow("Edition", edition_label(b.get("edition", "")), edition_label(p["edition"]))
