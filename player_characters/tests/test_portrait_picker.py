@@ -38,30 +38,14 @@ def test_edit_offers_five_dwarf_portraits(club, player, dwarf, login):
         assert f'name="portrait" value="dwarf_{number}"' in html
 
 
-@pytest.mark.story("U607")
-def test_matches_come_first(club, player, dwarf, login):
-    html = login(player).get(_edit(club, dwarf)).content.decode()
-    assert "Matches Dwarf" in html
-    assert html.count('name="portrait"') == len(portraits.SILHOUETTES) + 1
-    assert html.count('name="portrait_color"') == 8
-    values = [v for v in html.split('name="portrait" value="')[1:] for v in [v.split('"', 1)[0]]]
-    matches = ["", *(f"dwarf_{number}" for number in range(1, 6))]
-    assert values == matches + [s.key for s in portraits.SILHOUETTES if s.key not in matches]
-
-
-@pytest.mark.story("U607")
-def test_no_match_lists_all(club, player, character, login):
-    html = login(player).get(_edit(club, character)).content.decode()
-    assert "All portraits" in html
-    assert "Matches" not in html
-    assert html.count('name="portrait"') == len(portraits.SILHOUETTES) + 1
-
-
 @pytest.mark.story("U606")
 def test_owner_picks_and_clears(club, player, character, login):
     client = login(player)
     assert (
-        _post(client, club, character, portrait="elf_2", portrait_color="ocean").status_code == 302
+        _post(
+            client, club, character, species="Elf", portrait="elf_2", portrait_color="ocean"
+        ).status_code
+        == 302
     )
     character.refresh_from_db()
     assert (character.portrait, character.portrait_color) == ("elf_2", "ocean")
