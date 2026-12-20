@@ -355,6 +355,8 @@ def _amount(ctx, source, effect, multiple):
     """Return an effect's amount for a character, or None when a blank score blocks it."""
     amount = effect["amount"]
     value = effect.get("value", 0)
+    if amount == "flat_base":
+        return value
     if amount == "fixed":
         return value * multiple
     if amount == "per_level":

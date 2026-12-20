@@ -32,6 +32,7 @@ AMOUNTS = [
     ("proficient", "Proficiency"),
     ("expertise", "Expertise"),
     ("advantage", "Advantage on the roll"),
+    ("flat_base", "Flat base AC (no Dexterity)"),
 ]
 CASTER_AMOUNTS = [
     ("full_caster", "Full caster"),
@@ -140,7 +141,7 @@ register_target(
     source_keys=True,
 )
 register_target("pact_slots", "Pact slots")
-_AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod"})
+_AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod", "flat_base"})
 _AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield"})
 
 
@@ -251,7 +252,9 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
         errors.extend(_amount_errors(effect, amount, target))
     if target is not None and target.key == "ac_base":
         if amount is not None and amount not in _AC_BASE_AMOUNTS:
-            errors.append("AC without armor uses a fixed number or an ability modifier.")
+            errors.append(
+                "AC without armor uses a fixed number, an ability modifier or a flat base."
+            )
         if condition not in _AC_BASE_CONDITIONS:
             errors.append(
                 "AC without armor needs the condition no armor, or no armor and no shield."
@@ -324,7 +327,10 @@ def _choose_errors(choose, target):
 def _amount_errors(effect, amount, target):
     errors = []
     value = effect.get("value", 0)
-    if amount in VALUE_AMOUNTS:
+    if amount == "flat_base":
+        if not _is_int(value) or not 1 <= value <= VALUE_MAX:
+            errors.append(f"A flat base AC is a whole number from 1 to {VALUE_MAX}.")
+    elif amount in VALUE_AMOUNTS:
         if not _is_int(value) or value == 0 or not VALUE_MIN <= value <= VALUE_MAX:
             errors.append(f"The value is a whole number from {VALUE_MIN} to {VALUE_MAX}, not 0.")
     elif value != 0 or not _is_int(value):
@@ -337,6 +343,8 @@ def _amount_errors(effect, amount, target):
         errors.append("The ability is only for an ability modifier.")
     target_key = target.key if target is not None else None
     if target is not None:
+        if amount == "flat_base" and target_key != "ac_base":
+            errors.append("A flat base is only for AC without armor.")
         if amount in CASTER_KEYS and target_key != "spellcasting":
             errors.append("Caster types are only for spellcasting.")
         if target_key == "spellcasting" and amount not in CASTER_KEYS:
@@ -400,6 +408,8 @@ def _describe_plain(effect, target, amount, value):
 
 
 def _describe_ac_base(effect, amount, value):
+    if amount == "flat_base":
+        return f"AC {value} without Dexterity"
     if amount == "ability_mod":
         ability = _ABILITY_LABELS.get(effect.get("ability"), "ability")
         return f"AC 10 + Dexterity + {ability} modifier"

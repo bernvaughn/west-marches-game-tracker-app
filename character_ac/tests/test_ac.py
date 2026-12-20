@@ -1,9 +1,12 @@
 import pytest
+from django.urls import reverse
 
 from character_ac import ac
 from character_ac.tests.factories import give, make_armor, make_shield, mark, set_method
 from character_build import numbers
 from character_build.tests.test_numbers import grant, hero  # noqa: F401
+from character_options.effects import normalize
+from character_options.models import OptionFeature, Species
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U727"), pytest.mark.story("U728")]
 
@@ -139,3 +142,70 @@ def test_unheld_mark_does_not_count(club, hero):  # noqa: F811
     plate = make_armor(club, "Plate", 18, "none")
     mark(hero, plate, "armor")
     assert total(hero).total == 12
+
+
+@pytest.fixture
+def tortle(club, hero):  # noqa: F811
+    species = Species.objects.create(club=club, name="Tortle")
+    OptionFeature.objects.create(
+        club=club,
+        species=species,
+        name="Natural Armor",
+        level=1,
+        effects=normalize(
+            [{"target": "ac_base", "amount": "flat_base", "value": 17, "condition": "no_armor"}]
+        ),
+    )
+    hero.species_option = species
+    hero.save(update_fields=["species_option"])
+    set_method(hero, "worked")
+    return hero
+
+
+@pytest.mark.story("U821")
+def test_natural_armor_with_and_without_shield(club, tortle, player, login):
+    got = total(tortle)
+    assert (got.total, got.base.label, got.base.detail) == (17, "Natural Armor", "17")
+    assert {c.label: c.note for c in ac.candidates(tortle)}["No armor"] == (
+        "Lower than Natural Armor"
+    )
+
+    shield = make_shield(club)
+    give(tortle, shield)
+    mark(tortle, shield, "shield")
+    assert total(tortle).total == 19
+    assert ac.with_and_without_shield(tortle) == (19, 17)
+
+    response = login(player).get(reverse("characters:detail", args=[club.slug, tortle.pk]))
+    assert response.status_code == 200
+    assert "Natural Armor: 17" in response.content.decode()
+    assert "19 with shield, 17 without" in response.content.decode()
+
+
+@pytest.mark.story("U821")
+def test_natural_armor_competes_with_unarmored_defense(club, tortle):
+    barbarian(club, tortle)
+    got = total(tortle)
+    assert (got.total, got.base.label) == (17, "Natural Armor")
+
+    tortle.dexterity = tortle.constitution = 18
+    tortle.save(update_fields=["dexterity", "constitution"])
+    got = total(tortle)
+    assert (got.total, got.base.label) == (18, "Unarmored Defense")
+
+
+@pytest.mark.story("U821")
+def test_natural_armor_is_blocked_by_chain_mail(club, tortle):
+    chain = make_armor(club, "Chain Mail", 16, "none")
+    give(tortle, chain)
+    mark(tortle, chain, "armor")
+    got = total(tortle)
+    assert (got.total, got.base.label) == (16, "Chain Mail")
+    assert {c.label: c.note for c in ac.candidates(tortle)}["Natural Armor"] == "Needs no armor"
+
+
+@pytest.mark.story("U821")
+def test_natural_armor_works_with_blank_dexterity(tortle):
+    tortle.dexterity = None
+    tortle.save(update_fields=["dexterity"])
+    assert total(tortle).total == 17
