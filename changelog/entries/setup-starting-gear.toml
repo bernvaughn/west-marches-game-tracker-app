@@ -1,0 +1,3 @@
+summary = "Starting gear is now a setup step. After the reveal, Continue takes you to the next step."
+audience = "everyone"
+stories = ["U805"]

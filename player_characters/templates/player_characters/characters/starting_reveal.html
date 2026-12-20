@@ -1,15 +1,16 @@
 {% extends "base.html" %}
-{% load coins static accounts_tags %}
+{% load coins static accounts_tags setup_tags %}
 {% block title %}Your starting gear{% endblock %}
 {% block content %}
 {% url 'characters:detail' club.slug character.pk as sheet_url %}
 {% include "components/page_header.html" with title="Your starting gear" back_url=sheet_url back_label="Back to "|add:character.name %}
+{% setup_progress character "gear" %}
 {% flash_messages %}
 <div class="wm-card">
   <div class="wm-card-body">
     <div
       data-wm-starting-reveal
-      data-sheet-url="{{ sheet_url }}"
+      data-sheet-url="{{ next_url }}"
       data-coins="{{ coins_cp }}"
     >
       <h2>Your starting gear</h2>
@@ -27,8 +28,8 @@
       {% endif %}
       <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
       <div class="wm-reveal-actions">
-        <a class="btn btn-outline-secondary" data-wm-skip href="{{ sheet_url }}">Skip</a>
-        <a class="btn btn-primary" href="{{ sheet_url }}">Go to character sheet</a>
+        <a class="btn btn-outline-secondary" data-wm-skip href="{{ next_url }}">Skip</a>
+        <a class="btn btn-primary" href="{{ next_url }}">{{ next_label }}</a>
         <button type="button" class="btn btn-outline-secondary wm-replay" data-wm-replay hidden>Replay</button>
       </div>
     </div>
