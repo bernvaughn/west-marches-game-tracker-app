@@ -146,7 +146,7 @@ def test_model_clean_rejects_bad_numbers(club):
     assert "uses_count" in caught.value.message_dict
 
 
-@pytest.mark.story("U791")
+@pytest.mark.story("U792")
 @pytest.mark.parametrize(
     "cost",
     [
@@ -169,7 +169,7 @@ def test_reject_bad_restore_cost(cost):
     assert "restore_with" in errors(uses_kind="fixed", uses_count=1, restore_with=cost)
 
 
-@pytest.mark.story("U791")
+@pytest.mark.story("U792")
 @pytest.mark.parametrize(
     "cost",
     [

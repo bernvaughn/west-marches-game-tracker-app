@@ -3,8 +3,11 @@
 from django.utils import timezone
 
 from player_characters.models import Character
+from player_characters.sheet import coin_summary, inventory_rows
 
 from .tracker import spell_levels
+
+PAGE_ONE_ROWS = 22
 
 FEATURE_GROUPS = (
     ("Short rest", ("short", "short_or_long")),
@@ -26,7 +29,55 @@ def _row(box):
     return {"label": box.label, "detail": detail, "count": box.count, "circles": range(box.count)}
 
 
-def sheet_context(tracker, printed_on):
+def _feature_pages(groups, budget):
+    first, more = [], []
+    for label, rows in groups:
+        budget -= 1  # Group heading.
+        split = 0
+        for row in rows:
+            # Allow for wrapped names, detail and a separate line of circles.
+            text_length = len(row["label"]) + len(row["detail"])
+            cost = 1 + (text_length - 1) // 22 + (row["count"] + 9) // 10
+            if cost > budget:
+                budget = 0
+                break
+            budget -= cost
+            split += 1
+        if split:
+            first.append((label, rows[:split]))
+        if split < len(rows):
+            more.append((label, rows[split:]))
+    return first, more
+
+
+def _inventory(character, boxes):
+    if character is None:
+        return [
+            {"name": box.label, "owned": box.count, "circles": range(box.count)} for box in boxes
+        ]
+    uses = {box.item_id: range(box.count) for box in boxes}
+    return [
+        {"name": row.item.name, "owned": row.owned, "circles": uses.get(row.item.pk, ())}
+        for row in inventory_rows(character)
+    ]
+
+
+def _spell_groups(levels, slots):
+    rows_by_title = dict(levels)
+    slots_by_level = {int(box.key.removeprefix("slot-")): box for box in slots}
+    titles = {rows[0].level: title for title, rows in levels}
+    titles.update({level: box.label for level, box in slots_by_level.items()})
+    return [
+        {
+            "title": title,
+            "rows": rows_by_title.get(title, ()),
+            "circles": range(slots_by_level[level].count) if level in slots_by_level else (),
+        }
+        for level, title in sorted(titles.items())
+    ]
+
+
+def sheet_context(tracker, printed_on, character=None):
     """Return the ``sheet`` the ``_table_sheet.html`` partial renders."""
     boxes = tracker.boxes
     feature_boxes = [b for b in boxes if b.group == "features"]
@@ -37,6 +88,9 @@ def sheet_context(tracker, printed_on):
             groups.append((label, rows))
     levels, show_source = spell_levels(tracker)
     pact = next((b for b in boxes if b.group == "pact"), None)
+    slots = [b for b in boxes if b.group == "spell_slots"]
+    first, more = _feature_pages(groups, PAGE_ONE_ROWS - len(slots) - bool(pact))
+    items = [b for b in boxes if b.group == "items"]
     return {
         "tracker": tracker,
         "header": tracker.header,
@@ -44,13 +98,19 @@ def sheet_context(tracker, printed_on):
         "printed_on": printed_on,
         "max_hp": tracker.max_hp,
         "hit_dice": [_row(b) for b in boxes if b.group == "hit_dice"],
-        "slots": [_row(b) for b in boxes if b.group == "spell_slots"],
+        "slots": [_row(b) for b in slots],
         "pact": _row(pact) if pact else None,
         "spell_levels": levels,
         "spell_show_source": show_source,
-        "feature_groups": groups,
-        "items": [_row(b) for b in boxes if b.group == "items"],
+        "spell_groups": _spell_groups(levels, slots),
+        "is_caster": bool(tracker.reference.get("casting") or tracker.spells or slots or pact),
+        "feature_groups": first,
+        "feature_groups_more": more,
+        "items": [_row(b) for b in items],
+        "inventory": _inventory(character, items),
+        "coins": coin_summary(character).parts if character is not None else (),
+        "item_blank_lines": range(6),
         "death": range(3),
         "condition_lines": range(3),
-        "note_lines": range(8),
+        "note_lines": range(5),
     }
