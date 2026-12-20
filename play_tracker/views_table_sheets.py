@@ -94,7 +94,7 @@ def table_sheets_print(request, club_slug):
         return HttpResponse(status=204)
     preload_builds(chosen)
     today = timezone.localdate()
-    sheets = [printing.sheet_context(tracker_for(c), today) for c in chosen]
+    sheets = [printing.sheet_context(tracker_for(c), today, character=c) for c in chosen]
     session = _session(request)
     if session:
         back_url = reverse("play_sessions:session_detail", args=[request.club.slug, session.pk])

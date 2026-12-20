@@ -15,7 +15,7 @@ from core import request_memo
 from items.models import Item
 from ledger import services as ledger_services
 from player_characters.sheet import ability_modifier, format_modifier
-from spells import casting, picks
+from spells import casting, grants, picks
 
 SNAPSHOT_VERSION = 1
 ITEM_COUNT_MAX = 30
@@ -49,6 +49,7 @@ class SpellRow:
     concentration: bool = False
     ritual: bool = False
     own: str = ""
+    always: bool = False
 
 
 @dataclass(frozen=True)
@@ -102,19 +103,31 @@ def spell_levels(tracker):
 def _spell_rows(character, state, shown):
     """Return a row for each pick of a current casting source."""
     by_key = {s.key: s for s in casting.sources(character, build=state)}
-    rows = [
-        SpellRow(
-            pick.spell_id,
-            pick.spell.name,
-            pick.spell.level,
-            pick.source_key,
-            by_key[pick.source_key].label,
-            bool(pick.spell.concentration),
-            bool(pick.spell.ritual),
-            casting.own_number(pick.spell, by_key[pick.source_key], shown),
-        )
+    selected = {
+        (pick.source_key, pick.spell_id): (pick.spell, False)
         for pick in picks.for_character(character)
         if pick.source_key in by_key
+    }
+    selected.update(
+        {
+            (grant.source_key, grant.spell.pk): (grant.spell, True)
+            for grant in grants.for_character(character, build=state)
+            if grant.always_prepared and grant.source_key in by_key
+        }
+    )
+    rows = [
+        SpellRow(
+            spell.pk,
+            spell.name,
+            spell.level,
+            source_key,
+            by_key[source_key].label,
+            bool(spell.concentration),
+            bool(spell.ritual),
+            casting.own_number(spell, by_key[source_key], shown),
+            always=always,
+        )
+        for (source_key, _), (spell, always) in selected.items()
     ]
     return sorted(rows, key=lambda r: (r.level, r.name.lower(), r.source))
 

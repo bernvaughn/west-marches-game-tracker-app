@@ -153,7 +153,7 @@ def print_session_pack(request, club_slug, pk):
     include_map = options["map"] and feature_enabled(request.club, "map")
 
     sheet = (
-        printing.sheet_context(tracker_for(character), timezone.localdate())
+        printing.sheet_context(tracker_for(character), timezone.localdate(), character=character)
         if include_sheet
         else None
     )
