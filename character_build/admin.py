@@ -12,6 +12,7 @@ from .models import (
     HitPointChange,
     HitPointLevel,
     HitPointRule,
+    NewCharacterRoll,
     NumberAdjustment,
     NumberAdjustmentChange,
     ProficiencyMark,
@@ -130,6 +131,12 @@ class AbilityRollAdmin(_ReadOnlyAdmin):
     search_fields = ["character__name"]
     date_hierarchy = "at"
     list_select_related = ["character", "by"]
+
+
+@admin.register(NewCharacterRoll)
+class NewCharacterRollAdmin(_ReadOnlyAdmin):
+    list_display = ["membership", "formula", "totals", "character", "at"]
+    list_select_related = ["membership", "character"]
 
 
 @admin.register(AbilityScoreChange)
