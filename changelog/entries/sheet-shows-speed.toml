@@ -1,0 +1,4 @@
+summary = "The character sheet and a new play copy show the walking speed of your species."
+audience = "everyone"
+stories = ["U832"]
+agent_fields = ["get_play_copy.snapshot.reference.speed"]

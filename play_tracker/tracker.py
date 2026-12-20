@@ -277,6 +277,7 @@ def _reference(character, state, shown):
                 "modifier": format_modifier(ability_modifier(score)),
             }
         )
+    species = character.species_option
     features = []
     for row in build_module.active_features(character, build=state):
         if row.feature is None or not (row.feature.level_table or row.feature.formulas):
@@ -288,7 +289,7 @@ def _reference(character, state, shown):
         "ac": shown[("ac", "")].total,
         "initiative": format_modifier(shown[("initiative", "")].total),
         "passive_perception": shown[("passive_perception", "")].total,
-        "speed": None,
+        "speed": species.speed if species is not None else None,
         "abilities": abilities,
         "features": features,
         "saves": [

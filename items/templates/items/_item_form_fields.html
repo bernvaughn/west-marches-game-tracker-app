@@ -5,6 +5,10 @@
   <summary>Armor: base AC, Dexterity and AC bonus</summary>
   {% for field in form.armor_fields %}{% include "forms/field.html" with field=field %}{% endfor %}
 </details>
+<details class="mt-3 mb-3" data-item-weapon{% if form.weapon_open %} open{% endif %}>
+  <summary>Weapon: damage, properties, range and mastery</summary>
+  {% for field in form.weapon_fields %}{% include "forms/field.html" with field=field %}{% endfor %}
+</details>
 <details class="mt-3 mb-3" data-item-advanced{% if form.advanced_open %} open{% endif %}>
   <summary>Advanced: stacking and leftovers</summary>
   {% for field in form.advanced_fields %}{% include "forms/field.html" with field=field %}{% endfor %}

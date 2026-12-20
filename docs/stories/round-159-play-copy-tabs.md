@@ -1,6 +1,6 @@
-## Round 158: The play copy in tabs (2026-12-20)
+## Round 159: The play copy in tabs (2026-12-20)
 
-**U841 A player finds every number in tabs on the play copy.** As a player at the table, I want the play copy to show my AC, initiative, passive Perception, speed and ability scores above tabs for Track, Stats, Spells, Features and Notes, so that I do not go back to the sheet to look things up. *(play_tracker)*
+**U843 A player finds every number in tabs on the play copy.** As a player at the table, I want the play copy to show my AC, initiative, passive Perception, speed and ability scores above tabs for Track, Stats, Spells, Features and Notes, so that I do not go back to the sheet to look things up. *(play_tracker)*
 
 - A strip above the tabs shows AC, initiative, passive Perception, speed (a dash while empty) and the six abilities with modifiers.
 - Track opens first and holds HP, death saves, Undo, hit dice, feature and item circles, and rests.

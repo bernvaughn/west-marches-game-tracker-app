@@ -60,6 +60,7 @@ CONDITIONS = [
     ("no_armor", "While wearing no armor"),
     ("no_shield", "While carrying no shield"),
     ("no_armor_no_shield", "While wearing no armor and carrying no shield"),
+    ("while_on", "While the feature is on"),
 ]
 CONDITION_KEYS = frozenset(key for key, _label in CONDITIONS)
 _CONDITION_TEXT = {
@@ -67,7 +68,21 @@ _CONDITION_TEXT = {
     "no_armor": "while wearing no armor",
     "no_shield": "while carrying no shield",
     "no_armor_no_shield": "while wearing no armor and carrying no shield",
+    "while_on": "while the feature is on",
 }
+_WHILE_ON_TARGETS = frozenset(
+    {
+        "ability",
+        "ac",
+        "max_hp",
+        "initiative",
+        "passive_perception",
+        "skill",
+        "save",
+        "spell_attack",
+        "spell_dc",
+    }
+)
 
 EFFECT_FIELDS = frozenset(
     {"id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition"}
@@ -201,7 +216,7 @@ def choice_effects(effects):
     return [e for e in effects or [] if isinstance(e, dict) and e.get("key") == CHOICE]
 
 
-def effect_errors(effects, *, source_kind, choice_kind=""):
+def effect_errors(effects, *, source_kind, choice_kind="", state_name=""):
     """Check a list of effects. Return a list of messages, empty when valid.
 
     Args:
@@ -209,6 +224,7 @@ def effect_errors(effects, *, source_kind, choice_kind=""):
         source_kind: ``feat``, ``option`` or ``feature``.
         choice_kind: For a feature, its choice kind. A feature with a choice kind
             cannot hold a player choice, because its slots already hold the pick.
+        state_name: The feature's state name. A ``while_on`` effect needs one.
     """
     if not isinstance(effects, list):
         return ["Effects must be a list."]
@@ -217,12 +233,12 @@ def effect_errors(effects, *, source_kind, choice_kind=""):
         errors.append(f"An item has at most {EFFECTS_MAX} effects.")
     seen_ids = set()
     for n, effect in enumerate(effects, start=1):
-        for message in _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
+        for message in _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name):
             errors.append(f"Effect {n}: {message}")
     return errors
 
 
-def _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
+def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""):
     if not isinstance(effect, dict):
         return ["Not a valid effect."]
     errors = []
@@ -253,7 +269,9 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
     if target is not None:
         errors.extend(_key_errors(effect, target, key, choice_kind))
     if amount is not None:
-        errors.extend(_amount_errors(effect, amount, target))
+        errors.extend(_amount_errors(effect, amount, target, condition))
+    if condition == "while_on":
+        errors.extend(_while_on_errors(target, amount, state_name))
     if target is not None and target.key == "ac_base":
         if amount is not None and amount not in _AC_BASE_AMOUNTS:
             errors.append(
@@ -330,7 +348,18 @@ def _choose_errors(choose, target):
     return errors
 
 
-def _amount_errors(effect, amount, target):
+def _while_on_errors(target, amount, state_name):
+    errors = []
+    if not state_name:
+        errors.append("While on needs a feature with a state name.")
+    if target is not None and target.key not in _WHILE_ON_TARGETS:
+        errors.append("While on does not work for this target.")
+    if amount in ("proficient", "expertise"):
+        errors.append("While on does not work with proficiency or expertise.")
+    return errors
+
+
+def _amount_errors(effect, amount, target, condition="always"):
     errors = []
     value = effect.get("value", 0)
     if amount == "flat_base":
@@ -359,7 +388,9 @@ def _amount_errors(effect, amount, target):
             errors.append("Proficiency is only for a skill or a saving throw.")
         if amount == "expertise" and target_key != "skill":
             errors.append("Expertise is only for a skill.")
-        if amount == "advantage" and target_key != "initiative":
+        if amount == "advantage" and target_key == "save" and condition != "while_on":
+            errors.append("Advantage on a save needs the condition while the feature is on.")
+        elif amount == "advantage" and target_key not in ("initiative", "save"):
             errors.append("Advantage is only for initiative.")
         if amount == "resistance" and target_key != "resistance":
             errors.append("Resistance is only for damage resistance.")

@@ -1,0 +1,200 @@
+import pytest
+
+from character_build.attacks import attack_rows
+from items.models import Item, ItemTag
+from ledger.services import Line, record
+
+pytestmark = [pytest.mark.story("U837"), pytest.mark.django_db]
+
+
+def make(club, name, **fields):
+    return Item.objects.create(club=club, name=name, **fields)
+
+
+def give(character, item, n=1):
+    record(character, "award", [Line(item=item, quantity=n)])
+
+
+@pytest.fixture
+def hero(character):
+    character.level = 1
+    character.strength = 16
+    character.dexterity = 10
+    character.save()
+    return character
+
+
+def longsword(club):
+    return make(
+        club,
+        "Longsword",
+        weapon_category="martial_melee",
+        damage_dice="1d8",
+        damage_type="slashing",
+        versatile_dice="1d10",
+    )
+
+
+def test_longsword(club, hero):
+    give(hero, longsword(club))
+    (row,) = attack_rows(hero)
+    assert row.bonus == 5
+    assert row.bonus_text == "+5"
+    assert row.damage == "1d8+3 slashing"
+    assert row.versatile_damage == "1d10+3"
+    assert row.ability == "str"
+    assert row.working == "Strength +3, proficiency +2"
+    assert row.as_dict()["name"] == "Longsword"
+
+
+def test_finesse_picks_higher_dex(club, hero):
+    hero.dexterity = 18
+    hero.save()
+    give(
+        hero,
+        make(
+            club,
+            "Rapier",
+            weapon_category="martial_melee",
+            damage_dice="1d8",
+            damage_type="piercing",
+            weapon_properties="finesse",
+        ),
+    )
+    (row,) = attack_rows(hero)
+    assert row.ability == "dex"
+    assert row.bonus == 6
+
+
+def test_ranged_uses_dex(club, hero):
+    hero.dexterity = 14
+    hero.save()
+    give(
+        hero,
+        make(
+            club,
+            "Longbow",
+            weapon_category="martial_ranged",
+            damage_dice="1d8",
+            damage_type="piercing",
+        ),
+    )
+    (row,) = attack_rows(hero)
+    assert row.ability == "dex"
+    assert row.damage == "1d8+2 piercing"
+
+
+def test_thrown_uses_strength(club, hero):
+    hero.dexterity = 18
+    hero.save()
+    give(
+        hero,
+        make(
+            club,
+            "Handaxe",
+            weapon_category="simple_melee",
+            damage_dice="1d6",
+            damage_type="slashing",
+            weapon_properties="light,thrown",
+            range_normal_ft=20,
+            range_long_ft=60,
+        ),
+    )
+    (row,) = attack_rows(hero)
+    assert row.ability == "str"
+
+
+def test_magic_tag_adds_to_both(club, hero):
+    item = longsword(club)
+    item.tags.add(ItemTag.objects.create(club=club, name="+1"))
+    give(hero, item)
+    (row,) = attack_rows(hero)
+    assert row.bonus == 6
+    assert row.damage == "1d8+4 slashing"
+    assert row.working == "Strength +3, proficiency +2, magic +1"
+
+
+def test_flat_damage(club, hero):
+    hero.dexterity = 14
+    hero.save()
+    give(
+        hero,
+        make(
+            club,
+            "Blowgun",
+            weapon_category="simple_ranged",
+            damage_dice="1",
+            damage_type="piercing",
+        ),
+    )
+    (row,) = attack_rows(hero)
+    assert row.damage == "1+2 piercing"
+
+
+def test_negative_modifier(club, hero):
+    hero.strength = 8
+    hero.save()
+    give(hero, longsword(club))
+    (row,) = attack_rows(hero)
+    assert row.damage == "1d8−1 slashing"
+
+
+def test_net_has_no_damage(club, hero):
+    give(hero, make(club, "Net", weapon_category="martial_ranged"))
+    (row,) = attack_rows(hero)
+    assert row.damage == ""
+    assert row.versatile_damage == ""
+
+
+def test_blank_score(club, hero):
+    hero.strength = None
+    hero.save()
+    give(hero, longsword(club))
+    (row,) = attack_rows(hero)
+    assert row.bonus is None
+    assert row.bonus_text == ""
+    assert row.damage == "1d8 slashing"
+
+
+def test_no_longer_owned(club, hero):
+    item = longsword(club)
+    give(hero, item)
+    record(hero, "consumed", [Line(item=item, quantity=-1)])
+    assert attack_rows(hero) == []
+
+
+def test_non_weapon_gives_no_row(club, hero, item):
+    give(hero, item)
+    assert attack_rows(hero) == []
+
+
+def test_2014_club_shows_no_mastery(club, hero):
+    item = longsword(club)
+    item.mastery = "sap"
+    item.save()
+    give(hero, item)
+    hero.rules_edition = "2014"
+    hero.save()
+    (row,) = attack_rows(hero)
+    assert "Mastery" not in row.properties
+    hero.rules_edition = "2024"
+    hero.save()
+    (row,) = attack_rows(hero)
+    assert "Mastery: Sap" in row.properties
+
+
+def test_query_count_is_flat(club, hero, django_assert_max_num_queries):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    give(hero, longsword(club))
+    with CaptureQueriesContext(connection) as one:
+        attack_rows(hero)
+    for name in ("Axe", "Mace"):
+        item = make(club, name, weapon_category="simple_melee", damage_dice="1d6", damage_type="x")
+        item.tags.add(ItemTag.objects.create(club=club, name=f"+1 {name}"))
+        give(hero, item)
+    with CaptureQueriesContext(connection) as three:
+        rows = attack_rows(hero)
+    assert len(rows) == 3
+    assert len(three) <= len(one)
