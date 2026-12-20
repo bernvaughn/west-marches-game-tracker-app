@@ -9,7 +9,7 @@ import dataclasses
 import secrets
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from core import dice
@@ -18,7 +18,7 @@ from player_characters.models import Character
 
 from . import ability_methods, choices, numbers
 from . import undo as undo_rules
-from .models import AbilityRoll, AbilityScoreChange, ClubAbilityRules
+from .models import AbilityRoll, AbilityScoreChange, ClubAbilityRules, NewCharacterRoll
 
 _SWITCH = {
     "roll": "roll_on",
@@ -161,6 +161,70 @@ def roll(character, *, by, note="", rng=None):
         )
 
 
+def methods_for_new(membership):
+    """Return the methods the club switched on, in ``METHODS`` order. Staff get no extras."""
+    saved = rules_for(membership.club)
+    return [m for m in ability_methods.METHODS if getattr(saved, _SWITCH[m])]
+
+
+def open_new_roll(membership):
+    """Return this member's open new-character roll, or None."""
+    return NewCharacterRoll.objects.filter(membership=membership, character__isnull=True).first()
+
+
+def roll_new(membership, rng=None):
+    """Return the open roll, or roll six scores and keep them as the open roll.
+
+    Raises:
+        ValidationError: when there is no open roll and the club has roll off.
+    """
+    existing = open_new_roll(membership)
+    if existing is not None:
+        return existing
+    rules = rules_for(membership.club)
+    if not rules.roll_on:
+        raise ValidationError("You cannot roll here.")
+    source = rng or secrets.SystemRandom()
+    results = [dice.roll(rules.roll_formula, source) for _ in range(6)]
+    try:
+        with transaction.atomic():
+            return NewCharacterRoll.objects.create(
+                membership=membership,
+                formula=dice.short(rules.roll_formula),
+                results=[r.as_dict() for r in results],
+                totals=[r.total for r in results],
+            )
+    except IntegrityError:
+        existing = open_new_roll(membership)
+        if existing is None:
+            raise
+        return existing
+
+
+def claim_new_roll(character, membership):
+    """Give the character the member's open roll as an ``AbilityRoll``. None if no open roll."""
+    with transaction.atomic():
+        open_roll = (
+            NewCharacterRoll.objects.select_for_update()
+            .filter(membership=membership, character__isnull=True)
+            .first()
+        )
+        if open_roll is None:
+            return None
+        kept = AbilityRoll.objects.create(
+            character=character,
+            formula=open_roll.formula,
+            results=open_roll.results,
+            totals=open_roll.totals,
+            at=open_roll.at,
+            by=membership,
+            note="Rolled on the new-character form",
+        )
+        open_roll.character = character
+        open_roll.save(update_fields=["character"])
+        return kept
+
+
 def preview(character, method, scores, *, build=None):
     """Return a ``numbers.Change`` for each number that moves. Writes nothing."""
     state = build if build is not None else numbers._state_of(character)
@@ -288,10 +352,14 @@ __all__ = [
     "can_roll",
     "can_undo",
     "history",
+    "claim_new_roll",
     "latest_roll",
     "methods_for",
+    "methods_for_new",
+    "open_new_roll",
     "preview",
     "roll",
+    "roll_new",
     "rules_for",
     "undo",
 ]

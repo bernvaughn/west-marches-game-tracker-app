@@ -265,6 +265,44 @@ class AbilityRoll(AppendOnlyModel):
         return f"{self.character} rolled {self.formula} at {self.at}"
 
 
+class NewCharacterRoll(models.Model):
+    """A roll a member made on the new-character form, before the character exists.
+
+    A member has at most one open roll. The character takes it when it is saved.
+    """
+
+    club_path = "membership__club"
+
+    membership = models.ForeignKey(
+        "accounts.Membership", on_delete=models.CASCADE, related_name="+"
+    )
+    formula = models.CharField(max_length=20)
+    results = models.JSONField(default=list, db_default=[])
+    totals = models.JSONField(default=list, db_default=[])
+    at = models.DateTimeField(default=timezone.now)
+    character = models.OneToOneField(
+        "player_characters.Character",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["membership"],
+                condition=Q(character__isnull=True),
+                name="character_build_ncr_one_open",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.membership} rolled {self.formula} at {self.at}"
+
+
 class AbilityScoreChange(AppendOnlyModel):
     """Append-only history of a character's ability score method and base scores."""
 
