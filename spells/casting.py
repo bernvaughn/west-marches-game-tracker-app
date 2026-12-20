@@ -42,6 +42,7 @@ class CastingSource:
     class_level: int
     feature: object
     edition: str = DEFAULT_EDITION
+    list_class_id: object = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,10 @@ def sources(character, *, build=None):
         if source_key in found:
             continue
         feature = source.obj if hasattr(source.obj, "level_table") else source.feature
+        list_class_id = source.class_id
+        subclass = state.chosen_subclasses.get(source.class_id)
+        if subclass is not None and subclass.spell_list_class_id:
+            list_class_id = subclass.spell_list_class_id
         found[source_key] = CastingSource(
             source_key,
             label,
@@ -99,6 +104,7 @@ def sources(character, *, build=None):
             _class_level(state, source.class_id),
             feature,
             edition,
+            list_class_id,
         )
     return list(found.values())
 

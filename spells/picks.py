@@ -51,8 +51,8 @@ def available(character, source, list):
         spells = spells.filter(level=0)
     else:
         spells = spells.filter(level__gte=1, level__lte=casting.max_spell_level(source))
-    if source.class_id is not None:
-        spells = spells.filter(Q(classes=source.class_id) | Q(classes__isnull=True))
+    if source.list_class_id is not None:
+        spells = spells.filter(Q(classes=source.list_class_id) | Q(classes__isnull=True))
     return spells.distinct().order_by("level", "name")
 
 
