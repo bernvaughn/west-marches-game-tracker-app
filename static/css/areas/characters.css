@@ -482,3 +482,11 @@
   color: var(--wm-text-muted);
   font-size: var(--wm-text-sm);
 }
+
+@media (max-width: 575.98px) {
+  .wm-spell-details > summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--wm-size-touch);
+  }
+}
