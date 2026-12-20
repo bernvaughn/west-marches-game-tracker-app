@@ -13,6 +13,7 @@ from items import demo as items_demo
 from items.enchantment_seed import seed_club_enchantments
 from items.srd_armor import seed_srd_armor
 from items.srd_tags import tag_srd_items
+from items.srd_weapons import seed_srd_weapons
 from items.tags import seed_club_tags
 from ledger import demo as ledger_demo
 from mail import demo as mail_demo
@@ -75,6 +76,7 @@ class Command(BaseCommand):
 
             # SRD armor numbers are a club-level definition, as in seed_new_club.
             seed_srd_armor(club)
+            seed_srd_weapons(club)
 
             # Item tags are a club-level definition: new clubs get them via seed_new_club,
             # so the demo club gets them here too (parity fix). Runs after items exist so

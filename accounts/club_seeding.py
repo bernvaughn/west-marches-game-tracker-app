@@ -9,6 +9,7 @@ from character_options.srd_seed import seed_srd_features
 from items.enchantment_seed import seed_club_enchantments
 from items.srd_armor import seed_srd_armor
 from items.srd_tags import tag_srd_items
+from items.srd_weapons import seed_srd_weapons
 from items.tags import seed_club_tags
 from map.xp import copy_default_xp_table
 from play_sessions.models import NEW_CLUB_AWARD_POINTS, SessionSettings
@@ -56,7 +57,8 @@ def seed_new_club(club) -> dict:
                  "item_tags": {"tags_created": [str], "srd_items": <SrdTagResult>,
                                "enchantments": <EnchantmentSeedResult>},
                  "general_store_departments": <DepartmentSeedResult>,
-                 "item_armor": <ArmorSeedResult>}``.
+                 "item_armor": <ArmorSeedResult>,
+                 "item_weapons": <WeaponSeedResult>}``.
     """
     copy_default_xp_table(club)
     options = seed_default_options(club)
@@ -65,6 +67,7 @@ def seed_new_club(club) -> dict:
     starting_equipment = seed_default_starting_equipment(club)
     general_store = seed_default_general_store(club)
     item_armor = seed_srd_armor(club)
+    item_weapons = seed_srd_weapons(club)
     tags_created = seed_club_tags(club)
     srd_result = tag_srd_items(club)
     enchantment_result = seed_club_enchantments(club)
@@ -85,4 +88,5 @@ def seed_new_club(club) -> dict:
         },
         "general_store_departments": department_result,
         "item_armor": item_armor,
+        "item_weapons": item_weapons,
     }
