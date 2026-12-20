@@ -1,7 +1,7 @@
 from django import template
 
-from player_characters import setup
-from player_characters.access import can_edit_character
+from player_characters import life, setup
+from player_characters.access import can_edit_character, owns_character
 
 register = template.Library()
 
@@ -44,3 +44,14 @@ def setup_actions(context, character, key, submit_label, cancel_url=None):
         "skip_url": following.url if following else setup.hub_url(character),
         "sheet_url": sheet,
     }
+
+
+@register.simple_tag(takes_context=True)
+def setup_banner(context, character):
+    """Setup progress for the owner of a character still in setup, else None."""
+    request = context.get("request")
+    if not (character.setup_open and request and life.can_act(character)):
+        return None
+    if not owns_character(request.user, character):
+        return None
+    return setup.progress(character)
