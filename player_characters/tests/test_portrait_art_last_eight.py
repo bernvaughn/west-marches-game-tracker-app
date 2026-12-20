@@ -8,14 +8,14 @@ from player_characters import portraits
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
 LAST_EIGHT = (
-    "halfling_rogue",
-    "tiefling_sorcerer",
-    "tiefling_warlock",
-    "gnome_wizard",
-    "goliath_fighter",
-    "gnome_rogue",
-    "dwarf_cleric",
-    "human_wizard",
+    "halfling_2",
+    "tiefling_1",
+    "tiefling_2",
+    "gnome_1",
+    "goliath_1",
+    "gnome_2",
+    "dwarf_2",
+    "human_3",
 )
 BANNED = ("stroke", "style=", "class=", "transform", "<text")
 

@@ -15,7 +15,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U608")]
 def cast(club, player):
     owner = Membership.objects.get(user=player, club=club)
     set_char = Character.objects.create(
-        club=club, owner=owner, name="Aria", portrait="dwarf_fighter", portrait_color="forest"
+        club=club, owner=owner, name="Aria", portrait="dwarf_1", portrait_color="forest"
     )
     plain = Character.objects.create(club=club, owner=owner, name="Wren")
     return set_char, plain
@@ -43,14 +43,14 @@ def test_sheet_shows_portrait(club, player, cast, login):
     html = _get(login(player), _sheet(club, cast[0]))
     header = html.split('class="wm-sheet-header"', 1)[1].split("</header>", 1)[0]
     assert "wm-portrait--lg wm-portrait--forest" in header
-    assert "dwarf_fighter.svg#art" in header
+    assert "dwarf_1.svg#art" in header
 
 
 def test_sheet_without_portrait_shows_initial(club, player, cast, login):
     html = _get(login(player), _sheet(club, cast[1]))
     header = html.split('class="wm-sheet-header"', 1)[1].split("</header>", 1)[0]
     assert "wm-portrait--lg wm-portrait--crimson wm-portrait--initial" in header
-    assert "dwarf_fighter.svg" not in header
+    assert "dwarf_1.svg" not in header
 
 
 def test_dashboard_header_and_switch_menu(club, player, cast, login):
@@ -92,7 +92,21 @@ def test_portrait_adds_no_queries(club, player, cast, login, page):
     url = _sheet(club, character) if page == "sheet" else _dashboard(club)
     _get(client, url)
     before = _count(client, url)
-    character.portrait = "dwarf_fighter"
+    character.portrait = "dwarf_1"
     character.portrait_color = "forest"
     character.save()
     assert _count(client, url) == before
+
+
+@pytest.mark.story("U813")
+@pytest.mark.parametrize("page", ["sheet", "dashboard"])
+def test_saved_alias_draws_canonical_portrait(club, player, cast, login, page):
+    character = cast[0]
+    character.portrait = "dwarf_fighter"
+    character.save(update_fields=["portrait"])
+    client = login(player)
+    _select(client, club, character)
+    url = _sheet(club, character) if page == "sheet" else _dashboard(club)
+    html = _get(client, url)
+    assert "dwarf_1.svg#art" in html
+    assert "dwarf_fighter.svg" not in html

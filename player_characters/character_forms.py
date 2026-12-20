@@ -106,33 +106,16 @@ class PortraitSelect(forms.RadioSelect):
         return option
 
 
-def _matched_heading(species, char_class, matches):
-    names = []
-    if species and any(s.species.lower() == species.strip().lower() for s in matches):
-        names.append(species.strip())
-    if char_class and any(s.char_class.lower() == char_class.strip().lower() for s in matches):
-        names.append(char_class.strip())
-    return "Matches " + " or ".join(names)
-
-
-def portrait_choices(species, char_class):
-    """Grouped radio choices: matches for the species or class first, then the rest."""
-    ordered = portraits.ordered_for(species, char_class)
-    species_key = (species or "").strip().lower()
-    class_key = (char_class or "").strip().lower()
-    matches = [
-        s for s in ordered if s.species.lower() == species_key or s.char_class.lower() == class_key
-    ]
-    rest = [s for s in ordered if s not in matches]
+def portrait_choices(species):
+    """Group radio choices by whether they match the species."""
+    ordered = portraits.ordered_for(species)
+    matches = portraits.in_set(portraits.set_key_for_name(species))
     none = ("", "No portrait")
     if not matches:
-        return [("All portraits", [none, *[(s.key, s.label) for s in rest]])]
+        return [("All portraits", [none, *[(s.key, s.label) for s in ordered]])]
     return [
-        (
-            _matched_heading(species, char_class, matches),
-            [none, *[(s.key, s.label) for s in matches]],
-        ),
-        ("All other portraits", [(s.key, s.label) for s in rest]),
+        (f"Matches {species.strip()}", [none, *[(s.key, s.label) for s in matches]]),
+        ("All other portraits", [(s.key, s.label) for s in ordered if s not in matches]),
     ]
 
 
@@ -205,6 +188,13 @@ class CharacterForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
         }
+
+    def clean_portrait(self):
+        value = self.cleaned_data["portrait"]
+        key = portraits.canonical(value)
+        if value and not key:
+            raise forms.ValidationError("Select a valid portrait.", code="invalid_choice")
+        return key
 
     def clean_portrait_color(self):
         return (
@@ -331,10 +321,9 @@ class CharacterForm(forms.ModelForm):
             self.fields[ability_name].widget.attrs["aria-describedby"] = ABILITY_HELP_ID
 
         if "portrait" in self.fields:
-            self.fields["portrait"].choices = portrait_choices(
-                self.instance.species, self.instance.char_class
-            )
             widget = self.fields["portrait"].widget
+            widget.choices = portrait_choices(self.instance.species)
+            self.initial["portrait"] = portraits.canonical(self.initial.get("portrait"))
             widget.color = self.instance.portrait_color or portraits.DEFAULT_COLOR
             widget.character_name = self.instance.name
             self.fields["portrait_color"].required = False
