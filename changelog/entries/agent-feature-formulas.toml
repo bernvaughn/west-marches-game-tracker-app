@@ -1,0 +1,4 @@
+summary = "Agents can propose feature formulas that use level and ability modifiers. Club admins can review the formulas before approving them."
+audience = "admin"
+stories = ["A107"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update", "propose_subclass", "list_option_features"]
