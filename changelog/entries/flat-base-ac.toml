@@ -1,0 +1,11 @@
+summary = "Club admins can set a flat AC base that ignores Dexterity, such as AC 17 for Tortle Natural Armor. The sheet uses it when it is the highest eligible base."
+audience = "admin"
+stories = ["U817"]
+agent_fields = [
+    "propose_option_feature.effects",
+    "propose_option_feature.options.effects",
+    "propose_option_feature_update.effects",
+    "propose_option_feature_update.options.effects",
+    "propose_feat.effects",
+    "propose_feat_update.effects",
+]

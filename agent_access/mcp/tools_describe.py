@@ -161,6 +161,12 @@ def _effects_rule() -> str:
         '"amount":"fixed","value":1,"cap":20}. '
         'Example, Tough: {"target":"max_hp","amount":"per_level","value":2}. '
         'Example, Feral Instinct: {"target":"initiative","amount":"advantage","value":0}. '
+        "target ac_base uses 10 + Dex plus a fixed or ability_mod amount. An amount of "
+        f"flat_base with value 1 to {effect_rules.VALUE_MAX} sets the full base and ignores Dex. "
+        "Both formulas require no_armor or no_armor_no_shield. "
+        "The sheet uses the highest eligible base and adds the shield bonus if worn. "
+        'Example, Tortle Natural Armor: {"target":"ac_base","amount":"flat_base",'
+        '"value":17,"condition":"no_armor"}. '
         "target spellcasting gives a casting ability as its key and takes only the amounts "
         "full_caster, half_caster, third_caster, pact_magic or no_slots. Example, Wizard: "
         '{"target":"spellcasting","key":"intelligence","amount":"full_caster"}. '

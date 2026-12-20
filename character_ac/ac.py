@@ -61,6 +61,8 @@ def _unarmored(dex):
 
 def _formula(entry, dex):
     effect = entry.effect
+    if effect["amount"] == "flat_base":
+        return Candidate(entry.label, entry.amount, str(entry.amount))
     if effect["amount"] == "ability_mod":
         name = _ABBR.get(effect.get("ability"), "")
     else:

@@ -21,8 +21,9 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     "effects": (
         "Effects",
         "List of effects, such as {target, key, amount, value}. See effects_rule in describe_mcp. "
-        "Target ac_base is an AC formula without armor: 10 + Dex + the amount "
-        "(ability_mod or fixed), with condition no_armor or no_armor_no_shield. "
+        "Target ac_base uses 10 + Dex plus an ability_mod or fixed amount. "
+        "Use flat_base with value 1 to 20 to set the whole base and ignore Dex. "
+        "Target ac_base needs condition no_armor or no_armor_no_shield. "
         "Target spellcasting takes the casting ability as its key and one of full_caster, "
         "half_caster, third_caster, pact_magic or no_slots as its amount.",
         None,
