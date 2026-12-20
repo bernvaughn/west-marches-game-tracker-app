@@ -4,7 +4,8 @@ import copy
 import re
 
 SHORT = frozenset({"short", "short_or_long"})
-LONG = SHORT | {"long"}
+SHORT_ONE = frozenset({"short_one"})
+LONG = SHORT | SHORT_ONE | {"long"}
 DAWN = frozenset({"dawn"})
 HP_GAIN_MAX = 999
 HIT_DICE = "hit_dice"
@@ -15,6 +16,7 @@ REST_CHOICES = (
         "confirm": "Take a short rest",
         "effect": (
             "Pact Magic slots and short-rest uses come back."
+            " Pools such as Rage get one use back."
             " Spend hit dice and add the HP you rolled."
         ),
     },
@@ -46,6 +48,18 @@ def _restore(state, snapshot, recharges):
             spent.pop(box["key"], None)
 
 
+def _restore_one(state, snapshot, recharges):
+    spent = state.get("spent", {})
+    for box in _boxes(snapshot):
+        if box.get("recharge") in recharges:
+            key = box["key"]
+            used = int(spent.get(key, 0))
+            if used > 1:
+                spent[key] = used - 1
+            else:
+                spent.pop(key, None)
+
+
 def _die_size(box):
     found = re.fullmatch(r"hd-d(\d+)", box["key"])
     return int(found.group(1)) if found else 0
@@ -65,6 +79,7 @@ def short_rest(state, snapshot, *, dice=None, hp_gained=0):
         spent[box["key"]] = used + min(want, box["count"] - used)
     state["hp"] = int(state.get("hp", 0)) + min(max(0, int(hp_gained)), HP_GAIN_MAX)
     _restore(state, snapshot, SHORT)
+    _restore_one(state, snapshot, SHORT_ONE)
     return state
 
 

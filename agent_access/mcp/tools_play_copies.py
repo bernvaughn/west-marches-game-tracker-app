@@ -32,7 +32,7 @@ def get_play_copy(ctx, character_id: int, play_copy_id: int | None = None) -> di
     - `state` = `hp`, `temp_hp`, `death` (`success`, `fail`) and `spent` (box key to count).
     - `boxes` = per box, in sheet order: `key`, `kind` (hit_dice, spell_slot, pact_slot,
       feature_use, item_use), `label`, `count`, `spent`, `left`, `recharge` (short, long,
-      short_or_long, dawn, hit_dice or blank), `group`.
+      short_or_long, short_one, dawn, hit_dice or blank), `group`.
     - `notes` (text), `conditions` (list of text).
     - `other_copies` = up to 10 other live copies of the character, newest first:
       `id`, `display_name`, `started_at`.

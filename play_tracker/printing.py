@@ -10,11 +10,17 @@ from .tracker import spell_levels
 PAGE_ONE_ROWS = 22
 
 FEATURE_GROUPS = (
-    ("Short rest", ("short", "short_or_long")),
+    ("Short rest", ("short", "short_or_long", "short_one")),
     ("Long rest", ("long",)),
     ("Dawn", ("dawn",)),
     ("No recharge", ("",)),
 )
+
+
+FEATURE_DETAILS = {
+    "short_or_long": "short or long",
+    "short_one": "one on short, all on long",
+}
 
 
 def mark_printed(*characters):
@@ -25,7 +31,7 @@ def mark_printed(*characters):
 
 
 def _row(box):
-    detail = "short or long" if box.recharge == "short_or_long" else box.detail
+    detail = FEATURE_DETAILS.get(box.recharge, box.detail)
     return {"label": box.label, "detail": detail, "count": box.count, "circles": range(box.count)}
 
 

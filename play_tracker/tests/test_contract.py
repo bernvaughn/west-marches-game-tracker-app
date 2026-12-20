@@ -55,10 +55,18 @@ def test_plain_character_has_no_spell_item_or_use_boxes(character):
 
 
 @pytest.mark.story("U758")
+@pytest.mark.story("U797")
 def test_feature_uses_sort_by_recharge(wiz):
     factories.features_for_each_recharge(wiz)
     boxes = [b for b in tracker_for(wiz).boxes if b.kind == "feature_use"]
-    assert [b.recharge for b in boxes] == ["short", "short_or_long", "long", "dawn", ""]
+    assert [b.recharge for b in boxes] == [
+        "short",
+        "short_or_long",
+        "short_one",
+        "long",
+        "dawn",
+        "",
+    ]
 
 
 @pytest.mark.story("U758")

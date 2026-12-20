@@ -123,6 +123,7 @@ RECHARGES = [
     ("short", "Short rest"),
     ("long", "Long rest"),
     ("short_or_long", "Short or long rest"),
+    ("short_one", "One on a short rest, all on a long rest"),
     ("dawn", "Dawn"),
 ]
 RECHARGE_KEYS = frozenset(key for key, _label in RECHARGES if key)

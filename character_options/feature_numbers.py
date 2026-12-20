@@ -12,6 +12,7 @@ _RECHARGE_LABELS = {
     "short": "short rest",
     "long": "long rest",
     "short_or_long": "short or long rest",
+    "short_one": "one on a short rest, all on a long rest",
     "dawn": "dawn",
 }
 _ABILITY_LABELS = {key: label for key, _short, label in ABILITIES}

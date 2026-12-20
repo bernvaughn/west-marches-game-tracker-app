@@ -336,3 +336,21 @@ def test_pool_restore_cost_through_proposal_tools(call, admin_pair, fighter):
     )
     assert err, res
     assert ProposedChange.objects.count() == 2
+
+
+@pytest.mark.story("U797")
+def test_tool_proposes_and_applies_short_one(call, fighter, admin_pair):
+    connection, secret = admin_pair
+    err, res = call(
+        secret,
+        "propose_option_feature",
+        source_type="classes",
+        source_id=fighter.pk,
+        name="Surge",
+        uses_kind="fixed",
+        uses_count=2,
+        recharge="short_one",
+    )
+    assert not err, res
+    changes.approve(ProposedChange.objects.get(), connection.user)
+    assert OptionFeature.objects.get(name="Surge").recharge == "short_one"
