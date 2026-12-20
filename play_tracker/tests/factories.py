@@ -10,7 +10,7 @@ from play_tracker.state import full_state
 from play_tracker.tracker import snapshot, tracker_for
 from spells.tests import factories as spell_factories
 
-RECHARGES = ("short", "long", "short_or_long", "dawn", "")
+RECHARGES = ("short", "long", "short_or_long", "short_one", "dawn", "")
 
 
 def wizard(club, owner, level=5, edition="2024"):

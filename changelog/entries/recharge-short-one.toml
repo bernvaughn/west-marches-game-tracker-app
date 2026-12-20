@@ -1,0 +1,4 @@
+summary = "Feature pools can now regain one use on a short rest and all uses on a long rest. The feature editor and agent tools offer this recharge option."
+audience = "everyone"
+stories = ["U796"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]

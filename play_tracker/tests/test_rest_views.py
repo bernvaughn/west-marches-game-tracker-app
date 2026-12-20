@@ -113,3 +113,18 @@ def test_page_has_confirm_and_inline_form(club, owner_m, login, player):
     inline = client.get(_page(club, copy) + "?rest=long").content.decode()
     assert 'id="pc-rest-long"' in inline
     assert 'id="pc-rest-short"' not in inline
+
+
+@pytest.mark.story("U796")
+def test_short_rest_restores_one_feature_use(club, owner_m, login, player):
+    wizard = factories.wizard(club, owner_m)
+    feature = factories.feature_with_uses(wizard, "short_one", count=3)
+    copy = factories.make_play_copy(wizard)
+    key = f"feature-{feature.pk}"
+    _spend(copy, owner_m, {key: 2})
+
+    response = login(player).post(_url(club, copy), {"rest": "short"})
+
+    assert response.status_code == 302
+    copy.refresh_from_db()
+    assert copy.state["spent"][key] == 1

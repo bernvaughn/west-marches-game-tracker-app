@@ -295,3 +295,21 @@ def test_table_uses_and_pool_create_update_and_refusal(club, fighter, admin_conn
 
     assert "resource" in _errors(club, CREATE, _create_raw(fighter, resource="nope"))
     assert "resource" in _errors(club, CREATE, _create_raw(fighter, resource="rage"))
+
+
+@pytest.mark.story("U796")
+def test_tool_proposes_and_applies_short_one(call, fighter, admin_pair):
+    connection, secret = admin_pair
+    err, res = call(
+        secret,
+        "propose_option_feature",
+        source_type="classes",
+        source_id=fighter.pk,
+        name="Surge",
+        uses_kind="fixed",
+        uses_count=2,
+        recharge="short_one",
+    )
+    assert not err, res
+    changes.approve(ProposedChange.objects.get(), connection.user)
+    assert OptionFeature.objects.get(name="Surge").recharge == "short_one"

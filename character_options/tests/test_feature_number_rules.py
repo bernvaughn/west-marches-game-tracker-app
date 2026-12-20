@@ -44,6 +44,7 @@ def test_blank_fields_are_valid():
         {"uses_kind": "proficiency"},
         {"uses_kind": "ability", "uses_ability": "wisdom"},
         {"recharge": "long"},
+        pytest.param({"recharge": "short_one"}, marks=pytest.mark.story("U796")),
         {"uses_kind": "fixed", "uses_count": 1, "recharge": "dawn"},
     ],
 )

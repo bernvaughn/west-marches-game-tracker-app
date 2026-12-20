@@ -81,7 +81,7 @@ def propose_option_feature(
     ability (an ability modifier, at least 1) or table (the first level table
     column, 0 to 30 or Unlimited, at the class level). `uses_count` is 1 to 20 for
     fixed and 0 for the others. `uses_ability` is an ability key and only for
-    kind ability. `recharge` is blank, short, long, short_or_long or dawn.
+    kind ability. `recharge` is blank, short, long, short_or_long, short_one or dawn.
     `restore_with` needs uses. Pass {"kind": "spell_slot", "min_level": 2}
     for a spell slot of level 2 or higher (set 1 to 9), or {"kind": "pact_slot"}
     for a Pact Magic slot. Omit it or pass {} for no cost.
@@ -212,7 +212,7 @@ def propose_option_feature_update(
     ability (an ability modifier, at least 1) or table (the first level table
     column, 0 to 30 or Unlimited, at the class level). `uses_count` is 1 to 20 for
     fixed and 0 for the others. `uses_ability` is an ability key and only for
-    kind ability. `recharge` is blank, short, long, short_or_long or dawn.
+    kind ability. `recharge` is blank, short, long, short_or_long, short_one or dawn.
     `restore_with` needs uses. Pass {"kind": "spell_slot", "min_level": 2}
     for a spell slot of level 2 or higher (set 1 to 9), or {"kind": "pact_slot"}
     for a Pact Magic slot. Pass {} to clear it. Omission keeps the current cost.

@@ -155,3 +155,13 @@ def test_table_uses_summary_and_pool_on_other_kinds():
     assert fn.uses_summary(f) == "Uses from the level table (Rage), long rest"
     fixed = feature(uses_kind="fixed", uses_count=2, recharge="short", resource="wild_shape")
     assert fn.uses_line(fixed, 2, None) == "2 uses (Wild Shape), short rest"
+
+
+@pytest.mark.story("U796")
+def test_short_one_recharge_label_and_uses_line():
+    recharge = "one on a short rest, all on a long rest"
+    assert fn.recharge_label("short_one") == recharge
+    pool = feature(
+        uses_kind="fixed", uses_count=2, recharge="short_one", resource="channel_divinity"
+    )
+    assert fn.uses_line(pool, 2, {}) == f"2 uses (Channel Divinity), {recharge}"

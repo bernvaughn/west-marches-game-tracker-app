@@ -238,7 +238,7 @@ CHARACTER_BUILD_RULE = (
     f"A feature can have uses: uses_kind is fixed ({rules.USES_MAX} at most), "
     "proficiency, ability (with an uses_ability) or table (the first level table column "
     "at the class level), and recharge is short, long, "
-    "short_or_long or dawn. With uses, set restore_with to a spell_slot with min_level "
+    "short_or_long, short_one or dawn. With uses, set restore_with to a spell_slot with min_level "
     "from 1 to 9, or a pact_slot. A resource names a class pool, such as rage or "
     "sorcery_points, and needs uses. level_table has columns and rows of text values by "
     f"level: {rules.TABLE_COLUMNS_MAX} columns, {rules.TABLE_ROWS_MAX} rows, a column "
