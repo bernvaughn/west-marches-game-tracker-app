@@ -42,7 +42,7 @@ def test_silhouette_and_name_in_left_slot(login, player, club, open_shop):
 @pytest.mark.story("U39")
 def test_every_key_has_a_file_and_no_strays():
     keys = set(Shop.Silhouette.values)
-    assert len(keys) == 10
+    assert len(keys) == 20
     assert all(finders.find(f"shops/silhouettes/{k}.svg") for k in keys)
     assert {p.stem for p in SVG_DIR.glob("*.svg")} == keys
 
@@ -59,7 +59,7 @@ def test_svg_one_style(key):
 
 
 @pytest.mark.story("U39")
-def test_picker_lists_all_ten(login, club_admin, club, shop):
+def test_picker_lists_every_choice(login, club_admin, club, shop):
     body = (
         login(club_admin)
         .get(reverse("shops:manage_edit", args=[club.slug, shop.pk]))
