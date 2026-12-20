@@ -190,8 +190,11 @@ def propose_bundle(
     ``enchantment_ref`` (a ref points to an earlier child). Stock entries may use
     ``enchantment_lines`` and ``lines[*].base_item_ref`` with ``enchantment_ref``.
 
-    Children are created in order: item retires first, then item updates, then
-    items, then enchantment retires, updates, enchantments and enchanted items, then
+    Children are created in order: new tags, character options, subclasses,
+    feats, features and spells first (one bundle holds up to 25 whole
+    subclasses, each with its features and their options), then item retires,
+    then item updates, then items, then enchantment retires, updates, enchantments
+    and enchanted items, then
     shops, then stock, then the rotation, then the action, then the
     quest and starting entries. Validation lets a later update or new item
     reuse a name that an earlier retire or rename freed. For example, retiring
