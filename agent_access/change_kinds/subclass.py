@@ -36,6 +36,7 @@ def subclass_fields(sub) -> dict:
     return {
         "subclass_id": sub.pk,
         "class_id": sub.character_class_id,
+        "spell_list_class_id": sub.spell_list_class_id,
         "name": sub.name,
         "edition": sub.edition,
         "description": sub.description,
@@ -44,16 +45,37 @@ def subclass_fields(sub) -> dict:
     }
 
 
-def find_subclass(club, subclass_id):
+def find_subclass(club, subclass_id, *, for_update=False):
     from character_options.models import Subclass
 
-    return Subclass.objects.for_club(club).filter(pk=subclass_id).first()
+    qs = Subclass.objects.for_club(club).filter(pk=subclass_id)
+    return (qs.select_for_update() if for_update else qs).first()
 
 
 def _find_class(club, class_id):
     from character_options.models import CharacterClass
 
     return CharacterClass.objects.for_club(club).filter(pk=class_id).first()
+
+
+def _check_spell_list_class(club, class_id, value, errors):
+    key = "spell_list_class_id"
+    if not _is_whole(value):
+        errors[key] = "Spell list class id must be a whole number."
+    elif value == 0:
+        return None
+    elif value == class_id:
+        errors[key] = "Use 0 for the class's own spell list."
+    elif _find_class(club, value) is None:
+        errors[key] = f"No class with id {value} in this club."
+    else:
+        return value
+    return None
+
+
+def _spell_list_text(club, class_id):
+    klass = _find_class(club, class_id) if class_id else None
+    return klass.name if klass else f"Class {class_id}" if class_id else "The class's own list"
 
 
 def _is_whole(value) -> bool:
@@ -188,7 +210,19 @@ def _clean_features(club, raw, edition, errors) -> list[dict]:
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"class_id", "name", "description", "sort_order", "edition", "features"}, errors)
+    _unknown(
+        raw,
+        {
+            "class_id",
+            "name",
+            "description",
+            "sort_order",
+            "edition",
+            "features",
+            "spell_list_class_id",
+        },
+        errors,
+    )
     class_id = raw.get("class_id")
     klass = None
     if not _is_whole(class_id):
@@ -210,6 +244,8 @@ def validate_create(club, raw: dict) -> dict:
         description = _check_description(raw["description"], errors)
     if "sort_order" in raw:
         _check_sort(raw["sort_order"], errors)
+    if "spell_list_class_id" in raw:
+        _check_spell_list_class(club, class_id, raw["spell_list_class_id"], errors)
     features = []
     if raw.get("features") is not None and edition is not None:
         features = _clean_features(club, raw["features"], edition, errors)
@@ -222,6 +258,8 @@ def validate_create(club, raw: dict) -> dict:
         cleaned["sort_order"] = raw["sort_order"]
     if features:
         cleaned["features"] = features
+    if "spell_list_class_id" in raw:
+        cleaned["spell_list_class_id"] = raw["spell_list_class_id"]
     return cleaned
 
 
@@ -245,6 +283,12 @@ def apply_create(change, actor):
         _coverage_errors(klass, edition, errors)
         if errors:
             raise ChangeInvalid(errors["edition"], errors=errors)
+    errors = {}
+    spell_list_class_id = _check_spell_list_class(
+        change.club, klass.pk, payload.get("spell_list_class_id", 0), errors
+    )
+    if errors:
+        _fail(errors)
     _raise_if_taken(klass.pk, name, edition)
     sort_order = payload.get("sort_order")
     if sort_order is None:
@@ -255,6 +299,7 @@ def apply_create(change, actor):
         sub = Subclass.objects.create(
             club=change.club,
             character_class=klass,
+            spell_list_class_id=spell_list_class_id,
             name=name,
             edition=edition,
             description=payload.get("description", ""),
@@ -283,6 +328,14 @@ def apply_create(change, actor):
                     effects=opt.get("effects", []),
                     sort_order=i,
                 )
+            if item.get("spells"):
+                errors = {}
+                spells = option_feature.clean_spells(
+                    change.club, item["spells"], fields, "subclasses", errors
+                )
+                if errors:
+                    _fail(errors)
+                option_feature.replace_spells(feature, spells)
             created.append(feature)
     change.applied = {
         **subclass_fields(sub),
@@ -345,6 +398,19 @@ def diff_create(change) -> list[DiffRow]:
         DiffRow("Active", "—", "Yes"),
         DiffRow("Features", "—", _features_text(payload.get("features"))),
     ]
+    if "spell_list_class_id" in payload:
+        rows.append(
+            DiffRow(
+                "Spell list", "—", _spell_list_text(change.club, payload["spell_list_class_id"])
+            )
+        )
+    spell_notes = [
+        f"{feature['name']}: {option_feature.spells_text(change.club, feature['spells'])}"
+        for feature in payload.get("features", [])
+        if feature.get("spells")
+    ]
+    if spell_notes:
+        rows.append(DiffRow("Spells", "—", "; ".join(spell_notes)))
     if klass is not None and not klass.features.filter(choice_kind="subclass").exists():
         rows.append(DiffRow("Subclass choice", "—", f"{klass.name} Subclass at level 3"))
     return rows
@@ -352,7 +418,14 @@ def diff_create(change) -> list[DiffRow]:
 
 # --- update ---
 
-_UPDATE_FIELDS = ("name", "edition", "description", "sort_order", "is_active")
+_UPDATE_FIELDS = (
+    "name",
+    "edition",
+    "description",
+    "sort_order",
+    "is_active",
+    "spell_list_class_id",
+)
 
 
 def validate_update(club, raw: dict) -> dict:
@@ -369,7 +442,8 @@ def validate_update(club, raw: dict) -> dict:
             errors["subclass_id"] = f"No subclass with id {subclass_id} in this club."
     if not any(f in raw for f in _UPDATE_FIELDS):
         errors["fields"] = (
-            "Give at least one of name, edition, description, sort_order or is_active."
+            "Give at least one of name, edition, description, sort_order, is_active "
+            "or spell_list_class_id."
         )
 
     values = {}
@@ -401,8 +475,13 @@ def validate_update(club, raw: dict) -> dict:
         else:
             errors["is_active"] = "Active must be true or false."
 
+    if "spell_list_class_id" in raw:
+        class_id = sub.character_class_id if sub else None
+        _check_spell_list_class(club, class_id, raw["spell_list_class_id"], errors)
+        values["spell_list_class_id"] = raw["spell_list_class_id"]
     if not errors and sub is not None:
         current = subclass_fields(sub)
+        current["spell_list_class_id"] = sub.spell_list_class_id or 0
         if all(current[k] == v for k, v in values.items()):
             errors["fields"] = "Nothing would change."
     if errors:
@@ -418,7 +497,10 @@ def snapshot_update(club, cleaned: dict) -> dict:
 def _save_fields(sub, values: dict) -> None:
     fields = []
     for key in _UPDATE_FIELDS:
-        if values.get(key) is not None:
+        if key == "spell_list_class_id" and key in values:
+            sub.spell_list_class_id = values[key] or None
+            fields.append("spell_list_class")
+        elif values.get(key) is not None:
             setattr(sub, key, values[key])
             fields.append(key)
     if note_srd_edit(sub):
@@ -429,7 +511,7 @@ def _save_fields(sub, values: dict) -> None:
 
 def apply_update(change, actor):
     payload = change.effective_payload
-    sub = find_subclass(change.club, payload["subclass_id"])
+    sub = find_subclass(change.club, payload["subclass_id"], for_update=True)
     if sub is None:
         raise ChangeInvalid(f"No subclass with id {payload['subclass_id']}.")
     if not state_matches(subclass_fields(sub), change.before):
@@ -442,6 +524,13 @@ def apply_update(change, actor):
             raise ChangeInvalid(errors["edition"], errors=errors)
     if "name" in payload or "edition" in payload:
         _raise_if_taken(sub.character_class_id, payload.get("name", sub.name), edition, sub.pk)
+    if "spell_list_class_id" in payload:
+        errors = {}
+        _check_spell_list_class(
+            change.club, sub.character_class_id, payload["spell_list_class_id"], errors
+        )
+        if errors:
+            _fail(errors)
     _save_fields(sub, payload)
     change.applied = subclass_fields(sub)
     change.target = sub
@@ -453,7 +542,7 @@ def undo_update(change, actor) -> None:
 
     if change.status != ProposedChange.Status.APPROVED:
         raise ChangeNotUndoable("Only approved changes can be undone")
-    sub = find_subclass(change.club, change.effective_payload["subclass_id"])
+    sub = find_subclass(change.club, change.effective_payload["subclass_id"], for_update=True)
     if sub is None:
         raise ChangeNotUndoable("The subclass no longer exists")
     if not state_matches(subclass_fields(sub), change.applied):
@@ -469,6 +558,13 @@ def undo_update(change, actor) -> None:
         _coverage_errors(sub.character_class, old_edition, errors, list(sub.features.all()))
         if errors:
             raise ChangeNotUndoable(errors["edition"])
+    if before.get("spell_list_class_id"):
+        errors = {}
+        _check_spell_list_class(
+            change.club, sub.character_class_id, before["spell_list_class_id"], errors
+        )
+        if errors:
+            raise ChangeNotUndoable(errors["spell_list_class_id"])
     _save_fields(sub, before)
 
 
@@ -488,6 +584,14 @@ def diff_update(change) -> list[DiffRow]:
                 "Edition",
                 edition_label(old) if "edition" in before else "—",
                 edition_label(payload["edition"]),
+            )
+        )
+    if "spell_list_class_id" in payload:
+        rows.append(
+            DiffRow(
+                "Spell list",
+                _spell_list_text(change.club, before.get("spell_list_class_id")),
+                _spell_list_text(change.club, payload["spell_list_class_id"]),
             )
         )
     if "description" in payload:

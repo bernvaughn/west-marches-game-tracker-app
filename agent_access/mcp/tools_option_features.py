@@ -51,6 +51,7 @@ def propose_option_feature(
     idempotency_key: str = "",
     formulas: list[dict[str, Any]] | None = None,
     grants_tools: list[str] | None = None,
+    spells: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Propose a new feature of a species, class, subclass or background.
 
@@ -67,6 +68,10 @@ def propose_option_feature(
     feat, option or subclass. `choice_count` is how many picks (0 to 10).
     `choice_from` holds skill keys for skill and expertise, feat categories
     for feat, and is empty for option and subclass; empty means any.
+    For subclass features, `spells` takes up to 40 grants with spell_id, level
+    and always_prepared. Level defaults to the feature level and always_prepared
+    defaults to true.
+
     `options` is a list of {name, description} for choice_kind option.
     `class_role` is any, first (first class only) or added (added by
     multiclassing). It is only allowed on a class feature.
@@ -128,6 +133,7 @@ def propose_option_feature(
             "level_table": level_table,
             "formulas": formulas,
             "grants_tools": grants_tools,
+            "spells": spells,
             "effects": effects,
             "edition": edition,
         },
@@ -164,6 +170,7 @@ def propose_option_feature_update(
     idempotency_key: str = "",
     formulas: list[dict[str, Any]] | None = None,
     grants_tools: list[str] | None = None,
+    spells: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Propose a change to a feature.
 
@@ -181,6 +188,10 @@ def propose_option_feature_update(
     feat, option or subclass. `choice_count` is how many picks (0 to 10).
     `choice_from` holds skill keys for skill and expertise, feat categories
     for feat, and is empty for option and subclass; empty means any.
+    For subclass features, `spells` replaces the whole grant list. Omit it to
+    keep the grants or send [] to clear them. Each grant takes spell_id, level
+    (defaults to the feature level) and always_prepared (defaults to true).
+
     `options` is a list of {name, description} for choice_kind option.
     `class_role` is any, first (first class only) or added (added by
     multiclassing). It is only allowed on a class feature.
@@ -239,6 +250,7 @@ def propose_option_feature_update(
             "level_table": level_table,
             "formulas": formulas,
             "grants_tools": grants_tools,
+            "spells": spells,
             "effects": effects,
             "edition": edition,
         },
