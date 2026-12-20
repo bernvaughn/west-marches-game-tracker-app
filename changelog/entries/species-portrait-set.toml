@@ -1,0 +1,3 @@
+summary = "Club admins can link a species to a portrait set, such as using Elf portraits for Wood Elves."
+audience = "admin"
+stories = ["U816"]

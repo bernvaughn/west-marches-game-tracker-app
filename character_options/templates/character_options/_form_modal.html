@@ -24,6 +24,14 @@
   {% if form.hit_die.errors %}<div class="text-danger mt-1">{{ form.hit_die.errors }}</div>{% endif %}
 </div>
 {% endif %}
+{% if kind == "species" %}
+<div class="mb-3">
+  <label for="{{ form.portrait_set.id_for_label }}" class="form-label">{{ form.portrait_set.label }}</label>
+  {{ form.portrait_set }}
+  <div id="id_portrait_set_help" class="form-text">{{ form.portrait_set.help_text }}</div>
+  {% if form.portrait_set.errors %}<div class="text-danger mt-1">{{ form.portrait_set.errors }}</div>{% endif %}
+</div>
+{% endif %}
 {% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
