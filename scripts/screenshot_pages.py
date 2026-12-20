@@ -927,6 +927,11 @@ def _build_pages() -> list[Page]:
         P("characters-fallen-alice", "alice", _c("characters:fallen")),
         P("characters-fallen-gm", "gm", _c("characters:fallen")),
         P("characters-create", "alice", _c("characters:create")),
+        P(
+            "character-build-preview-gm",
+            "gm",
+            lambda d: _c("character_build:preview")(d) + f"?class={d.character_class.pk}:3",
+        ),
         P("characters-slips-gm", "gm", _c("characters:slips")),
         P("characters-slips-alice", "alice", _c("characters:slips")),
         P("characters-detail-alice", "alice", _c("characters:detail", "aria.pk")),
