@@ -48,16 +48,36 @@ def _ability_phrase(feature):
     return f"{_ABILITY_LABELS.get(feature.uses_ability, feature.uses_ability)} modifier"
 
 
+def restore_phrase(restore_with):
+    """Describe what to spend to restore a use."""
+    kind = restore_with.get("kind")
+    if kind == "pact_slot":
+        return "spend a Pact Magic slot"
+    if kind == "spell_slot":
+        level = restore_with["min_level"]
+        return "spend a spell slot" if level == 1 else f"spend a level {level}+ spell slot"
+    return ""
+
+
+def _uses_with_recharge(feature, text):
+    recharge = recharge_label(feature.recharge)
+    if not text:
+        return recharge[:1].upper() + recharge[1:]
+    if recharge:
+        text = f"{text}, {recharge}"
+    phrase = restore_phrase(getattr(feature, "restore_with", None) or {})
+    return f"{text}; or {phrase}" if phrase else text
+
+
 def uses_line(feature, bonus, scores):
     """Return the uses line for a character, for example "3 uses, long rest"."""
-    recharge = recharge_label(feature.recharge)
     value = uses_value(feature, bonus, scores)
+    text = ""
     if value is not None:
-        return f"{_uses_noun(value)}, {recharge}" if recharge else _uses_noun(value)
-    if feature.uses_kind == "ability":
-        line = f"Uses: {_ability_phrase(feature)} (at least 1)"
-        return f"{line}, {recharge}" if recharge else line
-    return recharge[:1].upper() + recharge[1:]
+        text = _uses_noun(value)
+    elif feature.uses_kind == "ability":
+        text = f"Uses: {_ability_phrase(feature)} (at least 1)"
+    return _uses_with_recharge(feature, text)
 
 
 def uses_summary(feature):
@@ -71,10 +91,7 @@ def uses_summary(feature):
         text = f"{_ability_phrase(feature)} uses (at least 1)"
     else:
         text = ""
-    recharge = recharge_label(feature.recharge)
-    if text and recharge:
-        return f"{text}, {recharge}"
-    return text or recharge[:1].upper() + recharge[1:]
+    return _uses_with_recharge(feature, text)
 
 
 def level_row(table, level):

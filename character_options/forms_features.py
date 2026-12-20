@@ -223,6 +223,20 @@ class FeatureForm(forms.Form):
         choices=rules.RECHARGES,
         widget=forms.Select(attrs={"class": "form-select"}),
     )
+    restore_kind = forms.ChoiceField(
+        required=False,
+        label="Restore by spending",
+        choices=rules.RESTORE_KINDS,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    restore_min_level = forms.IntegerField(
+        required=False,
+        label="Minimum slot level",
+        help_text="Only for a spell slot: the lowest slot level, 1 to 9.",
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "aria-describedby": "id_restore_min_level_help"}
+        ),
+    )
     level_table = forms.CharField(
         required=False,
         strip=False,
@@ -277,6 +291,8 @@ class FeatureForm(forms.Form):
             "uses_count": feature.uses_count,
             "uses_ability": feature.uses_ability,
             "recharge": feature.recharge,
+            "restore_kind": feature.restore_with.get("kind", ""),
+            "restore_min_level": feature.restore_with.get("min_level"),
             "level_table": format_level_table(feature.level_table),
         }
         if feature.choice_kind == "feat":
@@ -304,6 +320,10 @@ class FeatureForm(forms.Form):
         kind = data.get("choice_kind") or ""
         count = data.get("choice_count")
         uses_count = data.get("uses_count")
+        restore_kind = data.get("restore_kind")
+        restore_with = {"kind": restore_kind} if restore_kind else {}
+        if restore_kind == "spell_slot":
+            restore_with["min_level"] = data.get("restore_min_level")
         fields = {
             "name": (data.get("name") or "").strip(),
             "level": data.get("level"),
@@ -320,6 +340,7 @@ class FeatureForm(forms.Form):
             "uses_count": 0 if uses_count is None else uses_count,
             "uses_ability": data.get("uses_ability") or "",
             "recharge": data.get("recharge") or "",
+            "restore_with": restore_with,
             "level_table": data.get("level_table") or {},
             "formulas": list(self.instance.formulas) if self.instance else [],
             "is_active": self.instance.is_active if self.instance else True,
@@ -340,6 +361,10 @@ class FeatureForm(forms.Form):
                 continue
             if key == "choice_from":
                 key = "choice_from_feats" if kind == "feat" else "choice_from_skills"
+            elif key == "restore_with":
+                if "restore_kind" in self.errors or "restore_min_level" in self.errors:
+                    continue
+                key = "restore_kind"
             elif key in ("source", "effects", "formulas") or (
                 key == "class_role" and not self.show_class_role
             ):
@@ -368,6 +393,7 @@ class FeatureForm(forms.Form):
                 "uses_count",
                 "uses_ability",
                 "recharge",
+                "restore_with",
                 "level_table",
             )
         }

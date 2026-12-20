@@ -104,3 +104,19 @@ def test_table_summary():
         "Level 3: Energy dice 4d6, Die d6; Level 5: Energy dice 6d8, Die —"
     )
     assert fn.table_summary({}) == ""
+
+
+@pytest.mark.story("U793")
+@pytest.mark.parametrize(
+    ("cost", "phrase"),
+    [
+        ({"kind": "spell_slot", "min_level": 1}, "spend a spell slot"),
+        ({"kind": "spell_slot", "min_level": 2}, "spend a level 2+ spell slot"),
+        ({"kind": "pact_slot"}, "spend a Pact Magic slot"),
+    ],
+)
+def test_restore_cost_in_use_text(cost, phrase):
+    f = feature(uses_kind="fixed", uses_count=1, recharge="short_or_long", restore_with=cost)
+    expected = f"1 use, short or long rest; or {phrase}"
+    assert fn.uses_line(f, None, None) == expected
+    assert fn.uses_summary(f) == expected

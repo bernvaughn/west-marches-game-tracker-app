@@ -224,3 +224,51 @@ def test_get_character_gives_text_and_values(call, gm_connection, club, fighter,
     feature = next(f for f in res["structuredContent"]["build"]["features"] if f["name"] == "Surge")
     assert feature["uses_text"] == "3 uses, long rest"
     assert feature["level_values"] == {"Energy dice": "6d8"}
+
+
+@pytest.mark.story("A110")
+def test_restore_cost_through_proposal_tools_and_get_character(
+    call, admin_pair, gm_connection, fighter, character
+):
+    connection, secret = admin_pair
+    spell_cost = {"kind": "spell_slot", "min_level": 2}
+    err, res = call(
+        secret,
+        "propose_option_feature",
+        source_type="classes",
+        source_id=fighter.pk,
+        name="Surge",
+        uses_kind="fixed",
+        uses_count=1,
+        recharge="short_or_long",
+        restore_with=spell_cost,
+    )
+    assert not err, res
+    creation = ProposedChange.objects.get()
+    expected = "1 use, short or long rest; or spend a level 2+ spell slot"
+    assert _rows(creation)["Uses"][1] == expected
+    changes.approve(creation, connection.user)
+    feature = OptionFeature.objects.get(name="Surge")
+    assert feature.restore_with == spell_cost
+
+    character.class_option = fighter
+    character.save()
+    err, res = call(gm_connection[1], "get_character", character_id=character.pk)
+    assert not err, res
+    features = res["structuredContent"]["build"]["features"]
+    assert next(row["uses_text"] for row in features if row["name"] == "Surge") == expected
+
+    for fields, expected_cost in (
+        ({"restore_with": {"kind": "pact_slot"}}, {"kind": "pact_slot"}),
+        ({"description": "A turn of luck"}, {"kind": "pact_slot"}),
+        ({"restore_with": {}}, {}),
+    ):
+        err, res = call(secret, "propose_option_feature_update", feature_id=feature.pk, **fields)
+        assert not err, res
+        update = ProposedChange.objects.latest("pk")
+        changes.approve(update, connection.user)
+        feature.refresh_from_db()
+        assert feature.restore_with == expected_cost
+    changes.undo(ProposedChange.objects.latest("pk"), connection.user)
+    feature.refresh_from_db()
+    assert feature.restore_with == {"kind": "pact_slot"}
