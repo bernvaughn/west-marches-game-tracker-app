@@ -290,7 +290,7 @@ def test_get_character_numbers_parts_and_pending(call, secret, club, hero):
     assert build["features"][0]["picks"][0]["parts"] == {"e1": ["strength", "strength"]}
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 def test_describe_and_field_help(call, secret):
     err, res = call(secret, "describe_mcp", topic="character_build")
     assert not err

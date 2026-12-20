@@ -162,7 +162,7 @@ def tortle(club, hero):  # noqa: F811
     return hero
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 def test_natural_armor_with_and_without_shield(club, tortle, player, login):
     got = total(tortle)
     assert (got.total, got.base.label, got.base.detail) == (17, "Natural Armor", "17")
@@ -182,7 +182,7 @@ def test_natural_armor_with_and_without_shield(club, tortle, player, login):
     assert "19 with shield, 17 without" in response.content.decode()
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 def test_natural_armor_competes_with_unarmored_defense(club, tortle):
     barbarian(club, tortle)
     got = total(tortle)
@@ -194,7 +194,7 @@ def test_natural_armor_competes_with_unarmored_defense(club, tortle):
     assert (got.total, got.base.label) == (18, "Unarmored Defense")
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 def test_natural_armor_is_blocked_by_chain_mail(club, tortle):
     chain = make_armor(club, "Chain Mail", 16, "none")
     give(tortle, chain)
@@ -204,7 +204,7 @@ def test_natural_armor_is_blocked_by_chain_mail(club, tortle):
     assert {c.label: c.note for c in ac.candidates(tortle)}["Natural Armor"] == "Needs no armor"
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 def test_natural_armor_works_with_blank_dexterity(tortle):
     tortle.dexterity = None
     tortle.save(update_fields=["dexterity"])

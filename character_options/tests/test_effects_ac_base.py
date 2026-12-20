@@ -47,14 +47,14 @@ def test_describe():
     assert effects.describe(_effect(value=-1)) == "AC 10 + Dexterity − 1 while wearing no armor"
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 @pytest.mark.parametrize("value", [1, 17, 20])
 @pytest.mark.parametrize("condition", ["no_armor", "no_armor_no_shield"])
 def test_flat_base_valid(value, condition):
     assert _errors(_effect(amount="flat_base", value=value, condition=condition)) == []
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 @pytest.mark.parametrize("value", [-3, 0, 21, 17.5, True])
 def test_flat_base_requires_positive_whole_number_in_range(value):
     assert _errors(_effect(amount="flat_base", value=value)) == [
@@ -62,7 +62,7 @@ def test_flat_base_requires_positive_whole_number_in_range(value):
     ]
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 def test_flat_base_requires_unarmored_ac_target_and_condition():
     assert _errors(_effect(target="ac", amount="flat_base", value=17)) == [
         "Effect 1: A flat base is only for AC without armor."
@@ -72,7 +72,7 @@ def test_flat_base_requires_unarmored_ac_target_and_condition():
     ]
 
 
-@pytest.mark.story("U817")
+@pytest.mark.story("U821")
 def test_flat_base_description_and_form_choice():
     assert (
         effects.describe(_effect(amount="flat_base", value=17))
