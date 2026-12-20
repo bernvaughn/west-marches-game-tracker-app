@@ -6,11 +6,18 @@ list (no Stats), feature gating, active states, and the More button.
 """
 
 import time
+from types import SimpleNamespace
 
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 from playwright.sync_api import sync_playwright
+
+from accounts import navigation
+from accounts.models import Membership
+from play_sessions.models import PlaySession
+from shops.models import Shop
 
 
 def _wait_for(page, expression, timeout=5.0):
@@ -103,6 +110,87 @@ def test_town_page_marks_town_active(login, club, player):
     href = 'href="{}"'.format(reverse("shops:index", args=[club.slug]))
     start = b.index(href)
     assert 'aria-current="page"' in b[start : start + 120]
+
+
+@pytest.mark.parametrize(
+    ("page", "tab"),
+    [
+        ("characters:detail", "characters:mine"),
+        ("characters:edit", "characters:mine"),
+        ("characters:classes", "characters:mine"),
+        ("characters:handover", "characters:mine"),
+        ("characters:adjust", "characters:mine"),
+        ("characters:consume", "characters:mine"),
+        ("characters:print_items", "characters:mine"),
+        ("characters:print_session_pack", "characters:mine"),
+        ("character_build:abilities", "characters:mine"),
+        ("character_build:abilities_history", "characters:mine"),
+        ("character_build:choices", "characters:mine"),
+        ("character_build:choices_history", "characters:mine"),
+        ("character_build:hit_points", "characters:mine"),
+        ("character_build:hit_points_history", "characters:mine"),
+        ("ledger:character_history", "characters:mine"),
+        ("spells:choose", "characters:mine"),
+        ("spells:history", "characters:mine"),
+        ("play_tracker:list", "characters:mine"),
+        ("play_tracker:play_copy", "characters:mine"),
+        ("play_tracker:table_sheet", "characters:mine"),
+        ("achievements_year:detail", "characters:mine"),
+        ("achievements:give", "characters:mine"),
+        ("shops:detail", "shops:index"),
+        ("shops:player_shop", "shops:index"),
+        ("shops:sell_junk_pick", "shops:index"),
+        ("play_sessions:session_detail", "play_sessions:calendar"),
+        ("play_sessions:session_edit", "play_sessions:calendar"),
+        ("play_sessions:attendance", "play_sessions:calendar"),
+        ("play_sessions:wrapup", "play_sessions:calendar"),
+        ("play_sessions:recap_edit", "play_sessions:calendar"),
+    ],
+)
+def test_subpage_marks_its_bottom_bar_tab(rf, club, player, page, tab):
+    request = rf.get("/")
+    request.club = club
+    request.user = player
+    request.membership = Membership.objects.get(club=club, user=player)
+    request.resolver_match = SimpleNamespace(view_name=page)
+    bar_urls = {url for _, url in BAR_ITEMS}
+    active = [
+        link.url_name
+        for link in navigation.entries_for(request)["primary"]
+        if link.url_name in bar_urls and link.active
+    ]
+    assert active == [tab]
+
+
+def assert_active_tab(response, club, tab):
+    assert response.status_code == 200
+    markup = bar(response.content.decode())
+    href = reverse(tab, args=[club.slug])
+    assert f'class="wm-bottom-bar-link active" href="{href}" aria-current="page"' in markup
+    assert markup.count('aria-current="page"') == 1
+
+
+def test_character_tab_stays_active_after_redirect_to_sheet(login, club, player, character):
+    response = login(player).get(reverse("characters:mine", args=[club.slug]), follow=True)
+    assert response.resolver_match.view_name == "characters:detail"
+    assert response.request["PATH_INFO"] == reverse(
+        "characters:detail", args=[club.slug, character.pk]
+    )
+    assert_active_tab(response, club, "characters:mine")
+
+
+def test_shop_detail_marks_town_active(login, club, club_admin):
+    shop = Shop.objects.create(club=club, name="Blacksmith")
+    response = login(club_admin).get(reverse("shops:detail", args=[club.slug, shop.pk]))
+    assert_active_tab(response, club, "shops:index")
+
+
+def test_session_detail_marks_sessions_active(login, club, player):
+    session = PlaySession.objects.create(club=club, title="Expedition", starts_at=timezone.now())
+    response = login(player).get(
+        reverse("play_sessions:session_detail", args=[club.slug, session.pk])
+    )
+    assert_active_tab(response, club, "play_sessions:calendar")
 
 
 def test_bar_outside_menu_and_after_main(login, club, player):
