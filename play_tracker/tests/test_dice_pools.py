@@ -10,7 +10,7 @@ from play_tracker.models import PlayCopyChange
 from play_tracker.tests import factories
 from play_tracker.tracker import Tracker
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U797")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U798")]
 JSON = {"HTTP_ACCEPT": "application/json"}
 
 

@@ -21,7 +21,7 @@ from spells import casting, grants, picks
 SNAPSHOT_VERSION = 1
 ITEM_COUNT_MAX = 30
 _ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
-_RECHARGE_ORDER = {"short": 0, "short_or_long": 1, "long": 2, "dawn": 3, "": 4}
+_RECHARGE_ORDER = {"short": 0, "short_or_long": 1, "short_one": 2, "long": 3, "dawn": 4, "": 5}
 
 
 @dataclass(frozen=True)
@@ -235,7 +235,7 @@ def _feature_boxes(character, state):
                 die=die,
             )
         )
-    boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 4))
+    boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 5))
     return boxes
 
 

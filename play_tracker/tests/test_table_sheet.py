@@ -104,6 +104,7 @@ def test_detail_links_to_table_sheet_without_print_script(login, club, player, c
 
 
 @pytest.mark.story("U759")
+@pytest.mark.story("U797")
 def test_sheet_context_drops_empty_groups_and_orders_features():
     def box(key, group, recharge, count=2):
         return Box(key, "x", key, count, recharge, group)
@@ -115,10 +116,14 @@ def test_sheet_context_drops_empty_groups_and_orders_features():
         boxes=(
             box("a", "features", "dawn"),
             box("b", "features", "short_or_long"),
+            box("one", "features", "short_one"),
             box("c", "features", "long"),
         ),
     )
     ctx = printing.sheet_context(tracker, timezone.localdate())
     assert [label for label, _ in ctx["feature_groups"]] == ["Short rest", "Long rest", "Dawn"]
-    assert ctx["feature_groups"][0][1][0]["detail"] == "short or long"
+    assert [row["detail"] for row in ctx["feature_groups"][0][1]] == [
+        "short or long",
+        "one on short, all on long",
+    ]
     assert ctx["slots"] == [] and ctx["pact"] is None and ctx["items"] == []
