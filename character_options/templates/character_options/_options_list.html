@@ -1,4 +1,4 @@
-{% load accounts_tags %}
+{% load accounts_tags preview_link_tags %}
 
 <div class="wm-table-scroll">
   <table class="table table-striped align-middle wm-data-table">
@@ -27,6 +27,9 @@
             <span aria-hidden="true">&middot;</span>
             <a href="{% url 'character_options:subclass_list' club.slug option.pk %}">Subclasses ({{ option.subclass_count }})</a>
             {% endif %}
+            {% preview_option_url club option as preview_url %}
+            <span aria-hidden="true">&middot;</span>
+            <a href="{{ preview_url }}" aria-label="Preview {{ option.name }}">Preview</a>
           </div>
         </td>
         {% if kind == "classes" %}

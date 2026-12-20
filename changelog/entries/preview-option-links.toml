@@ -1,0 +1,3 @@
+summary = "Club admins can click Preview on a species, class, subclass, background or feature to open Try a build with that option already picked."
+audience = "gm"
+stories = ["U826"]

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load preview_link_tags %}
 
 {% block title %}Features of {{ source.name }} - {{ club.name }}{% endblock %}
 
@@ -37,6 +38,8 @@
               {% if row.is_srd %}{% if row.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
               {% if not row.is_active %}{% include "components/badge.html" with status="neutral" text="Archived" %}{% endif %}
               {% if row.class_role != "any" %}{% include "components/badge.html" with status="neutral" text=row.get_class_role_display %}{% endif %}
+              {% preview_option_url club row source as preview_url %}
+              <div class="wm-text-sm"><a href="{{ preview_url }}" aria-label="Preview {{ row.name }}">Preview</a></div>
             </td>
             <td class="wm-col-optional">{% for part in row.summary %}<div class="wm-text-sm">{{ part }}</div>{% empty %}—{% endfor %}</td>
             <td class="actions wm-row-actions-cell">

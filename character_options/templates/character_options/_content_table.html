@@ -1,4 +1,4 @@
-{% load ui %}
+{% load ui preview_link_tags %}
 {# Shared rows for subclass and feat lists. Needs rows, club, kind_obj; character_class for subclasses. #}
 <div class="wm-table-scroll">
   <table class="table table-striped align-middle wm-data-table">
@@ -33,7 +33,10 @@
           {% include "character_options/_edition_badge.html" %}
           {% if row.is_srd %}{% if row.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
           {% if not row.is_active %}{% include "components/badge.html" with status="neutral" text="Archived" %}{% endif %}
-          {% if character_class %}<div class="wm-text-sm"><a href="{% url 'character_options:feature_list' club.slug 'subclasses' row.pk %}">Features ({{ row.feature_count }})</a></div>{% endif %}
+          {% if character_class %}<div class="wm-text-sm"><a href="{% url 'character_options:feature_list' club.slug 'subclasses' row.pk %}">Features ({{ row.feature_count }})</a>
+            {% preview_option_url club row as preview_url %}
+            <span aria-hidden="true">&middot;</span>
+            <a href="{{ preview_url }}" aria-label="Preview {{ row.name }}">Preview</a></div>{% endif %}
           {% if not character_class and row.repeatable %}{% include "components/badge.html" with status="neutral" text="Repeatable" %}{% endif %}
           {% for t in row.effect_texts %}<div class="wm-text-sm">{{ t }}</div>{% endfor %}
         </td>
