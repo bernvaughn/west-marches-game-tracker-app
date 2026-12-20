@@ -1,0 +1,4 @@
+summary = "Your character sheet shows spells granted by your species and the options you pick. Each spell shows where it came from."
+audience = "everyone"
+stories = ["U820"]
+agent_fields = ["get_character.build.spellcasting"]

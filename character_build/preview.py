@@ -607,7 +607,7 @@ def _spellcasting(character, state, sheet):
                 "name": grant.spell.name,
                 "spell_level": grant.spell.level,
                 "always_prepared": grant.always_prepared,
-                "from": grant.subclass.name,
+                "from": grant.from_name,
             }
         )
     sources = tuple(
