@@ -8,6 +8,7 @@ from accounts.models import Membership, User
 from character_options.models import CharacterClass
 from downtime.services import balance
 from items.models import Item
+from player_characters import setup
 from player_characters.models import Character
 from sandbox.models import DemoSandbox
 from starting_equipment.models import (
@@ -55,6 +56,10 @@ def reveal_url(club, character):
     )
 
 
+def setup_next_url(club, character):
+    return reverse("characters:setup_next", kwargs={"club_slug": club.slug, "pk": character.pk})
+
+
 def detail_url(club, character):
     return reverse("characters:detail", kwargs={"club_slug": club.slug, "pk": character.pk})
 
@@ -89,49 +94,49 @@ def post_step2(client, club, **data):
 
 
 class TestStep1:
-    @pytest.mark.story("U549")
+    @pytest.mark.story("U804")
     def test_get_shows_step1_and_links_to_full_form(self, club, login, player):
         client = login(player)
         response = client.get(guided_url(club))
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Step 1 of 2" in content
+        assert "Step 1: Name" in content
         assert "Use the full form" in content
         assert create_url(club) in content
 
-    @pytest.mark.story("U549")
+    @pytest.mark.story("U804")
     def test_get_progress_bar(self, club, login, player):
         client = login(player)
         response = client.get(guided_url(club))
         assert response.status_code == 200
         content = response.content.decode()
-        assert 'role="progressbar"' in content
-        assert 'aria-valuenow="1"' in content
-        assert 'aria-valuemin="0"' in content
-        assert 'aria-valuemax="2"' in content
+        assert 'aria-label="Setup progress"' in content
+        assert "More steps follow, based on your class." in content
+        assert "<progress" not in content
+        assert "wm-desk-meter" not in content
 
 
 class TestStep2:
-    @pytest.mark.story("U549")
+    @pytest.mark.story("U804")
     def test_get_with_name_shows_step2_with_hidden_values(self, club, login, player):
         client = login(player)
         response = client.get(guided_details_url(club), {"name": "Aria", "pronouns": "they/them"})
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Step 2 of 2" in content
+        assert "Step 2: Class and origin" in content
         assert 'name="name" value="Aria"' in content
         assert 'name="pronouns" value="they/them"' in content
         assert "Creating" in content and "Aria" in content
         assert "Use the full form" in content
         assert create_url(club) in content
 
-    @pytest.mark.story("U549")
+    @pytest.mark.story("U804")
     def test_get_with_blank_name_rerenders_step1_with_error(self, club, login, player):
         client = login(player)
         response = client.get(guided_details_url(club), {"name": "", "pronouns": "they/them"})
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Step 1 of 2" in content
+        assert "Step 1: Name" in content
         assert "This field is required" in content
 
     @pytest.mark.story("U549")
@@ -163,13 +168,13 @@ class TestStep2:
         assert character.pronouns == "he/him"
         assert character.char_class == "Homebrew Class"
 
-    @pytest.mark.story("U549")
+    @pytest.mark.story("U804")
     def test_post_bad_name_rerenders_step1_with_error(self, club, login, player):
         client = login(player)
         response = post_step2(client, club, name="")
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Step 1 of 2" in content
+        assert "Step 1: Name" in content
         assert "This field is required" in content
 
     @pytest.mark.story("U549")
@@ -214,13 +219,13 @@ class TestStep2:
         character = Character.objects.get(name="Aria")
         assert response.url == reveal_url(club, character)
 
-    @pytest.mark.story("U549")
-    def test_routing_no_template_goes_to_sheet(self, club, login, player):
+    @pytest.mark.story("U804")
+    def test_routing_no_template_goes_to_setup_next(self, club, login, player):
         client = login(player)
         response = post_step2(client, club, name="Aria", char_class="Fighter")
         assert response.status_code == 302
         character = Character.objects.get(name="Aria")
-        assert response.url == detail_url(club, character)
+        assert response.url == setup_next_url(club, character)
 
 
 class TestLimits:
@@ -301,16 +306,16 @@ class TestLinks:
 
 
 class TestTruthfulSteps:
-    @pytest.mark.story("U722")
+    @pytest.mark.story("U804")
     def test_step_texts_and_progress_values(self, club, login, player):
         client = login(player)
         one = client.get(guided_url(club)).content.decode()
         two = client.get(guided_details_url(club), {"name": "Aria"}).content.decode()
-        assert "Step 1 of 2: Name" in one
-        assert 'value="1" max="2"' in one
-        assert "Step 2 of 2: Class and background" in two
-        assert 'value="2" max="2"' in two
-        assert "of 3" not in one + two
+        assert "Step 1: Name" in one
+        assert "Step 2: Class and origin" in two
+        assert "More steps follow" in one and "More steps follow" in two
+        assert " of 2" not in one + two
+        assert "<progress" not in one + two
 
     @pytest.mark.story("U722")
     def test_guided_placeholders_and_full_form_dash(self, club, login, player):
@@ -363,3 +368,77 @@ class TestTruthfulSteps:
         client = login(player)
         content = client.get(guided_details_url(club), {"name": "Aria"}).content.decode()
         assert "wm-sheet-header-fields" not in content
+
+
+@pytest.mark.story("U804")
+class TestSetupStart:
+    def test_guided_post_opens_setup(self, club, login, player):
+        post_step2(login(player), club, name="Aria", char_class="Fighter")
+        assert Character.objects.get(name="Aria").setup_open is True
+
+    def test_full_form_opens_setup(self, club, login, player):
+        response = login(player).post(create_url(club), {"name": "Full"})
+        character = Character.objects.get(name="Full")
+        assert character.setup_open is True
+        assert response.url == setup_next_url(club, character)
+
+    def test_full_form_by_gm_for_member_opens_setup(self, club, login, game_master, other_player):
+        owner = Membership.objects.get(user=other_player, club=club)
+        response = login(game_master).post(create_url(club), {"name": "Gift", "owner": owner.pk})
+        character = Character.objects.get(name="Gift")
+        assert character.setup_open is True
+        assert character.owner == owner
+        assert response.url == setup_next_url(club, character)
+
+    def test_edit_completing_origin_continues_setup(self, club, login, player, character):
+        character.setup_open = True
+        character.char_class = character.species = character.background = ""
+        character.save()
+        response = login(player).post(
+            reverse("characters:edit", kwargs={"club_slug": club.slug, "pk": character.pk}),
+            {
+                "name": character.name,
+                "char_class": "Fighter",
+                "species": "Elf",
+                "background": "Sage",
+            },
+        )
+        character.refresh_from_db()
+        assert response.status_code == 302
+        assert response.url == setup.step_after(character, "origin").url
+
+    def test_edit_description_after_origin_goes_to_hub(self, club, login, player, character):
+        character.setup_open = True
+        character.char_class, character.species, character.background = "Fighter", "Elf", "Sage"
+        character.save()
+        response = login(player).post(
+            reverse("characters:edit", kwargs={"club_slug": club.slug, "pk": character.pk}),
+            {
+                "name": character.name,
+                "char_class": "Fighter",
+                "species": "Elf",
+                "background": "Sage",
+                "description": "Tall",
+            },
+        )
+        character.refresh_from_db()
+        assert response.status_code == 302
+        assert response.url == setup.step_after(character, "about").url
+
+    def test_edit_with_setup_closed_opens_sheet(self, club, login, player, character):
+        assert character.setup_open is False
+        response = login(player).post(
+            reverse("characters:edit", kwargs={"club_slug": club.slug, "pk": character.pk}),
+            {"name": character.name, "description": "n"},
+        )
+        assert response.url == detail_url(club, character)
+
+    def test_guided_pages_have_no_unstyled_classes(self, club, login, player):
+        client = login(player)
+        for page in (
+            client.get(guided_url(club)).content.decode(),
+            client.get(guided_details_url(club), {"name": "Aria"}).content.decode(),
+        ):
+            assert "wm-guided-" not in page
+            assert "wm-desk-meter" not in page
+            assert page.count("character_form.js") == 1
