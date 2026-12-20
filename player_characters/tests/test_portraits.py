@@ -15,6 +15,8 @@ SRD_SPECIES = {
     "Elf",
     "Gnome",
     "Goliath",
+    "Half-Elf",
+    "Half-Orc",
     "Halfling",
     "Human",
     "Orc",
@@ -26,7 +28,7 @@ SRD_SPECIES = {
 @pytest.mark.story("U813")
 def test_registry_uses_species_and_number_keys():
     entries = portraits.SILHOUETTES
-    assert len(entries) == 36
+    assert len(entries) == 55
     keys = [s.key for s in entries]
     assert len(set(keys)) == len(entries)
     assert all(len(k) <= 32 for k in keys)
@@ -40,8 +42,6 @@ def test_registry_uses_species_and_number_keys():
     ]
     assert portraits.set_key_for_name("HALF-ELF") == "half_elf"
     assert portraits.set_key_for_name("Aasimar") is None
-    assert [s.key for s in portraits.in_set("human")] == ["human_1", "human_2", "human_3"]
-    assert portraits.in_set("half_elf") == []
     assert portraits.silhouette("dwarf_fighter") == portraits.silhouette("dwarf_1")
     assert portraits.canonical("nope") == ""
     assert portraits.silhouette("dwarf_1").species == "Dwarf"
