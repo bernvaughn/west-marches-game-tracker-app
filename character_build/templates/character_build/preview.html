@@ -3,13 +3,15 @@
 
 {% block content %}
 {% include "components/page_header.html" with title="Try a build" subtitle="Nothing is saved." %}
+{% if starting_from %}<p class="alert alert-info" role="status">Starting from {{ starting_from }}. Changes here are not saved.</p>{% endif %}
 {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
 <form method="get" action="{% url 'character_build:preview' club.slug %}" class="mb-4" id="preview-form">
+  {% if source_pk %}<input type="hidden" name="from" value="{{ source_pk }}">{% endif %}
   <div class="row g-3 mb-3">
     <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-species">Species</label>{{ form.species }}</div>
     <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-background">Background</label>{{ form.background }}</div>
     <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-edition">Rules edition</label>{{ form.edition }}</div>
-    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-method">Ability score method</label>{{ form.method }}</div>
+    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-method">Ability score method</label>{{ form.method }}{% if method_help %}<div class="form-text" id="preview-method-help">{{ method_help }}</div>{% endif %}</div>
   </div>
   <fieldset class="mb-3">
     <legend class="h5">Classes</legend>
@@ -64,7 +66,7 @@
   {% endif %}
   {% for part in parts %}<input type="hidden" name="parts" value="{{ part }}">{% endfor %}
   <button type="submit" class="btn btn-primary">Update preview</button>
-  <button type="submit" class="btn btn-outline-secondary" name="add_class" value="1">Add a class</button>
+  {% if can_add_class %}<button type="submit" class="btn btn-outline-secondary" name="add_class" value="1">Add a class</button>{% endif %}
 </form>
 {% if sheet %}
 {% include "character_build/_preview_sheet.html" with sheet=sheet %}

@@ -1,0 +1,3 @@
+summary = "Players can select What if? on their character sheet, or Try a build first when they make a character, to see a full sheet for another build. Nothing is saved."
+audience = "everyone"
+stories = ["U827", "U828"]

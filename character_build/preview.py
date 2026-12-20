@@ -237,6 +237,12 @@ def from_character(character):
     )
 
 
+def enabled_methods(club):
+    """Return the ability score methods the club switched on, in METHODS order."""
+    ruleset = ability_scores.rules_for(club)
+    return [m for m in ability_methods.METHODS if getattr(ruleset, f"{m}_on")]
+
+
 def _scores(club, inp, scope):
     method = inp.ability_method
     if method not in ability_methods.METHODS and method != "":
@@ -249,12 +255,12 @@ def _scores(club, inp, scope):
             raise PreviewError(f"{key.capitalize()} must be 1 to 30.")
     if scope is Scope.PLAYER:
         ruleset = ability_scores.rules_for(club)
-        enabled = [m for m in ability_methods.METHODS if getattr(ruleset, f"{m}_on")]
-        if method == "roll" and enabled == ["roll"]:
-            if not all(3 <= score <= 18 for score in scores.values()):
-                raise PreviewError("Use scores from 3 to 18 when only rolling is enabled.")
-        elif method not in enabled or method == "roll":
+        enabled = enabled_methods(club)
+        if method not in enabled:
             raise PreviewError("Choose an enabled ability score method.")
+        if method == "roll":
+            if not all(3 <= score <= 18 for score in scores.values()):
+                raise PreviewError("Use scores from 3 to 18 when rolling.")
         else:
             try:
                 scores = ability_methods.validate(method, scores, rules=ruleset)

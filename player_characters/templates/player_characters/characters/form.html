@@ -28,6 +28,7 @@
         {{ form.background_freetext.as_field_group }}
         {% include "player_characters/characters/_other_flag.html" with field_name="background" %}
         {% if "background" in form.custom_fields %}{% include "components/badge.html" with text="custom" status="warning" %}{% endif %}
+        {% if not character %}<p class="form-text mb-0"><a href="{% url 'character_build:preview' club.slug %}">Try a build first</a>: see a full sheet for a class and species. Nothing is saved.</p>{% endif %}
         {% include "player_characters/characters/_field_current.html" with field=form.pronouns current=current.pronouns %}
         {{ form.pronouns_freetext.as_field_group }}
         {% include "player_characters/characters/_field_current.html" with field=form.alignment current=current.alignment %}
