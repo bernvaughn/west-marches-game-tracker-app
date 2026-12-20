@@ -8,6 +8,7 @@ from agent_access.change_kinds import get as get_kind
 from agent_access.models import ProposedChange
 from agent_access.services import changes
 from agent_access.tokens import create_token
+from character_options import rules
 from character_options.models import (
     Background,
     CharacterClass,
@@ -325,3 +326,91 @@ def test_update_diff_lists_options(club, fighter, admin_connection):
     )
     rows = {r.label: r.after for r in get_kind(UPDATE).diff(change)}
     assert rows["Options"] == "Added: X. Archived: Defense. Changed: none."
+
+
+def test_mcp_tool_grants_create_and_update(call, client, club, fighter, admin_user):
+    _, secret = create_token(admin_user, club, "Tool grants")
+    err, result = call(
+        secret,
+        "propose_option_feature",
+        source_type="classes",
+        source_id=fighter.pk,
+        name="Kit",
+        grants_tools=["herbalism_kit"],
+    )
+    assert not err, result
+    proposal = result["structuredContent"]
+    assert proposal["payload"]["grants_tools"] == ["herbalism_kit"]
+    change = ProposedChange.objects.get(pk=proposal["proposed_change_id"])
+    client.force_login(admin_user)
+    response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")
+    assert response.status_code == 200
+    assert "Tool proficiencies" in response.content.decode()
+    assert "Herbalism Kit" in response.content.decode()
+
+    change = changes.approve(change, admin_user)
+    feature = OptionFeature.objects.get(pk=change.applied["feature_id"])
+    assert feature.grants_tools == ["herbalism_kit"]
+
+    err, result = call(
+        secret, "propose_option_feature_update", feature_id=feature.pk, grants_tools=["lute"]
+    )
+    assert not err, result
+    change = ProposedChange.objects.get(pk=result["structuredContent"]["proposed_change_id"])
+    row = next(r for r in get_kind(UPDATE).diff(change) if r.label == "Tool proficiencies")
+    assert (row.before, row.after) == (rules.tool_label("herbalism_kit"), rules.tool_label("lute"))
+    change = changes.approve(change, admin_user)
+    feature.refresh_from_db()
+    assert feature.grants_tools == ["lute"]
+    changes.undo(change, admin_user)
+    feature.refresh_from_db()
+    assert feature.grants_tools == ["herbalism_kit"]
+
+
+def test_mcp_rejects_unknown_tool_key(call, club, fighter, admin_user):
+    _, secret = create_token(admin_user, club, "Tool validation")
+    err, result = call(
+        secret,
+        "propose_option_feature",
+        source_type="classes",
+        source_id=fighter.pk,
+        name="Kit",
+        grants_tools=["unknown_tool"],
+    )
+    assert err, result
+    assert "grants_tools" in result["content"][0]["text"]
+    assert not ProposedChange.objects.exists()
+
+
+def test_legacy_update_without_tool_snapshot_applies(club, fighter, admin_connection, admin_user):
+    feature = OptionFeature.objects.create(club=club, character_class=fighter, name="Kit")
+    change, _ = changes.propose(admin_connection, UPDATE, {"feature_id": feature.pk, "level": 3})
+    change.before.pop("grants_tools", None)
+    change.save(update_fields=["before"])
+    change.refresh_from_db()
+    change = changes.approve(change, admin_user)
+    feature.refresh_from_db()
+    assert (feature.level, feature.grants_tools) == (3, [])
+
+    change.applied.pop("grants_tools", None)
+    change.save(update_fields=["applied"])
+    change.refresh_from_db()
+    changes.undo(change, admin_user)
+    feature.refresh_from_db()
+    assert (feature.level, feature.grants_tools) == (1, [])
+
+
+def test_mcp_nested_subclass_feature_grants_tools(call, club, fighter, admin_user):
+    _, secret = create_token(admin_user, club, "Nested tool grants")
+    err, result = call(
+        secret,
+        "propose_subclass",
+        class_id=fighter.pk,
+        name="Champion",
+        features=[{"name": "Instrument", "level": 3, "grants_tools": ["lute"]}],
+    )
+    assert not err, result
+    change = ProposedChange.objects.get(pk=result["structuredContent"]["proposed_change_id"])
+    changes.approve(change, admin_user)
+    feature = OptionFeature.objects.get(subclass__name="Champion", name="Instrument", club=club)
+    assert feature.grants_tools == ["lute"]

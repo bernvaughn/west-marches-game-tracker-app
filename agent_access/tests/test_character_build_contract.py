@@ -6,6 +6,7 @@ from accounts.models import Membership, User
 from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import CHARACTER_BUILD_RULE
 from agent_access.tokens import create_token
+from character_options import rules
 
 pytestmark = pytest.mark.django_db
 
@@ -92,10 +93,18 @@ def test_read_stubs_return_empty_pages(call, gm_connection, name):
 
 
 @pytest.mark.story("A79")
+@pytest.mark.parametrize("name", ["propose_option_feature", "propose_option_feature_update"])
+def test_tool_grants_in_proposal_schema(name):
+    assert "grants_tools" in _tool(name).parameters["properties"]
+
+
+@pytest.mark.story("A79")
 def test_describe_returns_build_rule_and_limits(describe_via_mcp, gm_connection):
     is_error, data = describe_via_mcp(gm_connection[1], topic="character_build")
     assert not is_error
     assert data["character_build_rule"] == CHARACTER_BUILD_RULE
+    assert "grants_tools" in data["character_build_rule"]
+    assert ", ".join(key for key, _ in rules.TOOLS) in data["character_build_rule"]
     assert "club admin" in CHARACTER_BUILD_RULE and "No tool deletes" in CHARACTER_BUILD_RULE
     fields = {(t["name"], f["name"]): f.get("limit") for t in data["tools"] for f in t["fields"]}
     assert fields[("propose_feat", "name")]["value"] == 60

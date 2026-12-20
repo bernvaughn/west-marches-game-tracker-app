@@ -235,6 +235,8 @@ CHARACTER_BUILD_RULE = (
     f"level: {rules.TABLE_COLUMNS_MAX} columns, {rules.TABLE_ROWS_MAX} rows, a column "
     f"name of {rules.TABLE_COLUMN_NAME_MAX} characters and a value of "
     f"{rules.TABLE_VALUE_MAX}. get_character gives uses_text and level_values. "
+    "The grants_tools field lists tool proficiency keys on feature proposals and "
+    f"list_option_features rows, using these keys: {', '.join(key for key, _ in rules.TOOLS)}. "
     "Agents can propose formulas, and list_option_features returns formulas. "
     "Only a club admin's connection may propose these changes. No tool deletes: "
     "set is_active false to deactivate. Nothing applies until a club admin approves. "

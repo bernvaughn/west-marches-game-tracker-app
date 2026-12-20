@@ -41,6 +41,7 @@ FEATURE_KEYS = (
     "is_active",
     "grants_skills",
     "grants_saves",
+    "grants_tools",
     "choice_kind",
     "choice_count",
     "choice_from",
@@ -56,7 +57,7 @@ FEATURE_KEYS = (
     "options",
 )
 _NUMBER_KEYS = ("uses_kind", "uses_count", "uses_ability", "recharge", "level_table")
-_LIST_KEYS = ("grants_skills", "grants_saves", "choice_from")
+_LIST_KEYS = ("grants_skills", "grants_saves", "grants_tools", "choice_from")
 _SCALAR_KEYS = tuple(k for k in FEATURE_KEYS if k != "options")
 
 
@@ -114,6 +115,7 @@ def feature_fields(feature) -> dict:
         "is_active": feature.is_active,
         "grants_skills": list(feature.grants_skills or []),
         "grants_saves": list(feature.grants_saves or []),
+        "grants_tools": list(feature.grants_tools or []),
         "choice_kind": feature.choice_kind,
         "choice_count": feature.choice_count,
         "choice_from": list(feature.choice_from or []),
@@ -131,8 +133,8 @@ def feature_fields(feature) -> dict:
 
 
 def _state(d):
-    """Default class_role and the number fields in a state stored before they existed."""
-    return {"class_role": "any", **number_defaults(), **d} if d else d
+    """Supply defaults for fields absent from older feature snapshots."""
+    return {"class_role": "any", "grants_tools": [], **number_defaults(), **d} if d else d
 
 
 def _matches(current, stored) -> bool:
@@ -323,6 +325,7 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         "is_active": True,
         "grants_skills": [],
         "grants_saves": [],
+        "grants_tools": [],
         "choice_kind": "",
         "choice_count": 0,
         "choice_from": [],
@@ -530,6 +533,12 @@ def _saves_text(keys) -> str:
     return ", ".join(labels.get(k, k) for k in keys) if keys else "None"
 
 
+def _tools_text(keys) -> str:
+    from character_options import rules
+
+    return ", ".join(rules.tool_label(k) for k in keys) if keys else "None"
+
+
 def _choice_text(kind, count, choice_from) -> str:
     from character_options import rules
 
@@ -638,6 +647,7 @@ def diff_create(change) -> list[DiffRow]:
         DiffRow("Active", "—", _yes_no(p.get("is_active", True))),
         DiffRow("Skill proficiencies", "—", _skills_text(p.get("grants_skills"))),
         DiffRow("Saving throws", "—", _saves_text(p.get("grants_saves"))),
+        DiffRow("Tool proficiencies", "—", _tools_text(p.get("grants_tools"))),
         DiffRow(
             "Choice",
             "—",
@@ -897,6 +907,14 @@ def diff_update(change) -> list[DiffRow]:
         rows.append(
             DiffRow(
                 "Saving throws", _saves_text(b.get("grants_saves")), _saves_text(p["grants_saves"])
+            )
+        )
+    if "grants_tools" in p:
+        rows.append(
+            DiffRow(
+                "Tool proficiencies",
+                _tools_text(b.get("grants_tools")),
+                _tools_text(p["grants_tools"]),
             )
         )
     if any(k in p for k in ("choice_kind", "choice_count", "choice_from")):
