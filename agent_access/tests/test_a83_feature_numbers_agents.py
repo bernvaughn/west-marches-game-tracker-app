@@ -297,7 +297,48 @@ def test_table_uses_and_pool_create_update_and_refusal(club, fighter, admin_conn
     assert "resource" in _errors(club, CREATE, _create_raw(fighter, resource="rage"))
 
 
-@pytest.mark.story("U796")
+@pytest.mark.story("A112")
+def test_pool_restore_cost_through_proposal_tools(call, admin_pair, fighter):
+    connection, secret = admin_pair
+    cost = {"kind": "resource", "resource": "sorcery_points", "amount": 5}
+    err, res = call(
+        secret,
+        "propose_option_feature",
+        source_type="classes",
+        source_id=fighter.pk,
+        name="Surge",
+        uses_kind="fixed",
+        uses_count=1,
+        recharge="long",
+        restore_with=cost,
+    )
+    assert not err, res
+    creation = ProposedChange.objects.get()
+    assert _rows(creation)["Uses"][1] == "1 use, long rest; or spend 5 Sorcery Points"
+    changes.approve(creation, connection.user)
+    feature = OptionFeature.objects.get(name="Surge")
+    assert feature.restore_with == cost
+
+    updated = {"kind": "resource", "resource": "psionic_energy_dice", "amount": 3}
+    err, res = call(
+        secret, "propose_option_feature_update", feature_id=feature.pk, restore_with=updated
+    )
+    assert not err, res
+    changes.approve(ProposedChange.objects.latest("pk"), connection.user)
+    feature.refresh_from_db()
+    assert feature.restore_with == updated
+
+    err, res = call(
+        secret,
+        "propose_option_feature_update",
+        feature_id=feature.pk,
+        restore_with=cost | {"resource": "unknown"},
+    )
+    assert err, res
+    assert ProposedChange.objects.count() == 2
+
+
+@pytest.mark.story("U797")
 def test_tool_proposes_and_applies_short_one(call, fighter, admin_pair):
     connection, secret = admin_pair
     err, res = call(

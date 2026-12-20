@@ -84,7 +84,9 @@ def propose_option_feature(
     kind ability. `recharge` is blank, short, long, short_or_long, short_one or dawn.
     `restore_with` needs uses. Pass {"kind": "spell_slot", "min_level": 2}
     for a spell slot of level 2 or higher (set 1 to 9), or {"kind": "pact_slot"}
-    for a Pact Magic slot. Omit it or pass {} for no cost.
+    for a Pact Magic slot. Pass {"kind": "resource", "resource": "sorcery_points",
+    "amount": 5} to spend a named class pool (1 to 30, excluding the feature's own pool).
+    Omit it or pass {} for no cost.
     `resource` names a class pool and needs uses: channel_divinity,
     bardic_inspiration, rage, wild_shape, focus_points, sorcery_points,
     psionic_energy_dice or healing_light. Blank is no pool.
@@ -215,7 +217,9 @@ def propose_option_feature_update(
     kind ability. `recharge` is blank, short, long, short_or_long, short_one or dawn.
     `restore_with` needs uses. Pass {"kind": "spell_slot", "min_level": 2}
     for a spell slot of level 2 or higher (set 1 to 9), or {"kind": "pact_slot"}
-    for a Pact Magic slot. Pass {} to clear it. Omission keeps the current cost.
+    for a Pact Magic slot. Pass {"kind": "resource", "resource": "sorcery_points",
+    "amount": 5} to spend a named class pool (1 to 30, excluding the feature's own pool).
+    Pass {} to clear it. Omission keeps the current cost.
     `resource` names a class pool and needs uses: channel_divinity,
     bardic_inspiration, rage, wild_shape, focus_points, sorcery_points,
     psionic_energy_dice or healing_light. Blank is no pool.

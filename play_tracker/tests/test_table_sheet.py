@@ -104,7 +104,7 @@ def test_detail_links_to_table_sheet_without_print_script(login, club, player, c
 
 
 @pytest.mark.story("U759")
-@pytest.mark.story("U796")
+@pytest.mark.story("U797")
 def test_sheet_context_drops_empty_groups_and_orders_features():
     def box(key, group, recharge, count=2):
         return Box(key, "x", key, count, recharge, group)

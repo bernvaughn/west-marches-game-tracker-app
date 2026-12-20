@@ -158,6 +158,27 @@ def test_table_uses_summary_and_pool_on_other_kinds():
 
 
 @pytest.mark.story("U796")
+@pytest.mark.parametrize(
+    ("resource", "amount", "price"),
+    [
+        ("sorcery_points", 5, "5 Sorcery Points"),
+        ("sorcery_points", 1, "1 Sorcery Point"),
+        ("focus_points", 1, "1 Focus Point"),
+        ("psionic_energy_dice", 1, "1 Psionic Energy Die"),
+        ("psionic_energy_dice", 3, "3 Psionic Energy Dice"),
+        ("channel_divinity", 2, "2 uses of Channel Divinity"),
+        ("rage", 1, "1 use of Rage"),
+    ],
+)
+def test_resource_restore_cost_in_use_text(resource, amount, price):
+    cost = {"kind": "resource", "resource": resource, "amount": amount}
+    f = feature(uses_kind="fixed", uses_count=1, recharge="long", restore_with=cost)
+    expected = f"1 use, long rest; or spend {price}"
+    assert fn.uses_line(f, None, None) == expected
+    assert fn.uses_summary(f) == expected
+
+
+@pytest.mark.story("U797")
 def test_short_one_recharge_label_and_uses_line():
     recharge = "one on a short rest, all on a long rest"
     assert fn.recharge_label("short_one") == recharge

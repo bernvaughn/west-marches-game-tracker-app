@@ -131,6 +131,7 @@ RESTORE_KINDS = [
     ("", "No restore cost"),
     ("spell_slot", "Spell slot"),
     ("pact_slot", "Pact Magic slot"),
+    ("resource", "Class pool points or dice"),
 ]
 ABILITY_KEYS = frozenset(key for key, _short, _label in ABILITIES)
 USES_MAX = 20
@@ -334,6 +335,19 @@ def _restore_errors(fields):
     elif kind == "pact_slot":
         if set(cost) != {"kind"}:
             return "A Pact Magic slot cost needs only the kind."
+    elif kind == "resource":
+        pool = cost.get("resource")
+        amount = cost.get("amount")
+        if (
+            set(cost) != {"kind", "resource", "amount"}
+            or not isinstance(pool, str)
+            or pool not in RESOURCE_KEYS
+            or not _is_int(amount)
+            or not 1 <= amount <= TABLE_USES_MAX
+        ):
+            return f"A class pool cost needs a pool and an amount from 1 to {TABLE_USES_MAX}."
+        if pool == fields.get("resource"):
+            return "A pool cannot pay for its own uses."
     else:
         return "Unknown restore cost kind."
     if not fields.get("uses_kind"):

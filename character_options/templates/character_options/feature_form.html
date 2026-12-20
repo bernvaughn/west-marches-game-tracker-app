@@ -69,7 +69,7 @@
 
   <fieldset class="mb-4">
     <legend class="h5">Uses and recharge</legend>
-    {% for field in form %}{% if field.name == "uses_kind" or field.name == "uses_count" or field.name == "uses_ability" or field.name == "recharge" or field.name == "restore_kind" or field.name == "restore_min_level" or field.name == "resource" %}
+    {% for field in form %}{% if field.name == "uses_kind" or field.name == "uses_count" or field.name == "uses_ability" or field.name == "recharge" or field.name == "restore_kind" or field.name == "restore_min_level" or field.name == "restore_resource" or field.name == "restore_amount" or field.name == "resource" %}
     <div class="mb-3">
       <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
       {{ field }}

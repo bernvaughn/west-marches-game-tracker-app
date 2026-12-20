@@ -115,7 +115,7 @@ def test_page_has_confirm_and_inline_form(club, owner_m, login, player):
     assert 'id="pc-rest-short"' not in inline
 
 
-@pytest.mark.story("U796")
+@pytest.mark.story("U797")
 def test_short_rest_restores_one_feature_use(club, owner_m, login, player):
     wizard = factories.wizard(club, owner_m)
     feature = factories.feature_with_uses(wizard, "short_one", count=3)

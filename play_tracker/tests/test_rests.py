@@ -104,7 +104,7 @@ def test_menu_has_dawn():
     assert rests.menu(tracker(MIXED), {"spent": {"hd-d8": 2}})["hit_dice"][0][1] == 3
 
 
-@pytest.mark.story("U796")
+@pytest.mark.story("U797")
 def test_rests_restore_short_one_boxes():
     snap = _snap([*MIXED, _box("f-pool", 3, "short_one"), _box("f-unused", 3, "short_one")])
     state = _state({**ALL_SPENT, "f-pool": 2})

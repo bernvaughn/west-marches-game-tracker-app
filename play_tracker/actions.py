@@ -67,12 +67,20 @@ def _candidate(use, box):
         return box.kind in ("spell_slot", "pact_slot") and box.level >= int(
             cost.get("min_level") or 1
         )
+    if cost.get("kind") == "resource":
+        return box.kind == "feature_use" and box.resource == cost["resource"] and box.key != use.key
     return False
 
 
-def can_pay(use, cost, state, amount=1):
+def cost_amount(use):
+    """Return the number of points, dice or slots the restore costs."""
+    cost = use.restore_with or {}
+    return cost["amount"] if cost.get("kind") == "resource" else 1
+
+
+def can_pay(use, cost, state):
     """True when ``cost`` is a box that may pay for ``use`` and has ``amount`` left."""
-    return _candidate(use, cost) and state_mod.left(state, cost) >= amount
+    return _candidate(use, cost) and state_mod.left(state, cost) >= cost_amount(use)
 
 
 def candidates(boxes, use):
@@ -81,7 +89,7 @@ def candidates(boxes, use):
 
 
 def payers(boxes, use, state):
-    """The boxes that may pay for ``use`` and have one left."""
+    """The boxes that may pay for ``use`` and have enough left."""
     return [b for b in candidates(boxes, use) if can_pay(use, b, state)]
 
 
