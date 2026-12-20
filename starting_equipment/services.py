@@ -637,6 +637,41 @@ def apply_starting_equipment(
     return StartingEquipmentResult(entry=entry, reasons=reasons)
 
 
+def grant_preview(
+    character: "Character", template: "StartingEquipmentTemplate | None"
+) -> tuple[list[tuple["Item", int]], int]:
+    """Return ``(items, coins_cp)`` a plain claim would grant, with no writes.
+
+    Mirrors the grant steps of ``apply_starting_equipment`` with no picks and no
+    gold option. Quantities are merged per item.
+    """
+    if template is None:
+        return [], 0
+    lines: list[LedgerLine] = []
+    total_coins = 0
+    class_entry, bg_entry = _matched_entries(character, template)
+    for entry in (class_entry, bg_entry):
+        if entry is not None:
+            total_coins += entry.coins_cp
+            lines.extend(_granted_lines(entry.lines))
+    level = character.level or 1
+    if level > 1:
+        level_coins_entry = (
+            template.level_coins.select_related("coin_bag").filter(level=level).first()
+        )
+        if level_coins_entry:
+            total_coins += level_coins_entry.coins_cp
+            if level_coins_entry.coin_bag_id:
+                lines.append(LedgerLine(item=level_coins_entry.coin_bag, quantity=1, coins=0))
+    merged: dict[int, list] = {}
+    for line in lines:
+        if line.item is None:
+            continue
+        row = merged.setdefault(line.item.pk, [line.item, 0])
+        row[1] += line.quantity
+    return [(item, qty) for item, qty in merged.values()], total_coins
+
+
 def _ledger_note(take_gold) -> str:
     if not take_gold:
         return "Starting equipment"
@@ -688,6 +723,7 @@ __all__ = [
     "claim_starting_equipment",
     "explain_starting_equipment",
     "get_choice_groups",
+    "grant_preview",
     "gold_options",
     "needs_choices",
     "would_grant",

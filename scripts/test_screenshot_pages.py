@@ -230,12 +230,12 @@ def _stale_404_reasons(client, demo, excluded, urls):
     return out
 
 
-@pytest.mark.story("U835")
+@pytest.mark.story("U839")
 def test_excluded_404_reasons_are_true(client, demo):
     assert _stale_404_reasons(client, demo, EXCLUDED, SANDBOX_404) == []
 
 
-@pytest.mark.story("U835")
+@pytest.mark.story("U839")
 def test_a_stale_404_reason_is_caught(client, demo):
     fake = {
         "spells:choose": "Stub that answers 404 until the pick pages land.",
@@ -248,7 +248,7 @@ def test_a_stale_404_reason_is_caught(client, demo):
     assert "no URL" in problems[1]
 
 
-@pytest.mark.story("U835")
+@pytest.mark.story("U839")
 def test_new_live_pages_are_in_the_list():
     assert {
         "spells-choose", "spells-history", "play-tracker-list", "play-tracker-play-copy",

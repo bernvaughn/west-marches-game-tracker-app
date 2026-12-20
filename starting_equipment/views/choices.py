@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from player_characters import life
+from player_characters import life, setup
 from player_characters.models import Character
 from starting_equipment.forms import StartingChoicesForm
 from starting_equipment.models import StartingEquipmentTemplate
@@ -17,6 +17,8 @@ from starting_equipment.services import (
     explain_starting_equipment,
     get_choice_groups,
     gold_options,
+    grant_preview,
+    would_grant,
 )
 from starting_equipment.services import (
     claim_starting_equipment as claim_starting_equipment_service,
@@ -35,6 +37,7 @@ def choices(request, club_slug, character_pk):
     single 'Starting equipment' ledger entry and redirects to the gear reveal.
     """
     character = club_get_object_or_404(request, Character, pk=character_pk)
+    sheet_url = reverse("characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk})
 
     # Permission check: owner, admin, or GM
     if not _can_claim(request, character):
@@ -55,20 +58,34 @@ def choices(request, club_slug, character_pk):
     # Already claimed: nothing to pick, go back to the sheet.
     if character.starting_equipment_claimed:
         flash.error(request, "Starting equipment has already been claimed for this character.")
-        return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+        return setup.redirect_after_save(request, character, "gear", sheet_url)
 
-    # No active template or no choice groups: nothing to pick, go to the sheet.
-    if not groups and not offered:
-        return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+    # Nothing to pick: show the gear list with one claim button, or move on
+    # when the template grants nothing.
+    claim_mode = not groups and not offered
+    claim_rows: list = []
+    claim_coins_cp = 0
+    if claim_mode:
+        if not would_grant(character, template):
+            return setup.redirect_after_save(request, character, "gear", sheet_url)
+        claim_rows, claim_coins_cp = grant_preview(character, template)
 
     if request.method == "POST":
         form = StartingChoicesForm(groups, data=request.POST, gold_sources=offered)
         if form.is_valid():
-            picks = form.picks()
             try:
-                result = claim_starting_equipment_service(
-                    character, template, request.user, picks=picks, take_gold=form.take_gold()
-                )
+                if claim_mode:
+                    result = claim_starting_equipment_service(
+                        character, template, request.user, picks=None
+                    )
+                else:
+                    result = claim_starting_equipment_service(
+                        character,
+                        template,
+                        request.user,
+                        picks=form.picks(),
+                        take_gold=form.take_gold(),
+                    )
             except CharacterCannotClaim as exc:
                 flash.error(request, str(exc))
                 return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
@@ -86,7 +103,7 @@ def choices(request, club_slug, character_pk):
                     club_slug=club_slug,
                     pk=character.pk,
                 )
-            return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+            return setup.redirect_after_save(request, character, "gear", sheet_url)
         # Invalid: re-render with errors (HTTP 200, picks preserved by the bound form).
     else:
         form = StartingChoicesForm(groups, gold_sources=offered)
@@ -131,6 +148,15 @@ def choices(request, club_slug, character_pk):
             }
         )
 
+    error_summary = []
+    if form.is_bound and len(form.errors) >= 2:
+        for index, group in enumerate(groups):
+            for message in form.errors.get(f"g_{index}", []):
+                error_summary.append((f"{group.label}: {message}", f"#group-{index}"))
+        for source in offered:
+            for message in form.errors.get(f"take_{source}", []):
+                error_summary.append((f"{source.title()}: {message}", f"#gold-{source}"))
+
     return render(
         request,
         "starting_equipment/choices.html",
@@ -142,8 +168,11 @@ def choices(request, club_slug, character_pk):
             "group_fields": group_fields,
             "gold_fields": gold_fields,
             "reasons": reasons,
-            "sheet_url": reverse(
-                "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}
-            ),
+            "sheet_url": sheet_url,
+            "claim_mode": claim_mode,
+            "claim_rows": claim_rows,
+            "claim_coins_cp": claim_coins_cp,
+            "error_summary": error_summary,
+            "error_summary_heading": "Fix these problems to confirm your starting gear.",
         },
     )

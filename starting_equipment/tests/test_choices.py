@@ -538,10 +538,14 @@ class TestChoicesViewFlow:
 
 
 class TestChoicesSkipped:
-    def test_get_redirects_to_detail_when_no_groups(
+    @pytest.mark.story("U805")
+    def test_get_shows_claim_page_when_no_groups(
         self, club, login, player, active_template, class_option_fighter, bg_option_acolyte
     ):
         owner = Membership.objects.get(user=player, club=club)
+        sword = Item.objects.create(club=club, name="Shortsword", value_cp=100)
+        entry = make_class_entry(active_template, class_option=class_option_fighter)
+        make_class_line(entry, sword)
         character = Character.objects.create(
             club=club,
             owner=owner,
@@ -552,8 +556,25 @@ class TestChoicesSkipped:
             background_option=bg_option_acolyte,
             level=1,
         )
-        client = login(player)
-        response = client.get(choices_url(club, character))
+        response = login(player).get(choices_url(club, character))
+        assert response.status_code == 200
+        assert "Shortsword" in response.content.decode()
+        assert "Claim gear" in response.content.decode()
+
+    @pytest.mark.story("U805")
+    def test_get_redirects_to_detail_when_nothing_to_grant(
+        self, club, login, player, active_template, class_option_fighter, bg_option_acolyte
+    ):
+        owner = Membership.objects.get(user=player, club=club)
+        character = Character.objects.create(
+            club=club,
+            owner=owner,
+            name="Nothing",
+            char_class="Fighter",
+            class_option=class_option_fighter,
+            level=1,
+        )
+        response = login(player).get(choices_url(club, character))
         assert response.status_code == 302
         assert response.url == detail_url(club, character)
 

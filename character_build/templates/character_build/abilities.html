@@ -1,82 +1,69 @@
 {% extends "base.html" %}
-{% load accounts_tags %}
+{% load accounts_tags setup_tags %}
 {% block title %}Ability scores of {{ character.name }}{% endblock %}
 
 {% block content %}
-{% include "components/page_header.html" with title="Ability scores" back_url=sheet_url back_label="Back to sheet" %}
-<article class="wm-sheet wm-sheet--page wm-abilities">
-  <header class="wm-sheet-header">
-    <h2 class="h4">{{ character.name }}{% if base_label %} <small class="text-muted">&middot; {{ base_label }}</small>{% endif %}</h2>
-    <p>Get six numbers by one method, then give each to an ability. You see a preview before you confirm.</p>
-  </header>
-  {% flash_messages %}
-  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="abilities-current">
-    <h2 class="wm-sheet-box-title" id="abilities-current">Your scores now</h2>
-    <ul class="list-inline mb-0">
-      {% for w in current %}<li class="list-inline-item me-3">{{ w.label }}: <strong>{{ w.total_text }}</strong></li>{% endfor %}
-    </ul>
-  </section>
-  {% if pending_url %}
-  <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" role="status" aria-labelledby="abilities-pending">
-    <h2 class="wm-sheet-box-title" id="abilities-pending">A choice is waiting</h2>
-    <p class="wm-sheet-notice-text">Your background gives a bonus that you still need to place. <a href="{{ pending_url }}">Make your choices</a>.</p>
-  </section>
-  {% endif %}
-  {% if block_reason and not allowed %}
-  <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" role="status" aria-labelledby="abilities-blocked">
-    <h2 class="wm-sheet-box-title" id="abilities-blocked">You cannot set scores now</h2>
-    <p class="wm-sheet-notice-text">{{ block_reason }}</p>
-  </section>
-  {% elif not allowed %}
-  <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" role="status" aria-labelledby="abilities-locked">
-    <h2 class="wm-sheet-box-title" id="abilities-locked">Your scores are set</h2>
-    <p class="wm-sheet-notice-text">You set these scores. You can undo for 24 hours. After that, a game master can change them.</p>
-  </section>
+{% include "components/page_header.html" with title="Ability scores" subtitle=subtitle back_url=sheet_url back_label="Back to sheet" %}
+{% setup_progress character "abilities" %}
+{% flash_messages %}
+<p>Get six numbers by one method, then give each to an ability. You see a preview before you confirm.</p>
+{% include "components/section_open.html" with title="Your scores now" id="abilities-current" %}
+<ul class="list-inline mb-0">
+  {% for w in current %}<li class="list-inline-item me-3">{{ w.label }}: <strong>{{ w.total_text }}</strong></li>{% endfor %}
+</ul>
+{% include "components/section_close.html" %}
+{% if pending_url %}
+<div class="alert alert-info wm-alert wm-alert--info" role="status">
+  {% include "components/icon.html" with name="info-circle-fill" %}
+  <div><span class="wm-alert-title">A choice is waiting.</span> Your background gives a bonus that you still need to place. <a href="{{ pending_url }}">Make your choices</a>.</div>
+</div>
+{% endif %}
+{% if block_reason and not allowed %}
+{% include "components/alert.html" with level="warning" title="You cannot set scores now." text=block_reason %}
+{% elif not allowed %}
+{% include "components/alert.html" with level="info" title="Your scores are set." text="You set these scores. You can undo for 24 hours. After that, a game master can change them." %}
+{% else %}
+{% include "components/section_open.html" with title="Method" id="abilities-method" %}
+{% include "components/tab_nav.html" with tabs=tabs label="Ability score methods" %}
+{% if method == "roll" %}
+<div class="mt-3" id="abilities-roll">
+  {% if latest_roll %}
+  <p class="mb-1">Your roll ({{ latest_roll.formula }}):
+    <strong>{% for t in latest_roll.totals %}{{ t }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong></p>
   {% else %}
-  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="abilities-method">
-    <h2 class="wm-sheet-box-title" id="abilities-method">Method</h2>
-    {% include "components/tab_nav.html" with tabs=tabs label="Ability score methods" %}
-    {% if method == "roll" %}
-    <div class="mt-3" id="abilities-roll">
-      {% if latest_roll %}
-      <p class="mb-1">Your roll ({{ latest_roll.formula }}):
-        <strong>{% for t in latest_roll.totals %}{{ t }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong></p>
-      {% else %}
-      <p class="mb-1">Roll six numbers first. You can roll once.</p>
-      {% endif %}
-      {% if can_roll %}
-      <form method="post" action="{% url 'character_build:abilities_roll' club.slug character.pk %}" class="d-flex flex-wrap gap-2 align-items-end">
-        {% csrf_token %}
-        {% if roll_needs_note %}
-        <div>
-          <label class="form-label" for="roll-note">Note (why you roll again)</label>
-          <input type="text" class="form-control" id="roll-note" name="note" maxlength="200" required>
-        </div>
-        {% endif %}
-        <button type="submit" class="btn btn-outline-primary">{% if roll_needs_note %}Roll again{% else %}Roll{% endif %}</button>
-      </form>
-      {% endif %}
+  <p class="mb-1">Roll six numbers first. You can roll once.</p>
+  {% endif %}
+  {% if can_roll %}
+  <form method="post" action="{% url 'character_build:abilities_roll' club.slug character.pk %}" class="d-flex flex-wrap gap-2 align-items-end">
+    {% csrf_token %}
+    {% if roll_needs_note %}
+    <div class="wm-field">
+      <label class="form-label" for="roll-note">Note (why you roll again)</label>
+      <input type="text" class="form-control" id="roll-note" name="note" maxlength="200" required>
     </div>
     {% endif %}
-    {% if method != "roll" or latest_roll %}{% include "character_build/_abilities_assign.html" %}{% endif %}
-  </section>
+    <button type="submit" class="btn btn-outline-primary">{% if roll_needs_note %}Roll again{% else %}Roll{% endif %}</button>
+  </form>
   {% endif %}
-  {% if can_undo %}
-  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="abilities-undo">
-    <h2 class="wm-sheet-box-title" id="abilities-undo">{% if is_owner %}Undo{% else %}Change{% endif %}</h2>
-    <form method="post" action="{% url 'character_build:abilities_undo' club.slug character.pk %}" class="d-flex flex-wrap gap-2 align-items-end">
-      {% csrf_token %}
-      {% if need_note %}
-      <div>
-        <label class="form-label" for="undo-note">Note (why you change these scores)</label>
-        <input type="text" class="form-control" id="undo-note" name="note" maxlength="200" required>
-      </div>
-      {% endif %}
-      <button type="submit" class="btn btn-outline-danger">{% if is_owner %}Undo my scores{% else %}Change back{% endif %}</button>
-    </form>
-    {% if is_owner %}<p class="small text-muted mb-0 mt-2">You can undo for 24 hours. Every roll stays in the history.</p>{% endif %}
-  </section>
+</div>
+{% endif %}
+{% if method != "roll" or latest_roll %}{% include "character_build/_abilities_assign.html" %}{% endif %}
+{% include "components/section_close.html" %}
+{% endif %}
+{% if can_undo %}
+{% include "components/section_open.html" with title=undo_title id="abilities-undo" %}
+<form method="post" action="{% url 'character_build:abilities_undo' club.slug character.pk %}" class="d-flex flex-wrap gap-2 align-items-end">
+  {% csrf_token %}
+  {% if need_note %}
+  <div class="wm-field">
+    <label class="form-label" for="undo-note">Note (why you change these scores)</label>
+    <input type="text" class="form-control" id="undo-note" name="note" maxlength="200" required>
+  </div>
   {% endif %}
-  <p><a href="{{ history_url }}">Score history</a></p>
-</article>
+  <button type="submit" class="btn btn-outline-danger">{% if is_owner %}Undo my scores{% else %}Change back{% endif %}</button>
+</form>
+{% if is_owner %}<p class="small text-muted mb-0 mt-2">You can undo for 24 hours. Every roll stays in the history.</p>{% endif %}
+{% include "components/section_close.html" %}
+{% endif %}
+<p><a href="{{ history_url }}">Score history</a></p>
 {% endblock %}
