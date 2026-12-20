@@ -81,7 +81,7 @@ def test_snapshot_round_trips(club, wiz):
     factories.potion(club, wiz)
     tracker = tracker_for(wiz)
     data = snapshot(tracker)
-    assert data["version"] == 1
+    assert data["version"] == 2
     assert Tracker.from_snapshot(data) == tracker
 
 
