@@ -106,7 +106,7 @@ def test_table_summary():
     assert fn.table_summary({}) == ""
 
 
-@pytest.mark.story("U792")
+@pytest.mark.story("U793")
 @pytest.mark.parametrize(
     ("cost", "phrase"),
     [

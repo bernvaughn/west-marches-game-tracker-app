@@ -51,7 +51,7 @@ def assert_no_raw_template_syntax(content):
 # ---------------------------------------------------------------------------
 
 
-def test_modal_result_has_live_region_chest_and_hooks(login, player, club, character, club_admin):
+def test_modal_result_has_live_region_and_hooks(login, player, club, character, club_admin):
     container, rope = fixed_container(club)
     award(character, container, actor=club_admin)
     r = login(player).post(open_url(club, character, container), HTTP_HX_REQUEST="true")
@@ -60,7 +60,7 @@ def test_modal_result_has_live_region_chest_and_hooks(login, player, club, chara
     assert 'role="status"' in content
     assert 'aria-live="polite"' in content
     assert "data-wm-live" in content
-    assert 'class="wm-chest"' in content
+    assert 'class="wm-chest"' not in content
     assert 'aria-hidden="true"' in content
     assert "data-wm-reveal" in content
     assert "data-wm-reveal-item" in content
@@ -68,9 +68,7 @@ def test_modal_result_has_live_region_chest_and_hooks(login, player, club, chara
     assert_no_raw_template_syntax(content)
 
 
-def test_full_page_result_has_live_region_chest_and_hooks(
-    login, player, club, character, club_admin
-):
+def test_full_page_result_has_live_region_and_hooks(login, player, club, character, club_admin):
     container, rope = fixed_container(club)
     award(character, container, actor=club_admin)
     r = login(player).post(open_url(club, character, container))
@@ -79,7 +77,7 @@ def test_full_page_result_has_live_region_chest_and_hooks(
     assert 'role="status"' in content
     assert 'aria-live="polite"' in content
     assert "data-wm-live" in content
-    assert 'class="wm-chest"' in content
+    assert 'class="wm-chest"' not in content
     assert 'aria-hidden="true"' in content
     assert "data-wm-reveal" in content
     assert "data-wm-reveal-item" in content
@@ -119,16 +117,18 @@ def test_base_html_loads_both_includes():
     assert "js/container_open.js" in js_paths
 
 
-def test_container_open_skips_replay_button_inside_fanfare():
-    """Inside [data-fanfare] container_open.js yields the Replay button to fanfare."""
+@pytest.mark.story("U792")
+def test_container_open_skips_fanfare_roots():
+    """container_open.js leaves the reveal to container_fanfare.js."""
     js = (STATIC_DIR / "js" / "container_open.js").read_text()
     assert "FANFARE_ATTR" in js
     assert "container.querySelector(" in js
+    assert "wm:replay" not in js
 
 
-def test_fanfare_replay_replays_container_open_reveal():
-    """The fanfare Replay button asks container_open.js to re-run its reveal."""
+@pytest.mark.story("U792")
+def test_fanfare_has_skip_and_sound_switch():
     js = (STATIC_DIR / "js" / "container_fanfare.js").read_text()
-    assert "wm:replay" in js
-    assert "data-wm-open-result" in js
-    assert "dispatchEvent" in js
+    assert "wm:replay" not in js
+    assert '"Skip"' in js
+    assert 'role", "switch"' in js

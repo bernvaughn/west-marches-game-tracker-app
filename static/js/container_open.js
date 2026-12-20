@@ -144,6 +144,8 @@
     if (!root) return;
     Array.from(root.querySelectorAll("[" + OPEN_RESULT_ATTR + "]")).forEach(function (container) {
       if (container.hasAttribute(REVEALED_ATTR)) return;
+      /* The fanfare script owns the reveal inside [data-fanfare]. */
+      if (container.querySelector("[" + FANFARE_ATTR + "]")) return;
       var reveal = container.querySelector("[" + REVEAL_ATTR + "]");
       if (!reveal) return;
       container.setAttribute(REVEALED_ATTR, "true");
@@ -176,15 +178,6 @@
     init(document);
   });
 
-  /* The fanfare Replay button owns the Replay control inside
-   * [data-wm-open-result]; it asks container_open.js to re-run the
-   * chest-shake reveal via this bubbling custom event, no inline script. */
-  document.addEventListener('wm:replay', function (event) {
-    var root = event.target;
-    if (root instanceof Element && root.hasAttribute('data-wm-open-result')) {
-      animateReveal(root);
-    }
-  });
   /* htmx swaps the result into #app-modal .modal-content; hook both swap and
    * settle so the reveal is armed regardless of swap timing. */
   document.body.addEventListener("htmx:afterSwap", function () {
