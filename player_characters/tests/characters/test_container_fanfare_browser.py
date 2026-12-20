@@ -484,7 +484,7 @@ def test_fanfare_empty_result_shows_message_no_animation(
 
 
 @pytest.mark.browser
-@pytest.mark.story("U791")
+@pytest.mark.story("U792")
 def test_open_result_phone_layout_and_skip(transactional_db, live_server):
     """At 390 px Done is full width and nothing scrolls sideways; Skip ends the reveal."""
     _seed_demo()

@@ -574,7 +574,7 @@ def test_old_opening_shows_no_coin_text(login, player, club, character, club_adm
     assert "Opened" in content
 
 
-@pytest.mark.story("U791")
+@pytest.mark.story("U792")
 def test_coin_open_shows_purse_before_and_after(login, player, club, character, club_admin):
     from ledger.services import coin_balance
 
@@ -593,7 +593,7 @@ def test_coin_open_shows_purse_before_and_after(login, player, club, character, 
     assert "wm-chest" not in content
 
 
-@pytest.mark.story("U791")
+@pytest.mark.story("U792")
 def test_items_only_open_has_no_purse_line(login, player, club, character, club_admin):
     container, _rope = fixed_container(club)
     award(character, container, actor=club_admin)

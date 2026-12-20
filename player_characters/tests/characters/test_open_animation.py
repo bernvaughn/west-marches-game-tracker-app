@@ -117,7 +117,7 @@ def test_base_html_loads_both_includes():
     assert "js/container_open.js" in js_paths
 
 
-@pytest.mark.story("U791")
+@pytest.mark.story("U792")
 def test_container_open_skips_fanfare_roots():
     """container_open.js leaves the reveal to container_fanfare.js."""
     js = (STATIC_DIR / "js" / "container_open.js").read_text()
@@ -126,7 +126,7 @@ def test_container_open_skips_fanfare_roots():
     assert "wm:replay" not in js
 
 
-@pytest.mark.story("U791")
+@pytest.mark.story("U792")
 def test_fanfare_has_skip_and_sound_switch():
     js = (STATIC_DIR / "js" / "container_fanfare.js").read_text()
     assert "wm:replay" not in js

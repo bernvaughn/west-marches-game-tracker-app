@@ -103,34 +103,31 @@ def spell_levels(tracker):
 def _spell_rows(character, state, shown):
     """Return a row for each pick of a current casting source."""
     by_key = {s.key: s for s in casting.sources(character, build=state)}
-    rows = [
-        SpellRow(
-            pick.spell_id,
-            pick.spell.name,
-            pick.spell.level,
-            pick.source_key,
-            by_key[pick.source_key].label,
-            bool(pick.spell.concentration),
-            bool(pick.spell.ritual),
-            casting.own_number(pick.spell, by_key[pick.source_key], shown),
-        )
+    selected = {
+        (pick.source_key, pick.spell_id): (pick.spell, False)
         for pick in picks.for_character(character)
         if pick.source_key in by_key
-    ]
-    rows += [
+    }
+    selected.update(
+        {
+            (grant.source_key, grant.spell.pk): (grant.spell, True)
+            for grant in grants.for_character(character, build=state)
+            if grant.always_prepared and grant.source_key in by_key
+        }
+    )
+    rows = [
         SpellRow(
-            g.spell.pk,
-            g.spell.name,
-            g.spell.level,
-            g.source_key,
-            by_key[g.source_key].label,
-            bool(g.spell.concentration),
-            bool(g.spell.ritual),
-            casting.own_number(g.spell, by_key[g.source_key], shown),
-            True,
+            spell.pk,
+            spell.name,
+            spell.level,
+            source_key,
+            by_key[source_key].label,
+            bool(spell.concentration),
+            bool(spell.ritual),
+            casting.own_number(spell, by_key[source_key], shown),
+            always=always,
         )
-        for g in grants.for_character(character, build=state)
-        if g.always_prepared and g.source_key in by_key
+        for (source_key, _), (spell, always) in selected.items()
     ]
     return sorted(rows, key=lambda r: (r.level, r.name.lower(), r.source))
 

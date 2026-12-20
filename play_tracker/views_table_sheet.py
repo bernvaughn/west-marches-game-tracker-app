@@ -23,7 +23,9 @@ def table_sheet(request, club_slug, pk):
     if request.method == "POST":
         printing.mark_printed(character)
         return HttpResponse(status=204)
-    sheet = printing.sheet_context(tracker_for(character), timezone.localdate())
+    sheet = printing.sheet_context(
+        tracker_for(character), timezone.localdate(), character=character
+    )
     return render(
         request,
         "play_tracker/table_sheet.html",
