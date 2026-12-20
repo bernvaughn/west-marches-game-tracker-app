@@ -45,7 +45,7 @@ SCRIPT = dedent(
 )
 
 
-@pytest.mark.story("U841")
+@pytest.mark.story("U843")
 def test_existing_shops_keep_silhouette_through_migration(tmp_path):
     env = {
         **os.environ,

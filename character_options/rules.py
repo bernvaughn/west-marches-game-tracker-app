@@ -118,6 +118,15 @@ CHOICE_KIND_KEYS = frozenset(key for key, _label in CHOICE_KINDS if key)
 # Kinds whose pick is a skill or tool key stored in CharacterChoice.skill.
 KEY_CHOICE_KINDS = frozenset({"skill", "expertise", "tool", "skill_tool"})
 
+CHOICE_TIMINGS = [
+    ("build", "When the character is built"),
+    ("use", "At each use"),
+    ("long_rest", "After each long rest"),
+]
+CHOICE_TIMING_KEYS = frozenset(key for key, _label in CHOICE_TIMINGS)
+TIMED_CHOICE_KINDS = frozenset({"option", "skill", "expertise", "tool", "skill_tool"})
+STATE_NAME_MAX = 30
+
 FEAT_CATEGORIES = [
     ("origin", "Origin"),
     ("general", "General"),
@@ -293,8 +302,26 @@ def feature_field_errors(fields):
         if msg:
             errors["formulas"] = msg
     _choice_errors(fields, errors)
+    _state_errors(fields, errors)
     _effects_errors(fields, errors)
     return errors
+
+
+def _state_errors(fields, errors):
+    """Add the messages for a feature's state name and choice timing."""
+    state_name = fields.get("state_name") or ""
+    if not isinstance(state_name, str) or len(state_name.strip()) > STATE_NAME_MAX:
+        errors["state_name"] = f"State name must be {STATE_NAME_MAX} characters or fewer."
+    timing = fields.get("choice_timing") or "build"
+    if timing not in CHOICE_TIMING_KEYS:
+        errors["choice_timing"] = "Unknown choice timing."
+    elif timing != "build":
+        if (fields.get("choice_kind") or "") not in TIMED_CHOICE_KINDS:
+            errors["choice_timing"] = (
+                "A timed choice needs the choice kind option, skill, expertise or tool."
+            )
+        elif fields.get("choice_count") != 1:
+            errors["choice_timing"] = "A timed choice picks exactly 1."
 
 
 def _effects_errors(fields, errors):
@@ -307,6 +334,7 @@ def _effects_errors(fields, errors):
         effects.normalize(fields["effects"]),
         source_kind="feature",
         choice_kind=fields.get("choice_kind") or "",
+        state_name=(fields.get("state_name") or "").strip(),
     )
     if messages:
         errors["effects"] = " ".join(messages)
@@ -583,4 +611,22 @@ def validate_feature(club, source, fields, *, instance=None):
             and existing.filter(choice_kind="subclass", is_active=True).exists()
         ):
             errors["choice_kind"] = "This class already has an active subclass choice."
+    if (
+        "state_name" not in errors
+        and "state_name" in fields
+        and not (fields["state_name"] or "").strip()
+        and instance is not None
+        and instance.pk
+        and _has_while_on_option(instance)
+    ):
+        errors["state_name"] = "An option has a while-on effect, so the feature needs a state name."
     return errors
+
+
+def _has_while_on_option(feature):
+    """Return True when an active option of ``feature`` has a while_on effect."""
+    return any(
+        isinstance(effect, dict) and effect.get("condition") == "while_on"
+        for option in feature.options.filter(is_active=True)
+        for effect in option.effects or []
+    )

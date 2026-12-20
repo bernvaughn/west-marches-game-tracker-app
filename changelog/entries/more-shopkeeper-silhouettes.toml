@@ -1,5 +1,5 @@
 summary = "You can give a shop one of ten new shopkeeper silhouettes, such as an orc tanner, a hedge witch or a retired adventurer."
 audience = "everyone"
-stories = ["U841"]
+stories = ["U843"]
 agent_tools = ["propose_shop"]
 agent_fields = ["describe_mcp.allowed_values.shop_silhouettes"]

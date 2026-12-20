@@ -152,10 +152,12 @@ class Feat(CharacterOption):
         _clean_effects(self, "feat")
 
 
-def _clean_effects(instance, source_kind):
+def _clean_effects(instance, source_kind, state_name=""):
     """Normalize an item's effects, then raise one error for each problem."""
     instance.effects = effect_rules.normalize(instance.effects)
-    messages = effect_rules.effect_errors(instance.effects, source_kind=source_kind)
+    messages = effect_rules.effect_errors(
+        instance.effects, source_kind=source_kind, state_name=state_name
+    )
     if messages:
         raise ValidationError({"effects": messages})
 
@@ -212,6 +214,12 @@ class OptionFeature(models.Model):
         default=0, validators=[MaxValueValidator(rules.CHOICE_COUNT_MAX)]
     )
     choice_from = models.JSONField(default=list, blank=True)
+    state_name = models.CharField(
+        max_length=rules.STATE_NAME_MAX, blank=True, default="", db_default=""
+    )
+    choice_timing = models.CharField(
+        max_length=10, choices=rules.CHOICE_TIMINGS, default="build", db_default="build"
+    )
     class_role = models.CharField(max_length=10, choices=rules.CLASS_ROLES, default="any")
     edition = models.CharField(max_length=4, choices=EDITION_CHOICES, blank=True, default="")
     uses_kind = models.CharField(max_length=12, choices=rules.USES_KINDS, blank=True, default="")
@@ -288,6 +296,8 @@ class OptionFeature(models.Model):
                 "choice_kind": self.choice_kind,
                 "choice_count": self.choice_count,
                 "choice_from": self.choice_from,
+                "state_name": self.state_name,
+                "choice_timing": self.choice_timing,
                 "class_role": self.class_role,
                 "uses_kind": self.uses_kind,
                 "uses_count": self.uses_count,
@@ -335,7 +345,8 @@ class FeatureOption(models.Model):
 
     def clean(self):
         super().clean()
-        _clean_effects(self, "option")
+        state_name = self.feature.state_name if self.feature_id else ""
+        _clean_effects(self, "option", state_name)
 
 
 class CustomValueReview(models.Model):
