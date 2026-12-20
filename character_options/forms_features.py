@@ -162,6 +162,13 @@ class FeatureForm(forms.Form):
         label="Choice count",
         widget=forms.NumberInput(attrs={"class": "form-control", "inputmode": "numeric"}),
     )
+    choice_timing = forms.ChoiceField(
+        required=False,
+        label="Choice timing",
+        choices=rules.CHOICE_TIMINGS,
+        initial="build",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
     choice_from_skills = forms.MultipleChoiceField(
         required=False,
         label="Choose from these skills",
@@ -195,6 +202,18 @@ class FeatureForm(forms.Form):
         ),
     )
 
+    state_name = forms.CharField(
+        required=False,
+        max_length=rules.STATE_NAME_MAX,
+        label="State name",
+        help_text=(
+            "Optional. A state the feature switches on, such as Shifted, Withdrawn or Revealed. "
+            "Option effects can apply only while it is on."
+        ),
+        widget=forms.TextInput(
+            attrs={"class": "form-control", "aria-describedby": "id_state_name_help"}
+        ),
+    )
     uses_kind = forms.ChoiceField(
         required=False,
         label="Uses",
@@ -314,6 +333,8 @@ class FeatureForm(forms.Form):
             "grants_tools": feature.grants_tools,
             "choice_kind": feature.choice_kind,
             "choice_count": feature.choice_count,
+            "choice_timing": feature.choice_timing,
+            "state_name": feature.state_name,
             "class_role": feature.class_role,
             "edition": feature.edition,
             "uses_kind": feature.uses_kind,
@@ -386,6 +407,8 @@ class FeatureForm(forms.Form):
             "grants_tools": list(data.get("grants_tools") or []),
             "choice_kind": kind,
             "choice_count": 0 if count is None else count,
+            "choice_timing": data.get("choice_timing") or "build",
+            "state_name": (data.get("state_name") or "").strip(),
             "choice_from": self._choice_from(kind),
             "class_role": data.get("class_role") or "any",
             "edition": data.get("edition") or BOTH,
@@ -399,7 +422,9 @@ class FeatureForm(forms.Form):
             "formulas": list(self.instance.formulas) if self.instance else [],
             "is_active": self.instance.is_active if self.instance else True,
         }
-        effects = self.effects_formset.collect(source_kind="feature", choice_kind=kind)
+        effects = self.effects_formset.collect(
+            source_kind="feature", choice_kind=kind, state_name=fields["state_name"]
+        )
         if effects is None:
             self.add_error(None, "Fix the effects below.")
         else:
@@ -451,6 +476,8 @@ class FeatureForm(forms.Form):
                 "grants_tools",
                 "choice_kind",
                 "choice_count",
+                "choice_timing",
+                "state_name",
                 "choice_from",
                 "class_role",
                 "edition",
@@ -506,7 +533,9 @@ class FeatureOptionForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         if self.effects_formset is not None:
-            effects = self.effects_formset.collect(source_kind="option")
+            effects = self.effects_formset.collect(
+                source_kind="option", state_name=self.feature.state_name
+            )
             if effects is None:
                 self.add_error(None, "Fix the effects below.")
             else:
