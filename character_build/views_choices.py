@@ -6,14 +6,14 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.urls import reverse
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from character_options import effects as effect_rules
 from character_options.models import OptionFeature
-from player_characters import life
+from player_characters import life, setup
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
 from player_characters.sheet import ability_modifier, format_modifier
@@ -288,9 +288,16 @@ def _render(
         }
         for feature, slot, pick in rows
     ]
+    error_summary = [
+        (f"{c['feature'].name}: fix this choice.", f"#{c['anchor']}")
+        for c in cards + waiting
+        if c["form_errors"] or (c["feature"].pk, c["slot"]) in problems
+    ]
     ctx = {
         "character": character,
         "club": request.club,
+        "error_summary": error_summary if len(error_summary) >= 2 else [],
+        "error_summary_heading": f"Fix {len(error_summary)} problems to save your choices.",
         "levels": levels,
         "made": made,
         "waiting": waiting,
@@ -414,9 +421,10 @@ def _save(request, character, can_pick):
     if saved:
         messages.success(request, "Saved " + "; ".join(saved) + ".")
     if not failed and not problems and not made_conflict:
-        if not saved:
+        response = setup.redirect_after_save(request, character, "choices", request.path)
+        if not saved and response.url == request.path:
             messages.info(request, "Nothing to save. Your open choices stay here.")
-        return redirect(request.path)
+        return response
     only_conflicts = set(failed) == conflicts and not problems
     status = 409 if only_conflicts else 400
     previewing = {k for k in (*failed, *problems) if k not in conflicts}

@@ -184,6 +184,6 @@ def test_confirm_over_the_cap_still_shows_an_error(club, hero, player, login):
     data = _body(hero, asi, **{"part-e1-0": "strength", "part-e1-1": "strength"})
     response = login(player).post(_url(club, hero), {**data, "action": "save"})
     assert response.status_code == 400
-    assert "alert-danger" in response.content.decode()
+    assert "wm-field-error" in response.content.decode()
     assert "Strength would pass 20" in response.content.decode()
     assert not CharacterChoice.objects.exists()
