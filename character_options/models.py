@@ -52,6 +52,7 @@ class Species(CharacterOption):
 
     is_srd = models.BooleanField(default=False, db_default=False)
 
+    speed = models.PositiveSmallIntegerField(null=True, blank=True)
     portrait_set = models.CharField(max_length=32, blank=True, default="", db_default="")
 
     class Meta(CharacterOption.Meta):
