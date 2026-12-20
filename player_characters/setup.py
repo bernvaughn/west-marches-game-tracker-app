@@ -164,7 +164,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
             SetupStep(
                 "about",
                 "About your character",
-                edit + "#form-description",
+                _character_url("characters:setup_about", character),
                 True,
                 bool(character.description.strip()),
                 optional=True,
