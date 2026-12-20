@@ -1,12 +1,19 @@
 """The form and select lists of the "Try a build" page."""
 
 from django import forms
+from django.db.models import Q
 
 from character_options import rules
-from character_options.editions import EDITION_2014, EDITION_2024, EDITION_LABELS, club_edition
+from character_options.editions import (
+    EDITION_2014,
+    EDITION_2024,
+    EDITION_LABELS,
+    club_edition,
+    edition_q,
+)
 from character_options.models import Background, CharacterClass, Species, Subclass
 
-from . import ability_methods, choices
+from . import ability_methods, ability_scores, choices, preview
 
 MAX_LEVEL = 20
 
@@ -15,8 +22,33 @@ def _label(row):
     return row.name if row.is_active else f"{row.name} (Archived)"
 
 
-def _options(model, club):
-    return [(str(row.pk), _label(row)) for row in model.objects.for_club(club).order_by("name")]
+def _rows(model, club, scope):
+    """Return the rows a scope may list: all for staff, active ones of the club edition if not."""
+    rows = model.objects.for_club(club)
+    if scope is preview.Scope.PLAYER:
+        edition = club_edition(club)
+        rows = rows.filter(is_active=True).filter(edition_q(edition) | Q(edition=""))
+    return rows.order_by("name")
+
+
+def _options(model, club, scope):
+    return [(str(row.pk), _label(row)) for row in _rows(model, club, scope)]
+
+
+def method_help(club):
+    """Return one line that tells a player the enabled score methods."""
+    ruleset = ability_scores.rules_for(club)
+    parts = []
+    for method in preview.enabled_methods(club):
+        if method == "array":
+            parts.append("Standard array: " + ", ".join(map(str, ability_methods.STANDARD_ARRAY)))
+        elif method == "point_buy":
+            parts.append(f"Point buy: {ruleset.point_buy_budget} points, scores 8 to 15")
+        elif method == "roll":
+            parts.append("Roll: scores 3 to 18")
+        else:
+            parts.append("Free entry: scores 1 to 30")
+    return ". ".join(parts) + "." if parts else ""
 
 
 class PreviewForm(forms.Form):
@@ -27,16 +59,21 @@ class PreviewForm(forms.Form):
     edition = forms.ChoiceField(required=False)
     method = forms.ChoiceField(choices=list(ability_methods.METHOD_LABELS.items()), required=False)
 
-    def __init__(self, club, inp, *args, **kwargs):
+    def __init__(self, club, inp, *args, scope=preview.Scope.STAFF, **kwargs):
         super().__init__(*args, **kwargs)
         none = [("", "None")]
-        self.fields["species"].choices = none + _options(Species, club)
-        self.fields["background"].choices = none + _options(Background, club)
-        self.fields["edition"].choices = [
-            ("", f"Club edition ({EDITION_LABELS.get(club_edition(club), club_edition(club))})"),
-            (EDITION_2014, EDITION_LABELS[EDITION_2014]),
-            (EDITION_2024, EDITION_LABELS[EDITION_2024]),
-        ]
+        self.fields["species"].choices = none + _options(Species, club, scope)
+        self.fields["background"].choices = none + _options(Background, club, scope)
+        club_label = EDITION_LABELS.get(club_edition(club), club_edition(club))
+        self.fields["edition"].choices = [("", f"Club edition ({club_label})")]
+        if scope is preview.Scope.STAFF:
+            self.fields["edition"].choices += [
+                (EDITION_2014, EDITION_LABELS[EDITION_2014]),
+                (EDITION_2024, EDITION_LABELS[EDITION_2024]),
+            ]
+        else:
+            enabled = preview.enabled_methods(club)
+            self.fields["method"].choices = [(m, ability_methods.METHOD_LABELS[m]) for m in enabled]
         for _key, short, label in rules.ABILITIES:
             self.fields[short.lower()] = forms.IntegerField(
                 label=label, min_value=1, max_value=30, initial=10
@@ -53,13 +90,20 @@ class PreviewForm(forms.Form):
                 "form-select" if isinstance(field, forms.ChoiceField) else "form-control"
             )
             field.widget.attrs["id"] = f"preview-{name}"
+        if scope is preview.Scope.PLAYER and preview.enabled_methods(club) == ["roll"]:
+            for _key, short, _label in rules.ABILITIES:
+                self.fields[short.lower()].min_value = 3
+                self.fields[short.lower()].max_value = 18
+                self.fields[short.lower()].widget.attrs.update({"min": 3, "max": 18})
+        if scope is preview.Scope.PLAYER:
+            self.fields["method"].widget.attrs["aria-describedby"] = "preview-method-help"
         self.score_fields = [self[short.lower()] for _key, short, _label in rules.ABILITIES]
 
 
-def class_rows(club, inp, *, extra=False):
+def class_rows(club, inp, *, extra=False, scope=preview.Scope.STAFF):
     """Return one dict for each class row of the form, with an empty row to fill."""
-    classes = list(CharacterClass.objects.for_club(club).order_by("name"))
-    subclasses = list(Subclass.objects.for_club(club).order_by("name"))
+    classes = list(_rows(CharacterClass, club, scope))
+    subclasses = list(_rows(Subclass, club, scope))
     picks = [(p.class_id, p.level, p.subclass_id) for p in inp.classes]
     if not picks or extra:
         picks.append((None, 1, None))
