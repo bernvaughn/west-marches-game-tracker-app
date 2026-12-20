@@ -1,0 +1,3 @@
+summary = "Your play copy shows the die size for dice pools. You can spend several dice at once and restore them with one Undo."
+audience = "everyone"
+stories = ["U798"]

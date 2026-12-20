@@ -1,6 +1,7 @@
 """Tap to track: spend, restore, HP, death saves and Undo. Both views take POST only."""
 
 from django.contrib import messages
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -10,14 +11,14 @@ from accounts.permissions import club_member_required
 
 from . import access, actions, services
 from . import state as state_mod
-from .models import PlayCopyChange
+from .models import PlayCopy, PlayCopyChange
 from .templatetags.play_copy_tags import trade_name
 from .tracker import Tracker
 
 K = PlayCopyChange.Kind
 AMOUNT_MAX = 9999
 HP_OPS = {"damage", "heal"}
-BOX_OPS = {"spend", "restore"}
+BOX_OPS = {"spend", "restore", "spend_dice"}
 TRADE_OPS = {"trade"}
 DEATH_OPS = {"death_mark", "death_clear"}
 TEMP_OPS = {"temp_hp"}
@@ -110,7 +111,29 @@ def _plan_trade(request, tracker):
     )
 
 
-def _plan(request, tracker):
+def _plan_dice(request, box, current):
+    if not box.die:
+        raise BadRequest("This box has no dice.")
+    raw = request.POST.get("amount", "").strip() or "1"
+    try:
+        amount = int(raw) if raw.isascii() and raw.isdigit() else 0
+    except ValueError:
+        amount = 0
+    if amount < 1:
+        raise BadRequest("Type a number of dice from 1 to 30.")
+
+    spent = min(amount, state_mod.left(current, box)) or amount
+    noun = "die" if spent == 1 else "dice"
+    return (
+        K.SPEND,
+        box,
+        f"pc-box-{box.key}",
+        f"Spend {spent} {noun} from {box.label}",
+        lambda s: actions.spend_many(s, box.key, box.count, amount),
+    )
+
+
+def _plan(request, tracker, current):
     """Return (kind, box, anchor, summary, mutate) for the posted op."""
     op = request.POST.get("op", "")
     max_hp = tracker.max_hp
@@ -126,6 +149,8 @@ def _plan(request, tracker):
         box = next((b for b in tracker.boxes if b.key == request.POST.get("box")), None)
         if box is None:
             raise BadRequest("Unknown box.")
+        if op == "spend_dice":
+            return _plan_dice(request, box, current)
         anchor = f"pc-box-{box.key}"
         if op == "spend":
             return (
@@ -180,10 +205,21 @@ def act(request, club_slug, copy_pk):
     copy, refused = _guard(request, copy_pk)
     if refused:
         return refused
+    if request.POST.get("op") == "spend_dice":
+        # Plan the summary from the same locked state that the spend will update.
+        with transaction.atomic():
+            copy.refresh_from_db(from_queryset=PlayCopy.objects.select_for_update())
+            if not access.can_track(request.user, copy):
+                return _fail(request, copy, "This play copy is read only.", 409)
+            return _apply_action(request, copy)
+    return _apply_action(request, copy)
+
+
+def _apply_action(request, copy):
     tracker = Tracker.from_snapshot(copy.snapshot)
     current = state_mod.clean(copy.state, copy.snapshot)
     try:
-        kind, box, anchor, text, mutate = _plan(request, tracker)
+        kind, box, anchor, text, mutate = _plan(request, tracker, current)
         if state_mod.clean(mutate(current), copy.snapshot) == current:
             return _done(request, copy, _announce(copy, f"No change: {text}", box), anchor)
         services.apply_change(
