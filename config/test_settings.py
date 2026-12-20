@@ -26,7 +26,7 @@ SECURE_HSTS_PRELOAD = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 
-# No CSP override here: browser tests use the real CONTENT_SECURITY_POLICY
+# No CSP override here: browser tests use the real SECURE_CSP
 # from config.settings (script-src 'self', style-src 'self', no unsafe-inline).
 # Non-browser tests inherit the real policy too via `from .settings import *`.
 

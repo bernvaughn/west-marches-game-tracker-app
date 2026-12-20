@@ -1,11 +1,13 @@
 import datetime
 
-from csp.decorators import csp_update
 from django import forms
 from django.shortcuts import render
 from django.template.loader import render_to_string
+from django.utils.csp import CSP
 from django.utils.safestring import mark_safe
+from django.views.decorators.csp import csp_override
 
+from config.csp import csp_with
 from core.sorting import sort_from_request
 from ledger.coins import CoinsField
 
@@ -39,7 +41,7 @@ def _demoted_sample(template, context):
 
 
 @site_admin_required
-@csp_update({"style-src-attr": ["'unsafe-inline'"]})
+@csp_override(csp_with("style-src-attr", CSP.UNSAFE_INLINE))
 def design_reference(request):
     form = DemoForm(
         {"name": "", "level": 3, "agree": ""}

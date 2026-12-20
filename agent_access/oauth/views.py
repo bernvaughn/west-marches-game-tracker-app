@@ -19,6 +19,7 @@ from oauth2_provider.www_authenticate import build_bearer_challenge
 
 from accounts.ratelimit import RateLimitMixin, get_client_ip, rate_limit
 from agent_access.mcp.server import mcp_view
+from config.csp import csp_with
 
 from .forms import ConsentForm, validate_redirect_uris
 from .tokens import create_connection, prepare_approval
@@ -333,7 +334,7 @@ class ConsentView(AuthorizationView):
         if response.status_code == 200:
             origin = _get_form_action_origin(self.request)
             if origin:
-                response._csp_update = {"form-action": origin}
+                response._csp_config = csp_with("form-action", origin)
         return response
 
     def form_valid(self, form):

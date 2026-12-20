@@ -1,12 +1,13 @@
 """Pick characters and send them to Improved Initiative."""
 
-from csp.decorators import csp_update
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.csp import csp_override
 
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
+from config.csp import csp_with
 
 from .. import initiative
 from ..models import PlaySession
@@ -68,7 +69,7 @@ def initiative_picker(request, club_slug, pk):
 
 
 @admin_or_gm_required
-@csp_update({"form-action": LAUNCH_ORIGIN})
+@csp_override(csp_with("form-action", LAUNCH_ORIGIN))
 def initiative_send(request, club_slug, pk):
     session = club_get_object_or_404(request, PlaySession, pk=pk)
     club = request.club
