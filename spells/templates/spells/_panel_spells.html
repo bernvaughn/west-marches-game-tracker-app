@@ -8,11 +8,14 @@
     {% for r in b.rows %}
     <p class="mb-1 fw-semibold">{{ r.text }}</p>
     {% for p in r.picks %}{% include "spells/_spell_summary.html" with spell=p.spell own_number=p.own %}{% endfor %}
+    {% if forloop.last and b.granted %}{% include "spells/_granted_list.html" with granted=b.granted %}{% endif %}
+    {% empty %}
+    {% if b.granted %}{% include "spells/_granted_list.html" with granted=b.granted %}{% endif %}
     {% endfor %}
-    <details class="mb-2">
+    {% if b.rows %}<details class="mb-2">
       <summary class="small">How the counts are worked out</summary>
       {% for r in b.rows %}{% if r.working %}{% with w=r.working %}{% include "character_build/_number_working.html" %}{% endwith %}{% endif %}{% endfor %}
-    </details>
+    </details>{% endif %}
   </div>
   {% endfor %}
   {% if orphans %}
