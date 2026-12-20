@@ -29,7 +29,7 @@ def _open(pw, live_server, club, session_id, copy, width, query=""):
 
 
 @pytest.mark.browser
-@pytest.mark.story("U843")
+@pytest.mark.story("U844")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_tabs_and_strip_are_not_clipped(transactional_db, live_server, club, player, width):
     from playwright.sync_api import sync_playwright
@@ -50,7 +50,7 @@ def test_tabs_and_strip_are_not_clipped(transactional_db, live_server, club, pla
 
 
 @pytest.mark.browser
-@pytest.mark.story("U843")
+@pytest.mark.story("U844")
 def test_arrow_keys_move_tabs_and_reload_keeps_the_tab(transactional_db, live_server, club, player):
     from playwright.sync_api import sync_playwright
 

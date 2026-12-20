@@ -223,7 +223,7 @@ def test_cross_club_404(admin_client, club, other_shop, shop, shop_b, item, othe
 @pytest.mark.story("U36")
 def test_silhouette_choices_and_default():
     values = Shop.Silhouette.values
-    assert 8 <= len(values) <= 10
+    assert len(values) == 20
     assert Shop._meta.get_field("silhouette").default == values[0]
 
 

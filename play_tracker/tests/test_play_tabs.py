@@ -9,7 +9,7 @@ from accounts.models import Membership
 from play_tracker.models import PlayCopy
 from play_tracker.tests import factories
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U843")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U844")]
 
 
 @pytest.fixture
