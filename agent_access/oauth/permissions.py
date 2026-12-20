@@ -17,7 +17,7 @@ class ClubAdminOrGameMasterDCRPermission:
             return False
 
         # Bearer token requests bypass CSRF (browsers never send cross-site)
-        is_bearer = parse_bearer_token(request.META.get("HTTP_AUTHORIZATION", "")) is not None
+        is_bearer = parse_bearer_token(request.headers.get("Authorization", "")) is not None
         if not is_bearer and not enforce_csrf(request):
             return False
 

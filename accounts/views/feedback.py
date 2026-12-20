@@ -22,7 +22,7 @@ FEEDBACK_RATE_PREFIX = "site_feedback"
 
 def _safe_page_url(request):
     """Return a validated same-site relative path from the request, or ''."""
-    for raw in (request.GET.get("from"), request.GET.get("next"), request.META.get("HTTP_REFERER")):
+    for raw in (request.GET.get("from"), request.GET.get("next"), request.headers.get("Referer")):
         if not raw or not raw.strip():
             continue
         if url_has_allowed_host_and_scheme(raw.strip(), allowed_hosts=None):
