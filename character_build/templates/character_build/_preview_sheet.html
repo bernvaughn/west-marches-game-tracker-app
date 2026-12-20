@@ -1,4 +1,4 @@
-{% comment %}A read-only sheet of a PreviewSheet. No links, no buttons. Context: sheet.{% endcomment %}
+{% load ui %}{% comment %}A read-only sheet of a PreviewSheet. No links, no buttons. Context: sheet.{% endcomment %}
 <article class="wm-sheet wm-sheet--page" id="preview-sheet" aria-label="Preview sheet">
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-summary">
     <h2 class="wm-sheet-box-title" id="pv-summary">Summary</h2>
@@ -26,12 +26,12 @@
 
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-defence">
     <h2 class="wm-sheet-box-title" id="pv-defence">Armor class and hit points</h2>
-    <p class="mb-1"><strong>Armor class:</strong> {{ sheet.ac|default_if_none:"-" }} <span class="text-muted small">Nothing worn</span></p>
-    <p class="mb-1"><strong>Maximum hit points:</strong> {{ sheet.max_hp|default_if_none:"-" }} <span class="text-muted small">Fixed hit points</span></p>
+    <p class="mb-1"><strong>Armor class:</strong> {{ sheet.ac|or_dash }} <span class="text-muted small">Nothing worn</span></p>
+    <p class="mb-1"><strong>Maximum hit points:</strong> {{ sheet.max_hp|or_dash }} <span class="text-muted small">Fixed hit points</span></p>
     {% if sheet.hit_points.levels %}
     <ul class="small mb-0">
       {% for row in sheet.hit_points.levels %}
-      <li>{{ row.class_name }} level {{ row.class_level }}: {{ row.value|default_if_none:"-" }}{% if row.die %} (d{{ row.die }}){% endif %}</li>
+      <li>{{ row.class_name }} level {{ row.class_level }}: {{ row.value|or_dash }}{% if row.die %} (d{{ row.die }}){% endif %}</li>
       {% endfor %}
     </ul>
     {% endif %}
@@ -41,7 +41,7 @@
     <h2 class="wm-sheet-box-title" id="pv-saves">Saving throws</h2>
     <ul class="list-unstyled mb-0">
       {% for row in sheet.saves %}
-      <li>{{ row.modifier_text }} {{ row.label }}{% if row.proficient %} <span class="badge text-bg-secondary">Proficient</span>{% endif %}</li>
+      <li>{{ row.modifier_text }} {{ row.label }}{% if row.proficient %} {% include "components/badge.html" with text="Proficient" %}{% endif %}</li>
       {% endfor %}
     </ul>
   </section>
@@ -50,7 +50,7 @@
     <h2 class="wm-sheet-box-title" id="pv-skills">Skills</h2>
     <ul class="list-unstyled mb-0">
       {% for row in sheet.skills %}
-      <li>{{ row.modifier_text }} {{ row.label }}{% if row.expertise %} <span class="badge text-bg-secondary">Expertise</span>{% elif row.proficient %} <span class="badge text-bg-secondary">Proficient</span>{% endif %}</li>
+      <li>{{ row.modifier_text }} {{ row.label }}{% if row.expertise %} {% include "components/badge.html" with text="Expertise" %}{% elif row.proficient %} {% include "components/badge.html" with text="Proficient" %}{% endif %}</li>
       {% endfor %}
     </ul>
   </section>
@@ -60,7 +60,7 @@
     {% if sheet.tools %}
     <ul class="mb-0">{% for row in sheet.tools %}<li>{{ row.label }}</li>{% endfor %}</ul>
     {% else %}
-    <p class="text-muted mb-0">No tool proficiencies.</p>
+    {% include "components/empty_state.html" with text="No tool proficiencies." compact=True %}
     {% endif %}
   </section>
 
@@ -75,10 +75,9 @@
         {% if row.level_values %}<div class="small">{% for label, value in row.level_values.items %}{{ label }}: {{ value }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
         {% for pick in row.picks %}{% if pick.value_text %}<div class="small">Picked: {{ pick.value_text }}</div>{% endif %}{% endfor %}
       </li>
-      {% empty %}
-      <li class="text-muted">No features.</li>
       {% endfor %}
     </ul>
+    {% if not sheet.features %}{% include "components/empty_state.html" with text="No features." compact=True %}{% endif %}
   </section>
 
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-spells">
@@ -94,9 +93,8 @@
         {% for spell in src.granted %}<li>Granted: {{ spell.name }}{% if spell.always_prepared %} (always prepared){% endif %}, from {{ spell.from }}</li>{% endfor %}
       </ul>
     </div>
-    {% empty %}
-    <p class="text-muted mb-0">No spellcasting.</p>
     {% endfor %}
+    {% if not sheet.spellcasting.sources %}{% include "components/empty_state.html" with text="No spellcasting." compact=True %}{% endif %}
     {% if sheet.spellcasting.slots.levels %}
     <p class="mb-1"><strong>Spell slots:</strong>
       {% for level, count in sheet.spellcasting.slots.levels.items %}level {{ level }}: {{ count }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>
