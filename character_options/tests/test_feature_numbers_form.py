@@ -233,3 +233,35 @@ def test_admin_of_another_club_gets_404(club, other_club, login, fighter):
     c = login(outsider)
     assert c.get(edit_url).status_code == 404
     assert c.post(edit_url, post_data(uses_kind="fixed", uses_count="2")).status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U784")
+def test_restore_cost_in_editor_and_on_sheet(club, club_admin, login, fighter, character, player):
+    c = login(club_admin)
+    uses = {"uses_kind": "fixed", "uses_count": "1", "recharge": "short_or_long"}
+    response = create(c, club, fighter, restore_kind="spell_slot", restore_min_level="2", **uses)
+    assert response.status_code == 302
+    feature = OptionFeature.objects.get(name="Second Wind")
+    assert feature.restore_with == {"kind": "spell_slot", "min_level": 2}
+    edit = url("edit", club, "classes", fighter, feature.pk)
+    html = c.get(edit).content.decode()
+    assert 'value="spell_slot" selected' in html
+    assert 'name="restore_min_level" value="2"' in html
+
+    character.class_option = fighter
+    character.save()
+    sheet = reverse("characters:detail", args=[club.slug, character.pk])
+    response = login(player).get(sheet)
+    assert response.status_code == 200
+    assert "1 use, short or long rest; or spend a level 2+ spell slot" in response.content.decode()
+
+    c = login(club_admin)
+    response = c.post(edit, post_data(restore_kind="pact_slot"))
+    assert "A restore cost needs uses." in error_text(response, "restore_kind")
+    assert c.post(edit, post_data(restore_kind="pact_slot", **uses)).status_code == 302
+    feature.refresh_from_db()
+    assert feature.restore_with == {"kind": "pact_slot"}
+    assert c.post(edit, post_data(**uses)).status_code == 302
+    feature.refresh_from_db()
+    assert feature.restore_with == {}

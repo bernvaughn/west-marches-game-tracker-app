@@ -52,6 +52,7 @@ def propose_option_feature(
     formulas: list[dict[str, Any]] | None = None,
     grants_tools: list[str] | None = None,
     spells: list[dict[str, Any]] | None = None,
+    restore_with: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Propose a new feature of a species, class, subclass or background.
 
@@ -79,6 +80,9 @@ def propose_option_feature(
     or ability (an ability modifier, at least 1). `uses_count` is 1 to 20 for
     fixed and 0 for the others. `uses_ability` is an ability key and only for
     kind ability. `recharge` is blank, short, long, short_or_long or dawn.
+    `restore_with` needs uses. Pass {"kind": "spell_slot", "min_level": 2}
+    for a spell slot of level 2 or higher (set 1 to 9), or {"kind": "pact_slot"}
+    for a Pact Magic slot. Omit it or pass {} for no cost.
     `level_table` is {} for none, else {"columns": [names], "rows": [{"level":
     n, "values": [text]}]}: 1 to 12 columns with unique names of 1 to 30 chars,
     1 to 20 rows with levels 1 to 20 that rise, and one text value of 0 to 20
@@ -131,6 +135,7 @@ def propose_option_feature(
             "uses_ability": uses_ability,
             "recharge": recharge,
             "level_table": level_table,
+            "restore_with": restore_with,
             "formulas": formulas,
             "grants_tools": grants_tools,
             "spells": spells,
@@ -171,6 +176,7 @@ def propose_option_feature_update(
     formulas: list[dict[str, Any]] | None = None,
     grants_tools: list[str] | None = None,
     spells: list[dict[str, Any]] | None = None,
+    restore_with: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Propose a change to a feature.
 
@@ -199,6 +205,9 @@ def propose_option_feature_update(
     or ability (an ability modifier, at least 1). `uses_count` is 1 to 20 for
     fixed and 0 for the others. `uses_ability` is an ability key and only for
     kind ability. `recharge` is blank, short, long, short_or_long or dawn.
+    `restore_with` needs uses. Pass {"kind": "spell_slot", "min_level": 2}
+    for a spell slot of level 2 or higher (set 1 to 9), or {"kind": "pact_slot"}
+    for a Pact Magic slot. Pass {} to clear it. Omission keeps the current cost.
     `level_table` is {} for none, else {"columns": [names], "rows": [{"level":
     n, "values": [text]}]}: 1 to 12 columns with unique names of 1 to 30 chars,
     1 to 20 rows with levels 1 to 20 that rise, and one text value of 0 to 20
@@ -248,6 +257,7 @@ def propose_option_feature_update(
             "uses_ability": uses_ability,
             "recharge": recharge,
             "level_table": level_table,
+            "restore_with": restore_with,
             "formulas": formulas,
             "grants_tools": grants_tools,
             "spells": spells,

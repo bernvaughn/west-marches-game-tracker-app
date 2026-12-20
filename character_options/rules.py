@@ -123,6 +123,11 @@ RECHARGES = [
     ("dawn", "Dawn"),
 ]
 RECHARGE_KEYS = frozenset(key for key, _label in RECHARGES if key)
+RESTORE_KINDS = [
+    ("", "No restore cost"),
+    ("spell_slot", "Spell slot"),
+    ("pact_slot", "Pact Magic slot"),
+]
 ABILITY_KEYS = frozenset(key for key, _short, _label in ABILITIES)
 USES_MAX = 20
 TABLE_COLUMNS_MAX = 12
@@ -168,7 +173,8 @@ def feature_field_errors(fields):
     Args:
         fields: dict with any of name, level, description, grants_skills,
             grants_saves, grants_tools, choice_kind, choice_count, choice_from, class_role,
-            uses_kind, uses_count, uses_ability, recharge, level_table, formulas, effects.
+            uses_kind, uses_count, uses_ability, recharge, restore_with, level_table,
+            formulas and effects.
             ``formulas`` is checked only when the key is present.
 
     Returns:
@@ -203,6 +209,8 @@ def feature_field_errors(fields):
         errors["class_role"] = "Unknown class role."
 
     errors.update(_uses_errors(fields))
+    if message := _restore_errors(fields):
+        errors["restore_with"] = message
     if (fields.get("recharge") or "") and fields["recharge"] not in RECHARGE_KEYS:
         errors["recharge"] = "Unknown recharge."
     msg = _level_table_errors(fields.get("level_table"))
@@ -258,6 +266,27 @@ def _uses_errors(fields):
     elif ability:
         errors["uses_ability"] = "Uses ability must be blank unless the uses use an ability."
     return errors
+
+
+def _restore_errors(fields):
+    cost = fields.get("restore_with", {})
+    if not isinstance(cost, dict):
+        return "Restore cost must be an object."
+    if not cost:
+        return None
+    kind = cost.get("kind")
+    if kind == "spell_slot":
+        level = cost.get("min_level")
+        if set(cost) != {"kind", "min_level"} or not _is_int(level) or not 1 <= level <= 9:
+            return "A spell slot cost needs only a minimum slot level from 1 to 9."
+    elif kind == "pact_slot":
+        if set(cost) != {"kind"}:
+            return "A Pact Magic slot cost needs only the kind."
+    else:
+        return "Unknown restore cost kind."
+    if not fields.get("uses_kind"):
+        return "A restore cost needs uses."
+    return None
 
 
 def _level_table_errors(table):

@@ -144,3 +144,41 @@ def test_model_clean_rejects_bad_numbers(club):
     with pytest.raises(ValidationError) as caught:
         bad.full_clean()
     assert "uses_count" in caught.value.message_dict
+
+
+@pytest.mark.story("U784")
+@pytest.mark.parametrize(
+    "cost",
+    [
+        None,
+        [],
+        {"kind": []},
+        {"kind": ""},
+        {"kind": "resource"},
+        {"kind": "spell_slot"},
+        {"kind": "spell_slot", "min_level": 0},
+        {"kind": "spell_slot", "min_level": 10},
+        {"kind": "spell_slot", "min_level": True},
+        {"kind": "spell_slot", "min_level": 2.0},
+        {"kind": "spell_slot", "min_level": "2"},
+        {"kind": "spell_slot", "min_level": 2, "amount": 1},
+        {"kind": "pact_slot", "min_level": 2},
+    ],
+)
+def test_reject_bad_restore_cost(cost):
+    assert "restore_with" in errors(uses_kind="fixed", uses_count=1, restore_with=cost)
+
+
+@pytest.mark.story("U784")
+@pytest.mark.parametrize(
+    "cost",
+    [
+        {"kind": "spell_slot", "min_level": 1},
+        {"kind": "spell_slot", "min_level": 9},
+        {"kind": "pact_slot"},
+    ],
+)
+def test_restore_cost_requires_uses(cost):
+    assert "restore_with" in errors(restore_with=cost)
+    assert not errors(uses_kind="fixed", uses_count=1, restore_with=cost)
+    assert not errors(restore_with={})

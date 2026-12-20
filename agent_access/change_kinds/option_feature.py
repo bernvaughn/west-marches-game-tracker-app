@@ -54,6 +54,7 @@ FEATURE_KEYS = (
     "uses_ability",
     "recharge",
     "level_table",
+    "restore_with",
     "formulas",
     "edition",
     "effects",
@@ -225,6 +226,7 @@ def feature_fields(feature) -> dict:
         "uses_ability": feature.uses_ability,
         "recharge": feature.recharge,
         "level_table": dict(feature.level_table or {}),
+        "restore_with": dict(feature.restore_with or {}),
         "formulas": list(feature.formulas or []),
         "edition": feature.edition,
         "effects": list(feature.effects or []),
@@ -235,7 +237,11 @@ def feature_fields(feature) -> dict:
 
 def _state(d):
     """Supply defaults for fields absent from older feature snapshots."""
-    return {"class_role": "any", "grants_tools": [], **number_defaults(), **d} if d else d
+    return (
+        {"class_role": "any", "grants_tools": [], "restore_with": {}, **number_defaults(), **d}
+        if d
+        else d
+    )
 
 
 def _matches(current, stored) -> bool:
@@ -434,6 +440,7 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         "class_role": "any",
         "effects": [],
         **number_defaults(),
+        "restore_with": {},
         "formulas": [],
     }
     fields.update({k: raw[k] for k in _SCALAR_KEYS if k in raw and k != "edition"})
@@ -715,6 +722,7 @@ def _uses_text(values) -> str:
 
     defaults = number_defaults()
     merged = {k: values.get(k, defaults[k]) for k in _NUMBER_KEYS}
+    merged["restore_with"] = values.get("restore_with", {})
     return feature_numbers.uses_summary(SimpleNamespace(**merged)) or "None"
 
 
@@ -731,8 +739,9 @@ def _number_rows(before, p) -> list[DiffRow]:
     rows = []
     old_uses = _uses_text(before) if before else "—"
     old_table = _table_text(before.get("level_table")) if before else "—"
-    after = {k: p.get(k, before[k]) for k in _NUMBER_KEYS} if before else p
-    if any(k in p for k in _NUMBER_KEYS if k != "level_table") or not before:
+    after = {**(before or {}), **p}
+    uses_keys = ("uses_kind", "uses_count", "uses_ability", "recharge", "restore_with")
+    if any(k in p for k in uses_keys) or not before:
         rows.append(DiffRow("Uses", old_uses, _uses_text(after)))
     if "level_table" in p or not before:
         rows.append(DiffRow("Level table", old_table, _table_text(after.get("level_table"))))
