@@ -24,4 +24,6 @@
   </form>
   {% endfor %}
 </section>
+{% if group.grouper == spells_after %}{% include "play_tracker/_pc_spells.html" %}{% endif %}
 {% endfor %}
+{% if not spells_after %}{% include "play_tracker/_pc_spells.html" %}{% endif %}
