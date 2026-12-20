@@ -8,7 +8,7 @@
   </dl>
   <dl class="wm-pc-ref-abilities">
     {% for a in ref.abilities %}
-    <div class="wm-pc-ref-cell"><dt><abbr title="{{ a.label }}">{{ a.key|slice:":3"|upper }}</abbr></dt><dd>{{ a.score }} <span class="small">({{ a.modifier }})</span></dd></div>
+    <div class="wm-pc-ref-cell"><dt><abbr title="{{ a.label }}">{{ a.key|slice:":3"|upper }}</abbr></dt><dd>{{ a.score|default_if_none:"–" }} <span class="small">({{ a.modifier }})</span></dd></div>
     {% endfor %}
   </dl>
 </section>

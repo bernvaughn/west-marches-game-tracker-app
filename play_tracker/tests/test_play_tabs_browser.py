@@ -11,14 +11,16 @@ CLIPPED = """els => els.filter(e => e.scrollWidth > e.clientWidth + 1
   || e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.textContent.trim())"""
 
 
-def _open(pw, live_server, club, player, copy, width, query=""):
+def _session_id(player):
     client = Client()
     client.force_login(player)
+    return client.cookies["sessionid"].value
+
+
+def _open(pw, live_server, club, session_id, copy, width, query=""):
     browser = pw.chromium.launch()
     context = browser.new_context(viewport={"width": width, "height": 800})
-    context.add_cookies(
-        [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": live_server.url}]
-    )
+    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
     page = context.new_page()
     path = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
     page.goto(live_server.url + path + query)
@@ -34,8 +36,9 @@ def test_tabs_and_strip_are_not_clipped(transactional_db, live_server, club, pla
 
     wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
     copy = factories.make_play_copy(wiz)
+    session_id = _session_id(player)
     with sync_playwright() as pw:
-        browser, page = _open(pw, live_server, club, player, copy, width)
+        browser, page = _open(pw, live_server, club, session_id, copy, width)
         try:
             assert page.eval_on_selector_all(".wm-pc-ref-cell", CLIPPED) == []
             assert page.eval_on_selector_all('[role="tab"]', CLIPPED) == []
@@ -53,8 +56,9 @@ def test_arrow_keys_move_tabs_and_reload_keeps_the_tab(transactional_db, live_se
 
     wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
     copy = factories.make_play_copy(wiz)
+    session_id = _session_id(player)
     with sync_playwright() as pw:
-        browser, page = _open(pw, live_server, club, player, copy, 390)
+        browser, page = _open(pw, live_server, club, session_id, copy, 390)
         try:
             page.get_by_role("tab", name="Track").focus()
             page.keyboard.press("ArrowRight")

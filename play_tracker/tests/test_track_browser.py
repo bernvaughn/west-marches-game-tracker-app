@@ -35,7 +35,7 @@ def test_tap_spends_without_reload(transactional_db, live_server, club, player, 
             spent = page.locator('[aria-label="1st-level slot 1 of 4, spent"]')
             spent.wait_for()
             assert spent.get_attribute("aria-pressed") == "true"
-            assert page.url.split("#")[0].endswith(f"/copies/{copy.pk}/")
+            assert page.url.split("#")[0].endswith(f"/copies/{copy.pk}/?tab=spells")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()

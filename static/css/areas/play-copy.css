@@ -66,3 +66,5 @@
   .wm-pc-ref-top { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wm-pc-ref-abilities { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+.wm-play-copy .wm-tabs { margin-block-end: 0; }
+.wm-play-copy .wm-tabs [role="tablist"] { gap: var(--wm-space-3); justify-content: space-between; }
