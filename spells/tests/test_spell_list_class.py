@@ -1,13 +1,14 @@
 """A subclass can cast from another class's spell list."""
 
 import pytest
+from django.urls import reverse
 
 from accounts.models import Membership
 from character_build.models import CharacterChoice
 from character_options.effects import normalize
 from character_options.models import CharacterClass, OptionFeature, Subclass
 from spells import casting, picks
-from spells.models import Spell
+from spells.models import CharacterSpell, Spell
 from spells.tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -50,18 +51,26 @@ def setup(club, player):
     return hero, fighter, wizard, knight, bolt
 
 
-@pytest.mark.story("U773")
-def test_subclass_list_offers_wizard_spells(setup):
+@pytest.mark.story("U775")
+def test_subclass_list_offers_and_saves_wizard_spell(club, setup, player, login):
     hero, fighter, wizard, knight, bolt = setup
     knight.spell_list_class = wizard
     knight.save()
     source = casting.sources(hero)[0]
     assert source.class_id == fighter.pk
     assert source.list_class_id == wizard.pk
-    assert list(picks.available(hero, source, "cantrip")) == [bolt]
+    client = login(player)
+    url = reverse("spells:choose", args=[club.slug, hero.pk])
+    page = client.get(url)
+    assert page.status_code == 200
+    assert bolt.name in page.content.decode()
+
+    response = client.post(url, {f"pick-{source.key}-cantrip": [bolt.pk], "action": "confirm"})
+    assert response.status_code == 302
+    assert CharacterSpell.objects.filter(character=hero, spell=bolt, source_key=source.key).exists()
 
 
-@pytest.mark.story("U773")
+@pytest.mark.story("U775")
 def test_no_spell_list_keeps_class_list(setup):
     hero, fighter, _wizard, _knight, _bolt = setup
     source = casting.sources(hero)[0]

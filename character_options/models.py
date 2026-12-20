@@ -212,6 +212,7 @@ class OptionFeature(models.Model):
     uses_ability = models.CharField(max_length=12, blank=True, default="")
     recharge = models.CharField(max_length=14, choices=rules.RECHARGES, blank=True, default="")
     level_table = models.JSONField(default=dict, blank=True)
+    formulas = models.JSONField(default=list, blank=True, db_default=[])
     effects = models.JSONField(default=list, blank=True, db_default=[])
 
     objects = ClubScopedManager()
@@ -257,6 +258,7 @@ class OptionFeature(models.Model):
     def clean(self):
         super().clean()
         self.effects = effect_rules.normalize(self.effects)
+        self.formulas = rules.normalize_formulas(self.formulas)
         source = self.source
         if source is None or not self.club_id:
             return
@@ -278,6 +280,7 @@ class OptionFeature(models.Model):
                 "uses_ability": self.uses_ability,
                 "recharge": self.recharge,
                 "level_table": self.level_table,
+                "formulas": self.formulas,
                 "effects": self.effects,
                 "is_active": self.is_active,
             },
