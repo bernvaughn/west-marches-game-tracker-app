@@ -20,6 +20,7 @@ def test_notes_autosave_and_conditions(
     client.force_login(player)
     session_id = client.cookies["sessionid"].value
     url = live_server.url + reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
+    url += "?tab=notes"
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         context = browser.new_context(viewport={"width": 390, "height": 800})

@@ -72,7 +72,7 @@ def test_play_copy_page_shows_spells_after_slots(login, club, player, wiz):
     copy = factories.make_play_copy(wiz)
     html = (
         login(player)
-        .get(reverse("play_tracker:play_copy", args=[club.slug, copy.pk]))
+        .get(reverse("play_tracker:play_copy", args=[club.slug, copy.pk]) + "?tab=spells")
         .content.decode()
     )
     assert html.index("pc-group-spell_slots") < html.index("pc-spells-title")

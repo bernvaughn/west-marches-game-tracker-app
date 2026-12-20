@@ -1,6 +1,6 @@
 {% load play_copy_tags %}
 {% url 'play_tracker:act' request.club.slug copy.pk as act_url %}
-{% regroup tracker.boxes by group as groups %}
+{% regroup boxes by group as groups %}
 {% for group in groups %}
 <section class="wm-sheet-box wm-sheet-full wm-pc-group" aria-labelledby="pc-group-{{ group.grouper }}">
   <h3 id="pc-group-{{ group.grouper }}" class="wm-sheet-box-title">{{ group.grouper|group_title }}</h3>
@@ -52,6 +52,4 @@
   {% endif %}
   {% endfor %}
 </section>
-{% if group.grouper == spells_after %}{% include "play_tracker/_pc_spells.html" %}{% endif %}
 {% endfor %}
-{% if not spells_after %}{% include "play_tracker/_pc_spells.html" %}{% endif %}

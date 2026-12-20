@@ -243,9 +243,9 @@ def test_hp_buttons_show_words(club, copy, login, player):
 def test_live_line_is_on_screen(club, copy, login, player):
     url = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
     html = login(player).get(url).content.decode()
-    hp = html.split('id="pc-hp"', 1)[1].split("</section>", 1)[0]
-    assert hp.count("aria-live") == 1
-    tag = hp[hp.index("data-pc-live") - 120 :]
+    assert html.count("data-pc-live") == 1
+    assert html.index("data-pc-live") < html.index('id="pc-tab-track-panel"')
+    tag = html[html.index("data-pc-live") - 120 :]
     assert "visually-hidden" not in tag.split("</p>")[0]
 
 

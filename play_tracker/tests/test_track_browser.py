@@ -24,7 +24,8 @@ def test_tap_spends_without_reload(transactional_db, live_server, club, player, 
         context = browser.new_context(viewport={"width": width, "height": 800})
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
         page = context.new_page()
-        page.goto(live_server.url + reverse("play_tracker:play_copy", args=[club.slug, copy.pk]))
+        path = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
+        page.goto(live_server.url + path + "?tab=spells")
         page.wait_for_load_state("networkidle")
         try:
             circle = page.locator('[aria-label="1st-level slot 1 of 4, ready"]')
@@ -46,12 +47,13 @@ def _session_id(player):
     return client.cookies["sessionid"].value
 
 
-def _open(pw, live_server, club, session_id, copy, width):
+def _open(pw, live_server, club, session_id, copy, width, query=""):
     browser = pw.chromium.launch()
     context = browser.new_context(viewport={"width": width, "height": 800})
     context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
     page = context.new_page()
-    page.goto(live_server.url + reverse("play_tracker:play_copy", args=[club.slug, copy.pk]))
+    path = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
+    page.goto(live_server.url + path + query)
     page.wait_for_load_state("networkidle")
     return browser, context, page
 
@@ -73,6 +75,7 @@ def test_tap_results_show_on_screen(transactional_db, live_server, club, player,
             live.filter(has_text="Nothing to undo.").wait_for()
             assert live.is_visible()
             assert "Nothing to undo." in live.inner_text()
+            page.get_by_role("tab", name="Spells").click()
             context.set_offline(True)
             page.locator('[aria-label="1st-level slot 1 of 4, ready"]').click()
             live.filter(has_text="did not save").wait_for()
@@ -98,7 +101,7 @@ def test_play_copy_layout_is_even(transactional_db, live_server, club, player, w
                 box = page.get_by_role("button", name=name).bounding_box()
                 assert box["height"] >= 44
             rects = page.eval_on_selector_all(
-                ".wm-play-copy > section",
+                ".wm-play-copy [data-wm-tabpanel]:not([hidden]) > section",
                 "els => els.map(e => { const r = e.getBoundingClientRect();"
                 " return [r.top, r.bottom]; })",
             )
@@ -145,6 +148,6 @@ def test_restore_by_spending_shows_and_hides(transactional_db, live_server, club
             control.get_by_role("button", name="Restore").click()
             page.locator('[aria-label="Illusory Self use 1 of 1, ready"]').wait_for()
             assert not control.is_visible()
-            page.locator('[aria-label="2nd-level slot 1 of 3, spent"]').wait_for()
+            page.locator('[aria-label="2nd-level slot 1 of 3, spent"]').wait_for(state="attached")
         finally:
             browser.close()

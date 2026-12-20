@@ -32,7 +32,9 @@ def notes(request, club_slug, copy_pk):
     copy = access.get_copy_or_404(request, copy_pk)
     if not access.can_track(request.user, copy):
         return _read_only(request)
-    back = reverse("play_tracker:play_copy", args=[request.club.slug, copy.pk]) + "#pc-notes"
+    back = (
+        reverse("play_tracker:play_copy", args=[request.club.slug, copy.pk]) + "?tab=notes#pc-notes"
+    )
     form = NotesForm(request.POST)
     if not form.is_valid():
         if _wants_json(request):
