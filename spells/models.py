@@ -31,7 +31,7 @@ ATTACKS = [("melee", "Melee spell attack"), ("ranged", "Ranged spell attack")]
 SCALING_BY = [("character_level", "Character level"), ("slot_level", "Slot level")]
 LISTS = [("cantrip", "Cantrip"), ("spell", "Spell")]
 
-GRANTED_SPELL_DELETE_MESSAGE = "A subclass feature grants this spell. Turn it off instead."
+GRANTED_SPELL_DELETE_MESSAGE = "A feature grants this spell. Turn it off instead."
 
 LEVEL_MAX = 9
 DICE_COUNT_MAX = 40
@@ -141,12 +141,19 @@ def clean_classes(club, classes):
 
 
 class FeatureSpell(models.Model):
-    """A spell granted by a subclass feature from a class level."""
+    """A spell granted by a species or subclass feature or one of its options."""
 
     club_path = "feature__club"
 
     feature = models.ForeignKey(
         "character_options.OptionFeature", on_delete=models.CASCADE, related_name="spell_grants"
+    )
+    option = models.ForeignKey(
+        "character_options.FeatureOption",
+        on_delete=models.CASCADE,
+        related_name="spell_grants",
+        null=True,
+        blank=True,
     )
     spell = models.ForeignKey(Spell, on_delete=models.PROTECT, related_name="grants")
     level = models.PositiveSmallIntegerField(
@@ -160,7 +167,16 @@ class FeatureSpell(models.Model):
     class Meta:
         ordering = ["level", "spell__level", "spell__name"]
         constraints = [
-            UniqueConstraint("feature", "spell", name="spells_featurespell_unique_grant"),
+            UniqueConstraint(
+                fields=["feature", "spell"],
+                condition=Q(option__isnull=True),
+                name="spells_featurespell_unique_feature_grant",
+            ),
+            UniqueConstraint(
+                fields=["option", "spell"],
+                condition=Q(option__isnull=False),
+                name="spells_featurespell_unique_option_grant",
+            ),
             CheckConstraint(
                 condition=Q(level__gte=rules.LEVEL_MIN, level__lte=rules.LEVEL_MAX),
                 name="spells_featurespell_level_range",
@@ -175,9 +191,14 @@ class FeatureSpell(models.Model):
         errors = {}
         feature = getattr(self, "feature", None)
         spell = getattr(self, "spell", None)
+        option = getattr(self, "option", None)
         if feature is not None:
-            if feature.subclass_id is None:
-                errors["feature"] = "Choose a subclass feature."
+            if feature.subclass_id is None and feature.species_id is None:
+                errors["feature"] = "Choose a subclass or species feature."
+            if option is not None and option.feature_id != feature.pk:
+                errors["option"] = "Choose an option of this feature."
+            if feature.species_id is not None and not self.always_prepared:
+                errors["always_prepared"] = "A species grant is always prepared."
             if isinstance(self.level, int) and self.level < feature.level:
                 errors["level"] = "The grant cannot start before the feature's level."
             if spell is not None:

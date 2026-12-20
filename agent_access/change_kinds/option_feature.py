@@ -110,7 +110,9 @@ def option_rows(feature) -> list[dict]:
 def _spell_rows(feature) -> list[dict]:
     # Spell names can change without changing the grant snapshot.
     return list(
-        feature.spell_grants.order_by("spell_id").values("spell_id", "level", "always_prepared")
+        feature.spell_grants.filter(option__isnull=True)
+        .order_by("spell_id")
+        .values("spell_id", "level", "always_prepared")
     )
 
 
@@ -186,7 +188,7 @@ def clean_spells(club, value, fields, source_type, errors) -> list[dict]:
 def replace_spells(feature, rows) -> None:
     from spells.models import FeatureSpell
 
-    feature.spell_grants.all().delete()
+    feature.spell_grants.filter(option__isnull=True).delete()
     FeatureSpell.objects.bulk_create([FeatureSpell(feature=feature, **row) for row in rows])
 
 

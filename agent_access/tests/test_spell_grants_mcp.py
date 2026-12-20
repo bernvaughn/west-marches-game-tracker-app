@@ -9,7 +9,7 @@ from agent_access.services import changes
 from agent_access.tokens import create_token
 from character_build.models import CharacterChoice
 from character_options.effects import normalize
-from character_options.models import CharacterClass, OptionFeature, Subclass
+from character_options.models import CharacterClass, FeatureOption, OptionFeature, Subclass
 from spells.models import FeatureSpell, Spell
 from spells.tests.factories import caster
 
@@ -54,6 +54,9 @@ def test_feature_spell_lifecycle(call, admin, catalog):
         source_id=knight.pk,
         name="Domain Spells",
         level=3,
+        choice_kind="option",
+        choice_count=1,
+        options=[{"name": "Option"}],
         spells=[{"spell_id": bless.pk}],
     )
     original = [{"spell_id": bless.pk, "level": 3, "always_prepared": True}]
@@ -61,6 +64,11 @@ def test_feature_spell_lifecycle(call, admin, catalog):
     feature_id = _approve(data, admin).applied["feature_id"]
     rows = FeatureSpell.objects.filter(feature_id=feature_id)
     assert list(rows.values("spell_id", "level", "always_prepared")) == original
+
+    feature = OptionFeature.objects.get(pk=feature_id)
+    option = feature.options.get(name="Option")
+    option_grant = FeatureSpell.objects.create(feature=feature, option=option, spell=bless, level=3)
+    rows = rows.filter(option__isnull=True)
 
     update = _call(
         call,
@@ -77,7 +85,9 @@ def test_feature_spell_lifecycle(call, admin, catalog):
     assert list(rows.values("spell_id", "level", "always_prepared")) == [
         {"spell_id": shield.pk, "level": 5, "always_prepared": False},
     ]
+    option_grant.refresh_from_db()
     changes.undo(change, admin[0].user)
+    option_grant.refresh_from_db()
     assert list(rows.values("spell_id", "level", "always_prepared")) == original
 
     _approve(
@@ -193,6 +203,8 @@ def test_grants_and_spell_list_reads(call, describe_via_mcp, admin, catalog):
         subclass=knight,
         name="Spellcasting",
         level=3,
+        choice_kind="option",
+        choice_count=1,
         effects=normalize(
             [{"target": "spellcasting", "key": "intelligence", "amount": "third_caster"}]
         ),
@@ -209,6 +221,8 @@ def test_grants_and_spell_list_reads(call, describe_via_mcp, admin, catalog):
         "Wizard",
     )
 
+    option = FeatureOption.objects.create(feature=feature, name="Option")
+    FeatureSpell.objects.create(feature=feature, option=option, spell=shield, level=3)
     data = _call(call, admin, "list_option_features", source_type="subclasses", source_id=knight.pk)
     prepared = {"spell_id": bless.pk, "name": "Bless", "spell_level": 1, "always_prepared": True}
     assert data["features"][0]["spells"] == [

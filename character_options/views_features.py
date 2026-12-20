@@ -189,8 +189,8 @@ def _edit_ctx(club, source_kind, source, instance, form, *, grant_form=None, **o
     }
     if instance is not None:
         ctx.update(_options_ctx(club, source_kind, source, instance, **options_extra))
-        if source_kind == "subclasses":
-            ctx["spell_grants"] = instance.spell_grants.select_related("spell")
+        if source_kind in {"species", "subclasses"}:
+            ctx["spell_grants"] = instance.spell_grants.select_related("spell", "option")
             ctx["grant_form"] = (
                 FeatureSpellForm(feature=instance) if grant_form is None else grant_form
             )
@@ -198,9 +198,13 @@ def _edit_ctx(club, source_kind, source, instance, form, *, grant_form=None, **o
 
 
 def render_feature_edit(request, club, feature, *, grant_form, status):
-    source = feature.subclass
+    source_kind, source = (
+        ("species", feature.species)
+        if feature.species_id is not None
+        else ("subclasses", feature.subclass)
+    )
     form = FeatureForm(club=club, source=source, instance=feature)
-    ctx = _edit_ctx(club, "subclasses", source, feature, form, grant_form=grant_form)
+    ctx = _edit_ctx(club, source_kind, source, feature, form, grant_form=grant_form)
     return render(request, "character_options/feature_form.html", ctx, status=status)
 
 
