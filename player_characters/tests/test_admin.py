@@ -1,6 +1,7 @@
 """Test player_characters admin changelists and change forms."""
 
 import pytest
+from django.contrib import admin
 from django.urls import reverse
 
 from accounts.models import Membership, User
@@ -16,6 +17,27 @@ from starting_equipment.models import (
     MagicStartingSlot,
     StartingEquipmentTemplate,
 )
+
+
+@pytest.mark.story("U801")
+def test_admin_display_and_action_labels():
+    character_admin = admin.site.get_model_admin(Character)
+    item_note_admin = admin.site.get_model_admin(ItemNote)
+
+    assert character_admin.magic_slots_summary.short_description == "Magic slots"
+    assert character_admin.magic_claim_done.short_description == "Magic claim done"
+    assert character_admin.magic_claim_done.boolean is True
+    assert character_admin.inventory_locked.short_description == "Inventory locked"
+    assert character_admin.inventory_locked.boolean is True
+    assert item_note_admin.truncated_text.short_description == "Text"
+    assert (
+        character_admin.mark_starting_items_done_action.short_description
+        == "Mark starting items done"
+    )
+    assert (
+        character_admin.undo_starting_items_mark_action.short_description
+        == "Undo starting items mark"
+    )
 
 
 @pytest.mark.django_db

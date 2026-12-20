@@ -172,6 +172,7 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
         ),
     ]
 
+    @admin.display(description="Magic slots")
     def magic_slots_summary(self, obj):
         """Return a short summary of the character's magic starting slots."""
         slots = obj.magic_slots.all()
@@ -183,24 +184,19 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
         requested = slots.filter(state=MagicStartingSlot.State.REQUESTED).count()
         return f"{picked}/{total} picked, {open_count} open, {requested} requested"
 
-    magic_slots_summary.short_description = "Magic slots"
-
+    @admin.display(boolean=True, description="Magic claim done")
     def magic_claim_done(self, obj):
         """Whether the magic starting step is done for this character."""
         from starting_equipment.magic import magic_claim_done
 
         return magic_claim_done(obj)
 
-    magic_claim_done.boolean = True
-    magic_claim_done.short_description = "Magic claim done"
-
+    @admin.display(boolean=True, description="Inventory locked")
     def inventory_locked(self, obj):
         """Whether the character's inventory is locked (starting items not done)."""
         return not starting_items_done(obj)
 
-    inventory_locked.boolean = True
-    inventory_locked.short_description = "Inventory locked"
-
+    @admin.action(description="Mark starting items done")
     def mark_starting_items_done_action(self, request, queryset):
         """Admin action to mark starting items done for selected characters."""
         success_count = 0
@@ -243,8 +239,7 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
                 messages.SUCCESS,
             )
 
-    mark_starting_items_done_action.short_description = "Mark starting items done"
-
+    @admin.action(description="Undo starting items mark")
     def undo_starting_items_mark_action(self, request, queryset):
         """Admin action to undo starting items mark for selected characters."""
         success_count = 0
@@ -286,8 +281,6 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
                 f"Undid starting items mark for {success_count} character(s).",
                 messages.SUCCESS,
             )
-
-    undo_starting_items_mark_action.short_description = "Undo starting items mark"
 
 
 @admin.register(CharacterStatusChange)
@@ -337,13 +330,12 @@ class ItemNoteAdmin(admin.ModelAdmin):
     autocomplete_fields = ["character", "item"]
     readonly_fields = ["text"]
 
+    @admin.display(description="Text")
     def truncated_text(self, obj):
         """Return truncated text for list display."""
         if len(obj.text) > 50:
             return obj.text[:47] + "..."
         return obj.text
-
-    truncated_text.short_description = "Text"
 
 
 @admin.register(FavoriteItem)

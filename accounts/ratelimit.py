@@ -21,7 +21,7 @@ def get_client_ip(request: HttpRequest) -> str:
     proxy that replaces the header with the real client IP.
     """
     if getattr(settings, "RATELIMIT_TRUST_XFF", False):
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+        x_forwarded_for = request.headers.get("X-Forwarded-For")
         if x_forwarded_for:
             # Take the first IP in the chain (client IP)
             return x_forwarded_for.split(",")[0].strip()
