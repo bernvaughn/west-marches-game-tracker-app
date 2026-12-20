@@ -95,3 +95,71 @@ document.addEventListener("DOMContentLoaded", () => {
   levelInput.addEventListener("input", syncNote);
   levelInput.addEventListener("change", syncNote);
 });
+
+// New-character abilities panel: keep what the player typed while a swap was in flight.
+(function () {
+  const PANEL = "new-abilities";
+  let sent = null;
+  const snapshot = () => {
+    const values = {};
+    document.querySelectorAll(`#${PANEL} input[id], #${PANEL} select[id]`).forEach((el) => {
+      values[el.id] = el.type === "radio" || el.type === "checkbox" ? el.checked : el.value;
+    });
+    return values;
+  };
+  document.addEventListener("htmx:beforeRequest", (event) => {
+    if (event.detail.elt && event.detail.elt.id === PANEL) {
+      sent = snapshot();
+    }
+  });
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    if (!event.detail.target || event.detail.target.id !== PANEL || !sent) {
+      return;
+    }
+    const now = snapshot();
+    const edited = {};
+    Object.keys(now).forEach((id) => {
+      if (id in sent && now[id] !== sent[id] && typeof now[id] === "string") {
+        edited[id] = now[id];
+      }
+    });
+    const focusId = document.activeElement && document.activeElement.id;
+    sent = null;
+    if (!Object.keys(edited).length) {
+      return;
+    }
+    document.addEventListener(
+      "htmx:afterSettle",
+      () => {
+        let last = null;
+        Object.keys(edited).forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.value = edited[id];
+            last = el;
+          }
+        });
+        const focus = focusId && document.getElementById(focusId);
+        if (focus) {
+          focus.focus();
+        }
+        if (last) {
+          last.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      },
+      { once: true },
+    );
+  });
+  // htmx ignores a change while it settles. Send a score typed in that window.
+  document.addEventListener("htmx:afterSettle", (event) => {
+    if (!event.detail.target || event.detail.target.id !== PANEL) {
+      return;
+    }
+    const typed = Array.from(
+      document.querySelectorAll(`#${PANEL} input[type=number], #${PANEL} input[type=text]`),
+    ).filter((el) => el.value !== el.defaultValue);
+    if (typed.length) {
+      typed[typed.length - 1].dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+})();

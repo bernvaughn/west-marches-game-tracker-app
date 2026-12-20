@@ -3,7 +3,7 @@
 <div id="new-abilities-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ panel.status_text|default:"" }}</div>
 <div id="new-abilities"
      hx-post="{{ request.path }}" hx-trigger="change" hx-vals='{"action": "preview"}'
-     hx-target="#new-abilities" hx-select="#new-abilities" hx-swap="outerHTML"
+     hx-target="#new-abilities" hx-select="#new-abilities" hx-swap="outerHTML settle:0ms"
      hx-select-oob="#new-abilities-status:innerHTML" hx-sync="this:replace" hx-disinherit="*">
   <fieldset class="mb-3">
     <legend class="small fw-semibold">{{ form.ability_method.label }}</legend>

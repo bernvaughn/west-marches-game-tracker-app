@@ -6,7 +6,7 @@ from django.utils.safestring import mark_safe
 
 from accounts.models import Membership
 from character_build import ability_scores
-from character_build.ability_methods import BASE_LABELS, METHOD_LABELS, ability_keys
+from character_build.ability_methods import BASE_LABELS, METHOD_LABELS, POINT_RANGE, ability_keys
 from character_build.ability_scores import rules_for
 from character_build.forms_abilities import AssignForm
 from character_options.editions import club_edition, edition_q
@@ -385,6 +385,13 @@ class CharacterForm(forms.ModelForm):
         self.chosen_method = raw if raw in self.methods else ""
         if not self.chosen_method:
             return
+        if self.chosen_method == "point_buy" and source is not None:
+            # Point buy starts every score at the minimum, so the boxes show it.
+            source = source.copy()
+            for key in ability_keys():
+                if not (source.get(key) or "").strip():
+                    source[key] = str(POINT_RANGE[0])
+            self.ability_source = source
         self.assign_form = AssignForm(
             source,
             method=self.chosen_method,
