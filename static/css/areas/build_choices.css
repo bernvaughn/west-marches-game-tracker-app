@@ -1,9 +1,13 @@
 /* Styles for the choose page. */
+.wm-choices-form {
+  display: block;
+}
+
 .wm-choices-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--wm-space-4);
+  margin-bottom: var(--wm-space-5);
 }
 
 @media (min-width: 992px) {
@@ -13,9 +17,7 @@
 }
 
 .wm-choice-card {
-  border: 1px solid var(--bs-border-color, #ccc);
-  border-radius: 0.5rem;
-  padding: 1rem;
+  padding: var(--wm-space-4);
   min-width: 0;
 }
 
@@ -30,19 +32,19 @@
 }
 
 .wm-choice-card :focus-visible {
-  outline: 3px solid #0d6efd;
+  outline: var(--wm-focus-outline);
   outline-offset: 2px;
 }
 
 .wm-choices-waiting {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--wm-space-5);
 }
 
 .wm-choices-waiting-row {
-  border: 1px solid var(--bs-border-color, #ccc);
-  border-radius: 0.5rem;
-  padding: 0.5rem 1rem;
-  margin-bottom: 0.5rem;
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-lg);
+  padding: var(--wm-space-2) var(--wm-space-4);
+  margin-bottom: var(--wm-space-2);
 }
 
 .wm-choices-waiting-row summary {
@@ -50,7 +52,7 @@
 }
 
 .wm-choices-waiting-row summary:focus-visible {
-  outline: 3px solid #0d6efd;
+  outline: var(--wm-focus-outline);
   outline-offset: 2px;
 }
 
@@ -64,22 +66,9 @@
   padding-right: 0;
 }
 
-.wm-choices-savebar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--bs-border-color, #ccc);
-  margin-bottom: 1.5rem;
-}
-
-@media (max-width: 991.98px) {
-  .wm-choices-savebar {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    background: var(--wm-surface, #fff);
+@media (max-width: 575.98px) {
+  .wm-choice-actions .btn {
+    min-height: 44px;
   }
 }
 

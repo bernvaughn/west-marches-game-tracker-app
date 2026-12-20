@@ -1,20 +1,15 @@
 {% extends "base.html" %}
-{% load accounts_tags %}
+{% load accounts_tags setup_tags %}
 {% block title %}Choices for {{ character.name }}{% endblock %}
 
 {% block content %}
-{% include "components/page_header.html" with title="Choices" back_url=sheet_url back_label="Back to sheet" %}
-<article class="wm-sheet wm-sheet--page wm-choices">
-  <header class="wm-sheet-header">
-    <h1>Choices for {{ character.name }}</h1>
-    <p>Pick one value for each choice. Past levels count too. You can undo your own pick for 24 hours. After that, a game master can change it.</p>
-  </header>
-  {% flash_messages %}
+{% include "components/page_header.html" with title="Choices" back_url=sheet_url back_label="Back to sheet" subtitle=character.name %}
+{% setup_progress character "choices" %}
+<div class="wm-choices">
+  <p>Pick one value for each choice. Past levels count too. You can undo your own pick for 24 hours. After that, a game master can change it.</p>
+  {% include "components/form_error_summary.html" %}
   {% if block_reason %}
-  <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" role="status" aria-labelledby="choices-blocked">
-    <h2 class="wm-sheet-box-title" id="choices-blocked">You cannot make choices now</h2>
-    <p class="wm-sheet-notice-text">{{ block_reason }}</p>
-  </section>
+  {% include "components/alert.html" with level="warning" title="You cannot make choices now" text=block_reason %}
   {% elif not levels and not waiting %}
   {% include "components/empty_state.html" with icon="list-check" text="Choices appear here when a level gives your character a pick, such as a subclass or a feat." action_url=sheet_url action_label="Back to sheet" %}
   {% endif %}
@@ -23,7 +18,7 @@
   {% csrf_token %}
   <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">Save choices</button>
   {% for group in levels %}
-  <section class="wm-choices-level" aria-labelledby="{{ group.anchor }}">
+  <section class="wm-section wm-choices-level" aria-labelledby="{{ group.anchor }}">
     <h2 id="{{ group.anchor }}">{{ group.heading }}</h2>
     <div class="wm-choices-grid">
       {% for card in group.cards %}{% include "character_build/_choice_card.html" %}{% endfor %}
@@ -31,7 +26,7 @@
   </section>
   {% endfor %}
   {% if waiting %}
-  <section class="wm-choices-waiting" aria-labelledby="choices-waiting">
+  <section class="wm-section wm-choices-waiting" aria-labelledby="choices-waiting">
     <h2 id="choices-waiting">Waiting</h2>
     <p class="small text-muted">Choices you put off. Pick one and save, or put it back.</p>
     {% for card in waiting %}
@@ -43,15 +38,15 @@
   </section>
   {% endif %}
   {% if has_inputs %}
-  <div class="wm-choices-savebar">
-    <button type="submit" name="action" value="save" class="btn btn-primary">Save choices</button>
-    <p class="small text-muted mb-0">Choices you leave empty stay open. You can come back any time.</p>
-  </div>
+  <p class="small text-muted">Choices you leave empty stay open. You can come back any time.</p>
+  {% include "components/save_bar_open.html" %}
+  {% setup_actions character "choices" "Save choices" sheet_url %}
+  {% include "components/save_bar_close.html" %}
   {% endif %}
   </form>
   {% endif %}
   {% if made %}
-  <section class="wm-choices-made" aria-labelledby="choices-made">
+  <section class="wm-section wm-choices-made" aria-labelledby="choices-made">
     <h2 id="choices-made">Choices made</h2>
     <ul class="list-unstyled">
       {% for s in made %}
@@ -59,7 +54,7 @@
         <strong>{{ s.label }} &middot; {{ s.feature.name }}</strong>{% if s.feature.choice_count > 1 %} (choice {{ s.slot|add:1 }} of {{ s.feature.choice_count }}){% endif %}:
         {{ s.text }}
         {% if s.pick.note %}<span class="text-muted">&mdash; {{ s.pick.note }}</span>{% endif %}
-        {% if s.pick.chosen_by %}<small class="text-muted d-block">By {{ s.pick.chosen_by.user.display_name }}, {{ s.pick.chosen_at|date:"j M Y" }}</small>{% endif %}
+        {% if s.pick.chosen_by %}<small class="text-muted d-block">By {{ s.pick.chosen_by.user.display_name }}, {{ s.pick.chosen_at|date:"DATE_FORMAT" }}</small>{% endif %}
         {% if s.can_undo %}
         <form method="post" action="{% url 'character_build:choice_clear' club.slug character.pk s.feature.pk s.slot %}" class="d-inline">
           {% csrf_token %}
@@ -72,5 +67,5 @@
     </ul>
   </section>
   {% endif %}
-</article>
+</div>
 {% endblock %}
