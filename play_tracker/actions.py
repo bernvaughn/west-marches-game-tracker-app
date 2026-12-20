@@ -2,6 +2,7 @@
 
 import copy
 
+from . import state as state_mod
 from .state import MAX_DEATH
 
 SUMMARY_MAX = 200
@@ -56,6 +57,39 @@ def restore(state, key):
     else:
         new["spent"].pop(key, None)
     return new
+
+
+def _candidate(use, box):
+    cost = use.restore_with or {}
+    if cost.get("kind") == "pact_slot":
+        return box.kind == "pact_slot"
+    if cost.get("kind") == "spell_slot":
+        return box.kind in ("spell_slot", "pact_slot") and box.level >= int(
+            cost.get("min_level") or 1
+        )
+    return False
+
+
+def can_pay(use, cost, state, amount=1):
+    """True when ``cost`` is a box that may pay for ``use`` and has ``amount`` left."""
+    return _candidate(use, cost) and state_mod.left(state, cost) >= amount
+
+
+def candidates(boxes, use):
+    """The boxes that may pay for ``use``, in box order, whether or not they have a use left."""
+    return [b for b in boxes if _candidate(use, b)]
+
+
+def payers(boxes, use, state):
+    """The boxes that may pay for ``use`` and have one left."""
+    return [b for b in candidates(boxes, use) if can_pay(use, b, state)]
+
+
+def trade(state, use_key, cost_key, amount):
+    """Spend ``amount`` of the cost box and give back one use. The view checks the rules."""
+    new = _new(state)
+    new["spent"][cost_key] = int(new["spent"].get(cost_key, 0)) + amount
+    return restore(new, use_key)
 
 
 def death_mark(state, which):

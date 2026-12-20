@@ -1,0 +1,3 @@
+summary = "On a play copy, a feature use that a spell slot can restore has a Restore by spending control. It spends the slot you pick and gives back one use."
+audience = "everyone"
+stories = ["U794"]

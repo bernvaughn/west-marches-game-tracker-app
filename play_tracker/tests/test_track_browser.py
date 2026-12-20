@@ -110,3 +110,41 @@ def test_play_copy_layout_is_even(transactional_db, live_server, club, player, w
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U794")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_restore_by_spending_shows_and_hides(transactional_db, live_server, club, player, width):
+    from playwright.sync_api import sync_playwright
+
+    from character_options.models import OptionFeature
+
+    wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
+    OptionFeature.objects.create(
+        club=club,
+        character_class=wiz.class_option,
+        name="Illusory Self",
+        level=1,
+        edition=wiz.rules_edition,
+        uses_kind="fixed",
+        uses_count=1,
+        recharge="long",
+        restore_with={"kind": "spell_slot", "min_level": 2},
+    )
+    copy = factories.make_play_copy(wiz)
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser, context, page = _open(pw, live_server, club, session_id, copy, width)
+        try:
+            control = page.locator("[data-pc-trade]")
+            assert not control.is_visible()
+            page.locator('[aria-label="Illusory Self use 1 of 1, ready"]').click()
+            page.locator('[aria-label="Illusory Self use 1 of 1, spent"]').wait_for()
+            assert control.is_visible()
+            control.get_by_role("button", name="Restore").click()
+            page.locator('[aria-label="Illusory Self use 1 of 1, ready"]').wait_for()
+            assert not control.is_visible()
+            page.locator('[aria-label="2nd-level slot 1 of 3, spent"]').wait_for()
+        finally:
+            browser.close()

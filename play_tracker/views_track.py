@@ -11,12 +11,14 @@ from accounts.permissions import club_member_required
 from . import access, actions, services
 from . import state as state_mod
 from .models import PlayCopyChange
+from .templatetags.play_copy_tags import circle_name
 from .tracker import Tracker
 
 K = PlayCopyChange.Kind
 AMOUNT_MAX = 9999
 HP_OPS = {"damage", "heal"}
 BOX_OPS = {"spend", "restore"}
+TRADE_OPS = {"trade"}
 DEATH_OPS = {"death_mark", "death_clear"}
 TEMP_OPS = {"temp_hp"}
 
@@ -82,6 +84,25 @@ def _amount(request, blank):
     return int(raw)
 
 
+def _plan_trade(request, tracker, state):
+    use = next((b for b in tracker.boxes if b.key == request.POST.get("box")), None)
+    if use is None or not use.restore_with:
+        raise BadRequest("This use has no restore cost.")
+    if int(state["spent"].get(use.key, 0)) < 1:
+        raise BadRequest("No use to restore.")
+    cost = next((b for b in tracker.boxes if b.key == request.POST.get("cost")), None)
+    if cost is None or not actions.can_pay(use, cost, state):
+        raise BadRequest("That slot cannot pay.")
+    text = f"{use.label}: restored, spent a {circle_name(cost)}"
+    return (
+        K.RESTORE,
+        use,
+        f"pc-box-{use.key}",
+        text,
+        lambda s: actions.trade(s, use.key, cost.key, 1),
+    )
+
+
 def _plan(request, tracker, state):
     """Return (kind, box, anchor, summary, mutate) for the posted op."""
     op = request.POST.get("op", "")
@@ -108,6 +129,8 @@ def _plan(request, tracker, state):
                 lambda s: actions.spend(s, box.key, box.count),
             )
         return K.RESTORE, box, anchor, f"Restore {box.label}", lambda s: actions.restore(s, box.key)
+    if op in TRADE_OPS:
+        return _plan_trade(request, tracker, state)
     if op in DEATH_OPS:
         which = request.POST.get("which", "")
         if which not in ("success", "fail"):
