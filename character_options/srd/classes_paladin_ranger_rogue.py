@@ -145,7 +145,7 @@ PALADIN = SrdClass(
             "Rest. Divine Sense detects Celestials, Fiends and Undead within 60 feet.",
             uses_kind="table",
             resource="channel_divinity",
-            recharge="long",
+            recharge="short_one",
             level_table=_table(
                 ("Channel Divinity",),
                 (3, "2"),

@@ -1,10 +1,9 @@
 """Seed SRD features, subclasses and feats into a club.
 
 Matches the club's class, species and background by name (ignoring case,
-archived rows included). It only adds what is missing. It never changes an
-existing entry (one exception: it sets `first` on SRD Core Traits whose class role is
-`any`) and never creates a class, species or background. The one exception is a species
-on `CATCH_UP_SPECIES`, which it creates when the club has none of that name.
+archived rows included). It adds missing entries and fills existing rows as described
+below. It sets `first` on SRD Core Traits whose class role is `any`. It creates
+missing species listed in `CATCH_UP_SPECIES`.
 
 Each item has an edition (see `character_options.srd`). Items of an edition outside
 `SEEDED_EDITIONS` are skipped. Subclasses, feats and features match by name within
@@ -13,6 +12,8 @@ their own edition, and an item for both editions matches any edition.
 It also fills the five number fields (uses, recharge, level table) on an `is_srd` feature
 of the same edition when all five are blank. On unedited SRD class pools, it also
 fills a blank pool key and enables table uses when the existing table matches the SRD.
+For unedited SRD rows of the same edition, it upgrades the old `long` recharge to
+`short_one` where the SRD now uses that rule.
 
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
 when its list is empty. A list a club set is never overwritten. Each fill is checked with
@@ -46,6 +47,7 @@ from character_options.srd.hit_dice import hit_die_for
 CATCH_UP_SPECIES = ("Goliath",)
 
 NUMBER_FIELDS = ("uses_kind", "uses_count", "uses_ability", "recharge", "level_table")
+PREVIOUS_SRD_RECHARGE = {"long"}
 
 
 @dataclass
@@ -163,6 +165,38 @@ def _fill_pool(existing, srd, edition, report, label):
         report.lines.append(f"  {label}: filled class pool for {srd.name}")
 
 
+def _fill_recharge(existing, srd, edition, report, label):
+    """Upgrade the old recharge on unedited SRD rows."""
+    if srd.recharge != "short_one":
+        return
+    for row in existing:
+        if (
+            row.name.lower() != srd.name.lower()
+            or not row.is_srd
+            or row.edition != edition
+            or row.srd_edited
+            or row.recharge not in PREVIOUS_SRD_RECHARGE
+        ):
+            continue
+        fields = {
+            "name": row.name,
+            "level": row.level,
+            "restore_with": row.restore_with,
+            "resource": row.resource,
+            **_numbers(row),
+            "recharge": srd.recharge,
+        }
+        problems = rules.feature_field_errors(fields)
+        if problems:
+            reasons = "; ".join(problems.values())
+            report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+            continue
+        row.recharge = srd.recharge
+        row.save(update_fields=["recharge"])
+        report.filled += 1
+        report.lines.append(f"  {label}: set recharge for {srd.name}")
+
+
 # Effect lists an earlier release seeded and a later one extended. A row that still holds
 # exactly the old list counts as blank, so the new list fills it. A list a club changed stays.
 PREVIOUS_SRD_EFFECTS = {
@@ -275,6 +309,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
                     report.lines.append(f"  {label}: kept edited feature {row.name}")
             _fill_numbers(existing, srd, edition, fields, report, label)
             _fill_pool(existing, srd, edition, report, label)
+            _fill_recharge(existing, srd, edition, report, label)
             _fill_feature_effects(existing, srd, edition, report, label)
             continue
         problems = rules.feature_field_errors(fields)
