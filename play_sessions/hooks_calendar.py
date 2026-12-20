@@ -26,6 +26,13 @@ def register():
         55,
         icon="calendar-date",
         shortcut_order=55,
+        also_current=(
+            "play_sessions:session_detail",
+            "play_sessions:session_edit",
+            "play_sessions:attendance",
+            "play_sessions:wrapup",
+            "play_sessions:recap_edit",
+        ),
     )
     reg("sessions", "Rumours", "play_sessions:rumour_board", is_member, 56, icon="megaphone")
 
