@@ -108,11 +108,15 @@ CHOICE_KINDS = [
     ("", "No choice"),
     ("skill", "Skill"),
     ("expertise", "Expertise"),
+    ("tool", "Tool"),
+    ("skill_tool", "Skill or tool"),
     ("feat", "Feat"),
     ("option", "Option"),
     ("subclass", "Subclass"),
 ]
 CHOICE_KIND_KEYS = frozenset(key for key, _label in CHOICE_KINDS if key)
+# Kinds whose pick is a skill or tool key stored in CharacterChoice.skill.
+KEY_CHOICE_KINDS = frozenset({"skill", "expertise", "tool", "skill_tool"})
 
 FEAT_CATEGORIES = [
     ("origin", "Origin"),
@@ -207,6 +211,11 @@ CHOICE_COUNT_MAX = 10
 LEVEL_MIN = 1
 LEVEL_MAX = 20
 SRD_SUMMARY_MAX = 400
+
+
+def choice_key_label(key):
+    """Return the label of a skill or tool key, or the key when unknown."""
+    return _SKILL_LABELS.get(key) or _TOOL_LABELS.get(key, key)
 
 
 def skill_label(key):
@@ -504,6 +513,10 @@ def _choice_errors(fields, errors):
         errors["choice_count"] = "A subclass choice has a count of 1."
     if kind in ("skill", "expertise"):
         msg = _key_list_errors(choice_from, SKILL_KEYS, "skill keys")
+    elif kind == "tool":
+        msg = _key_list_errors(choice_from, TOOL_KEYS, "tool keys")
+    elif kind == "skill_tool":
+        msg = _key_list_errors(choice_from, SKILL_KEYS | TOOL_KEYS, "skill or tool keys")
     elif kind == "feat":
         msg = _key_list_errors(choice_from, FEAT_CATEGORY_KEYS, "feat categories")
     else:
