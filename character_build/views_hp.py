@@ -8,8 +8,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from player_characters import life
-from player_characters.access import require_inventory_access
+from player_characters import life, setup
+from player_characters.access import can_edit_character, require_inventory_access
 from player_characters.models import Character
 
 from . import hit_points as hp
@@ -87,7 +87,14 @@ def _render(request, character, *, choose_form=None, replace_form=None, set_form
     if can_correct and set_form is None:
         set_form = SetForm(levels=settable)
     missing = sorted({lv.class_name for lv in levels if lv.die is None})
+    in_setup = bool(character.setup_open and can_edit_character(request.user, character))
+    next_url = ""
+    if in_setup:
+        following = setup.step_after(character, "hit_points")
+        next_url = following.url if following else setup.hub_url(character)
     ctx = {
+        "in_setup": in_setup,
+        "next_url": next_url,
         "character": character,
         "club": request.club,
         "rows": _rows(request, character, levels, membership),
@@ -99,6 +106,7 @@ def _render(request, character, *, choose_form=None, replace_form=None, set_form
         "can_restore": hp_choices.can_restore_hand(membership, character),
         "need_note": can_correct,
         "missing_die": missing,
+        "missing_die_msg": "Ask a club admin to set the hit die of " + ", ".join(missing) + ".",
         "block_reason": "" if life.can_act(character) else life.act_block_reason(character),
         "sheet_url": reverse("characters:detail", args=[request.club.slug, character.pk]),
         "history_url": reverse(
@@ -144,7 +152,9 @@ def _choose(request, character, membership):
         return _render(request, character, choose_form=form, status=400)
     hp_choices.choose(character, form.picks(), by=membership)
     messages.success(request, "Your hit points are saved.")
-    return redirect(_page_url(request, character))
+    return setup.redirect_after_save(
+        request, character, "hit_points", _page_url(request, character)
+    )
 
 
 def _replace(request, character, membership):

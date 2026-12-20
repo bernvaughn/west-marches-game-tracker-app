@@ -71,23 +71,13 @@
   </header>
   {% flash_messages %}
   {% if can_view %}
-  <div class="wm-sheet-grid wm-sheet-layout">
+  <div class="wm-sheet-grid wm-sheet-layout wm-sheet-alerts">
     {% build_choices_notice character %}
     {% if can_claim_starting_equipment and not starting_items_marked %}
     <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" aria-labelledby="sheet-notice-starting-equipment" role="alert">
       <h2 class="wm-sheet-box-title" id="sheet-notice-starting-equipment">Starting equipment available</h2>
       <p class="wm-sheet-notice-text">This character has starting equipment ready to claim based on their class and background.</p>
       {% if starting_choices_url %}<a class="btn btn-lg btn-primary no-print" href="{{ starting_choices_url }}" data-wm-tooltip title="Choose your starting equipment (class, background, level coins). One-time only." aria-label="Choose starting equipment">{% include "components/icon.html" with name="box" label="Choose starting equipment" %} Choose starting equipment</a>{% else %}{% with reason=character|act_block_reason %}{% if reason %}<p class="wm-sheet-note" role="status">{{ reason }}</p>{% else %}<button class="btn btn-lg btn-primary no-print" type="button" hx-post="{% url 'starting_equipment:claim' club.slug character.pk %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-tooltip title="Claim your starting equipment (class, background, level coins). One-time only." aria-label="Claim starting equipment">{% include "components/icon.html" with name="box" label="Claim starting equipment" %} Claim starting equipment</button>{% endif %}{% endwith %}{% endif %}
-    </section>
-    {% endif %}
-    {% if starting_equipment_reasons %}
-    <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="sheet-notice-starting-equipment-reasons" role="status">
-      <h2 class="wm-sheet-box-title" id="sheet-notice-starting-equipment-reasons">Starting equipment notes</h2>
-      <ul class="wm-sheet-notice-text wm-sheet-notice-text--indented">
-        {% for reason in starting_equipment_reasons %}
-        <li>{{ reason.message }}</li>
-        {% endfor %}
-      </ul>
     </section>
     {% endif %}
     {% if show_magic_notice or show_lock_notice %}
@@ -109,42 +99,12 @@
       {% endif %}
     </section>
     {% endif %}
-    {% if starting_items_marked %}
-    <section class="wm-sheet-box wm-sheet-full no-print" aria-labelledby="sheet-notice-starting-items-marked" role="status">
-      <h2 class="wm-sheet-box-title" id="sheet-notice-starting-items-marked">Starting items marked done</h2>
-      <p class="wm-sheet-notice-text">Starting items marked done by {{ character.starting_items_marked_done_by.display_name }} on {{ character.starting_items_marked_done_at|date }}.</p>
-      {% if can_mark_starting_items %}
-      <form method="post" action="{% url 'characters:starting_items_undo' club.slug character.pk %}" class="d-inline">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-sm btn-outline-warning no-print" data-wm-tooltip title="Undo the mark, restoring the inventory lock." aria-label="Undo starting items mark">{% include "components/icon.html" with name="arrow-counterclockwise" label="Undo" %} Undo</button>
-      </form>
-      {% endif %}
-    </section>
-    {% endif %}
-    <section class="wm-sheet-box wm-sheet-full wm-sheet-coins" aria-labelledby="sheet-coins">
-      <h2 class="wm-sheet-box-title" id="sheet-coins">Coins</h2>
-      <p class="wm-sheet-coins-total">{{ coins.owned|coins }}</p>
-      {% if junk_value %}<p class="wm-sheet-note">Junk: {{ junk_value|coins }}</p>{% endif %}
-      {% if show_starting_animation %}
-        {% include "player_characters/characters/_starting_coins_animation.html" with starting_coins=coins.owned %}
-      {% endif %}
-    </section>
-    <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-abilities">
-      <h2 class="wm-sheet-box-title" id="sheet-abilities">Abilities</h2>
-      <div class="wm-sheet-ability-groups">
-        {% for group in ability_groups %}
-        <div role="group" aria-labelledby="sheet-abilities-{{ group.name|lower }}">
-          <h3 class="wm-sheet-ability-group-title" id="sheet-abilities-{{ group.name|lower }}">{{ group.name }}</h3>
-          <ul class="wm-sheet-abilities">
-            {% for a in group.abilities %}
-            <li class="wm-sheet-ability"><span class="wm-sheet-ability-abbr" title="{{ a.label }}">{{ a.abbr }}</span><span class="wm-sheet-ability-score">{{ a.score }}</span><span class="wm-sheet-ability-mod">{{ a.modifier }}</span></li>
-            {% endfor %}
-          </ul>
-        </div>
-        {% endfor %}
-      </div>
-    </section>
-    {% build_skills_panel character %}
+    {% sheet_sections tab="top" %}
+  </div>
+  {% sheet_tab_list as sheet_tabs %}
+  {% include "components/tabs.html" with tabs=sheet_tabs label="Sheet sections" prefix="sheet-tab" %}
+  <div role="tabpanel" id="sheet-tab-overview-panel" aria-labelledby="sheet-tab-overview" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "overview" and not t.active %} hidden{% endif %}{% endfor %}>
+    {% sheet_sections tab="overview" %}
     <section class="wm-sheet-box wm-sheet-half" aria-labelledby="sheet-combat">
       <h2 class="wm-sheet-box-title" id="sheet-combat">Combat</h2>
       <dl class="wm-sheet-stats">
@@ -164,12 +124,76 @@
         {% endfeature_on %}{% endif %}
       </dl>
     </section>
+    <section class="wm-sheet-box wm-sheet-full wm-sheet-coins" aria-labelledby="sheet-coins">
+      <h2 class="wm-sheet-box-title" id="sheet-coins">Coins</h2>
+      <p class="wm-sheet-coins-total">{{ coins.owned|coins }}</p>
+      {% if junk_value %}<p class="wm-sheet-note">Junk: {{ junk_value|coins }}</p>{% endif %}
+      {% if show_starting_animation %}
+        {% include "player_characters/characters/_starting_coins_animation.html" with starting_coins=coins.owned %}
+      {% endif %}
+    </section>
     <section class="wm-sheet-box wm-sheet-half" aria-labelledby="sheet-description">
       <h2 class="wm-sheet-box-title" id="sheet-description">Description</h2>
       {% if character.description %}{{ character.description|linebreaks }}
       {% else %}{% if can_edit %}{% url 'characters:edit' club.slug character.pk as edit_url %}{% endif %}{% include "components/empty_state.html" with compact=True text="No description yet. Add one so the table knows who this is." action_url=edit_url action_label="Edit details" action_class="btn-outline-primary" %}{% endif %}
     </section>
-    {% build_features_panel character %}
+  </div>
+  <div role="tabpanel" id="sheet-tab-abilities-panel" aria-labelledby="sheet-tab-abilities" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "abilities" and not t.active %} hidden{% endif %}{% endfor %}>
+    <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-abilities">
+      <h2 class="wm-sheet-box-title" id="sheet-abilities">Abilities</h2>
+      <div class="wm-sheet-ability-groups">
+        {% for group in ability_groups %}
+        <div role="group" aria-labelledby="sheet-abilities-{{ group.name|lower }}">
+          <h3 class="wm-sheet-ability-group-title" id="sheet-abilities-{{ group.name|lower }}">{{ group.name }}</h3>
+          <ul class="wm-sheet-abilities">
+            {% for a in group.abilities %}
+            <li class="wm-sheet-ability"><span class="wm-sheet-ability-abbr" title="{{ a.label }}">{{ a.abbr }}</span><span class="wm-sheet-ability-score">{{ a.score }}</span><span class="wm-sheet-ability-mod">{{ a.modifier }}</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% build_skills_panel character %}
+    {% sheet_sections tab="abilities" %}
+  </div>
+  <div role="tabpanel" id="sheet-tab-features-panel" aria-labelledby="sheet-tab-features" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "features" and not t.active %} hidden{% endif %}{% endfor %}>
+    {% build_features_panel character as features_html %}
+    {% if features_html %}{{ features_html|safe }}{% else %}
+    <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-features-empty">
+      <h2 class="wm-sheet-box-title" id="sheet-features-empty">Features</h2>
+      {% include "components/empty_state.html" with compact=True text="No features yet. Class, species and background features show here." %}
+    </section>
+    {% endif %}
+  </div>
+  {% for t in sheet_tabs %}{% if t.key == "spells" %}
+  <div role="tabpanel" id="sheet-tab-spells-panel" aria-labelledby="sheet-tab-spells" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% if not t.active %} hidden{% endif %}>
+    {% sheet_sections tab="spells" %}
+  </div>
+  {% endif %}{% endfor %}
+  <div role="tabpanel" id="sheet-tab-inventory-panel" aria-labelledby="sheet-tab-inventory" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "inventory" and not t.active %} hidden{% endif %}{% endfor %}>
+    {% if starting_equipment_reasons %}
+    <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="sheet-notice-starting-equipment-reasons" role="status">
+      <h2 class="wm-sheet-box-title" id="sheet-notice-starting-equipment-reasons">Starting equipment notes</h2>
+      <ul class="wm-sheet-notice-text wm-sheet-notice-text--indented">
+        {% for reason in starting_equipment_reasons %}
+        <li>{{ reason.message }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if starting_items_marked %}
+    <section class="wm-sheet-box wm-sheet-full no-print" aria-labelledby="sheet-notice-starting-items-marked" role="status">
+      <h2 class="wm-sheet-box-title" id="sheet-notice-starting-items-marked">Starting items marked done</h2>
+      <p class="wm-sheet-notice-text">Starting items marked done by {{ character.starting_items_marked_done_by.display_name }} on {{ character.starting_items_marked_done_at|date }}.</p>
+      {% if can_mark_starting_items %}
+      <form method="post" action="{% url 'characters:starting_items_undo' club.slug character.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-warning no-print" data-wm-tooltip title="Undo the mark, restoring the inventory lock." aria-label="Undo starting items mark">{% include "components/icon.html" with name="arrow-counterclockwise" label="Undo" %} Undo</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
     <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-items" id="sheet-inventory">
       <h2 class="wm-sheet-box-title" id="sheet-items">Inventory</h2>
       {% if can_view %}
@@ -290,6 +314,8 @@
       </table></div>
     </details>
     {% endif %}
+  </div>
+  <div role="tabpanel" id="sheet-tab-journal-panel" aria-labelledby="sheet-tab-journal" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "journal" and not t.active %} hidden{% endif %}{% endfor %}>
     <section class="wm-sheet-box wm-sheet-full wm-sheet-ledger-box" aria-labelledby="sheet-ledger">
       <h2 class="wm-sheet-box-title" id="sheet-ledger">Recent ledger entries</h2>
       {% if recent_entries %}
@@ -305,7 +331,7 @@
       {% endif %}
       <a class="no-print" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">Full ledger</a>
     </section>
-    {% sheet_sections %}
+    {% sheet_sections tab="journal" %}
   </div>
   {% else %}
   <p class="wm-sheet-note">Only the owner, game masters and club admins see this sheet.</p>

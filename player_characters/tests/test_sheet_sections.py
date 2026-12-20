@@ -221,8 +221,8 @@ def test_tag_returns_empty_when_no_request_or_character():
 
 
 @pytest.mark.story("C2")
-def test_sheet_renders_sections_after_ledger(club, login, player, character):
-    """Sheet page includes registered sections after the ledger box."""
+def test_sheet_renders_unmapped_sections_in_overview(club, login, player, character):
+    """An unmapped registered section shows in the Overview panel."""
     with _with_demo_template():
 
         def ctx_fn(r, c):
@@ -237,10 +237,9 @@ def test_sheet_renders_sections_after_ledger(club, login, player, character):
         assert "Recent ledger entries" in html
         # Our demo section appears
         assert "Hello from section" in html
-        # Demo section comes after ledger box
-        ledger_idx = html.index("Recent ledger entries")
-        demo_idx = html.index("Hello from section")
-        assert demo_idx > ledger_idx
+        # The section has no tab entry, so it sits in Overview, before the Journal panel
+        assert html.index('id="sheet-tab-overview-panel"') < html.index("Hello from section")
+        assert html.index("Hello from section") < html.index('id="sheet-tab-abilities-panel"')
         assert 'data-sheet-section="demo"' in html
 
 
