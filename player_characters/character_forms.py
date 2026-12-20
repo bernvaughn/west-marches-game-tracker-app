@@ -262,7 +262,7 @@ class CharacterForm(forms.ModelForm):
                 keep = False
             else:
                 rules = ability_rules or rules_for(club)
-                keep = bool(rules.free_on or staff)
+                keep = rules.free_on or (staff and self.instance.pk is not None)
             self.ability_inputs = keep
             if not keep:
                 for name, _, _ in ABILITIES:

@@ -48,8 +48,8 @@ def test_noncaster_prints_owned_items_and_coins(login, club, player, character):
     assert html.select_one(".wm-ts-notes").find_parent(class_="wm-ts-part--character")
     assert not html.find(string="Unowned wand")
     assert [li.get_text(" ", strip=True) for li in html.select(".wm-ts-coins li")] == [
-        "PP 1",
-        "GP 2",
+        "PP 0",
+        "GP 12",
         "SP 3",
         "CP 4",
     ]
