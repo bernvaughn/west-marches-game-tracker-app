@@ -6,7 +6,7 @@ from django.db.models.functions import Lower, Replace
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
 
-from . import armor
+from . import armor, weapons
 from .leaves_behind import validate_leaves_behind_qty, validate_leaves_behind_target
 from .magic_types import MagicType
 from .rarity import GROUPS, MAGIC
@@ -77,6 +77,20 @@ class Item(models.Model):
         blank=True,
         help_text="AC a shield, ring or magic armor adds, from -10 to +10, not 0.",
     )
+    weapon_category = models.CharField(
+        max_length=16, choices=weapons.WEAPON_CATEGORIES, blank=True, default="", db_default=""
+    )
+    damage_dice = models.CharField(max_length=12, blank=True, default="", db_default="")
+    damage_type = models.CharField(
+        max_length=16, choices=weapons.DAMAGE_TYPES, blank=True, default="", db_default=""
+    )
+    versatile_dice = models.CharField(max_length=12, blank=True, default="", db_default="")
+    weapon_properties = models.CharField(max_length=200, blank=True, default="", db_default="")
+    range_normal_ft = models.PositiveSmallIntegerField(null=True, blank=True)
+    range_long_ft = models.PositiveSmallIntegerField(null=True, blank=True)
+    mastery = models.CharField(
+        max_length=8, choices=weapons.MASTERIES, blank=True, default="", db_default=""
+    )
     coins_min_cp = models.PositiveIntegerField(
         null=True,
         blank=True,
@@ -143,6 +157,28 @@ class Item(models.Model):
     class Meta:
         ordering = ["name"]
         constraints = [
+            models.CheckConstraint(
+                condition=Q(range_normal_ft__isnull=True, range_long_ft__isnull=True)
+                | Q(
+                    range_normal_ft__isnull=False,
+                    range_long_ft__isnull=False,
+                    range_long_ft__gte=F("range_normal_ft"),
+                ),
+                name="item_weapon_range_pair",
+            ),
+            models.CheckConstraint(
+                condition=~Q(weapon_category="")
+                | Q(
+                    damage_dice="",
+                    damage_type="",
+                    versatile_dice="",
+                    weapon_properties="",
+                    range_normal_ft__isnull=True,
+                    range_long_ft__isnull=True,
+                    mastery="",
+                ),
+                name="item_weapon_needs_category",
+            ),
             models.CheckConstraint(
                 condition=Q(armor_base_ac__isnull=True)
                 | Q(armor_base_ac__gte=armor.BASE_MIN, armor_base_ac__lte=armor.BASE_MAX),
@@ -227,6 +263,18 @@ class Item(models.Model):
     def clean(self):
         super().clean()
         problems = armor.armor_errors(self.armor_base_ac, self.armor_dex, self.ac_bonus)
+        problems.update(
+            weapons.weapon_errors(
+                weapon_category=self.weapon_category,
+                damage_dice=self.damage_dice,
+                damage_type=self.damage_type,
+                versatile_dice=self.versatile_dice,
+                weapon_properties=self.weapon_properties,
+                range_normal_ft=self.range_normal_ft,
+                range_long_ft=self.range_long_ft,
+                mastery=self.mastery,
+            )
+        )
         if problems:
             raise ValidationError(problems)
         if self.leaves_behind_id is not None and self.club_id is not None:
