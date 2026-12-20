@@ -242,6 +242,9 @@ else:
     default_mail_backend = "mail.backends.DisabledBackend"
 
 MAILERS = {"default": {"BACKEND": default_mail_backend, "OPTIONS": {}}}
+
+# Run committed email tasks in the background.
+TASKS = {"default": {"BACKEND": "mail.task_backends.ThreadBackend"}}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Cache configuration

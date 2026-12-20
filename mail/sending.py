@@ -5,9 +5,9 @@ and payload cleanup.
 """
 
 import logging
-import threading
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 
 import httpx
 from django.conf import settings
@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from .feature_gate import blocked_feature
 from .models import EmailMessage, EmailPayload
+from .tasks import send_message_task
 
 logger = logging.getLogger(__name__)
 
@@ -208,18 +209,8 @@ def send_now(message: EmailMessage) -> SendResult:
 
 
 def schedule_send(message: EmailMessage) -> None:
-    """Schedule an email to be sent after the current transaction commits.
-
-    Uses transaction.on_commit to ensure the message is committed,
-    then spawns a short-lived background thread. The thread calls send_message,
-    which claims the row before it posts.
-    """
-
-    def _send_in_background() -> None:
-        # Small delay to let the transaction fully settle
-        send_message(message)
-
-    transaction.on_commit(lambda: threading.Thread(target=_send_in_background, daemon=True).start())
+    """Enqueue the send task on commit for the configured TASKS backend."""
+    transaction.on_commit(partial(send_message_task.enqueue, message.pk))
 
 
 def send_message(message: EmailMessage) -> None:

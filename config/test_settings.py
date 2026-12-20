@@ -88,3 +88,6 @@ MAILERS = {
         "OPTIONS": {},
     }
 }
+
+# Record email tasks without starting a mail thread.
+TASKS = {"default": {"BACKEND": "django.tasks.backends.dummy.DummyBackend"}}

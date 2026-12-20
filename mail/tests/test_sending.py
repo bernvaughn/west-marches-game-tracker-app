@@ -557,9 +557,8 @@ class TestBackoffSchedule:
 
 @pytest.mark.django_db
 class TestScheduleSend:
-    @patch("mail.sending.transaction.on_commit")
-    def test_schedule_send_uses_on_commit(self, mock_on_commit, club):
-        """schedule_send uses transaction.on_commit."""
+    def test_schedule_send_uses_on_commit(self, club, django_capture_on_commit_callbacks):
+        """Register a callback on the current transaction."""
         message = EmailMessage.objects.create(
             club=club,
             kind="welcome",
@@ -568,9 +567,10 @@ class TestScheduleSend:
             status=EmailMessage.Status.QUEUED,
         )
 
-        schedule_send(message)
+        with django_capture_on_commit_callbacks() as callbacks:
+            schedule_send(message)
 
-        mock_on_commit.assert_called_once()
+        assert len(callbacks) == 1
 
 
 @pytest.mark.django_db
