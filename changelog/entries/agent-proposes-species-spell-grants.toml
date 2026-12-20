@@ -1,0 +1,4 @@
+summary = "An agent can propose that a species feature or one of its options grants a cantrip or spell."
+audience = "admin"
+stories = ["A114"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update", "describe_mcp"]

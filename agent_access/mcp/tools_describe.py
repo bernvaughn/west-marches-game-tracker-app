@@ -217,7 +217,10 @@ SPELLS_RULE = (
 CHARACTER_BUILD_RULE = (
     "Subclasses, feats and features build a character. Read them with list_subclasses, "
     "list_feats and list_option_features. Set spell_list_class_id to borrow another class's "
-    "spell list. Subclass features take spells with spell_id, level and always_prepared. "
+    "spell list. Subclass and species features take spells with spell_id, level and "
+    "always_prepared. A grant may name one of the feature's options in option, for example "
+    '{"spell_id": 12, "level": 1, "option": "Fire"} on Elemental Lineage, so only a '
+    "character with that option gets the spell. A species grant is always prepared. "
     "Always prepared grants use no space in the prepared limit. Other grants expand the list. "
     "A subclass or feat name has at most 60 "
     f"characters. A feature or feature option name has at most {rules.FEATURE_NAME_MAX}. "

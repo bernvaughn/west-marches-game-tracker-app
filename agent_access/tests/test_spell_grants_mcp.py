@@ -60,14 +60,14 @@ def test_feature_spell_lifecycle(call, admin, catalog):
         spells=[{"spell_id": bless.pk}],
     )
     original = [{"spell_id": bless.pk, "level": 3, "always_prepared": True}]
-    assert data["payload"]["spells"] == original
+    assert data["payload"]["spells"] == [{**original[0], "option": None}]
     feature_id = _approve(data, admin).applied["feature_id"]
     rows = FeatureSpell.objects.filter(feature_id=feature_id)
     assert list(rows.values("spell_id", "level", "always_prepared")) == original
 
     feature = OptionFeature.objects.get(pk=feature_id)
     option = feature.options.get(name="Option")
-    option_grant = FeatureSpell.objects.create(feature=feature, option=option, spell=bless, level=3)
+    FeatureSpell.objects.create(feature=feature, option=option, spell=bless, level=3)
     rows = rows.filter(option__isnull=True)
 
     update = _call(
@@ -80,14 +80,16 @@ def test_feature_spell_lifecycle(call, admin, catalog):
     change = _approve(update, admin)
     diff = [row for row in get(change.kind).diff(change) if row.label == "Spells"]
     assert len(diff) == 1
-    assert diff[0].before == "Bless (from 3, always prepared)"
+    assert diff[0].before == (
+        "Bless (from 3, always prepared), Bless (Option) (from 3, always prepared)"
+    )
     assert diff[0].after == "Shield (from 5, on the list)"
     assert list(rows.values("spell_id", "level", "always_prepared")) == [
         {"spell_id": shield.pk, "level": 5, "always_prepared": False},
     ]
-    option_grant.refresh_from_db()
+    assert not FeatureSpell.objects.filter(option__isnull=False).exists()
     changes.undo(change, admin[0].user)
-    option_grant.refresh_from_db()
+    assert FeatureSpell.objects.filter(option=option, spell=bless).exists()
     assert list(rows.values("spell_id", "level", "always_prepared")) == original
 
     _approve(
@@ -153,7 +155,7 @@ def test_bad_grant_reports_all_errors(call, admin, catalog):
     )
     assert error
     message = result["content"][0]["text"]
-    assert "Only a subclass feature" in message
+    assert "Only a subclass or species feature" in message
     assert "in this club" in message
     assert "before the feature's level" in message
     assert "covers the feature's edition" in message
@@ -225,15 +227,16 @@ def test_grants_and_spell_list_reads(call, describe_via_mcp, admin, catalog):
     FeatureSpell.objects.create(feature=feature, option=option, spell=shield, level=3)
     data = _call(call, admin, "list_option_features", source_type="subclasses", source_id=knight.pk)
     prepared = {"spell_id": bless.pk, "name": "Bless", "spell_level": 1, "always_prepared": True}
+    shield_row = {
+        "spell_id": shield.pk,
+        "name": "Shield",
+        "spell_level": 1,
+        "always_prepared": True,
+    }
     assert data["features"][0]["spells"] == [
-        {**prepared, "level": 3},
-        {
-            "spell_id": shield.pk,
-            "name": "Shield",
-            "spell_level": 1,
-            "level": 5,
-            "always_prepared": False,
-        },
+        {**prepared, "level": 3, "option": None},
+        {**shield_row, "level": 3, "option": "Option"},
+        {**shield_row, "level": 5, "always_prepared": False, "option": None},
     ]
     data = _call(call, admin, "get_character", character_id=hero.pk)
     (source,) = data["build"]["spellcasting"]["sources"]
