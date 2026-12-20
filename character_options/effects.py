@@ -33,6 +33,7 @@ AMOUNTS = [
     ("expertise", "Expertise"),
     ("advantage", "Advantage on the roll"),
     ("flat_base", "Flat base AC (no Dexterity)"),
+    ("resistance", "Resistance"),
 ]
 CASTER_AMOUNTS = [
     ("full_caster", "Full caster"),
@@ -141,6 +142,9 @@ register_target(
     source_keys=True,
 )
 register_target("pact_slots", "Pact slots")
+register_target(
+    "resistance", "Damage resistance", keys=rules.DAMAGE_TYPE_KEYS, key_labels=rules.DAMAGE_TYPES
+)
 _AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod", "flat_base"})
 _AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield"})
 
@@ -261,6 +265,8 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids):
             )
     if target is not None and target.key == "spellcasting" and condition != "always":
         errors.append("Spellcasting always applies.")
+    if target is not None and target.key == "resistance" and condition != "always":
+        errors.append("Damage resistance always applies.")
     cap = effect.get("cap")
     if cap is not None:
         if target is not None and not target.cap:
@@ -355,6 +361,10 @@ def _amount_errors(effect, amount, target):
             errors.append("Expertise is only for a skill.")
         if amount == "advantage" and target_key != "initiative":
             errors.append("Advantage is only for initiative.")
+        if amount == "resistance" and target_key != "resistance":
+            errors.append("Resistance is only for damage resistance.")
+        if target_key == "resistance" and amount != "resistance":
+            errors.append("Damage resistance takes the resistance amount.")
     return errors
 
 
@@ -362,7 +372,11 @@ def _signed(value):
     return f"+{value}" if value >= 0 else f"−{abs(value)}"
 
 
-_NOUNS = {"ability": ("ability", "abilities"), "skill": ("skill", "skills")}
+_NOUNS = {
+    "ability": ("ability", "abilities"),
+    "skill": ("skill", "skills"),
+    "resistance": ("damage type", "damage types"),
+}
 
 
 def _noun(target, count):
@@ -404,6 +418,8 @@ def _describe_plain(effect, target, amount, value):
         return f"Expertise in {subject}"
     if amount == "advantage":
         return f"Advantage on {subject} rolls"
+    if amount == "resistance":
+        return f"Resistance to {subject} damage"
     return f"{subject} {_amount_text(effect, amount, value)}"
 
 
@@ -442,6 +458,8 @@ def _describe_choice(effect, target, amount, value):
         text = f"Proficiency in {count} {noun}"
     elif amount == "expertise":
         text = f"Expertise in {count} {noun}"
+    elif amount == "resistance":
+        text = f"Resistance to {count} {noun}"
     elif amount in VALUE_AMOUNTS:
         text = f"{_signed(value)} to {count} {noun}"
         if count > 1 and amount == "fixed":
