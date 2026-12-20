@@ -6,7 +6,7 @@ from accounts.permissions import membership_in
 from character_build import adjustments, numbers, panel_numbers
 from character_build.build import load_build
 
-from . import casting, picks
+from . import casting, grants, picks
 
 _LISTS = (("cantrip", "cantrips_known", "Cantrips"), ("spell", "spells_prepared", "Prepared"))
 
@@ -18,11 +18,27 @@ def _count_text(title, picked, number):
     return f"{title} {picked} of {total}"
 
 
+def _granted_rows(always, key, source, shown):
+    """Return the always-prepared spells of one source, each with the subclass it came from."""
+    rows = [
+        {
+            "spell": g.spell,
+            "from": g.subclass.name,
+            "own": casting.own_number(g.spell, source, shown) if source is not None else "",
+        }
+        for g in always
+        if g.source_key == key
+    ]
+    return sorted(rows, key=lambda r: (r["spell"].level, r["spell"].name))
+
+
 def context(request, character):
     """Return the context of _panel_spells.html, or None for a character that casts no spells."""
     build = load_build(character)
     found = casting.sources(character, build=build)
-    if not found:
+    granted = grants.for_character(character, build=build)
+    always = [g for g in granted if g.always_prepared]
+    if not found and not always:
         return None
     shown = numbers.sheet_numbers(character)
     picked = picks.for_character(character)
@@ -62,6 +78,7 @@ def context(request, character):
                 )
         blocks.append(
             {
+                "granted": _granted_rows(always, source.key, source, shown),
                 "label": source.label,
                 "attack": work(("spell_attack", source.key)),
                 "dc": work(("spell_dc", source.key)),
@@ -69,6 +86,17 @@ def context(request, character):
             }
         )
     known = {s.key for s in found}
+    class_names = {f"class-{e.character_class.pk}": e.character_class.name for e in build.levels}
+    for key in dict.fromkeys(g.source_key for g in always if g.source_key not in known):
+        blocks.append(
+            {
+                "granted": _granted_rows(always, key, None, shown),
+                "label": class_names.get(key, "Granted spells"),
+                "attack": None,
+                "dc": None,
+                "rows": [],
+            }
+        )
     orphans = [p.spell for p in picked if p.source_key not in known]
     result = casting.slots(character, build=build)
     slot_rows = []

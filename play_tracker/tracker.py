@@ -15,7 +15,7 @@ from core import request_memo
 from items.models import Item
 from ledger import services as ledger_services
 from player_characters.sheet import ability_modifier, format_modifier
-from spells import casting, picks
+from spells import casting, grants, picks
 
 SNAPSHOT_VERSION = 1
 ITEM_COUNT_MAX = 30
@@ -49,6 +49,7 @@ class SpellRow:
     concentration: bool = False
     ritual: bool = False
     own: str = ""
+    always: bool = False
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,21 @@ def _spell_rows(character, state, shown):
         )
         for pick in picks.for_character(character)
         if pick.source_key in by_key
+    ]
+    rows += [
+        SpellRow(
+            g.spell.pk,
+            g.spell.name,
+            g.spell.level,
+            g.source_key,
+            by_key[g.source_key].label,
+            bool(g.spell.concentration),
+            bool(g.spell.ritual),
+            casting.own_number(g.spell, by_key[g.source_key], shown),
+            True,
+        )
+        for g in grants.for_character(character, build=state)
+        if g.always_prepared and g.source_key in by_key
     ]
     return sorted(rows, key=lambda r: (r.level, r.name.lower(), r.source))
 

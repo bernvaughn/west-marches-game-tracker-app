@@ -111,16 +111,11 @@ class TestSendQueuedEmailCommand:
 
 @pytest.mark.django_db
 class TestRunMailJobsCommand:
-    def setup_method(self):
-        # Clear registered jobs before each test
+    @pytest.fixture(autouse=True)
+    def isolated_jobs(self, monkeypatch):
         from mail import jobs
 
-        jobs._jobs.clear()
-
-    def teardown_method(self):
-        from mail import jobs
-
-        jobs._jobs.clear()
+        monkeypatch.setattr(jobs, "_jobs", {})
 
     @override_settings(RESEND_API_KEY="test_key", EMAIL_FROM="from@test.com")
     @patch("httpx.Client")

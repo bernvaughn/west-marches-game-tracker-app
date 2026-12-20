@@ -1,17 +1,17 @@
-"""Hooks for RSVP (P13): session section only."""
+"""Session section and payout hooks for RSVP."""
 
-import logging
-
+from django.db.models.signals import post_save
 from django.utils import timezone
+
+from accounts.features import feature_toggled
+from player_characters.models import Character
 
 from . import core
 from .hooks_attendance import manager_card_context
 from .models import PlayerRSVP
+from .rsvp_awards import on_character_created, on_feature_toggled, pay_all_due_rsvp_points
 from .rsvp_forms import rsvp_answers
 from .services_attendance import active_characters
-
-logger = logging.getLogger(__name__)
-
 
 # --- Session detail section --------------------------------------------------
 
@@ -96,13 +96,23 @@ def _rsvp_section_visible(request, session) -> bool:
 
 
 def register():
-    """Register RSVP hooks: session section only.
+    """Register the session section and points payout hooks.
 
     The "My Sessions" dashboard provider and its partial
     (``play_sessions/_dashboard_rsvps.html``) were removed in P20: the
     "Upcoming sessions" card now carries the inline Yes / Maybe / No RSVP
     buttons instead.
     """
+    from mail.jobs import register_job
+
+    register_job("rsvp_points", pay_all_due_rsvp_points)
+    feature_toggled.connect(on_feature_toggled, dispatch_uid="play_sessions.pay_held_rsvp_points")
+    post_save.connect(
+        on_character_created,
+        sender=Character,
+        dispatch_uid="play_sessions.rsvp_points_new_character",
+    )
+
     # Session detail section
     core.register_session_section(
         key="rsvp",
