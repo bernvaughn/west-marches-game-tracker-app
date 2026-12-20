@@ -32,7 +32,7 @@
   .wm-bottom-bar-list > li {
     display: flex;
     justify-content: center;
-    align-items: center;
+    align-items: stretch;
   }
 
   .wm-bottom-bar-link {
