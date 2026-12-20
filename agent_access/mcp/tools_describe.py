@@ -170,6 +170,9 @@ def _effects_rule() -> str:
         "target spellcasting gives a casting ability as its key and takes only the amounts "
         "full_caster, half_caster, third_caster, pact_magic or no_slots. Example, Wizard: "
         '{"target":"spellcasting","key":"intelligence","amount":"full_caster"}. '
+        "The target resistance takes a damage type key and the resistance amount with "
+        "value 0 and condition always, as in "
+        '{"target":"resistance","key":"fire","amount":"resistance"}. '
         "get_character build.sheet_numbers shows the worked numbers, and "
         "build.pending_parts lists choices still to make. "
         "Passive Perception is 10 + the worked Perception skill, so a Perception skill "

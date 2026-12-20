@@ -25,6 +25,7 @@ _KEY_CHOICES = [
     (effect_rules.CHOICE, "Player choice"),
     ("Ability or save", _ABILITY_CHOICES),
     ("Skill", _SKILL_CHOICES),
+    ("Damage type", rules.DAMAGE_TYPES),
 ]
 
 
@@ -47,7 +48,7 @@ class EffectRowForm(forms.Form):
     choose_from = forms.MultipleChoiceField(
         required=False,
         label="Choose from",
-        choices=_ABILITY_CHOICES + _SKILL_CHOICES,
+        choices=_ABILITY_CHOICES + _SKILL_CHOICES + rules.DAMAGE_TYPES,
         help_text="Leave empty to allow any.",
         widget=forms.SelectMultiple(attrs={"class": "form-select", "size": 4}),
     )

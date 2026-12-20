@@ -1,0 +1,4 @@
+summary = "Club admins can add damage resistance to a feature or feature option."
+audience = "admin"
+stories = ["U817"]
+agent_tools = ["describe_mcp"]

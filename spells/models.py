@@ -26,24 +26,7 @@ SCHOOLS = [
     ("necromancy", "Necromancy"),
     ("transmutation", "Transmutation"),
 ]
-DAMAGE_TYPES = [
-    (key, key.capitalize())
-    for key in (
-        "acid",
-        "bludgeoning",
-        "cold",
-        "fire",
-        "force",
-        "lightning",
-        "necrotic",
-        "piercing",
-        "poison",
-        "psychic",
-        "radiant",
-        "slashing",
-        "thunder",
-    )
-]
+DAMAGE_TYPES = rules.DAMAGE_TYPES
 ATTACKS = [("melee", "Melee spell attack"), ("ranged", "Ranged spell attack")]
 SCALING_BY = [("character_level", "Character level"), ("slot_level", "Slot level")]
 LISTS = [("cantrip", "Cantrip"), ("spell", "Spell")]

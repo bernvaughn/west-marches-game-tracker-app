@@ -8,6 +8,26 @@ import re
 from character_options.editions import BOTH, clash_q
 from player_characters.models import ABILITIES
 
+DAMAGE_TYPES = [
+    (key, key.capitalize())
+    for key in (
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "psychic",
+        "radiant",
+        "slashing",
+        "thunder",
+    )
+]
+DAMAGE_TYPE_KEYS = frozenset(key for key, _label in DAMAGE_TYPES)
+
 # (key, label, ability key), in the standard order.
 SKILLS = [
     ("acrobatics", "Acrobatics", "dexterity"),
