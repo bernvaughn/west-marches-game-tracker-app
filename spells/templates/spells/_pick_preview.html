@@ -1,6 +1,6 @@
-{% comment %}The preview of a pick. Over a cap it shows a danger alert and no Confirm button.{% endcomment %}
-<section class="wm-sheet-box wm-sheet-full" aria-labelledby="sp-preview">
-  <h2 class="wm-sheet-box-title" id="sp-preview">Preview</h2>
+{% comment %}The preview of a pick. Over a cap it shows a danger alert and no confirm button.{% endcomment %}
+{% load setup_tags %}
+{% include "components/card_open.html" with title="Preview" id="sp-preview" %}
   {% for problem in preview_problems %}{% include "components/alert.html" with level="danger" text=problem %}{% endfor %}
   {% for block in preview %}
   <h3 class="h6">{{ block.label }}</h3>
@@ -15,8 +15,9 @@
   <form method="post" action="{{ page_url }}">
     {% csrf_token %}
     {% for name, values in ticked %}{% for v in values %}<input type="hidden" name="{{ name }}" value="{{ v }}">{% endfor %}{% endfor %}
-    <button type="submit" name="action" value="confirm" class="btn btn-primary">Confirm</button>
+    <input type="hidden" name="action" value="confirm">
+    {% setup_actions character "spells" "Confirm" page_url %}
   </form>
-  <p class="small text-muted mb-0 mt-2">Nothing is saved until you press Confirm. You can undo a pick for 24 hours.</p>
+  <p class="small text-muted mb-0 mt-2">Nothing is saved until you confirm. You can undo a pick for 24 hours.</p>
   {% endif %}
-</section>
+{% include "components/card_close.html" %}

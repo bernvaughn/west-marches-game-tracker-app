@@ -43,7 +43,7 @@ def test_preview_then_confirm(club, setup, player, login):
     client = login(player)
     html = client.get(_url(club, character)).content.decode()
     assert "Fireball" not in html and "Fire Bolt" in html
-    assert "<script" not in html.split("<article")[1].split("</article>")[0]
+    assert "<script" not in str(BeautifulSoup(html, "html.parser").find("main"))
     data = {f"pick-{key}-cantrip": [str(bolt.pk)], "action": "preview"}
     response = client.post(_url(club, character), data)
     body = response.content.decode()
@@ -78,7 +78,7 @@ def test_too_many_is_refused_and_a_stranger_cannot_choose(club, setup, player, o
 
 def _primary_buttons(response):
     soup = BeautifulSoup(response.content, "html.parser")
-    return soup.find("article").find_all("button", class_="btn-primary")
+    return soup.find("main").find_all("button", class_="btn-primary")
 
 
 @pytest.mark.story("U755")
@@ -113,7 +113,7 @@ def test_preview_within_the_limit_has_one_primary_button(club, setup, player, lo
         _url(club, character), {f"pick-{key}-cantrip": [str(bolt.pk)], "action": "preview"}
     )
     assert "alert-danger" not in response.content.decode()
-    assert [b["value"] for b in _primary_buttons(response)] == ["confirm"]
+    assert [b.get_text(strip=True) for b in _primary_buttons(response)] == ["Confirm"]
 
 
 @pytest.mark.story("U755")
