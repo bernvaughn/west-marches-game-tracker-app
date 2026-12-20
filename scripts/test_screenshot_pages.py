@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from django.core.management import call_command
-from django.urls import get_resolver, resolve
+from django.urls import get_resolver, resolve, reverse
 
 from accounts.models import Membership, User
 from scripts.screenshot_pages import (
@@ -205,6 +205,59 @@ def test_excluded_is_clean(demo):
     assert not EXCLUDED.keys() & _covered(demo)
 
 
+# Each EXCLUDED reason that says "404" or "Stub" needs a URL here, so a stale reason fails.
+SANDBOX_404 = {
+    "sandbox:landing": lambda d: reverse("sandbox:landing"),
+    "sandbox:start": lambda d: reverse("sandbox:start"),
+    "sandbox:end": lambda d: reverse("sandbox:end"),
+    "sandbox:room": lambda d: reverse("sandbox:room"),
+}
+
+
+def _stale_404_reasons(client, demo, excluded, urls):
+    """Name each EXCLUDED entry whose reason claims a 404 that a GET does not give."""
+    client.force_login(User.objects.get(email=ROLES["alice"]))
+    out = []
+    for name, reason in excluded.items():
+        if "404" not in reason and "stub" not in reason.lower():
+            continue
+        if name not in urls:
+            out.append(f"{name}: reason says 404 or stub but the guard has no URL for it")
+            continue
+        status = client.get(urls[name](demo)).status_code
+        if status != 404:
+            out.append(f"{name}: reason says 404 but GET gave {status}")
+    return out
+
+
+@pytest.mark.story("U839")
+def test_excluded_404_reasons_are_true(client, demo):
+    assert _stale_404_reasons(client, demo, EXCLUDED, SANDBOX_404) == []
+
+
+@pytest.mark.story("U839")
+def test_a_stale_404_reason_is_caught(client, demo):
+    fake = {
+        "spells:choose": "Stub that answers 404 until the pick pages land.",
+        "unknown:page": "Answers 404.",
+    }
+    urls = {"spells:choose": lambda d: reverse("spells:choose", args=[d.slug, d.aria.pk])}
+    problems = _stale_404_reasons(client, demo, fake, urls)
+    assert len(problems) == 2
+    assert "GET gave 200" in problems[0]
+    assert "no URL" in problems[1]
+
+
+@pytest.mark.story("U839")
+def test_new_live_pages_are_in_the_list():
+    assert {
+        "spells-choose", "spells-history", "play-tracker-list", "play-tracker-play-copy",
+        "play-tracker-delete", "play-tracker-table-sheets", "play-tracker-table-sheets-print",
+        "character-hit-points", "character-hit-points-history", "shops-enchant",
+        "character-ac-method", "character-ac-worn",
+    } <= {p.name for p in PAGES}  # fmt: skip
+
+
 @pytest.mark.story("U503")
 def test_modal_actions_have_selectors():
     actions = {p.action for p in PAGES} - {None} - PAGE_ACTIONS
@@ -218,6 +271,7 @@ def test_modal_actions_have_selectors():
 
 def test_extra_fixtures_idempotent(db):
     from downtime.models import DowntimePointRequest, DowntimeResult
+    from play_tracker.models import PlayCopy
     from player_characters.models import JunkMark
 
     call_command("seed_demo", verbosity=0)
@@ -229,6 +283,7 @@ def test_extra_fixtures_idempotent(db):
         JunkMark.objects.count(),
         DowntimePointRequest.objects.count(),
         DowntimeResult.objects.count(),
+        PlayCopy.objects.count(),
     )
     first = counts()
     extra_fixtures()
