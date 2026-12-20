@@ -37,6 +37,7 @@ class SrdFeature:
     recharge: str = ""
     level_table: dict | None = None
     effects: tuple = ()
+    resource: str = ""
 
 
 @dataclass(frozen=True)

@@ -79,7 +79,7 @@ def test_bard_spellcasting_columns_have_no_slots():
 def test_rage_table_and_recharge():
     rage = _by_name("Barbarian")["Rage"]
     assert rage.recharge == "long"
-    assert rage.uses_kind == ""
+    assert rage.uses_kind == "table"
     assert level_row(rage.level_table, 8)["values"] == ["4", "+2"]
     assert level_row(rage.level_table, 20)["values"] == ["Unlimited", "+4"]
 
@@ -102,7 +102,9 @@ def test_fighter_use_columns_grow_by_level():
 
 
 def test_ki_points_equal_monk_level():
-    table = _by_name("Monk")["Ki"].level_table
+    ki = _by_name("Monk")["Ki"]
+    assert ki.uses_kind == "table"
+    table = ki.level_table
     assert level_row(table, 20)["values"] == ["20"]
     assert level_row(table, 2)["values"] == ["2"]
     assert level_row(table, 1) is None

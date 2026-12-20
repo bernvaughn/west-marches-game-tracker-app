@@ -128,6 +128,8 @@ DRUID = SrdClass(
             "Bonus Action: shape-shift into a known Beast form for half your Druid level in "
             "hours. Uses, known forms and max CR grow with level. Gain Temporary Hit Points "
             "equal to your Druid level.",
+            uses_kind="table",
+            resource="wild_shape",
             recharge="long",
             level_table=_table(
                 ["Wild Shape", "Known Forms", "Max CR", "Fly Speed"],
@@ -449,6 +451,8 @@ MONK = SrdClass(
             "Gain Focus Points equal to your Monk level, regained on a rest. Spend them on "
             "Flurry of Blows, Patient Defense and Step of the Wind. Save DC is 8 plus "
             "Wisdom modifier and Proficiency Bonus.",
+            uses_kind="table",
+            resource="focus_points",
             recharge="short_or_long",
             level_table=_table(
                 ["Focus Points"],
