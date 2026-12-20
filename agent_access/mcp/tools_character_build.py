@@ -458,6 +458,7 @@ def list_option_features(
 
     Each row: feature_id, source_type, source_id, source_name, name, level,
     description, sort_order, is_active, is_srd, srd_edited, edition, grants_skills, grants_saves,
+    grants_tools,
     choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
     uses_ability, recharge, level_table, formulas, effects, subclasses and options.
     For a class feature with choice_kind "subclass", subclasses lists the active
@@ -544,6 +545,7 @@ def list_option_features(
                 "edition": f.edition,
                 "grants_skills": list(f.grants_skills or []),
                 "grants_saves": list(f.grants_saves or []),
+                "grants_tools": list(f.grants_tools or []),
                 "choice_kind": f.choice_kind,
                 "choice_count": f.choice_count,
                 "choice_from": list(f.choice_from or []),

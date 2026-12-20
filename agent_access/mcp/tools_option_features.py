@@ -50,6 +50,7 @@ def propose_option_feature(
     note: str = "",
     idempotency_key: str = "",
     formulas: list[dict[str, Any]] | None = None,
+    grants_tools: list[str] | None = None,
 ) -> dict[str, Any]:
     """Propose a new feature of a species, class, subclass or background.
 
@@ -61,7 +62,8 @@ def propose_option_feature(
     is the id of that source (list_character_options, list_subclasses). The
     name has at most 80 characters. `level` is 1 to 20. The description has at
     most 4000 characters. `grants_skills` and `grants_saves` list skill keys and save (ability) keys
-    the feature gives. `choice_kind` is blank (no choice), skill, expertise,
+    the feature gives. `grants_tools` lists the tool proficiency keys it gives.
+    `choice_kind` is blank (no choice), skill, expertise,
     feat, option or subclass. `choice_count` is how many picks (0 to 10).
     `choice_from` holds skill keys for skill and expertise, feat categories
     for feat, and is empty for option and subclass; empty means any.
@@ -125,6 +127,7 @@ def propose_option_feature(
             "recharge": recharge,
             "level_table": level_table,
             "formulas": formulas,
+            "grants_tools": grants_tools,
             "effects": effects,
             "edition": edition,
         },
@@ -160,6 +163,7 @@ def propose_option_feature_update(
     note: str = "",
     idempotency_key: str = "",
     formulas: list[dict[str, Any]] | None = None,
+    grants_tools: list[str] | None = None,
 ) -> dict[str, Any]:
     """Propose a change to a feature.
 
@@ -172,7 +176,8 @@ def propose_option_feature_update(
     list: options match by name, ignoring case, and an option left out is
     deactivated, never deleted. Send `is_active` false to deactivate the
     feature. `grants_skills` and `grants_saves` list skill keys and save (ability) keys
-    the feature gives. `choice_kind` is blank (no choice), skill, expertise,
+    the feature gives. `grants_tools` lists the tool proficiency keys it gives.
+    `choice_kind` is blank (no choice), skill, expertise,
     feat, option or subclass. `choice_count` is how many picks (0 to 10).
     `choice_from` holds skill keys for skill and expertise, feat categories
     for feat, and is empty for option and subclass; empty means any.
@@ -193,7 +198,7 @@ def propose_option_feature_update(
     table columns. Use a positive per_level or an ability key. Each value is
     level times per_level divided by divisor, rounded down, plus the ability
     modifier if supplied. The minimum value is 0.
-    Omit formulas to keep them or send [] to clear them.
+    Omit formulas or grants_tools to keep them or send [] to clear them.
     character_options.rules.validate_feature is the shared check.
 
     `effects` lists what the feature does to sheet numbers; see effects_rule in
@@ -233,6 +238,7 @@ def propose_option_feature_update(
             "recharge": recharge,
             "level_table": level_table,
             "formulas": formulas,
+            "grants_tools": grants_tools,
             "effects": effects,
             "edition": edition,
         },

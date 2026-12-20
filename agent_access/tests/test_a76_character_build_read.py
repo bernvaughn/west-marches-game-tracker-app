@@ -128,7 +128,9 @@ def sources(club, fighter):
     )
     FeatureOption.objects.create(feature=style, name="Archery", sort_order=1)
     FeatureOption.objects.create(feature=style, name="Dueling", sort_order=2, is_active=False)
-    OptionFeature.objects.create(club=club, species=species, name="Darkvision")
+    OptionFeature.objects.create(
+        club=club, species=species, name="Darkvision", grants_tools=["lute"]
+    )
     return {"sub": sub, "species": species, "bg": bg}
 
 
@@ -158,6 +160,7 @@ def test_features_order_and_fields(call, secret, sources):
         "edition",
         "grants_skills",
         "grants_saves",
+        "grants_tools",
         "choice_kind",
         "choice_count",
         "choice_from",
@@ -172,6 +175,8 @@ def test_features_order_and_fields(call, secret, sources):
         "subclasses",
         "options",
     }
+    assert rows[0]["grants_tools"] == ["lute"]
+    assert rows[1]["grants_tools"] == []
     style = rows[2]
     assert [o["name"] for o in style["options"]] == ["Archery", "Dueling"]
     assert set(style["options"][0]) == {
