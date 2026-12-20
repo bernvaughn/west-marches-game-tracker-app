@@ -209,3 +209,13 @@ def test_granted_spells_show_on_sheet_choose_page_and_play_copy(
 
     rows = {r.name: r for r in tracker_for(hero).spells}
     assert rows["Prepared Light"].always is True
+
+
+@pytest.mark.story("U780")
+def test_choose_page_says_which_list_a_subclass_uses(club, player, login, subclass_caster):
+    hero, wizard, paladin, _feature = subclass_caster
+    subclass = Subclass.objects.get(name="Tradition of Light")
+    subclass.spell_list_class = paladin
+    subclass.save()
+    page = login(player).get(reverse("spells:choose", args=[club.slug, hero.pk]))
+    assert "Uses the Paladin spell list" in page.content.decode()
