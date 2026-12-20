@@ -120,3 +120,38 @@ def test_restore_cost_in_use_text(cost, phrase):
     expected = f"1 use, short or long rest; or {phrase}"
     assert fn.uses_line(f, None, None) == expected
     assert fn.uses_summary(f) == expected
+
+
+POOL = {
+    "columns": ["Points"],
+    "rows": [
+        {"level": 2, "values": ["2"]},
+        {"level": 5, "values": ["5"]},
+        {"level": 20, "values": ["Unlimited"]},
+    ],
+}
+
+
+@pytest.mark.story("U795")
+def test_table_uses_line_reads_the_level_row():
+    f = feature(uses_kind="table", recharge="long", level_table=POOL, resource="sorcery_points")
+    assert fn.uses_line(f, 3, None, level=6) == "5 uses (Sorcery Points), long rest"
+    assert fn.uses_value(f, 3, None, level=6) == 5
+
+
+@pytest.mark.story("U795")
+def test_table_uses_unlimited_and_missing_rows():
+    f = feature(uses_kind="table", recharge="long", level_table=POOL, resource="rage")
+    assert fn.uses_line(f, 3, None, level=20) == "Unlimited uses (Rage), long rest"
+    assert fn.uses_value(f, 3, None, level=20) is None
+    below = "Uses from the level table (Rage), long rest"
+    assert fn.uses_line(f, 3, None, level=1) == below
+    assert fn.uses_line(f, 3, None) == below
+
+
+@pytest.mark.story("U795")
+def test_table_uses_summary_and_pool_on_other_kinds():
+    f = feature(uses_kind="table", recharge="long", level_table=POOL, resource="rage")
+    assert fn.uses_summary(f) == "Uses from the level table (Rage), long rest"
+    fixed = feature(uses_kind="fixed", uses_count=2, recharge="short", resource="wild_shape")
+    assert fn.uses_line(fixed, 2, None) == "2 uses (Wild Shape), short rest"

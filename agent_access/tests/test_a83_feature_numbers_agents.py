@@ -272,3 +272,26 @@ def test_restore_cost_through_proposal_tools_and_get_character(
     changes.undo(ProposedChange.objects.latest("pk"), connection.user)
     feature.refresh_from_db()
     assert feature.restore_with == {"kind": "pact_slot"}
+
+
+@pytest.mark.story("A111")
+def test_table_uses_and_pool_create_update_and_refusal(club, fighter, admin_connection):
+    table = {"columns": ["Rages"], "rows": [{"level": 1, "values": ["2"]}]}
+    raw = _create_raw(
+        fighter, uses_kind="table", recharge="long", level_table=table, resource="rage"
+    )
+    change, _ = changes.propose(admin_connection, CREATE, raw)
+    assert _rows(change)["Uses"][1] == "Uses from the level table (Rage), long rest"
+    changes.approve(change, admin_connection.user)
+    feature = OptionFeature.objects.get(name="Trait")
+    assert (feature.uses_kind, feature.resource) == ("table", "rage")
+
+    update, _ = changes.propose(
+        admin_connection, UPDATE, {"feature_id": feature.pk, "resource": "wild_shape"}
+    )
+    changes.approve(update, admin_connection.user)
+    feature.refresh_from_db()
+    assert feature.resource == "wild_shape" and feature.uses_kind == "table"
+
+    assert "resource" in _errors(club, CREATE, _create_raw(fighter, resource="nope"))
+    assert "resource" in _errors(club, CREATE, _create_raw(fighter, resource="rage"))

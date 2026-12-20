@@ -489,7 +489,8 @@ def list_option_features(
     description, sort_order, is_active, is_srd, srd_edited, edition, grants_skills, grants_saves,
     grants_tools,
     choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
-    uses_ability, recharge, level_table, formulas, effects, subclasses, options and spells.
+    uses_ability, recharge, resource, level_table, formulas, effects, subclasses, options
+    and spells.
     Each spell grant has spell_id, name, spell_level, level and always_prepared.
     For a class feature with choice_kind "subclass", subclasses lists the active
     subclasses of the class for the feature's edition, as subclass_id, name and
@@ -592,6 +593,7 @@ def list_option_features(
                 "uses_count": f.uses_count,
                 "uses_ability": f.uses_ability,
                 "recharge": f.recharge,
+                "resource": f.resource,
                 "level_table": dict(f.level_table or {}),
                 "formulas": list(f.formulas or []),
                 "effects": list(f.effects or []),

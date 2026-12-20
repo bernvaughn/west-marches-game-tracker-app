@@ -182,3 +182,41 @@ def test_restore_cost_requires_uses(cost):
     assert "restore_with" in errors(restore_with=cost)
     assert not errors(uses_kind="fixed", uses_count=1, restore_with=cost)
     assert not errors(restore_with={})
+
+
+POOL_TABLE = {
+    "columns": ["Uses"],
+    "rows": [{"level": 1, "values": ["2"]}, {"level": 5, "values": ["Unlimited"]}],
+}
+
+
+def pool_table(*firsts):
+    return {
+        "columns": ["Uses"],
+        "rows": [{"level": i + 1, "values": [v]} for i, v in enumerate(firsts)],
+    }
+
+
+@pytest.mark.story("U795")
+def test_table_uses_need_a_table():
+    assert "uses_kind" in errors(uses_kind="table")
+    assert errors(uses_kind="table", level_table=POOL_TABLE) == {}
+
+
+@pytest.mark.story("U795")
+@pytest.mark.parametrize("bad", ["31", "d6", "", "٣", "-1"])
+def test_table_uses_refuse_bad_first_column(bad):
+    assert "uses_kind" in errors(uses_kind="table", level_table=pool_table("2", bad))
+
+
+@pytest.mark.story("U795")
+@pytest.mark.parametrize("good", ["0", "30", "Unlimited", "UNLIMITED"])
+def test_table_uses_accept_good_first_column(good):
+    assert errors(uses_kind="table", level_table=pool_table("2", good)) == {}
+
+
+@pytest.mark.story("U795")
+def test_pool_must_be_known_and_have_uses():
+    assert errors(uses_kind="fixed", uses_count=1, resource="rage") == {}
+    assert errors(uses_kind="fixed", uses_count=1, resource="nope") == {"resource": "Unknown pool."}
+    assert errors(resource="rage") == {"resource": "A pool needs uses."}

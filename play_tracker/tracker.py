@@ -37,6 +37,7 @@ class Box:
     item_id: int | None = None
     level: int = 0
     restore_with: dict = field(default_factory=dict)
+    resource: str = ""
 
 
 @dataclass(frozen=True)
@@ -188,7 +189,8 @@ def _feature_boxes(character, state):
         feature = row.feature
         if feature is None:
             continue
-        uses = feature_numbers.uses_value(feature, bonus, scores)
+        level = build_feature_numbers.feature_level(row, state)
+        uses = feature_numbers.uses_value(feature, bonus, scores, level=level)
         if not uses or uses < 1:
             continue
         boxes.append(
@@ -199,8 +201,9 @@ def _feature_boxes(character, state):
                 uses,
                 feature.recharge,
                 "features",
-                feature_numbers.uses_line(feature, bonus, scores),
+                feature_numbers.uses_line(feature, bonus, scores, level=level),
                 restore_with=dict(feature.restore_with or {}),
+                resource=feature.resource,
             )
         )
     boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 4))

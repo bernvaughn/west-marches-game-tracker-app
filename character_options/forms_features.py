@@ -237,6 +237,13 @@ class FeatureForm(forms.Form):
             attrs={"class": "form-control", "aria-describedby": "id_restore_min_level_help"}
         ),
     )
+    resource = forms.ChoiceField(
+        required=False,
+        label="Class pool",
+        help_text="Names a class pool, such as Rage or Sorcery Points. It needs uses.",
+        choices=rules.RESOURCES,
+        widget=forms.Select(attrs={"class": "form-select", "aria-describedby": "id_resource_help"}),
+    )
     level_table = forms.CharField(
         required=False,
         strip=False,
@@ -293,6 +300,7 @@ class FeatureForm(forms.Form):
             "recharge": feature.recharge,
             "restore_kind": feature.restore_with.get("kind", ""),
             "restore_min_level": feature.restore_with.get("min_level"),
+            "resource": feature.resource,
             "level_table": format_level_table(feature.level_table),
         }
         if feature.choice_kind == "feat":
@@ -341,6 +349,7 @@ class FeatureForm(forms.Form):
             "uses_ability": data.get("uses_ability") or "",
             "recharge": data.get("recharge") or "",
             "restore_with": restore_with,
+            "resource": data.get("resource") or "",
             "level_table": data.get("level_table") or {},
             "formulas": list(self.instance.formulas) if self.instance else [],
             "is_active": self.instance.is_active if self.instance else True,
@@ -394,6 +403,7 @@ class FeatureForm(forms.Form):
                 "uses_ability",
                 "recharge",
                 "restore_with",
+                "resource",
                 "level_table",
             )
         }

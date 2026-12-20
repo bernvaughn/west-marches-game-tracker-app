@@ -1,0 +1,4 @@
+summary = "A club admin can set a feature's uses to come from its level table and name a class pool such as Rage or Sorcery Points. The play copy then shows circle boxes for it."
+audience = "everyone"
+stories = ["U795", "A111"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update", "list_option_features"]
