@@ -9,7 +9,7 @@ from character_build import build, choices
 from character_options import rules
 from character_options.models import CharacterClass, OptionFeature, Species
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U839")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U840")]
 
 
 @pytest.fixture

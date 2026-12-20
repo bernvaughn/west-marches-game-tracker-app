@@ -6,7 +6,7 @@ from django.urls import reverse
 from character_options import rules
 from character_options.models import OptionFeature, Species
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U839")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U840")]
 
 
 def errors(kind, choice_from):

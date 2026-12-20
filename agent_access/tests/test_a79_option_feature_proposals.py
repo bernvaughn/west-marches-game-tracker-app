@@ -416,7 +416,7 @@ def test_mcp_nested_subclass_feature_grants_tools(call, club, fighter, admin_use
     assert feature.grants_tools == ["lute"]
 
 
-@pytest.mark.story("U839")
+@pytest.mark.story("U840")
 def test_tool_choice_kinds_through_a_proposal(club, admin_connection, admin_user, fighter):
     raw = {
         "source_type": "classes",
@@ -437,7 +437,7 @@ def test_tool_choice_kinds_through_a_proposal(club, admin_connection, admin_user
     assert OptionFeature.objects.get(pk=done.applied["feature_id"]).choice_kind == "skill_tool"
 
 
-@pytest.mark.story("U839")
+@pytest.mark.story("U840")
 def test_describe_mcp_names_the_tool_kinds(club):
     from agent_access.mcp.tools_describe import describe_mcp
 

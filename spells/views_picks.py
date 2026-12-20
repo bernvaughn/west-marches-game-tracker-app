@@ -12,7 +12,7 @@ from accounts.scoping import club_get_object_or_404
 from character_build import hit_points, numbers
 from character_build.build import load_build
 from character_options.models import CharacterClass
-from player_characters import life
+from player_characters import life, setup
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
 
@@ -122,11 +122,13 @@ def _render(request, character, *, form=None, preview=None, preview_problems=(),
     if can_choose and form is None:
         form = _form(character, sources, picked, membership, state)
     keys = {s.key for s in sources}
+    blocks = _spell_blocks(request, character, membership, state, form, picked)
     ctx = {
         "character": character,
         "club": request.club,
         "form": form if can_choose else None,
-        "blocks": _spell_blocks(request, character, membership, state, form, picked),
+        "blocks": blocks,
+        "has_offers": any(lst["offered"] for b in blocks for lst in b["lists"]),
         "other_picks": [
             _pick_row(request, p, membership, timezone.now())
             for p in picked
@@ -196,7 +198,7 @@ def choose(request, club_slug, pk):
             messages.error(request, message)
         return _render(request, character, form=form, status=400)
     messages.success(request, "Your spells are saved.")
-    return redirect(_page_url(request, character))
+    return setup.redirect_after_save(request, character, "spells", _page_url(request, character))
 
 
 @club_member_required
