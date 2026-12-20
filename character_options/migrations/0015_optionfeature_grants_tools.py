@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('character_options', '0013_characterclass_hit_die'),
+        ('character_options', '0014_optionfeature_formulas'),
     ]
 
     operations = [

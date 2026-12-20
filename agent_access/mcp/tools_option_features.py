@@ -77,6 +77,10 @@ def propose_option_feature(
     chars per column.
     character_options.rules.validate_feature is the shared check.
 
+    For a new subclass, nest its features in propose_subclass. For many features
+    of existing sources, use propose_bundle `features`: each call here is one
+    pending proposal and counts toward the cap of 20.
+
     `effects` lists what the feature does to sheet numbers; see effects_rule in
     describe_mcp topic character_build. Each option may hold `effects`. Left
     out on an update, the effects and the option effects stay.
