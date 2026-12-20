@@ -1,0 +1,47 @@
+{% if spell_grants %}
+<ul class="list-group mb-3">
+  {% for grant in spell_grants %}
+  <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="text-break">
+      <strong>{{ grant.spell.name }}</strong>
+      <span class="text-muted">
+        {% if grant.spell.level == 0 %}Cantrip{% else %}Level {{ grant.spell.level }}{% endif %}
+        {% if not grant.spell.is_active %} · Off{% endif %}
+      </span>
+      <div class="small">
+        From class level {{ grant.level }} ·
+        {% if grant.always_prepared %}Always prepared{% else %}Added to the spell list{% endif %}
+      </div>
+    </div>
+    <form method="post" action="{% url 'spell_admin:grant_remove' club.slug feature.pk grant.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove {{ grant.spell.name }}">Remove</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{% include "components/empty_state.html" with compact=True text="No granted spells yet. Add one below." %}
+{% endif %}
+
+<form method="post" action="{% url 'spell_admin:grant_add' club.slug feature.pk %}#feature-spells-section" class="wm-form">
+  {% csrf_token %}
+  {{ grant_form.non_field_errors }}
+  {% for field in grant_form %}
+  <div class="mb-3{% if field.name == 'always_prepared' %} form-check{% endif %}">
+    {% if field.name == "always_prepared" %}
+    {{ field }}
+    <label for="{{ field.id_for_label }}" class="form-check-label">{{ field.label }}</label>
+    {% else %}
+    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+    {{ field }}
+    {% endif %}
+    {% if field.errors %}
+    <div id="{{ field.auto_id }}_error" class="text-danger mt-1" role="alert">
+      {% for error in field.errors %}<div>{{ error }}</div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn btn-primary">Add spell</button>
+</form>

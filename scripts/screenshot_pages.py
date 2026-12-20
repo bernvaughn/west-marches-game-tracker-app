@@ -343,13 +343,24 @@ def extra_fixtures(password=None):
     from django.utils import timezone
 
     from accounts.models import Club, Membership
+    from character_options.models import OptionFeature
     from newsletter.access import get_or_create_draft
     from newsletter.document import freeze
     from newsletter.models import NewsletterIssue
     from play_sessions.models import PlaySession
     from player_characters.models import Character
+    from spells.models import FeatureSpell, Spell
 
     club = Club.objects.get(slug="demo")
+    feature = OptionFeature.objects.get(
+        club=club, subclass__name="Draconic Bloodline", name="Dragon Ancestor", edition="2014"
+    )
+    spell, _ = Spell.objects.get_or_create(
+        club=club, name="Draconic Spark", edition="2014", defaults={"level": 0}
+    )
+    FeatureSpell.objects.get_or_create(
+        feature=feature, spell=spell, defaults={"level": feature.level}
+    )
     aria = Character.objects.get(club=club, name="Aria Windrunner")
     alice = Membership.objects.get(user__email="alice@example.com", club=club)
     old_brannoc, _ = Character.objects.get_or_create(
@@ -391,7 +402,7 @@ def extra_fixtures(password=None):
 def demo_objects() -> SimpleNamespace:
     from accounts.models import Club, Membership, Message
     from agent_access.models import ProposedBatch, ProposedChange, ProposedItem
-    from character_options.models import CharacterClass
+    from character_options.models import CharacterClass, OptionFeature
     from downtime.models import DowntimeAction, DowntimePointRequest, DowntimeResult
     from items.models import Enchantment, Item
     from ledger.services import available_items
@@ -469,6 +480,9 @@ def demo_objects() -> SimpleNamespace:
         adventure=DowntimeAction.objects.get(club=club, name="Explore the old watchtower"),
         play_session=play_session,
         character_class=character_class,
+        subclass_feature=OptionFeature.objects.get(
+            club=club, subclass__name="Draconic Bloodline", name="Dragon Ancestor", edition="2014"
+        ),
         invite_link=ClubInviteLink.objects.filter(club=club, label="Tavern notice board").first(),
         goal=ClubGoal.objects.filter(club=club, name="Rebuild the old bridge").first(),
         parcel=LootParcel.objects.filter(club=club, name="Goblin cave haul").first(),
@@ -492,6 +506,8 @@ EXCLUDED = {
     "spell_admin:delete": "Needs a spell row; the demo club has none.",
     "spell_admin:turn_off": "POST only.",
     "spell_admin:turn_on": "POST only.",
+    "spell_admin:grant_add": "POST only.",
+    "spell_admin:grant_remove": "POST only.",
     "spells:choose": "Stub that answers 404 until the pick pages land.",
     "spells:history": "Stub that answers 404 until the pick pages land.",
     "spells:remove": "Stub that answers 404; POST only.",
@@ -702,7 +718,6 @@ EXCLUDED = {
     "character_options:subclass_delete": "The demo has no subclasses; a fixture is needed.",
     "character_options:subclass_move": "POST only.",
     "character_options:feature_create": "The demo has no option features; a fixture is needed.",
-    "character_options:feature_edit": "The demo has no option features; a fixture is needed.",
     "character_options:feature_archive": "POST only.",
     "character_options:feature_restore": "POST only.",
     "character_options:feature_delete": "The demo has no option features; a fixture is needed.",
@@ -1096,6 +1111,22 @@ def _build_pages() -> list[Page]:
             lambda d: reverse(
                 "character_options:feature_list",
                 args=[d.slug, "classes", d.character_class.pk],
+            ),
+        ),
+        P(
+            "options-subclass-feature-grants",
+            "club_admin",
+            lambda d: (
+                reverse(
+                    "character_options:feature_edit",
+                    args=[
+                        d.slug,
+                        "subclasses",
+                        d.subclass_feature.subclass_id,
+                        d.subclass_feature.pk,
+                    ],
+                )
+                + "#feature-spells-section"
             ),
         ),
         P("items-tags", "club_admin", _c("items:tags")),
