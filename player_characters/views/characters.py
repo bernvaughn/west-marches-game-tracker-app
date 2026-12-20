@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
     Case,
@@ -34,7 +34,7 @@ from accounts.permissions import (
     is_club_admin,
 )
 from accounts.plan_limits import LimitReached, require_room
-from character_build.ability_scores import rules_for
+from character_build.ability_scores import assign, claim_new_roll, roll_new, rules_for
 from character_options.custom_values import review_states
 from core.sorting import sort_from_request
 from downtime.models import DowntimePointEntry
@@ -257,6 +257,9 @@ class IndexView(ClubScopedMixin, View):
         )
 
 
+NEW_FORM_NOTE = "Set on the new-character form."
+
+
 @method_decorator(club_member_required, name="dispatch")
 class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
     def _demo_repeat(self, request):
@@ -269,60 +272,96 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         messages.info(request, "The demo allows one character. Here is yours.")
         return redirect("characters:detail", club_slug=self.club.slug, pk=existing.pk)
 
-    def get(self, request, club_slug):
-        if (repeat := self._demo_repeat(request)) is not None:
-            return repeat
-        can_pick = self.is_club_admin(request.user, self.club) or self.is_game_master(
+    def _can_pick(self, request):
+        return self.is_club_admin(request.user, self.club) or self.is_game_master(
             request.user, self.club
         )
-        initial = {"owner": self.membership} if can_pick and self.membership else {}
-        form = CharacterForm(
+
+    def _form(self, data=None, *, can_pick, ability_data=None, initial=None):
+        base = {"owner": self.membership} if can_pick and self.membership else {}
+        return CharacterForm(
+            data,
             club=self.club,
             choose_owner=can_pick,
-            initial=initial,
+            initial={**base, **(initial or {})},
             ability_rules=rules_for(self.club),
             staff=can_pick,
+            membership=self.membership,
+            ability_data=ability_data,
         )
+
+    def _render(self, request, form, **extra):
         return render(
             request,
             "player_characters/characters/form.html",
-            {"form": form, "title": "New character"},
+            {"form": form, "title": "New character", **extra},
         )
+
+    def get(self, request, club_slug):
+        if (repeat := self._demo_repeat(request)) is not None:
+            return repeat
+        form = self._form(can_pick=self._can_pick(request))
+        return self._render(request, form)
 
     def post(self, request, club_slug):
         if (repeat := self._demo_repeat(request)) is not None:
             return repeat
-        can_pick = self.is_club_admin(request.user, self.club) or self.is_game_master(
-            request.user, self.club
-        )
-        initial = {"owner": self.membership} if can_pick and self.membership else {}
-        form = CharacterForm(
-            request.POST,
-            club=self.club,
-            choose_owner=can_pick,
-            initial=initial,
-            ability_rules=rules_for(self.club),
-            staff=can_pick,
-        )
+        can_pick = self._can_pick(request)
+        action = request.POST.get("action")
+        if action in ("roll", "preview"):
+            return self._redraw(request, can_pick, action)
+        form = self._form(request.POST, can_pick=can_pick)
         if form.is_valid():
             try:
                 require_room(self.club, "characters")
             except LimitReached as exc:
-                return render(
-                    request,
-                    "player_characters/characters/form.html",
-                    {"form": form, "title": "New character", "plan_notice": exc.message},
-                )
-            character = form.save(commit=False)
-            if not can_pick:
-                character.owner = self.membership
-            character.save()
+                return self._render(request, form, plan_notice=exc.message)
+            try:
+                with transaction.atomic():
+                    character = self._save(form, can_pick)
+            except ValidationError as exc:
+                for message in exc.messages:
+                    form.add_error(None, message)
+                return self._render(request, form)
             return finish_new_character(request, self.club, character)
-        return render(
-            request,
-            "player_characters/characters/form.html",
-            {"form": form, "title": "New character"},
-        )
+        return self._render(request, form)
+
+    def _redraw(self, request, can_pick, action):
+        """Roll or preview: show the page again with the typed details, saving nothing."""
+        if action == "roll" and self.membership is not None:
+            try:
+                roll_new(self.membership)
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+        initial = request.POST.dict()
+        if action == "roll":
+            initial["ability_method"] = "roll"
+        form = self._form(can_pick=can_pick, ability_data=request.POST, initial=initial)
+        return self._render(request, form)
+
+    def _save(self, form, can_pick):
+        """Save the character, keep an open roll and store the chosen scores."""
+        method, scores, final = form.ability_choice()
+        character = form.save(commit=False)
+        if not can_pick:
+            character.owner = self.membership
+        hand_base = method == "free" and final
+        if hand_base:
+            for key, value in scores.items():
+                setattr(character, key, value)
+        character.save()
+        claimed = claim_new_roll(character, self.membership)
+        if method and not hand_base:
+            note = "" if character.owner_id == self.membership.pk else NEW_FORM_NOTE
+            assign(
+                character,
+                method,
+                scores,
+                by=self.membership,
+                roll=claimed if method == "roll" else None,
+                note=note,
+            )
+        return character
 
 
 def finish_new_character(request, club, character):

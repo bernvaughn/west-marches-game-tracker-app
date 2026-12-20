@@ -77,9 +77,9 @@ def test_ability_groups_output(club, player, character):
 # ---------------------------------------------------------------------------
 
 
-def test_form_fields_ability_order_unchanged(club):
+def test_form_fields_ability_order_unchanged(club, character):
     """Meta.fields keeps the six abilities in the unchanged tab order."""
-    form = CharacterForm(club=club)
+    form = CharacterForm(club=club, instance=character)
     ability_fields = [name for name in form.fields if name in {n for n, _, _ in ABILITIES}]
     assert ability_fields == ABILITY_NAMES
 
@@ -102,13 +102,12 @@ def test_edit_form_renders_physical_then_mental(club, login, player, character):
     assert html.index('name="constitution"') < html.index(mental)
 
 
-def test_create_form_renders_physical_then_mental(club, login, player):
-    """New character form shows Physical before Mental legends in tab order."""
-    html = login(player).get(u("characters:create", club)).content.decode()
-    physical = '<legend class="wm-ability-group-title">Physical</legend>'
-    mental = '<legend class="wm-ability-group-title">Mental</legend>'
-    assert physical in html and mental in html
-    assert html.index(physical) < html.index(mental)
+def test_create_form_assign_fields_in_tab_order(club, login, player):
+    """The new-character panel lists the six scores in the unchanged tab order."""
+    response = login(player).post(
+        u("characters:create", club), {"action": "preview", "ability_method": "point_buy"}
+    )
+    html = response.content.decode()
     positions = [html.index(f'name="{name}"') for name in ABILITY_NAMES]
     assert positions == sorted(positions)
 

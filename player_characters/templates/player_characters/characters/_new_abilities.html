@@ -1,0 +1,48 @@
+{% load character_tags %}
+{% with panel=form.ability_panel assign=form.assign_form %}
+<div id="new-abilities-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ panel.status_text|default:"" }}</div>
+<div id="new-abilities"
+     hx-post="{{ request.path }}" hx-trigger="change" hx-vals='{"action": "preview"}'
+     hx-target="#new-abilities" hx-select="#new-abilities" hx-swap="outerHTML"
+     hx-select-oob="#new-abilities-status:innerHTML" hx-sync="this:replace" hx-disinherit="*">
+  <fieldset class="mb-3">
+    <legend class="small fw-semibold">{{ form.ability_method.label }}</legend>
+    {% for radio in form.ability_method %}
+    <div class="form-check">
+      {{ radio.tag }}
+      <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}{% if radio.data.value == "point_buy" %} ({{ form.rules.point_buy_budget }} points){% elif radio.data.value == "roll" %} ({{ form.rules.roll_formula }}){% endif %}</label>
+    </div>
+    {% endfor %}
+    {{ form.ability_method.errors }}
+  </fieldset>
+  {% if panel %}
+    {% if panel.method == "roll" and not form.open_roll %}
+    <p class="form-text">The server rolls your scores and keeps them, so a reload shows the same numbers.</p>
+    <button type="submit" name="action" value="roll" class="btn btn-outline-primary btn-sm" formnovalidate>Roll</button>
+    {% else %}
+      {% if panel.method == "roll" %}<p class="mb-2">Your roll ({{ form.rules.roll_formula }}): {{ form.open_roll.totals|join:", " }}</p>{% endif %}
+      {% if panel.method == "array" %}<p class="mb-2">Assign each number once: 15, 14, 13, 12, 10, 8</p>{% endif %}
+      {% if panel.method == "free" %}
+      <p class="form-text">Whole numbers from 1 to 30.</p>
+      {% if form.final_scores %}<div class="form-check mb-2">{{ form.final_scores }} <label class="form-check-label" for="{{ form.final_scores.id_for_label }}">{{ form.final_scores.label }}</label></div>{% endif %}
+      {% endif %}
+      <div class="wm-ability-fields">
+        {% for row in panel.rows %}
+        {% with field=assign|get_item:row.key %}
+        <div>
+          <label class="form-label" for="{{ field.id_for_label }}">{{ row.label }}</label>
+          {{ field }}
+          <span class="form-text d-block">{% if row.score is not None %}Score {{ row.score }}, modifier {{ row.modifier }}{% else %}Not assigned{% endif %}</span>
+        </div>
+        {% endwith %}
+        {% endfor %}
+      </div>
+      {% if panel.budget is not None %}<p class="mt-2 mb-1"><strong>{{ panel.left }}</strong> of {{ panel.budget }} points left</p>{% endif %}
+      {% if panel.unassigned is not None %}<p class="mt-2 mb-1">Numbers left to assign: {% if panel.unassigned %}{{ panel.unassigned|join:", " }}{% else %}none{% endif %}</p>{% endif %}
+      {% for line in panel.worked %}<p class="form-text mb-0">{{ line }}</p>{% endfor %}
+      {% if panel.messages %}<ul class="text-danger mt-2">{% for m in panel.messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+      <button type="submit" name="action" value="preview" class="btn btn-outline-secondary btn-sm mt-2" formnovalidate>Show my scores</button>
+    {% endif %}
+  {% endif %}
+</div>
+{% endwith %}
