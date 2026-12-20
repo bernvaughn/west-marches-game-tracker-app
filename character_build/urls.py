@@ -9,11 +9,13 @@ from . import (
     views_corrections,
     views_hp,
     views_marks,
+    views_preview,
 )
 
 app_name = "character_build"
 
 urlpatterns = [
+    path("preview/", views_preview.preview_page, name="preview"),
     path("<int:pk>/abilities/", views_abilities.abilities, name="abilities"),
     path("<int:pk>/abilities/roll/", views_abilities.roll, name="abilities_roll"),
     path("<int:pk>/abilities/undo/", views_abilities.undo, name="abilities_undo"),

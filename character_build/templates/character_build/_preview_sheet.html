@@ -1,0 +1,127 @@
+{% comment %}A read-only sheet of a PreviewSheet. No links, no buttons. Context: sheet.{% endcomment %}
+<article class="wm-sheet wm-sheet--page" id="preview-sheet" aria-label="Preview sheet">
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-summary">
+    <h2 class="wm-sheet-box-title" id="pv-summary">Summary</h2>
+    <p class="mb-1">Level {{ sheet.total_level }}, proficiency bonus +{{ sheet.proficiency_bonus }}.</p>
+    <ul class="list-unstyled mb-0">
+      {% for row in sheet.class_levels %}
+      <li>{{ row.class_name }} {{ row.level }}{% if row.subclass_name %} ({{ row.subclass_name }}){% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-abilities">
+    <h2 class="wm-sheet-box-title" id="pv-abilities">Abilities</h2>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th scope="col">Ability</th><th scope="col">Base</th><th scope="col">Total</th><th scope="col">Modifier</th></tr></thead>
+        <tbody>
+          {% for key, total in sheet.abilities.total.items %}
+          <tr><th scope="row" class="text-capitalize">{{ key }}</th><td>{% for k, v in sheet.abilities.base.items %}{% if k == key %}{{ v }}{% endif %}{% endfor %}</td><td>{{ total }}</td><td>{% for k, v in sheet.abilities.modifier.items %}{% if k == key %}{% if v >= 0 %}+{% endif %}{{ v }}{% endif %}{% endfor %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-defence">
+    <h2 class="wm-sheet-box-title" id="pv-defence">Armor class and hit points</h2>
+    <p class="mb-1"><strong>Armor class:</strong> {{ sheet.ac|default_if_none:"-" }} <span class="text-muted small">Nothing worn</span></p>
+    <p class="mb-1"><strong>Maximum hit points:</strong> {{ sheet.max_hp|default_if_none:"-" }} <span class="text-muted small">Fixed hit points</span></p>
+    {% if sheet.hit_points.levels %}
+    <ul class="small mb-0">
+      {% for row in sheet.hit_points.levels %}
+      <li>{{ row.class_name }} level {{ row.class_level }}: {{ row.value|default_if_none:"-" }}{% if row.die %} (d{{ row.die }}){% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-saves">
+    <h2 class="wm-sheet-box-title" id="pv-saves">Saving throws</h2>
+    <ul class="list-unstyled mb-0">
+      {% for row in sheet.saves %}
+      <li>{{ row.modifier_text }} {{ row.label }}{% if row.proficient %} <span class="badge text-bg-secondary">Proficient</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-skills">
+    <h2 class="wm-sheet-box-title" id="pv-skills">Skills</h2>
+    <ul class="list-unstyled mb-0">
+      {% for row in sheet.skills %}
+      <li>{{ row.modifier_text }} {{ row.label }}{% if row.expertise %} <span class="badge text-bg-secondary">Expertise</span>{% elif row.proficient %} <span class="badge text-bg-secondary">Proficient</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-tools">
+    <h2 class="wm-sheet-box-title" id="pv-tools">Tools</h2>
+    {% if sheet.tools %}
+    <ul class="mb-0">{% for row in sheet.tools %}<li>{{ row.label }}</li>{% endfor %}</ul>
+    {% else %}
+    <p class="text-muted mb-0">No tool proficiencies.</p>
+    {% endif %}
+  </section>
+
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-features">
+    <h2 class="wm-sheet-box-title" id="pv-features">Features</h2>
+    <ul class="wm-build-feature-list list-unstyled mb-0">
+      {% for row in sheet.features %}
+      <li class="mb-2">
+        <strong>{{ row.name }}</strong>
+        <span class="text-muted small">{{ row.source_name }}{% if row.level %}, level {{ row.level }}{% endif %}</span>
+        {% if row.uses_text %}<div class="small">{{ row.uses_text }}</div>{% endif %}
+        {% if row.level_values %}<div class="small">{% for label, value in row.level_values.items %}{{ label }}: {{ value }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+        {% for pick in row.picks %}{% if pick.value_text %}<div class="small">Picked: {{ pick.value_text }}</div>{% endif %}{% endfor %}
+      </li>
+      {% empty %}
+      <li class="text-muted">No features.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-spells">
+    <h2 class="wm-sheet-box-title" id="pv-spells">Spellcasting</h2>
+    {% for src in sheet.spellcasting.sources %}
+    <div class="mb-2">
+      <strong>{{ src.label }}</strong>
+      <ul class="small mb-0">
+        {% if src.spell_attack is not None %}<li>Spell attack: +{{ src.spell_attack }}</li>{% endif %}
+        {% if src.save_dc is not None %}<li>Spell save DC: {{ src.save_dc }}</li>{% endif %}
+        {% if src.cantrips_known is not None %}<li>Cantrips known: {{ src.cantrips_known }}</li>{% endif %}
+        {% if src.spells_prepared is not None %}<li>Spells prepared: {{ src.spells_prepared }}</li>{% endif %}
+        {% for spell in src.granted %}<li>Granted: {{ spell.name }}{% if spell.always_prepared %} (always prepared){% endif %}, from {{ spell.from }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% empty %}
+    <p class="text-muted mb-0">No spellcasting.</p>
+    {% endfor %}
+    {% if sheet.spellcasting.slots.levels %}
+    <p class="mb-1"><strong>Spell slots:</strong>
+      {% for level, count in sheet.spellcasting.slots.levels.items %}level {{ level }}: {{ count }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>
+    {% endif %}
+    {% if sheet.spellcasting.slots.pact %}
+    <p class="mb-0"><strong>Pact slots:</strong> {{ sheet.spellcasting.slots.pact.count }} at level {{ sheet.spellcasting.slots.pact.level }}</p>
+    {% endif %}
+  </section>
+
+  {% if sheet.pending_choices or sheet.pending_parts %}
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-pending">
+    <h2 class="wm-sheet-box-title" id="pv-pending">Pending choices</h2>
+    <ul class="mb-0">
+      {% for row in sheet.pending_choices %}<li>{{ row.feature_name }}: not chosen yet</li>{% endfor %}
+      {% for row in sheet.pending_parts %}<li>{{ row.feature_name }} ({{ row.source_name }}): not chosen yet</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if sheet.warnings %}
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-warnings">
+    <h2 class="wm-sheet-box-title" id="pv-warnings">Warnings</h2>
+    <div class="alert alert-warning mb-0" role="status">
+      <ul class="mb-0">{% for warning in sheet.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+    </div>
+  </section>
+  {% endif %}
+</article>

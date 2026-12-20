@@ -1,0 +1,3 @@
+summary = "Game masters and club admins can open Try a build to pick a species, classes, background and scores, and see the full character sheet without saving anything."
+audience = "gm"
+stories = ["U825"]
