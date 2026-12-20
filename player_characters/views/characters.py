@@ -404,7 +404,11 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
         return self._render_detail(request, club_slug, pk)
 
     def _render_detail(self, request, club_slug, pk):
-        character = self.get_club_object_or_404(Character, pk=pk)
+        character = self.get_club_object_or_404(
+            Character,
+            queryset=Character.objects.for_club(self.club).select_related("species_option"),
+            pk=pk,
+        )
         can_view = self.can_view_inventory(request.user, character)
         is_owner = owns_character(request.user, character)
         selected = selected_character(request)
