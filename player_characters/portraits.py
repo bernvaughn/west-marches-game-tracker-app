@@ -44,6 +44,8 @@ SPECIES_SETS = (
     ("dragonborn", "Dragonborn"),
     ("dwarf", "Dwarf"),
     ("elf", "Elf"),
+    ("firbolg", "Firbolg"),
+    ("genasi", "Genasi"),
     ("gnome", "Gnome"),
     ("goliath", "Goliath"),
     ("half_elf", "Half-Elf"),
@@ -53,7 +55,9 @@ SPECIES_SETS = (
     ("kalashtar", "Kalashtar"),
     ("khoravar", "Khoravar"),
     ("orc", "Orc"),
+    ("shifter", "Shifter"),
     ("tiefling", "Tiefling"),
+    ("warforged", "Warforged"),
 )
 
 _SPECIES_BY_SET = dict(SPECIES_SETS)
@@ -141,6 +145,26 @@ SILHOUETTES = (
     _sil("khoravar", 3),
     _sil("khoravar", 4),
     _sil("khoravar", 5),
+    _sil("firbolg", 1),
+    _sil("firbolg", 2),
+    _sil("firbolg", 3),
+    _sil("firbolg", 4),
+    _sil("firbolg", 5),
+    _sil("genasi", 1),
+    _sil("genasi", 2),
+    _sil("genasi", 3),
+    _sil("genasi", 4),
+    _sil("genasi", 5),
+    _sil("shifter", 1),
+    _sil("shifter", 2),
+    _sil("shifter", 3),
+    _sil("shifter", 4),
+    _sil("shifter", 5),
+    _sil("warforged", 1),
+    _sil("warforged", 2),
+    _sil("warforged", 3),
+    _sil("warforged", 4),
+    _sil("warforged", 5),
 )
 
 ALIASES = {
