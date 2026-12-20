@@ -2,6 +2,7 @@
 
 from django import template
 
+from play_tracker import actions
 from player_characters.access import owns_character
 
 register = template.Library()
@@ -40,6 +41,20 @@ def pc_circles(box, state):
 
 
 @register.simple_tag
+def pc_trade(box, boxes, state):
+    """The boxes that may pay to restore a use of ``box``, each with whether it can pay now."""
+    return [
+        {
+            "key": c.key,
+            "name": circle_name(c),
+            "count": c.count,
+            "can_pay": actions.can_pay(box, c, state),
+        }
+        for c in actions.candidates(boxes, box)
+    ]
+
+
+@register.simple_tag
 def pc_death(state, which):
     marked = int((state.get("death") or {}).get(which, 0))
     return [
@@ -74,3 +89,13 @@ def group_title(group):
 @register.filter
 def get_item(mapping, key):
     return mapping.get(key)
+
+
+@register.filter
+def pc_any_spent(circles):
+    return any(c["spent"] for c in circles)
+
+
+@register.filter
+def pc_any_payer(options):
+    return any(o["can_pay"] for o in options)

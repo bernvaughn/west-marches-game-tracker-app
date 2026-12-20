@@ -21,6 +21,18 @@
     <div class="wm-pc-circles">
       {% for c in circles %}<button type="submit" name="op" value="{% if c.spent %}restore{% else %}spend{% endif %}" class="wm-pc-circle" aria-pressed="{% if c.spent %}true{% else %}false{% endif %}" aria-label="{{ c.label }}"{% if not can_track %} disabled{% endif %}></button>{% endfor %}
     </div>
+    {% if box.restore_with and can_track %}
+    {% pc_trade box tracker.boxes state as options %}
+    {% if options %}
+    <div class="wm-pc-trade d-flex flex-wrap align-items-center gap-2 mt-2" data-pc-trade{% if not circles|pc_any_spent or not options|pc_any_payer %} hidden{% endif %}>
+      <label for="pc-cost-{{ box.key }}" class="small">Restore by spending</label>
+      <select name="cost" id="pc-cost-{{ box.key }}" class="form-select form-select-sm w-auto">
+        {% for o in options %}<option value="{{ o.key }}" data-pc-cost-count="{{ o.count }}"{% if not o.can_pay %} disabled hidden{% endif %}>{{ o.name }}</option>{% endfor %}
+      </select>
+      <button type="submit" name="op" value="trade" class="btn btn-sm btn-outline-secondary">Restore</button>
+    </div>
+    {% endif %}
+    {% endif %}
   </form>
   {% endfor %}
 </section>

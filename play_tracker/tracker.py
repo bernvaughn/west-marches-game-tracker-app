@@ -35,6 +35,8 @@ class Box:
     group: str
     detail: str = ""
     item_id: int | None = None
+    level: int = 0
+    restore_with: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -157,6 +159,7 @@ def _slot_boxes(character, state, shown):
                     number.total,
                     "long",
                     "spell_slots",
+                    level=n,
                 )
             )
     pact_number = shown.get(("pact_slots", ""))
@@ -171,6 +174,7 @@ def _slot_boxes(character, state, shown):
                     pact_number.total,
                     "short",
                     "pact",
+                    level=pact[1],
                 )
             )
     return boxes
@@ -196,6 +200,7 @@ def _feature_boxes(character, state):
                 feature.recharge,
                 "features",
                 feature_numbers.uses_line(feature, bonus, scores),
+                restore_with=dict(feature.restore_with or {}),
             )
         )
     boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 4))

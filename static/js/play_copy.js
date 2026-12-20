@@ -45,6 +45,23 @@
       });
       var left = form.querySelector('[data-pc-left]');
       if (left) { left.textContent = (count - spent) + ' of ' + count + ' left'; }
+      var trade = form.querySelector('[data-pc-trade]');
+      if (trade) {
+        var select = trade.querySelector('select');
+        var any = false;
+        trade.querySelectorAll('option').forEach(function (option) {
+          var paid = (state.spent && state.spent[option.value]) || 0;
+          var ok = parseInt(option.getAttribute('data-pc-cost-count'), 10) - paid > 0;
+          option.disabled = !ok;
+          option.hidden = !ok;
+          if (ok) { any = true; }
+        });
+        if (select && select.selectedOptions.length && select.selectedOptions[0].disabled) {
+          var first = Array.prototype.find.call(select.options, function (o) { return !o.disabled; });
+          if (first) { select.value = first.value; }
+        }
+        trade.hidden = !(spent > 0 && any);
+      }
     });
     if (data.announce) { say(data.announce); }
   }
