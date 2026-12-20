@@ -37,7 +37,8 @@ def _active_grants(character, build):
     features = {
         feature.pk: feature
         for feature in build.features
-        if feature.subclass_id is not None or feature.species_id is not None
+        if (feature.subclass_id is not None or feature.species_id is not None)
+        and getattr(feature, "has_spell_grants", True)
     }
     if not features:
         return ()

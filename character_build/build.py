@@ -21,7 +21,7 @@ passes it on. Rules, from the feature design:
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from django.db.models import Prefetch, Q, prefetch_related_objects
+from django.db.models import Exists, OuterRef, Prefetch, Q, prefetch_related_objects
 
 from accounts.models import Club
 from character_options import effects as effect_rules
@@ -32,6 +32,7 @@ from core import request_memo
 from player_characters.classes import class_rows
 from player_characters.models import CharacterAddedClass
 from player_characters.sheet import format_modifier
+from spells.models import FeatureSpell
 
 from .models import CharacterChoice, HitPointLevel, NumberAdjustment, ProficiencyMark
 
@@ -212,18 +213,23 @@ def _source_q(character, class_ids):
     return source_q
 
 
-def _feature_query(club, edition_filter, source_q):
+def _feature_query(club, edition_filter, source_q, *, include_spell_grants=True):
     options = Prefetch(
         "options",
         queryset=FeatureOption.objects.filter(is_active=True),
         to_attr="active_options",
     )
-    return (
+    features = (
         OptionFeature.objects.for_club(club)
         .filter(edition_filter, source_q, is_active=True)
         .select_related("species", "character_class", "subclass", "background")
         .prefetch_related(options)
     )
+    if include_spell_grants:
+        features = features.annotate(
+            has_spell_grants=Exists(FeatureSpell.objects.filter(feature_id=OuterRef("pk")))
+        )
+    return features
 
 
 def _load_build(character, *, hp=True):
@@ -235,7 +241,7 @@ def _load_build(character, *, hp=True):
     source_q = _source_q(character, class_ids)
     candidates = []
     if source_q is not None:
-        candidates = list(_feature_query(club, edition_filter, source_q))
+        candidates = list(_feature_query(club, edition_filter, source_q, include_spell_grants=hp))
     picks_by_slot = {
         (p.feature_id, p.slot): p
         for p in CharacterChoice.objects.filter(character=character).select_related(
