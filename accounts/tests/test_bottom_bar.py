@@ -273,3 +273,45 @@ def test_more_tab_computed_style_matches_home(login, club, player, live_server, 
             assert more_height >= 44  # tap target >= 44px
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U553")
+@pytest.mark.django_db(transaction=True)
+def test_active_tab_line_touches_top_of_bar(login, club, player, live_server):
+    """At 390 x 844 px, the active tab's red line touches the top border of the bar."""
+    client = login(player)
+    session_id = client.cookies["sessionid"].value
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{club.slug}/", wait_until="networkidle")
+            page.wait_for_load_state("networkidle")
+
+            rects = page.evaluate(
+                """() => {
+                const bar = document.querySelector(".wm-bottom-bar");
+                const cell = document.querySelector(".wm-bottom-bar-list > li");
+                const link = document.querySelector(".wm-bottom-bar-link.active");
+                return {
+                    bar: bar.getBoundingClientRect(),
+                    cell: cell.getBoundingClientRect(),
+                    link: link.getBoundingClientRect(),
+                };
+            }"""
+            )
+        finally:
+            browser.close()
+
+    cell = rects["cell"]
+    link = rects["link"]
+    # The link fills its cell now, so the red line (::before at top: 0) meets
+    # the cell's top, which is the bar's top border.
+    assert abs(link["top"] - cell["top"]) < 0.5
+    # The line spans the whole tab.
+    assert abs(link["left"] - cell["left"]) < 0.5
+    assert abs(link["width"] - cell["width"]) < 0.5

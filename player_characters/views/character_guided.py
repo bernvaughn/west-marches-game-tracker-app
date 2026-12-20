@@ -1,4 +1,4 @@
-"""Guided first character: two short steps that end on the starting gear."""
+"""Guided first character: two short steps that open character setup."""
 
 from django.contrib import messages
 from django.shortcuts import redirect, render
@@ -72,7 +72,7 @@ def _step2_context(club, form, name, pronouns, plan_notice=None):
 
 @method_decorator(club_member_required, name="dispatch")
 class GuidedStep1View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
-    """Step 1 of 2: name and pronouns."""
+    """Step 1: name and pronouns."""
 
     def get(self, request, club_slug):
         if self.membership is None:
@@ -96,7 +96,7 @@ class GuidedStep1View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
 
 @method_decorator(club_member_required, name="dispatch")
 class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
-    """Step 2 of 2: class, species and background, then create the character."""
+    """Step 2: class, species and background, then create the character."""
 
     def get(self, request, club_slug):
         if self.membership is None:
@@ -145,6 +145,7 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             character = form.save(commit=False)
             character.owner = self.membership
             character.level = self.club.starting_level
+            character.setup_open = True
             character.save()
             return finish_new_character(request, self.club, character)
         if form.errors.get("name"):

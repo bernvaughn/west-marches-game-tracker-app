@@ -53,10 +53,9 @@ def available(character, source, list, *, build=None):
         spells = spells.filter(level__gte=1, level__lte=casting.max_spell_level(source))
     expanded = []
     always_prepared = []
-    if source.class_id is not None:
-        for grant in grants.for_character(character, build=build):
-            if grant.source_key == source.key:
-                (always_prepared if grant.always_prepared else expanded).append(grant.spell.pk)
+    for grant in grants.for_character(character, build=build):
+        if grant.source_key == source.key:
+            (always_prepared if grant.always_prepared else expanded).append(grant.spell.pk)
     if source.list_class_id is not None:
         spells = spells.filter(
             Q(classes=source.list_class_id) | Q(classes__isnull=True) | Q(pk__in=expanded)
@@ -65,17 +64,30 @@ def available(character, source, list, *, build=None):
     return spells.distinct().order_by("level", "name")
 
 
+def is_grant_only(source, granted):
+    """True when a classless source grants spells and has no pick counts."""
+    return (
+        source.class_id is None
+        and casting.counts(source) == (None, None)
+        and any(grant.source_key == source.key for grant in granted)
+    )
+
+
 def can_add(membership, character, source, list, *, picks=None, build=None):
     """True when this member may add a pick for a source.
 
     The owner may while the character can act and the picks are below the count. A source
-    with no count has no limit. A game master or club admin may at any time.
+    with no count has no limit unless it is grant-only. A game master or club admin may at any time.
     """
     if membership is None or membership.club_id != character.club_id:
         return False
     if hit_points.can_correct(membership, character):
         return True
     if character.owner_id != membership.pk or not life.can_act(character):
+        return False
+    if source.class_id is None and is_grant_only(
+        source, grants.for_character(character, build=build)
+    ):
         return False
     cantrips, spells = casting.counts(source)
     limit = cantrips if list == "cantrip" else spells

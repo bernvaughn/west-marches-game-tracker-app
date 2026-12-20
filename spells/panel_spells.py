@@ -19,11 +19,11 @@ def _count_text(title, picked, number):
 
 
 def _granted_rows(always, key, source, shown):
-    """Return the always-prepared spells of one source, each with the subclass it came from."""
+    """Return the always-prepared spells of one source, each with its origin."""
     rows = [
         {
             "spell": g.spell,
-            "from": g.subclass.name,
+            "from": g.from_name,
             "own": casting.own_number(g.spell, source, shown) if source is not None else "",
         }
         for g in always
@@ -58,7 +58,8 @@ def context(request, character):
     blocks = []
     for source in found:
         rows = []
-        for list_name, target, title in _LISTS:
+        lists = () if picks.is_grant_only(source, granted) else _LISTS
+        for list_name, target, title in lists:
             mine = [p for p in picked if p.source_key == source.key and p.list == list_name]
             number = shown.get((target, source.key))
             rows.append(
@@ -76,6 +77,10 @@ def context(request, character):
                 can_choose = picks.can_add(
                     membership, character, source, list_name, picks=picked, build=build
                 )
+        if not lists and not can_choose:
+            can_choose = picks.can_add(
+                membership, character, source, "cantrip", picks=picked, build=build
+            )
         blocks.append(
             {
                 "granted": _granted_rows(always, source.key, source, shown),
@@ -86,12 +91,12 @@ def context(request, character):
             }
         )
     known = {s.key for s in found}
-    class_names = {f"class-{e.character_class.pk}": e.character_class.name for e in build.levels}
-    for key in dict.fromkeys(g.source_key for g in always if g.source_key not in known):
+    labels = {g.source_key: g.block_label for g in always if g.source_key not in known}
+    for key, label in labels.items():
         blocks.append(
             {
                 "granted": _granted_rows(always, key, None, shown),
-                "label": class_names.get(key, "Granted spells"),
+                "label": label,
                 "attack": None,
                 "dc": None,
                 "rows": [],

@@ -47,6 +47,17 @@ class OptionForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select", "aria-describedby": "id_hit_die_help"}),
     )
 
+    speed = forms.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=120,
+        label="Speed (feet)",
+        help_text="Walking speed in feet. Leave blank if you do not know it yet.",
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "aria-describedby": "id_speed_help"}
+        ),
+    )
+
     portrait_set = forms.ChoiceField(
         choices=[("", "Same name as the species"), *portraits.SPECIES_SETS],
         required=False,
@@ -70,10 +81,12 @@ class OptionForm(forms.Form):
             if kind_slug == "classes":
                 self.fields["hit_die"].initial = instance.hit_die
             elif kind_slug == "species":
+                self.fields["speed"].initial = instance.speed
                 self.fields["portrait_set"].initial = instance.portrait_set
         if kind_slug != "classes":
             del self.fields["hit_die"]
         if kind_slug != "species":
+            del self.fields["speed"]
             del self.fields["portrait_set"]
 
     def clean_name(self):
@@ -105,7 +118,8 @@ class OptionForm(forms.Form):
             update_fields = ["name", "edition"]
             if self.kind_slug == "species":
                 self.instance.portrait_set = self.cleaned_data["portrait_set"]
-                update_fields.append("portrait_set")
+                self.instance.speed = self.cleaned_data["speed"]
+                update_fields.extend(["portrait_set", "speed"])
             if commit:
                 self.instance.save(update_fields=update_fields)
             return self.instance
@@ -116,5 +130,6 @@ class OptionForm(forms.Form):
                 option.save(update_fields=["hit_die"])
             elif self.kind_slug == "species":
                 option.portrait_set = self.cleaned_data["portrait_set"]
-                option.save(update_fields=["portrait_set"])
+                option.speed = self.cleaned_data["speed"]
+                option.save(update_fields=["portrait_set", "speed"])
             return option
