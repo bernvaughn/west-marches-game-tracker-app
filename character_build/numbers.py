@@ -83,6 +83,8 @@ class Change:
     label: str
     before: object
     after: object
+    target: str = ""
+    key: str = ""
 
 
 @dataclass(frozen=True)
@@ -724,7 +726,7 @@ def preview(character, feature, slot, value, parts=None, *, build=None):
     for key, number in after.items():
         old = before[key].total if key in before else None
         if old != number.total:
-            changes.append(Change(number.label, old, number.total))
+            changes.append(Change(number.label, old, number.total, number.target, number.key))
     return changes
 
 

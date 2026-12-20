@@ -1,5 +1,5 @@
 summary = "Features can grant tool proficiencies such as Herbalism Kit. Your character sheet lists each tool and the features that grant it."
 audience = "everyone"
-stories = ["U781", "A109"]
+stories = ["U783", "A109"]
 agent_tools = ["propose_option_feature", "propose_option_feature_update", "list_option_features", "get_character"]
 agent_fields = ["get_character.build.tools", "list_option_features.grants_tools"]

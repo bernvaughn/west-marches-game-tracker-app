@@ -16,6 +16,7 @@ from character_options.models import OptionFeature
 from player_characters import life
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
+from player_characters.sheet import ability_modifier, format_modifier
 
 from . import choices, numbers, undo
 from .build import SOURCE_ORDER, PendingParts, _source, load_build
@@ -48,24 +49,68 @@ def _source_description(source):
     return getattr(source, "description", "") if source is not None else ""
 
 
-def _preview_block(character, state, feature, slot, value, source, parts_form, valid):
-    """Return what a pick would do: description, effects, errors and changed numbers."""
+def _pick_parts_form(effects, prefix, posted):
+    # Effect IDs are local to each pick. Ignore parts carried over from another pick.
+    selected = (posted or {}).get(f"{prefix}-value", "")
+    if (posted or {}).get(f"{prefix}-parts-for", selected) != selected:
+        posted = None
+    return PartsForm(effects, prefix, posted)
+
+
+def _number_text(target, value):
+    if value is None:
+        return "—"
+    if target == "ability":
+        return f"{value} ({format_modifier(ability_modifier(value))})"
+    if target in ("skill", "save", "initiative", "spell_attack"):
+        return format_modifier(value)
+    return str(value)
+
+
+def _preview_block(character, state, feature, slot, value, source, parts_form):
+    grants = []
+    if source is not None:
+        grants = [
+            effect_rules.describe(e) for e in source.effects if e.get("key") != effect_rules.CHOICE
+        ]
     block = {
         "description": _source_description(source),
-        "effects": [effect_rules.describe(e) for e in (source.effects if source else [])],
+        "grants": grants,
+        "rows": [],
         "errors": [],
-        "changes": [],
+        "hint": "",
+        "status_text": "",
     }
-    if not valid:
-        return block
-    parts = parts_form.parts() if parts_form else {}
-    if parts_form and parts_form.complete():
-        try:
-            parts = numbers.validate_parts(character, source, parts, build=state)
-        except ValidationError as exc:
-            block["errors"] = list(exc.messages)
+    parts = {}
+    if parts_form:
+        if not parts_form.complete():
+            if len(parts_form.rows) == 2:
+                hint = "Choose both parts to see the result"
+            else:
+                hint = "Choose every part to see the result"
+            block.update(hint=hint, status_text=hint)
             return block
-    block["changes"] = numbers.preview(character, feature, slot, value, parts, build=state)
+        try:
+            parts = numbers.validate_parts(character, source, parts_form.parts(), build=state)
+        except ValidationError as exc:
+            block.update(errors=exc.messages, status_text=" ".join(exc.messages))
+            return block
+        grants.append(choices.parts_text(parts, source))
+    changes = numbers.preview(character, feature, slot, value, parts, build=state)
+    block["rows"] = [
+        (c.label, _number_text(c.target, c.before), _number_text(c.target, c.after))
+        for c in changes
+    ]
+    if block["rows"]:
+        label, before, after = block["rows"][0]
+        status = f"{label} {before} to {after}."
+        if len(changes) == 2:
+            status += " 1 other number changes."
+        elif len(changes) > 2:
+            status += f" {len(changes) - 1} other numbers change."
+    else:
+        status = ". ".join(filter(None, [*grants, "None of your numbers change."]))
+    block["status_text"] = status
     return block
 
 
@@ -81,7 +126,8 @@ def _card(
 ):
     feature, slot = item.feature, item.slot
     parts_only = isinstance(item, PendingParts)
-    kind, source = _source(feature)
+    form_errors = form.errors if form is not None else None
+    _, source = _source(feature)
     prefix = _prefix(feature, slot)
     pick = state.picks.get((feature.pk, slot)) if parts_only else None
     allowed = []
@@ -93,43 +139,28 @@ def _card(
     else:
         allowed = choices.allowed_values(character, feature, slot=slot, build=state)
         if form is None:
-            if previewing and posted is not None:
-                form = PickForm(
-                    posted,
-                    allowed=allowed,
-                    kind=feature.choice_kind,
-                    prefix=prefix,
-                    use_required_attribute=False,
-                )
-            else:
-                initial = None
-                if posted is not None:
-                    initial = {
-                        "value": posted.get(f"{prefix}-value", ""),
-                        "note": posted.get(f"{prefix}-note", ""),
-                    }
-                form = PickForm(
-                    allowed=allowed,
-                    kind=feature.choice_kind,
-                    prefix=prefix,
-                    initial=initial,
-                    use_required_attribute=False,
-                )
+            initial = None
+            if posted is not None:
+                initial = {
+                    "value": posted.get(f"{prefix}-value", ""),
+                    "note": posted.get(f"{prefix}-note", ""),
+                }
+            form = PickForm(
+                allowed=allowed,
+                kind=feature.choice_kind,
+                prefix=prefix,
+                initial=initial,
+                use_required_attribute=False,
+            )
         value = _posted_value(allowed, posted, prefix)
         effect_source = choices.effect_source(feature, value) if value is not None else None
     effects = effect_rules.choice_effects(effect_source.effects) if effect_source else []
-    parts_form = PartsForm(effects, prefix, posted) if effects else None
+    parts_form = _pick_parts_form(effects, prefix, posted) if effects else None
     preview = None
-    if previewing:
-        valid = parts_only or (form is not None and form.is_valid())
-        preview = _preview_block(
-            character, state, feature, slot, value, effect_source, parts_form, valid
-        )
-    if preview is not None:
-        if form is not None and form.non_field_errors():
-            preview["errors"] = []
-        elif problems and not preview["errors"]:
-            preview["errors"] = list(problems)
+    if previewing and not form_errors and (parts_only or value is not None):
+        preview = _preview_block(character, state, feature, slot, value, effect_source, parts_form)
+        if problems:
+            preview.update(errors=problems, status_text=" ".join(problems))
     return {
         "feature": feature,
         "slot": slot,
@@ -140,13 +171,15 @@ def _card(
         "waiting": waiting,
         "source": source.name if source is not None else "",
         "form": form,
+        "form_errors": form_errors,
+        "parts_value": (posted or {}).get(f"{prefix}-value", ""),
         "allowed": allowed,
         "show_descriptions": feature.choice_kind in ("option", "subclass"),
         "parts_only": parts_only,
         "picked_text": choices.pick_text(feature, pick) if pick is not None else "",
         "parts_form": parts_form,
         "preview": preview,
-        "open_details": previewing or bool(problems) or bool(form is not None and form.errors),
+        "open_details": previewing or bool(problems) or bool(form_errors),
     }
 
 
@@ -353,7 +386,11 @@ def _save(request, character, can_pick):
             value = form.cleaned_value()
             source = choices.effect_source(feature, value)
             effects = effect_rules.choice_effects(source.effects) if source else []
-            parts = PartsForm(effects, prefix, request.POST).parts()
+            parts_form = _pick_parts_form(effects, prefix, request.POST)
+            if parts_form and not parts_form.complete():
+                failed[key] = form
+                continue
+            parts = parts_form.parts()
             try:
                 with transaction.atomic():
                     pick = choices.record_pick(
@@ -399,8 +436,12 @@ def _save_parts(request, character, state, item, membership, saved, problems):
     """Save the parts of a pending-parts card. Nothing is saved when no part is chosen."""
     feature, slot = item.feature, item.slot
     effects = effect_rules.choice_effects(item.source.effects)
-    parts = PartsForm(effects, _prefix(feature, slot), request.POST).parts()
+    parts_form = PartsForm(effects, _prefix(feature, slot), request.POST)
+    parts = parts_form.parts()
     if not parts:
+        return
+    if not parts_form.complete():
+        problems[(feature.pk, slot)] = ()
         return
     pick = state.picks.get((feature.pk, slot))
     value = _item_value(state, item)

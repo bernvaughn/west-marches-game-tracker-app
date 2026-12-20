@@ -1,6 +1,6 @@
-## Round 132: Features grant tool proficiencies (2026-12-20)
+## Round 133: Features grant tool proficiencies (2026-12-20)
 
-**U781 Feature tool proficiencies show on the character sheet.** As a player, I want to see the tools my features grant, so I know what I can use proficiently. *(character_build)*
+**U783 Feature tool proficiencies show on the character sheet.** As a player, I want to see the tools my features grant, so I know what I can use proficiently. *(character_build)*
 - The Skills and saves box lists each granted tool and the features that grant it.
 - Inactive features and features above my level grant no tools.
 

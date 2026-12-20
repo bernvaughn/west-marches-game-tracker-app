@@ -86,7 +86,7 @@ def test_a_pick_with_missing_parts_shows_an_open_card(club, hero, player, login)
     pick(hero, factories.asi_feat(club))
     body = login(player).get(_url(club, hero)).content.decode()
     assert "Part 1 of 2" in body
-    assert "Preview" in body
+    assert ">Confirm</button>" in body
     assert "Your pick:" in body
 
 

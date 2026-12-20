@@ -23,7 +23,7 @@ def grant(hero, name, keys, **fields):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U781")
+@pytest.mark.story("U783")
 def test_sheet_lists_granted_tools_and_their_sources(hero, login, player):
     client = login(player)
     url = reverse("characters:detail", args=[hero.club.slug, hero.pk])
@@ -49,7 +49,7 @@ def test_sheet_lists_granted_tools_and_their_sources(hero, login, player):
 
 
 @pytest.mark.browser
-@pytest.mark.story("U781")
+@pytest.mark.story("U783")
 def test_tool_rows_fit_at_390_px(hero, login, player, live_server):
     grant(hero, "Gaming and instrument training", ["three_dragon_ante_set", "pan_flute"])
     session_id = login(player).cookies["sessionid"].value
