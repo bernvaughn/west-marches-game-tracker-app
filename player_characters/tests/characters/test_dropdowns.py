@@ -262,6 +262,8 @@ def test_blank_saved_dropdowns_select_the_blank_option(club, login, player, char
     # Posting the form as rendered keeps the blank fields blank.
     data = {}
     for el in soup.select("form.wm-character-form input[name], form.wm-character-form textarea"):
+        if el.get("type") in {"radio", "checkbox"} and not el.has_attr("checked"):
+            continue
         if el.get("name") != "csrfmiddlewaretoken":
             data[el["name"]] = el.get("value") or el.get_text()
     for select in soup.select("form.wm-character-form select"):

@@ -33,6 +33,16 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!picker) {
     return;
   }
+  const species = document.getElementById("id_species");
+  const speciesFreetext = document.getElementById("id_species_freetext");
+  const sets = JSON.parse(document.getElementById("portrait-species-sets").textContent);
+  const groups = Array.from(picker.querySelectorAll("[data-portrait-set]"));
+  const radios = picker.querySelector("[data-saved-portrait]");
+  const current = radios.querySelector("[data-current-portrait]");
+  const home = groups.find((group) => group.dataset.portraitSet === radios.dataset.savedSet);
+  const saved = current && radios.querySelector(`input[value="${radios.dataset.savedPortrait}"]`);
+  const noPortrait = radios.querySelector('input[value=""]');
+  const noSet = radios.querySelector("[data-no-portrait-set]");
   const preview = picker.querySelector("[data-portrait-preview]");
   const colorInputs = picker.querySelectorAll('input[name="portrait_color"]');
   const colorKeys = Array.from(colorInputs, (input) => input.value);
@@ -60,6 +70,37 @@ document.addEventListener("DOMContentLoaded", () => {
       disc.classList.add(`wm-portrait--${checked.value}`);
     }
   };
+  const syncSpecies = () => {
+    const name = species.value === "Other" ? speciesFreetext.value : species.value;
+    const normalized = name.trim().toLowerCase();
+    const activeSet = Object.hasOwn(sets, normalized) ? sets[normalized] : null;
+    for (const group of groups) {
+      group.hidden = group.dataset.portraitSet !== activeSet;
+    }
+    if (saved) {
+      const tile = saved.closest("label");
+      current.hidden = home.dataset.portraitSet === activeSet;
+      const grid = (current.hidden ? home : current).querySelector(".wm-portrait-grid");
+      if (tile.parentElement !== grid) {
+        const next = Array.from(grid.children).find(
+          (option) => option.querySelector("input").value > saved.value,
+        );
+        grid.insertBefore(tile, next ?? null);
+      }
+    }
+    for (const radio of radios.querySelectorAll('input[name="portrait"]')) {
+      radio.disabled = Boolean(radio.closest("[hidden]"));
+    }
+    const checked = radios.querySelector("input:checked");
+    if (!checked || checked.disabled) {
+      noPortrait.checked = true;
+    }
+    noSet.hidden = Boolean(activeSet);
+    syncPortrait();
+    syncColor();
+  };
+  species.addEventListener("change", syncSpecies);
+  speciesFreetext.addEventListener("input", syncSpecies);
   picker.addEventListener("change", (event) => {
     if (event.target.name === "portrait") {
       syncPortrait();
@@ -68,8 +109,7 @@ document.addEventListener("DOMContentLoaded", () => {
       syncColor();
     }
   });
-  syncPortrait();
-  syncColor();
+  syncSpecies();
 });
 
 // XP note: "Level N starts at X XP." follows the Level field on the new-character form.
