@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass, field
 
 from accounts.dashboard_providers import is_consumable
 from character_build import build as build_module
+from character_build import feature_numbers as build_feature_numbers
 from character_build import numbers
 from character_options import feature_numbers, rules
 from character_options.editions import club_edition
@@ -214,8 +215,10 @@ def _item_boxes(character):
 
 def _reference(character, state, shown):
     abilities = []
+    scores = {}
     for key, _short, label in rules.ABILITIES:
         score = _total(shown.get(("ability", key)))
+        scores[key] = score
         abilities.append(
             {
                 "key": key,
@@ -224,12 +227,20 @@ def _reference(character, state, shown):
                 "modifier": format_modifier(ability_modifier(score)),
             }
         )
+    features = []
+    for row in build_module.active_features(character, build=state):
+        if row.feature is None or not (row.feature.level_table or row.feature.formulas):
+            continue
+        level_text = build_feature_numbers.for_row(row, state, scores=scores).level_text
+        if level_text:
+            features.append({"name": row.name, "text": level_text})
     return {
         "ac": shown[("ac", "")].total,
         "initiative": format_modifier(shown[("initiative", "")].total),
         "passive_perception": shown[("passive_perception", "")].total,
         "speed": None,
         "abilities": abilities,
+        "features": features,
         "saves": [
             {"label": r.label, "modifier": r.modifier_text, "proficient": r.proficient}
             for r in build_module.save_rows(character, build=state)

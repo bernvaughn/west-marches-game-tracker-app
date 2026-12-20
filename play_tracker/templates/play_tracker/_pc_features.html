@@ -1,0 +1,10 @@
+{% if tracker.reference.features %}
+<section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-features-title">
+  <h3 id="pc-features-title" class="wm-sheet-box-title">Feature numbers</h3>
+  <ul class="list-unstyled mb-0">
+    {% for feature in tracker.reference.features %}
+    <li><strong>{{ feature.name }}</strong> <span class="small text-body-secondary">{{ feature.text }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
