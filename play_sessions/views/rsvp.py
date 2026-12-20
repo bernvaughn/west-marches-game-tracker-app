@@ -13,6 +13,7 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 
 from ..models import PlayerRSVP, PlaySession
+from ..rsvp_awards import pay_due_rsvp_points
 from ..rsvp_forms import RsvpForm, rsvp_refusal
 
 
@@ -57,6 +58,8 @@ def rsvp_set(request, club_slug, pk):
         member=target_member,
         defaults={"answer": answer, "answered_by": request.user, "answered_at": timezone.now()},
     )
+
+    pay_due_rsvp_points(session.club)
 
     # Success handling
     next_url = form.cleaned_data.get("next")

@@ -1,11 +1,15 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q
 from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel
+
+NEW_CLUB_AWARD_POINTS = 5
+DEFAULT_RSVP_POINTS = 1
 
 
 class PlaySession(models.Model):
@@ -75,6 +79,7 @@ class PlayerRSVP(models.Model):
         related_name="answered_player_rsvps",
     )
     answered_at = models.DateTimeField(default=timezone.now)
+    points_paid_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = ClubScopedManager()
 
@@ -204,6 +209,34 @@ class SessionAward(models.Model):
         return f"{self.points} pts for {self.character} @ {self.session}"
 
 
+class SessionRsvpAward(models.Model):
+    """Downtime points earned by a character for its owner's RSVP."""
+
+    club_path = "session__club"
+
+    session = models.ForeignKey(PlaySession, on_delete=models.CASCADE, related_name="rsvp_awards")
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.CASCADE,
+        related_name="session_rsvp_awards",
+    )
+    points = models.PositiveSmallIntegerField(default=0, db_default=0)
+    held_points = models.PositiveSmallIntegerField(null=True, blank=True)
+    created = models.DateTimeField(auto_now_add=True, db_default=models.functions.Now())
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "character"], name="unique_session_character_rsvp_award"
+            ),
+        ]
+
+    def __str__(self):
+        return f"RSVP award for {self.character} @ {self.session}"
+
+
 class SessionSettings(models.Model):
     """Per-club settings for play sessions."""
 
@@ -212,7 +245,14 @@ class SessionSettings(models.Model):
     club = models.OneToOneField(
         "accounts.Club", on_delete=models.CASCADE, related_name="session_settings"
     )
+    # Existing clubs without a settings row still default to zero.
     award_points = models.PositiveSmallIntegerField(default=0)
+    rsvp_points = models.PositiveSmallIntegerField(
+        "Points for answering an RSVP",
+        default=DEFAULT_RSVP_POINTS,
+        db_default=DEFAULT_RSVP_POINTS,
+        validators=[MaxValueValidator(10)],
+    )
     default_location = models.CharField("Default session location", max_length=200, blank=True)
     feed_token = models.CharField(max_length=64, blank=True)
 

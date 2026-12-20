@@ -9,6 +9,7 @@ from .models import (
     RumourInterest,
     SessionAttendance,
     SessionAward,
+    SessionRsvpAward,
     SessionSettings,
     SessionWrapup,
     WrapupXP,
@@ -177,9 +178,21 @@ class SessionAwardAdmin(admin.ModelAdmin):
     ordering = ["-session__starts_at"]
 
 
+@admin.register(SessionRsvpAward)
+class SessionRsvpAwardAdmin(SessionAwardAdmin):
+    list_display = [*SessionAwardAdmin.list_display, "held_points"]
+    readonly_fields = ["session", "character", "points", "held_points", "created"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(SessionSettings)
 class SessionSettingsAdmin(admin.ModelAdmin):
-    list_display = ["club", "award_points", "feed_token"]
+    list_display = ["club", "award_points", "rsvp_points", "feed_token"]
     search_fields = ["club__name"]
     autocomplete_fields = ["club"]
     list_select_related = ["club"]

@@ -1,24 +1,31 @@
-/* Coin spinner (gas-pump digit wheels).
-   Scoped under [data-wm-coins] so it only affects the coin block.
-   The text node [data-wm-coins-text] is the no-JS / reduced-motion view.
- */
+/* Keep the result text accessible after the decorative wheels are built. */
+@media screen {
+  [data-wm-coins-ready] [data-wm-coins-text] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    text-wrap: nowrap;
+    border: 0;
+  }
+}
 
 :root {
   --wm-coin-cell: 1.2em;
 }
 
 /* Each digit wheel: a fixed-height viewport over a vertical strip of digits.
-   The wheel uses the same monospace font as the cells, so 1ch matches the
-   digit glyph width. Width is 1ch plus padding/border space. */
+   The monospace font makes 1ch match the digit glyph width. */
 .wm-coin-wheel {
   display: inline-block;
   height: var(--wm-coin-cell);
-  width: calc(1ch + 0.3em);
+  width: 1ch;
   box-sizing: border-box;
   overflow: hidden;
-  border-radius: 0.2em;
-  background: #1a1a1a;
-  border: 1px solid #333;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
@@ -36,7 +43,7 @@
   line-height: var(--wm-coin-cell);
   font-size: 1em;
   text-align: center;
-  color: #e0e0e0;
+  color: inherit;
   font-variant-numeric: tabular-nums;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -45,20 +52,19 @@
 .wm-coin-group {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
   margin: 0.25rem;
 }
 
 /* Unit label uses the existing coin colours. */
 .wm-coin-unit {
   font-size: 0.9em;
-  opacity: 0.8;
+  margin-inline-start: 0.25rem;
 }
 
-.wm-coin-unit.coin-gp { color: #d4a017; }
-.wm-coin-unit.coin-sp { color: #c0c0c0; }
-.wm-coin-unit.coin-cp { color: #b87333; }
-.wm-coin-unit.coin-pp { color: #e6e6fa; }
+[data-wm-coin-unit="gp"] .wm-coin-unit { color: var(--wm-coin-gp); }
+[data-wm-coin-unit="sp"] .wm-coin-unit { color: var(--wm-coin-sp); }
+[data-wm-coin-unit="cp"] .wm-coin-unit { color: var(--wm-coin-cp); }
+[data-wm-coin-unit="pp"] .wm-coin-unit { color: var(--wm-coin-pp-text); }
 
 /* The wheels container wraps on narrow screens. */
 [data-wm-coin-wheels] {

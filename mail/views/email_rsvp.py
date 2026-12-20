@@ -16,6 +16,7 @@ from django.views import View
 
 from mail.tokens import consume, peek
 from play_sessions.models import PlayerRSVP, PlaySession
+from play_sessions.rsvp_awards import pay_due_rsvp_points
 from player_characters.models import Character
 
 
@@ -164,6 +165,8 @@ class EmailRSVPView(View):
                 "answered_at": timezone.now(),
             },
         )
+
+        pay_due_rsvp_points(session.club)
 
         updated_rsvp = PlayerRSVP.objects.get(session=session, member=membership)
 

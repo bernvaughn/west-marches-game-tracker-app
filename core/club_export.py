@@ -103,6 +103,7 @@ POLICY = {
     "play_sessions.RumourInterest": Export(),
     "play_sessions.SessionAttendance": Export(),
     "play_sessions.SessionAward": Export(),
+    "play_sessions.SessionRsvpAward": Export(),
     "play_sessions.SessionWrapup": Export(),
     "play_sessions.WrapupXP": Export(),
     "player_characters.Character": Export(),

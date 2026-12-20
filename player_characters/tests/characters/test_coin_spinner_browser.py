@@ -147,14 +147,17 @@ def test_wheel_count_and_no_leading_zeros():
             assert groups.nth(2).locator(".wm-coin-wheel").count() == 1
 
             # Unit labels present
-            assert groups.nth(0).locator(".coin-gp").count() == 1
-            assert groups.nth(1).locator(".coin-sp").count() == 1
-            assert groups.nth(2).locator(".coin-cp").count() == 1
+            assert groups.evaluate_all(
+                "(groups) => groups.map(group => group.dataset.wmCoinUnit)"
+            ) == ["gp", "sp", "cp"]
+            assert groups.locator(".wm-coin-unit").all_text_contents() == ["gp", "sp", "cp"]
 
-            # Text still visible
+            # Print uses the text amount instead of the wheels.
+            page.emulate_media(media="print")
             text = page.locator("[data-wm-coins-text]")
+            assert text.evaluate("(el) => getComputedStyle(el).clipPath") == "none"
             assert text.is_visible()
-            assert "537 gp 3 sp 1 cp" in text.text_content()
+            assert page.locator("[data-wm-coin-wheels]").is_hidden()
         finally:
             browser.close()
 
@@ -184,7 +187,7 @@ def test_zero_amount_gives_one_wheel():
 
 @pytest.mark.browser
 def test_settle_order_and_time():
-    """Wheels settle left to right; each animation ends at or below 3 s
+    """Wheels settle left to right; each animation ends at or below 1.5 s
     from play start, measured via getAnimations() endTime."""
     html = _fixture_html()
     with sync_playwright() as pw:
@@ -203,12 +206,12 @@ def test_settle_order_and_time():
               return anims.map(a => a ? a.effect.getComputedTiming().endTime : null);
             }""")
 
-            # Strictly increasing left to right
-            assert timing == sorted(timing), f"endTimes not left-to-right: {timing}"
-            assert len(timing) == 5, f"expected 5 animations, got {len(timing)}"
-            assert all(t is not None and t <= 3000 for t in timing), (
-                f"some endTime exceeds 3000 ms: {timing}"
+            assert timing == [600, 700, 800, 900, 1000]
+            easing = page.locator(".wm-coin-strip").evaluate_all(
+                "(strips) => strips.map(strip => "
+                "strip.getAnimations()[0].effect.getTiming().easing)"
             )
+            assert easing == ["cubic-bezier(0.2, 0.7, 0.2, 1)"] * 5
 
             # Final digits match the parts: 5,3,7 / 3 / 1
             expected = ["5", "3", "7", "3", "1"]
@@ -229,7 +232,7 @@ def test_settle_order_and_time():
 
 @pytest.mark.browser
 def test_settle_cap_with_many_wheels():
-    """11 wheels still settle within 3 s from play start, strictly left to right."""
+    """11 wheels still settle within 1.5 s from play start, strictly left to right."""
     parts = '[["pp",123456],["gp",789],["sp",5],["cp",3]]'
     html = _fixture_html().replace(COIN_PARTS, parts)
     with sync_playwright() as pw:
@@ -255,10 +258,10 @@ def test_settle_cap_with_many_wheels():
               return anims.map(a => a ? a.effect.getComputedTiming().endTime : null);
             }""")
 
-            assert timing == sorted(timing), f"endTimes not left-to-right: {timing}"
+            assert timing == [600 + i * 90 for i in range(11)]
             assert len(timing) == 11, f"expected 11 animations, got {len(timing)}"
-            assert all(t is not None and t <= 3000 for t in timing), (
-                f"some endTime exceeds 3000 ms: {timing}"
+            assert all(t is not None and t <= 1500 for t in timing), (
+                f"some endTime exceeds 1500 ms: {timing}"
             )
         finally:
             browser.close()
@@ -443,7 +446,7 @@ def test_reduced_motion_shows_final_at_once():
 
 @pytest.mark.browser
 def test_aria_live_announces_amount():
-    """Live region announces the coin amount; text stays visible."""
+    """Live region announces the coin amount; the clipped text stays accessible."""
     html = _fixture_html()
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -462,21 +465,20 @@ def test_aria_live_announces_amount():
             live = page.locator("[data-wm-live]")
             assert "You received 537 gp 3 sp 1 cp." in live.text_content()
 
-            # Text node still visible
             text = page.locator("[data-wm-coins-text]")
-            assert text.is_visible()
-            assert "537 gp 3 sp 1 cp" in text.text_content()
+            assert text.evaluate("(el) => getComputedStyle(el).clipPath") == "inset(50%)"
+            assert "537 gp 3 sp 1 cp" in page.locator("[data-wm-coins]").aria_snapshot()
         finally:
             browser.close()
 
 
 @pytest.mark.browser
 def test_text_visible_without_js():
-    """Without JS, the coin text stays visible."""
-    html = _fixture_html(no_script=True)
+    """Without JS, the coin text stays visible even with the spinner CSS."""
+    html = _fixture_html()
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context()
+        context = browser.new_context(java_script_enabled=False)
         page = context.new_page()
         try:
             _goto_fixture(page, html)
@@ -837,6 +839,9 @@ def test_bad_json_no_throw_text_stays():
             assert text.is_visible()
             assert "537 gp 3 sp 1 cp" in text.text_content()
 
+            assert text.evaluate("(el) => getComputedStyle(el).clipPath") == "none"
+            assert page.locator("[data-wm-coins-ready]").count() == 0
+
             # No wheels built
             wheels = page.locator("[data-wm-coin-wheels] .wm-coin-wheel")
             assert wheels.count() == 0
@@ -946,3 +951,40 @@ def test_spinner_script_loads_late():
         assert "You received 537 gp 3 sp 1 cp." in page.locator("[data-wm-live]").text_content()
 
         browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U200")
+def test_finish_cancels_and_settles_every_wheel():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        try:
+            _goto_fixture(page, _fixture_html())
+            result = page.evaluate("""() => {
+              const root = document.querySelector('[data-fanfare]');
+              const block = root.querySelector('[data-wm-coins]');
+              const wheels = Array.from(block.querySelectorAll('.wm-coin-wheel'));
+              window.wmCoinSpinner.play(root);
+              const before = block.getAnimations({ subtree: true }).length;
+              window.wmCoinSpinner.finish(block);
+              return {
+                before,
+                after: block.getAnimations({ subtree: true }).length,
+                state: block.dataset.wmCoinsState,
+                wheels: wheels.map(wheel => ({
+                  state: wheel.dataset.wmWheelState,
+                  offset: parseFloat(wheel.querySelector('.wm-coin-strip')
+                    .style.transform.slice('translateY('.length)),
+                })),
+              };
+            }""")
+            assert result["before"] == 5
+            assert result["after"] == 0
+            assert result["state"] == "settled"
+            assert [wheel["state"] for wheel in result["wheels"]] == ["settled"] * 5
+            assert [wheel["offset"] for wheel in result["wheels"]] == pytest.approx(
+                [-(10 + digit) * 1.2 for digit in (5, 3, 7, 3, 1)]
+            )
+        finally:
+            browser.close()

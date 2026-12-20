@@ -14,7 +14,7 @@ from play_tracker.tests.test_table_sheets import printurl
 from spells.models import CharacterSpell, FeatureSpell, Spell
 from spells.tests import factories as spell_factories
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U784")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U791")]
 
 
 def sheet_html(login, club, player, character):

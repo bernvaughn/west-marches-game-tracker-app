@@ -30,6 +30,16 @@
       Spell attack {% if block.attack and block.attack.total is not None %}{{ block.attack.total|stringformat:"+d" }}{% else %}—{% endif %},
       save DC {% if block.dc and block.dc.total is not None %}{{ block.dc.total }}{% else %}—{% endif %}
     </p>
+    {% if block.list_note %}<p class="small text-body-secondary">{{ block.list_note }}.</p>{% endif %}
+    {% if block.granted %}
+    <h3 class="h6 mt-3">Always prepared: {{ block.granted|length }}</h3>
+    <p class="small text-body-secondary">These do not count against your prepared spells.</p>
+    <ul class="list-unstyled">
+      {% for g in block.granted %}
+      <li class="mb-1">{{ g.spell.name }} <span class="text-body-secondary small">{% if g.spell.level == 0 %}Cantrip{% else %}Level {{ g.spell.level }}{% endif %}, from {{ g.from }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
     {% for lst in block.lists %}
     {% if lst.limit is not None or lst.picks or lst.offered %}
     <h3 class="h6 mt-3">{{ lst.title }}: {{ lst.count }}{% if lst.limit is not None %} of {{ lst.limit }}{% else %}, no limit{% endif %}</h3>
@@ -55,7 +65,7 @@
           <input class="form-check-input" type="checkbox" name="{{ lst.name }}" value="{{ o.value }}" id="{{ o.id }}"{% if o.checked %} checked{% endif %}>
           <label class="form-check-label" for="{{ o.id }}">
             {{ o.spell.name }}
-            <span class="text-body-secondary small">{% if o.spell.school %}{{ o.spell.get_school_display }}{% endif %}{% if o.own_number %}, {{ o.own_number }}{% endif %}</span>
+            <span class="text-body-secondary small">{% if o.spell.school %}{{ o.spell.get_school_display }}{% endif %}{% if o.own_number %}, {{ o.own_number }}{% endif %}{% if o.from %}, from {{ o.from }}{% endif %}</span>
           </label>
           <details class="small ms-4">
             <summary>Details</summary>

@@ -8,7 +8,7 @@ from django.urls import reverse
 from play_tracker.tests import factories
 from spells.models import CharacterSpell, Spell
 
-pytestmark = [pytest.mark.browser, pytest.mark.story("U784")]
+pytestmark = [pytest.mark.browser, pytest.mark.story("U791")]
 
 
 def _pages(page, paper):
