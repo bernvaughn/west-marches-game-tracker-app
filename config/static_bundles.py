@@ -20,6 +20,7 @@ GLOBAL_CSS = (
     ("css/areas/accounts.css", ""),
     ("css/areas/quests.css", ""),
     ("css/areas/characters.css", ""),
+    ("css/areas/setup.css", ""),
     ("css/areas/build_skills.css", ""),
     ("css/areas/build_features.css", ""),
     ("css/areas/build_choices.css", ""),

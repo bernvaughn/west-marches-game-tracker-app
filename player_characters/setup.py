@@ -1,0 +1,234 @@
+"""Read character setup progress from the same saved state as the step pages."""
+
+from dataclasses import dataclass
+
+from django.http import HttpRequest, HttpResponseRedirect
+from django.urls import reverse
+
+from character_build import hit_points
+from character_build.build import BuildState, choice_slots, load_build
+from character_build.choices import split_pending
+from spells import casting, pick_service
+from spells import picks as spell_picks
+from starting_equipment.magic import (
+    active_template,
+    entitlement_for_level,
+    magic_claim_done,
+    magic_step_open,
+)
+from starting_equipment.services import would_grant
+
+from .models import ABILITIES, Character
+
+
+@dataclass(frozen=True)
+class SetupStep:
+    key: str
+    label: str
+    url: str
+    applies: bool
+    done: bool
+    optional: bool = False
+    locked_reason: str = ""
+    counted: bool = True
+
+    @property
+    def locked(self):
+        return bool(self.locked_reason)
+
+
+@dataclass(frozen=True)
+class Progress:
+    position: int | None
+    total: int
+    done: int
+    left: int
+    step: SetupStep | None
+
+
+def hub_url(character: Character) -> str:
+    return _character_url("characters:setup", character)
+
+
+def sheet_url(character: Character) -> str:
+    return _character_url("characters:detail", character)
+
+
+def _character_url(name: str, character: Character) -> str:
+    return reverse(name, kwargs={"club_slug": character.club.slug, "pk": character.pk})
+
+
+def _starting_steps(character: Character) -> list[SetupStep]:
+    template = active_template(character.club_id)
+    if template is None:
+        return []
+
+    def equipment_url(name):
+        return reverse(
+            name, kwargs={"club_slug": character.club.slug, "character_pk": character.pk}
+        )
+
+    marked_done = bool(character.starting_items_marked_done_at)
+    gear_done = (
+        marked_done or character.starting_equipment_claimed or not would_grant(character, template)
+    )
+    rows = [
+        SetupStep(
+            "gear", "Starting gear", equipment_url("starting_equipment:choices"), True, gear_done
+        )
+    ]
+    if entitlement_for_level(template, character.level):
+        magic_done = marked_done or magic_claim_done(character)
+        rows.append(
+            SetupStep(
+                "magic",
+                "Magic items",
+                equipment_url("starting_equipment:magic_step"),
+                True,
+                magic_done,
+                locked_reason=(
+                    "Claim your starting gear first."
+                    if not magic_done and not magic_step_open(character, template)
+                    else ""
+                ),
+            )
+        )
+    return rows
+
+
+def steps(character: Character, build: BuildState | None = None) -> list[SetupStep]:
+    """Return applicable steps in order, including the uncounted finish row."""
+    if build is None:
+        build = load_build(character)
+
+    edit = _character_url("characters:edit", character)
+    details = edit + "#form-details"
+    open_choices, waiting_choices = split_pending(character, build=build)
+    hp_levels = hit_points.levels(character, build=build)
+    spell_sources = casting.sources(character, build=build)
+    rows = [
+        SetupStep("name", "Name", details, True, True),
+        SetupStep(
+            "origin",
+            "Class and origin",
+            details,
+            True,
+            all(
+                value.strip()
+                for value in (character.char_class, character.species, character.background)
+            ),
+        ),
+        *_starting_steps(character),
+        SetupStep(
+            "abilities",
+            "Ability scores",
+            _character_url("character_build:abilities", character),
+            True,
+            all(getattr(character, ability) is not None for ability, _, _ in ABILITIES),
+        ),
+    ]
+    # A saved parts-only pick keeps its step visible after the last pending choice is done.
+    if open_choices or waiting_choices or build.parts_slots or choice_slots(character, build=build):
+        rows.append(
+            SetupStep(
+                "choices",
+                "Features and feats",
+                _character_url("character_build:choices", character),
+                True,
+                not open_choices,
+            )
+        )
+    if any(not row.first_level and row.die is not None for row in hp_levels):
+        rows.append(
+            SetupStep(
+                "hit_points",
+                "Hit points",
+                _character_url("character_build:hit_points", character),
+                True,
+                not any(row.pending for row in hp_levels),
+            )
+        )
+    if spell_sources:
+        counts = spell_picks.counts_for([character])
+        rows.append(
+            SetupStep(
+                "spells",
+                "Spells",
+                _character_url("spells:choose", character),
+                True,
+                not pick_service.missing(character, counts, build=build),
+            )
+        )
+    rows.extend(
+        [
+            SetupStep(
+                "about",
+                "About your character",
+                edit + "#form-description",
+                True,
+                bool(character.description.strip()),
+                optional=True,
+            ),
+            SetupStep(
+                "ready",
+                "Ready to play",
+                hub_url(character),
+                True,
+                not character.setup_open,
+                counted=False,
+            ),
+        ]
+    )
+    return rows
+
+
+def _next(rows: list[SetupStep]) -> SetupStep | None:
+    return next((row for row in rows if not row.done and not row.locked), None)
+
+
+def _after(rows: list[SetupStep], key: str) -> SetupStep | None:
+    for index, row in enumerate(rows):
+        if row.key == key:
+            return _next(rows[index + 1 :])
+    return _next(rows)
+
+
+def progress(
+    character: Character, key: str | None = None, build: BuildState | None = None
+) -> Progress:
+    """Count progress and report the position of the requested or next step."""
+    return progress_from_steps(steps(character, build), key)
+
+
+def progress_from_steps(rows: list[SetupStep], key: str | None = None) -> Progress:
+    """Summarize an already loaded checklist."""
+    step = _next(rows) if key is None else next((row for row in rows if row.key == key), None)
+    counted = [row for row in rows if row.counted]
+    position = next((i for i, row in enumerate(counted, 1) if row == step), None)
+    return Progress(
+        position=position,
+        total=len(counted),
+        done=sum(row.done for row in counted),
+        left=sum(not row.optional and not row.done for row in counted),
+        step=step,
+    )
+
+
+def next_step(character: Character, build: BuildState | None = None) -> SetupStep | None:
+    return _next(steps(character, build))
+
+
+def step_after(character: Character, key: str, build: BuildState | None = None) -> SetupStep | None:
+    return _after(steps(character, build), key)
+
+
+def redirect_after_save(
+    request: HttpRequest, character: Character, key: str, fallback_url: str
+) -> HttpResponseRedirect:
+    """Continue setup after a save that completed the current step."""
+    if character.setup_open:
+        rows = steps(character)
+        if any(row.key == key and row.done for row in rows):
+            step = _after(rows, key)
+            return HttpResponseRedirect(step.url if step else hub_url(character))
+    return HttpResponseRedirect(fallback_url)
