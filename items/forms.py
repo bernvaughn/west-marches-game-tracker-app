@@ -11,7 +11,7 @@ from django.utils.html import format_html
 
 from ledger.coins import CoinsField
 
-from . import armor, rarity
+from . import armor, rarity, weapons
 from .coin_range import validate_coin_range
 from .enchanting import GeneratedItemLocked, ensure_hand_editable
 from .leaves_behind import (
@@ -134,6 +134,13 @@ class ItemForm(forms.ModelForm):
         help_text="How many of the empty item each consumed unit leaves (1-99).",
     )
 
+    weapon_properties = forms.MultipleChoiceField(
+        required=False,
+        choices=weapons.WEAPON_PROPERTIES,
+        label="Properties",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
+    )
+
     class Meta:
         model = Item
         fields = [
@@ -154,6 +161,14 @@ class ItemForm(forms.ModelForm):
             "armor_base_ac",
             "armor_dex",
             "ac_bonus",
+            "weapon_category",
+            "damage_dice",
+            "damage_type",
+            "versatile_dice",
+            "weapon_properties",
+            "range_normal_ft",
+            "range_long_ft",
+            "mastery",
             "coins_min",
             "coins_max",
             "coins_round",
@@ -178,6 +193,14 @@ class ItemForm(forms.ModelForm):
             "armor_base_ac",
             "armor_dex",
             "ac_bonus",
+            "weapon_category",
+            "damage_dice",
+            "damage_type",
+            "versatile_dice",
+            "weapon_properties",
+            "range_normal_ft",
+            "range_long_ft",
+            "mastery",
             "coins_min",
             "coins_max",
             "coins_round",
@@ -197,6 +220,13 @@ class ItemForm(forms.ModelForm):
                 attrs={"min": armor.BASE_MIN, "max": armor.BASE_MAX, "class": "form-control"}
             ),
             "armor_dex": forms.Select(),
+            "weapon_category": forms.Select(),
+            "damage_dice": forms.TextInput(attrs={"class": "form-control"}),
+            "damage_type": forms.Select(),
+            "versatile_dice": forms.TextInput(attrs={"class": "form-control"}),
+            "range_normal_ft": forms.NumberInput(attrs={"class": "form-control"}),
+            "range_long_ft": forms.NumberInput(attrs={"class": "form-control"}),
+            "mastery": forms.Select(),
             "ac_bonus": forms.NumberInput(
                 attrs={
                     "min": armor.BONUS_MIN,
@@ -210,6 +240,13 @@ class ItemForm(forms.ModelForm):
             "armor_base_ac": "Base AC",
             "armor_dex": "Dexterity rule",
             "ac_bonus": "AC bonus (shield, ring or magic armor)",
+            "weapon_category": "Category",
+            "damage_dice": "Damage dice",
+            "damage_type": "Damage type",
+            "versatile_dice": "Versatile damage dice",
+            "range_normal_ft": "Normal range (ft)",
+            "range_long_ft": "Long range (ft)",
+            "mastery": "Mastery",
         }
 
     ADVANCED_FIELDS = (
@@ -224,8 +261,19 @@ class ItemForm(forms.ModelForm):
 
     ARMOR_FIELDS = ("armor_base_ac", "armor_dex", "ac_bonus")
 
+    WEAPON_FIELDS = (
+        "weapon_category",
+        "damage_dice",
+        "damage_type",
+        "versatile_dice",
+        "weapon_properties",
+        "range_normal_ft",
+        "range_long_ft",
+        "mastery",
+    )
+
     def basic_fields(self):
-        hidden = self.ADVANCED_FIELDS + self.ARMOR_FIELDS
+        hidden = self.ADVANCED_FIELDS + self.ARMOR_FIELDS + self.WEAPON_FIELDS
         return [f for f in self.visible_fields() if f.name not in hidden]
 
     def armor_fields(self):
@@ -233,6 +281,16 @@ class ItemForm(forms.ModelForm):
 
     def armor_open(self):
         return any(bf.errors or bf.value() not in (None, "") for bf in self.armor_fields())
+
+    def weapon_fields(self):
+        return [self[name] for name in self.WEAPON_FIELDS if name in self.fields]
+
+    def weapon_open(self):
+        return any(bf.errors or bf.value() not in (None, "", []) for bf in self.weapon_fields())
+
+    def clean_weapon_properties(self):
+        picked = set(self.cleaned_data["weapon_properties"])
+        return ",".join(key for key, _ in weapons.WEAPON_PROPERTIES if key in picked)
 
     def advanced_fields(self):
         return [self[name] for name in self.ADVANCED_FIELDS if name in self.fields]
@@ -252,6 +310,11 @@ class ItemForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.club = club
         self.fields["armor_dex"].choices = [("", "Not armor"), *armor.DEX_RULES]
+        self.fields["weapon_category"].choices = [("", "Not a weapon"), *weapons.WEAPON_CATEGORIES]
+        self.fields["damage_type"].choices = [("", "—"), *weapons.DAMAGE_TYPES]
+        self.fields["mastery"].choices = [("", "—"), *weapons.MASTERIES]
+        if not self.is_bound:
+            self.initial["weapon_properties"] = weapons.property_keys(self.instance)
         if self.instance.club_id is None:
             self.instance.club = club
         # Leaves-behind picker: active items of this club, never the item
