@@ -1,20 +1,20 @@
 <div class="wm-choice-preview mt-2" role="region" aria-label="Preview of {{ card.feature.name }}">
   {% if card.preview.description %}<p>{{ card.preview.description|linebreaksbr }}</p>{% endif %}
-  {% if card.preview.effects %}
-  <ul class="small">{% for text in card.preview.effects %}<li>{{ text }}</li>{% endfor %}</ul>
+  {% if card.preview.grants %}
+  <p class="small fw-semibold mb-1">What it gives you</p>
+  <ul class="small">{% for text in card.preview.grants %}<li>{{ text }}</li>{% endfor %}</ul>
   {% endif %}
-  {% if card.parts_form %}{% include "character_build/_choice_parts.html" %}{% endif %}
-  {% if card.preview.errors %}
+  {% if card.preview.hint %}
+  <p class="small text-muted">{{ card.preview.hint }}</p>
+  {% elif card.preview.errors %}
   <div class="alert alert-danger" role="alert">{% for e in card.preview.errors %}<div>{{ e }}</div>{% endfor %}</div>
-  {% endif %}
-  {% if card.preview.changes %}
+  {% elif card.preview.rows %}
   <ul class="small list-unstyled wm-choice-changes" aria-label="What this changes">
-    {% for c in card.preview.changes %}
-    <li>{{ c.label }}: {{ c.before|default_if_none:"—" }} &rarr; {{ c.after|default_if_none:"—" }}</li>
+    {% for label, before, after in card.preview.rows %}
+    <li>{{ label }}: <span class="wm-choice-values">{{ before }} → <mark>{{ after }}</mark></span><span class="visually-hidden"> changed</span></li>
     {% endfor %}
   </ul>
   {% else %}
-  {% if not card.preview.errors %}<p class="small text-muted">No numbers change yet.</p>{% endif %}
+  <p class="small text-muted">None of your numbers change.</p>
   {% endif %}
-  <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Confirm</button>
 </div>

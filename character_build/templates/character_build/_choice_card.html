@@ -1,5 +1,11 @@
 {% with form=card.form feature=card.feature %}
-<div id="{{ card.anchor }}" class="wm-choice-card wm-form">
+<div id="{{ card.anchor }}" class="wm-choice-card wm-form"
+     {% if card.allowed or card.parts_only %}
+     hx-post="{{ request.path }}" hx-trigger="change"
+     hx-vals='{"preview": "{{ card.key }}"}' hx-sync="this:replace"
+     hx-target="#{{ card.anchor }}-live" hx-select="#{{ card.anchor }}-live"
+     hx-swap="outerHTML" hx-select-oob="#{{ card.anchor }}-status:innerHTML" hx-disinherit="*"
+     {% endif %}>
   <fieldset>
     <legend>
       {{ feature.name }}{% if feature.choice_count > 1 %} <small>(choice {{ card.number }} of {{ feature.choice_count }})</small>{% endif %}
@@ -7,18 +13,11 @@
     </legend>
     {% if feature.description %}<p>{{ feature.description|linebreaksbr }}</p>{% endif %}
     {% if card.parts_only and card.picked_text %}<p><strong>Your pick:</strong> {{ card.picked_text }}</p>{% endif %}
-    {% if form.non_field_errors or form.errors %}
-    <div class="alert alert-danger" role="alert" id="{{ card.anchor }}-errors">
-      {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
-      {% for e in form.value.errors %}<div>{{ e }}</div>{% endfor %}
-      {% for e in form.note.errors %}<div>{{ e }}</div>{% endfor %}
-    </div>
-    {% endif %}
     {% if card.parts_only %}
     {% elif not card.allowed %}
     <p class="text-muted wm-choice-unavailable">Not available yet. Ask your club admin to add it, then choose here.</p>
     {% elif form.fields.value.widget.input_type == "radio" %}
-    <div role="radiogroup" aria-label="{{ feature.name }}" {% if form.errors %}aria-describedby="{{ card.anchor }}-errors"{% endif %}>
+    <div role="radiogroup" aria-label="{{ feature.name }}" {% if card.form_errors %}aria-describedby="{{ card.anchor }}-errors"{% endif %}>
       {% for radio in form.value %}
       <div class="form-check wm-choice-option">
         {{ radio.tag }}
@@ -40,10 +39,25 @@
       {{ form.note }}
     </div>
     {% endif %}
-    {% if card.preview %}{% include "character_build/_choice_preview.html" %}
-    {% elif card.parts_form %}{% include "character_build/_choice_parts.html" %}{% endif %}
+    <div id="{{ card.anchor }}-live">
+      {% if card.form_errors %}
+      <div class="alert alert-danger" role="alert" id="{{ card.anchor }}-errors">
+        {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+        {% for e in form.value.errors %}<div>{{ e }}</div>{% endfor %}
+        {% for e in form.note.errors %}<div>{{ e }}</div>{% endfor %}
+      </div>
+      {% endif %}
+      {% if card.parts_form %}
+        {% if not card.parts_only %}
+        <input type="hidden" name="{{ form.prefix }}-parts-for" value="{{ card.parts_value }}">
+        {% endif %}
+        {% include "character_build/_choice_parts.html" %}
+      {% endif %}
+      {% if card.preview %}{% include "character_build/_choice_preview.html" %}{% endif %}
+    </div>
+    <div id="{{ card.anchor }}-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ card.preview.status_text|default:"" }}</div>
     <div class="wm-choice-actions">
-      {% if card.allowed or card.parts_only %}<button type="submit" name="preview" value="{{ card.key }}" class="btn btn-outline-secondary btn-sm">Preview</button>{% endif %}
+      {% if card.allowed or card.parts_only %}<button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Confirm</button>{% endif %}
       {% if card.waiting %}<button type="submit" name="restore" value="{{ card.key }}" class="btn btn-link">Put back</button>
       {% else %}<button type="submit" name="defer" value="{{ card.key }}" class="btn btn-link">Decide later</button>{% endif %}
     </div>
