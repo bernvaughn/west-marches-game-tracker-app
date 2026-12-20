@@ -1003,6 +1003,7 @@ Next round: 162
 | U841 | The sheet shows a while-on effect as a note and adds nothing to a total | [round-158-feature-states.md](round-158-feature-states.md) |
 | U842 | A play copy snapshot lists each feature state and each timed pick with the numbers they change | [round-158-feature-states.md](round-158-feature-states.md) |
 | U843 | A club admin picks from twenty shopkeeper silhouettes | [round-159-more-shopkeeper-silhouettes.md](round-159-more-shopkeeper-silhouettes.md) |
+| U844 | A player finds every number in tabs on the play copy | [round-160-play-copy-tabs.md](round-160-play-copy-tabs.md) |
 | U845 | A club admin sets a species' size and its swim, fly and climb speeds | [round-161-species-size-and-speeds.md](round-161-species-size-and-speeds.md) |
 | U846 | SRD species come with their SRD size | [round-161-species-size-and-speeds.md](round-161-species-size-and-speeds.md) |
 | U847 | An agent reads and proposes a species' walking speed, sizes and other speeds | [round-161-species-size-and-speeds.md](round-161-species-size-and-speeds.md) |
@@ -1183,6 +1184,7 @@ Next round: 162
 - [round-157-pick-a-tool.md](round-157-pick-a-tool.md): Round 157: Pick a tool from a feature (2026-12-20)
 - [round-158-feature-states.md](round-158-feature-states.md): Round 158: Feature states and timed picks (2026-12-20)
 - [round-159-more-shopkeeper-silhouettes.md](round-159-more-shopkeeper-silhouettes.md): Round 159: More shopkeeper silhouettes (2026-12-20)
+- [round-160-play-copy-tabs.md](round-160-play-copy-tabs.md): Round 160: The play copy in tabs (2026-12-20)
 - [round-161-species-size-and-speeds.md](round-161-species-size-and-speeds.md): Round 161: Species size and swim, fly and climb speeds (2026-12-20)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

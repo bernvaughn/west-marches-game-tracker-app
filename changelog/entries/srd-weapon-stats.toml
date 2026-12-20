@@ -1,0 +1,3 @@
+summary = "New clubs now get SRD weapon damage, properties, range and category on their weapon items. Existing clubs get them from the catch-up list, and weapon data a club set stays as it is."
+audience = "admin"
+stories = ["U836"]

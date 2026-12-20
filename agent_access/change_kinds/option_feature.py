@@ -58,6 +58,8 @@ FEATURE_KEYS = (
     "resource",
     "formulas",
     "edition",
+    "state_name",
+    "choice_timing",
     "effects",
     "options",
     "spells",
@@ -274,6 +276,8 @@ def feature_fields(feature) -> dict:
         "resource": feature.resource,
         "formulas": list(feature.formulas or []),
         "edition": feature.edition,
+        "state_name": feature.state_name,
+        "choice_timing": feature.choice_timing,
         "effects": list(feature.effects or []),
         "options": option_rows(feature),
         "spells": _spell_rows(feature),
@@ -288,6 +292,8 @@ def _state(d):
             "grants_tools": [],
             "restore_with": {},
             "resource": "",
+            "state_name": "",
+            "choice_timing": "build",
             **number_defaults(),
             **d,
         }
@@ -322,6 +328,10 @@ def find_feature(club, feature_id, *, for_update=False):
     return (qs.select_for_update() if for_update else qs).first()
 
 
+def _text(value) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _unknown(raw, allowed, errors):
     unknown = set(raw.keys()) - allowed
     if unknown:
@@ -341,7 +351,7 @@ def _check_extras(raw, errors):
         errors["name"] = "Name is required."
     if "class_role" in raw and not isinstance(raw["class_role"], str):
         errors["class_role"] = "Class role must be text."
-    for key in ("uses_kind", "uses_ability", "recharge", "resource"):
+    for key in ("uses_kind", "uses_ability", "recharge", "resource", "state_name", "choice_timing"):
         if key in raw and not isinstance(raw[key], str):
             errors[key] = f"{key.replace('_', ' ').capitalize()} must be text."
     if "uses_count" in raw and not _is_whole(raw["uses_count"]):
@@ -353,8 +363,11 @@ def _check_extras(raw, errors):
             errors[key] = f"{key.capitalize()} must be a list."
 
 
-def clean_options(value, errors) -> list[dict] | None:
-    """Return cleaned options, or None after adding errors under `options`."""
+def clean_options(value, errors, state_name="") -> list[dict] | None:
+    """Return cleaned options, or None after adding errors under `options`.
+
+    `state_name` is the feature's state name, which a while_on effect needs.
+    """
     from character_options import effects, rules
 
     if not isinstance(value, list):
@@ -388,7 +401,9 @@ def clean_options(value, errors) -> list[dict] | None:
         item = {"name": name, "description": desc}
         if "effects" in opt:
             normalized = effects.normalize(opt["effects"])
-            for message in effects.effect_errors(normalized, source_kind="option"):
+            for message in effects.effect_errors(
+                normalized, source_kind="option", state_name=state_name
+            ):
                 problems.append(f"Option {i}: {message}")
             item["effects"] = normalized
         cleaned.append(item)
@@ -421,6 +436,8 @@ def _normalise(raw_values) -> dict:
         out["formulas"] = rules.normalize_formulas(out["formulas"])
     if isinstance(out.get("name"), str):
         out["name"] = out["name"].strip()
+    if isinstance(out.get("state_name"), str):
+        out["state_name"] = out["state_name"].strip()
     return out
 
 
@@ -500,6 +517,8 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         **number_defaults(),
         "restore_with": {},
         "resource": "",
+        "state_name": "",
+        "choice_timing": "build",
         "formulas": [],
     }
     fields.update({k: raw[k] for k in _SCALAR_KEYS if k in raw and k != "edition"})
@@ -513,7 +532,10 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
     clash = None
     if source is not None and "name" not in errors:
         clash = _name_clash(club, source, fields["name"], edition)
-    if not any(k in errors for k in ("name", "description", "class_role", *_LIST_KEYS)):
+    if not any(
+        k in errors
+        for k in ("name", "description", "class_role", "state_name", "choice_timing", *_LIST_KEYS)
+    ):
         _rule_errors(club, source, fields, errors)
     if clash:
         errors["name"] = clash
@@ -524,7 +546,7 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
             errors.setdefault("choice_kind", "A subclass choice is only on a class feature.")
     options = None
     if "options" in raw:
-        options = clean_options(raw["options"], errors)
+        options = clean_options(raw["options"], errors, _text(fields["state_name"]))
     elif fields["choice_kind"] == "option":
         errors.setdefault("options", "A choice of kind option needs at least one option.")
     if options is not None:
@@ -801,6 +823,12 @@ def _uses_text(values) -> str:
     return feature_numbers.uses_summary(SimpleNamespace(**merged)) or "None"
 
 
+def _timing_text(key) -> str:
+    from character_options import rules
+
+    return dict(rules.CHOICE_TIMINGS).get(key, str(key))
+
+
 def _table_text(table) -> str:
     from character_options import feature_numbers
 
@@ -853,6 +881,8 @@ def diff_create(change) -> list[DiffRow]:
     if "spells" in p:
         rows.append(DiffRow("Spells", "—", spells_text(change.club, p["spells"])))
     rows.extend(_number_rows({}, p))
+    rows.append(DiffRow("State name", "—", fmt_value(p.get("state_name", ""))))
+    rows.append(DiffRow("Choice timing", "—", _timing_text(p.get("choice_timing", "build"))))
     rows.append(DiffRow("Effects", "—", _effects_text(p.get("effects"))))
     if p.get("options"):
         rows.append(DiffRow("Options", "—", _options_names(p["options"])))
@@ -882,7 +912,11 @@ def validate_update(club, raw: dict) -> dict:
     _check_extras(raw, errors)
     options = None
     if "options" in raw:
-        options = clean_options(raw["options"], errors)
+        if isinstance(raw.get("state_name"), str):
+            state_name = raw["state_name"].strip()
+        else:
+            state_name = feature.state_name if feature is not None else ""
+        options = clean_options(raw["options"], errors, state_name)
     edition = None
     if "edition" in raw:
         edition = clean_edition(raw["edition"], errors)
@@ -897,7 +931,17 @@ def validate_update(club, raw: dict) -> dict:
         clash = None
         if ("name" in raw or edition is not None) and "name" not in errors:
             clash = _name_clash(club, feature.source, merged["name"], merged["edition"], feature)
-        if not any(k in errors for k in ("name", "description", "class_role", *_LIST_KEYS)):
+        if not any(
+            k in errors
+            for k in (
+                "name",
+                "description",
+                "class_role",
+                "state_name",
+                "choice_timing",
+                *_LIST_KEYS,
+            )
+        ):
             _rule_errors(club, feature.source, merged, errors, instance=feature)
         if clash:
             errors["name"] = clash
@@ -937,7 +981,7 @@ def validate_update(club, raw: dict) -> dict:
             cleaned[k] = spells
         elif k == "name":
             cleaned[k] = merged["name"]
-        elif k in ("edition", "effects", "formulas"):
+        elif k in ("edition", "effects", "formulas", "state_name"):
             cleaned[k] = merged[k]
         else:
             cleaned[k] = raw[k]
@@ -1143,6 +1187,18 @@ def diff_update(change) -> list[DiffRow]:
     if "description" in p:
         rows.append(
             DiffRow("Description", fmt_value(b.get("description")), fmt_value(p["description"]))
+        )
+    if "state_name" in p:
+        rows.append(
+            DiffRow("State name", fmt_value(b.get("state_name")), fmt_value(p["state_name"]))
+        )
+    if "choice_timing" in p:
+        rows.append(
+            DiffRow(
+                "Choice timing",
+                _timing_text(b.get("choice_timing")),
+                _timing_text(p["choice_timing"]),
+            )
         )
     if "sort_order" in p:
         rows.append(DiffRow("Sort order", str(b.get("sort_order")), str(p["sort_order"])))

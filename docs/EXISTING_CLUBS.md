@@ -34,6 +34,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | Advantage on initiative for SRD Feral Instinct (2014, 2024) and Remarkable Athlete (2024) | 2026-12-18 (U715) | `seed_srd_features --all --apply` | `srd_initiative_advantage` |
 | SRD armor and shield AC numbers | 2026-12-18 (U732) | `seed_item_armor --all --apply` | `srd_item_armor` |
+| SRD weapon damage, properties, range and category | 2026-12-20 (U836) | `seed_item_weapons --all --apply` | `srd_item_weapons` |
 | AC formulas for SRD Unarmored Defense (both editions) and Draconic Resilience (both editions) | 2026-12-18 (U732) | `seed_srd_features --all --apply` | `srd_ac_formulas` |
 | Hit die on the twelve SRD classes | 2026-12-18 (U740) | `seed_srd_features --all --apply` | `srd_hit_dice` |
 | Walking speed on SRD species | 2026-12-20 (U831) | `seed_srd_features --all --apply` | `srd_species_speeds` |

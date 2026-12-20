@@ -300,6 +300,7 @@ def _reference(character, state, shown):
             {"label": r.label, "modifier": r.modifier_text, "proficient": r.proficient}
             for r in build_module.skill_rows(character, build=state)
         ],
+        "tools": [{"label": r.label} for r in build_module.tool_rows(character, build=state)],
         "casting": [
             {
                 "label": s.label,
