@@ -10,6 +10,9 @@ from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 
+from items.models import Item, ItemTag
+from ledger.services import Line, record
+from player_characters.junk import set_junk
 from player_characters.models import Character
 from player_items.models import PlayerItem
 
@@ -117,7 +120,11 @@ def test_phone_rows_are_compact_with_actions_on_the_row(transactional_db, live_s
         assert row["overChips"] == 0, f"{row['name']}: chip under the menu cell"
         assert row["split"] == [], f"{row['name']}: word broken inside {row['split']}"
         assert row["actionsTop"] < row["nameBottom"], f"{row['name']}: actions below name"
-        assert row["height"] <= 100, f"{row['name']}: row {row['height']}px tall"
+        # Phones give the name column the remaining width after the fixed
+        # quantity column, so a wrapped quest chip (Parchment, ~125 px) can make
+        # a row taller than on the old squeezed layout. 140 px keeps the
+        # compact-row intent while allowing that intended wrap.
+        assert row["height"] <= 140, f"{row['name']}: row {row['height']}px tall"
         if not row["chips"]:
             assert row["height"] <= 60, f"{row['name']}: plain row {row['height']}px tall"
         assert row["actions"], f"{row['name']}: no actions"
@@ -143,6 +150,130 @@ def test_divider_shows_across_the_table(transactional_db, live_server, width):
     assert divider is not None
     assert divider["width"] >= divider["table"] - 1
     assert divider["border"] == "2px"
+
+
+# Every pill of every row: name box vs name text, pill boxes vs name text,
+# quantity box position. Tags must wrap under the name, never over it.
+MEASURE_TAGS = """
+() => {
+  const rows = [];
+  for (const row of document.querySelectorAll(
+    '.wm-sheet-inventory tbody tr:not(.wm-inventory-divider)'
+  )) {
+    const name = row.querySelector('.wm-sheet-item-name');
+    const nr = name.getBoundingClientRect();
+    const pills = Array.from(row.querySelectorAll('.wm-trait, .wm-trait-more, .wm-badge'))
+      .map(el => el.getBoundingClientRect())
+      .map(r => ({top: Math.round(r.top), bottom: Math.round(r.bottom),
+                  left: Math.round(r.left), right: Math.round(r.right)}));
+    const owned = row.querySelector('.wm-sheet-owned-inline');
+    const or = owned ? owned.getBoundingClientRect() : null;
+    rows.push({
+      name: name.textContent.trim(),
+      nameWidth: Math.round(nr.width),
+      nameScrollWidth: Math.round(name.scrollWidth),
+      nameTop: Math.round(nr.top),
+      nameBottom: Math.round(nr.bottom),
+      nameLeft: Math.round(nr.left),
+      nameRight: Math.round(nr.right),
+      pills,
+      ownedRight: or ? Math.round(or.right) : null,
+      ownedTop: or ? Math.round(or.top) : null,
+      height: Math.round(row.getBoundingClientRect().height),
+    });
+  }
+  return rows;
+}
+"""
+
+
+@pytest.mark.browser
+@pytest.mark.story("U771")
+@pytest.mark.parametrize("width", [360, 390])
+def test_many_tags_never_cover_the_name(transactional_db, live_server, width):
+    """Tags wrap under a long item name; the quantity stays fixed top right."""
+    call_command("seed_demo", verbosity=0)
+    character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
+
+    # Long name, three tags, three units, all of them junk.
+    long_item, _ = Item.objects.get_or_create(
+        club=character.club, name="Frozen Whitefish from the Winter Lake"
+    )
+    for tag_name in ("camp and food", "food and drink", "winter"):
+        tag, _ = ItemTag.objects.get_or_create(club=character.club, name=tag_name)
+        long_item.tags.add(tag)
+    record(character, "adjustment", [Line(item=long_item, quantity=3)])
+    set_junk(character, long_item, 3, character.owner.user)
+
+    # Quarterstaff with three tags.
+    quarterstaff, _ = Item.objects.get_or_create(club=character.club, name="Quarterstaff")
+    for tag_name in ("simple", "versatile", "weapon"):
+        tag, _ = ItemTag.objects.get_or_create(club=character.club, name=tag_name)
+        quarterstaff.tags.add(tag)
+    record(character, "adjustment", [Line(item=quarterstaff, quantity=1)])
+
+    client = Client()
+    client.force_login(character.owner.user)
+    session_id = client.cookies["sessionid"].value
+    url = live_server.url + reverse("characters:detail", args=["demo", character.pk])
+
+    # Everything that touches the database happens before Playwright starts.
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(url)
+            page.wait_for_load_state("networkidle")
+            rows = page.evaluate(MEASURE_TAGS)
+        finally:
+            browser.close()
+
+    assert rows
+
+    def named(needle):
+        for row in rows:
+            if needle in row["name"]:
+                return row
+        raise AssertionError(f"no row containing {needle!r} in {[r['name'] for r in rows]}")
+
+    named("Frozen Whitefish")
+    named("Quarterstaff")
+    named("Torch")
+
+    # The name box is never narrower than its text, in every row.
+    for row in rows:
+        assert row["nameScrollWidth"] <= row["nameWidth"] + 1, row["name"]
+
+    # No pill crosses the name box, in every row: tags wrap under or beside it.
+    for row in rows:
+        for pill in row["pills"]:
+            assert not (
+                pill["right"] > row["nameLeft"] + 1
+                and pill["left"] < row["nameRight"] - 1
+                and pill["bottom"] > row["nameTop"] + 1
+                and pill["top"] < row["nameBottom"] - 1
+            ), f"{row['name']}: pill {pill} overlaps name box"
+
+    # The quantity's right edge is the same in every row: fixed on the right.
+    rights = [row["ownedRight"] for row in rows if row["ownedRight"] is not None]
+    assert rights
+    assert max(rights) - min(rights) <= 1, rights
+
+    # The quantity's top is above the name's bottom in every row.
+    for row in rows:
+        if row["ownedTop"] is not None:
+            assert row["ownedTop"] <= row["nameBottom"] + 1, row["name"]
+
+    # A plain row stays short. Torch carries the "lighting" tag: at 360 px the
+    # name and the tag no longer fit side by side, so the tag wraps under the
+    # name and the row grows to two lines -- that is intended. At 390 px it
+    # fits on one line.
+    max_height = 60 if width == 390 else 90
+    assert named("Torch")["height"] <= max_height, named("Torch")
 
 
 @pytest.mark.browser

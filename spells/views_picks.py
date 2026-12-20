@@ -81,7 +81,7 @@ def _spell_blocks(request, character, membership, state, form, picked):
                 "granted": [
                     {
                         "spell": g.spell,
-                        "from": g.subclass.name,
+                        "from": g.from_name,
                         "own": casting.own_number(g.spell, source, worked),
                     }
                     for g in sorted(granted, key=lambda g: (g.spell.level, g.spell.name))
@@ -99,7 +99,7 @@ def _spell_blocks(request, character, membership, state, form, picked):
 
 def _from(expanded, key, spell):
     grant = expanded.get((key, spell.pk))
-    return grant.subclass.name if grant is not None else ""
+    return grant.from_name if grant is not None else ""
 
 
 def _pick_row(request, pick, membership, now):
@@ -120,7 +120,7 @@ def _render(request, character, *, form=None, preview=None, preview_problems=(),
         p.character = character
     can_choose = pick_service.may_choose(membership, character)
     if can_choose and form is None:
-        form = _form(character, sources, picked)
+        form = _form(character, sources, picked, membership, state)
     keys = {s.key for s in sources}
     ctx = {
         "character": character,
@@ -144,15 +144,19 @@ def _render(request, character, *, form=None, preview=None, preview_problems=(),
     return render(request, "spells/choose.html", ctx, status=status)
 
 
-def _form(character, sources, picked, data=None):
+def _form(character, sources, picked, membership, state, data=None):
     have = {(p.source_key, p.spell_id) for p in picked}
     offers = []
     spells = {}
+    granted = grants.for_character(character, build=state)
+    can_correct = hit_points.can_correct(membership, character)
     for source in sources:
+        if not can_correct and picks.is_grant_only(source, granted):
+            continue
         for list_name, _title in LISTS:
             found = [
                 s
-                for s in picks.available(character, source, list_name)
+                for s in picks.available(character, source, list_name, build=state)
                 if (source.key, s.pk) not in have
             ]
             offers.append((source, list_name, found))
@@ -173,7 +177,9 @@ def choose(request, club_slug, pk):
         raise PermissionDenied
     state = load_build(character)
     picked = list(picks.for_character(character))
-    form = _form(character, casting.sources(character, build=state), picked, request.POST)
+    form = _form(
+        character, casting.sources(character, build=state), picked, membership, state, request.POST
+    )
     try:
         if not form.is_valid():
             raise ValidationError("Check the spells you ticked.")

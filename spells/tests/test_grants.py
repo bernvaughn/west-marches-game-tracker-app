@@ -137,8 +137,8 @@ def test_reader_filters_and_deduplicates_in_one_query(
     with django_assert_num_queries(1):
         found = grants.for_character(hero, build=build)
         assert [
-            (g.source_key, g.spell, g.feature, g.subclass, g.always_prepared) for g in found
-        ] == [(f"class-{wizard.pk}", spell, extra, feature.subclass, True)]
+            (g.source_key, g.spell, g.feature, g.from_name, g.always_prepared) for g in found
+        ] == [(f"class-{wizard.pk}", spell, extra, feature.subclass.name, True)]
 
     hero.level += 1
     assert {g.spell.name for g in grants.for_character(hero)} == {"Light", "Later"}
