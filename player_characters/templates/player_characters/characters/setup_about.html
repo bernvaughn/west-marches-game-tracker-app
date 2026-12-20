@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load static accounts_tags setup_tags %}
+{% block title %}About {{ character.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="About your character" subtitle=character.name back_url=sheet_url back_label="Back to sheet" %}
+{% setup_progress character "about" %}
+{% flash_messages %}
+{% include "components/card_open.html" %}
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  {{ form }}
+  {% setup_actions character "about" "Save" %}
+</form>
+{% include "components/card_close.html" %}
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>{% endblock %}
