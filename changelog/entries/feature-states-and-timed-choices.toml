@@ -1,0 +1,4 @@
+summary = "A club admin or agent can give a feature a state name, such as Shifted, and say when its choice is made again: at each use or after each long rest."
+audience = "admin"
+stories = ["A116"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]

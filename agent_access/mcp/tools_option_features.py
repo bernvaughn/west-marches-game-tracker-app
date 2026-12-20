@@ -54,6 +54,8 @@ def propose_option_feature(
     spells: list[dict[str, Any]] | None = None,
     restore_with: dict[str, Any] | None = None,
     resource: str = "",
+    state_name: str | None = None,
+    choice_timing: str | None = None,
 ) -> dict[str, Any]:
     """Propose a new feature of a species, class, subclass or background.
 
@@ -114,6 +116,14 @@ def propose_option_feature(
     describe_mcp topic character_build. Each option may hold `effects`. Left
     out on an update, the effects and the option effects stay.
 
+    `state_name` names a state the feature can be in, such as Shifted,
+    Withdrawn or Revealed (30 chars). A `while_on` effect on an option needs
+    it. Left out, none is set.
+    `choice_timing` says when a pick is made: build (at character build),
+    use (again at each use) or long_rest (again after each long rest). Only the choice
+    kinds option, skill, expertise, tool and skill_tool may use another
+    timing than build.
+
     `edition` is 2014, 2024 or both ("" is both). Names clash only within an
     edition. The source must cover the edition: a 2024 source takes only 2024
     features. Left out, the feature takes its source's edition.
@@ -153,6 +163,8 @@ def propose_option_feature(
             "spells": spells,
             "effects": effects,
             "edition": edition,
+            "state_name": state_name,
+            "choice_timing": choice_timing,
         },
         note,
         idempotency_key,
@@ -190,6 +202,8 @@ def propose_option_feature_update(
     spells: list[dict[str, Any]] | None = None,
     restore_with: dict[str, Any] | None = None,
     resource: str | None = None,
+    state_name: str | None = None,
+    choice_timing: str | None = None,
 ) -> dict[str, Any]:
     """Propose a change to a feature.
 
@@ -248,6 +262,14 @@ def propose_option_feature_update(
     describe_mcp topic character_build. Each option may hold `effects`. Left
     out on an update, the effects and the option effects stay.
 
+    `state_name` names a state the feature can be in, such as Shifted,
+    Withdrawn or Revealed (30 chars). A `while_on` effect on an option needs
+    it. Send "" to clear it.
+    `choice_timing` says when a pick is made: build (at character build),
+    use (again at each use) or long_rest (again after each long rest). Only the choice
+    kinds option, skill, expertise, tool and skill_tool may use another
+    timing than build.
+
     `edition` is 2014, 2024 or both ("" is both). Names clash only within an
     edition. The source must cover the edition: a 2024 source takes only 2024
     features. Left out, it keeps its edition. A change that hides the
@@ -287,6 +309,8 @@ def propose_option_feature_update(
             "spells": spells,
             "effects": effects,
             "edition": edition,
+            "state_name": state_name,
+            "choice_timing": choice_timing,
         },
         note,
         idempotency_key,

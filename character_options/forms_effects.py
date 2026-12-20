@@ -189,7 +189,7 @@ class BaseEffectFormSet(forms.BaseFormSet):
                 taken.add(ids[n])
         return ids
 
-    def collect(self, *, source_kind, choice_kind=""):
+    def collect(self, *, source_kind, choice_kind="", state_name=""):
         """Return the effects list, or None when a row is wrong.
 
         Each message from ``effect_errors`` lands on its row. Other messages land on the set.
@@ -204,7 +204,7 @@ class BaseEffectFormSet(forms.BaseFormSet):
             [self._row(form.cleaned_data, eid) for form, eid in zip(kept, ids, strict=True)]
         )
         problems = effect_rules.effect_errors(
-            effects, source_kind=source_kind, choice_kind=choice_kind
+            effects, source_kind=source_kind, choice_kind=choice_kind, state_name=state_name
         )
         for message in problems:
             found = _ROW_MESSAGE.match(message)
