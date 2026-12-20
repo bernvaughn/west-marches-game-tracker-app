@@ -8,7 +8,7 @@ from character_options.editions import edition_q
 from core import request_memo
 from player_characters import life
 
-from . import casting
+from . import casting, grants
 from .models import CharacterSpell, Spell
 
 
@@ -37,7 +37,7 @@ def counts_for(characters):
     return found
 
 
-def available(character, source, list):
+def available(character, source, list, *, build=None):
     """Return the spells a source may pick for a list (``cantrip`` or ``spell``).
 
     Active spells of the character's edition. A spell with no classes goes to every source,
@@ -51,8 +51,17 @@ def available(character, source, list):
         spells = spells.filter(level=0)
     else:
         spells = spells.filter(level__gte=1, level__lte=casting.max_spell_level(source))
+    expanded = []
+    always_prepared = []
+    if source.class_id is not None:
+        for grant in grants.for_character(character, build=build):
+            if grant.source_key == source.key:
+                (always_prepared if grant.always_prepared else expanded).append(grant.spell.pk)
     if source.list_class_id is not None:
-        spells = spells.filter(Q(classes=source.list_class_id) | Q(classes__isnull=True))
+        spells = spells.filter(
+            Q(classes=source.list_class_id) | Q(classes__isnull=True) | Q(pk__in=expanded)
+        )
+    spells = spells.exclude(pk__in=always_prepared)
     return spells.distinct().order_by("level", "name")
 
 

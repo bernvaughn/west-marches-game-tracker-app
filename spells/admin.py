@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import CharacterSpell, CharacterSpellChange, Spell
+from .models import CharacterSpell, CharacterSpellChange, FeatureSpell, Spell
 
 
 @admin.register(Spell)
@@ -10,6 +10,11 @@ class SpellAdmin(admin.ModelAdmin):
     search_fields = ["name"]
     raw_id_fields = ["club"]
     filter_horizontal = ["classes"]
+
+
+@admin.register(FeatureSpell)
+class FeatureSpellAdmin(admin.ModelAdmin):
+    raw_id_fields = ["feature", "spell"]
 
 
 @admin.register(CharacterSpell)

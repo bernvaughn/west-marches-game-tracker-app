@@ -52,7 +52,7 @@ def _need_note(note):
     return note
 
 
-def _check_picks(locked, by_key, found, new):
+def _check_picks(locked, by_key, found, new, *, build):
     """Return ``[(source, list, spell)]`` for the picks. Raise for a bad pick."""
     seen = set()
     out = []
@@ -71,7 +71,7 @@ def _check_picks(locked, by_key, found, new):
             raise ValidationError("You already picked that spell for this source.")
         if (source_key, list_name) not in cache:
             cache[(source_key, list_name)] = {
-                s.pk: s for s in picks.available(locked, source, list_name)
+                s.pk: s for s in picks.available(locked, source, list_name, build=build)
             }
         spell = cache[(source_key, list_name)].get(int(spell_id))
         if spell is None:
@@ -116,7 +116,7 @@ def choose(character, new, *, by):
         by_key = {s.key: s for s in casting.sources(locked, build=state)}
         existing = list(CharacterSpell.objects.filter(character=locked))
         found = {(p.source_key, p.spell_id) for p in existing}
-        chosen = _check_picks(locked, by_key, found, new)
+        chosen = _check_picks(locked, by_key, found, new, build=state)
         limit = limits(locked, build=state)
         counts = {}
         for p in existing:
@@ -186,6 +186,7 @@ def preview(character, new, *, build=None):
         by_key,
         {(p.source_key, p.spell_id) for p in picks.for_character(character)},
         new,
+        build=state,
     )
     over = _over_limit(by_key, limit, counts, chosen)
     blocks = []
