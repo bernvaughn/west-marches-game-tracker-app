@@ -125,7 +125,8 @@ def test_resistance_sources_fit_sheet_at_mobile_and_desktop_widths(
         page.context.add_cookies(
             [{"name": "sessionid", "value": session_id, "url": live_server.url}]
         )
-        assert page.goto(live_server.url + sheet_url(hero)).ok
+        response = page.goto(live_server.url + sheet_url(hero))
+        assert response is not None and response.ok
         sources = page.locator(".wm-build-resistance-list .wm-build-src")
         assert sources.count() == 2
         for width in (390, 1280):
