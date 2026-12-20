@@ -43,6 +43,13 @@ def set_temp(state, amount):
     return new
 
 
+def gain_temp(state, amount):
+    """Gain temp HP. Temp HP does not stack, so keep the higher number."""
+    new = _new(state)
+    new["temp_hp"] = max(new["temp_hp"], amount)
+    return new
+
+
 def spend(state, key, count):
     return spend_many(state, key, count, 1)
 

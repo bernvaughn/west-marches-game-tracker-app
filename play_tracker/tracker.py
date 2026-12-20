@@ -40,6 +40,7 @@ class Box:
     restore_with: dict = field(default_factory=dict)
     resource: str = ""
     die: str = ""
+    temp_hp: int = 0
 
 
 @dataclass(frozen=True)
@@ -233,6 +234,7 @@ def _feature_boxes(character, state):
                 restore_with=dict(feature.restore_with or {}),
                 resource=feature.resource,
                 die=die,
+                temp_hp=build_feature_numbers.temp_hp_gain(feature, bonus)[0],
             )
         )
     boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 5))

@@ -25,7 +25,9 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Use flat_base with value 1 to 20 to set the whole base and ignore Dex. "
         "Target ac_base needs condition no_armor or no_armor_no_shield. "
         "Target spellcasting takes the casting ability as its key and one of full_caster, "
-        "half_caster, third_caster, pact_magic or no_slots as its amount.",
+        "half_caster, third_caster, pact_magic or no_slots as its amount. "
+        "Target temp_hp works on a feature only. Use amount proficiency_times with value 1 to 5, "
+        "or fixed with value 1 to 20.",
         None,
     ),
     # Spells
