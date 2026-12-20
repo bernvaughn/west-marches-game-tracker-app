@@ -131,6 +131,7 @@ class Context:
     worked: dict = dataclasses.field(default_factory=dict)
     worn: object = None
     gathered: dict = field(default_factory=dict, repr=False, compare=False)
+    on: frozenset = frozenset()
 
     def entries(self, target, key=""):
         """Return an ``Entry`` for each effect on a target, in build order."""
@@ -145,7 +146,7 @@ class Context:
                     effect_key,
                     source.obj,
                     condition,
-                    condition_holds(condition, self.worn),
+                    condition_holds(condition, self.worn, on=self.on, state_key=_state_key(source)),
                 )
             )
         return tuple(found)
@@ -221,12 +222,20 @@ def _load_worn(character, state):
     return None if loader is None else loader(character, state)
 
 
-def condition_holds(condition, worn):
-    """Return True or False for a condition, or None when the worn state is unknown."""
+def _state_key(source):
+    """Return the state key of the feature that holds a source."""
+    return f"state-{source.feature.pk}"
+
+
+def condition_holds(condition, worn, *, on=frozenset(), state_key=""):
+    """Return True or False for a condition, or None when the worn state is unknown.
+
+    ``while_on`` holds when ``state_key`` is in ``on``, the set of states that are on.
+    """
     if condition == "always":
         return True
     if condition == "while_on":
-        return False
+        return state_key in on
     if worn is None:
         return None
     return {
@@ -391,6 +400,14 @@ def _gather(state):
     return gathered
 
 
+def _while_note(source, effect, key):
+    """Return the note of a while-on effect that is off: "While Shifted: AC +1"."""
+    text = effect_rules.describe(
+        {k: v for k, v in effect.items() if k not in ("choose", "condition")} | {"key": key}
+    )
+    return f"While {source.feature.state_name}: {text}"
+
+
 def _line(ctx, kind, entry, new_levels=None):
     source, effect, key, multiple = entry
     amount = _amount(ctx, source, effect, multiple)
@@ -400,13 +417,23 @@ def _line(ctx, kind, entry, new_levels=None):
     if multiple > 1:
         detail += f" (chosen {multiple} times)"
     condition = effect.get("condition", "always")
+    holds = condition_holds(condition, ctx.worn, on=ctx.on, state_key=_state_key(source))
+    if condition == "while_on" and holds is not True:
+        return Line(
+            source.obj.name,
+            amount,
+            _while_note(source, effect, key),
+            False,
+            source.obj,
+            advantage=effect["amount"] == "advantage",
+        )
     if effect["amount"] == "advantage":
-        if condition != "always":
+        if condition != "always" and holds is not True:
             return Line(source.obj.name, None, _NEEDS[condition], False, source.obj)
         return Line(source.obj.name, None, detail, True, source.obj, advantage=True)
-    if condition != "always" and condition_holds(condition, ctx.worn) is not True:
+    if condition != "always" and holds is not True:
         return Line(source.obj.name, amount, _NEEDS[condition], False, source.obj)
-    if kind == HAND and not source.counts_on_hand:
+    if kind == HAND and not source.counts_on_hand and condition != "while_on":
         if new_levels is not None and effect["amount"] in ("per_level", "per_class_level"):
             count = (
                 sum(new_levels.values())
@@ -485,18 +512,19 @@ def _keys_of(target, state=None):
     return sorted(spec.keys) or [""]
 
 
-def _compute(state, bases=None, *, worn=_UNSET):
+def _compute(state, bases=None, *, worn=_UNSET, on=frozenset()):
     """Work out every sheet number from a build state. Reads no memo.
 
     ``bases`` maps a target to a (provider, kind) pair that replaces its registered base.
     ``worn`` is the worn state. When not given, the registered loader gives it.
+    ``on`` is the set of state keys that are on. The sheet passes none.
     """
     character = state.character
     if worn is _UNSET:
         worn = _load_worn(character, state)
     bonus = build_module.proficiency_bonus(state.total)
     gathered = _gather(state)
-    blank = Context(character, state, {}, {}, bonus, worn=worn, gathered=gathered)
+    blank = Context(character, state, {}, {}, bonus, worn=worn, gathered=gathered, on=on)
     base_scores = {
         key: _as_base(_BASES["ability"][0](blank, key)).value for key in _keys_of("ability")
     }
@@ -508,6 +536,7 @@ def _compute(state, bases=None, *, worn=_UNSET):
         bonus,
         worn=worn,
         gathered=gathered,
+        on=on,
     )
     result = {}
     for key in _keys_of("ability"):
@@ -522,6 +551,7 @@ def _compute(state, bases=None, *, worn=_UNSET):
         result,
         worn,
         gathered,
+        on,
     )
     targets = [t for t in _ORDER if t in _BASES and t != "ability"]
     targets += [t for t in _BASES if t not in _ORDER]
@@ -696,10 +726,17 @@ def preview(character, feature, slot, value, parts=None, *, build=None):
     ``pre_automation`` False. A new subclass pick does not add the subclass's features.
     ``feature`` with no choice kind holds parts only: pass ``value=None``.
     """
+    state = build if build is not None else _state_of(character)
+    before = _compute(state)
+    after = _compute(_with_pick(character, state, feature, slot, value, parts))
+    return _changes(before, after)
+
+
+def _with_pick(character, state, feature, slot, value, parts=None):
+    """Return a copy of a build state with one unsaved pick in it. Writes nothing."""
     from character_build import choices
     from character_build.models import CharacterChoice
 
-    state = build if build is not None else _state_of(character)
     pick = CharacterChoice(
         character=character,
         feature=feature,
@@ -725,14 +762,28 @@ def preview(character, feature, slot, value, parts=None, *, build=None):
         parts_slots = dict(state.parts_slots)
         parts_slots[feature.pk] = pick
         changed = dataclasses.replace(state, parts_slots=MappingProxyType(parts_slots))
-    before = _compute(state)
-    after = _compute(changed)
+    return changed
+
+
+def _changes(before, after):
     changes = []
     for key, number in after.items():
         old = before[key].total if key in before else None
         if old != number.total:
             changes.append(Change(number.label, old, number.total, number.target, number.key))
     return changes
+
+
+def numbers_with(character, *, build=None, on=frozenset(), pick=None):
+    """Return every sheet number with some states on and one unsaved pick made.
+
+    ``pick`` is ``(feature, value)``. Writes nothing and is never memoised.
+    """
+    state = build if build is not None else _state_of(character)
+    if pick is not None:
+        feature, value = pick
+        state = _with_pick(character, state, feature, 0, value)
+    return _compute(state, on=frozenset(on))
 
 
 def build_slot(feature, slot, pick):
@@ -751,6 +802,7 @@ __all__ = [
     "base_kind",
     "condition_holds",
     "hand_rule_total",
+    "numbers_with",
     "preview",
     "register_base",
     "register_worn",
