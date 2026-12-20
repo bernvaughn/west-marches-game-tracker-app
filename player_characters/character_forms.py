@@ -134,6 +134,9 @@ def portrait_choices(species, char_class):
     ]
 
 
+HAND_NUMBERS = ("armor_class", "max_hp", "carrying_capacity_lb")
+
+
 class CharacterForm(forms.ModelForm):
     # A Select widget with the club's active options, but a plain
     # CharField: any value stays valid (the model is an unrestricted CharField),
@@ -257,11 +260,21 @@ class CharacterForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.club = club
         self.ability_inputs = False
+        rules = ability_rules or rules_for(club)
+        self.hand_numbers = True
+        if not self.instance.pk:
+            self.hand_numbers = staff or rules.free_on
+            for name in HAND_NUMBERS:
+                if name not in self.fields:
+                    continue
+                if self.hand_numbers:
+                    self.fields[name].help_text = "Leave blank to work it out."
+                else:
+                    del self.fields[name]
         if "strength" in self.fields:
             if self.instance.ability_method:
                 keep = False
             else:
-                rules = ability_rules or rules_for(club)
                 keep = rules.free_on or (staff and self.instance.pk is not None)
             self.ability_inputs = keep
             if not keep:

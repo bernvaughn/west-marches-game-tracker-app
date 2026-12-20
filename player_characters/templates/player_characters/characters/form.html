@@ -86,11 +86,29 @@
         <h2 class="wm-sheet-box-title" id="form-combat">Combat</h2>
         <p class="form-text mt-0 mb-2">Passive Perception and initiative are worked out on the sheet. Use Adjust there to change them.</p>
         <div class="wm-sheet-abilities-form">
+          {% if character %}
           {% include "player_characters/characters/_field_current.html" with field=form.armor_class current=current.armor_class %}
           {% include "player_characters/characters/_field_current.html" with field=form.max_hp current=current.max_hp %}
           {% include "player_characters/characters/_field_current.html" with field=form.xp current=current.xp %}
           {% include "player_characters/characters/_field_current.html" with field=form.carrying_capacity_lb current=current.carrying_capacity_lb %}
+          {% else %}
+          {% include "player_characters/characters/_field_current.html" with field=form.xp current=current.xp %}
+          {% endif %}
         </div>
+        {% if not character %}
+        <p class="form-text mt-2 mb-0">AC, max HP and carrying capacity are worked out on the sheet.</p>
+        {% if form.hand_numbers %}
+        <details class="mt-2"{% if form.armor_class.value or form.max_hp.value or form.carrying_capacity_lb.value or form.armor_class.errors or form.max_hp.errors or form.carrying_capacity_lb.errors %} open{% endif %}>
+          <summary>Set by hand</summary>
+          <p class="form-text">For an existing character. Leave blank to work these out on the sheet.</p>
+          <div class="wm-sheet-abilities-form">
+            {% include "player_characters/characters/_field_current.html" with field=form.armor_class current=current.armor_class %}
+            {% include "player_characters/characters/_field_current.html" with field=form.max_hp current=current.max_hp %}
+            {% include "player_characters/characters/_field_current.html" with field=form.carrying_capacity_lb current=current.carrying_capacity_lb %}
+          </div>
+        </details>
+        {% endif %}
+        {% endif %}
       </section>
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-description">
         <h2 class="wm-sheet-box-title" id="form-description">Description</h2>
