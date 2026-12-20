@@ -459,7 +459,7 @@ def list_option_features(
     Each row: feature_id, source_type, source_id, source_name, name, level,
     description, sort_order, is_active, is_srd, srd_edited, edition, grants_skills, grants_saves,
     choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
-    uses_ability, recharge, level_table, effects, subclasses and options.
+    uses_ability, recharge, level_table, formulas, effects, subclasses and options.
     For a class feature with choice_kind "subclass", subclasses lists the active
     subclasses of the class for the feature's edition, as subclass_id, name and
     edition, in sort order. It is empty for other rows. Each option has
@@ -553,6 +553,7 @@ def list_option_features(
                 "uses_ability": f.uses_ability,
                 "recharge": f.recharge,
                 "level_table": dict(f.level_table or {}),
+                "formulas": list(f.formulas or []),
                 "effects": list(f.effects or []),
                 "subclasses": [
                     {"subclass_id": s.pk, "name": s.name, "edition": s.edition}

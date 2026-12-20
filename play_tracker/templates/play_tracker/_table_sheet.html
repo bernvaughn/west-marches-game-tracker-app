@@ -63,6 +63,12 @@
         <p class="wm-ts-row"><span>{{ sheet.pact.label }}</span> {% for _ in sheet.pact.circles %}<span class="wm-ts-circle" aria-hidden="true"></span>{% endfor %}<span class="visually-hidden">{{ sheet.pact.count }} slots</span></p>
       </section>
       {% endif %}
+      {% if sheet.spell_levels %}
+      <section class="wm-ts-block wm-ts-spells">
+        <h3>Spells</h3>
+        {% for title, rows in sheet.spell_levels %}<p class="wm-ts-row"><span><strong>{{ title }}:</strong> {% for r in rows %}{{ r.name }}{% if sheet.spell_show_source %} ({{ r.source }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span></p>{% endfor %}
+      </section>
+      {% endif %}
       {% if sheet.feature_groups %}
       <section class="wm-ts-block wm-ts-features">
         <h3>Feature uses</h3>

@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('character_options', '0014_optionfeature_formulas'),
+        ('character_options', '0015_optionfeature_grants_tools'),
     ]
 
     operations = [

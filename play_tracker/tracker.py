@@ -14,7 +14,7 @@ from core import request_memo
 from items.models import Item
 from ledger import services as ledger_services
 from player_characters.sheet import ability_modifier, format_modifier
-from spells import casting
+from spells import casting, picks
 
 SNAPSHOT_VERSION = 1
 ITEM_COUNT_MAX = 30
@@ -37,12 +37,27 @@ class Box:
 
 
 @dataclass(frozen=True)
+class SpellRow:
+    """One spell pick shown on the play copy and the table sheet."""
+
+    spell_id: int
+    name: str
+    level: int
+    source_key: str = ""
+    source: str = ""
+    concentration: bool = False
+    ritual: bool = False
+    own: str = ""
+
+
+@dataclass(frozen=True)
 class Tracker:
     header: dict
     reference: dict
     max_hp: int | None
     boxes: tuple = field(default_factory=tuple)
     edition: str = ""
+    spells: tuple = field(default_factory=tuple)
 
     @classmethod
     def from_snapshot(cls, data):
@@ -52,6 +67,7 @@ class Tracker:
             max_hp=data.get("max_hp"),
             boxes=tuple(Box(**b) for b in data.get("boxes", [])),
             edition=data.get("edition", ""),
+            spells=tuple(SpellRow(**r) for r in data.get("spells", [])),
         )
 
 
@@ -64,11 +80,42 @@ def snapshot(tracker):
         "max_hp": tracker.max_hp,
         "reference": tracker.reference,
         "boxes": [asdict(b) for b in tracker.boxes],
+        "spells": [asdict(r) for r in tracker.spells],
     }
 
 
 def _ordinal(n):
     return _ORDINALS.get(n, f"{n}th")
+
+
+def spell_levels(tracker):
+    """Return ``([(title, rows)], show_source)``: the spells grouped by level."""
+    groups = {}
+    for row in tracker.spells:
+        groups.setdefault(row.level, []).append(row)
+    levels = [("Cantrips" if n == 0 else f"{_ordinal(n)} level", groups[n]) for n in sorted(groups)]
+    show_source = len({r.source_key for r in tracker.spells}) > 1
+    return levels, show_source
+
+
+def _spell_rows(character, state, shown):
+    """Return a row for each pick of a current casting source."""
+    by_key = {s.key: s for s in casting.sources(character, build=state)}
+    rows = [
+        SpellRow(
+            pick.spell_id,
+            pick.spell.name,
+            pick.spell.level,
+            pick.source_key,
+            by_key[pick.source_key].label,
+            bool(pick.spell.concentration),
+            bool(pick.spell.ritual),
+            casting.own_number(pick.spell, by_key[pick.source_key], shown),
+        )
+        for pick in picks.for_character(character)
+        if pick.source_key in by_key
+    ]
+    return sorted(rows, key=lambda r: (r.level, r.name.lower(), r.source))
 
 
 def _hit_dice(state):
@@ -228,4 +275,5 @@ def tracker_for(character, *, build=None):
         max_hp=shown[("max_hp", "")].total,
         boxes=tuple(boxes),
         edition=character.rules_edition or club_edition(character.club),
+        spells=tuple(_spell_rows(character, state, shown)),
     )

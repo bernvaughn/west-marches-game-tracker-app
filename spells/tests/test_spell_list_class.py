@@ -51,7 +51,7 @@ def setup(club, player):
     return hero, fighter, wizard, knight, bolt
 
 
-@pytest.mark.story("U775")
+@pytest.mark.story("U776")
 def test_subclass_list_offers_and_saves_wizard_spell(club, setup, player, login):
     hero, fighter, wizard, knight, bolt = setup
     knight.spell_list_class = wizard
@@ -70,7 +70,7 @@ def test_subclass_list_offers_and_saves_wizard_spell(club, setup, player, login)
     assert CharacterSpell.objects.filter(character=hero, spell=bolt, source_key=source.key).exists()
 
 
-@pytest.mark.story("U775")
+@pytest.mark.story("U776")
 def test_no_spell_list_keeps_class_list(setup):
     hero, fighter, _wizard, _knight, _bolt = setup
     source = casting.sources(hero)[0]

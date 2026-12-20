@@ -332,3 +332,33 @@ def test_class_feature_list_subclass_queries_stay_flat(
     with CaptureQueriesContext(connection) as many:
         c.get(link)
     assert len(many) == len(one)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U333")
+def test_tools_save_show_in_list_and_clear(club, club_admin, login, sources):
+    source, field = sources["backgrounds"]
+    c = login(club_admin)
+    assert b"Herbalism Kit" in c.get(url("create", club, "backgrounds", source)).content
+    r = c.post(
+        url("create", club, "backgrounds", source),
+        post_data(grants_tools=["herbalism_kit", "lute"]),
+    )
+    assert r.status_code == 302
+    feature = OptionFeature.objects.get(**{field: source})
+    assert feature.grants_tools == ["herbalism_kit", "lute"]
+    html = c.get(url("list", club, "backgrounds", source)).content.decode()
+    assert "Tools: Herbalism Kit, Lute (Musical Instrument)" in html
+    c.post(url("edit", club, "backgrounds", source, feature.pk), post_data())
+    feature.refresh_from_db()
+    assert feature.grants_tools == []
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U333")
+def test_unknown_tool_is_refused(club, club_admin, login, sources):
+    source, field = sources["backgrounds"]
+    c = login(club_admin)
+    r = c.post(url("create", club, "backgrounds", source), post_data(grants_tools=["nope"]))
+    assert r.status_code == 200
+    assert not OptionFeature.objects.filter(**{field: source}).exists()

@@ -49,6 +49,7 @@ def propose_option_feature(
     edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
+    formulas: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Propose a new feature of a species, class, subclass or background.
 
@@ -75,6 +76,12 @@ def propose_option_feature(
     n, "values": [text]}]}: 1 to 12 columns with unique names of 1 to 30 chars,
     1 to 20 rows with levels 1 to 20 that rise, and one text value of 0 to 20
     chars per column.
+    `formulas` is a list of up to four objects with name (1 to 30 characters),
+    per_level (0 to 10), divisor (1 to 10, default 1), and ability (an ability
+    key or blank, default blank). Names must be unique across formulas and
+    table columns. Use a positive per_level or an ability key. Each value is
+    level times per_level divided by divisor, rounded down, plus the ability
+    modifier if supplied. The minimum value is 0.
     character_options.rules.validate_feature is the shared check.
 
     For a new subclass, nest its features in propose_subclass. For many features
@@ -117,6 +124,7 @@ def propose_option_feature(
             "uses_ability": uses_ability,
             "recharge": recharge,
             "level_table": level_table,
+            "formulas": formulas,
             "effects": effects,
             "edition": edition,
         },
@@ -151,6 +159,7 @@ def propose_option_feature_update(
     edition: str | None = None,
     note: str = "",
     idempotency_key: str = "",
+    formulas: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Propose a change to a feature.
 
@@ -178,6 +187,13 @@ def propose_option_feature_update(
     n, "values": [text]}]}: 1 to 12 columns with unique names of 1 to 30 chars,
     1 to 20 rows with levels 1 to 20 that rise, and one text value of 0 to 20
     chars per column. Send {} to clear the table.
+    `formulas` is a list of up to four objects with name (1 to 30 characters),
+    per_level (0 to 10), divisor (1 to 10, default 1), and ability (an ability
+    key or blank, default blank). Names must be unique across formulas and
+    table columns. Use a positive per_level or an ability key. Each value is
+    level times per_level divided by divisor, rounded down, plus the ability
+    modifier if supplied. The minimum value is 0.
+    Omit formulas to keep them or send [] to clear them.
     character_options.rules.validate_feature is the shared check.
 
     `effects` lists what the feature does to sheet numbers; see effects_rule in
@@ -216,6 +232,7 @@ def propose_option_feature_update(
             "uses_ability": uses_ability,
             "recharge": recharge,
             "level_table": level_table,
+            "formulas": formulas,
             "effects": effects,
             "edition": edition,
         },
