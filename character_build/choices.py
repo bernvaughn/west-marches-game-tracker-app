@@ -146,7 +146,7 @@ def validate_pick(character, feature, slot, value, *, build=None):
         return
     if not active:
         raise ValidationError("This feature is not active for the character.")
-    if not 0 <= slot < feature.choice_count:
+    if (feature.pk, slot) not in {(sl.feature.pk, sl.slot) for sl in state.slots}:
         raise ValidationError("That slot does not exist.")
     allowed = allowed_values(character, feature, slot=slot, build=state)
     if any(a.value == value for a in allowed):
