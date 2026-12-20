@@ -14,7 +14,7 @@ from player_characters.models import Character
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U609")]
 
-ART = "dwarf_fighter.svg#art"
+ART = "dwarf_1.svg#art"
 
 
 @pytest.fixture
@@ -24,15 +24,15 @@ def session(club):
     )
 
 
-@pytest.fixture
-def cast(club, player, other_player, session):
+@pytest.fixture(params=["dwarf_1", pytest.param("dwarf_fighter", marks=pytest.mark.story("U813"))])
+def cast(club, player, other_player, session, request):
     owner = Membership.objects.get(user=player, club=club)
     other = Membership.objects.get(user=other_player, club=club)
     PlayerRSVP.objects.create(
         session=session, member=owner, answer=PlayerRSVP.Answer.YES, answered_by=player
     )
     set_char = Character.objects.create(
-        club=club, owner=owner, name="Aria", portrait="dwarf_fighter", portrait_color="forest"
+        club=club, owner=owner, name="Aria", portrait=request.param, portrait_color="forest"
     )
     plain = Character.objects.create(club=club, owner=owner, name="Wren")
     waiting = Character.objects.create(club=club, owner=other, name="Pip")
@@ -112,6 +112,6 @@ def test_portraits_add_no_queries(club, session, cast, login, player, game_maste
     ]
     before = [_count(c, u) for c, u in cases]
     Character.objects.filter(pk__in=[c.pk for c in cast]).update(
-        portrait="dwarf_fighter", portrait_color="plum"
+        portrait="dwarf_1", portrait_color="plum"
     )
     assert [_count(c, u) for c, u in cases] == before

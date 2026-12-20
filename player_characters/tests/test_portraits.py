@@ -5,7 +5,7 @@ from django.contrib.staticfiles import finders
 from django.template.loader import render_to_string
 
 from accounts.design_tokens import contrast_ratio, read_tokens
-from character_options.defaults import DEFAULT_CLASSES
+from character_options.defaults import DEFAULT_CLASSES, DEFAULT_SPECIES
 from player_characters import portraits
 from player_characters.models import Character
 
@@ -23,17 +23,28 @@ SRD_SPECIES = {
 
 
 @pytest.mark.story("U604")
-def test_registry_covers_srd_classes_and_species():
+@pytest.mark.story("U813")
+def test_registry_uses_species_and_number_keys():
     entries = portraits.SILHOUETTES
     assert len(entries) == 16
     keys = [s.key for s in entries]
     assert len(set(keys)) == 16
     assert all(len(k) <= 32 for k in keys)
-    assert {s.char_class for s in entries} == set(DEFAULT_CLASSES)
+    assert all(name.casefold() not in key for name in DEFAULT_CLASSES for key in keys)
     assert {s.species for s in entries} == SRD_SPECIES
     for s in entries:
-        assert s.label == f"{s.species} {s.char_class.lower()}"
-    assert portraits.silhouette("dwarf_fighter").species == "Dwarf"
+        assert s.label == f"{s.species} {s.number}"
+        assert s.key == f"{portraits.set_key_for_name(s.species)}_{s.number}"
+    assert [label for _, label in portraits.SPECIES_SETS] == [
+        name for name in DEFAULT_SPECIES if name != "Aasimar"
+    ]
+    assert portraits.set_key_for_name("HALF-ELF") == "half_elf"
+    assert portraits.set_key_for_name("Aasimar") is None
+    assert [s.key for s in portraits.in_set("human")] == ["human_1", "human_2", "human_3"]
+    assert portraits.in_set("half_elf") == []
+    assert portraits.silhouette("dwarf_fighter") == portraits.silhouette("dwarf_1")
+    assert portraits.canonical("nope") == ""
+    assert portraits.silhouette("dwarf_1").species == "Dwarf"
     assert portraits.silhouette("nope") is None
 
 
@@ -62,7 +73,7 @@ def test_new_character_has_no_portrait_and_crimson(character):
     character.refresh_from_db()
     assert character.portrait == ""
     assert character.portrait_color == "crimson"
-    assert Character._meta.get_field("portrait").choices == portraits.SILHOUETTE_CHOICES
+    assert Character._meta.get_field("portrait").choices is None
     assert Character._meta.get_field("portrait_color").choices == portraits.COLOR_CHOICES
 
 
@@ -80,9 +91,9 @@ def test_include_without_portrait_draws_initial():
 
 @pytest.mark.story("U605")
 def test_include_with_portrait_draws_silhouette():
-    char = Character(name="Brunhild", portrait="dwarf_fighter", portrait_color="forest")
+    char = Character(name="Brunhild", portrait="dwarf_1", portrait_color="forest")
     html = render_to_string("components/portrait.html", {"character": char, "size": "lg"})
-    assert re.search(r'<use href="[^"]*dwarf_fighter\.svg[^"]*#art"', html)
+    assert re.search(r'<use href="[^"]*dwarf_1\.svg[^"]*#art"', html)
     assert "wm-portrait--lg" in html
     assert "wm-portrait--forest" in html
     assert "wm-portrait--initial" not in html
@@ -92,8 +103,8 @@ def test_include_with_portrait_draws_silhouette():
 
 @pytest.mark.story("U607")
 def test_ordered_for_puts_matches_first():
-    result = portraits.ordered_for("Dwarf", "fighter")
+    result = portraits.ordered_for("Dwarf")
     assert len(result) == 16
-    first = [s.key for s in result[:3]]
-    assert first == ["dwarf_fighter", "goliath_fighter", "dwarf_cleric"]
-    assert [s.key for s in portraits.ordered_for([], [])] == [s.key for s in portraits.SILHOUETTES]
+    first = [s.key for s in result[:2]]
+    assert first == ["dwarf_1", "dwarf_2"]
+    assert [s.key for s in portraits.ordered_for([])] == [s.key for s in portraits.SILHOUETTES]

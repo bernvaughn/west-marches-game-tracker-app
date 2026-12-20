@@ -7,12 +7,18 @@ from django.template.loader import render_to_string
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
+from .. import portraits
 from ..selector_context import all_characters_selector_context, character_selector_context
 from ..sheet_sections import get_sheet_sections
 
 logger = logging.getLogger(__name__)
 
 register = template.Library()
+
+
+@register.filter
+def portrait_key(value):
+    return portraits.canonical(value)
 
 
 @register.filter

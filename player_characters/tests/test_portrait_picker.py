@@ -32,12 +32,12 @@ def dwarf(character):
 @pytest.mark.story("U607")
 def test_matches_come_first(club, player, dwarf, login):
     html = login(player).get(_edit(club, dwarf)).content.decode()
-    assert "Matches Dwarf or Fighter" in html
+    assert "Matches Dwarf" in html
     assert html.count('name="portrait"') == 17
     assert html.count('name="portrait_color"') == 8
     values = [v for v in html.split('name="portrait" value="')[1:] for v in [v.split('"', 1)[0]]]
-    assert values[:4] == ["", "dwarf_fighter", "goliath_fighter", "dwarf_cleric"]
-    assert values[4:] == [s.key for s in portraits.SILHOUETTES if s.key not in values[:4]]
+    assert values[:3] == ["", "dwarf_1", "dwarf_2"]
+    assert values[3:] == [s.key for s in portraits.SILHOUETTES if s.key not in values[:3]]
 
 
 @pytest.mark.story("U607")
@@ -52,11 +52,10 @@ def test_no_match_lists_all(club, player, character, login):
 def test_owner_picks_and_clears(club, player, character, login):
     client = login(player)
     assert (
-        _post(client, club, character, portrait="elf_ranger", portrait_color="ocean").status_code
-        == 302
+        _post(client, club, character, portrait="elf_2", portrait_color="ocean").status_code == 302
     )
     character.refresh_from_db()
-    assert (character.portrait, character.portrait_color) == ("elf_ranger", "ocean")
+    assert (character.portrait, character.portrait_color) == ("elf_2", "ocean")
     _post(client, club, character, portrait="", portrait_color="ocean")
     character.refresh_from_db()
     assert character.portrait == ""
@@ -66,11 +65,11 @@ def test_owner_picks_and_clears(club, player, character, login):
 
 @pytest.mark.story("U606")
 def test_omitted_fields_keep_values(club, player, character, login):
-    character.portrait, character.portrait_color = "elf_ranger", "ocean"
+    character.portrait, character.portrait_color = "elf_2", "ocean"
     character.save()
     _post(login(player), club, character)
     character.refresh_from_db()
-    assert (character.portrait, character.portrait_color) == ("elf_ranger", "ocean")
+    assert (character.portrait, character.portrait_color) == ("elf_2", "ocean")
 
 
 @pytest.mark.story("U606")
@@ -85,12 +84,13 @@ def test_unknown_key_rejected(club, player, character, login):
 def test_other_member_cannot_pick(club, other_player, character, login):
     client = login(other_player)
     assert client.get(_edit(club, character)).status_code == 403
-    assert _post(client, club, character, portrait="elf_ranger").status_code == 403
+    assert _post(client, club, character, portrait="elf_2").status_code == 403
     character.refresh_from_db()
     assert character.portrait == ""
 
 
 @pytest.mark.story("U604")
+@pytest.mark.story("U813")
 def test_every_registry_key_has_an_svg():
     for entry in portraits.SILHOUETTES:
         assert finders.find(entry.static_path), entry.key
@@ -101,3 +101,17 @@ def test_every_registry_key_has_an_svg():
 @pytest.mark.story("U606")
 def test_guided_form_has_no_portrait():
     assert "portrait" not in GuidedCharacterForm.base_fields
+
+
+@pytest.mark.story("U813")
+def test_edit_selects_and_saves_canonical_key_for_alias(club, player, character, login):
+    character.portrait = "dwarf_fighter"
+    character.save(update_fields=["portrait"])
+    client = login(player)
+    response = client.get(_edit(club, character))
+    assert response.status_code == 200
+    assert response.context["form"]["portrait"].value() == "dwarf_1"
+
+    assert _post(client, club, character, portrait="dwarf_fighter").status_code == 302
+    character.refresh_from_db()
+    assert character.portrait == "dwarf_1"

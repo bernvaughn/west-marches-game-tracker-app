@@ -1,4 +1,4 @@
-"""The portrait registry: 16 silhouettes and 8 colours for a character.
+"""The portrait registry for character silhouettes and colours.
 
 Art contract for the SVG files (`static/img/portraits/<key>.svg`):
 
@@ -23,7 +23,7 @@ class Silhouette:
     key: str
     label: str
     species: str
-    char_class: str
+    number: int
 
     @property
     def static_path(self):
@@ -38,29 +38,66 @@ class PortraitColor:
     token: str
 
 
-def _sil(species, char_class):
-    key = f"{species}_{char_class}".lower()
-    return Silhouette(key, f"{species} {char_class.lower()}", species, char_class)
+SPECIES_SETS = (
+    ("dragonborn", "Dragonborn"),
+    ("dwarf", "Dwarf"),
+    ("elf", "Elf"),
+    ("gnome", "Gnome"),
+    ("goliath", "Goliath"),
+    ("half_elf", "Half-Elf"),
+    ("half_orc", "Half-Orc"),
+    ("halfling", "Halfling"),
+    ("human", "Human"),
+    ("orc", "Orc"),
+    ("tiefling", "Tiefling"),
+)
+
+_SPECIES_BY_SET = dict(SPECIES_SETS)
+_SET_BY_NAME = {label.casefold(): key for key, label in SPECIES_SETS}
+
+
+def _sil(set_key, number):
+    species = _SPECIES_BY_SET[set_key]
+    return Silhouette(f"{set_key}_{number}", f"{species} {number}", species, number)
 
 
 SILHOUETTES = (
-    _sil("Orc", "Barbarian"),
-    _sil("Halfling", "Bard"),
-    _sil("Human", "Cleric"),
-    _sil("Elf", "Druid"),
-    _sil("Dwarf", "Fighter"),
-    _sil("Human", "Monk"),
-    _sil("Dragonborn", "Paladin"),
-    _sil("Elf", "Ranger"),
-    _sil("Halfling", "Rogue"),
-    _sil("Tiefling", "Sorcerer"),
-    _sil("Tiefling", "Warlock"),
-    _sil("Gnome", "Wizard"),
-    _sil("Goliath", "Fighter"),
-    _sil("Gnome", "Rogue"),
-    _sil("Dwarf", "Cleric"),
-    _sil("Human", "Wizard"),
+    _sil("orc", 1),
+    _sil("halfling", 1),
+    _sil("human", 1),
+    _sil("elf", 1),
+    _sil("dwarf", 1),
+    _sil("human", 2),
+    _sil("dragonborn", 1),
+    _sil("elf", 2),
+    _sil("halfling", 2),
+    _sil("tiefling", 1),
+    _sil("tiefling", 2),
+    _sil("gnome", 1),
+    _sil("goliath", 1),
+    _sil("gnome", 2),
+    _sil("dwarf", 2),
+    _sil("human", 3),
 )
+
+ALIASES = {
+    "orc_barbarian": "orc_1",
+    "halfling_bard": "halfling_1",
+    "human_cleric": "human_1",
+    "elf_druid": "elf_1",
+    "dwarf_fighter": "dwarf_1",
+    "human_monk": "human_2",
+    "dragonborn_paladin": "dragonborn_1",
+    "elf_ranger": "elf_2",
+    "halfling_rogue": "halfling_2",
+    "tiefling_sorcerer": "tiefling_1",
+    "tiefling_warlock": "tiefling_2",
+    "gnome_wizard": "gnome_1",
+    "goliath_fighter": "goliath_1",
+    "gnome_rogue": "gnome_2",
+    "dwarf_cleric": "dwarf_2",
+    "human_wizard": "human_3",
+}
 
 COLORS = (
     PortraitColor("crimson", "Crimson", "#b8322e", "--wm-accent"),
@@ -73,32 +110,35 @@ COLORS = (
     PortraitColor("slate", "Slate", "#46505c", "--wm-shop-slate-deep"),
 )
 
-SILHOUETTE_CHOICES = [(s.key, s.label) for s in SILHOUETTES]
+_SILHOUETTE_BY_KEY = {s.key: s for s in SILHOUETTES}
 COLOR_CHOICES = [(c.key, c.label) for c in COLORS]
 
 
+def canonical(key):
+    """Return the current key for a known silhouette, or an empty string."""
+    key = ALIASES.get(key, key)
+    return key if key in _SILHOUETTE_BY_KEY else ""
+
+
 def silhouette(key):
-    """Return the silhouette with this key, or None."""
-    for entry in SILHOUETTES:
-        if entry.key == key:
-            return entry
-    return None
+    """Return the silhouette for a current or legacy key, or None."""
+    return _SILHOUETTE_BY_KEY.get(canonical(key))
 
 
-def ordered_for(species_names, char_class_names):
-    """All silhouettes, those matching a species or class first (registry order kept)."""
-    species = _fold(species_names)
-    classes = _fold(char_class_names)
-    matches = [
-        s for s in SILHOUETTES if s.species.lower() in species or s.char_class.lower() in classes
-    ]
-    rest = [s for s in SILHOUETTES if s not in matches]
-    return matches + rest
+def set_key_for_name(name):
+    """Return the portrait set for a species name, or None."""
+    return _SET_BY_NAME.get((name or "").strip().casefold())
 
 
-def _fold(names):
-    if not names:
-        return set()
-    if isinstance(names, str):
-        names = [names]
-    return {n.strip().lower() for n in names if n}
+def in_set(set_key):
+    """Return the silhouettes in a set in number order."""
+    species = _SPECIES_BY_SET.get(set_key)
+    return sorted((s for s in SILHOUETTES if s.species == species), key=lambda s: s.number)
+
+
+def ordered_for(species_names):
+    """Put matching species first and keep registry order within each group."""
+    if isinstance(species_names, str):
+        species_names = [species_names]
+    names = {name.strip().casefold() for name in species_names or () if name}
+    return sorted(SILHOUETTES, key=lambda s: s.species.casefold() not in names)

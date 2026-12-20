@@ -139,7 +139,6 @@ class Character(models.Model):
     portrait = models.CharField(
         "Portrait",
         max_length=32,
-        choices=portraits.SILHOUETTE_CHOICES,
         blank=True,
         default="",
         db_default="",
