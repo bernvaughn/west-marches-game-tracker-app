@@ -11,11 +11,12 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from character_build import hit_points, numbers
 from character_build.build import load_build
+from character_options.models import CharacterClass
 from player_characters import life
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
 
-from . import casting, pick_service, picks
+from . import casting, grants, pick_service, picks
 from .forms_picks import LISTS, ChooseForm, RemoveForm
 from .models import CharacterSpell
 
@@ -36,7 +37,12 @@ def _spell_blocks(request, character, membership, state, form, picked):
     limit = pick_service.limits(character, build=state)
     now = timezone.now()
     blocks = []
-    for source in casting.sources(character, build=state):
+    found = casting.sources(character, build=state)
+    granted = grants.for_character(character, build=state)
+    expanded = {(g.source_key, g.spell.pk): g for g in granted if not g.always_prepared}
+    list_ids = {s.list_class_id for s in found if s.list_class_id != s.class_id}
+    list_names = dict(CharacterClass.objects.filter(pk__in=list_ids).values_list("pk", "name"))
+    for source in found:
         lists = []
         for list_name, title in LISTS:
             rows = [p for p in picked if p.source_key == source.key and p.list == list_name]
@@ -51,6 +57,7 @@ def _spell_blocks(request, character, membership, state, form, picked):
                         "checked": str(s.pk) in bound,
                         "own_number": casting.own_number(s, source, worked),
                         "id": f"id_{name}_{s.pk}",
+                        "from": _from(expanded, source.key, s),
                     }
                     for s in form.spells[name]
                 ]
@@ -71,9 +78,28 @@ def _spell_blocks(request, character, membership, state, form, picked):
                 "attack": worked.get(("spell_attack", source.key)),
                 "dc": worked.get(("spell_dc", source.key)),
                 "lists": lists,
+                "granted": [
+                    {
+                        "spell": g.spell,
+                        "from": g.subclass.name,
+                        "own": casting.own_number(g.spell, source, worked),
+                    }
+                    for g in sorted(granted, key=lambda g: (g.spell.level, g.spell.name))
+                    if g.always_prepared and g.source_key == source.key
+                ],
+                "list_note": (
+                    f"Uses the {list_names[source.list_class_id]} spell list"
+                    if source.list_class_id in list_names
+                    else ""
+                ),
             }
         )
     return blocks
+
+
+def _from(expanded, key, spell):
+    grant = expanded.get((key, spell.pk))
+    return grant.subclass.name if grant is not None else ""
 
 
 def _pick_row(request, pick, membership, now):
