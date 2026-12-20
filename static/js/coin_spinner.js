@@ -1,6 +1,6 @@
 /* Coin spinner (gas-pump digit wheels). Replay only: never rolls, never fetches.
    Reads stored coin parts from [data-wm-coins] and animates digit wheels.
-   Public API: window.wmCoinSpinner = { build, play, announcement }.
+   Public API: window.wmCoinSpinner = { build, play, finish, announcement }.
    Guarded against double load (the partial can load twice).
  */
 (function () {
@@ -8,18 +8,18 @@
 
   var COINS_ATTR = "data-wm-coins";
   var PARTS_ATTR = "data-wm-coin-parts";
-  var TEXT_ATTR = "data-wm-coins-text";
   var WHEELS_ATTR = "data-wm-coin-wheels";
   var BUILT_ATTR = "data-wm-coins-built";
+  var READY_ATTR = "data-wm-coins-ready";
   var STATE_ATTR = "data-wm-coins-state";
   var WHEEL_STATE_ATTR = "data-wm-wheel-state";
   var DIGIT_ATTR = "data-wm-digit";
   var ANNOUNCE_ATTR = "data-wm-coins-announce";
   var VALID_UNITS = { pp: 1, gp: 1, sp: 1, cp: 1 };
   var REDUCED_MQ = "(prefers-reduced-motion: reduce)";
-  var BASE_MS = 1000;
-  var DELTA_MAX = 250;
-  var TOTAL_CAP_MS = 1800;
+  var BASE_MS = 600;
+  var DELTA_MAX = 100;
+  var TOTAL_CAP_MS = 900;
   var CELL_EM = 1.2;
 
   var mq = window.matchMedia && window.matchMedia(REDUCED_MQ);
@@ -82,7 +82,7 @@
       } catch (e) {
         return;
       }
-      if (!Array.isArray(parts)) return;
+      if (!Array.isArray(parts) || !parts.length) return;
 
       var valid = true;
       var parsed = parts.map(function (p) {
@@ -92,7 +92,7 @@
         }
         var unit = p[0];
         var amount = p[1];
-        if (!VALID_UNITS[unit] || !Number.isInteger(amount)) {
+        if (!Object.hasOwn(VALID_UNITS, unit) || !Number.isSafeInteger(amount) || amount < 0) {
           valid = false;
           return null;
         }
@@ -107,7 +107,8 @@
         var unit = pair[0];
         var amount = pair[1];
         var group = document.createElement("span");
-        group.className = "wm-coin-group coin coin-" + unit;
+        group.className = "wm-coin-group";
+        group.setAttribute("data-wm-coin-unit", unit);
 
         var digits = String(amount);
         digits.split("").forEach(function (d) {
@@ -121,145 +122,112 @@
         });
 
         var label = document.createElement("span");
-        label.className = "wm-coin-unit coin-" + unit;
+        label.className = "wm-coin-unit";
         label.textContent = unit;
         group.appendChild(label);
 
         wheelsContainer.appendChild(group);
       });
+      block.setAttribute(READY_ATTR, "true");
     });
   }
 
-  function settleWheel(wheel, digit) {
-    var strip = wheel.querySelector(".wm-coin-strip");
-    if (!strip) return;
-    strip.style.transform = "translateY(-" + (20 + parseInt(digit, 10)) * CELL_EM + "em)";
+  function digitTransform(wheel) {
+    var digit = Number(wheel.getAttribute(DIGIT_ATTR));
+    return "translateY(-" + (10 + digit) * CELL_EM + "em)";
+  }
+
+  function settleWheel(wheel, strip) {
+    strip.style.transform = digitTransform(wheel);
     wheel.setAttribute(WHEEL_STATE_ATTR, "settled");
+  }
+
+  function readyBlocks(root) {
+    var selector = "[" + READY_ATTR + "]";
+    if (!root) return [];
+    var blocks = Array.from(root.querySelectorAll(selector));
+    if (root.matches && root.matches(selector)) blocks.unshift(root);
+    return blocks;
+  }
+
+  function nextRun(block) {
+    var runId = (RUN_TOKENS.get(block) || 0) + 1;
+    RUN_TOKENS.set(block, runId);
+    return runId;
+  }
+
+  function cancelAnimations(strip) {
+    if (!strip.getAnimations) return;
+    strip.getAnimations().forEach(function (animation) {
+      animation.cancel();
+    });
+  }
+
+  function finish(root) {
+    readyBlocks(root).forEach(function (block) {
+      nextRun(block);
+      block.querySelectorAll(".wm-coin-wheel").forEach(function (wheel) {
+        var strip = wheel.querySelector(".wm-coin-strip");
+        cancelAnimations(strip);
+        settleWheel(wheel, strip);
+      });
+      block.setAttribute(STATE_ATTR, "settled");
+    });
   }
 
   function play(root) {
     if (!root) return;
     build(root);
 
-    var blocks = Array.from(root.querySelectorAll("[" + COINS_ATTR + "]"));
-    blocks.forEach(function (block) {
-      if (!block.hasAttribute(BUILT_ATTR)) return;
+    if (mq && mq.matches) {
+      finish(root);
+      return;
+    }
 
-      var wheelsContainer = block.querySelector("[" + WHEELS_ATTR + "]");
-      if (!wheelsContainer) return;
-
-      var groups = Array.from(wheelsContainer.querySelectorAll(".wm-coin-group"));
-      var allWheels = [];
-      groups.forEach(function (g) {
-        Array.from(g.querySelectorAll(".wm-coin-wheel")).forEach(function (w) {
-          allWheels.push(w);
-        });
-      });
-
-      /* Clear state at the start of each run so a replay is distinguishable
-         from the initial settle. Set back to "settled" when all wheels done. */
+    readyBlocks(root).forEach(function (block) {
+      var wheels = block.querySelectorAll(".wm-coin-wheel");
       block.removeAttribute(STATE_ATTR);
+      var runId = nextRun(block);
+      var delta = Math.min(DELTA_MAX, TOTAL_CAP_MS / Math.max(wheels.length - 1, 1));
+      var remaining = wheels.length;
 
-      if (allWheels.length === 0) {
-        block.setAttribute(STATE_ATTR, "settled");
-        return;
-      }
-
-      /* Cancel any in-flight run on this block. */
-      var runId = (RUN_TOKENS.get(block) || 0) + 1;
-      RUN_TOKENS.set(block, runId);
-      var strips = allWheels.map(function (w) {
-        return w.querySelector(".wm-coin-strip");
-      });
-      strips.forEach(function (strip) {
-        var anims = strip.getAnimations ? strip.getAnimations() : [];
-        anims.forEach(function (a) {
-          a.cancel();
-        });
-      });
-
-      var reduced = mq && mq.matches;
-      var n = allWheels.length;
-      var delta = Math.min(DELTA_MAX, TOTAL_CAP_MS / Math.max(n - 1, 1));
-
-      var settledCount = 0;
-      function wheelSettled() {
-        settledCount += 1;
-        if (settledCount >= allWheels.length) {
-          block.setAttribute(STATE_ATTR, "settled");
-        }
-      }
-
-      function finishReduced() {
-        allWheels.forEach(function (wheel) {
-          var digit = wheel.getAttribute(DIGIT_ATTR);
-          settleWheel(wheel, digit);
-        });
-        block.setAttribute(STATE_ATTR, "settled");
-      }
-
-      if (reduced) {
-        finishReduced();
-        return;
-      }
-
-      allWheels.forEach(function (wheel, i) {
+      wheels.forEach(function (wheel, i) {
         var strip = wheel.querySelector(".wm-coin-strip");
-        var digit = wheel.getAttribute(DIGIT_ATTR);
-        var digitVal = parseInt(digit, 10);
-        var duration = BASE_MS + i * delta;
-        var stepsCount = 20 + digitVal;
-
+        cancelAnimations(strip);
         strip.style.transform = "";
+        wheel.setAttribute(WHEEL_STATE_ATTR, "spinning");
+
         var anim = strip.animate(
           [
             { transform: "translateY(0)" },
-            { transform: "translateY(-" + (20 + digitVal) * CELL_EM + "em)" }
+            { transform: digitTransform(wheel) }
           ],
           {
-            duration: duration,
-            easing: "steps(" + stepsCount + ")",
+            duration: Math.min(BASE_MS + i * delta, BASE_MS + TOTAL_CAP_MS),
+            easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
             fill: "forwards"
           }
         );
-
-        wheel.setAttribute(WHEEL_STATE_ATTR, "spinning");
-
         anim.onfinish = function () {
           if (RUN_TOKENS.get(block) !== runId) return;
-          settleWheel(wheel, digit);
-          wheelSettled();
+          settleWheel(wheel, strip);
+          remaining -= 1;
+          if (remaining === 0) block.setAttribute(STATE_ATTR, "settled");
         };
       });
     });
   }
 
-  /* Reduced-motion change listener mid-run: finish all wheels at once. */
   if (mq && mq.addEventListener) {
     mq.addEventListener("change", function () {
-      if (!mq.matches) return;
-      document.querySelectorAll("[" + COINS_ATTR + "]").forEach(function (block) {
-        if (!block.hasAttribute(BUILT_ATTR)) return;
-        var wheelsContainer = block.querySelector("[" + WHEELS_ATTR + "]");
-        if (!wheelsContainer) return;
-        Array.from(wheelsContainer.querySelectorAll(".wm-coin-wheel")).forEach(function (wheel) {
-          var strip = wheel.querySelector(".wm-coin-strip");
-          if (!strip) return;
-          var anims = strip.getAnimations ? strip.getAnimations() : [];
-          anims.forEach(function (a) {
-            a.cancel();
-          });
-          var digit = wheel.getAttribute(DIGIT_ATTR);
-          settleWheel(wheel, digit);
-        });
-        block.setAttribute(STATE_ATTR, "settled");
-      });
+      if (mq.matches) finish(document);
     });
   }
 
   window.wmCoinSpinner = {
     build: build,
     play: play,
+    finish: finish,
     announcement: announcement
   };
 
