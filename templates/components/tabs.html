@@ -1,0 +1,24 @@
+{% comment %}
+Use with tabs (dicts with key, label, url, active and optional count), label
+(the tablist name), prefix (unique on the page) and param (defaults to tab).
+The first tab is the default. Set exactly one active tab on the server.
+Give each tab a URL that selects it when the server renders the page.
+
+Render the panels separately, in tab order:
+<div role="tabpanel" id="<prefix>-<key>-panel" aria-labelledby="<prefix>-<key>"
+     tabindex="0" data-wm-tabpanel>
+  ...
+</div>
+Add hidden to each inactive panel. Use unique IDs for any link targets inside it.
+{% endcomment %}
+<div class="wm-tabs" data-wm-tabs data-wm-tabs-param="{{ param|default:'tab' }}" data-wm-tabs-default="{{ tabs.0.key }}">
+  <div role="tablist" aria-label="{{ label }}">
+    {% for tab in tabs %}
+      <a role="tab" id="{{ prefix }}-{{ tab.key }}" href="{{ tab.url }}"
+         aria-controls="{{ prefix }}-{{ tab.key }}-panel" aria-selected="{{ tab.active|yesno:'true,false' }}" tabindex="{{ tab.active|yesno:'0,-1' }}"
+         data-wm-tab-key="{{ tab.key }}">
+        {{ tab.label }}{% if tab.count != None %} {% include "components/badge.html" with text=tab.count %}{% endif %}
+      </a>
+    {% endfor %}
+  </div>
+</div>

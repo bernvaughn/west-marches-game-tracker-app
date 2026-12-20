@@ -6,7 +6,7 @@ from django.urls import reverse
 from items.models import Item
 from items.weapons import damage_text, properties_text, property_keys, weapon_errors
 
-pytestmark = pytest.mark.story("U833")
+pytestmark = pytest.mark.story("U835")
 
 
 @pytest.mark.django_db

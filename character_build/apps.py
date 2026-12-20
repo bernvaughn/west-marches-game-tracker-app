@@ -19,3 +19,15 @@ class CharacterBuildConfig(AppConfig):
         register_sheet_section(
             "numbers", 20, "character_build/_panel_numbers.html", panel_numbers.context
         )
+
+        from accounts.apps import is_gm_or_admin
+        from accounts.navigation import register
+
+        register(
+            "character",
+            "Try a build",
+            "character_build:preview",
+            is_gm_or_admin,
+            62,
+            icon="person-gear",
+        )
