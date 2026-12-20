@@ -119,11 +119,11 @@ def propose_bundle(
     (default ``$subclass1``, ``$feat1``, ``$feature1``...). A ``subclass_create``
     entry may give ``class_ref`` (temp id of a ``character_option_create`` child with
     ``option_type`` ``classes``) in place of ``class_id``. An ``option_feature_create``
-    entry may give ``source_ref`` (temp id of a subclass child, or of a class child)
-    in place of ``source_id``; the ref must match ``source_type`` (``subclasses`` or
-    ``classes``). Give the id or the ref, not both. A feature waits for its subclass
-    or class: one approval creates them in order, and undo removes the features
-    first. A subclass entry's own ``features`` list counts as part of that one child.
+    entry may give ``source_ref`` in place of ``source_id``. Use the temp id of a new
+    subclass, class, species or background in the bundle and match its ``source_type``.
+    Give exactly one of the id and the ref. One approval creates the source first,
+    then its features. Undo removes the features first. A subclass entry's own
+    ``features`` list counts as part of that one child.
     A feature that points at a refused child is refused too.
 
     Each ``item_retires`` entry retires an existing catalogue item: it takes the

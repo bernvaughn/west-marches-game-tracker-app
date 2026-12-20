@@ -131,7 +131,7 @@ def test_wrong_source_type_for_ref_is_refused(se_club):
     with pytest.raises(ChangeInvalid, match=r"\$knight is a subclass, not a class"):
         validate(se_club, flat)
     flat["features"] = [feature("$f1", "$knight", "Knight Rush", source_type="species")]
-    with pytest.raises(ChangeInvalid, match="needs source_type subclasses or classes"):
+    with pytest.raises(ChangeInvalid, match=r"\$knight is a subclass, not a species"):
         validate(se_club, flat)
 
 
