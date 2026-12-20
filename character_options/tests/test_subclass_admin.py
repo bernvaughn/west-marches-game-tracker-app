@@ -177,3 +177,26 @@ def test_srd_credit_and_classes_link(club, club_admin, login, fighter):
     assert "Subclasses (2)" in classes
     assert 'aria-current="page">Classes' in classes
     assert "Feats</a>" in classes
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U773")
+def test_set_and_clear_spell_list(club, club_admin, login, fighter, wizard):
+    c = login(club_admin)
+    data = {"name": "Eldritch Knight", "description": "", "spell_list_class": wizard.pk}
+    assert c.post(url("create", club, fighter.pk), data).status_code == 302
+    sub = Subclass.objects.get(character_class=fighter)
+    assert sub.spell_list_class == wizard
+    data["spell_list_class"] = ""
+    c.post(url("edit", club, fighter.pk, sub.pk), data)
+    sub.refresh_from_db()
+    assert sub.spell_list_class is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U773")
+def test_spell_list_refuses_own_class(club, club_admin, login, fighter):
+    c = login(club_admin)
+    data = {"name": "Champion", "description": "", "spell_list_class": fighter.pk}
+    assert c.post(url("create", club, fighter.pk), data).status_code == 200
+    assert not Subclass.objects.exists()

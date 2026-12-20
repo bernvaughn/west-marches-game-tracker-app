@@ -86,6 +86,13 @@ class Subclass(CharacterOption):
     description = models.TextField(max_length=rules.DESCRIPTION_MAX, blank=True)
     is_srd = models.BooleanField(default=False)
     srd_edited = models.BooleanField(default=False, db_default=False)
+    spell_list_class = models.ForeignKey(
+        CharacterClass,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
 
     class Meta(CharacterOption.Meta):
         constraints = [
@@ -102,6 +109,13 @@ class Subclass(CharacterOption):
         if self.character_class_id and self.club_id:
             if self.character_class.club_id != self.club_id:
                 raise ValidationError({"character_class": "The class belongs to another club."})
+        if self.spell_list_class_id:
+            if self.club_id and self.spell_list_class.club_id != self.club_id:
+                raise ValidationError({"spell_list_class": "The class belongs to another club."})
+            if self.spell_list_class_id == self.character_class_id:
+                raise ValidationError(
+                    {"spell_list_class": "Leave it blank to use the class's own list."}
+                )
 
 
 class Feat(CharacterOption):

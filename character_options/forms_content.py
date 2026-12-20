@@ -7,7 +7,7 @@ from character_options import rules
 from character_options.editions import BOTH, clash_q
 from character_options.forms import edition_field
 from character_options.forms_effects import EffectFormSet
-from character_options.models import Feat, Subclass
+from character_options.models import CharacterClass, Feat, Subclass
 from character_options.srd_edits import note_srd_edit
 
 
@@ -20,16 +20,23 @@ class SubclassForm(forms.ModelForm):
 
     class Meta:
         model = Subclass
-        fields = ["name", "edition", "description"]
+        fields = ["name", "edition", "description", "spell_list_class"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 5}),
+            "spell_list_class": forms.Select(attrs={"class": "form-select"}),
         }
+        labels = {"spell_list_class": "Spell list"}
+        help_texts = {"spell_list_class": "For example, Eldritch Knight uses the Wizard list."}
 
     edition = edition_field()
 
     def __init__(self, *args, club, character_class, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["spell_list_class"].queryset = CharacterClass.objects.for_club(club).exclude(
+            pk=character_class.pk
+        )
+        self.fields["spell_list_class"].empty_label = "The class's own list"
         self.club = club
         self.character_class = character_class
 
