@@ -236,7 +236,7 @@ def test_admin_of_another_club_gets_404(club, other_club, login, fighter):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U784")
+@pytest.mark.story("U791")
 def test_restore_cost_in_editor_and_on_sheet(club, club_admin, login, fighter, character, player):
     c = login(club_admin)
     uses = {"uses_kind": "fixed", "uses_count": "1", "recharge": "short_or_long"}

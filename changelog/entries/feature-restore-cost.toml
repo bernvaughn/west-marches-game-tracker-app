@@ -1,4 +1,4 @@
 summary = "Club admins can set a spell slot or Pact Magic slot as the cost to restore a feature use. Players can read the cost on their character sheet."
 audience = "everyone"
-stories = ["U784", "A110"]
+stories = ["U791", "A110"]
 agent_tools = ["propose_option_feature", "propose_option_feature_update"]
