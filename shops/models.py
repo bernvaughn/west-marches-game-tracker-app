@@ -33,6 +33,16 @@ class Shop(models.Model):
         GOBLIN_PEDDLER = "goblin_peddler", "Goblin peddler"
         WANDERING_BARD = "wandering_bard", "Wandering bard"
         VEILED_MERCHANT = "veiled_merchant", "Veiled merchant"
+        ORC_TANNER = "orc_tanner", "Orc tanner"
+        GNOME_TINKERER = "gnome_tinkerer", "Gnome tinkerer"
+        TIEFLING_SCRIBE = "tiefling_scribe", "Tiefling scribe"
+        DRAGONBORN_ARMORER = "dragonborn_armorer", "Dragonborn armorer"
+        HEDGE_WITCH = "hedge_witch", "Hedge witch"
+        TEMPLE_PRIEST = "temple_priest", "Temple priest"
+        TRAVELING_BARD = "traveling_bard", "Traveling bard"
+        RIVER_FISHER = "river_fisher", "River fisher"
+        MONOCLED_JEWELER = "monocled_jeweler", "Monocled jeweler"
+        RETIRED_ADVENTURER = "retired_adventurer", "Retired adventurer"
 
     class BuyMode(models.TextChoices):
         EVERYTHING = "everything", "Everything"
