@@ -296,3 +296,25 @@ def test_editor_shows_table_and_pool_errors(club, club_admin, login, fighter):
     pool = create(c, club, fighter, resource="rage")
     assert error_text(pool, "resource") == "A pool needs uses."
     assert not OptionFeature.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U796")
+def test_editor_saves_and_reloads_resource_restore_cost(club, club_admin, login, fighter):
+    c = login(club_admin)
+    fields = {
+        "uses_kind": "fixed",
+        "uses_count": "1",
+        "recharge": "long",
+        "restore_kind": "resource",
+        "restore_resource": "sorcery_points",
+    }
+    bad = create(c, club, fighter, **fields)
+    assert error_text(bad, "restore_amount") == "Enter the amount to spend."
+    assert create(c, club, fighter, **fields, restore_amount="5").status_code == 302
+    feature = OptionFeature.objects.get(name="Second Wind")
+    assert feature.restore_with == {"kind": "resource", "resource": "sorcery_points", "amount": 5}
+    html = c.get(url("edit", club, "classes", fighter, feature.pk)).content.decode()
+    assert 'value="resource" selected' in html
+    assert 'value="sorcery_points" selected' in html
+    assert 'name="restore_amount" value="5"' in html

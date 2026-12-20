@@ -237,6 +237,22 @@ class FeatureForm(forms.Form):
             attrs={"class": "form-control", "aria-describedby": "id_restore_min_level_help"}
         ),
     )
+    restore_resource = forms.ChoiceField(
+        required=False,
+        label="Pool to spend",
+        choices=rules.RESOURCES,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    restore_amount = forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=rules.TABLE_USES_MAX,
+        label="Amount to spend",
+        help_text=f"Only for a class pool: 1 to {rules.TABLE_USES_MAX}.",
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "aria-describedby": "id_restore_amount_help"}
+        ),
+    )
     resource = forms.ChoiceField(
         required=False,
         label="Class pool",
@@ -300,6 +316,8 @@ class FeatureForm(forms.Form):
             "recharge": feature.recharge,
             "restore_kind": feature.restore_with.get("kind", ""),
             "restore_min_level": feature.restore_with.get("min_level"),
+            "restore_resource": feature.restore_with.get("resource", ""),
+            "restore_amount": feature.restore_with.get("amount"),
             "resource": feature.resource,
             "level_table": format_level_table(feature.level_table),
         }
@@ -332,6 +350,12 @@ class FeatureForm(forms.Form):
         restore_with = {"kind": restore_kind} if restore_kind else {}
         if restore_kind == "spell_slot":
             restore_with["min_level"] = data.get("restore_min_level")
+        elif restore_kind == "resource":
+            restore_with.update(
+                resource=data.get("restore_resource"), amount=data.get("restore_amount")
+            )
+            if "restore_amount" not in self.errors and data.get("restore_amount") is None:
+                self.add_error("restore_amount", "Enter the amount to spend.")
         fields = {
             "name": (data.get("name") or "").strip(),
             "level": data.get("level"),
@@ -371,7 +395,15 @@ class FeatureForm(forms.Form):
             if key == "choice_from":
                 key = "choice_from_feats" if kind == "feat" else "choice_from_skills"
             elif key == "restore_with":
-                if "restore_kind" in self.errors or "restore_min_level" in self.errors:
+                if any(
+                    field in self.errors
+                    for field in (
+                        "restore_kind",
+                        "restore_min_level",
+                        "restore_resource",
+                        "restore_amount",
+                    )
+                ):
                     continue
                 key = "restore_kind"
             elif key in ("source", "effects", "formulas") or (

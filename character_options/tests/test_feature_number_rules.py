@@ -220,3 +220,31 @@ def test_pool_must_be_known_and_have_uses():
     assert errors(uses_kind="fixed", uses_count=1, resource="rage") == {}
     assert errors(uses_kind="fixed", uses_count=1, resource="nope") == {"resource": "Unknown pool."}
     assert errors(resource="rage") == {"resource": "A pool needs uses."}
+
+
+@pytest.mark.story("U796")
+@pytest.mark.parametrize("amount", [1, 5, 30])
+def test_resource_restore_cost_requires_uses(amount):
+    cost = {"kind": "resource", "resource": "sorcery_points", "amount": amount}
+    assert not errors(uses_kind="fixed", uses_count=1, restore_with=cost)
+    assert errors(restore_with=cost)["restore_with"] == "A restore cost needs uses."
+    own_pool = errors(uses_kind="fixed", uses_count=1, resource="sorcery_points", restore_with=cost)
+    assert own_pool["restore_with"] == "A pool cannot pay for its own uses."
+
+
+@pytest.mark.story("U796")
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"resource": "unknown"},
+        {"resource": []},
+        {"amount": 0},
+        {"amount": 31},
+        {"amount": True},
+        {"amount": 5.0},
+        {"min_level": 2},
+    ],
+)
+def test_reject_bad_resource_restore_cost(overrides):
+    cost = {"kind": "resource", "resource": "sorcery_points", "amount": 5} | overrides
+    assert "restore_with" in errors(uses_kind="fixed", uses_count=1, restore_with=cost)

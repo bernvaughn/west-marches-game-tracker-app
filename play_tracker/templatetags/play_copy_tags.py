@@ -2,6 +2,7 @@
 
 from django import template
 
+from character_options.feature_numbers import pool_amount
 from play_tracker import actions
 from player_characters.access import owns_character
 
@@ -19,6 +20,15 @@ def circle_name(box):
     if box.kind == "feature_use":
         return f"{box.label} use"
     return box.label
+
+
+def trade_name(use, cost, *, summary=False):
+    """Describe a payer in the select or in the trade summary."""
+    if cost.kind == "feature_use":
+        amount = pool_amount(cost.resource, actions.cost_amount(use))
+        return f"{amount} from {cost.label}" if summary else f"{amount} ({cost.label})"
+    name = circle_name(cost)
+    return f"a {name}" if summary else name
 
 
 @register.simple_tag
@@ -46,7 +56,8 @@ def pc_trade(box, boxes, state):
     return [
         {
             "key": c.key,
-            "name": circle_name(c),
+            "name": trade_name(box, c),
+            "amount": actions.cost_amount(box),
             "count": c.count,
             "can_pay": actions.can_pay(box, c, state),
         }

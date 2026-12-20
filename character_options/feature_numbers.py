@@ -54,9 +54,21 @@ def _ability_phrase(feature):
     return f"{_ABILITY_LABELS.get(feature.uses_ability, feature.uses_ability)} modifier"
 
 
+def pool_amount(resource, amount):
+    """Describe an amount spent from a class pool."""
+    label = rules.resource_label(resource)
+    if resource in ("focus_points", "sorcery_points"):
+        return f"{amount} {label.removesuffix('s') if amount == 1 else label}"
+    if resource == "psionic_energy_dice":
+        return f"{amount} {'Psionic Energy Die' if amount == 1 else label}"
+    return f"{_uses_noun(amount)} of {label}"
+
+
 def restore_phrase(restore_with):
     """Describe what to spend to restore a use."""
     kind = restore_with.get("kind")
+    if kind == "resource":
+        return f"spend {pool_amount(restore_with['resource'], restore_with['amount'])}"
     if kind == "pact_slot":
         return "spend a Pact Magic slot"
     if kind == "spell_slot":
