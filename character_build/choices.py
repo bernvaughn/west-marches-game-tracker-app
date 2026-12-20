@@ -40,7 +40,37 @@ def _other_skill_picks(state, feature, slot, kinds):
 def _proficient_skills(state, feature, slot):
     """Skills from grants and other skill picks, not counting the slot itself."""
     granted = {k for f in state.features for k in (f.grants_skills or ())}
-    return granted | _other_skill_picks(state, feature, slot, ("skill",))
+    return granted | {
+        k
+        for k in _other_skill_picks(state, feature, slot, ("skill", "skill_tool"))
+        if k in rules.SKILL_KEYS
+    }
+
+
+def _had_tools(state, feature, slot):
+    """Tools from grants and other tool picks, not counting the slot itself."""
+    granted = {k for f in state.features for k in (f.grants_tools or ())}
+    return granted | {
+        k
+        for k in _other_skill_picks(state, feature, slot, ("tool", "skill_tool"))
+        if k in rules.TOOL_KEYS
+    }
+
+
+def _tool_values(state, feature, slot):
+    taken = _had_tools(state, feature, slot)
+    keys = feature.choice_from or rules.TOOL_KEYS
+    return [AllowedValue(k, label, k) for k, label in rules.TOOLS if k in keys and k not in taken]
+
+
+def _skill_values(state, feature, slot):
+    taken = _proficient_skills(state, feature, slot)
+    keys = feature.choice_from or rules.SKILL_KEYS
+    return [
+        AllowedValue(k, label, k)
+        for k, label, _ability in rules.SKILLS
+        if k in keys and k not in taken
+    ]
 
 
 def allowed_values(character, feature, *, slot=None, build=None):
@@ -61,6 +91,10 @@ def allowed_values(character, feature, *, slot=None, build=None):
             for k, label, _ability in rules.SKILLS
             if k in keys and k not in taken
         ]
+    if kind == "tool":
+        return _tool_values(state, feature, slot)
+    if kind == "skill_tool":
+        return _skill_values(state, feature, slot) + _tool_values(state, feature, slot)
     if kind == "expertise":
         profs = proficiencies(character, build=state).skills
         done = _other_skill_picks(state, feature, slot, ("expertise",))
@@ -117,20 +151,25 @@ def validate_pick(character, feature, slot, value, *, build=None):
     allowed = allowed_values(character, feature, slot=slot, build=state)
     if any(a.value == value for a in allowed):
         return
+    kind = feature.choice_kind
     if (
-        feature.choice_kind == "skill"
+        kind in ("skill", "skill_tool")
         and value in rules.SKILL_KEYS
         and value in _proficient_skills(state, feature, slot)
+    ) or (
+        kind in ("tool", "skill_tool")
+        and value in rules.TOOL_KEYS
+        and value in _had_tools(state, feature, slot)
     ):
-        raise ValidationError(f"{rules.skill_label(value)} is already a proficiency.")
+        raise ValidationError(f"{rules.choice_key_label(value)} is already a proficiency.")
     raise ValidationError("That value is not allowed here.")
 
 
 def _value_text(feature, value):
     if value is None:
         return ""
-    if feature.choice_kind in ("skill", "expertise"):
-        return rules.skill_label(value)
+    if feature.choice_kind in rules.KEY_CHOICE_KINDS:
+        return rules.choice_key_label(value)
     return value.name
 
 
@@ -140,7 +179,7 @@ def _set_value(pick, feature, value):
     kind = feature.choice_kind
     if not kind:
         return
-    if kind in ("skill", "expertise"):
+    if kind in rules.KEY_CHOICE_KINDS:
         pick.skill = value
     elif kind == "feat":
         pick.feat = value

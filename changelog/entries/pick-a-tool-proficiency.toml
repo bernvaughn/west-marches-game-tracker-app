@@ -1,0 +1,4 @@
+summary = "A feature can now let a player pick a tool, or a skill or a tool, and the pick shows on the sheet with the feature as its source."
+audience = "everyone"
+stories = ["U839"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]

@@ -54,8 +54,8 @@ class Group:
 
 
 def _pick_value(kind, pick):
-    if kind in ("skill", "expertise"):
-        return rules.skill_label(pick.skill)
+    if kind in rules.KEY_CHOICE_KINDS:
+        return rules.choice_key_label(pick.skill)
     if kind == "feat":
         return pick.feat.name if pick.feat else ""
     if kind == "option":

@@ -626,8 +626,11 @@ def proficiencies(character, *, build=None):
             if key in rules.TOOL_KEYS:
                 tools.setdefault(key, {}).setdefault(feature.name, None)
     for feature, pick in _active_picks(state):
-        if pick.skill and feature.choice_kind == "skill":
+        if pick.skill and feature.choice_kind in ("skill", "skill_tool"):
             add_skill(pick.skill, "proficient", feature.name)
+        if pick.skill and feature.choice_kind in ("tool", "skill_tool"):
+            if pick.skill in rules.TOOL_KEYS:
+                tools.setdefault(pick.skill, {}).setdefault(feature.name, None)
         elif pick.skill and feature.choice_kind == "expertise":
             add_skill(pick.skill, "expertise", feature.name)
     for obj, parts in _effect_sources(state):

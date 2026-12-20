@@ -168,6 +168,12 @@ class FeatureForm(forms.Form):
         choices=[(key, label) for key, label, _ability in rules.SKILLS],
         widget=forms.CheckboxSelectMultiple(attrs={"class": "row row-cols-2 row-cols-md-3 g-1"}),
     )
+    choice_from_tools = forms.MultipleChoiceField(
+        required=False,
+        label="Choose from these tools",
+        choices=rules.TOOLS,
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "row row-cols-1 row-cols-md-3 g-1"}),
+    )
     choice_from_feats = forms.MultipleChoiceField(
         required=False,
         label="Choose from these feat categories",
@@ -323,6 +329,13 @@ class FeatureForm(forms.Form):
         }
         if feature.choice_kind == "feat":
             initial["choice_from_feats"] = feature.choice_from
+        elif feature.choice_kind == "tool":
+            initial["choice_from_tools"] = feature.choice_from
+        elif feature.choice_kind == "skill_tool":
+            initial["choice_from_skills"] = [
+                k for k in feature.choice_from if k in rules.SKILL_KEYS
+            ]
+            initial["choice_from_tools"] = [k for k in feature.choice_from if k in rules.TOOL_KEYS]
         else:
             initial["choice_from_skills"] = feature.choice_from
         return initial
@@ -333,9 +346,17 @@ class FeatureForm(forms.Form):
             return list(data.get("choice_from_skills") or [])
         if kind == "feat":
             return list(data.get("choice_from_feats") or [])
+        if kind == "tool":
+            return list(data.get("choice_from_tools") or [])
+        if kind == "skill_tool":
+            return list(data.get("choice_from_skills") or []) + list(
+                data.get("choice_from_tools") or []
+            )
         # Any ticked box with no matching kind is stray input the rule must refuse.
-        return list(data.get("choice_from_skills") or []) + list(
-            data.get("choice_from_feats") or []
+        return (
+            list(data.get("choice_from_skills") or [])
+            + list(data.get("choice_from_tools") or [])
+            + list(data.get("choice_from_feats") or [])
         )
 
     def clean_level_table(self):
@@ -393,7 +414,10 @@ class FeatureForm(forms.Form):
             if key in self.errors:
                 continue
             if key == "choice_from":
-                key = "choice_from_feats" if kind == "feat" else "choice_from_skills"
+                key = {
+                    "feat": "choice_from_feats",
+                    "tool": "choice_from_tools",
+                }.get(kind, "choice_from_skills")
             elif key == "restore_with":
                 if any(
                     field in self.errors
