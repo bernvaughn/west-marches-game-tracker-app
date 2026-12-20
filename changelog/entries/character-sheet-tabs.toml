@@ -1,0 +1,3 @@
+summary = "The character sheet now shows one tab at a time: Overview, Abilities, Features, Spells, Inventory and Journal. A link ending in ?tab=spells opens a tab directly."
+audience = "everyone"
+stories = ["U822", "U823", "U824"]
