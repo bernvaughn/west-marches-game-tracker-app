@@ -262,6 +262,13 @@ ENTRIES = (
         "Level-table uses and pool keys on SRD class pools",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_short_one_recharge",
+        "seed_srd_features",
+        _d("2026-12-20"),
+        "One use back on a short rest for SRD 2024 Rage, Channel Divinity and Wild Shape",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

@@ -112,3 +112,55 @@ def test_seeded_sorcerer_shows_five_sorcery_points(club, player, login):
     box = next(box for box in play_copy.snapshot["boxes"] if box["label"] == "Font of Magic")
     assert (box["count"], box["resource"], box["kind"]) == (5, "sorcery_points", "feature_use")
     assert "Font of Magic" in play.content.decode()
+
+
+@pytest.mark.story("U797")
+def test_fresh_seed_sets_short_one_recharge(club):
+    seed_default_options(club)
+    report = seed_srd_features(club)
+
+    assert report.conflicts == []
+    assert set(
+        OptionFeature.objects.filter(
+            club=club, resource__in=["rage", "channel_divinity", "wild_shape"]
+        ).values_list("edition", "resource", "recharge")
+    ) == {
+        ("2014", "rage", "long"),
+        ("2014", "channel_divinity", "short_or_long"),
+        ("2014", "wild_shape", "short_or_long"),
+        ("2024", "rage", "short_one"),
+        ("2024", "channel_divinity", "short_one"),
+        ("2024", "wild_shape", "short_one"),
+    }
+    assert (
+        OptionFeature.objects.filter(club=club, edition="2024", recharge="short_one").count() == 4
+    )
+
+
+@pytest.mark.story("U797")
+def test_reseed_upgrades_only_unedited_srd_recharge(club):
+    seed_default_options(club)
+    seed_srd_features(club)
+    features = OptionFeature.objects.filter(club=club, edition="2024")
+    rage = features.get(name="Rage")
+    wild_shape = features.get(name="Wild Shape")
+    cleric = features.get(name="Channel Divinity", character_class__name="Cleric")
+    paladin = features.get(name="Channel Divinity", character_class__name="Paladin")
+    features.filter(pk=rage.pk).update(recharge="long")
+    features.filter(pk=wild_shape.pk).update(recharge="short")
+    features.filter(pk=cleric.pk).update(recharge="long", srd_edited=True)
+    features.filter(pk=paladin.pk).update(recharge="long", is_srd=False)
+
+    report = seed_srd_features(club)
+    assert report.conflicts == []
+    assert report.filled == 1
+    assert "  Class: Barbarian: set recharge for Rage" in report.lines
+    for row, recharge in (
+        (rage, "short_one"),
+        (wild_shape, "short"),
+        (cleric, "long"),
+        (paladin, "long"),
+    ):
+        row.refresh_from_db()
+        assert row.recharge == recharge
+    assert seed_srd_features(club).filled == 0

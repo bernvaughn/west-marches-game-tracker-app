@@ -130,7 +130,7 @@ DRUID = SrdClass(
             "equal to your Druid level.",
             uses_kind="table",
             resource="wild_shape",
-            recharge="long",
+            recharge="short_one",
             level_table=_table(
                 ["Wild Shape", "Known Forms", "Max CR", "Fly Speed"],
                 (2, "2", "4", "1/4", "No"),

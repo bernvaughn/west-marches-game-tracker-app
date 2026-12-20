@@ -97,7 +97,7 @@ BARBARIAN = SrdClass(
             "cast spells. Uses and damage scale by level.",
             uses_kind="table",
             resource="rage",
-            recharge="long",
+            recharge="short_one",
             level_table=_table(
                 ["Rages", "Rage Damage"],
                 (1, "2", "+2"),
@@ -476,7 +476,7 @@ CLERIC = SrdClass(
             "frightens Undead within 30 feet.",
             uses_kind="table",
             resource="channel_divinity",
-            recharge="long",
+            recharge="short_one",
             level_table=_table(
                 ["Channel Divinity", "Divine Spark"],
                 (2, "2", "1d8"),
