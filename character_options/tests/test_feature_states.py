@@ -111,7 +111,7 @@ def test_state_name_length():
     assert "state_name" in rules.feature_field_errors({"name": "F", "level": 1, "state_name": long})
 
 
-@pytest.mark.story("U840")
+@pytest.mark.story("U841")
 @pytest.mark.django_db
 def test_sheet_ignores_a_while_on_effect(club, hero):  # noqa: F811
     before = {k: v.total for k, v in numbers.sheet_numbers(hero).items()}

@@ -104,7 +104,7 @@ class CharacterChoice(models.Model):
     def value_text(self):
         """Return the picked value as display text."""
         if self.skill:
-            return rules.skill_label(self.skill)
+            return rules.choice_key_label(self.skill)
         picked = self.feat or self.option or self.subclass
         return picked.name if picked else ""
 

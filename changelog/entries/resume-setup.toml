@@ -1,0 +1,3 @@
+summary = "While you set up a character, the dashboard shows one row that takes you back to the next step. The character sheet shows the same with a link to all steps."
+audience = "everyone"
+stories = ["U812"]

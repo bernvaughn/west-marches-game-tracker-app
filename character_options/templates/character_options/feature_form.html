@@ -55,10 +55,15 @@
       {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
     </div>
     {% endif %}{% endfor %}
-    <fieldset class="mb-3" data-choice-for="skill expertise">
+    <fieldset class="mb-3" data-choice-for="skill expertise skill_tool">
       <legend class="form-label fs-6">{{ form.choice_from_skills.label }}</legend>
       {{ form.choice_from_skills }}
       {% if form.choice_from_skills.errors %}<div class="text-danger mt-1">{{ form.choice_from_skills.errors }}</div>{% endif %}
+    </fieldset>
+    <fieldset class="mb-3" data-choice-for="tool skill_tool">
+      <legend class="form-label fs-6">{{ form.choice_from_tools.label }}</legend>
+      {{ form.choice_from_tools }}
+      {% if form.choice_from_tools.errors %}<div class="text-danger mt-1">{{ form.choice_from_tools.errors }}</div>{% endif %}
     </fieldset>
     <fieldset class="mb-3" data-choice-for="feat">
       <legend class="form-label fs-6">{{ form.choice_from_feats.label }}</legend>

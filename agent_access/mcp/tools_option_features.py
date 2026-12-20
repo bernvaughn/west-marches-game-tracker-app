@@ -66,10 +66,12 @@ def propose_option_feature(
     name has at most 80 characters. `level` is 1 to 20. The description has at
     most 4000 characters. `grants_skills` and `grants_saves` list skill keys and save (ability) keys
     the feature gives. `grants_tools` lists the tool proficiency keys it gives.
-    `choice_kind` is blank (no choice), skill, expertise,
+    `choice_kind` is blank (no choice), skill, expertise, tool, skill_tool,
     feat, option or subclass. `choice_count` is how many picks (0 to 10).
-    `choice_from` holds skill keys for skill and expertise, feat categories
+    `choice_from` holds skill keys for skill and expertise, tool keys for
+    tool, skill and tool keys for skill_tool, feat categories
     for feat, and is empty for option and subclass; empty means any.
+    A tool or skill_tool pick adds a tool proficiency to the sheet.
     For subclass and species features, `spells` takes up to 40 grants with
     spell_id, level, always_prepared and option. Level defaults to the feature
     level and always_prepared defaults to true (a species grant is always
@@ -201,10 +203,12 @@ def propose_option_feature_update(
     deactivated, never deleted. Send `is_active` false to deactivate the
     feature. `grants_skills` and `grants_saves` list skill keys and save (ability) keys
     the feature gives. `grants_tools` lists the tool proficiency keys it gives.
-    `choice_kind` is blank (no choice), skill, expertise,
+    `choice_kind` is blank (no choice), skill, expertise, tool, skill_tool,
     feat, option or subclass. `choice_count` is how many picks (0 to 10).
-    `choice_from` holds skill keys for skill and expertise, feat categories
+    `choice_from` holds skill keys for skill and expertise, tool keys for
+    tool, skill and tool keys for skill_tool, feat categories
     for feat, and is empty for option and subclass; empty means any.
+    A tool or skill_tool pick adds a tool proficiency to the sheet.
     For subclass and species features, `spells` replaces the whole grant list,
     option grants included. Omit it to keep the grants or send [] to clear
     them. Each grant takes spell_id, level (defaults to the feature level),

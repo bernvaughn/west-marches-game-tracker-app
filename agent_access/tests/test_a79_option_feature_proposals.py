@@ -414,3 +414,36 @@ def test_mcp_nested_subclass_feature_grants_tools(call, club, fighter, admin_use
     changes.approve(change, admin_user)
     feature = OptionFeature.objects.get(subclass__name="Champion", name="Instrument", club=club)
     assert feature.grants_tools == ["lute"]
+
+
+@pytest.mark.story("U840")
+def test_tool_choice_kinds_through_a_proposal(club, admin_connection, admin_user, fighter):
+    raw = {
+        "source_type": "classes",
+        "source_id": fighter.pk,
+        "name": "Specialized Design",
+        "level": 1,
+        "choice_kind": "tool",
+        "choice_count": 1,
+        "choice_from": ["thieves_tools"],
+    }
+    assert "choice_from" in _errors(club, CREATE, {**raw, "choice_from": ["stealth"]})
+    change, _ = changes.propose(admin_connection, CREATE, raw)
+    rows = get_kind(CREATE).diff(change)
+    assert "Pick 1 tool from Thieves' Tools" in str(rows)
+    both = {**raw, "name": "Versatility", "choice_kind": "skill_tool"}
+    both["choice_from"] = ["stealth", "thieves_tools"]
+    done = _approved(admin_connection, admin_user, CREATE, both)
+    assert OptionFeature.objects.get(pk=done.applied["feature_id"]).choice_kind == "skill_tool"
+
+
+@pytest.mark.story("U840")
+def test_describe_mcp_names_the_tool_kinds(club):
+    from agent_access.mcp.tools_describe import describe_mcp
+
+    class Ctx:
+        pass
+
+    Ctx.club = club
+    assert "skill_tool" in str(describe_mcp(Ctx(), tool="propose_option_feature"))
+    assert "skill_tool" in str(describe_mcp(Ctx(), tool="propose_option_feature_update"))

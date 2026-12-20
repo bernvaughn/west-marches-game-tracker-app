@@ -22,6 +22,20 @@ class PickForm(forms.Form):
             self.fields["value"] = forms.ChoiceField(
                 choices=[("", "Choose a feat")] + options, label="Feat"
             )
+        elif kind in ("tool", "skill_tool"):
+            # Up to 39 tools are too many radios on a phone, so use a select.
+            if kind == "tool":
+                choices = [("", "Choose a tool")] + options
+            else:
+                skills = [o for o in options if o[0] in rules.SKILL_KEYS]
+                tools = [o for o in options if o[0] not in rules.SKILL_KEYS]
+                choices = [("", "Choose a skill or tool")]
+                choices += [
+                    (name, group) for name, group in (("Skills", skills), ("Tools", tools)) if group
+                ]
+            self.fields["value"] = forms.ChoiceField(
+                choices=choices, label="Tool" if kind == "tool" else "Skill or tool"
+            )
         else:
             self.fields["value"] = forms.ChoiceField(
                 choices=options, widget=forms.RadioSelect, label="Your pick"

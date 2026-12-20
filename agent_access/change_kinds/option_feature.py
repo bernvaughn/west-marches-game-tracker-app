@@ -733,13 +733,19 @@ def _choice_text(kind, count, choice_from) -> str:
         return "Pick 1 subclass"
     if kind == "option":
         return f"Pick {count} option" + ("s" if count != 1 else "")
-    noun = {"skill": "skill", "expertise": "expertise", "feat": "feat"}.get(kind, kind)
+    noun = {
+        "skill": "skill",
+        "expertise": "expertise",
+        "feat": "feat",
+        "tool": "tool",
+        "skill_tool": "skill or tool",
+    }.get(kind, kind)
     text = f"Pick {count} {noun}" + ("s" if count != 1 else "")
     if kind == "feat":
         cats = dict(rules.FEAT_CATEGORIES)
         listed = ", ".join(cats.get(k, k) for k in choice_from)
     else:
-        listed = ", ".join(rules.skill_label(k) for k in choice_from)
+        listed = ", ".join(rules.choice_key_label(k) for k in choice_from)
     return f"{text} from {listed}" if choice_from else f"{text} (any)"
 
 

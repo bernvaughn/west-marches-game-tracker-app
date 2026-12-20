@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins downtime_points accounts_tags static character_tags units life_tags death_tags character_build_tags %}
+{% load coins downtime_points accounts_tags static character_tags units life_tags death_tags character_build_tags setup_tags %}
 {% block title %}{{ character.name }}{% endblock %}
 {% block content %}
 {% url 'characters:index' club.slug as index_url %}
@@ -73,6 +73,17 @@
   {% flash_messages %}
   {% if can_view %}
   <div class="wm-sheet-grid wm-sheet-layout wm-sheet-alerts">
+    {% setup_banner character as setup_state %}
+    {% if setup_state %}
+    <section class="wm-sheet-box wm-sheet-full wm-sheet-notice wm-setup-banner no-print" aria-labelledby="sheet-notice-setup">
+      <h2 class="wm-sheet-box-title" id="sheet-notice-setup">{% if setup_state.position %}Setting up: step {{ setup_state.position }} of {{ setup_state.total }}{% else %}Setting up: all steps done{% endif %}</h2>
+      <p class="wm-sheet-notice-text">{% if setup_state.step %}Next: {{ setup_state.step.label }}{% else %}Open all steps to finish setup.{% endif %}</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" href="{% url 'characters:setup_next' club.slug character.pk %}">Continue</a>
+        <a class="btn btn-outline-secondary" href="{% url 'characters:setup' club.slug character.pk %}">All steps</a>
+      </div>
+    </section>
+    {% endif %}
     {% build_choices_notice character %}
     {% if can_claim_starting_equipment and not starting_items_marked %}
     <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" aria-labelledby="sheet-notice-starting-equipment" role="alert">

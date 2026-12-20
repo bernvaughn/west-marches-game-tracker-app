@@ -30,7 +30,8 @@
   .wm-setup-hub a,
   .wm-setup-progress a,
   .wm-setup-actions a,
-  .wm-setup-actions button {
+  .wm-setup-actions button,
+  .wm-setup-banner .btn {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
