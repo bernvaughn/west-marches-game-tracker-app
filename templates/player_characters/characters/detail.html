@@ -13,6 +13,7 @@
   {% endif %}
   {% if can_handover %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:handover' club.slug character.pk %}" data-wm-tooltip title="Give this character to another player.">Hand over</a>{% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">History</a>
+  {% if is_owner or can_adjust %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'character_build:preview' club.slug %}?from={{ character.pk }}" data-wm-tooltip title="Try changes to this build without saving them.">What if?</a>{% endif %}
   <div class="btn-group btn-group-sm" role="group" data-wm-tooltip title="Print options">
     <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Print" data-wm-tooltip>
       {% include "components/icon.html" with name="printer" %} Print

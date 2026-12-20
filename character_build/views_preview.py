@@ -1,23 +1,67 @@
 """The "Try a build" page: a read-only sheet from the query string. Nothing is saved."""
 
+from dataclasses import replace
+from urllib.parse import urlencode
+
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from accounts.permissions import can_see_gm_details
+from accounts.permissions import can_see_gm_details, can_view_inventory
+from player_characters.classes import multiclassing_enabled
+from player_characters.models import Character
 
-from . import forms_preview, preview
+from . import ability_methods, forms_preview, preview
 
 ROW_KEYS = ("class_id", "class_level", "class_sub")
 
 
 def preview_scope(request):
-    """Return the preview scope this user may use, or None. Story P3 widens this."""
+    """Return the preview scope this user may use, or None.
+
+    Staff see every club option. A member sees only what the club switched on.
+    """
     club = getattr(request, "club", None)
-    if club is not None and can_see_gm_details(request.user, club):
+    if club is None:
+        return None
+    if can_see_gm_details(request.user, club):
         return preview.Scope.STAFF
+    if getattr(request, "membership", None) is not None:
+        return preview.Scope.PLAYER
     return None
+
+
+def _default_method(club):
+    """Return the method a player's form starts with: the first enabled one."""
+    enabled = preview.enabled_methods(club)
+    for method in ("free", "point_buy", "roll", "array"):
+        if method in enabled:
+            return method
+    return ""
+
+
+def _fit_player_inp(club, inp):
+    """Make a player's input use an enabled method, with the array filled in."""
+    method = inp.ability_method
+    scores = inp.scores
+    if method not in preview.enabled_methods(club):
+        method = _default_method(club)
+    if method == "array" and len(set(scores.values())) <= 1:
+        keys = ability_methods.ability_keys()
+        scores = dict(zip(keys, ability_methods.STANDARD_ARRAY, strict=True))
+    return replace(inp, ability_method=method, scores=scores)
+
+
+def _source_character(request, club):
+    """Return the character in ?from= if this user may see it, else None."""
+    raw = request.GET.get("from", "")
+    if not raw.isdigit():
+        return None
+    character = Character.objects.filter(club=club, pk=int(raw)).first()
+    if character is None or not can_view_inventory(request.user, character):
+        return None
+    return character
 
 
 def _canonical(query):
@@ -52,6 +96,23 @@ def preview_page(request, club_slug):
     if "class_id" in request.GET:
         return HttpResponseRedirect(f"{request.path}?{_canonical(request.GET).urlencode()}")
     error = ""
+    starting_from = ""
+    source = _source_character(request, club) if "from" in request.GET else None
+    if "from" in request.GET and not request.GET.get("class"):
+        if source is None:
+            error = "No such character."
+        else:
+            try:
+                inp = preview.from_character(source)
+            except preview.PreviewError as exc:
+                error = str(exc)
+            else:
+                if scope is preview.Scope.PLAYER:
+                    inp = _fit_player_inp(club, inp)
+                query = urlencode(preview.to_params(inp), doseq=True)
+                return HttpResponseRedirect(f"{request.path}?{query}&from={source.pk}")
+    if source is not None:
+        starting_from = source.name
     sheet = None
     selects = []
     inp = preview.PreviewInput(())
@@ -77,9 +138,19 @@ def preview_page(request, club_slug):
         for p in inp.choices
         for effect, keys in p.parts.items()
     ]
+    can_add_class = scope is preview.Scope.STAFF or multiclassing_enabled(club)
+    form_inp = inp
+    if scope is preview.Scope.PLAYER and not request.GET.get("class"):
+        form_inp = _fit_player_inp(club, inp)
     context = {
-        "form": forms_preview.PreviewForm(club, inp),
-        "class_rows": forms_preview.class_rows(club, inp, extra="add_class" in request.GET),
+        "form": forms_preview.PreviewForm(club, form_inp, scope=scope),
+        "class_rows": forms_preview.class_rows(
+            club, inp, extra="add_class" in request.GET and can_add_class, scope=scope
+        ),
+        "starting_from": starting_from,
+        "source_pk": source.pk if source else "",
+        "can_add_class": can_add_class,
+        "method_help": forms_preview.method_help(club) if scope is preview.Scope.PLAYER else "",
         "selects": selects,
         "sheet": sheet,
         "error": error,

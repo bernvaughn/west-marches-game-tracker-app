@@ -27,7 +27,8 @@
   </div>
 </form>
 {% include "components/card_close.html" %}
-<p class="mt-2 mb-0"><a class="btn btn-link btn-sm px-0" href="{% url 'characters:create' club.slug %}">Use the full form</a></p>
+<p class="mt-2 mb-0"><a class="btn btn-link btn-sm px-0" href="{% url 'characters:create' club.slug %}">Use the full form</a>
+  <a class="btn btn-link btn-sm" href="{% url 'character_build:preview' club.slug %}">Try a build first</a></p>
 <p class="text-muted mt-3 mb-0">You can stop at any step and come back later.</p>
 {% endblock %}
 {% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>{% endblock %}

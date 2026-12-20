@@ -52,7 +52,7 @@ def test_staff_see_the_page_and_others_get_404(
     assert html.count("<h1") == 1
     assert "Try a build" in html and "Nothing is saved." in html
     assert "Choose a class, then select Update preview." in html
-    assert _get(login(player), club).status_code == 404
+    assert _get(login(player), club).status_code == 200
 
 
 @pytest.mark.django_db
