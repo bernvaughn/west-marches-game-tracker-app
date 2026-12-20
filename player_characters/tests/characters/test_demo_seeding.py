@@ -156,7 +156,7 @@ class TestDemoSeedStartingEquipment:
             content = response.content.decode()
             assert "Choose starting equipment" in content
             # Each character should have at least one choice group rendered
-            assert "Choose one option per group" in content, f"{name}: no choice groups rendered"
+            assert "wm-fieldset" in content, f"{name}: no choice groups rendered"
 
         # Archived character (Pip Quickfoot) should redirect to detail
         pip = Character.objects.get(club=club, name="Pip Quickfoot")
@@ -265,7 +265,7 @@ class TestDemoSeedStartingEquipment:
         assert response.status_code == 200
         content = response.content.decode()
         assert "Choose starting equipment" in content
-        assert "Choose one option per group" in content
+        assert "wm-fieldset" in content
 
     def test_create_character_with_custom_class_reaches_reveal(self, login):
         """User-created character with custom class but valid background

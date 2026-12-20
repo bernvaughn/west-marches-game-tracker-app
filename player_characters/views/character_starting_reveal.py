@@ -5,14 +5,15 @@ one, then the starting coins. Read-only: no roll, no write, no service call
 that writes. After the reveal the player goes to the character sheet.
 """
 
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from ledger.models import LedgerEntry
-from player_characters.access import require_inventory_access
+from player_characters import setup
+from player_characters.access import can_edit_character, require_inventory_access
 from player_characters.models import Character
 
 
@@ -37,9 +38,11 @@ def character_starting_reveal(request, club_slug, pk):
         .first()
     )
 
-    # No saved grant: nothing to reveal, send the player to the sheet.
+    sheet_url = reverse("characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk})
+
+    # No saved grant: nothing to reveal, carry on with setup or go to the sheet.
     if entry is None:
-        return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+        return setup.redirect_after_save(request, character, "gear", sheet_url)
 
     # Merge positive-quantity lines per item, ordered by id (same shape as
     # items.opening.opening_view_model).
@@ -54,7 +57,13 @@ def character_starting_reveal(request, club_slug, pk):
     # Sum the coins over every line (the coin line has item=None).
     coins_cp = sum((line.coins for line in entry.lines.all()), 0)
 
-    sheet_url = reverse("characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk})
+    if character.setup_open and can_edit_character(request.user, character):
+        step = setup.step_after(character, "gear")
+        next_url = step.url if step else setup.hub_url(character)
+        next_label = "Continue"
+    else:
+        next_url = sheet_url
+        next_label = "Go to character sheet"
 
     return render(
         request,
@@ -65,5 +74,7 @@ def character_starting_reveal(request, club_slug, pk):
             "rows": rows,
             "coins_cp": coins_cp,
             "sheet_url": sheet_url,
+            "next_url": next_url,
+            "next_label": next_label,
         },
     )
