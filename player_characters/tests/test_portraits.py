@@ -26,9 +26,9 @@ SRD_SPECIES = {
 @pytest.mark.story("U813")
 def test_registry_uses_species_and_number_keys():
     entries = portraits.SILHOUETTES
-    assert len(entries) == 16
+    assert len(entries) == 36
     keys = [s.key for s in entries]
-    assert len(set(keys)) == 16
+    assert len(set(keys)) == len(entries)
     assert all(len(k) <= 32 for k in keys)
     assert all(name.casefold() not in key for name in DEFAULT_CLASSES for key in keys)
     assert {s.species for s in entries} == SRD_SPECIES
@@ -104,7 +104,7 @@ def test_include_with_portrait_draws_silhouette():
 @pytest.mark.story("U607")
 def test_ordered_for_puts_matches_first():
     result = portraits.ordered_for("Dwarf")
-    assert len(result) == 16
-    first = [s.key for s in result[:2]]
-    assert first == ["dwarf_1", "dwarf_2"]
+    assert len(result) == len(portraits.SILHOUETTES)
+    first = [s.key for s in result[:5]]
+    assert first == [f"dwarf_{number}" for number in range(1, 6)]
     assert [s.key for s in portraits.ordered_for([])] == [s.key for s in portraits.SILHOUETTES]
