@@ -207,9 +207,9 @@ REF_SPECS = {
     "option_feature_create": [(None, None, "source_ref", "source_id", "source")],
 }
 
-# Ref families that the payload decides: a feature's source_type picks "subclass"
-# or "class" for its source_ref.
-SOURCE_TYPE_FAMILY = {"subclasses": "subclass", "classes": "class"}
+# New character options and feature sources use the same ref family names.
+OPTION_TYPE_FAMILY = {"classes": "class", "species": "species", "backgrounds": "background"}
+SOURCE_TYPE_FAMILY = {"subclasses": "subclass", **OPTION_TYPE_FAMILY}
 
 
 def _ref_family(kind, payload):
@@ -218,8 +218,10 @@ def _ref_family(kind, payload):
         return REF_TARGET_FAMILY[kind]
     if kind == "subclass_create":
         return "subclass"
-    if kind == "character_option_create" and (payload or {}).get("option_type") == "classes":
-        return "class"
+    if kind == "character_option_create":
+        option_type = (payload or {}).get("option_type")
+        if isinstance(option_type, str):
+            return OPTION_TYPE_FAMILY.get(option_type)
     return None
 
 
@@ -486,7 +488,9 @@ def _walk_refs(payload, kind, fn):
     for container_key, list_key, ref_key, target_key, target_family in REF_SPECS.get(kind, ()):
         if target_family == "source":
             source_type = payload.get("source_type") if isinstance(payload, dict) else None
-            target_family = SOURCE_TYPE_FAMILY.get(source_type)
+            target_family = (
+                SOURCE_TYPE_FAMILY.get(source_type) if isinstance(source_type, str) else None
+            )
         if container_key is None:
             # Top-level ref (e.g., shop_ref on shop_stock_update)
             if isinstance(payload, dict):
@@ -536,7 +540,9 @@ def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_target):
             if not isinstance(value, str) or not TEMP_ID_RE.fullmatch(value):
                 raise ChangeInvalid(f"{ref_key} must be a temporary item ID such as $item1.")
             if target_family is None:
-                raise ChangeInvalid(f"{ref_key} needs source_type subclasses or classes.")
+                raise ChangeInvalid(
+                    f"{ref_key} needs source_type subclasses, classes, species or backgrounds."
+                )
         if not (isinstance(value, str) and value.startswith("$")):
             return  # a real id, or no ref at this position
         temp_id = value
@@ -544,9 +550,8 @@ def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_target):
         # Type check: item_ref must point to item_create, shop_ref to shop_create.
         actual_kind, actual_family = temp_id_to_target.get(temp_id, (None, None))
         if actual_kind and actual_family != target_family:
-            raise ChangeInvalid(
-                f"{temp_id} is a {_kind_label(actual_kind)}, not a {target_family}."
-            )
+            label = actual_family or _kind_label(actual_kind)
+            raise ChangeInvalid(f"{temp_id} is a {label}, not a {target_family}.")
         if key not in temp_to_id:
             if temp_id in declared:
                 raise ChangeInvalid(
@@ -1486,7 +1491,7 @@ def flat_to_children(flat: dict) -> list[dict]:
     (default $subclass1.., $feat1.., $feature1.., $spell1..). A subclass create entry may use
     ``class_ref`` in place of ``class_id``. A feature create entry may use
     ``source_ref`` in place of ``source_id``; it must match ``source_type``
-    (``subclasses`` or ``classes``).
+    (``subclasses``, ``classes``, ``species`` or ``backgrounds``).
 
     Each item/shop/stock/action/quest dict must have a ``temp_id`` field (required for
     items and shops; optional for stock, action and quest with defaults

@@ -1,4 +1,4 @@
-## Round 147: Flat base Armor Class (2026-12-20)
+## Round 148: Flat base Armor Class (2026-12-20)
 
 **U817 A feature sets a flat base AC that ignores Dexterity.** As a club admin, I want to set a flat base AC on a feature so the sheet can calculate Natural Armor. *(character_options, character_ac)*
 
