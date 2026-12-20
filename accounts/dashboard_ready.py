@@ -24,7 +24,7 @@ from ledger.services import available_items
 from play_sessions.last_session import latest_ended_session
 from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
-from player_characters import life
+from player_characters import life, setup
 from player_characters.classes import class_rows
 from player_characters.junk import get_junk_summary
 from player_characters.models import ABILITIES
@@ -300,6 +300,20 @@ def _level_choice_rows(club, character, since_date, build=None):
     return []
 
 
+def _setup_row(club, character, build):
+    """One row that takes a player back into guided setup."""
+    left = setup.progress(character, build=build).left
+    return {
+        "key": "setup",
+        "label": f"Finish setting up {character.name}",
+        "detail": f"{left} step{'s' if left != 1 else ''} left" if left else "Ready to play",
+        "url": reverse(
+            "characters:setup_next", kwargs={"club_slug": club.slug, "pk": character.pk}
+        ),
+        "done": False,
+    }
+
+
 def _rumour_rows(club, membership):
     """A row while open rumours exist; done once the member marks one."""
     counts = (
@@ -350,6 +364,12 @@ def build_ready(request, club, character, membership, now):
     since_date = _since_date(club, now) if "sessions" in enabled else None
 
     rows = []
+    in_setup = bool(
+        character.setup_open
+        and life.can_act(character)
+        and membership is not None
+        and character.owner_id == membership.pk
+    )
 
     # --- RSVP ------------------------------------------------------------
     if session is not None and session["can_rsvp"]:
@@ -445,9 +465,12 @@ def build_ready(request, club, character, membership, now):
     # --- Level choices ---------------------------------------------------
     if life.can_act(character):
         build = load_build(character)
-        rows.extend(_level_choice_rows(club, character, since_date, build))
-        rows.extend(_hit_point_rows(club, character, build))
-        rows.extend(_spell_rows(club, character, build))
+        if in_setup:
+            rows.append(_setup_row(club, character, build))
+        else:
+            rows.extend(_level_choice_rows(club, character, since_date, build))
+            rows.extend(_hit_point_rows(club, character, build))
+            rows.extend(_spell_rows(club, character, build))
 
     # --- Sell junk -------------------------------------------------------
     if "shops" in enabled:
@@ -495,10 +518,11 @@ def build_ready(request, club, character, membership, now):
             )
 
     # --- Character info rows ---------------------------------------------
-    rows.extend(_character_info_rows(character))
+    if not in_setup:
+        rows.extend(_character_info_rows(character))
 
     # Skip starting items claim rows when admin marked them done
-    starting_items_marked = character.starting_items_marked_done_at is not None
+    starting_items_marked = character.starting_items_marked_done_at is not None or in_setup
 
     # --- Claim starting equipment ----------------------------------------
     if (
