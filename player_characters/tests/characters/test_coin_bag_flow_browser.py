@@ -14,6 +14,7 @@ polling via page.evaluate because the CSP blocks wait_for_function).
 """
 
 import time
+from unittest.mock import patch
 
 import pytest
 from browser_env import wait_for_expression
@@ -52,7 +53,9 @@ COIN_PARTS_EXPECTED = [["gp", 537], ["sp", 3], ["cp", 1]]
 
 
 def _seed_demo():
-    call_command("seed_demo", verbosity=0)
+    # Seed emails can race with session writes on the shared SQLite test database.
+    with patch("mail.sending.schedule_send"):
+        call_command("seed_demo", verbosity=0)
 
 
 def _session_id(user):
@@ -92,14 +95,19 @@ def _open_url(club_slug, character, item):
 # ---------------------------------------------------------------------------
 
 
-def _opened_modal(page, live_server, character, bag):
-    """Go to the character sheet, open the bag, wait for the settled modal."""
+def _open_bag(page, live_server, character, bag):
+    """Open the bag through its inventory row menu."""
     page.goto(live_server.url + _detail_url(DEMO_CLUB_SLUG, character))
     page.wait_for_load_state("networkidle")
 
-    page.locator(f'tr:has-text("{bag.name}") button:has-text("Open")').click()
+    row = page.locator(f'tr:has-text("{bag.name}")')
+    row.locator(".wm-row-menu-toggle").click()
+    row.locator('button:has-text("Open")').click()
     page.wait_for_selector(MODAL, state="visible", timeout=5000)
 
+
+def _opened_modal(page, live_server, character, bag):
+    _open_bag(page, live_server, character, bag)
     page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
     page.wait_for_selector(COINS_STATE, timeout=10000)
 
@@ -168,7 +176,10 @@ def _assert_live_and_text(page):
     live = page.locator(LIVE)
     assert LIVE_TEXT_EXPECTED in live.text_content()
     text = page.locator(COIN_TEXT)
-    assert text.is_visible()
+    assert text.evaluate("(el) => getComputedStyle(el).clipPath") == "inset(50%)"
+    assert text.evaluate("(el) => !el.closest('[aria-hidden=true]')")
+    dot_classes = f"{COINS} :is(.coin, .coin-pp, .coin-gp, .coin-sp, .coin-cp)"
+    assert page.locator(dot_classes).count() == 0
     assert COIN_TEXT_EXPECTED in text.text_content()
     _assert_live_reachable(page)
 
@@ -179,6 +190,7 @@ def _assert_live_and_text(page):
 
 
 @pytest.mark.browser
+@pytest.mark.story("U200")
 @pytest.mark.parametrize(
     "viewport", [{"width": 1280, "height": 800}, {"width": 390, "height": 800}]
 )
@@ -195,7 +207,7 @@ def test_coin_bag_modal_wheels_settle_and_live_text(viewport, transactional_db, 
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport=viewport)
+        context = browser.new_context(viewport=viewport, color_scheme="dark")
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
         page = context.new_page()
         post_requests = []
@@ -206,6 +218,7 @@ def test_coin_bag_modal_wheels_settle_and_live_text(viewport, transactional_db, 
         try:
             _opened_modal(page, live_server, character, bag)
 
+            assert page.locator("html").get_attribute("data-bs-theme") == "dark"
             _assert_wheels(page)
             _assert_live_and_text(page)
 
@@ -410,11 +423,7 @@ def test_coin_bag_zero_cp_roll(transactional_db, live_server, monkeypatch):
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
         page = context.new_page()
         try:
-            page.goto(live_server.url + _detail_url(DEMO_CLUB_SLUG, character))
-            page.wait_for_load_state("networkidle")
-
-            page.locator(f'tr:has-text("{bag.name}") button:has-text("Open")').click()
-            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+            _open_bag(page, live_server, character, bag)
 
             # No coin block, no coin wheels.
             assert page.locator(COINS).count() == 0

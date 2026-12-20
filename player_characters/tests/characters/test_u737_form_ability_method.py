@@ -5,7 +5,9 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from accounts.models import Membership
 from character_build.tests.ability_factories import ability_rules, assigned
+from player_characters.models import Character
 
 pytestmark = pytest.mark.django_db
 
@@ -50,12 +52,29 @@ def test_free_off_player_has_no_inputs(club, login, player, character):
 
 
 @pytest.mark.story("U737")
+@pytest.mark.story("U789")
 @pytest.mark.parametrize("who", ["game_master", "club_admin"])
-def test_free_off_staff_keep_inputs(club, login, character, request, who):
+def test_free_off_staff_keep_inputs_only_on_edit(club, login, character, request, who):
     ability_rules(club, free_on=False)
     user = request.getfixturevalue(who)
-    assert has_inputs(login(user).get(create_url(club)).content.decode())
-    assert has_inputs(login(user).get(edit_url(club, character)).content.decode())
+    client = login(user)
+    response = client.get(create_url(club))
+    assert response.status_code == 200
+    assert not has_inputs(response.content.decode())
+    assert has_inputs(client.get(edit_url(club, character)).content.decode())
+
+
+@pytest.mark.story("U789")
+@pytest.mark.parametrize("who", ["game_master", "club_admin"])
+def test_free_off_staff_create_ignores_raw_scores(club, login, request, who):
+    ability_rules(club, free_on=False)
+    user = request.getfixturevalue(who)
+    owner = Membership.objects.get(user=user, club=club)
+    response = login(user).post(
+        create_url(club), {"name": "Nova", "level": 1, "owner": owner.pk, "strength": 18}
+    )
+    assert response.status_code == 302
+    assert Character.objects.get(owner=owner, name="Nova").strength is None
 
 
 @pytest.mark.story("U737")
@@ -85,8 +104,6 @@ def test_post_cannot_change_scores(club, login, player, character):
 
 @pytest.mark.story("U737")
 def test_create_post_ignores_scores_when_free_off(club, login, player):
-    from player_characters.models import Character
-
     ability_rules(club, free_on=False)
     r = login(player).post(create_url(club), {"name": "Nova", "level": 1, "strength": 18})
     assert r.status_code == 302

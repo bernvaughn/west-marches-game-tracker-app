@@ -45,14 +45,6 @@ ALLOWED = {
     ("static/css/areas/goals.css", "#4a3500"): "light .goal-give-warning text",
     # build_choices.css – focus ring colour passes 3:1 in dark
     ("static/css/areas/build_choices.css", "#0d6efd"): "focus ring",
-    # coin_spinner.css – the spinner widget is dark in both modes
-    ("static/css/coin_spinner.css", "#1a1a1a"): "wheel background",
-    ("static/css/coin_spinner.css", "#333"): "wheel border",
-    ("static/css/coin_spinner.css", "#e0e0e0"): "digit text",
-    ("static/css/coin_spinner.css", "#d4a017"): "gp unit",
-    ("static/css/coin_spinner.css", "#c0c0c0"): "sp unit",
-    ("static/css/coin_spinner.css", "#b87333"): "cp unit",
-    ("static/css/coin_spinner.css", "#e6e6fa"): "pp unit",
     # containers.css – rgba shadow
     ("static/css/areas/containers.css", "rgba(0, 0, 0, 0.15)"): "chest shadow",
     # nav_roles.css – rgba shadow
