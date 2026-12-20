@@ -67,6 +67,7 @@ POLICY = {
     "agent_access.ProposedItem": Export(),
     "agent_access.ProposedLine": Export(),
     "character_build.AbilityRoll": Export(),
+    "character_build.NewCharacterRoll": Export(),
     "character_build.AbilityScoreChange": Export(),
     "spells.CharacterSpell": Export(),
     "spells.CharacterSpellChange": Export(),

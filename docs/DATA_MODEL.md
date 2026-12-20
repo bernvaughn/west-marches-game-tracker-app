@@ -456,6 +456,7 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 - A blank method keeps a hand base: only picks made after the switch add to it. A set method gives a computed base, and every effect adds. The Numbers panel names the method on the base line.
 - `ClubAbilityRules` (one per club, created on first save) holds the four method switches, the point buy budget and the roll formula. Without a row, the defaults apply.
 - `AbilityRoll` and `AbilityScoreChange` are append-only, with PROTECT on the character. A roll is kept for good. Undo writes an `undone` row and never touches a roll.
+- `NewCharacterRoll` keeps a roll made on the new-character form, before the character exists. A member has one open roll (`character` is null). The character takes it through `claim_new_roll`, which copies it to an `AbilityRoll`. CASCADE is safe because the character keeps its own copy.
 - The rules live in `core/dice.py`, `character_build/ability_methods.py` and `character_build/ability_scores.py`.
 
 ## Decisions: hit points by level (Round 123)
