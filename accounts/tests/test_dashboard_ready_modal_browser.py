@@ -8,7 +8,7 @@ from accounts.tests.test_sell_junk_browser import _seed, _session_id
 
 @pytest.mark.browser
 @pytest.mark.django_db
-@pytest.mark.story("U835")
+@pytest.mark.story("U838")
 def test_todo_modals_keep_modal_content_without_refresh(live_server, club, monkeypatch):
     monkeypatch.setattr("accounts.dashboard_ready.has_healing_potions", lambda *a: True)
     user, shop, character, item = _seed(club)

@@ -331,7 +331,12 @@ def apply_create(change, actor):
             if item.get("spells"):
                 errors = {}
                 spells = option_feature.clean_spells(
-                    change.club, item["spells"], fields, "subclasses", errors
+                    change.club,
+                    item["spells"],
+                    fields,
+                    "subclasses",
+                    errors,
+                    [o["name"] for o in item.get("options") or []],
                 )
                 if errors:
                     _fail(errors)
@@ -365,7 +370,7 @@ def undo_create(change, actor) -> None:
         raise ChangeNotUndoable("The subclass has features this change did not add")
     for feature in features:
         current = option_feature.feature_fields(feature)
-        if not state_matches(current, option_feature._state(added[feature.pk])):
+        if not option_feature._matches(current, option_feature._state(added[feature.pk])):
             raise ChangeNotUndoable(f"The feature {feature.name} was edited after it was added")
     picked = [("the subclass", sub)] + [(f"the feature {f.name}", f) for f in features]
     for feature in features:

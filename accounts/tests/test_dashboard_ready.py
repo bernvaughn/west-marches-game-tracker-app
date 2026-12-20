@@ -1456,7 +1456,7 @@ def test_optional_row_renders_and_old_link_is_gone(club, player, character, poti
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U835")
+@pytest.mark.story("U838")
 def test_ready_card_root_disinherits_swap(club, player, character, potions_on, login):
     """Modal triggers inside the card must not inherit the root's outerHTML swap."""
     html = _dashboard_get(login, player, club).content.decode()

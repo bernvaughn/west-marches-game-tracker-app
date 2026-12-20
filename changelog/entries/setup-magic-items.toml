@@ -1,0 +1,3 @@
+summary = "Magic starting items are now a setup step. When every slot is filled, Continue takes you to the next step."
+audience = "everyone"
+stories = ["U806"]

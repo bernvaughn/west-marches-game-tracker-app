@@ -109,14 +109,24 @@ def option_rows(feature) -> list[dict]:
 
 def _spell_rows(feature) -> list[dict]:
     # Spell names can change without changing the grant snapshot.
-    return list(
-        feature.spell_grants.filter(option__isnull=True)
-        .order_by("spell_id")
-        .values("spell_id", "level", "always_prepared")
-    )
+    rows = [
+        {
+            "spell_id": g.spell_id,
+            "level": g.level,
+            "always_prepared": g.always_prepared,
+            "option": g.option.name if g.option_id else None,
+        }
+        for g in feature.spell_grants.select_related("option")
+    ]
+    return sorted(rows, key=_spell_sort)
 
 
-def clean_spells(club, value, fields, source_type, errors) -> list[dict]:
+def _spell_sort(row):
+    return ((row.get("option") or "").lower(), row["spell_id"])
+
+
+def clean_spells(club, value, fields, source_type, errors, option_names=None) -> list[dict]:
+    """Clean grant rows. `option_names` lists the feature's option names that a grant may name."""
     from character_options import rules
     from character_options.models import OptionFeature
     from spells.models import FeatureSpell, Spell
@@ -127,8 +137,9 @@ def clean_spells(club, value, fields, source_type, errors) -> list[dict]:
     if len(value) > MAX_FEATURE_SPELLS:
         errors["spells"] = f"A feature takes at most {MAX_FEATURE_SPELLS} grants."
         return []
-    if value and source_type and source_type != "subclasses":
-        errors["spells"] = "Only a subclass feature grants spells."
+    if value and source_type and source_type not in ("subclasses", "species"):
+        errors["spells"] = "Only a subclass or species feature grants spells."
+    names = {n.lower(): n for n in option_names or ()}
 
     feature_level = fields.get("level", 1)
     feature = OptionFeature(
@@ -147,7 +158,7 @@ def clean_spells(club, value, fields, source_type, errors) -> list[dict]:
         if not isinstance(row, dict):
             errors[key] = "A spell grant must be an object."
             continue
-        for field in sorted(row.keys() - {"spell_id", "level", "always_prepared"}):
+        for field in sorted(row.keys() - {"spell_id", "level", "always_prepared", "option"}):
             errors[f"{key}.{field}"] = f"Unknown grant field {field}."
         spell_id = row.get("spell_id")
         spell = None
@@ -157,9 +168,18 @@ def clean_spells(club, value, fields, source_type, errors) -> list[dict]:
             spell = spells.get(spell_id)
             if spell is None:
                 errors[f"{key}.spell_id"] = f"No spell with id {spell_id} in this club."
-            elif spell_id in seen:
-                errors[f"{key}.spell_id"] = "A feature can grant a spell only once."
-            seen.add(spell_id)
+        option = row.get("option")
+        if option is not None:
+            if not isinstance(option, str) or option.lower() not in names:
+                errors[f"{key}.option"] = f"No option named {option!r} on this feature."
+                option = None
+            else:
+                option = names[option.lower()]
+        if spell is not None:
+            if (option, spell_id) in seen:
+                where = "an option" if option else "a feature"
+                errors[f"{key}.spell_id"] = f"{where.capitalize()} can grant a spell only once."
+            seen.add((option, spell_id))
 
         level = row.get("level", feature_level)
         level_ok = _is_whole(level) and rules.LEVEL_MIN <= level <= rules.LEVEL_MAX
@@ -168,6 +188,8 @@ def clean_spells(club, value, fields, source_type, errors) -> list[dict]:
         always_prepared = row.get("always_prepared", True)
         if not isinstance(always_prepared, bool):
             errors[f"{key}.always_prepared"] = "Always prepared must be true or false."
+        elif not always_prepared and source_type == "species":
+            errors[f"{key}.always_prepared"] = "A species grant is always prepared."
 
         # The subclass can be unsaved. Its source type was checked above.
         grant = FeatureSpell(feature=feature, spell=spell, level=level if level_ok else None)
@@ -180,16 +202,34 @@ def clean_spells(club, value, fields, source_type, errors) -> list[dict]:
                     errors.setdefault(f"{key}.{field}", messages[0])
         if spell is not None:
             cleaned.append(
-                {"spell_id": spell_id, "level": level, "always_prepared": always_prepared}
+                {
+                    "spell_id": spell_id,
+                    "level": level,
+                    "always_prepared": always_prepared,
+                    "option": option,
+                }
             )
-    return sorted(cleaned, key=lambda row: row["spell_id"])
+    return sorted(cleaned, key=_spell_sort)
 
 
 def replace_spells(feature, rows) -> None:
     from spells.models import FeatureSpell
 
-    feature.spell_grants.filter(option__isnull=True).delete()
-    FeatureSpell.objects.bulk_create([FeatureSpell(feature=feature, **row) for row in rows])
+    """Replace every grant of the feature, option grants included. Options must exist."""
+    feature.spell_grants.all().delete()
+    options = {o.name.lower(): o for o in feature.options.all()}
+    FeatureSpell.objects.bulk_create(
+        [
+            FeatureSpell(
+                feature=feature,
+                option=options[row["option"].lower()] if row.get("option") else None,
+                spell_id=row["spell_id"],
+                level=row["level"],
+                always_prepared=row["always_prepared"],
+            )
+            for row in rows
+        ]
+    )
 
 
 def spells_text(club, rows) -> str:
@@ -201,7 +241,8 @@ def spells_text(club, rows) -> str:
         spell = spells.get(row["spell_id"])
         name = spell.name if spell else f"Spell {row['spell_id']}"
         status = "always prepared" if row["always_prepared"] else "on the list"
-        labels.append(f"{name} (from {row['level']}, {status})")
+        label = f"{name} ({row['option']})" if row.get("option") else name
+        labels.append(f"{label} (from {row['level']}, {status})")
     return ", ".join(labels) or "None"
 
 
@@ -256,7 +297,13 @@ def _state(d):
 
 
 def _matches(current, stored) -> bool:
-    """Like `state_matches`, but a stored state from before option effects ignores them."""
+    """Like `state_matches`, but a stored state from before option effects or option grants
+    ignores them."""
+    if any("option" not in row for row in stored.get("spells") or []):
+        current = {
+            **current,
+            "spells": [{k: v for k, v in r.items() if k != "option"} for r in current["spells"]],
+        }
     stored_rows = stored.get("options") or []
     if any("effects" not in row for row in stored_rows):
         current = {
@@ -487,7 +534,9 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
     if options:
         fields["options"] = options
     if "spells" in raw:
-        fields["spells"] = clean_spells(club, raw["spells"], fields, source_type, errors)
+        fields["spells"] = clean_spells(
+            club, raw["spells"], fields, source_type, errors, [o["name"] for o in options or []]
+        )
     return fields
 
 
@@ -579,7 +628,14 @@ def apply_create(change, actor):
     fields["edition"] = _create_edition(payload, source)
     _recheck(change, source, fields)
     errors = {}
-    spells = clean_spells(change.club, payload.get("spells", []), fields, source_type, errors)
+    spells = clean_spells(
+        change.club,
+        payload.get("spells", []),
+        fields,
+        source_type,
+        errors,
+        [o["name"] for o in payload.get("options") or []],
+    )
     if errors:
         _fail(errors)
     sort_order = payload.get("sort_order")
@@ -592,8 +648,6 @@ def apply_create(change, actor):
             **{k: v for k, v in fields.items() if k != "sort_order"},
             sort_order=sort_order,
         )
-        if spells:
-            replace_spells(feature, spells)
         for i, opt in enumerate(payload.get("options") or []):
             FeatureOption.objects.create(
                 feature=feature,
@@ -602,6 +656,8 @@ def apply_create(change, actor):
                 effects=opt.get("effects", []),
                 sort_order=i,
             )
+        if spells:
+            replace_spells(feature, spells)
     change.applied = feature_fields(feature)
     change.target = feature
     return feature
@@ -854,7 +910,7 @@ def validate_update(club, raw: dict) -> dict:
             )
     spells = []
     if feature is not None:
-        spells = _update_spells(club, raw, current, merged, errors)
+        spells = _update_spells(club, raw, current, merged, errors, options)
     elif "spells" in raw:
         clean_spells(club, raw["spells"], {}, None, errors)
     if not errors and feature is not None:
@@ -882,12 +938,20 @@ def validate_update(club, raw: dict) -> dict:
     return cleaned
 
 
-def _update_spells(club, payload, current, merged, errors):
+def _update_spells(club, payload, current, merged, errors, new_options=None):
+    """`new_options` is the cleaned option list of the same proposal, or None if not sent."""
     if "spells" not in payload and not {"level", "edition"}.intersection(payload):
         return current["spells"]
     before_error_count = len(errors)
+    if new_options is None:
+        new_options = [o for o in current["options"] if o["is_active"]]
     rows = clean_spells(
-        club, payload.get("spells", current["spells"]), merged, current["source_type"], errors
+        club,
+        payload.get("spells", current["spells"]),
+        merged,
+        current["source_type"],
+        errors,
+        [o["name"] for o in new_options],
     )
     if "spells" not in payload and len(errors) > before_error_count:
         errors["spells"] = (
@@ -965,7 +1029,7 @@ def apply_update(change, actor):
     merged.update({k: payload[k] for k in _SCALAR_KEYS if k in payload})
     _recheck(change, feature.source, merged, instance=feature)
     errors = {}
-    spells = _update_spells(change.club, payload, current, merged, errors)
+    spells = _update_spells(change.club, payload, current, merged, errors, payload.get("options"))
     if errors:
         _fail(errors)
     with transaction.atomic():
@@ -1020,6 +1084,7 @@ def undo_update(change, actor) -> None:
             merged,
             _source_type_of(feature),
             errors,
+            [o["name"] for o in before["options"]],
         )
     if errors:
         raise ChangeNotUndoable(f"The earlier state now clashes. {next(iter(errors.values()))}")
@@ -1028,8 +1093,6 @@ def undo_update(change, actor) -> None:
             if k in before:
                 setattr(feature, k, before[k])
         feature.save()
-        if restore_spells:
-            replace_spells(feature, before["spells"])
         for option in created:
             option.delete()
         for old in before["options"]:
@@ -1042,6 +1105,8 @@ def undo_update(change, actor) -> None:
             if "effects" in old:
                 restore["effects"] = old["effects"]
             feature.options.filter(pk=old["option_id"]).update(**restore)
+        if restore_spells:
+            replace_spells(feature, before["spells"])
 
 
 def diff_update(change) -> list[DiffRow]:
