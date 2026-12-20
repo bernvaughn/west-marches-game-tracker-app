@@ -46,8 +46,32 @@ def design_reference(request):
     form = DemoForm(
         {"name": "", "level": 3, "agree": ""}
     )  # bound with an empty required name: shows an error
+    panel_samples = {
+        "a": "Character overview",
+        "b": "Abilities and skills",
+        "c": "Inventory and equipment",
+    }
+    active_panel = request.GET.get("tab")
+    if active_panel not in panel_samples:
+        active_panel = "a"
+    panel_tabs = []
+    for key, label in panel_samples.items():
+        query = request.GET.copy()
+        query.pop("tab", None)
+        if key != "a":
+            query["tab"] = key
+        search = f"?{query.urlencode()}" if query else ""
+        panel_tabs.append(
+            {
+                "key": key,
+                "label": label,
+                "url": f"{request.path}{search}#component-tabs",
+                "active": key == active_panel,
+            }
+        )
     context = {
         "groups": token_groups(),
+        "panel_tabs": panel_tabs,
         "coin_form": CoinDemoForm(),
         "sample_date": datetime.date(2026, 11, 13),
         "form": form,

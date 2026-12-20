@@ -1,0 +1,4 @@
+summary = "An agent can preview a class, subclass, species or feature at any level, such as 3, 5 or 11, without making a character."
+audience = "gm"
+stories = ["A115"]
+agent_tools = ["preview_character"]

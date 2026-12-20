@@ -61,7 +61,7 @@
 
 <section id="component-data-table" class="wm-section">
   <h3>data_table (CSS classes, plus data_table_empty)</h3>
-  <pre tabindex="0"><div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table"> ... <td class="num"> ... <td class="wm-date"> ... <td class="actions"><div class="wm-row-actions btn-group btn-group-sm">icon buttons</div>
+  <pre tabindex="0">&lt;div class="wm-table-scroll"&gt;&lt;table class="table table-sm table-striped wm-data-table"&gt; ... &lt;td class="num"&gt; ... &lt;td class="wm-date"&gt; ... &lt;td class="actions"&gt;&lt;div class="wm-row-actions btn-group btn-group-sm"&gt;icon buttons&lt;/div&gt;
 Low-value column: class="wm-col-optional" on the th and the td (hidden below 576 px).
 {% verbatim %}{% empty %}{% include "components/data_table_empty.html" with cols=3 text="No lines." %}{% endverbatim %}</pre>
   <p>An actions cell with a <code>.wm-row-actions</code> icon group sticks to the right edge, so the row's buttons stay visible at 390 px. Use icon buttons with a label and tooltip; a cell of text buttons does not stick, so it never covers the row. Override <code>--wm-table-sticky-bg</code> on a themed table.</p>
@@ -169,6 +169,18 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <h3>tab_nav</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/tab_nav.html" with tabs=tabs label="Invites" %}{% endverbatim %}</pre>
   {% include "components/tab_nav.html" with tabs=sample_tabs label="Sample tabs" %}
+</section>
+
+<section id="component-tabs" class="wm-section">
+  <h3>tabs</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/tabs.html" with tabs=tabs label="Sample panels" prefix="design-tab" %}{% endverbatim %}</pre>
+  {% include "components/tabs.html" with tabs=panel_tabs label="Sample panels" prefix="design-tab" only %}
+  {% for tab in panel_tabs %}
+    <div role="tabpanel" id="design-tab-{{ tab.key }}-panel"
+         aria-labelledby="design-tab-{{ tab.key }}" tabindex="0" data-wm-tabpanel{% if not tab.active %} hidden{% endif %}>
+      <p id="design-tab-{{ tab.key }}-content">{{ tab.label }} panel</p>
+    </div>
+  {% endfor %}
 </section>
 
 <section id="component-save-bar" class="wm-section">

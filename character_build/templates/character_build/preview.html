@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Try a build{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Try a build" subtitle="Nothing is saved." %}
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<form method="get" action="{% url 'character_build:preview' club.slug %}" class="mb-4" id="preview-form">
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-species">Species</label>{{ form.species }}</div>
+    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-background">Background</label>{{ form.background }}</div>
+    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-edition">Rules edition</label>{{ form.edition }}</div>
+    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-method">Ability score method</label>{{ form.method }}</div>
+  </div>
+  <fieldset class="mb-3">
+    <legend class="h5">Classes</legend>
+    {% for row in class_rows %}
+    <div class="row g-2 mb-2">
+      <div class="col-12 col-md-5">
+        <label class="form-label" for="preview-class-{{ row.number }}">Class {{ row.number }}</label>
+        <select class="form-select" name="class_id" id="preview-class-{{ row.number }}">
+          <option value="">None</option>
+          {% for pk, label in row.classes %}<option value="{{ pk }}"{% if pk == row.class_id %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-5 col-md-2">
+        <label class="form-label" for="preview-level-{{ row.number }}">Level</label>
+        <select class="form-select" name="class_level" id="preview-level-{{ row.number }}">
+          {% for n in row.levels %}<option value="{{ n }}"{% if n == row.level %} selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-7 col-md-5">
+        <label class="form-label" for="preview-subclass-{{ row.number }}">Subclass</label>
+        <select class="form-select" name="class_sub" id="preview-subclass-{{ row.number }}">
+          <option value="">None</option>
+          {% for pk, label in row.subclasses %}<option value="{{ pk }}"{% if pk == row.subclass_id %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="mb-3">
+    <legend class="h5">Ability scores</legend>
+    <div class="row g-2">
+      {% for field in form.score_fields %}
+      <div class="col-4 col-md-2"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% if selects %}
+  <fieldset class="mb-3">
+    <legend class="h5">Choices</legend>
+    <div class="row g-2">
+      {% for select in selects %}
+      <div class="col-12 col-md-6 col-lg-4">
+        <label class="form-label" for="{{ select.id }}">{{ select.label }}</label>
+        <select class="form-select" name="pick" id="{{ select.id }}">
+          <option value="">Not chosen yet</option>
+          {% for value, label in select.options %}<option value="{{ value }}"{% if value == select.selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endif %}
+  {% for part in parts %}<input type="hidden" name="parts" value="{{ part }}">{% endfor %}
+  <button type="submit" class="btn btn-primary">Update preview</button>
+  <button type="submit" class="btn btn-outline-secondary" name="add_class" value="1">Add a class</button>
+</form>
+{% if sheet %}
+{% include "character_build/_preview_sheet.html" with sheet=sheet %}
+{% elif not has_class and not error %}
+<p class="text-muted">Choose a class, then select Update preview.</p>
+{% endif %}
+{% endblock %}

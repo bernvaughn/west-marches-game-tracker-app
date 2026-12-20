@@ -59,6 +59,7 @@ GLOBAL_JS = (
     ("js/local_time.js", ""),
     ("js/command_palette.js", ""),
     ("js/qty_stepper.js", ""),
+    ("js/tabs.js", ""),
 )
 
 

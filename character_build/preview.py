@@ -754,11 +754,16 @@ def _sheet(character, state, worn, warnings):
     )
 
 
+def sheet_from_state(character, state, warnings):
+    """Work out the sheet of a preview state with fixed hit points and nothing worn."""
+    return _sheet(character, state, Worn(method=CharacterAc.Method.WORKED), warnings)
+
+
 def preview_sheet(club, inp, *, scope):
     """Work out a preview with fixed hit points and nothing worn."""
     with refuse_writes():
         character, state, warnings = preview_state(club, inp, scope=scope)
-        return _sheet(character, state, Worn(method=CharacterAc.Method.WORKED), warnings)
+        return sheet_from_state(character, state, warnings)
 
 
 def saved_sheet(character):
