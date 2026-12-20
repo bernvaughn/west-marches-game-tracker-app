@@ -5,7 +5,7 @@ from django.contrib.staticfiles import finders
 from django.template.loader import render_to_string
 
 from accounts.design_tokens import contrast_ratio, read_tokens
-from character_options.defaults import DEFAULT_CLASSES, DEFAULT_SPECIES
+from character_options.defaults import DEFAULT_CLASSES
 from player_characters import portraits
 from player_characters.models import Character
 
@@ -28,20 +28,21 @@ SRD_SPECIES = {
 @pytest.mark.story("U813")
 def test_registry_uses_species_and_number_keys():
     entries = portraits.SILHOUETTES
-    assert len(entries) == 55
+    assert all(len(portraits.in_set(key)) == 5 for key, _ in portraits.SPECIES_SETS)
     keys = [s.key for s in entries]
     assert len(set(keys)) == len(entries)
     assert all(len(k) <= 32 for k in keys)
     assert all(name.casefold() not in key for name in DEFAULT_CLASSES for key in keys)
-    assert {s.species for s in entries} == SRD_SPECIES
+    assert SRD_SPECIES <= {s.species for s in entries}
+    assert {s.species for s in entries} == {label for _, label in portraits.SPECIES_SETS}
     for s in entries:
         assert s.label == f"{s.species} {s.number}"
         assert s.key == f"{portraits.set_key_for_name(s.species)}_{s.number}"
-    assert [label for _, label in portraits.SPECIES_SETS] == [
-        name for name in DEFAULT_SPECIES if name != "Aasimar"
-    ]
+    labels = [label for _, label in portraits.SPECIES_SETS]
+    assert SRD_SPECIES <= set(labels)
+    assert labels == sorted(labels, key=str.casefold)
     assert portraits.set_key_for_name("HALF-ELF") == "half_elf"
-    assert portraits.set_key_for_name("Aasimar") is None
+    assert portraits.set_key_for_name("Owlin") is None
     assert portraits.silhouette("dwarf_fighter") == portraits.silhouette("dwarf_1")
     assert portraits.canonical("nope") == ""
     assert portraits.silhouette("dwarf_1").species == "Dwarf"
