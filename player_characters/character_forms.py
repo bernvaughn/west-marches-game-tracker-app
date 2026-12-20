@@ -5,13 +5,15 @@ from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
 
 from accounts.models import Membership
-from character_build.ability_methods import BASE_LABELS
+from character_build import ability_scores
+from character_build.ability_methods import BASE_LABELS, METHOD_LABELS, POINT_RANGE, ability_keys
 from character_build.ability_scores import rules_for
+from character_build.forms_abilities import AssignForm
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
 
-from . import portraits
+from . import new_abilities, portraits
 from .classes import check_edit, class_summary
 from .models import (
     ABILITIES,
@@ -256,10 +258,23 @@ class CharacterForm(forms.ModelForm):
     def ability_help(self):
         return ABILITY_HELP
 
-    def __init__(self, *args, club, choose_owner=False, ability_rules=None, staff=False, **kwargs):
+    def __init__(
+        self,
+        *args,
+        club,
+        choose_owner=False,
+        ability_rules=None,
+        staff=False,
+        membership=None,
+        ability_data=None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.club = club
         self.ability_inputs = False
+        self.new_abilities = False
+        self.assign_form = None
+        self.open_roll = None
         rules = ability_rules or rules_for(club)
         self.hand_numbers = True
         if not self.instance.pk:
@@ -271,11 +286,13 @@ class CharacterForm(forms.ModelForm):
                     self.fields[name].help_text = "Leave blank to work it out."
                 else:
                     del self.fields[name]
-        if "strength" in self.fields:
-            if self.instance.ability_method:
-                keep = False
-            else:
-                keep = rules.free_on or (staff and self.instance.pk is not None)
+        if "strength" in self.fields and not self.instance.pk:
+            for name, _, _ in ABILITIES:
+                del self.fields[name]
+            if membership is not None:
+                self._setup_new_abilities(membership, rules, ability_data)
+        elif "strength" in self.fields:
+            keep = not self.instance.ability_method and (rules.free_on or staff)
             self.ability_inputs = keep
             if not keep:
                 for name, _, _ in ABILITIES:
@@ -341,6 +358,91 @@ class CharacterForm(forms.ModelForm):
             if fk_val is None and text_val:
                 self.custom_fields.add(field_name)
 
+    def _setup_new_abilities(self, membership, rules, ability_data):
+        """On create, add the method chooser and the assign form for the chosen method."""
+        self.new_abilities = True
+        self.rules = rules
+        self.methods = ability_scores.methods_for_new(membership)
+        self.open_roll = ability_scores.open_new_roll(membership)
+        self.fields["ability_method"] = forms.ChoiceField(
+            label="How do you get your scores?",
+            required=False,
+            choices=[("", "Later"), *[(m, METHOD_LABELS[m]) for m in self.methods]],
+            widget=forms.RadioSelect,
+        )
+        if "free" in self.methods:
+            self.fields["final_scores"] = forms.BooleanField(
+                required=False,
+                label="These scores already have every bonus (an existing character)",
+            )
+        source = (
+            ability_data if ability_data is not None else (self.data if self.is_bound else None)
+        )
+        self.ability_source = source
+        raw = (source.get("ability_method") if source is not None else None) or self.initial.get(
+            "ability_method", ""
+        )
+        self.chosen_method = raw if raw in self.methods else ""
+        if not self.chosen_method:
+            return
+        if self.chosen_method == "point_buy" and source is not None:
+            # Point buy starts every score at the minimum, so the boxes show it.
+            source = source.copy()
+            for key in ability_keys():
+                if not (source.get(key) or "").strip():
+                    source[key] = str(POINT_RANGE[0])
+            self.ability_source = source
+        self.assign_form = AssignForm(
+            source,
+            method=self.chosen_method,
+            numbers=self.open_roll.totals if self.open_roll else None,
+            rules=rules,
+        )
+
+    @property
+    def ability_panel(self):
+        """The live panel for the chosen method, or None."""
+        if not self.new_abilities or not self.chosen_method:
+            return None
+        source = self.ability_source if self.ability_source is not None else {}
+        record = match_option(self.club, CharacterClass, self.class_text())
+        return new_abilities.panel(
+            self.chosen_method,
+            source,
+            rules=self.rules,
+            roll=self.open_roll,
+            hit_die=record.hit_die if record else None,
+        )
+
+    def class_text(self):
+        if self.is_bound:
+            return (self.data.get(self.add_prefix("char_class")) or "").strip()
+        return (self.initial.get("char_class") or "").strip()
+
+    def ability_choice(self):
+        """Return (method, scores, final) for a valid form. Method is "" for Later."""
+        method = self.cleaned_data.get("ability_method", "")
+        scores = self.assign_form.scores() if method and self.assign_form else {}
+        return method, scores, bool(self.cleaned_data.get("final_scores"))
+
+    def _clean_new_abilities(self):
+        method = self.cleaned_data.get("ability_method", "")
+        if "ability_method" in self.errors:
+            return
+        if not method:
+            if any(self.data.get(key) not in (None, "") for key in ability_keys()):
+                self.add_error(None, "Choose a method for your scores, or leave them blank.")
+            return
+        if method == "roll" and self.open_roll is None:
+            self.add_error("ability_method", "Roll your scores first.")
+            return
+        if self.assign_form is not None and not self.assign_form.is_valid():
+            for message in self.assign_form.non_field_errors():
+                self.add_error(None, message)
+            for key in ability_keys():
+                for message in self.assign_form.errors.get(key, []):
+                    self.add_error(None, f"{new_abilities.LABELS[key]}: {message}")
+
     def _match_saved_dropdowns(self):
         """Preselect the right option for a saved value that is not an exact choice.
 
@@ -402,6 +504,8 @@ class CharacterForm(forms.ModelForm):
         if cleaned_data.get("pronouns") == OTHER:
             cleaned_data["pronouns"] = cleaned_data.get("pronouns_freetext") or ""
 
+        if self.new_abilities:
+            self._clean_new_abilities()
         if self.instance.pk and "level" not in self.errors:
             self._check_class_levels(cleaned_data)
         if not self.instance.pk and "xp" in self.fields and cleaned_data.get("xp") is None:

@@ -11,23 +11,12 @@ ABILITY_NAMES = ["strength", "dexterity", "constitution", "intelligence", "wisdo
 
 @pytest.mark.story("U550")
 @pytest.mark.django_db
-def test_create_page_shows_help_once(club, login, player):
-    """Create page shows help text once and sets aria-describedby."""
+def test_create_page_has_no_raw_score_help(club, login, player):
+    """The create page asks for a method, so it has no raw score boxes or their help."""
     response = login(player).get(reverse("characters:create", kwargs={"club_slug": club.slug}))
-    assert response.status_code == 200
     html = response.content.decode()
-    # Help text should appear exactly once
-    assert html.count('id="ability-help"') == 1
-    assert html.count("Whole number from 1 to 30. Leave blank until you choose.") == 1
-    # No per-field help text
-    form = CharacterForm(club=club)
-    for ability in ABILITY_NAMES:
-        assert form.fields[ability].help_text == ""
-        assert "ability-help" in form.fields[ability].widget.attrs.get("aria-describedby", "")
-
-    # Old model help text should not be present
-    old_help = "Optional. Whole number from 1 to 30. Blank until the player chooses a score."
-    assert old_help not in html
+    assert 'id="ability-help"' not in html
+    assert 'name="strength"' not in html
 
 
 @pytest.mark.story("U550")

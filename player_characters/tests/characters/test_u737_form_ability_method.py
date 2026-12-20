@@ -12,7 +12,6 @@ from player_characters.models import Character
 pytestmark = pytest.mark.django_db
 
 HELP = "Final scores, with every bonus."
-SET_LATER = "Set your scores from the to-do row after you save."
 
 
 def create_url(club):
@@ -33,10 +32,12 @@ def has_inputs(html):
 
 @pytest.mark.story("U737")
 def test_default_club_keeps_inputs(club, login, player, character):
-    for url in (create_url(club), edit_url(club, character)):
-        html = login(player).get(url).content.decode()
-        assert has_inputs(html)
-        assert HELP in html
+    html = login(player).get(edit_url(club, character)).content.decode()
+    assert has_inputs(html)
+    assert HELP in html
+    html = login(player).get(create_url(club)).content.decode()
+    assert not has_inputs(html)
+    assert "Free entry" in html
 
 
 @pytest.mark.story("U737")
@@ -44,7 +45,8 @@ def test_free_off_player_has_no_inputs(club, login, player, character):
     ability_rules(club, free_on=False)
     html = login(player).get(create_url(club)).content.decode()
     assert not has_inputs(html)
-    assert SET_LATER in html
+    assert "Free entry" not in html
+    assert "Later" in html
     html = login(player).get(edit_url(club, character)).content.decode()
     assert not has_inputs(html)
     assert "Entered by hand" in html
@@ -66,15 +68,15 @@ def test_free_off_staff_keep_inputs_only_on_edit(club, login, character, request
 
 @pytest.mark.story("U789")
 @pytest.mark.parametrize("who", ["game_master", "club_admin"])
-def test_free_off_staff_create_ignores_raw_scores(club, login, request, who):
+def test_free_off_staff_create_refuses_raw_scores(club, login, request, who):
     ability_rules(club, free_on=False)
     user = request.getfixturevalue(who)
     owner = Membership.objects.get(user=user, club=club)
     response = login(user).post(
         create_url(club), {"name": "Nova", "level": 1, "owner": owner.pk, "strength": 18}
     )
-    assert response.status_code == 302
-    assert Character.objects.get(owner=owner, name="Nova").strength is None
+    assert response.status_code == 200
+    assert not Character.objects.filter(owner=owner, name="Nova").exists()
 
 
 @pytest.mark.story("U737")
@@ -103,11 +105,11 @@ def test_post_cannot_change_scores(club, login, player, character):
 
 
 @pytest.mark.story("U737")
-def test_create_post_ignores_scores_when_free_off(club, login, player):
+def test_create_post_refuses_scores_when_free_off(club, login, player):
     ability_rules(club, free_on=False)
     r = login(player).post(create_url(club), {"name": "Nova", "level": 1, "strength": 18})
-    assert r.status_code == 302
-    assert Character.objects.get(name="Nova").strength is None
+    assert r.status_code == 200
+    assert not Character.objects.filter(name="Nova").exists()
 
 
 @pytest.mark.story("U737")

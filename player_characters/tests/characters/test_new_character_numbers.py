@@ -18,7 +18,6 @@ POST = {
     "max_hp": 99,
     "carrying_capacity_lb": 999,
     "portrait_color": "slate",
-    "dexterity": 14,
 }
 
 
