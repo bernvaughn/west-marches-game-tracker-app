@@ -67,8 +67,21 @@ def test_body_cap():
         assert ok.status_code != 413
 
 
+@pytest.fixture
+def steady_clock(monkeypatch):
+    """Hold time.time() at 30 s into a minute, at noon UTC.
+
+    The limits count in fixed minute buckets and the byte budget per UTC day.
+    On the real clock, a minute or a day can end between two requests of one
+    test. The later request then starts a fresh count, and the test fails.
+    """
+    now = (time.time() // 86400) * 86400 + 12 * 3600 + 30
+    monkeypatch.setattr(time, "time", lambda: now)
+    return now
+
+
 @pytest.mark.story("U347")
-def test_per_ip_limit(monkeypatch):
+def test_per_ip_limit(monkeypatch, steady_clock):
     with override_settings(DEMO_REQUESTS_PER_MINUTE=2):
         client = Client(REMOTE_ADDR="10.0.0.3")
         url = reverse("sandbox:landing")
@@ -78,13 +91,12 @@ def test_per_ip_limit(monkeypatch):
         assert blocked.status_code == 429
         assert int(blocked["Retry-After"]) >= 1
         assert Client(REMOTE_ADDR="10.0.0.4").get(url).status_code == 200
-        real = time.time()
-        monkeypatch.setattr(time, "time", lambda: real + 61)
+        monkeypatch.setattr(time, "time", lambda: steady_clock + 61)
         assert client.get(url).status_code == 200
 
 
 @pytest.mark.story("U347")
-def test_per_sandbox_post_limit_and_counting():
+def test_per_sandbox_post_limit_and_counting(steady_clock):
     sandbox = _claimed()
     with override_settings(DEMO_POSTS_PER_MINUTE=2, DEMO_REQUESTS_PER_MINUTE=100):
         one = _logged_in(sandbox, "10.0.1.1")
@@ -117,7 +129,7 @@ def test_write_budget():
 
 
 @pytest.mark.story("U347")
-def test_daily_bytes(monkeypatch):
+def test_daily_bytes(monkeypatch, steady_clock):
     with override_settings(DEMO_DAILY_BYTES=100):
         client = Client(REMOTE_ADDR="10.0.0.5")
         url = reverse("sandbox:landing")
@@ -126,8 +138,7 @@ def test_daily_bytes(monkeypatch):
         assert response.status_code == 503
         assert "try again tomorrow" in response.content.decode().lower()
         assert int(response["Retry-After"]) >= 1
-        real = time.time()
-        monkeypatch.setattr(time, "time", lambda: real + 86400 + 60)
+        monkeypatch.setattr(time, "time", lambda: steady_clock + 86400 + 60)
         assert client.get(url).status_code == 200
 
 
