@@ -279,12 +279,24 @@ def _reference(character, state, shown):
         )
     species = character.species_option
     features = []
+    active = []
     for row in build_module.active_features(character, build=state):
-        if row.feature is None or not (row.feature.level_table or row.feature.formulas):
-            continue
-        level_text = build_feature_numbers.for_row(row, state, scores=scores).level_text
-        if level_text:
-            features.append({"name": row.name, "text": level_text})
+        level_text = ""
+        if row.feature is not None and (row.feature.level_table or row.feature.formulas):
+            level_text = build_feature_numbers.for_row(row, state, scores=scores).level_text
+            if level_text:
+                features.append({"name": row.name, "text": level_text})
+        entry = row.feature if row.feature is not None else row.feat
+        active.append(
+            {
+                "kind": "feature" if row.feature is not None else "feat",
+                "id": entry.pk,
+                "name": row.name,
+                "group": row.source_kind,
+                "source": row.source_name,
+                "numbers": level_text,
+            }
+        )
     return {
         "ac": shown[("ac", "")].total,
         "initiative": format_modifier(shown[("initiative", "")].total),
@@ -292,6 +304,7 @@ def _reference(character, state, shown):
         "speed": species.speed if species is not None else None,
         "abilities": abilities,
         "features": features,
+        "active_features": active,
         "saves": [
             {"label": r.label, "modifier": r.modifier_text, "proficient": r.proficient}
             for r in build_module.save_rows(character, build=state)
