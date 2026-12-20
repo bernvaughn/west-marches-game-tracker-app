@@ -16,7 +16,7 @@ from character_options.editions import BOTH, edition_q
 from character_options.models import CharacterClass
 from character_options.views_content import srd_context
 from spells.forms import LEVEL_CHOICES, SpellForm
-from spells.models import SCHOOLS, Spell
+from spells.models import GRANTED_SPELL_DELETE_MESSAGE, SCHOOLS, FeatureSpell, Spell
 
 SPELL_KIND = SimpleNamespace(singular="Spell", plural="Spells")
 PAGE_SIZE = 100
@@ -157,6 +157,8 @@ def spell_turn_on(request, club_slug, pk):
 
 
 def _blocker(spell):
+    if spell.grants.exists():
+        return GRANTED_SPELL_DELETE_MESSAGE
     picks = spell.picks.count()
     if picks:
         return f"Picked by {picks} character{'s' if picks != 1 else ''}. Turn it off instead."
@@ -173,8 +175,11 @@ def spell_delete(request, club_slug, pk):
     if request.method == "POST" and not blocker:
         try:
             spell.delete()
-        except ProtectedError:
-            blocker = "Picked by a character. Turn it off instead."
+        except ProtectedError as exc:
+            if any(isinstance(row, FeatureSpell) for row in exc.protected_objects):
+                blocker = GRANTED_SPELL_DELETE_MESSAGE
+            else:
+                blocker = "Picked by a character. Turn it off instead."
         else:
             messages.success(request, "Spell deleted.")
             return redirect(_list_url(club))

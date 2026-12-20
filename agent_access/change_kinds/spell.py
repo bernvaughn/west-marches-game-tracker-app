@@ -339,6 +339,8 @@ def apply_create(change, actor):
 
 
 def undo_create(change, actor) -> None:
+    from spells.models import GRANTED_SPELL_DELETE_MESSAGE
+
     from ..models import ProposedChange
 
     if change.status != ProposedChange.Status.APPROVED:
@@ -348,6 +350,8 @@ def undo_create(change, actor) -> None:
         raise ChangeNotUndoable("The spell no longer exists")
     if not state_matches(spell_fields(spell), change.applied):
         raise ChangeNotUndoable("The spell was edited after it was added")
+    if spell.grants.exists():
+        raise ChangeNotUndoable(GRANTED_SPELL_DELETE_MESSAGE)
     if spell.picks.exists():
         raise ChangeNotUndoable("Characters have picked this spell")
     spell.delete()

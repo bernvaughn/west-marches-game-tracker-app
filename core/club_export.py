@@ -73,6 +73,7 @@ POLICY = {
     "play_tracker.PlayCopy": Export(),
     "play_tracker.PlayCopyChange": Export(),
     "spells.Spell": Export(),
+    "spells.FeatureSpell": Export(),
     "character_ac.AcChange": Export(),
     "character_ac.CharacterAc": Export(),
     "character_ac.WornItem": Export(),

@@ -3,7 +3,7 @@
 import re
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, UniqueConstraint
 from django.db.models.functions import Lower
@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager
 from character_options import rules
+from character_options.editions import covers
 from character_options.models import CharacterOption
 from core import dice
 from ledger.models import AppendOnlyManager, AppendOnlyModel
@@ -46,6 +47,8 @@ DAMAGE_TYPES = [
 ATTACKS = [("melee", "Melee spell attack"), ("ranged", "Ranged spell attack")]
 SCALING_BY = [("character_level", "Character level"), ("slot_level", "Slot level")]
 LISTS = [("cantrip", "Cantrip"), ("spell", "Spell")]
+
+GRANTED_SPELL_DELETE_MESSAGE = "A subclass feature grants this spell. Turn it off instead."
 
 LEVEL_MAX = 9
 DICE_COUNT_MAX = 40
@@ -152,6 +155,55 @@ def clean_classes(club, classes):
     club_id = getattr(club, "pk", club)
     if any(c.club_id != club_id for c in classes):
         raise ValidationError({"classes": "A class must belong to this club."})
+
+
+class FeatureSpell(models.Model):
+    """A spell granted by a subclass feature from a class level."""
+
+    club_path = "feature__club"
+
+    feature = models.ForeignKey(
+        "character_options.OptionFeature", on_delete=models.CASCADE, related_name="spell_grants"
+    )
+    spell = models.ForeignKey(Spell, on_delete=models.PROTECT, related_name="grants")
+    level = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(rules.LEVEL_MIN), MaxValueValidator(rules.LEVEL_MAX)],
+        db_default=rules.LEVEL_MIN,
+    )
+    always_prepared = models.BooleanField(default=True, db_default=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["level", "spell__level", "spell__name"]
+        constraints = [
+            UniqueConstraint("feature", "spell", name="spells_featurespell_unique_grant"),
+            CheckConstraint(
+                condition=Q(level__gte=rules.LEVEL_MIN, level__lte=rules.LEVEL_MAX),
+                name="spells_featurespell_level_range",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.feature}: {self.spell}"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        feature = getattr(self, "feature", None)
+        spell = getattr(self, "spell", None)
+        if feature is not None:
+            if feature.subclass_id is None:
+                errors["feature"] = "Choose a subclass feature."
+            if isinstance(self.level, int) and self.level < feature.level:
+                errors["level"] = "The grant cannot start before the feature's level."
+            if spell is not None:
+                if spell.club_id != feature.club_id:
+                    errors["spell"] = "Choose a spell from the feature's club."
+                elif not covers(spell.edition, feature.edition):
+                    errors["spell"] = "Choose a spell that covers the feature's edition."
+        if errors:
+            raise ValidationError(errors)
 
 
 class CharacterSpell(models.Model):
