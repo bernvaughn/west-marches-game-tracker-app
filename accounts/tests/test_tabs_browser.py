@@ -89,9 +89,18 @@ def test_design_tabs_keyboard_links_layout_and_print(client, django_user_model, 
         )
         assert scroll_width > width
         assert scroll_left > 0
-        expect(tabs.last).to_be_in_viewport()
+        box = tabs.last.bounding_box()
+        assert 0 <= box["x"] and box["x"] + box["width"] <= 390
         page.set_viewport_size({"width": 1280, "height": 800})
         assert strip.evaluate("el => el.scrollWidth === el.clientWidth")
+
+        tabs.nth(0).click()
+        expect_active(0)
+        page.evaluate(
+            "document.body.dispatchEvent("
+            "new CustomEvent('htmx:load', {bubbles: true, detail: {elt: document.body}}))"
+        )
+        expect_active(0)
 
         page.emulate_media(media="print")
         expect(strip).to_be_hidden()

@@ -36,10 +36,10 @@
   }
 
   function setup(root) {
-    if (root.dataset.wmTabsReady) return;
+    if (root.dataset.wmTabsReady) return false;
     const strip = root.querySelector('[role="tablist"]');
     const tabs = Array.from(strip.querySelectorAll('[role="tab"]'));
-    if (!tabs.length) return;
+    if (!tabs.length) return false;
     root.dataset.wmTabsReady = "true";
 
     for (const [index, tab] of tabs.entries()) {
@@ -68,6 +68,7 @@
 
     const selected = tabs.find((tab) => tab.getAttribute("aria-selected") === "true");
     if (selected) revealTab(strip, selected);
+    return true;
   }
 
   function revealHashTarget() {
@@ -97,9 +98,10 @@
   }
 
   function setupWithin(element) {
-    if (element.matches?.(selector)) setup(element);
-    element.querySelectorAll(selector).forEach(setup);
-    revealHashTarget();
+    const roots = Array.from(element.querySelectorAll(selector));
+    if (element.matches?.(selector)) roots.unshift(element);
+    // Reveal the hash only when a new widget was set up, never on a plain swap.
+    if (roots.map(setup).includes(true)) revealHashTarget();
   }
 
   document.addEventListener("DOMContentLoaded", () => setupWithin(document));
