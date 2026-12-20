@@ -1,14 +1,15 @@
+{% load ui %}
 {% with ref=tracker.reference %}
 <section class="wm-sheet-box wm-sheet-full wm-pc-ref" aria-label="Quick reference">
   <dl class="wm-pc-ref-top">
-    <div class="wm-pc-ref-cell"><dt>AC</dt><dd>{{ ref.ac|default_if_none:"–" }}</dd></div>
-    <div class="wm-pc-ref-cell"><dt>Initiative</dt><dd>{{ ref.initiative|default_if_none:"–" }}</dd></div>
-    <div class="wm-pc-ref-cell"><dt>Passive Perception</dt><dd>{{ ref.passive_perception|default_if_none:"–" }}</dd></div>
-    <div class="wm-pc-ref-cell"><dt>Speed</dt><dd>{{ ref.speed|default_if_none:"–" }}</dd></div>
+    <div class="wm-pc-ref-cell"><dt>AC</dt><dd>{{ ref.ac|or_dash }}</dd></div>
+    <div class="wm-pc-ref-cell"><dt>Initiative</dt><dd>{{ ref.initiative|or_dash }}</dd></div>
+    <div class="wm-pc-ref-cell"><dt>Passive Perception</dt><dd>{{ ref.passive_perception|or_dash }}</dd></div>
+    <div class="wm-pc-ref-cell"><dt>Speed</dt><dd>{{ ref.speed|or_dash }}</dd></div>
   </dl>
   <dl class="wm-pc-ref-abilities">
     {% for a in ref.abilities %}
-    <div class="wm-pc-ref-cell"><dt><abbr title="{{ a.label }}">{{ a.key|slice:":3"|upper }}</abbr></dt><dd>{{ a.score|default_if_none:"–" }} <span class="small">({{ a.modifier }})</span></dd></div>
+    <div class="wm-pc-ref-cell"><dt><abbr title="{{ a.label }}">{{ a.key|slice:":3"|upper }}</abbr></dt><dd>{{ a.score|or_dash }} <span class="small">({{ a.modifier }})</span></dd></div>
     {% endfor %}
   </dl>
 </section>
