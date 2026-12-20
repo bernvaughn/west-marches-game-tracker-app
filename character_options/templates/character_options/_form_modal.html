@@ -26,6 +26,12 @@
 {% endif %}
 {% if kind == "species" %}
 <div class="mb-3">
+  <label for="{{ form.speed.id_for_label }}" class="form-label">{{ form.speed.label }}</label>
+  {{ form.speed }}
+  <div id="id_speed_help" class="form-text">{{ form.speed.help_text }}</div>
+  {% if form.speed.errors %}<div class="text-danger mt-1">{{ form.speed.errors }}</div>{% endif %}
+</div>
+<div class="mb-3">
   <label for="{{ form.portrait_set.id_for_label }}" class="form-label">{{ form.portrait_set.label }}</label>
   {{ form.portrait_set }}
   <div id="id_portrait_set_help" class="form-text">{{ form.portrait_set.help_text }}</div>

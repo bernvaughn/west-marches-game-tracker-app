@@ -61,6 +61,7 @@ from starting_equipment.services import (
     needs_choices,
 )
 
+from .. import setup
 from ..access import can_edit_character, owns_character
 from ..carrying import (
     calculate_carried_weight,
@@ -349,6 +350,7 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         if hand_base:
             for key, value in scores.items():
                 setattr(character, key, value)
+        character.setup_open = True
         character.save()
         claimed = claim_new_roll(character, self.membership)
         if method and not hand_base:
@@ -365,7 +367,7 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
 
 
 def finish_new_character(request, club, character):
-    """Grant demo points, apply starting equipment and redirect to the next step.
+    """Grant demo points, apply starting equipment and end at the next setup step.
 
     Exactly what the tail of ``CreateView.post`` used to do, so the guided
     steps and the full form finish identically.
@@ -393,7 +395,7 @@ def finish_new_character(request, club, character):
             club_slug=club.slug,
             pk=character.pk,
         )
-    return redirect("characters:detail", club_slug=club.slug, pk=character.pk)
+    return redirect("characters:setup_next", club_slug=club.slug, pk=character.pk)
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -620,6 +622,13 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
         return render(request, "player_characters/characters/detail.html", ctx)
 
 
+def _edit_setup_key(character, origin_was_done):
+    """Name the setup step that an edit-page save completes."""
+    if origin_was_done and character.description.strip():
+        return "about"
+    return "origin"
+
+
 @method_decorator(club_member_required, name="dispatch")
 class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
     def _form(self, request, character, data=None):
@@ -655,13 +664,23 @@ class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         if not can_edit_character(request.user, character):
             raise PermissionDenied
         before = edit_snapshot(character)
+        origin_was_done = all(
+            v.strip() for v in (character.char_class, character.species, character.background)
+        )
         form = self._form(request, character, request.POST)
         if form.is_valid():
             with transaction.atomic():
                 form.save()
                 record_edit(character, before, by=self.membership)
             messages.success(request, f"Saved {character.name}.")
-            return redirect("characters:detail", club_slug=self.club.slug, pk=character.pk)
+            return setup.redirect_after_save(
+                request,
+                character,
+                _edit_setup_key(character, origin_was_done),
+                reverse(
+                    "characters:detail", kwargs={"club_slug": self.club.slug, "pk": character.pk}
+                ),
+            )
         return render(
             request,
             "player_characters/characters/form.html",
