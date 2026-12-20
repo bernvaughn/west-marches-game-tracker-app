@@ -1,5 +1,6 @@
 """Agent tools: read subclasses, feats and features (A76). Stubs: M1 fills them."""
 
+from collections import defaultdict
 from typing import Any
 
 from django.db.models import Case, IntegerField, Prefetch, Value, When
@@ -23,8 +24,9 @@ from character_options.models import (
 )
 from character_options.services import subclass_choices_by_class, subclasses_for_feature
 from core import dice
-from spells import casting, picks
+from spells import casting, grants, picks
 from spells.casting import slots as spell_slot_table
+from spells.models import FeatureSpell
 
 from .paging import paginate
 from .server import ToolError, agent_tool
@@ -95,10 +97,28 @@ def _pick_rows(all_picks, source, sheet) -> list[dict[str, Any]]:
     ]
 
 
+def _grant_spell(grant):
+    return {
+        "spell_id": grant.spell.pk,
+        "name": grant.spell.name,
+        "spell_level": grant.spell.level,
+        "always_prepared": grant.always_prepared,
+    }
+
+
 def _spellcasting(character, state, sheet) -> dict[str, Any]:
     """The casting sources with their numbers and picks, and the slots."""
     found = casting.sources(character, build=state)
     all_picks = picks.for_character(character) if found else ()
+    granted = defaultdict(list)
+    if found:
+        for grant in grants.for_character(character, build=state):
+            granted[grant.source_key].append(
+                {
+                    **_grant_spell(grant),
+                    "from": grant.subclass.name,
+                }
+            )
     rows = []
     for source in found:
         pick_rows = _pick_rows(all_picks, source, sheet)
@@ -109,6 +129,8 @@ def _spellcasting(character, state, sheet) -> dict[str, Any]:
                 "ability": source.ability,
                 "caster_type": source.progression,
                 "class_id": source.class_id,
+                "list_class_id": source.list_class_id,
+                "granted": granted[source.key],
                 "class_level": source.class_level,
                 "spell_attack": _total(sheet, "spell_attack", source.key),
                 "save_dc": _total(sheet, "spell_dc", source.key),
@@ -354,11 +376,12 @@ def list_subclasses(
     to one class (from list_character_options). `active_only` hides deactivated
     subclasses.
 
-    Each row: subclass_id, class_id, class_name, name, description, sort_order,
+    Each row: subclass_id, class_id, class_name, spell_list_class_id, spell_list_class_name,
+    name, description, sort_order,
     is_active, is_srd, srd_edited, edition. Rows are ordered by class sort order and name, then
     sort_order, name, id. Returns subclasses, total, has_more, offset and limit.
     """
-    qs = Subclass.objects.for_club(ctx.club).select_related("character_class")
+    qs = Subclass.objects.for_club(ctx.club).select_related("character_class", "spell_list_class")
     if class_id is not None:
         if not CharacterClass.objects.for_club(ctx.club).filter(pk=class_id).exists():
             raise ToolError(f"No class with id {class_id} in this club.")
@@ -379,6 +402,8 @@ def list_subclasses(
             "subclass_id": s.pk,
             "class_id": s.character_class_id,
             "class_name": s.character_class.name,
+            "spell_list_class_id": s.spell_list_class_id,
+            "spell_list_class_name": s.spell_list_class.name if s.spell_list_class else None,
             "name": s.name,
             "description": s.description,
             "sort_order": s.sort_order,
@@ -460,7 +485,8 @@ def list_option_features(
     description, sort_order, is_active, is_srd, srd_edited, edition, grants_skills, grants_saves,
     grants_tools,
     choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
-    uses_ability, recharge, level_table, formulas, effects, subclasses and options.
+    uses_ability, recharge, level_table, formulas, effects, subclasses, options and spells.
+    Each spell grant has spell_id, name, spell_level, level and always_prepared.
     For a class feature with choice_kind "subclass", subclasses lists the active
     subclasses of the class for the feature's edition, as subclass_id, name and
     edition, in sort order. It is empty for other rows. Each option has
@@ -492,7 +518,15 @@ def list_option_features(
         options = options.filter(is_active=True)
     qs = (
         qs.select_related("species", "character_class", "subclass", "background")
-        .prefetch_related(Prefetch("options", queryset=options, to_attr="listed_options"))
+        .prefetch_related(
+            Prefetch("options", queryset=options, to_attr="listed_options"),
+            Prefetch(
+                "spell_grants",
+                queryset=FeatureSpell.objects.for_club(ctx.club)
+                .filter(spell__club=ctx.club)
+                .select_related("spell"),
+            ),
+        )
         .annotate(
             type_rank=Case(
                 When(species__isnull=False, then=Value(0)),
@@ -560,6 +594,9 @@ def list_option_features(
                 "subclasses": [
                     {"subclass_id": s.pk, "name": s.name, "edition": s.edition}
                     for s in subclasses_for_feature(f, by_class)
+                ],
+                "spells": [
+                    {**_grant_spell(grant), "level": grant.level} for grant in f.spell_grants.all()
                 ],
                 "options": [
                     {

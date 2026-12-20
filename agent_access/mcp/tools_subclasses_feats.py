@@ -28,6 +28,7 @@ def propose_subclass(
     description: str = "",
     sort_order: int | None = None,
     edition: str | None = None,
+    spell_list_class_id: int | None = None,
     features: list[dict] | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -41,12 +42,15 @@ def propose_subclass(
     `class_id` comes from list_character_options (option_type classes). The name
     has at most 60 characters and is unique per class, ignoring case. The
     description has at most 4000 characters. `sort_order` is optional.
+    Set `spell_list_class_id` to another class's id to use its spell list.
 
     `edition` is 2014, 2024 or both. Left out, the subclass is for both. The
     class must cover it. A name is unique per class within an edition, and a
     both row clashes with every edition. `features` holds at most 30 features
     with the keys of propose_option_feature, except source_type and source_id.
-    Each feature may hold `options` (for choice_kind option). A feature without
+    Each feature may hold `options` (for choice_kind option) or `spells`.
+    Each spell grant has spell_id, level and always_prepared. Level defaults
+    to the feature level and always_prepared defaults to true. A feature without
     `edition` takes the subclass's edition. The whole subclass, with all its
     features and options, is one pending proposal and applies or fails as one.
     For several subclasses use propose_bundle `subclasses`. Undo is refused once a character picked
@@ -66,6 +70,7 @@ def propose_subclass(
             "description": description,
             "sort_order": sort_order,
             "edition": edition,
+            "spell_list_class_id": spell_list_class_id,
             "features": features,
         },
         note,
@@ -83,6 +88,7 @@ def propose_subclass_update(
     sort_order: int | None = None,
     is_active: bool | None = None,
     edition: str | None = None,
+    spell_list_class_id: int | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -96,6 +102,8 @@ def propose_subclass_update(
     changes. The class cannot change. `edition` is 2014, 2024 or both. Left out,
     the edition stays. The class and every feature must cover it. `is_active`
     false deactivates, true reactivates. Undo restores the earlier state.
+    Set `spell_list_class_id` to another class's id to use its list, or 0 to
+    use the parent class's own list. Omit it to keep the current list.
 
     Limits: name 60 chars, description 4000 chars, note 2000 chars,
     idempotency_key 200 chars.
@@ -112,6 +120,7 @@ def propose_subclass_update(
             "sort_order": sort_order,
             "is_active": is_active,
             "edition": edition,
+            "spell_list_class_id": spell_list_class_id,
         },
         note,
         idempotency_key,
