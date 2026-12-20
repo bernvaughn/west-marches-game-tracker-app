@@ -1,4 +1,4 @@
 summary = "Your play copy and table sheet now list your cantrips and prepared spells by level, with the class each came from when you cast from more than one source."
 audience = "everyone"
-stories = ["U773"]
+stories = ["U775"]
 agent_fields = ["get_play_copy.snapshot.spells"]

@@ -11,7 +11,7 @@ from play_tracker.tracker import Tracker, snapshot, spell_levels, tracker_for
 from spells.models import CharacterSpell
 from spells.tests import factories as spell_factories
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U773")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U775")]
 
 
 def _pick(character, spell, cls, list):
