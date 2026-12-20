@@ -144,6 +144,12 @@ class FeatureForm(forms.Form):
         choices=rules.SAVES,
         widget=forms.CheckboxSelectMultiple(attrs={"class": "row row-cols-2 row-cols-md-3 g-1"}),
     )
+    grants_tools = forms.MultipleChoiceField(
+        required=False,
+        label="Granted tools",
+        choices=rules.TOOLS,
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "row row-cols-1 row-cols-md-3 g-1"}),
+    )
     choice_kind = forms.ChoiceField(
         required=False,
         label="Choice kind",
@@ -262,6 +268,7 @@ class FeatureForm(forms.Form):
             "description": feature.description,
             "grants_skills": feature.grants_skills,
             "grants_saves": feature.grants_saves,
+            "grants_tools": feature.grants_tools,
             "choice_kind": feature.choice_kind,
             "choice_count": feature.choice_count,
             "class_role": feature.class_role,
@@ -303,6 +310,7 @@ class FeatureForm(forms.Form):
             "description": data.get("description") or "",
             "grants_skills": list(data.get("grants_skills") or []),
             "grants_saves": list(data.get("grants_saves") or []),
+            "grants_tools": list(data.get("grants_tools") or []),
             "choice_kind": kind,
             "choice_count": 0 if count is None else count,
             "choice_from": self._choice_from(kind),
@@ -347,6 +355,7 @@ class FeatureForm(forms.Form):
                 "description",
                 "grants_skills",
                 "grants_saves",
+                "grants_tools",
                 "choice_kind",
                 "choice_count",
                 "choice_from",

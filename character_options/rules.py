@@ -32,6 +32,56 @@ SKILL_KEYS = frozenset(key for key, _label, _ability in SKILLS)
 SAVE_KEYS = frozenset(key for key, _label in SAVES)
 _SKILL_LABELS = {key: label for key, label, _ability in SKILLS}
 
+TOOLS = [
+    ("alchemists_supplies", "Alchemist's Supplies"),
+    ("brewers_supplies", "Brewer's Supplies"),
+    ("calligraphers_supplies", "Calligrapher's Supplies"),
+    ("carpenters_tools", "Carpenter's Tools"),
+    ("cartographers_tools", "Cartographer's Tools"),
+    ("cobblers_tools", "Cobbler's Tools"),
+    ("cooks_utensils", "Cook's Utensils"),
+    ("glassblowers_tools", "Glassblower's Tools"),
+    ("jewelers_tools", "Jeweler's Tools"),
+    ("leatherworkers_tools", "Leatherworker's Tools"),
+    ("masons_tools", "Mason's Tools"),
+    ("painters_supplies", "Painter's Supplies"),
+    ("potters_tools", "Potter's Tools"),
+    ("smiths_tools", "Smith's Tools"),
+    ("tinkers_tools", "Tinker's Tools"),
+    ("weavers_tools", "Weaver's Tools"),
+    ("woodcarvers_tools", "Woodcarver's Tools"),
+    ("disguise_kit", "Disguise Kit"),
+    ("forgery_kit", "Forgery Kit"),
+    ("herbalism_kit", "Herbalism Kit"),
+    ("navigators_tools", "Navigator's Tools"),
+    ("poisoners_kit", "Poisoner's Kit"),
+    ("thieves_tools", "Thieves' Tools"),
+    ("dice_set", "Dice (Gaming Set)"),
+    ("dragonchess_set", "Dragonchess (Gaming Set)"),
+    ("playing_card_set", "Playing Cards (Gaming Set)"),
+    ("three_dragon_ante_set", "Three-Dragon Ante (Gaming Set)"),
+    ("bagpipes", "Bagpipes (Musical Instrument)"),
+    ("drum", "Drum (Musical Instrument)"),
+    ("dulcimer", "Dulcimer (Musical Instrument)"),
+    ("flute", "Flute (Musical Instrument)"),
+    ("horn", "Horn (Musical Instrument)"),
+    ("lute", "Lute (Musical Instrument)"),
+    ("lyre", "Lyre (Musical Instrument)"),
+    ("pan_flute", "Pan Flute (Musical Instrument)"),
+    ("shawm", "Shawm (Musical Instrument)"),
+    ("viol", "Viol (Musical Instrument)"),
+    ("vehicles_land", "Vehicles (Land)"),
+    ("vehicles_water", "Vehicles (Water)"),
+]
+TOOL_KEYS = frozenset(key for key, _label in TOOLS)
+_TOOL_LABELS = dict(TOOLS)
+
+
+def tool_label(key):
+    """Return the display name for a tool key, or the key when unknown."""
+    return _TOOL_LABELS.get(key, key)
+
+
 CHOICE_KINDS = [
     ("", "No choice"),
     ("skill", "Skill"),
@@ -113,7 +163,7 @@ def feature_field_errors(fields):
 
     Args:
         fields: dict with any of name, level, description, grants_skills,
-            grants_saves, choice_kind, choice_count, choice_from, class_role,
+            grants_saves, grants_tools, choice_kind, choice_count, choice_from, class_role,
             uses_kind, uses_count, uses_ability, recharge, level_table, effects.
 
     Returns:
@@ -138,6 +188,7 @@ def feature_field_errors(fields):
     for field, valid, label in (
         ("grants_skills", SKILL_KEYS, "skill keys"),
         ("grants_saves", SAVE_KEYS, "save keys"),
+        ("grants_tools", TOOL_KEYS, "tool keys"),
     ):
         msg = _key_list_errors(fields.get(field) or [], valid, label)
         if msg:

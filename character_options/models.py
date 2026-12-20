@@ -184,6 +184,7 @@ class OptionFeature(models.Model):
     srd_edited = models.BooleanField(default=False, db_default=False)
     grants_skills = models.JSONField(default=list, blank=True)
     grants_saves = models.JSONField(default=list, blank=True)
+    grants_tools = models.JSONField(default=list, blank=True, db_default=[])
     choice_kind = models.CharField(max_length=10, choices=rules.CHOICE_KINDS, blank=True)
     choice_count = models.PositiveSmallIntegerField(
         default=0, validators=[MaxValueValidator(rules.CHOICE_COUNT_MAX)]
@@ -255,6 +256,7 @@ class OptionFeature(models.Model):
                 "description": self.description,
                 "grants_skills": self.grants_skills,
                 "grants_saves": self.grants_saves,
+                "grants_tools": self.grants_tools,
                 "choice_kind": self.choice_kind,
                 "choice_count": self.choice_count,
                 "choice_from": self.choice_from,

@@ -88,6 +88,8 @@ def _summary(feature, subclasses=None):
     if feature.grants_saves:
         labels = dict(rules.SAVES)
         parts.append("Saves: " + ", ".join(labels.get(k, k) for k in feature.grants_saves))
+    if feature.grants_tools:
+        parts.append("Tools: " + ", ".join(rules.tool_label(k) for k in feature.grants_tools))
     if feature.choice_kind:
         kind = dict(rules.CHOICE_KINDS)[feature.choice_kind]
         parts.append(f"Choose {feature.choice_count}: {kind}")
@@ -219,6 +221,7 @@ def feature_restore(request, club, source_kind, source_pk, pk):
         "choice_from": feature.choice_from,
         "grants_skills": feature.grants_skills,
         "grants_saves": feature.grants_saves,
+        "grants_tools": feature.grants_tools,
         "uses_kind": feature.uses_kind,
         "uses_count": feature.uses_count,
         "uses_ability": feature.uses_ability,

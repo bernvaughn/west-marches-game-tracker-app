@@ -39,6 +39,11 @@
       {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
     </fieldset>
     {% endif %}{% endfor %}
+    <details class="mb-3"{% if form.grants_tools.value or form.grants_tools.errors %} open{% endif %}>
+      <summary class="form-label fs-6">{{ form.grants_tools.label }}</summary>
+      {{ form.grants_tools }}
+      {% if form.grants_tools.errors %}<div class="text-danger mt-1">{{ form.grants_tools.errors }}</div>{% endif %}
+    </details>
   </fieldset>
 
   <fieldset class="mb-4">

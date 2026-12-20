@@ -1,6 +1,7 @@
 """Tests for subclass, feat, feature and option models and feature rules."""
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from character_build.models import CharacterChoice, CharacterChoiceChange
@@ -251,3 +252,23 @@ def test_pick_usage_for_feat_option_and_other_sources(club, character, fighter):
     assert pick_usage(option) == (1, 0)
     assert pick_usage(bg) == (1, 0)
     assert pick_usage(option_feature) == (1, 0)
+
+
+@pytest.mark.story("U333")
+def test_feature_field_errors_check_tools():
+    base = {"name": "Tool Proficiency", "level": 1}
+    assert rules.feature_field_errors({**base, "grants_tools": ["herbalism_kit"]}) == {}
+    assert "grants_tools" in rules.feature_field_errors({**base, "grants_tools": ["nope"]})
+    dup = rules.feature_field_errors({**base, "grants_tools": ["lute", "lute"]})
+    assert "duplicates" in dup["grants_tools"]
+    assert rules.tool_label("lute") == "Lute (Musical Instrument)"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U333")
+def test_feature_model_defaults_tools_and_cleans(club, elf):
+    f = OptionFeature.objects.create(club=club, species=elf, name="X", level=1)
+    assert f.grants_tools == []
+    f.grants_tools = ["nope"]
+    with pytest.raises(ValidationError):
+        f.clean()
