@@ -11,7 +11,7 @@ from agent_access.services import changes
 from agent_access.tokens import create_token
 from character_build.build import load_build
 from character_build.models import CharacterChoice
-from character_options.models import OptionFeature, Subclass
+from character_options.models import FeatureOption, OptionFeature, Subclass
 from spells import grants
 from spells.models import CharacterSpell, FeatureSpell, Spell
 from spells.tests import factories
@@ -129,6 +129,10 @@ def test_reader_filters_and_deduplicates_in_one_query(
         blocked_spell = Spell.objects.create(club=club, name=name, level=1, **attrs)
         FeatureSpell.objects.create(feature=origin, spell=blocked_spell, level=level)
 
+    option = FeatureOption.objects.create(feature=feature, name="Option")
+    option_spell = Spell.objects.create(club=club, name="Option Spell", level=1)
+    FeatureSpell.objects.create(feature=feature, option=option, spell=option_spell, level=1)
+
     build = load_build(hero)
     with django_assert_num_queries(1):
         found = grants.for_character(hero, build=build)
@@ -154,7 +158,7 @@ def test_catalog_protects_granted_spell(club, subclass_caster, club_admin_client
     url = reverse("spell_admin:delete", args=[club.slug, spell.pk])
     page = club_admin_client.get(url)
     assert page.status_code == 200
-    assert b"A subclass feature grants this spell. Turn it off instead." in page.content
+    assert b"A feature grants this spell. Turn it off instead." in page.content
     assert club_admin_client.post(url).status_code == 302
     with pytest.raises(ProtectedError):
         spell.delete()
@@ -170,7 +174,7 @@ def test_undo_creation_refuses_granted_spell(club, club_admin, subclass_caster):
     spell_id = change.applied["spell_id"]
     FeatureSpell.objects.create(feature=feature, spell_id=spell_id, level=1)
 
-    with pytest.raises(ChangeNotUndoable, match="A subclass feature grants this spell"):
+    with pytest.raises(ChangeNotUndoable, match="A feature grants this spell"):
         changes.undo(change, club_admin)
     assert Spell.objects.filter(pk=spell_id).exists()
 

@@ -528,7 +528,7 @@ def list_option_features(
             Prefetch(
                 "spell_grants",
                 queryset=FeatureSpell.objects.for_club(ctx.club)
-                .filter(spell__club=ctx.club)
+                .filter(spell__club=ctx.club, option__isnull=True)
                 .select_related("spell"),
             ),
         )

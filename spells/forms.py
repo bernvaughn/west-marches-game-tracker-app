@@ -136,10 +136,11 @@ DUPLICATE_GRANT = "This feature already grants that spell."
 class FeatureSpellForm(forms.ModelForm):
     class Meta:
         model = FeatureSpell
-        fields = ["spell", "level", "always_prepared"]
+        fields = ["spell", "option", "level", "always_prepared"]
         labels = {"level": "Class level"}
         widgets = {
             "spell": forms.Select(attrs={"class": "form-select"}),
+            "option": forms.Select(attrs={"class": "form-select"}),
             "level": forms.NumberInput(attrs={"class": "form-control"}),
             "always_prepared": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
@@ -148,6 +149,15 @@ class FeatureSpellForm(forms.ModelForm):
         super().__init__(*args, auto_id="id_grant_%s", **kwargs)
         self.instance.feature = feature
         self.initial.update(level=feature.level, always_prepared=True)
+        if feature.species_id is not None:
+            self.fields["level"].label = "Character level"
+            del self.fields["always_prepared"]
+            self.instance.always_prepared = True
+        option = self.fields["option"]
+        option.queryset = feature.options.filter(is_active=True)
+        option.empty_label = "The feature itself"
+        if not option.queryset.exists():
+            option.widget = forms.HiddenInput()
         self.fields["spell"].queryset = (
             Spell.objects.for_club(feature.club)
             .filter(edition_q(feature.edition), is_active=True)
@@ -158,6 +168,10 @@ class FeatureSpellForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         spell = cleaned.get("spell")
-        if spell and self.instance.feature.spell_grants.filter(spell=spell).exists():
+        option = cleaned.get("option")
+        if spell and "option" in cleaned and self.duplicate_exists(spell, option):
             self.add_error("spell", DUPLICATE_GRANT)
         return cleaned
+
+    def duplicate_exists(self, spell, option):
+        return self.instance.feature.spell_grants.filter(spell=spell, option=option).exists()

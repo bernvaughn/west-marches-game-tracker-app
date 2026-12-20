@@ -37,7 +37,10 @@ def _active_grants(character, build):
     levels = {entry.character_class.pk: entry.level for entry in build.levels}
     rows = (
         FeatureSpell.objects.filter(
-            feature_id__in=feature_ids, spell__club_id=character.club_id, spell__is_active=True
+            feature_id__in=feature_ids,
+            option__isnull=True,
+            spell__club_id=character.club_id,
+            spell__is_active=True,
         )
         .filter(edition_q(edition_of(character), prefix="spell__"))
         .select_related("spell", "feature__subclass")

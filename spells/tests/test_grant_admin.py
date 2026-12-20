@@ -3,7 +3,7 @@
 import pytest
 from django.urls import reverse
 
-from character_options.models import Background, CharacterClass, OptionFeature, Species, Subclass
+from character_options.models import Background, CharacterClass, OptionFeature, Subclass
 from spells.models import FeatureSpell, Spell
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U779")]
@@ -136,12 +136,13 @@ def test_create_explains_to_save_first(club, club_admin, login, feature):
 @pytest.mark.parametrize(
     ("kind", "source_model", "field"),
     [
-        ("species", Species, "species"),
         ("classes", CharacterClass, "character_class"),
         ("backgrounds", Background, "background"),
     ],
 )
-def test_non_subclass_features_have_no_grants(club, club_admin, login, kind, source_model, field):
+def test_class_and_background_features_have_no_grants(
+    club, club_admin, login, kind, source_model, field
+):
     source = source_model.objects.create(club=club, name="Source")
     feature = OptionFeature.objects.create(club=club, name="Gift", **{field: source})
     client = login(club_admin)

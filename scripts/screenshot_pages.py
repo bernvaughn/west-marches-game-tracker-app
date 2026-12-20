@@ -361,6 +361,18 @@ def extra_fixtures(password=None):
     FeatureSpell.objects.get_or_create(
         feature=feature, spell=spell, defaults={"level": feature.level}
     )
+    ancestry = OptionFeature.objects.get(
+        club=club, species__name="Dragonborn", name="Draconic Ancestry", edition="2024"
+    )
+    ancestry_spell, _ = Spell.objects.get_or_create(
+        club=club, name="Ancestral Spark", edition="2024", defaults={"level": 0}
+    )
+    FeatureSpell.objects.get_or_create(
+        feature=ancestry,
+        option=ancestry.options.get(name="Brass"),
+        spell=ancestry_spell,
+        defaults={"level": ancestry.level},
+    )
     aria = Character.objects.get(club=club, name="Aria Windrunner")
     alice = Membership.objects.get(user__email="alice@example.com", club=club)
     old_brannoc, _ = Character.objects.get_or_create(
@@ -480,6 +492,9 @@ def demo_objects() -> SimpleNamespace:
         adventure=DowntimeAction.objects.get(club=club, name="Explore the old watchtower"),
         play_session=play_session,
         character_class=character_class,
+        species_feature=OptionFeature.objects.get(
+            club=club, species__name="Dragonborn", name="Draconic Ancestry", edition="2024"
+        ),
         subclass_feature=OptionFeature.objects.get(
             club=club, subclass__name="Draconic Bloodline", name="Dragon Ancestor", edition="2014"
         ),
@@ -1125,6 +1140,17 @@ def _build_pages() -> list[Page]:
                         d.subclass_feature.subclass_id,
                         d.subclass_feature.pk,
                     ],
+                )
+                + "#feature-spells-section"
+            ),
+        ),
+        P(
+            "options-species-feature-grants",
+            "club_admin",
+            lambda d: (
+                reverse(
+                    "character_options:feature_edit",
+                    args=[d.slug, "species", d.species_feature.species_id, d.species_feature.pk],
                 )
                 + "#feature-spells-section"
             ),
