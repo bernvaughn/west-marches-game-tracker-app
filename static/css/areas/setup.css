@@ -1,0 +1,38 @@
+.wm-setup-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--wm-space-4);
+  row-gap: var(--wm-space-1);
+  margin-block-end: var(--wm-space-4);
+}
+
+.wm-setup-progress progress {
+  width: 100%;
+  accent-color: var(--wm-accent);
+}
+
+.wm-setup-steps {
+  padding-inline-start: var(--wm-space-6);
+  margin-block-end: var(--wm-space-4);
+}
+
+.wm-setup-steps li + li {
+  margin-block-start: var(--wm-space-2);
+}
+
+.wm-setup-status {
+  display: block;
+  color: var(--wm-text-muted);
+}
+
+@media (max-width: 575.98px) {
+  .wm-setup-hub a,
+  .wm-setup-progress a,
+  .wm-setup-actions a,
+  .wm-setup-actions button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

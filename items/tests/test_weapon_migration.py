@@ -68,7 +68,7 @@ SCRIPT = dedent(
 )
 
 
-@pytest.mark.story("U822")
+@pytest.mark.story("U825")
 def test_weapon_fields_migrate_and_reverse_on_existing_rows(tmp_path):
     result = subprocess.run(
         [sys.executable, "-c", SCRIPT],

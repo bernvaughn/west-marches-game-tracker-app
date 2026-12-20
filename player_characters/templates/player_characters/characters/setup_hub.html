@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="wm-setup-hub">
+  {% include "components/page_header.html" with title=title back_url=sheet_url back_label="Back to sheet" only %}
+  <div class="wm-card">
+    <div class="wm-card-body">
+      <ol class="wm-setup-steps">
+        {% for step in steps %}
+          <li{% if step.key == current %} aria-current="step"{% endif %}>
+            {% if step.locked %}<span>{{ step.label }}</span>{% else %}<a href="{{ step.url }}">{{ step.label }}</a>{% endif %}
+            <span class="wm-setup-status">{% if step.done %}Done{% elif step.locked %}Locked: {{ step.locked_reason }}{% elif step.optional %}Optional{% else %}To do{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ol>
+      <form class="wm-form-actions wm-setup-actions" method="post" action="{% url 'characters:setup_finish' club_slug=character.club.slug pk=character.pk %}">
+        {% csrf_token %}
+        {% if all_required_done %}<button class="btn btn-primary" type="submit" name="action" value="ready">Ready to play</button>{% endif %}
+        <button class="btn btn-outline-secondary" type="submit" name="action" value="stop">Stop the guide</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

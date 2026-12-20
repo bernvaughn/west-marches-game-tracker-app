@@ -195,6 +195,9 @@ class Character(models.Model):
     description = models.TextField(blank=True)
     shop_open = models.BooleanField(default=False)
     starting_equipment_claimed = models.BooleanField(default=False)
+    setup_open = models.BooleanField(
+        default=False, db_default=False, help_text="The character setup guide is open."
+    )
     starting_items_marked_done_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

@@ -47,6 +47,7 @@
         <fieldset>
           <legend class="small fw-semibold">Portrait</legend>
           {{ form.portrait }}
+          {{ form.portrait_sets|json_script:"portrait-species-sets" }}
           {{ form.portrait.errors }}
         </fieldset>
       </section>
