@@ -3,6 +3,8 @@
 This module must not import models at module level: ``models.py`` imports it.
 """
 
+import re
+
 from character_options.editions import BOTH, clash_q
 from player_characters.models import ABILITIES
 
@@ -113,6 +115,7 @@ USES_KINDS = [
     ("fixed", "Fixed number"),
     ("proficiency", "Proficiency bonus"),
     ("ability", "Ability modifier"),
+    ("table", "Level table (first column)"),
 ]
 USES_KIND_KEYS = frozenset(key for key, _label in USES_KINDS if key)
 RECHARGES = [
@@ -130,6 +133,39 @@ RESTORE_KINDS = [
 ]
 ABILITY_KEYS = frozenset(key for key, _short, _label in ABILITIES)
 USES_MAX = 20
+TABLE_USES_MAX = 30
+UNLIMITED = "unlimited"
+RESOURCES = [
+    ("", "No pool"),
+    ("channel_divinity", "Channel Divinity"),
+    ("bardic_inspiration", "Bardic Inspiration"),
+    ("rage", "Rage"),
+    ("wild_shape", "Wild Shape"),
+    ("focus_points", "Focus Points"),
+    ("sorcery_points", "Sorcery Points"),
+    ("psionic_energy_dice", "Psionic Energy Dice"),
+    ("healing_light", "Healing Light"),
+]
+RESOURCE_KEYS = frozenset(key for key, _label in RESOURCES if key)
+_RESOURCE_LABELS = {key: label for key, label in RESOURCES if key}
+
+
+def resource_label(key):
+    """Return the label for a pool key, or "" when blank or unknown."""
+    return _RESOURCE_LABELS.get(key or "", "")
+
+
+def table_uses(text):
+    """Return a level table value as uses: an int 0 to 30, ``UNLIMITED``, or None."""
+    text = text.strip() if isinstance(text, str) else ""
+    if re.fullmatch(r"[0-9]{1,2}", text):
+        number = int(text)
+        return number if number <= TABLE_USES_MAX else None
+    if text.lower() == UNLIMITED:
+        return UNLIMITED
+    return None
+
+
 TABLE_COLUMNS_MAX = 12
 TABLE_ROWS_MAX = 20
 TABLE_COLUMN_NAME_MAX = 30
@@ -173,7 +209,7 @@ def feature_field_errors(fields):
     Args:
         fields: dict with any of name, level, description, grants_skills,
             grants_saves, grants_tools, choice_kind, choice_count, choice_from, class_role,
-            uses_kind, uses_count, uses_ability, recharge, restore_with, level_table,
+            uses_kind, uses_count, uses_ability, recharge, restore_with, resource, level_table,
             formulas and effects.
             ``formulas`` is checked only when the key is present.
 
@@ -211,6 +247,11 @@ def feature_field_errors(fields):
     errors.update(_uses_errors(fields))
     if message := _restore_errors(fields):
         errors["restore_with"] = message
+    resource = fields.get("resource") or ""
+    if resource and resource not in RESOURCE_KEYS:
+        errors["resource"] = "Unknown pool."
+    elif resource and not fields.get("uses_kind"):
+        errors["resource"] = "A pool needs uses."
     if (fields.get("recharge") or "") and fields["recharge"] not in RECHARGE_KEYS:
         errors["recharge"] = "Unknown recharge."
     msg = _level_table_errors(fields.get("level_table"))
@@ -265,6 +306,16 @@ def _uses_errors(fields):
             errors["uses_ability"] = "Choose an ability for the uses."
     elif ability:
         errors["uses_ability"] = "Uses ability must be blank unless the uses use an ability."
+    if kind == "table":
+        table = fields.get("level_table")
+        if not table:
+            errors["uses_kind"] = "Level table uses need a level table."
+        elif _level_table_errors(table) is None and any(
+            table_uses(row["values"][0]) is None for row in table["rows"]
+        ):
+            errors["uses_kind"] = (
+                "For level table uses, the first column must be 0 to 30 or Unlimited on every row."
+            )
     return errors
 
 

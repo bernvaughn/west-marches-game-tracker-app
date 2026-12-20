@@ -15,7 +15,7 @@ class FeatureNumbers:
     level_text: str = ""
 
 
-def _feature_level(row, state):
+def feature_level(row, state):
     """Return the feature's class level, or the total level for other features."""
     feature = row.feature
     class_id = None
@@ -37,9 +37,9 @@ def for_row(row, state, *, scores=None):
     bonus = build.proficiency_bonus(state.total)
     if scores is None:
         scores = numbers.ability_scores(state.character, build=state)
-    uses_text = feature_numbers.uses_line(feature, bonus, scores)
+    level = feature_level(row, state)
+    uses_text = feature_numbers.uses_line(feature, bonus, scores, level=level)
     table = feature.level_table
-    level = _feature_level(row, state)
     chosen = feature_numbers.level_row(table, level)
     values = dict(zip(table["columns"], chosen["values"], strict=True)) if chosen else {}
     parts = [feature_numbers.level_row_text(table, chosen)] if chosen else []

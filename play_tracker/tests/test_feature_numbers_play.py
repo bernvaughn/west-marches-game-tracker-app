@@ -98,3 +98,41 @@ def test_gm_feature_list_shows_formula_summary(login, club_admin, club, moon_dru
     response = login(club_admin).get(url)
     assert response.status_code == 200
     assert "Temp HP: 3 × level; Max CR: level ÷ 3 (round down)" in response.content.decode()
+
+
+@pytest.mark.story("U795")
+def test_table_uses_box_follows_class_level_and_old_snapshot_loads(club, player):
+    from accounts.models import Membership
+    from play_tracker.tracker import Tracker, snapshot, tracker_for
+    from spells.tests import factories as spell_factories
+
+    owner = Membership.objects.get(user=player, club=club)
+    wizard_cls = spell_factories.wizard_class(club)
+    warlock_cls = spell_factories.warlock_class(club)
+    hero = spell_factories.caster(club, owner, [(wizard_cls, 4), (warlock_cls, 2)])
+    OptionFeature.objects.create(
+        club=club,
+        character_class=warlock_cls,
+        name="Pool",
+        level=1,
+        edition=hero.rules_edition,
+        uses_kind="table",
+        recharge="long",
+        resource="focus_points",
+        level_table={
+            "columns": ["Points"],
+            "rows": [
+                {"level": 1, "values": ["1"]},
+                {"level": 2, "values": ["2"]},
+                {"level": 6, "values": ["6"]},
+            ],
+        },
+    )
+    tracker = tracker_for(hero)
+    box = next(b for b in tracker.boxes if b.label == "Pool")
+    assert (box.count, box.resource, box.kind) == (2, "focus_points", "feature_use")
+    assert "(Focus Points)" in box.detail
+    data = snapshot(tracker)
+    for b in data["boxes"]:
+        b.pop("resource", None)
+    assert all(b.resource == "" for b in Tracker.from_snapshot(data).boxes)

@@ -213,6 +213,9 @@ class OptionFeature(models.Model):
     uses_ability = models.CharField(max_length=12, blank=True, default="")
     recharge = models.CharField(max_length=14, choices=rules.RECHARGES, blank=True, default="")
     restore_with = models.JSONField(default=dict, blank=True, db_default={})
+    resource = models.CharField(
+        max_length=24, choices=rules.RESOURCES, blank=True, default="", db_default=""
+    )
     level_table = models.JSONField(default=dict, blank=True)
     formulas = models.JSONField(default=list, blank=True, db_default=[])
     effects = models.JSONField(default=list, blank=True, db_default=[])
@@ -283,6 +286,7 @@ class OptionFeature(models.Model):
                 "uses_ability": self.uses_ability,
                 "recharge": self.recharge,
                 "restore_with": self.restore_with,
+                "resource": self.resource,
                 "level_table": self.level_table,
                 "formulas": self.formulas,
                 "effects": self.effects,

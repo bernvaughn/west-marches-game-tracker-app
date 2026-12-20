@@ -4,6 +4,7 @@ Each function takes a feature (an ``OptionFeature`` or anything with the same
 five attributes) or a level table dict.
 """
 
+from character_options import rules
 from player_characters.models import ABILITIES
 from player_characters.sheet import DASH, ability_modifier
 
@@ -25,13 +26,14 @@ def _uses_noun(count):
     return f"{count} use" if count == 1 else f"{count} uses"
 
 
-def uses_value(feature, bonus, scores):
+def uses_value(feature, bonus, scores, level=None):
     """Return the number of uses for a character, or None when there is none to show.
 
     Args:
         feature: Object with ``uses_kind``, ``uses_count`` and ``uses_ability``.
         bonus: The character's proficiency bonus.
         scores: Dict of ability key to score, or None when blank.
+        level: The feature's class level. Only ``table`` uses read it.
     """
     kind = feature.uses_kind
     if kind == "fixed":
@@ -41,6 +43,10 @@ def uses_value(feature, bonus, scores):
     if kind == "ability":
         modifier = ability_modifier((scores or {}).get(feature.uses_ability))
         return None if modifier is None else max(1, modifier)
+    if kind == "table" and level is not None:
+        row = level_row(feature.level_table, level)
+        value = rules.table_uses(row["values"][0]) if row else None
+        return value if isinstance(value, int) else None
     return None
 
 
@@ -60,6 +66,9 @@ def restore_phrase(restore_with):
 
 
 def _uses_with_recharge(feature, text):
+    pool = rules.resource_label(getattr(feature, "resource", ""))
+    if pool and text:
+        text = f"{text} ({pool})"
     recharge = recharge_label(feature.recharge)
     if not text:
         return recharge[:1].upper() + recharge[1:]
@@ -69,12 +78,21 @@ def _uses_with_recharge(feature, text):
     return f"{text}; or {phrase}" if phrase else text
 
 
-def uses_line(feature, bonus, scores):
+def _unlimited_row(feature, level):
+    row = level_row(feature.level_table, level) if level is not None else None
+    return row is not None and rules.table_uses(row["values"][0]) == rules.UNLIMITED
+
+
+def uses_line(feature, bonus, scores, level=None):
     """Return the uses line for a character, for example "3 uses, long rest"."""
-    value = uses_value(feature, bonus, scores)
+    value = uses_value(feature, bonus, scores, level)
     text = ""
     if value is not None:
         text = _uses_noun(value)
+    elif feature.uses_kind == "table" and _unlimited_row(feature, level):
+        text = "Unlimited uses"
+    elif feature.uses_kind == "table":
+        text = "Uses from the level table"
     elif feature.uses_kind == "ability":
         text = f"Uses: {_ability_phrase(feature)} (at least 1)"
     return _uses_with_recharge(feature, text)
@@ -89,6 +107,8 @@ def uses_summary(feature):
         text = "Proficiency bonus uses"
     elif kind == "ability":
         text = f"{_ability_phrase(feature)} uses (at least 1)"
+    elif kind == "table":
+        text = "Uses from the level table"
     else:
         text = ""
     return _uses_with_recharge(feature, text)

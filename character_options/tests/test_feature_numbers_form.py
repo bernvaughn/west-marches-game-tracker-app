@@ -265,3 +265,34 @@ def test_restore_cost_in_editor_and_on_sheet(club, club_admin, login, fighter, c
     assert c.post(edit, post_data(**uses)).status_code == 302
     feature.refresh_from_db()
     assert feature.restore_with == {}
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U795")
+def test_editor_saves_table_uses_and_pool(club, club_admin, login, fighter):
+    c = login(club_admin)
+    response = create(
+        c,
+        club,
+        fighter,
+        uses_kind="table",
+        recharge="long",
+        resource="rage",
+        level_table="Level | Rages\n1 | 2\n20 | Unlimited",
+    )
+    assert response.status_code == 302
+    feature = OptionFeature.objects.get(name="Second Wind")
+    assert (feature.uses_kind, feature.resource) == ("table", "rage")
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U795")
+def test_editor_shows_table_and_pool_errors(club, club_admin, login, fighter):
+    c = login(club_admin)
+    bad = create(c, club, fighter, uses_kind="table", level_table="Level | Rages\n1 | lots")
+    assert "first column" in error_text(bad, "uses_kind")
+    none = create(c, club, fighter, uses_kind="table")
+    assert "need a level table" in error_text(none, "uses_kind")
+    pool = create(c, club, fighter, resource="rage")
+    assert error_text(pool, "resource") == "A pool needs uses."
+    assert not OptionFeature.objects.exists()
