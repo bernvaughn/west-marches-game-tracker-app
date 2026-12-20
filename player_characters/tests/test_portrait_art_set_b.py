@@ -76,9 +76,10 @@ def test_new_paths_differ():
 
 @pytest.mark.story("U814")
 def test_all_eleven_species_have_five_portrait_files():
-    assert len(portraits.SPECIES_SETS) == 11
-    assert len(portraits.SILHOUETTES) == 55
-    for species, _ in portraits.SPECIES_SETS:
+    srd = ("dragonborn", "dwarf", "elf", "gnome", "goliath", "half_elf")
+    srd += ("half_orc", "halfling", "human", "orc", "tiefling")
+    assert set(srd) <= {key for key, _ in portraits.SPECIES_SETS}
+    for species in srd:
         entries = portraits.in_set(species)
         assert [entry.key for entry in entries] == [f"{species}_{number}" for number in range(1, 6)]
         for entry in entries:

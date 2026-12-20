@@ -39,6 +39,8 @@ class PortraitColor:
 
 
 SPECIES_SETS = (
+    ("aasimar", "Aasimar"),
+    ("changeling", "Changeling"),
     ("dragonborn", "Dragonborn"),
     ("dwarf", "Dwarf"),
     ("elf", "Elf"),
@@ -48,6 +50,8 @@ SPECIES_SETS = (
     ("half_orc", "Half-Orc"),
     ("halfling", "Halfling"),
     ("human", "Human"),
+    ("kalashtar", "Kalashtar"),
+    ("khoravar", "Khoravar"),
     ("orc", "Orc"),
     ("tiefling", "Tiefling"),
 )
@@ -117,6 +121,26 @@ SILHOUETTES = (
     _sil("tiefling", 3),
     _sil("tiefling", 4),
     _sil("tiefling", 5),
+    _sil("aasimar", 1),
+    _sil("aasimar", 2),
+    _sil("aasimar", 3),
+    _sil("aasimar", 4),
+    _sil("aasimar", 5),
+    _sil("changeling", 1),
+    _sil("changeling", 2),
+    _sil("changeling", 3),
+    _sil("changeling", 4),
+    _sil("changeling", 5),
+    _sil("kalashtar", 1),
+    _sil("kalashtar", 2),
+    _sil("kalashtar", 3),
+    _sil("kalashtar", 4),
+    _sil("kalashtar", 5),
+    _sil("khoravar", 1),
+    _sil("khoravar", 2),
+    _sil("khoravar", 3),
+    _sil("khoravar", 4),
+    _sil("khoravar", 5),
 )
 
 ALIASES = {

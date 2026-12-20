@@ -67,7 +67,8 @@ def test_other_option_forms_omit_portrait_set(club, club_admin, login, kind, mod
         ("Wood Elf", "elf", "elf"),
         ("Dwarf", "elf", "elf"),
         ("Dwarf", "", "dwarf"),
-        ("Aasimar", "", None),
+        ("Aasimar", "", "aasimar"),
+        ("Owlin", "", None),
     ],
 )
 def test_portrait_set_key_prefers_link_then_name(name, link, expected):
