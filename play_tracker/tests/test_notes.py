@@ -35,7 +35,7 @@ def test_owner_saves_without_js(club, copy, login, player):
         client, club, copy, {"notes": "Hello", "conditions": ["Poisoned"], "new_condition": "Prone"}
     )
     assert response.status_code == 303
-    assert response["Location"].endswith(_page(club, copy) + "#pc-notes")
+    assert response["Location"].endswith(_page(club, copy) + "?tab=notes#pc-notes")
     copy.refresh_from_db()
     assert copy.notes == "Hello" and copy.conditions == ["Poisoned", "Prone"]
     page = client.get(_page(club, copy)).content.decode()

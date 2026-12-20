@@ -15,10 +15,28 @@
   </section>
   {% endif %}
   {% include "play_tracker/_pc_moved.html" %}
-  {% include "play_tracker/_pc_hp.html" %}
-  {% include "play_tracker/_pc_boxes.html" %}
-  {% include "play_tracker/_pc_features.html" %}
-  {% include "play_tracker/_pc_rests.html" %}
-  {% include "play_tracker/_pc_notes.html" %}
+  {% include "play_tracker/_pc_reference.html" %}
+  <p class="small text-body-secondary mb-0 wm-pc-live" aria-live="polite" data-pc-live></p>
+  {% include "components/tabs.html" with tabs=tabs label="Play copy sections" prefix="pc-tab" %}
+  <div role="tabpanel" id="pc-tab-track-panel" aria-labelledby="pc-tab-track" tabindex="0" data-wm-tabpanel{% if active_tab != "track" %} hidden{% endif %}>
+    {% include "play_tracker/_pc_hp.html" %}
+    {% include "play_tracker/_pc_boxes.html" with boxes=track_boxes %}
+    {% include "play_tracker/_pc_rests.html" %}
+  </div>
+  <div role="tabpanel" id="pc-tab-stats-panel" aria-labelledby="pc-tab-stats" tabindex="0" data-wm-tabpanel{% if active_tab != "stats" %} hidden{% endif %}>
+    {% include "play_tracker/_pc_stats.html" %}
+  </div>
+  {% if spell_boxes or spell_levels %}
+  <div role="tabpanel" id="pc-tab-spells-panel" aria-labelledby="pc-tab-spells" tabindex="0" data-wm-tabpanel{% if active_tab != "spells" %} hidden{% endif %}>
+    {% include "play_tracker/_pc_boxes.html" with boxes=spell_boxes %}
+    {% include "play_tracker/_pc_spells.html" %}
+  </div>
+  {% endif %}
+  <div role="tabpanel" id="pc-tab-features-panel" aria-labelledby="pc-tab-features" tabindex="0" data-wm-tabpanel{% if active_tab != "features" %} hidden{% endif %}>
+    {% include "play_tracker/_pc_features.html" %}
+  </div>
+  <div role="tabpanel" id="pc-tab-notes-panel" aria-labelledby="pc-tab-notes" tabindex="0" data-wm-tabpanel{% if active_tab != "notes" %} hidden{% endif %}>
+    {% include "play_tracker/_pc_notes.html" %}
+  </div>
 </article>
 {% endblock %}

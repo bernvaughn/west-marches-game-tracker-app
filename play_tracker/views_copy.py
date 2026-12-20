@@ -8,6 +8,7 @@ from accounts.permissions import club_member_required
 
 from . import access
 from . import state as state_mod
+from .tabs import SPELLS, tab_for_box, tab_list
 from .tracker import Tracker, spell_levels
 
 
@@ -18,8 +19,9 @@ def play_copy(request, club_slug, copy_pk):
     tracker = Tracker.from_snapshot(copy.snapshot)
     state = state_mod.clean(copy.state, copy.snapshot)
     levels, show_source = spell_levels(tracker)
-    groups = {b.group for b in tracker.boxes}
-    spells_after = "pact" if "pact" in groups else "spell_slots" if "spell_slots" in groups else ""
+    spell_boxes = [b for b in tracker.boxes if tab_for_box(b) == SPELLS]
+    track_boxes = [b for b in tracker.boxes if tab_for_box(b) != SPELLS]
+    tabs = tab_list(request, show_spells=bool(spell_boxes or levels))
     return render(
         request,
         "play_tracker/play_copy.html",
@@ -30,7 +32,10 @@ def play_copy(request, club_slug, copy_pk):
             "state": state,
             "spell_levels": levels,
             "spell_show_source": show_source,
-            "spells_after": spells_after,
+            "track_boxes": track_boxes,
+            "spell_boxes": spell_boxes,
+            "tabs": tabs,
+            "active_tab": next(t["key"] for t in tabs if t["active"]),
             "left": {b.key: state_mod.left(state, b) for b in tracker.boxes},
             "can_track": access.can_track(request.user, copy),
             "sheet_url": reverse("characters:detail", args=[request.club.slug, copy.character_id]),

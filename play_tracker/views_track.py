@@ -12,6 +12,7 @@ from accounts.permissions import club_member_required
 from . import access, actions, services
 from . import state as state_mod
 from .models import PlayCopy, PlayCopyChange
+from .tabs import SPELLS, tab_for_box, tab_query
 from .templatetags.play_copy_tags import trade_name
 from .tracker import Tracker
 
@@ -71,9 +72,10 @@ def _fail(request, copy, message, status):
     return HttpResponse(message, status=status)
 
 
-def _back(request, copy, anchor):
+def _back(request, copy, anchor, box=None):
     url = reverse("play_tracker:play_copy", args=[request.club.slug, copy.pk])
-    return redirect(f"{url}#{anchor}")
+    query = tab_query(SPELLS) if box is not None and tab_for_box(box) == SPELLS else ""
+    return redirect(f"{url}{query}#{anchor}")
 
 
 def _amount(request, blank):
@@ -192,11 +194,11 @@ def _guard(request, copy_pk):
     return copy, None
 
 
-def _done(request, copy, announce, anchor):
+def _done(request, copy, announce, anchor, box=None):
     if _wants_json(request):
         return JsonResponse(payload(copy, announce))
     messages.info(request, announce)
-    return _back(request, copy, anchor)
+    return _back(request, copy, anchor, box)
 
 
 @club_member_required
@@ -221,7 +223,7 @@ def _apply_action(request, copy):
     try:
         kind, box, anchor, text, mutate = _plan(request, tracker, current)
         if state_mod.clean(mutate(current), copy.snapshot) == current:
-            return _done(request, copy, _announce(copy, f"No change: {text}", box), anchor)
+            return _done(request, copy, _announce(copy, f"No change: {text}", box), anchor, box)
         services.apply_change(
             copy,
             by=request.membership,
@@ -234,7 +236,7 @@ def _apply_action(request, copy):
         return _fail(request, copy, str(error), 400)
     except services.ReadOnlyCopy:
         return _fail(request, copy, "This play copy is read only.", 409)
-    return _done(request, copy, _announce(copy, text, box), anchor)
+    return _done(request, copy, _announce(copy, text, box), anchor, box)
 
 
 @club_member_required

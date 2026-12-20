@@ -38,6 +38,5 @@
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-secondary"{% if not can_track %} disabled{% endif %}>Undo</button>
   </form>
-  <p class="small text-body-secondary mb-0 wm-pc-live" aria-live="polite" data-pc-live></p>
   <script src="{% static 'js/play_copy.js' %}" defer></script>
 </section>
