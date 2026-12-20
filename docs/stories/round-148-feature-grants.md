@@ -1,4 +1,4 @@
-## Round 147: Feature grants (2026-12-20)
+## Round 148: Feature grants (2026-12-20)
 
 **U817 A feature or option grants damage resistance.** As a club admin, I want to set a damage resistance on a feature or a feature option, so the sheet can show it. *(character_options)*
 - An effect with target "Damage resistance" names one damage type, or a player choice of damage types.
@@ -18,6 +18,6 @@
 - A grant joins the casting source of its species, or a block named after the species.
 - A source that only grants spells offers no "Choose spells" picks.
 
-**A113 An agent proposes resistance and species spell grants.** As a club agent, I want to propose resistance effects and spell grants on species features and options. *(agent_access)*
+**A114 An agent proposes resistance and species spell grants.** As a club agent, I want to propose resistance effects and spell grants on species features and options. *(agent_access)*
 - `propose_option_feature` accepts spell grants on a species feature and on an option by name.
 - `describe_mcp` explains the resistance effect and the new grant fields.

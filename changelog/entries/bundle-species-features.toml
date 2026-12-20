@@ -1,0 +1,4 @@
+summary = "An agent can now propose a new species or background and its features in one bundle, so you approve them once."
+audience = "admin"
+stories = ["A113"]
+agent_tools = ["propose_bundle"]
