@@ -115,6 +115,10 @@ def _option_form_view(request, club, kind, instance=None):
                             instance.hit_die = hit_die
                             instance.save(update_fields=["hit_die"])
                     elif kind == "species":
+                        speed = form.cleaned_data["speed"]
+                        if instance.speed != speed:
+                            instance.speed = speed
+                            instance.save(update_fields=["speed"])
                         portrait_set = form.cleaned_data["portrait_set"]
                         if instance.portrait_set != portrait_set:
                             instance.portrait_set = portrait_set
