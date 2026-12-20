@@ -113,3 +113,50 @@ def table_summary(table):
         )
         for row in rows
     )
+
+
+def formula_value(formula, level, scores):
+    """Return a formula's number for a character, or None when its ability score is blank.
+
+    Args:
+        formula: Normalized formula dict (name, per_level, divisor, ability).
+        level: The class level or total level the feature follows.
+        scores: Dict of ability key to score, or None.
+    """
+    base = (level * formula["per_level"]) // formula.get("divisor", 1)
+    ability = formula.get("ability") or ""
+    if not ability:
+        return max(0, base)
+    modifier = ability_modifier((scores or {}).get(ability))
+    return None if modifier is None else max(0, base + modifier)
+
+
+def formula_summary(formula):
+    """Return a formula as text without a character, for example "3 × level"."""
+    per_level = formula["per_level"]
+    divisor = formula.get("divisor", 1)
+    parts = []
+    if per_level:
+        if divisor > 1:
+            times = "level" if per_level == 1 else f"{per_level} × level"
+            parts.append(f"{times} ÷ {divisor} (round down)")
+        else:
+            parts.append("level" if per_level == 1 else f"{per_level} × level")
+    ability = formula.get("ability") or ""
+    if ability:
+        parts.append(f"{_ABILITY_LABELS.get(ability, ability)} modifier")
+    return " + ".join(parts)
+
+
+def formulas_summary(formulas):
+    """Return all formulas as one line, for example "Temp HP: 3 × level; Max CR: level ÷ 3"."""
+    return "; ".join(f"{f['name']}: {formula_summary(f)}" for f in formulas or [])
+
+
+def formula_values(formulas, level, scores):
+    """Return ``[(name, text)]`` for a character. A blank score gives the summary text."""
+    result = []
+    for formula in formulas or []:
+        value = formula_value(formula, level, scores)
+        result.append((formula["name"], formula_summary(formula) if value is None else str(value)))
+    return result

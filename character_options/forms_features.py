@@ -313,6 +313,7 @@ class FeatureForm(forms.Form):
             "uses_ability": data.get("uses_ability") or "",
             "recharge": data.get("recharge") or "",
             "level_table": data.get("level_table") or {},
+            "formulas": list(self.instance.formulas) if self.instance else [],
             "is_active": self.instance.is_active if self.instance else True,
         }
         effects = self.effects_formset.collect(source_kind="feature", choice_kind=kind)
@@ -331,7 +332,9 @@ class FeatureForm(forms.Form):
                 continue
             if key == "choice_from":
                 key = "choice_from_feats" if kind == "feat" else "choice_from_skills"
-            elif key in ("source", "effects") or (key == "class_role" and not self.show_class_role):
+            elif key in ("source", "effects", "formulas") or (
+                key == "class_role" and not self.show_class_role
+            ):
                 key = None
             self.add_error(key, message)
         data.update(fields)

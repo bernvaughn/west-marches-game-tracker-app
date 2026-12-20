@@ -79,6 +79,10 @@ TABLE_COLUMNS_MAX = 12
 TABLE_ROWS_MAX = 20
 TABLE_COLUMN_NAME_MAX = 30
 TABLE_VALUE_MAX = 20
+FORMULAS_MAX = 4
+FORMULA_PER_LEVEL_MAX = 10
+FORMULA_DIVISOR_MAX = 10
+FORMULA_KEYS = frozenset({"name", "per_level", "divisor", "ability"})
 
 FEATURE_NAME_MAX = 80
 OPTION_NAME_MAX = 80
@@ -114,7 +118,8 @@ def feature_field_errors(fields):
     Args:
         fields: dict with any of name, level, description, grants_skills,
             grants_saves, choice_kind, choice_count, choice_from, class_role,
-            uses_kind, uses_count, uses_ability, recharge, level_table, effects.
+            uses_kind, uses_count, uses_ability, recharge, level_table, formulas, effects.
+            ``formulas`` is checked only when the key is present.
 
     Returns:
         dict: field name to message. Empty when valid.
@@ -152,6 +157,10 @@ def feature_field_errors(fields):
     msg = _level_table_errors(fields.get("level_table"))
     if msg:
         errors["level_table"] = msg
+    if "formulas" in fields:
+        msg = _formulas_errors(fields["formulas"], fields.get("level_table"))
+        if msg:
+            errors["formulas"] = msg
     _choice_errors(fields, errors)
     _effects_errors(fields, errors)
     return errors
@@ -234,6 +243,76 @@ def _level_table_errors(table):
         for value in values:
             if not isinstance(value, str) or len(value) > TABLE_VALUE_MAX:
                 return f"A value is text of {TABLE_VALUE_MAX} characters or fewer."
+    return None
+
+
+def normalize_formulas(value):
+    """Return formulas with defaults filled and names stripped.
+
+    A value that is not a list of dicts, or a dict with a non-text name, is
+    returned unchanged so ``feature_field_errors`` can refuse it.
+    """
+    if not isinstance(value, list):
+        return value
+    result = []
+    for item in value:
+        if not isinstance(item, dict):
+            result.append(item)
+            continue
+        item = dict(item)
+        if isinstance(item.get("name"), str):
+            item["name"] = item["name"].strip()
+        item.setdefault("divisor", 1)
+        item.setdefault("ability", "")
+        result.append(item)
+    return result
+
+
+def _formula_error(formula, seen, columns):
+    """Return the first problem with one formula, or None."""
+    if not isinstance(formula, dict):
+        return "A formula is an object."
+    if set(formula) - FORMULA_KEYS:
+        return "A formula has only name, per_level, divisor and ability."
+    name = formula.get("name")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= TABLE_COLUMN_NAME_MAX:
+        return f"A formula name is 1 to {TABLE_COLUMN_NAME_MAX} characters."
+    key = name.strip().lower()
+    if key in seen:
+        return "Formula names must be different."
+    seen.add(key)
+    if key in columns:
+        return "A formula name must differ from the level table columns."
+    per_level = formula.get("per_level")
+    if not _is_int(per_level) or not 0 <= per_level <= FORMULA_PER_LEVEL_MAX:
+        return f"A formula per_level is 0 to {FORMULA_PER_LEVEL_MAX}."
+    divisor = formula.get("divisor", 1)
+    if not _is_int(divisor) or not 1 <= divisor <= FORMULA_DIVISOR_MAX:
+        return f"A formula divisor is 1 to {FORMULA_DIVISOR_MAX}."
+    ability = formula.get("ability", "")
+    if not isinstance(ability, str) or (ability and ability not in ABILITY_KEYS):
+        return "A formula ability is blank or an ability key."
+    if per_level == 0 and not ability:
+        return "A formula needs per_level above 0 or an ability."
+    return None
+
+
+def _formulas_errors(formulas, level_table):
+    """Return the first problem with a feature's formulas, or None when valid."""
+    if formulas is None or formulas == []:
+        return None
+    if not isinstance(formulas, list):
+        return "Formulas are a list."
+    if len(formulas) > FORMULAS_MAX:
+        return f"A feature has at most {FORMULAS_MAX} formulas."
+    columns = set()
+    if isinstance(level_table, dict) and isinstance(level_table.get("columns"), list):
+        columns = {c.strip().lower() for c in level_table["columns"] if isinstance(c, str)}
+    seen = set()
+    for formula in formulas:
+        msg = _formula_error(formula, seen, columns)
+        if msg:
+            return msg
     return None
 
 
