@@ -111,14 +111,11 @@ def _spellcasting(character, state, sheet) -> dict[str, Any]:
     found = casting.sources(character, build=state)
     all_picks = picks.for_character(character) if found else ()
     granted = defaultdict(list)
-    if found:
-        for grant in grants.for_character(character, build=state):
-            granted[grant.source_key].append(
-                {
-                    **_grant_spell(grant),
-                    "from": grant.subclass.name,
-                }
-            )
+    species_labels = {}
+    for grant in grants.for_character(character, build=state):
+        granted[grant.source_key].append({**_grant_spell(grant), "from": grant.from_name})
+        if grant.source_key.startswith("species-"):
+            species_labels[grant.source_key] = grant.block_label
     rows = []
     for source in found:
         pick_rows = _pick_rows(all_picks, source, sheet)
@@ -140,6 +137,27 @@ def _spellcasting(character, state, sheet) -> dict[str, Any]:
                 "cantrips_picked": sum(1 for p in pick_rows if p["list"] == "cantrip"),
                 "spells_picked": sum(1 for p in pick_rows if p["list"] == "spell"),
                 "picks": pick_rows,
+            }
+        )
+    for key, label in species_labels.items():
+        rows.append(
+            {
+                "key": key,
+                "label": label,
+                "ability": None,
+                "caster_type": None,
+                "class_id": None,
+                "list_class_id": None,
+                "granted": granted[key],
+                "class_level": state.total,
+                "spell_attack": None,
+                "save_dc": None,
+                "cantrips_known": None,
+                "spells_prepared": None,
+                "max_spell_level": 0,
+                "cantrips_picked": 0,
+                "spells_picked": 0,
+                "picks": [],
             }
         )
     table = spell_slot_table(character, build=state)
