@@ -57,7 +57,7 @@ def get_character(
       `lines` = list of `{item_id, item_name, quantity, coins, coins_formatted}`.
     - `history_total`, `has_more`, `offset`, `limit` for paging.
     - `build` = `{total_level, level_is_blank, proficiency_bonus, class_levels, saves,
-      skills, features, pending_choices, sheet_numbers, ac_method, worn,
+      skills, tools, features, pending_choices, sheet_numbers, ac_method, worn,
       pending_parts, abilities, hit_points, spellcasting}`, from the character build core.
       `sheet_numbers` holds
       each worked number (total, advantage, base (label, amount, detail), lines,

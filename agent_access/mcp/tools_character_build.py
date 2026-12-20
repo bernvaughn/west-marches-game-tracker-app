@@ -320,6 +320,10 @@ def build_block(character) -> dict[str, Any]:
         "class_levels": class_levels,
         "saves": saves,
         "skills": skills,
+        "tools": [
+            {"key": row.key, "label": row.label, "sources": list(row.sources)}
+            for row in character_build.tool_rows(character, build=state)
+        ],
         "features": features,
         "pending_choices": pending,
         "sheet_numbers": _sheet_numbers(sheet),

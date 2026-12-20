@@ -42,7 +42,7 @@ def answer(client, session, value):
     assert client.post(url, {"answer": value}).status_code == 302
 
 
-@pytest.mark.story("U783")
+@pytest.mark.story("U784")
 def test_any_answer_pays_active_characters_once(client, player):
     session = make_session(player.club, timezone.now() + timedelta(hours=1))
     active = [make_character(player), make_character(player)]
@@ -63,7 +63,7 @@ def test_any_answer_pays_active_characters_once(client, player):
     assert all(entry.source == f"play_session_rsvp:{session.pk}" for entry in entries)
 
 
-@pytest.mark.story("U783")
+@pytest.mark.story("U784")
 def test_job_pays_later_answer_when_first_session_ends(client, player):
     now = timezone.now()
     first = make_session(player.club, now + timedelta(hours=1), now + timedelta(hours=2))
@@ -98,7 +98,7 @@ def test_job_pays_later_answer_when_first_session_ends(client, player):
     assert DowntimePointEntry.objects.count() == 3
 
 
-@pytest.mark.story("U783")
+@pytest.mark.story("U784")
 def test_gm_answer_after_start_does_not_pay(client, player):
     now = timezone.now()
     session = make_session(player.club, now - timedelta(minutes=5), now + timedelta(hours=1))
@@ -113,7 +113,7 @@ def test_gm_answer_after_start_does_not_pay(client, player):
     assert not DowntimePointEntry.objects.exists()
 
 
-@pytest.mark.story("U783")
+@pytest.mark.story("U784")
 def test_new_character_only_receives_paid_upcoming_awards(client, player):
     now = timezone.now()
     past = make_session(player.club, now - timedelta(hours=1))
@@ -136,7 +136,7 @@ def test_new_character_only_receives_paid_upcoming_awards(client, player):
     assert entry.delta == 3
 
 
-@pytest.mark.story("U783")
+@pytest.mark.story("U784")
 def test_held_rsvp_award_pays_once_even_after_cancellation(client, player):
     session = make_session(player.club, timezone.now() + timedelta(hours=1))
     character = make_character(player)
@@ -156,7 +156,7 @@ def test_held_rsvp_award_pays_once_even_after_cancellation(client, player):
     assert DowntimePointEntry.objects.get(character=character).delta == 1
 
 
-@pytest.mark.story("U783")
+@pytest.mark.story("U784")
 def test_email_answer_pays(client, player):
     session = make_session(player.club, timezone.now() + timedelta(hours=1))
     character = make_character(player)
@@ -172,7 +172,7 @@ def test_email_answer_pays(client, player):
     assert DowntimePointEntry.objects.get(character=character).delta == 1
 
 
-@pytest.mark.story("U784")
+@pytest.mark.story("U785")
 def test_zero_points_leaves_answer_unpaid(client, player):
     session = make_session(player.club, timezone.now() + timedelta(hours=1))
     settings = SessionSettings.objects.create(club=player.club, rsvp_points=0)
@@ -187,7 +187,7 @@ def test_zero_points_leaves_answer_unpaid(client, player):
     assert DowntimePointEntry.objects.get(character=character).delta == 2
 
 
-@pytest.mark.story("U784")
+@pytest.mark.story("U785")
 def test_session_settings_form_validates_and_saves_rsvp_points(client, player):
     player.is_club_admin = True
     player.save(update_fields=["is_club_admin"])
@@ -207,7 +207,7 @@ def test_session_settings_form_validates_and_saves_rsvp_points(client, player):
     assert SessionSettings.objects.get(club=player.club).rsvp_points == 7
 
 
-@pytest.mark.story("U784")
+@pytest.mark.story("U785")
 def test_new_club_attendance_default_preserves_existing_values(player):
     seed_new_club(player.club)
     settings = SessionSettings.objects.get(club=player.club)
