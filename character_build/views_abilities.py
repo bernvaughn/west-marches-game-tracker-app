@@ -12,7 +12,7 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from character_options import rules as option_rules
-from player_characters import life
+from player_characters import life, setup
 from player_characters.access import owns_character, require_inventory_access
 from player_characters.models import Character
 
@@ -35,6 +35,25 @@ def _load(request, pk):
 def _page_url(request, character, method=""):
     url = reverse("character_build:abilities", args=[request.club.slug, character.pk])
     return f"{url}?method={method}" if method else url
+
+
+def _wants_confirm(post):
+    """Tell a confirm from a preview. The setup button sends only the hidden confirm field."""
+    action = post.get("action")
+    return action == "confirm" or (action is None and "confirm" in post)
+
+
+def _error_summary(form):
+    """List the errors of a bound form for the summary box. Two or more errors only."""
+    if form is None or not form.is_bound or not form.errors:
+        return []
+    items = [
+        (form.errors[name][0], "#" + form[name].id_for_label)
+        for name in form.fields
+        if name in form.errors
+    ]
+    items += [(message, "#abilities-form") for message in form.non_field_errors()]
+    return items if len(items) >= 2 else []
 
 
 def _stored(character):
@@ -102,6 +121,16 @@ def _render(request, character, method, allowed, form=None, preview=None, status
             }
             for m in allowed
         ],
+        "subtitle": character.name
+        + (
+            f" · {ability_methods.BASE_LABELS[character.ability_method]}"
+            if character.ability_method in ability_methods.BASE_LABELS
+            else ""
+        ),
+        "error_summary": _error_summary(form),
+        "error_summary_heading": "Fix these problems to save your scores.",
+        "undo_title": "Undo" if is_owner else "Change",
+        "confirm_label": "Change" if (not is_owner and character.ability_method) else "Confirm",
         "method": method,
         "form": form,
         "preview": preview,
@@ -155,7 +184,7 @@ def abilities(request, club_slug, pk):
     if not form.is_valid():
         return _render(request, character, method, allowed, form=form, status=400)
     scores = form.scores()
-    if request.POST.get("action") != "confirm":
+    if not _wants_confirm(request.POST):
         preview = _preview_block(character, load_build(character), method, scores)
         return _render(request, character, method, allowed, form=form, preview=preview)
     try:
@@ -172,7 +201,8 @@ def abilities(request, club_slug, pk):
             form.add_error(None, message)
         return _render(request, character, method, allowed, form=form, status=400)
     messages.success(request, "Your ability scores are saved.")
-    return redirect(_page_url(request, character))
+    character.refresh_from_db()
+    return setup.redirect_after_save(request, character, "abilities", _page_url(request, character))
 
 
 @club_member_required
