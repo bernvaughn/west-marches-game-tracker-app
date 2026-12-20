@@ -51,7 +51,7 @@ def bar(body):
 
 def bar_labels(body):
     """Label texts of the bar items, in document order."""
-    labels = []
+    labels: list[str] = []
     idx = 0
     while True:
         start = body.find('class="wm-bottom-bar-label"', idx)
