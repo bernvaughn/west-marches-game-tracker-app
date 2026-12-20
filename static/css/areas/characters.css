@@ -482,3 +482,13 @@
   color: var(--wm-text-muted);
   font-size: var(--wm-text-sm);
 }
+
+/* Sheet tabs: the alerts, the tab bar and the active panel stack with one gap. */
+.wm-sheet-alerts:has(> *) { margin-bottom: var(--wm-space-3); }
+.wm-sheet-tabpanel { margin-top: var(--wm-space-3); }
+.wm-sheet-tabpanel[hidden] { display: none !important; }
+.wm-sheet-tabpanel > :last-child { margin-bottom: 0; }
+@media print {
+  .wm-sheet-tabpanel[hidden] { display: block !important; }
+  .wm-sheet-tabpanel { margin-top: 0; }
+}
