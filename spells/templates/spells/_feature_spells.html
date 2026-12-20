@@ -21,7 +21,7 @@
   {% endfor %}
 </ul>
 {% else %}
-<p class="text-muted">No granted spells yet. Add one below.</p>
+{% include "components/empty_state.html" with compact=True text="No granted spells yet. Add one below." %}
 {% endif %}
 
 <form method="post" action="{% url 'spell_admin:grant_add' club.slug feature.pk %}#feature-spells-section" class="wm-form">
