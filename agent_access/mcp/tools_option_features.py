@@ -70,9 +70,11 @@ def propose_option_feature(
     feat, option or subclass. `choice_count` is how many picks (0 to 10).
     `choice_from` holds skill keys for skill and expertise, feat categories
     for feat, and is empty for option and subclass; empty means any.
-    For subclass features, `spells` takes up to 40 grants with spell_id, level
-    and always_prepared. Level defaults to the feature level and always_prepared
-    defaults to true.
+    For subclass and species features, `spells` takes up to 40 grants with
+    spell_id, level, always_prepared and option. Level defaults to the feature
+    level and always_prepared defaults to true (a species grant is always
+    prepared). `option` is the name of one of this feature's options: the spell
+    is then granted only to a character who picked that option.
 
     `options` is a list of {name, description} for choice_kind option.
     `class_role` is any, first (first class only) or added (added by
@@ -203,9 +205,11 @@ def propose_option_feature_update(
     feat, option or subclass. `choice_count` is how many picks (0 to 10).
     `choice_from` holds skill keys for skill and expertise, feat categories
     for feat, and is empty for option and subclass; empty means any.
-    For subclass features, `spells` replaces the whole grant list. Omit it to
-    keep the grants or send [] to clear them. Each grant takes spell_id, level
-    (defaults to the feature level) and always_prepared (defaults to true).
+    For subclass and species features, `spells` replaces the whole grant list,
+    option grants included. Omit it to keep the grants or send [] to clear
+    them. Each grant takes spell_id, level (defaults to the feature level),
+    always_prepared (defaults to true) and option (the name of one of the
+    feature's options after this change, or omitted for a grant to everyone).
 
     `options` is a list of {name, description} for choice_kind option.
     `class_role` is any, first (first class only) or added (added by
