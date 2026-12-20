@@ -1,10 +1,8 @@
 {% comment %}_open_result_body: the stored result of opening a container.
    Used by the result modal and the full result page.
    Context: container, rows, error, coins_cp.
-   Slice C adds the .wm-chest stage and the aria-live region; container_open.js
-   drives the chest-shake reveal. Inside [data-fanfare] (this modal and the
-   full result page) the fanfare Replay button owns the Replay control and
-   re-runs both animations; container_open.js skips its own button there.
+   Context also: purse_cp, purse_before_cp (purse total after and before).
+   container_fanfare.js owns the reveal, the Skip/Replay button and the sound switch.
    S1 adds data-fanfare container with container icon for S2 animation.
    S1 adds the coin block inside [data-fanfare], next to [data-wm-reveal].
 {% endcomment %}
@@ -19,15 +17,11 @@
 {% else %}
   <h2>You opened {{ container.name }}</h2>
 
-  {% comment %}Data-fanfare container for S2 animation. aria-hidden stays on the
-  decorative chest/icon/wheels below, not on the whole fanfare: the live region
+  {% comment %}Data-fanfare container. aria-hidden stays on the
+  decorative icon/wheels below, not on the whole fanfare: the live region
   and coin text inside it must reach assistive technology.{% endcomment %}
   <div data-fanfare data-container-icon="{{ container.symbol|default:'📦' }}">
     <span class="wm-fanfare-container-icon" aria-hidden="true">{{ container.symbol|default:'📦' }}</span>
-    <div class="wm-chest" aria-hidden="true">
-      <div class="wm-chest__base"></div>
-      <div class="wm-chest__lid"></div>
-    </div>
     <div data-wm-reveal>
       {% if rows %}
         <ul>
@@ -45,6 +39,10 @@
       <div data-wm-coin-wheels aria-hidden="true"></div>
     </div>
     {% endif %}
+    {% if coins_cp and purse_cp is not None %}
+    <p class="wm-open-purse" data-wm-purse data-wm-purse-announce="Your purse now holds {{ purse_cp|coins_text }}.">Purse <span>{{ purse_before_cp|coins_text|default:"0 cp" }}</span> <span aria-hidden="true">→</span><span class="visually-hidden"> now </span> <strong class="wm-open-purse__after">{{ purse_cp|coins_text }}</strong> <span class="wm-open-purse__mark" aria-hidden="true">▲</span></p>
+    {% endif %}
+    <div class="wm-open-controls" data-wm-fanfare-controls></div>
     <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
   </div>
 {% endif %}

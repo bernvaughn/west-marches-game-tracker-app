@@ -1,9 +1,7 @@
 """Browser test: a single Replay button in the container open modal and it works.
 
-container_open.js and container_fanfare.js both render into the open result
-modal. Only one Replay button should exist: the fanfare button owns it inside
-[data-fanfare], and container_open.js skips its own button there. The single
-Replay button re-runs the chest-shake reveal without POSTing to the server.
+container_fanfare.js owns the reveal inside [data-fanfare]; container_open.js
+skips those roots. The single button re-runs the reveal without POSTing.
 """
 
 import time
@@ -57,29 +55,9 @@ def _fixed_container(club, name="Pack", item_name="Rope"):
     return container, item
 
 
-def _wait_for_reveal_complete(page):
-    """Wait for the reveal animation to complete (wm-reveal--armed removed)."""
-    _wait_for(
-        page,
-        'document.querySelector("'
-        + OPEN_RESULT
-        + '") && !document.querySelector("'
-        + OPEN_RESULT
-        + '").classList.contains("wm-reveal--armed")',
-    )
-
-
 def _wait_for_single_replay_button(page):
     """Wait for exactly one Replay button to be present in the modal."""
     page.locator(REPLAY_BTN).first.wait_for(state="attached", timeout=15000)
-
-
-def _armed_expr():
-    """Expression to check if reveal is armed (animation running)."""
-    return (
-        'document.querySelector("' + OPEN_RESULT + '") && '
-        'document.querySelector("' + OPEN_RESULT + '").classList.contains("wm-reveal--armed")'
-    )
 
 
 # REVEAL_VISIBLE expression from test_container_fanfare_browser.py -
@@ -131,7 +109,9 @@ def test_container_open_single_replay_button_replays_without_post(
             page.wait_for_load_state("networkidle")
 
             # Click "Open" on the pack
-            page.locator(f'tr:has(td:has-text("{container.name}")) button:has-text("Open")').click()
+            row = page.locator(f'tr:has(td:has-text("{container.name}"))')
+            row.locator(".wm-row-menu-toggle").click()
+            row.locator('button:has-text("Open")').click()
 
             # Wait for modal to open
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
@@ -149,9 +129,6 @@ def test_container_open_single_replay_button_replays_without_post(
             # Exactly one Replay button: the fanfare one. container_open.js
             # skips its own [data-wm-replay] button inside [data-fanfare].
             _wait_for_single_replay_button(page)
-
-            # Wait for the reveal animation to complete
-            _wait_for_reveal_complete(page)
 
             # Grace period: container_open.js adds its Replay button inside
             # start(), which runs on shown.bs.modal. The modal is already
@@ -175,8 +152,11 @@ def test_container_open_single_replay_button_replays_without_post(
             replay.click()
 
             # Replay re-arms the reveal, then it completes and items stay visible
-            _wait_for(page, _armed_expr())
-            _wait_for_reveal_complete(page)
+            assert page.evaluate(
+                'document.querySelector("[data-wm-fanfare-replay]")'
+                '.getAttribute("data-wm-fanfare-state")'
+            ) in ("running", "done")
+            _wait_for(page, REVEAL_VISIBLE)
 
             visible_count = page.evaluate(
                 'document.querySelectorAll("' + OPEN_RESULT + ' [data-wm-reveal-item]").length'

@@ -138,8 +138,7 @@ def test_no_js_markup_complete(club):
     )
     # Should have data-fanfare container
     assert "data-fanfare" in html
-    # Should have chest (hidden by default via CSS for no-JS)
-    assert 'class="wm-chest"' in html
+    assert 'class="wm-chest"' not in html
     # Should have reveal area with items
     assert "data-wm-reveal" in html
     assert "data-wm-reveal-item" in html
@@ -165,7 +164,7 @@ def test_data_wm_reveal_nested_inside_data_fanfare(club):
         "player_characters/characters/_open_result_body.html",
         {"container": container, "rows": [{"item": sword, "qty": 1}], "error": None},
     )
-    # data-fanfare must wrap data-wm-reveal (and wm-chest, data-wm-live)
+    # data-fanfare must wrap data-wm-reveal (and data-wm-live)
     # Find the start of the data-fanfare <div element
     fanfare_attr = html.index("data-fanfare")
     # Go backwards to find the opening <div
@@ -183,7 +182,6 @@ def test_data_wm_reveal_nested_inside_data_fanfare(club):
                 break
     fanfare_block = html[div_start:fanfare_end]
     assert "data-wm-reveal" in fanfare_block
-    assert 'class="wm-chest"' in fanfare_block
     assert "data-wm-live" in fanfare_block
     # The S2 JS uses container.querySelector('[data-wm-reveal]') inside [data-fanfare]
     assert "data-wm-reveal" in fanfare_block
@@ -193,9 +191,9 @@ def test_data_wm_reveal_nested_inside_data_fanfare(club):
 
     assert len(re.findall(r"data-wm-reveal(?:\s|>|$)", html)) == 1
     assert html.count("data-fanfare") == 1
-    # Verify structure: data-fanfare > wm-chest + data-wm-reveal + data-wm-live
+    # Verify structure: data-fanfare > data-wm-reveal + data-wm-live
     assert len(re.findall(r"data-wm-reveal(?:\s|>|$)", fanfare_block)) == 1
-    assert len(re.findall(r'class="wm-chest"', fanfare_block)) == 1
+    assert len(re.findall(r"data-wm-fanfare-controls", fanfare_block)) == 1
     assert len(re.findall(r"data-wm-live(?:\s|>|$)", fanfare_block)) == 1
 
 
@@ -574,3 +572,32 @@ def test_old_opening_shows_no_coin_text(login, player, club, character, club_adm
     assert r.status_code == 200
     content = r.content.decode()
     assert "Opened" in content
+
+
+@pytest.mark.story("U792")
+def test_coin_open_shows_purse_before_and_after(login, player, club, character, club_admin):
+    from ledger.services import coin_balance
+
+    bag = make_coin_bag(club)
+    award(character, bag, actor=club_admin)
+    before = coin_balance(character)
+    r = login(player).post(open_url(club, character, bag), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    content = r.content.decode()
+    after = coin_balance(character)
+    assert after > before
+    assert "data-wm-purse" in content
+    assert "wm-open-purse__after" in content
+    assert 'data-wm-purse-announce="Your purse now holds ' in content
+    assert "data-wm-fanfare-controls" in content
+    assert "wm-chest" not in content
+
+
+@pytest.mark.story("U792")
+def test_items_only_open_has_no_purse_line(login, player, club, character, club_admin):
+    container, _rope = fixed_container(club)
+    award(character, container, actor=club_admin)
+    r = login(player).post(open_url(club, character, container), HTTP_HX_REQUEST="true")
+    content = r.content.decode()
+    assert "data-wm-purse" not in content
+    assert "data-wm-fanfare-controls" in content
