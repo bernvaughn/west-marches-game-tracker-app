@@ -12,7 +12,7 @@ from play_tracker.tests import factories
 from spells.models import CharacterSpell, Spell
 from spells.tests import factories as spell_factories
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U845")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U850")]
 
 
 def _feature(wiz, name, text, **kw):

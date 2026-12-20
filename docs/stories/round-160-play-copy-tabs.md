@@ -8,7 +8,7 @@
 - Spells shows slot and pact circles and the spell list, and only when the copy has either.
 - `?tab=` keeps the tab after a reload. Without JavaScript, a slot spend or a notes save returns to its tab.
 
-**U845 A player reads feature and spell text on the play copy.** As a player at the table, I want the Features tab to list every feature with its full text and the Spells tab to show each spell's casting time, range, components, duration and text, so that I do not go back to the sheet. *(play_tracker)*
+**U850 A player reads feature and spell text on the play copy.** As a player at the table, I want the Features tab to list every feature with its full text and the Spells tab to show each spell's casting time, range, components, duration and text, so that I do not go back to the sheet. *(play_tracker)*
 
 - The Features tab groups class, subclass, species, background and feat features, with uses and level numbers, and the text in a details block.
 - The Spells tab shows casting time, range, components, duration and the text for each spell.
