@@ -94,5 +94,5 @@ def test_table_sheet_prints_the_spells(login, club, player, wiz):
         .get(reverse("play_tracker:table_sheet", args=[club.slug, wiz.pk]))
         .content.decode()
     )
-    assert "wm-ts-spells" in html and "Fire Bolt" in html and "3rd level:" in html
+    assert "wm-ts-spells" in html and "Fire Bolt" in html and "3rd level</span>" in html
     assert printing.sheet_context(tracker_for(wiz), None)["spell_levels"]

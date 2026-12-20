@@ -1,44 +1,105 @@
 /* Table sheet: a printout with empty boxes for a pencil. */
-.wm-table-sheet { color: var(--wm-text); background: var(--wm-surface); border: 1px solid var(--wm-border); padding: 1rem; font-size: 0.9rem; }
-.wm-ts-name { font-size: 1.3rem; margin: 0; }
-.wm-ts-line { margin: 0 0 0.5rem; }
-.wm-ts-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
-@media (min-width: 40rem) { .wm-ts-grid { grid-template-columns: 1fr 1fr; } }
-.wm-ts-block { border-top: 1px solid var(--wm-border); padding: 0.4rem 0; break-inside: avoid; }
-.wm-ts-block h3 { font-size: 0.95rem; margin: 0 0 0.25rem; }
-.wm-ts-block h4 { font-size: 0.8rem; margin: 0.3rem 0 0.1rem; font-weight: 600; }
+.wm-table-sheet {
+  --ts-rule: var(--wm-border);
+  --ts-circle: 0.9rem;
+  --ts-box: 0.25in;
+  --ts-line: 0.26in;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  color: var(--wm-text);
+  overflow-wrap: anywhere;
+}
+.wm-ts-part {
+  background: var(--wm-surface);
+  border: 1px solid var(--ts-rule);
+  padding: 1rem;
+}
+.wm-ts-part + .wm-ts-part, .wm-ts-page + .wm-ts-page { margin-top: 1rem; }
+.wm-ts-name, .wm-ts-part-title { font-size: 1.5rem; margin: 0; }
+.wm-ts-part-title { margin-bottom: 0.65rem; }
+.wm-ts-line { margin: 0 0 0.65rem; }
+.wm-ts-grid { display: grid; gap: 0.75rem; }
+.wm-ts-block {
+  border-top: 1px solid var(--ts-rule);
+  padding: 0.45rem 0;
+}
+.wm-ts-block h3, .wm-ts-spell-level h3 { font-size: 1rem; margin: 0 0 0.25rem; }
+.wm-ts-features h4 { font-size: inherit; margin: 0.35rem 0 0.1rem; }
 .wm-ts-block small { font-weight: normal; }
-.wm-ts-numbers, .wm-ts-list { list-style: none; margin: 0; padding: 0; }
-.wm-ts-numbers li, .wm-ts-list li { display: flex; justify-content: space-between; gap: 0.5rem; }
-.wm-ts-list--cols { column-count: 2; column-gap: 1rem; }
-.wm-ts-list--cols li { break-inside: avoid; }
-.wm-ts-casting, .wm-ts-max { margin: 0.2rem 0 0; }
+.wm-ts-numbers, .wm-ts-list, .wm-ts-spell-list { list-style: none; margin: 0; padding: 0; }
+.wm-ts-list li { display: flex; justify-content: space-between; gap: 0.4rem; }
+.wm-ts-abilities .wm-ts-list, .wm-ts-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+  gap: 0.3rem;
+}
+.wm-ts-abilities li, .wm-ts-numbers li {
+  display: grid;
+  align-content: center;
+  justify-content: stretch;
+  justify-items: center;
+  gap: 0;
+  padding: 0.2rem;
+  border: 1px solid var(--ts-rule);
+  text-align: center;
+}
+.wm-ts-abilities strong { font-size: 1.2em; }
+.wm-ts-casting, .wm-ts-max, .wm-ts-key { margin: 0.15rem 0; }
 .wm-ts-max { font-weight: 600; }
-.wm-ts-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin: 0.15rem 0; }
-.wm-ts-row > span:first-child { min-width: 7rem; margin-right: 0.25rem; }
-.wm-ts-circle { display: inline-block; width: 0.9rem; height: 0.9rem; border: 1px solid currentColor; border-radius: 50%; }
-.wm-ts-box { display: inline-block; border: 1px solid currentColor; }
-.wm-ts-box--large { width: 100%; height: 3rem; }
-.wm-ts-box--small { width: 3rem; height: 1.4rem; }
-.wm-ts-line-blank { border-bottom: 1px solid currentColor; height: 1.5rem; }
+.wm-ts-row, .wm-ts-circles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+  margin: 0.15rem 0;
+}
+.wm-ts-row > span:first-child { margin-right: 0.25rem; }
+.wm-ts-grid .wm-ts-features .wm-ts-circles { flex-basis: 100%; margin: 0; }
+.wm-ts-circle {
+  display: inline-block;
+  flex: 0 0 var(--ts-circle);
+  width: var(--ts-circle);
+  height: var(--ts-circle);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.wm-ts-box {
+  display: inline-block;
+  border: 1px solid currentColor;
+  height: var(--ts-box);
+}
+.wm-ts-box--large { width: 100%; }
+.wm-ts-box--small { width: 2.5rem; max-width: 100%; }
+.wm-ts-line-blank { border-bottom: 1px solid var(--ts-rule); height: var(--ts-line); }
+.wm-ts-coins .wm-ts-box { padding-inline: 0.15rem; width: 100%; text-align: start; }
+.wm-ts-inventory { width: 100%; }
+.wm-ts-inventory th, .wm-ts-inventory td {
+  padding: 0.18rem 0.25rem;
+  border-bottom: 1px solid var(--ts-rule);
+}
+.wm-ts-inventory tbody th { font-weight: normal; }
+.wm-ts-inventory td:last-child { width: 32%; }
+.wm-ts-inventory .wm-ts-box { vertical-align: middle; min-width: 1.5rem; }
+.wm-ts-spell-level { margin-top: 0.6rem; }
+.wm-ts-spell-level h3 { border-bottom: 1px solid var(--ts-rule); padding-bottom: 0.2rem; }
+.wm-ts-spell-list li { padding: 0.15rem 0; }
+.wm-ts-spell-list li > span { margin-left: 0.55em; }
+.wm-ts-spell-list li > span::before { content: "· "; }
+
+@media screen and (min-width: 40rem), print {
+  .wm-ts-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.12fr); }
+  .wm-ts-abilities .wm-ts-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .wm-ts-numbers { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+}
 @media print {
   @page { margin: 0.4in; }
+  .wm-table-sheet { --ts-rule: #000; font-size: 9.5pt; line-height: 1.2; --ts-line: 0.25in; }
   .wm-table-sheet, .wm-table-sheet * { color: #000 !important; background: #fff !important; }
-  .wm-table-sheet { border: 0; padding: 0; font-size: 9.5pt; }
-  .wm-ts-grid { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-  .wm-ts-block { break-inside: avoid; border-top-color: #000; }
-  .wm-ts-line-blank { height: 1.2rem; }
-  .wm-ts-box--large { height: 2.4rem; }
+  .wm-ts-part { border: 0; margin: 0 !important; padding: 0; }
+  .wm-ts-page + .wm-ts-page { margin: 0; }
+  .wm-ts-part + .wm-ts-part, .wm-ts-page + .wm-ts-page { break-before: page; }
+  .wm-ts-block, .wm-ts-inventory tr, .wm-ts-features .wm-ts-row,
+  .wm-ts-spell-list li { break-inside: avoid; }
+  .wm-ts-part-title, .wm-ts-features h4, .wm-ts-spell-level h3 { break-after: avoid; }
+  .wm-ts-inventory thead { display: table-header-group; }
 }
-@media print {
-  .wm-table-sheet { font-size: 9pt; line-height: 1.25; }
-  .wm-ts-block { padding: 0.2rem 0; }
-  .wm-ts-block h3 { font-size: 10pt; margin-bottom: 0.1rem; }
-  .wm-ts-row { margin: 0.05rem 0; }
-  .wm-ts-row > span:first-child { min-width: 5.5rem; }
-  .wm-ts-list--cols { column-count: 2; }
-  .wm-ts-abilities .wm-ts-list { column-count: 2; column-gap: 1rem; }
-  .wm-ts-line-blank { height: 1rem; }
-  .wm-ts-box--large { height: 2rem; }
-}
-.wm-ts-page + .wm-ts-page { break-before: page; }
