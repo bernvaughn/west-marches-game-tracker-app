@@ -7,6 +7,7 @@ from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import CHARACTER_BUILD_RULE
 from agent_access.tokens import create_token
 from character_options import rules
+from character_options.models import CharacterClass, OptionFeature
 
 pytestmark = pytest.mark.django_db
 
@@ -110,3 +111,21 @@ def test_describe_returns_build_rule_and_limits(describe_via_mcp, gm_connection)
     assert fields[("propose_feat", "name")]["value"] == 60
     assert fields[("propose_option_feature", "name")]["value"] == 80
     assert fields[("propose_option_feature", "description")]["value"] == 4000
+
+
+@pytest.mark.story("A109")
+def test_get_character_reports_granted_tools(call, gm_connection, character):
+    character.class_option = CharacterClass.objects.create(club=character.club, name="Rogue")
+    character.level = 1
+    character.save()
+    OptionFeature.objects.create(
+        club=character.club,
+        character_class=character.class_option,
+        name="Field training",
+        grants_tools=["herbalism_kit"],
+    )
+    err, res = call(gm_connection[1], "get_character", character_id=character.pk)
+    assert not err
+    assert res["structuredContent"]["build"]["tools"] == [
+        {"key": "herbalism_kit", "label": "Herbalism Kit", "sources": ["Field training"]}
+    ]

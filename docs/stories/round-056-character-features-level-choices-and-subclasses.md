@@ -75,7 +75,7 @@ This round adds user stories for character features, level choices and subclasse
 
 **U333 Club admin manages features, grants, choices and options.** As a club admin, I want to edit the features of a species, class, subclass or background, so the sheet shows my club's rules. *(character_options)*
 - A feature has one source, a level from 1 to 20, and a description.
-- It can grant skills and saves. It can carry a choice: a kind, a count from 0 to 10, and a choose-from list.
+- It can grant skills, saves and tools. It can carry a choice: a kind, a count from 0 to 10, and a choose-from list.
 - A feature with an option choice has its own options.
 - Acceptance: a subclass choice on a species feature is refused.
 
