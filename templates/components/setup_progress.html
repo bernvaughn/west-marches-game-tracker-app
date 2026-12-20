@@ -1,0 +1,15 @@
+{% comment %}
+setup_progress: show the current character setup step.
+Context: position, label and, after creation, total and hub_url.
+{% endcomment %}
+{% if position %}
+<nav class="wm-setup-progress" aria-label="Setup progress">
+  <span>Step {{ position }}{% if total %} of {{ total }}{% endif %}: {{ label }}</span>
+  {% if total %}
+    <a href="{{ hub_url }}">All steps</a>
+    <progress max="{{ total }}" value="{{ position }}" aria-label="{{ position }} of {{ total }} steps">{{ position }} of {{ total }} steps</progress>
+  {% else %}
+    <span>More steps follow, based on your class.</span>
+  {% endif %}
+</nav>
+{% endif %}

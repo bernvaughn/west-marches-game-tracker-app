@@ -42,4 +42,15 @@
     {% endfor %}
   </ul>
   {% endif %}
+  {% if resistance_rows %}
+  <h3 class="wm-sheet-subtitle">Damage resistances</h3>
+  <ul class="wm-build-rows wm-build-resistance-list">
+    {% for row in resistance_rows %}
+    <li class="wm-build-row">
+      <span class="wm-build-name">{{ row.label }}</span>
+      <span class="wm-build-src">{{ row.sources|join:", " }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 </section>

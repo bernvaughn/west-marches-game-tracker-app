@@ -588,8 +588,8 @@ def ability_scores(character, *, build=None):
 
 
 def _would_count(source, effect, character):
-    """Return True when a choice effect would add to a number if its parts were set."""
-    if effect["target"] == "spellcasting":
+    """Return True when a choice effect would apply if its parts were set."""
+    if effect["target"] in ("spellcasting", "resistance"):
         return True
     if effect["target"] not in _BASES or effect.get("condition", "always") != "always":
         return False

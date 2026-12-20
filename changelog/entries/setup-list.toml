@@ -1,0 +1,3 @@
+summary = "The character setup guide lists the steps that apply to your character. You can resume where you left off or close the guide from its checklist."
+audience = "everyone"
+stories = ["U802", "U803"]
