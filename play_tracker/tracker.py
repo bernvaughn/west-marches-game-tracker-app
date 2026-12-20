@@ -8,8 +8,8 @@ from dataclasses import asdict, dataclass, field
 
 from accounts.dashboard_providers import is_consumable
 from character_build import build as build_module
+from character_build import choices, numbers
 from character_build import feature_numbers as build_feature_numbers
-from character_build import numbers
 from character_options import feature_numbers, rules
 from character_options.editions import club_edition
 from core import request_memo
@@ -18,7 +18,7 @@ from ledger import services as ledger_services
 from player_characters.sheet import ability_modifier, format_modifier
 from spells import casting, grants, picks
 
-SNAPSHOT_VERSION = 1
+SNAPSHOT_VERSION = 2
 ITEM_COUNT_MAX = 30
 _ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
 _RECHARGE_ORDER = {"short": 0, "short_or_long": 1, "short_one": 2, "long": 3, "dawn": 4, "": 5}
@@ -65,6 +65,8 @@ class Tracker:
     boxes: tuple = field(default_factory=tuple)
     edition: str = ""
     spells: tuple = field(default_factory=tuple)
+    states: tuple = field(default_factory=tuple)
+    picks: tuple = field(default_factory=tuple)
 
     @classmethod
     def from_snapshot(cls, data):
@@ -75,6 +77,8 @@ class Tracker:
             boxes=tuple(Box(**b) for b in data.get("boxes", [])),
             edition=data.get("edition", ""),
             spells=tuple(SpellRow(**r) for r in data.get("spells", [])),
+            states=tuple(data.get("states", [])),
+            picks=tuple(data.get("picks", [])),
         )
 
 
@@ -88,6 +92,8 @@ def snapshot(tracker):
         "reference": tracker.reference,
         "boxes": [asdict(b) for b in tracker.boxes],
         "spells": [asdict(r) for r in tracker.spells],
+        "states": [dict(s) for s in tracker.states],
+        "picks": [dict(p) for p in tracker.picks],
     }
 
 
@@ -263,6 +269,74 @@ def _item_boxes(character):
     return sorted(boxes, key=lambda b: b.label.lower())
 
 
+def _deltas(before, after):
+    """Return a delta for each number whose total moves or whose advantage turns on."""
+    found = []
+    for (target, key), number in after.items():
+        old = before.get((target, key))
+        if old is None:
+            continue
+        if number.total is not None and old.total is not None and number.total != old.total:
+            found.append({"target": target, "key": key, "amount": number.total - old.total})
+        if number.advantage and not old.advantage:
+            found.append({"target": target, "key": key, "advantage": True})
+    return found
+
+
+def _states(character, state, shown, boxes):
+    """Return one entry for each active feature that has a state name."""
+    box_keys = {b.key for b in boxes}
+    found = []
+    for feature in state.features:
+        if not feature.state_name:
+            continue
+        key = f"state-{feature.pk}"
+        box = f"feature-{feature.pk}"
+        after = numbers.numbers_with(character, build=state, on={key})
+        found.append(
+            {
+                "key": key,
+                "label": feature.state_name,
+                "feature": box,
+                "box": box if box in box_keys else "",
+                "deltas": _deltas(shown, after),
+            }
+        )
+    return found
+
+
+def _picks(character, state, shown):
+    """Return one entry for each active feature whose pick is made at use or long rest."""
+    found = []
+    for feature in state.features:
+        if feature.choice_timing not in ("use", "long_rest") or not feature.choice_kind:
+            continue
+        base = shown
+        if feature.state_name:
+            base = numbers.numbers_with(character, build=state, on={f"state-{feature.pk}"})
+        options = []
+        for value in choices.allowed_values(character, feature, build=state):
+            deltas = []
+            if feature.choice_kind != "tool" and value.key not in rules.TOOL_KEYS:
+                after = numbers.numbers_with(
+                    character,
+                    build=state,
+                    on={f"state-{feature.pk}"} if feature.state_name else (),
+                    pick=(feature, value.value),
+                )
+                deltas = _deltas(base, after)
+            options.append({"key": value.key, "label": value.label, "deltas": deltas})
+        found.append(
+            {
+                "feature": f"feature-{feature.pk}",
+                "label": feature.name,
+                "timing": feature.choice_timing,
+                "options": options,
+            }
+        )
+    return found
+
+
 def _reference(character, state, shown):
     abilities = []
     scores = {}
@@ -339,4 +413,6 @@ def tracker_for(character, *, build=None):
         boxes=tuple(boxes),
         edition=character.rules_edition or club_edition(character.club),
         spells=tuple(_spell_rows(character, state, shown)),
+        states=tuple(_states(character, state, shown, boxes)),
+        picks=tuple(_picks(character, state, shown)),
     )
