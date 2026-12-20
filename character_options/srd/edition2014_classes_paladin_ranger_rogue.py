@@ -271,6 +271,7 @@ PALADIN = SrdClass(
                     "are turned.",
                     uses_kind="fixed",
                     uses_count=1,
+                    resource="channel_divinity",
                     recharge="short_or_long",
                 ),
                 F(

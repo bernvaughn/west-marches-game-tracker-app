@@ -32,7 +32,7 @@ SEEDED_FIELDS = {
         "scaling_table",
         "scaling_text",
     ),
-    "OptionFeature": ("name", "level", "description", "effects", *NUMBER_FIELDS),
+    "OptionFeature": ("name", "level", "description", "effects", "resource", *NUMBER_FIELDS),
 }
 
 

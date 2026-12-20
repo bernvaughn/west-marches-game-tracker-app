@@ -283,6 +283,8 @@ SORCERER = SrdClass(
             2,
             "You have Sorcery Points that grow with level. Convert spell slots to points, or "
             "spend points to create spell slots of level 5 or lower.",
+            uses_kind="table",
+            resource="sorcery_points",
             recharge="long",
             level_table=_table(
                 ("Sorcery Points",),

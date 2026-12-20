@@ -95,6 +95,8 @@ BARBARIAN = SrdClass(
             "As a Bonus Action out of Heavy armor, enter a Rage. You gain damage resistance, "
             "bonus Strength damage and Advantage on Strength checks and saves, but cannot "
             "cast spells. Uses and damage scale by level.",
+            uses_kind="table",
+            resource="rage",
             recharge="long",
             level_table=_table(
                 ["Rages", "Rage Damage"],
@@ -285,6 +287,7 @@ BARD = SrdClass(
             "Test within an hour. Uses equal your Charisma modifier. The die grows with level.",
             uses_kind="ability",
             uses_ability="charisma",
+            resource="bardic_inspiration",
             recharge="long",
             level_table=_table(["Bardic Die"], (1, "d6"), (5, "d8"), (10, "d10"), (15, "d12")),
         ),
@@ -471,6 +474,8 @@ CLERIC = SrdClass(
             "Use Channel Divinity twice, regaining one use on a Short Rest and all on a "
             "Long Rest. Divine Spark heals or harms with 1d8 plus Wisdom. Turn Undead "
             "frightens Undead within 30 feet.",
+            uses_kind="table",
+            resource="channel_divinity",
             recharge="long",
             level_table=_table(
                 ["Channel Divinity", "Divine Spark"],

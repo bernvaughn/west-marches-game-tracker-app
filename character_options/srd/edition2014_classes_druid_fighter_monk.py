@@ -200,6 +200,7 @@ DRUID = SrdClass(
             "lasts half your druid level in hours. You can't cast spells in beast form.",
             uses_kind="fixed",
             uses_count=2,
+            resource="wild_shape",
             recharge="short_or_long",
             level_table=_table(["Max. CR"], (2, "1/4"), (4, "1/2"), (8, "1")),
         ),
@@ -458,6 +459,8 @@ MONK = SrdClass(
             "Spend them on Flurry of Blows (two unarmed strikes as a bonus action), Patient "
             "Defense (Dodge as a bonus action) and Step of the Wind (Disengage or Dash as a "
             "bonus action, doubled jump). Ki save DC is 8 plus proficiency and Wisdom.",
+            uses_kind="table",
+            resource="focus_points",
             recharge="short_or_long",
             level_table=_table(
                 ["Ki Points"],

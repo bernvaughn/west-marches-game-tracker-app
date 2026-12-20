@@ -143,6 +143,8 @@ PALADIN = SrdClass(
             3,
             "Use Channel Divinity twice, regaining one use on a Short Rest and all on a Long "
             "Rest. Divine Sense detects Celestials, Fiends and Undead within 60 feet.",
+            uses_kind="table",
+            resource="channel_divinity",
             recharge="long",
             level_table=_table(
                 ("Channel Divinity",),

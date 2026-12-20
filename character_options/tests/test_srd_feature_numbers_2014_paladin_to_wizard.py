@@ -96,7 +96,7 @@ def test_caster_tables():
     f = _by_name(swz)
     assert level_row(f["Font of Magic"].level_table, 20)["values"] == ["20"]
     assert f["Font of Magic"].recharge == "long"
-    assert f["Font of Magic"].uses_kind == ""
+    assert f["Font of Magic"].uses_kind == "table"
     pact = f["Pact Magic"].level_table
     assert pact["columns"] == ["Cantrips", "Spells Known"]
     assert level_row(pact, 11)["values"] == ["4", "11"]

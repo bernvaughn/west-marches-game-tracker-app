@@ -255,6 +255,13 @@ ENTRIES = (
         "Spellcasting ability on SRD Spellcasting and Pact Magic features",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_class_pools",
+        "seed_srd_features",
+        _d("2026-12-20"),
+        "Level-table uses and pool keys on SRD class pools",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

@@ -86,6 +86,8 @@ BARBARIAN = SrdClass(
             "As a bonus action, rage for 1 minute. You gain advantage on Strength checks and "
             "saves, extra melee damage with Strength, and resistance to weapon damage. Not "
             "with heavy armor or spells. Uses per long rest and damage grow with level.",
+            uses_kind="table",
+            resource="rage",
             recharge="long",
             level_table=_table(
                 ["Rages", "Rage Damage"],
@@ -270,6 +272,7 @@ BARD = SrdClass(
             "rest. The die becomes d8, d10 and d12 at levels 5, 10 and 15.",
             uses_kind="ability",
             uses_ability="charisma",
+            resource="bardic_inspiration",
             recharge="long",
             level_table=_table(
                 ["Bardic Inspiration"], (1, "d6"), (5, "d8"), (10, "d10"), (15, "d12")
@@ -419,6 +422,8 @@ CLERIC = SrdClass(
             2,
             "Channel divine energy for an effect, once between rests. You get two uses at "
             "level 6 and three at level 18. Turn Undead and a domain effect come first.",
+            uses_kind="table",
+            resource="channel_divinity",
             recharge="short_or_long",
             level_table=_table(["Uses"], (2, "1"), (6, "2"), (18, "3")),
         ),
