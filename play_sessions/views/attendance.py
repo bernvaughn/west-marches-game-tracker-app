@@ -16,6 +16,7 @@ from player_characters.models import Character
 from .. import core
 from ..attendance_forms import AttendanceForm, RsvpForMemberForm
 from ..models import AttendanceHint, PlayerRSVP, PlaySession
+from ..rsvp_awards import pay_due_rsvp_points
 from ..services_attendance import (
     attendance_history,
     attendance_rows,
@@ -60,6 +61,7 @@ def attendance(request, club_slug, pk):
                 messages.info(request, f"{member.user} is already marked as attending.")
             elif form.fields["add_member"].queryset.filter(pk=member_id).exists():
                 set_player_rsvp(session, member, PlayerRSVP.Answer.YES, request.user)
+                pay_due_rsvp_points(club)
                 messages.success(request, f"{member.user} added as attending.")
             else:
                 messages.error(request, "That member cannot be added as attending.")
@@ -105,6 +107,7 @@ def rsvp_for(request, club_slug, pk):
     if form.is_valid():
         member = form.cleaned_data["member"]
         set_player_rsvp(session, member, form.cleaned_data["answer"], request.user)
+        pay_due_rsvp_points(club)
         messages.success(request, f"RSVP set to {form.cleaned_data['answer']} for {member.user}.")
     else:
         messages.error(request, "Invalid RSVP data.")

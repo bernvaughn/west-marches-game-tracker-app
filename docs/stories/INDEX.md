@@ -936,6 +936,8 @@ Next round: 136
 | U781 | See a choice's result as I make it | [round-132-live-choice-preview.md](round-132-live-choice-preview.md) |
 | U782 | See how to complete a choice | [round-132-live-choice-preview.md](round-132-live-choice-preview.md) |
 | U783 | Feature tool proficiencies show on the character sheet | [round-133-feature-tool-proficiencies.md](round-133-feature-tool-proficiencies.md) |
+| U784 | Earn downtime points for answering an RSVP | [round-134-rsvp-points.md](round-134-rsvp-points.md) |
+| U785 | Set session downtime point awards | [round-134-rsvp-points.md](round-134-rsvp-points.md) |
 | U786 | Choose an ability score method on the new-character form | [round-135-new-character-ability-methods.md](round-135-new-character-ability-methods.md) |
 | U787 | See my scores, modifiers and what is left as I assign them | [round-135-new-character-ability-methods.md](round-135-new-character-ability-methods.md) |
 | U788 | My roll on the new-character form is kept | [round-135-new-character-ability-methods.md](round-135-new-character-ability-methods.md) |
@@ -1090,6 +1092,7 @@ Next round: 136
 - [round-131-subclass-spell-lists.md](round-131-subclass-spell-lists.md): Round 131: Subclasses grant spells (2026-12-20)
 - [round-132-live-choice-preview.md](round-132-live-choice-preview.md): Round 132: Live choice preview (2026-12-20)
 - [round-133-feature-tool-proficiencies.md](round-133-feature-tool-proficiencies.md): Round 133: Features grant tool proficiencies (2026-12-20)
+- [round-134-rsvp-points.md](round-134-rsvp-points.md): Round 134: Session downtime points (2026-12-20)
 - [round-135-new-character-ability-methods.md](round-135-new-character-ability-methods.md): Round 135: New-character ability methods (2026-12-20)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
