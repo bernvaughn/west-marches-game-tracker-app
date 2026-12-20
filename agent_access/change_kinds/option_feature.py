@@ -50,6 +50,7 @@ FEATURE_KEYS = (
     "uses_ability",
     "recharge",
     "level_table",
+    "formulas",
     "edition",
     "effects",
     "options",
@@ -122,6 +123,7 @@ def feature_fields(feature) -> dict:
         "uses_ability": feature.uses_ability,
         "recharge": feature.recharge,
         "level_table": dict(feature.level_table or {}),
+        "formulas": list(feature.formulas or []),
         "edition": feature.edition,
         "effects": list(feature.effects or []),
         "options": option_rows(feature),
@@ -178,7 +180,7 @@ def _check_extras(raw, errors):
         errors["uses_count"] = "Uses count must be a whole number."
     if "level_table" in raw and not isinstance(raw["level_table"], dict):
         errors["level_table"] = "Level table must be an object with columns and rows."
-    for key in (*_LIST_KEYS, "effects"):
+    for key in (*_LIST_KEYS, "effects", "formulas"):
         if key in raw and not isinstance(raw[key], list):
             errors[key] = f"{key.capitalize()} must be a list."
 
@@ -242,11 +244,13 @@ def _check_options_against_choice(final, errors):
 
 def _normalise(raw_values) -> dict:
     """Fill defaults so `rules.validate_feature` sees complete fields."""
-    from character_options import effects
+    from character_options import effects, rules
 
     out = dict(raw_values)
     if "effects" in out:
         out["effects"] = effects.normalize(out["effects"])
+    if "formulas" in out:
+        out["formulas"] = rules.normalize_formulas(out["formulas"])
     if isinstance(out.get("name"), str):
         out["name"] = out["name"].strip()
     return out
@@ -325,6 +329,7 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         "class_role": "any",
         "effects": [],
         **number_defaults(),
+        "formulas": [],
     }
     fields.update({k: raw[k] for k in FEATURE_KEYS if k in raw and k not in ("options", "edition")})
     fields = _normalise(fields)
@@ -601,7 +606,9 @@ def _table_text(table) -> str:
 
 
 def _number_rows(before, p) -> list[DiffRow]:
-    """Uses and Level table rows. `before` is empty on create."""
+    """Number rows for review. `before` is empty on create."""
+    from character_options import feature_numbers
+
     rows = []
     old_uses = _uses_text(before) if before else "—"
     old_table = _table_text(before.get("level_table")) if before else "—"
@@ -610,6 +617,10 @@ def _number_rows(before, p) -> list[DiffRow]:
         rows.append(DiffRow("Uses", old_uses, _uses_text(after)))
     if "level_table" in p or not before:
         rows.append(DiffRow("Level table", old_table, _table_text(after.get("level_table"))))
+    if "formulas" in p or not before:
+        old_formulas = feature_numbers.formulas_summary(before.get("formulas") or []) or "None"
+        new_formulas = feature_numbers.formulas_summary(p.get("formulas") or []) or "None"
+        rows.append(DiffRow("Formulas", old_formulas if before else "—", new_formulas))
     return rows
 
 
@@ -711,7 +722,7 @@ def validate_update(club, raw: dict) -> dict:
             cleaned[k] = options
         elif k == "name":
             cleaned[k] = merged["name"]
-        elif k in ("edition", "effects"):
+        elif k in ("edition", "effects", "formulas"):
             cleaned[k] = merged[k]
         else:
             cleaned[k] = raw[k]
