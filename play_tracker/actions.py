@@ -44,8 +44,13 @@ def set_temp(state, amount):
 
 
 def spend(state, key, count):
+    return spend_many(state, key, count, 1)
+
+
+def spend_many(state, key, count, amount):
+    """Spend up to the number of uses left in the box."""
     new = _new(state)
-    new["spent"][key] = min(count, int(new["spent"].get(key, 0)) + 1)
+    new["spent"][key] = min(count, int(new["spent"].get(key, 0)) + amount)
     return new
 
 

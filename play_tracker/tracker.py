@@ -3,6 +3,7 @@
 The table sheet renders a live ``Tracker``. A play copy stores ``snapshot(tracker)``.
 """
 
+import re
 from dataclasses import asdict, dataclass, field
 
 from accounts.dashboard_providers import is_consumable
@@ -38,6 +39,7 @@ class Box:
     level: int = 0
     restore_with: dict = field(default_factory=dict)
     resource: str = ""
+    die: str = ""
 
 
 @dataclass(frozen=True)
@@ -181,6 +183,26 @@ def _slot_boxes(character, state, shown):
     return boxes
 
 
+def _dice(feature, level):
+    if feature.uses_kind != "table":
+        return None
+    table = feature.level_table or {}
+    columns = table.get("columns", [])
+    if len(columns) < 2:
+        return None
+    row = feature_numbers.level_row(table, level)
+    if row is None or len(row["values"]) != len(columns):
+        return None
+    die = row["values"][1].strip().lower()
+    if not re.fullmatch(r"d[0-9]{1,3}", die):
+        return None
+    detail = feature_numbers.level_row_text(table, row)
+    recharge = feature_numbers.recharge_label(feature.recharge)
+    if recharge:
+        detail += f", {recharge}"
+    return detail, die
+
+
 def _feature_boxes(character, state):
     bonus = build_module.proficiency_bonus(state.total)
     scores = numbers.ability_scores(character, build=state)
@@ -193,6 +215,12 @@ def _feature_boxes(character, state):
         uses = feature_numbers.uses_value(feature, bonus, scores, level=level)
         if not uses or uses < 1:
             continue
+        dice = _dice(feature, level)
+        if dice:
+            detail, die = dice
+        else:
+            detail = feature_numbers.uses_line(feature, bonus, scores, level=level)
+            die = ""
         boxes.append(
             Box(
                 f"feature-{feature.pk}",
@@ -201,9 +229,10 @@ def _feature_boxes(character, state):
                 uses,
                 feature.recharge,
                 "features",
-                feature_numbers.uses_line(feature, bonus, scores, level=level),
+                detail,
                 restore_with=dict(feature.restore_with or {}),
                 resource=feature.resource,
+                die=die,
             )
         )
     boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 4))

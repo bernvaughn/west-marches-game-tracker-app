@@ -35,7 +35,21 @@
     </div>
     {% endif %}
     {% endif %}
+    {% if box.die and can_track %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+      <label for="pc-dice-amount-{{ box.key }}" class="small">Dice to spend</label>
+      <input type="number" name="amount" min="1" max="{{ box.count }}" value="1" inputmode="numeric" class="form-control form-control-sm w-auto" id="pc-dice-amount-{{ box.key }}" form="pc-dice-{{ box.key }}">
+      <button type="submit" class="btn btn-sm btn-outline-secondary" form="pc-dice-{{ box.key }}">Spend dice</button>
+    </div>
+    {% endif %}
   </form>
+  {% if box.die and can_track %}
+  <form method="post" action="{{ act_url }}" id="pc-dice-{{ box.key }}" data-pc-act>
+    {% csrf_token %}
+    <input type="hidden" name="box" value="{{ box.key }}">
+    <input type="hidden" name="op" value="spend_dice">
+  </form>
+  {% endif %}
   {% endfor %}
 </section>
 {% if group.grouper == spells_after %}{% include "play_tracker/_pc_spells.html" %}{% endif %}
