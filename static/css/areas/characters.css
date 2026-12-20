@@ -355,11 +355,9 @@
   .wm-sheet-inventory .wm-sheet-table { table-layout: fixed; width: 100%; min-width: 0; }
   .wm-sheet-inventory .wm-sheet-table :is(th, td).wm-row-actions-cell { width: var(--wm-size-touch); padding-inline: 0; }
   .wm-sheet-inventory .wm-sheet-table :is(th, td):first-child { width: auto; overflow-wrap: anywhere; }
-  .wm-sheet-inventory .wm-inv-line { flex-wrap: wrap; row-gap: var(--wm-space-1); }
-  .wm-sheet-inventory .wm-inv-main { display: contents; }
-  .wm-sheet-inventory .wm-inv-main > * { order: 2; }
-  .wm-sheet-inventory .wm-inv-main > .wm-sheet-item-name { order: 0; flex: 1 1 0; }
-  .wm-sheet-inventory .wm-sheet-owned-inline { order: 1; }
+  .wm-sheet-inventory .wm-inv-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .wm-sheet-inventory .wm-inv-main .wm-trait-pills { display: contents; }
+  .wm-sheet-inventory .wm-sheet-owned-inline { display: flex; align-items: center; min-height: var(--wm-size-touch); margin-left: 0; }
   .wm-sheet-inventory .wm-inv-main :is(.wm-badge, .wm-trait, .wm-trait-more) { white-space: normal; overflow-wrap: anywhere; }
   .wm-sheet-inventory .wm-row-actions .btn {
     min-width: var(--wm-size-touch); min-height: var(--wm-size-touch);
