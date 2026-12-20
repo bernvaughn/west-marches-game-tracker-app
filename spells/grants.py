@@ -29,11 +29,12 @@ def for_character(character, *, build=None):
         return ()
     return request_memo.memo(
         ("spell_grants", character.pk),
-        lambda: _active_grants(character, build if build is not None else load_build(character)),
+        lambda: active_grants(character, build if build is not None else load_build(character)),
     )
 
 
-def _active_grants(character, build):
+def active_grants(character, build):
+    """Read grants from a build, including a build for an unsaved character."""
     features = {
         feature.pk: feature
         for feature in build.features

@@ -197,13 +197,13 @@ def _build_key(character):
     )
 
 
-def _source_q(character, class_ids):
+def _source_q(species_id, background_id, class_ids):
     """The Q that picks the features a character can have, or None when there is none."""
     parts = []
-    if character.species_option_id:
-        parts.append(Q(species_id=character.species_option_id))
-    if character.background_option_id:
-        parts.append(Q(background_id=character.background_option_id))
+    if species_id:
+        parts.append(Q(species_id=species_id))
+    if background_id:
+        parts.append(Q(background_id=background_id))
     if class_ids:
         parts.append(Q(character_class_id__in=class_ids))
         parts.append(Q(subclass__character_class_id__in=class_ids))
@@ -232,16 +232,57 @@ def _feature_query(club, edition_filter, source_q, *, include_spell_grants=True)
     return features
 
 
+@dataclass(frozen=True)
+class Catalog:
+    candidates: tuple
+    subclasses: dict
+    feats: tuple
+
+
+def load_catalog(
+    club,
+    edition,
+    species_id,
+    background_id,
+    class_ids,
+    *,
+    include_archived=False,
+    spell_grants=True,
+):
+    """Load active features and the subclasses and feats for the given sources.
+
+    Archived features never count. Callers may opt into archived subclass and feat rows.
+    """
+    edition_filter = edition_q(edition)
+    source_q = _source_q(species_id, background_id, class_ids)
+    candidates = (
+        tuple(_feature_query(club, edition_filter, source_q, include_spell_grants=spell_grants))
+        if source_q
+        else ()
+    )
+    visibility = {} if include_archived else {"is_active": True}
+    subclasses = {}
+    for sub in Subclass.objects.for_club(club).filter(
+        edition_filter, character_class_id__in=class_ids, **visibility
+    ):
+        subclasses.setdefault(sub.character_class_id, []).append(sub)
+    feats = tuple(Feat.objects.for_club(club).filter(edition_filter, **visibility))
+    return Catalog(candidates, subclasses, feats)
+
+
 def _load_build(character, *, hp=True):
     """Load a snapshot of the character's build in about seven queries."""
     levels = tuple(class_levels(character))
     class_ids = [cl.character_class.pk for cl in levels]
     club = character.club
-    edition_filter = edition_q(character.rules_edition or club_edition(club))
-    source_q = _source_q(character, class_ids)
-    candidates = []
-    if source_q is not None:
-        candidates = list(_feature_query(club, edition_filter, source_q, include_spell_grants=hp))
+    catalog = load_catalog(
+        club,
+        character.rules_edition or club_edition(club),
+        character.species_option_id,
+        character.background_option_id,
+        class_ids,
+        spell_grants=hp,
+    )
     picks_by_slot = {
         (p.feature_id, p.slot): p
         for p in CharacterChoice.objects.filter(character=character).select_related(
@@ -260,27 +301,20 @@ def _load_build(character, *, hp=True):
             (r.character_class_id, r.class_level): r
             for r in HitPointLevel.objects.filter(character=character)
         }
-    subclasses = {}
-    if class_ids:
-        for sub in Subclass.objects.for_club(club).filter(
-            edition_filter, character_class_id__in=class_ids, is_active=True
-        ):
-            subclasses.setdefault(sub.character_class_id, []).append(sub)
-    feats = tuple(Feat.objects.for_club(club).filter(edition_filter, is_active=True))
-    return _assemble(
+    return assemble(
         character,
         levels,
-        candidates,
+        catalog.candidates,
         picks_by_slot,
         marks,
         adjustments,
-        subclasses,
-        feats,
+        catalog.subclasses,
+        catalog.feats,
         hp_rows,
     )
 
 
-def _assemble(
+def assemble(
     character,
     levels,
     candidates,
@@ -405,7 +439,12 @@ def preload_builds(characters):
         levels_of = {c.pk: tuple(class_levels(c)) for c in members}
         all_class_ids = {cl.character_class.pk for lv in levels_of.values() for cl in lv}
         source_qs = [
-            _source_q(c, [cl.character_class.pk for cl in levels_of[c.pk]]) for c in members
+            _source_q(
+                c.species_option_id,
+                c.background_option_id,
+                [cl.character_class.pk for cl in levels_of[c.pk]],
+            )
+            for c in members
         ]
         source_qs = [q for q in source_qs if q is not None]
         union = source_qs.pop() if source_qs else None
@@ -437,7 +476,7 @@ def preload_builds(characters):
             subclasses = {
                 cid: list(group_subs.get(cid, ())) for cid in class_ids if group_subs.get(cid)
             }
-            state = _assemble(
+            state = assemble(
                 character,
                 levels,
                 candidates,
@@ -785,6 +824,7 @@ def resistance_rows(character, *, build=None):
 
 __all__ = [
     "BuildState",
+    "Catalog",
     "ChoiceSlot",
     "ClassLevel",
     "FeatureRow",
@@ -796,11 +836,13 @@ __all__ = [
     "SkillRow",
     "ToolRow",
     "active_features",
+    "assemble",
     "choice_slots",
     "chosen_feats",
     "chosen_subclass",
     "class_levels",
     "load_build",
+    "load_catalog",
     "pending_choices",
     "pending_parts",
     "preload_builds",
