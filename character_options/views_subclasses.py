@@ -31,6 +31,7 @@ def subclass_list(request, club, class_pk):
     rows = list(
         Subclass.objects.for_club(club)
         .filter(character_class=cls)
+        .select_related("character_class")
         .annotate(feature_count=Count("features", distinct=True))
         .order_by("sort_order", "name")
     )
