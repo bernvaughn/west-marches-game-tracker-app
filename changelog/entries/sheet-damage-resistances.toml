@@ -1,0 +1,4 @@
+summary = "In Skills and saves, you can see each damage resistance and the feature, feat, or option that grants it."
+audience = "everyone"
+stories = ["U818"]
+agent_fields = ["get_character.build.resistances"]

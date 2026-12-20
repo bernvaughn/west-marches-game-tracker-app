@@ -771,6 +771,37 @@ def tool_rows(character, *, build=None):
     return [ToolRow(key, label, tools[key]) for key, label in rules.TOOLS if key in tools]
 
 
+@dataclass(frozen=True)
+class ResistanceRow:
+    key: str
+    label: str
+    sources: tuple[str, ...]
+
+
+def resistance_rows(character, *, build=None):
+    """Return damage resistances and their distinct source names in rules order."""
+    from character_build import numbers
+
+    state = _state(character, build)
+    by_key: dict[str, dict[str, None]] = {}
+    for source, effect, key in numbers.target_effects(state, "resistance"):
+        if key is None:
+            continue
+        keys = [key]
+        if effect.get("key") == effect_rules.CHOICE:
+            keys = effect_rules.chosen_keys(effect, source.parts) or []
+        name = source.obj.name
+        if isinstance(source.obj, FeatureOption):
+            name = f"{source.feature.name}: {name}"
+        for damage_type in keys:
+            by_key.setdefault(damage_type, {})[name] = None
+    return [
+        ResistanceRow(key, label, tuple(by_key[key]))
+        for key, label in rules.DAMAGE_TYPES
+        if key in by_key
+    ]
+
+
 __all__ = [
     "BuildState",
     "Catalog",
@@ -779,6 +810,7 @@ __all__ = [
     "FeatureRow",
     "PendingParts",
     "Proficiencies",
+    "ResistanceRow",
     "SaveRow",
     "SkillProficiency",
     "SkillRow",
@@ -796,6 +828,7 @@ __all__ = [
     "preload_builds",
     "proficiencies",
     "proficiency_bonus",
+    "resistance_rows",
     "save_rows",
     "skill_rows",
     "tool_rows",

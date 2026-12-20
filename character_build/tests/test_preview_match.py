@@ -14,7 +14,7 @@ from character_options.srd_seed import seed_srd_features
 from spells.models import FeatureSpell, Spell
 from spells.tests.factories import caster
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U826")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U829")]
 
 
 @pytest.fixture

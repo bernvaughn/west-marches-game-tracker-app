@@ -26,7 +26,7 @@ from character_options.services import seed_default_options
 from character_options.srd_seed import seed_srd_features
 from player_characters.models import Character
 
-pytestmark = pytest.mark.story("U826")
+pytestmark = pytest.mark.story("U829")
 
 
 @pytest.mark.django_db

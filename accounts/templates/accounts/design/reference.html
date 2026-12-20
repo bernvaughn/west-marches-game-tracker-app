@@ -100,6 +100,18 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <div class="d-flex flex-wrap gap-2">{% for s in badge_statuses %}{% include "components/badge.html" with status=s text=s|capfirst %}{% endfor %}</div>
 </section>
 
+<section id="component-setup-progress" class="wm-section">
+  <h3>setup_progress</h3>
+  <pre tabindex="0">{% verbatim %}{% setup_progress character "abilities" %}{% endverbatim %}</pre>
+  {% include "components/setup_progress.html" with position=3 total=5 label="Ability scores" hub_url="#component-setup-progress" only %}
+</section>
+
+<section id="component-setup-actions" class="wm-section">
+  <h3>setup_actions</h3>
+  <pre tabindex="0">{% verbatim %}{% setup_actions character "abilities" "Save" %}{% endverbatim %}</pre>
+  {% include "components/setup_actions.html" with submit_label="Save and continue" skip_url="#component-setup-actions" sheet_url="#component-setup-actions" only %}
+</section>
+
 <section id="component-back-link" class="wm-section">
   <h3>back_link</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/back_link.html" with url=list_url label="Back to batches" %}{% endverbatim %}</pre>

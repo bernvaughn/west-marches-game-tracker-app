@@ -7,7 +7,7 @@ from django.template.loader import render_to_string
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
-from .. import portraits
+from .. import portraits, sheet_tabs
 from ..selector_context import all_characters_selector_context, character_selector_context
 from ..sheet_sections import get_sheet_sections
 
@@ -71,9 +71,32 @@ def get_item(dictionary, key):
         return None
 
 
+def _visible_sheet_sections(context, request, character):
+    """Share section data across tags in the page template's render scope.
+
+    Django opens a separate render scope for each template include.
+    """
+    cache_key = (_visible_sheet_sections, request, character.pk)
+    if cache_key not in context.render_context:
+        context.render_context[cache_key] = get_sheet_sections(request, character)
+    return context.render_context[cache_key]
+
+
 @register.simple_tag(takes_context=True)
-def sheet_sections(context):
-    """Render all registered sheet sections for the current character.
+def sheet_tab_list(context):
+    """Build the tab links from the current character's visible sections."""
+    request = context.get("request")
+    character = context.get("character")
+    if request is None or character is None:
+        return []
+
+    sections = _visible_sheet_sections(context, request, character)
+    return sheet_tabs.sheet_tab_list(request, (section["key"] for section in sections))
+
+
+@register.simple_tag(takes_context=True)
+def sheet_sections(context, tab=None):
+    """Render all registered sheet sections or only those assigned to a tab.
 
     Each section is wrapped in a ``<section>`` with ``no-print`` so it
     appears on screen but not in the printed sheet. Sections whose
@@ -89,12 +112,11 @@ def sheet_sections(context):
     if request is None or character is None:
         return ""
 
-    sections = get_sheet_sections(request, character)
-    if not sections:
-        return ""
-
     rendered = []
-    for section in sections:
+    for section in _visible_sheet_sections(context, request, character):
+        if tab is not None and sheet_tabs.tab_for_section(section["key"]) != tab:
+            continue
+
         # Build context for the section template
         section_ctx = {
             **section["context"],
