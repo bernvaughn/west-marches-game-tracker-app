@@ -22,6 +22,7 @@ def context(request, character):
         "save_rows": build.save_rows(character, build=state),
         "skill_rows": build.skill_rows(character, build=state),
         "tool_rows": build.tool_rows(character, build=state),
+        "resistance_rows": build.resistance_rows(character, build=state),
         "ability_abbr": ABILITY_ABBR,
         "can_edit_marks": bool(user is not None and can_make_pick(user, character)),
     }
