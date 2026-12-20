@@ -37,7 +37,7 @@ def _run(name, *args):
 
 
 def test_registry_shape():
-    assert len(ENTRIES) == 34
+    assert len(ENTRIES) == 35
     assert len({e.key for e in ENTRIES}) == len(ENTRIES)
     for e in ENTRIES:
         assert e.command in e.run

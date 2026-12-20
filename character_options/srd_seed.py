@@ -21,6 +21,10 @@ when its list is empty. A list a club set is never overwritten. Each fill is che
 
 It fills a blank `hit_die` on a class with an SRD name (see `srd.hit_dice`). A die a club set
 is never changed, and a class with another name is left blank.
+
+It fills a blank `speed` on a species with an SRD name (see `srd.speeds`). A row tagged with
+an edition gets that edition's speed; a "Both editions" row gets the club edition's speed. A
+speed a club set is never changed, and a species with another name is left blank.
 """
 
 from dataclasses import dataclass, field
@@ -29,7 +33,7 @@ from django.db import transaction
 
 from character_options import class_roles, rules
 from character_options.defaults import DEFAULT_SPECIES, SRD_SPECIES
-from character_options.editions import BOTH, SEEDED_EDITIONS, edition_q
+from character_options.editions import BOTH, SEEDED_EDITIONS, club_edition, edition_q
 from character_options.effects import effect_errors, normalize
 from character_options.models import (
     Background,
@@ -42,6 +46,7 @@ from character_options.models import (
 )
 from character_options.srd import iter_srd_modules, module_edition, resolve_edition
 from character_options.srd.hit_dice import hit_die_for
+from character_options.srd.speeds import speed_for
 
 # SRD species added to DEFAULT_SPECIES after clubs existed.
 CATCH_UP_SPECIES = ("Goliath",)
@@ -65,6 +70,7 @@ class SeedReport:
     filled: int = 0
     filled_effects: int = 0
     filled_hit_dice: int = 0
+    filled_speeds: int = 0
     created_species: list = field(default_factory=list)
     kept_edited: list = field(default_factory=list)
 
@@ -360,6 +366,19 @@ def _fill_hit_dice(club, report):
         report.lines.append(f"  Class: {row.name}: filled hit die d{die}")
 
 
+def _fill_speeds(club, report):
+    """Fill a blank speed on species with an SRD name, archived ones too."""
+    default_edition = club_edition(club)
+    for row in Species.objects.for_club(club).filter(speed__isnull=True):
+        speed = speed_for(row.name, row.edition or default_edition)
+        if speed is None:
+            continue
+        row.speed = speed
+        row.save(update_fields=["speed"])
+        report.filled_speeds += 1
+        report.lines.append(f"  Species: {row.name}: filled speed {speed} ft")
+
+
 def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
     """Add missing SRD features, subclasses and feats to a club.
 
@@ -403,6 +422,7 @@ def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
                     _seed_subclasses(club, option, srd.subclasses, report, inherited, editions)
         _seed_feats(club, report, editions)
         _fill_hit_dice(club, report)
+        _fill_speeds(club, report)
         report.marked_first = class_roles.mark_first_class_traits(club)
         if report.marked_first:
             report.lines.append(f"  Marked {report.marked_first} Core Traits as first class only")
