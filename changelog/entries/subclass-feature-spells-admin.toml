@@ -1,0 +1,3 @@
+summary = "Club admins can add and remove spells on a subclass feature. Set the class level and choose whether each spell is always prepared or added to the spell list."
+audience = "admin"
+stories = ["U779"]

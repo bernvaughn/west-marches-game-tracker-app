@@ -2,11 +2,17 @@
 
 from django.urls import path
 
-from . import views_admin
+from . import views_admin, views_grants
 
 app_name = "spell_admin"
 
 urlpatterns = [
+    path("features/<int:feature_pk>/grants/add/", views_grants.grant_add, name="grant_add"),
+    path(
+        "features/<int:feature_pk>/grants/<int:pk>/remove/",
+        views_grants.grant_remove,
+        name="grant_remove",
+    ),
     path("", views_admin.spell_list, name="list"),
     path("new/", views_admin.spell_create, name="create"),
     path("<int:pk>/", views_admin.spell_detail, name="detail"),

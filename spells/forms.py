@@ -3,12 +3,13 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
-from character_options.editions import BOTH, clash_q
+from character_options import rules
+from character_options.editions import BOTH, clash_q, edition_q
 from character_options.forms import edition_field
 from character_options.forms_features import format_level_table, parse_level_table
 from character_options.models import CharacterClass
 from character_options.srd_edits import note_srd_edit
-from spells.models import Spell, clean_classes
+from spells.models import FeatureSpell, Spell, clean_classes
 
 LEVEL_CHOICES = [(0, "Cantrip")] + [(n, f"Level {n}") for n in range(1, 10)]
 SCALING_HELP = "First line: Level | Damage. Then one line each, such as 5 | 2d10."
@@ -127,3 +128,36 @@ class SpellForm(forms.ModelForm):
             obj.save()
             self.save_m2m()
         return obj
+
+
+DUPLICATE_GRANT = "This feature already grants that spell."
+
+
+class FeatureSpellForm(forms.ModelForm):
+    class Meta:
+        model = FeatureSpell
+        fields = ["spell", "level", "always_prepared"]
+        labels = {"level": "Class level"}
+        widgets = {
+            "spell": forms.Select(attrs={"class": "form-select"}),
+            "level": forms.NumberInput(attrs={"class": "form-control"}),
+            "always_prepared": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+    def __init__(self, *args, feature, **kwargs):
+        super().__init__(*args, auto_id="id_grant_%s", **kwargs)
+        self.instance.feature = feature
+        self.initial.update(level=feature.level, always_prepared=True)
+        self.fields["spell"].queryset = (
+            Spell.objects.for_club(feature.club)
+            .filter(edition_q(feature.edition), is_active=True)
+            .order_by("level", "name")
+        )
+        self.fields["level"].widget.attrs.update(min=feature.level, max=rules.LEVEL_MAX)
+
+    def clean(self):
+        cleaned = super().clean()
+        spell = cleaned.get("spell")
+        if spell and self.instance.feature.spell_grants.filter(spell=spell).exists():
+            self.add_error("spell", DUPLICATE_GRANT)
+        return cleaned

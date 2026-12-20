@@ -30,6 +30,7 @@ from character_options.models import (
 )
 from character_options.services import content_delete_blocker
 from character_options.views import option_admin_required
+from spells.forms import FeatureSpellForm
 
 FEATURE_KIND = SimpleNamespace(singular="Feature", plural="Features")
 
@@ -171,19 +172,36 @@ def _feature_form_view(request, club, source_kind, source, instance):
     return render(request, "character_options/feature_form.html", ctx)
 
 
-def _edit_ctx(club, source_kind, source, instance, form, **options_extra):
+def _edit_ctx(club, source_kind, source, instance, form, *, grant_form=None, **options_extra):
     is_create = instance is None
     ctx = {
         **_base_ctx(club, source_kind, source),
         "form": form,
         "is_create": is_create,
+        "feature_form_url": (
+            _url("create", club, source_kind, source)
+            if is_create
+            else _url("edit", club, source_kind, source, instance.pk)
+        ),
         "feature": instance,
         "page_title": "New feature" if is_create else f"Edit {instance}",
         "choice_kinds": dict(rules.CHOICE_KINDS),
     }
     if instance is not None:
         ctx.update(_options_ctx(club, source_kind, source, instance, **options_extra))
+        if source_kind == "subclasses":
+            ctx["spell_grants"] = instance.spell_grants.select_related("spell")
+            ctx["grant_form"] = (
+                FeatureSpellForm(feature=instance) if grant_form is None else grant_form
+            )
     return ctx
+
+
+def render_feature_edit(request, club, feature, *, grant_form, status):
+    source = feature.subclass
+    form = FeatureForm(club=club, source=source, instance=feature)
+    ctx = _edit_ctx(club, "subclasses", source, feature, form, grant_form=grant_form)
+    return render(request, "character_options/feature_form.html", ctx, status=status)
 
 
 @option_admin_required
