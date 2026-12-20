@@ -1,0 +1,3 @@
+summary = "Spells that your subclass grants now show on your sheet and on the Choose spells page, with the subclass they came from. Always-prepared spells do not use up your prepared spells."
+audience = "everyone"
+stories = ["U780"]

@@ -173,3 +173,39 @@ def test_undo_creation_refuses_granted_spell(club, club_admin, subclass_caster):
     with pytest.raises(ChangeNotUndoable, match="A subclass feature grants this spell"):
         changes.undo(change, club_admin)
     assert Spell.objects.filter(pk=spell_id).exists()
+
+
+@pytest.mark.story("U780")
+def test_granted_spells_show_on_sheet_choose_page_and_play_copy(
+    club, player, login, subclass_caster
+):
+    from django.test import RequestFactory
+
+    from play_tracker.tracker import tracker_for
+    from spells import panel_spells
+
+    hero, wizard, _paladin, feature = subclass_caster
+    expanded = Spell.objects.create(club=club, name="Expanded Light", level=1)
+    expanded.classes.add(wizard)
+    always = Spell.objects.create(club=club, name="Prepared Light", level=1)
+    FeatureSpell.objects.create(feature=feature, spell=expanded, level=1, always_prepared=False)
+    FeatureSpell.objects.create(feature=feature, spell=always, level=1)
+
+    request = RequestFactory().get("/")
+    request.user = player
+    ctx = panel_spells.context(request, hero)
+    block = next(b for b in ctx["blocks"] if b["label"] == wizard.name)
+    assert [(g["spell"].name, g["from"]) for g in block["granted"]] == [
+        ("Prepared Light", "Tradition of Light")
+    ]
+    assert block["rows"][1]["text"].startswith("Prepared 0 of")
+
+    client = login(player)
+    page = client.get(reverse("spells:choose", args=[club.slug, hero.pk]))
+    html = page.content.decode()
+    assert "Always prepared: 1" in html
+    assert "from Tradition of Light" in html
+    assert "Expanded Light" in html
+
+    rows = {r.name: r for r in tracker_for(hero).spells}
+    assert rows["Prepared Light"].always is True
