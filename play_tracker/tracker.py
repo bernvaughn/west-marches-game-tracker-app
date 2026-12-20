@@ -129,21 +129,6 @@ def _spell_rows(character, state, shown):
         )
         for (source_key, _), (spell, always) in selected.items()
     ]
-    rows += [
-        SpellRow(
-            g.spell.pk,
-            g.spell.name,
-            g.spell.level,
-            g.source_key,
-            by_key[g.source_key].label,
-            bool(g.spell.concentration),
-            bool(g.spell.ritual),
-            casting.own_number(g.spell, by_key[g.source_key], shown),
-            True,
-        )
-        for g in grants.for_character(character, build=state)
-        if g.always_prepared and g.source_key in by_key
-    ]
     return sorted(rows, key=lambda r: (r.level, r.name.lower(), r.source))
 
 
