@@ -228,6 +228,9 @@ class OptionFeature(models.Model):
     )
     uses_ability = models.CharField(max_length=12, blank=True, default="")
     recharge = models.CharField(max_length=14, choices=rules.RECHARGES, blank=True, default="")
+    recharge_dice = models.CharField(
+        max_length=rules.RECHARGE_DICE_MAX, blank=True, default="", db_default=""
+    )
     restore_with = models.JSONField(default=dict, blank=True, db_default={})
     resource = models.CharField(
         max_length=24, choices=rules.RESOURCES, blank=True, default="", db_default=""
@@ -280,6 +283,7 @@ class OptionFeature(models.Model):
         super().clean()
         self.effects = effect_rules.normalize(self.effects)
         self.formulas = rules.normalize_formulas(self.formulas)
+        self.recharge_dice = rules.normalize_recharge_dice(self.recharge_dice)
         source = self.source
         if source is None or not self.club_id:
             return
@@ -303,6 +307,7 @@ class OptionFeature(models.Model):
                 "uses_count": self.uses_count,
                 "uses_ability": self.uses_ability,
                 "recharge": self.recharge,
+                "recharge_dice": self.recharge_dice,
                 "restore_with": self.restore_with,
                 "resource": self.resource,
                 "level_table": self.level_table,

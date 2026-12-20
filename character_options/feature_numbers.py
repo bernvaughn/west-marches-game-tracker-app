@@ -11,6 +11,7 @@ from player_characters.sheet import DASH, ability_modifier
 _RECHARGE_LABELS = {
     "short": "short rest",
     "long": "long rest",
+    "long_dice": "after a number of long rests",
     "short_or_long": "short or long rest",
     "short_one": "one on a short rest, all on a long rest",
     "dawn": "dawn",
@@ -78,11 +79,19 @@ def restore_phrase(restore_with):
     return ""
 
 
+def recharge_text(feature):
+    """Return the recharge phrase, with the dice for a recharge after a number of long rests."""
+    dice = (getattr(feature, "recharge_dice", "") or "").strip()
+    if feature.recharge == "long_dice" and dice:
+        return f"after {dice} long rests"
+    return recharge_label(feature.recharge)
+
+
 def _uses_with_recharge(feature, text):
     pool = rules.resource_label(getattr(feature, "resource", ""))
     if pool and text:
         text = f"{text} ({pool})"
-    recharge = recharge_label(feature.recharge)
+    recharge = recharge_text(feature)
     if not text:
         return recharge[:1].upper() + recharge[1:]
     if recharge:
