@@ -51,12 +51,13 @@
         var any = false;
         trade.querySelectorAll('option').forEach(function (option) {
           var paid = (state.spent && state.spent[option.value]) || 0;
-          var ok = parseInt(option.getAttribute('data-pc-cost-count'), 10) - paid > 0;
+          var amount = parseInt(option.getAttribute('data-pc-cost-amount') || '1', 10);
+          var ok = parseInt(option.getAttribute('data-pc-cost-count'), 10) - paid >= amount;
           option.disabled = !ok;
           option.hidden = !ok;
           if (ok) { any = true; }
         });
-        if (select && select.selectedOptions.length && select.selectedOptions[0].disabled) {
+        if (select && (!select.selectedOptions.length || select.selectedOptions[0].disabled)) {
           var first = Array.prototype.find.call(select.options, function (o) { return !o.disabled; });
           if (first) { select.value = first.value; }
         }

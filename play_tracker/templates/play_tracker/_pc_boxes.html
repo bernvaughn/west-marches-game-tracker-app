@@ -28,7 +28,7 @@
       <div class="d-flex flex-wrap align-items-center gap-2">
       <label for="pc-cost-{{ box.key }}" class="small">Restore by spending</label>
       <select name="cost" id="pc-cost-{{ box.key }}" class="form-select form-select-sm w-auto">
-        {% for o in options %}<option value="{{ o.key }}" data-pc-cost-count="{{ o.count }}"{% if not o.can_pay %} disabled hidden{% endif %}>{{ o.name }}</option>{% endfor %}
+        {% for o in options %}<option value="{{ o.key }}" data-pc-cost-count="{{ o.count }}" data-pc-cost-amount="{{ o.amount }}"{% if not o.can_pay %} disabled hidden{% endif %}>{{ o.name }}</option>{% endfor %}
       </select>
       <button type="submit" name="op" value="trade" class="btn btn-sm btn-outline-secondary">Restore</button>
       </div>

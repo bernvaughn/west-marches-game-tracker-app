@@ -1,0 +1,4 @@
+summary = "You can restore a feature use on your play copy by spending points or dice from a class pool. Club admins can set the pool and cost in the feature editor."
+audience = "everyone"
+stories = ["U796", "A112"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]
