@@ -4,6 +4,8 @@ from django.utils import timezone
 
 from player_characters.models import Character
 
+from .tracker import spell_levels
+
 FEATURE_GROUPS = (
     ("Short rest", ("short", "short_or_long")),
     ("Long rest", ("long",)),
@@ -33,6 +35,7 @@ def sheet_context(tracker, printed_on):
         rows = [_row(b) for b in feature_boxes if b.recharge in recharges]
         if rows:
             groups.append((label, rows))
+    levels, show_source = spell_levels(tracker)
     pact = next((b for b in boxes if b.group == "pact"), None)
     return {
         "tracker": tracker,
@@ -43,6 +46,8 @@ def sheet_context(tracker, printed_on):
         "hit_dice": [_row(b) for b in boxes if b.group == "hit_dice"],
         "slots": [_row(b) for b in boxes if b.group == "spell_slots"],
         "pact": _row(pact) if pact else None,
+        "spell_levels": levels,
+        "spell_show_source": show_source,
         "feature_groups": groups,
         "items": [_row(b) for b in boxes if b.group == "items"],
         "death": range(3),

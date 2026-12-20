@@ -27,7 +27,8 @@ def get_play_copy(ctx, character_id: int, play_copy_id: int | None = None) -> di
       `started_at`, `updated_at` (ISO times; any save changes it), `read_only` (true when
       the character is dead or archived).
     - `snapshot` = the sheet locked in at start: `version`, `edition`, `header`, `max_hp`,
-      `reference`, `boxes`.
+      `reference`, `boxes`, `spells` (per spell: `name`, `level`, `source`, `concentration`,
+      `ritual`, `own`; absent on a copy started before spell lists).
     - `state` = `hp`, `temp_hp`, `death` (`success`, `fail`) and `spent` (box key to count).
     - `boxes` = per box, in sheet order: `key`, `kind` (hit_dice, spell_slot, pact_slot,
       feature_use, item_use), `label`, `count`, `spent`, `left`, `recharge` (short, long,
