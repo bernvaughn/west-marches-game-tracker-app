@@ -121,6 +121,7 @@ def test_fanfare_animation_finishes_with_all_items(viewport, transactional_db, l
             # Open the pack
             pack_row = page.locator('tr:has-text("Test Pack")')
             pack_row.wait_for()
+            pack_row.locator(".wm-row-menu-toggle").click()
             pack_row.locator('button:has-text("Open")').click()
 
             # Wait for modal to open
@@ -221,6 +222,7 @@ def test_fanfare_items_stay_below_container_and_on_screen(viewport, transactiona
 
             pack_row = page.locator('tr:has-text("Test Pack")')
             pack_row.wait_for()
+            pack_row.locator(".wm-row-menu-toggle").click()
             pack_row.locator('button:has-text("Open")').click()
             page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
             page.locator(FANFARE_CONTAINER).wait_for(timeout=5000)
@@ -284,6 +286,7 @@ def test_fanfare_replay_does_not_post(transactional_db, live_server):
 
             pack_row = page.locator('tr:has-text("Test Pack")')
             pack_row.wait_for()
+            pack_row.locator(".wm-row-menu-toggle").click()
             pack_row.locator('button:has-text("Open")').click()
 
             page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
@@ -298,9 +301,10 @@ def test_fanfare_replay_does_not_post(transactional_db, live_server):
             # Clear any requests made during initial load/animation
             post_requests.clear()
 
-            # Click Replay
+            # The reveal ends and the one button reads Replay
             replay_btn = page.locator(REPLAY_BUTTON)
             replay_btn.wait_for(timeout=5000)
+            _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
             replay_btn.click()
 
             # Wait for replay animation to complete
@@ -351,6 +355,7 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
 
             pack_row = page.locator('tr:has-text("Test Pack")')
             pack_row.wait_for()
+            pack_row.locator(".wm-row-menu-toggle").click()
             pack_row.locator('button:has-text("Open")').click()
 
             page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
@@ -359,9 +364,9 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
             sound_toggle = page.locator(SOUND_TOGGLE)
             sound_toggle.wait_for(timeout=5000)
 
-            # Initial state should be off (🔇)
-            assert sound_toggle.text_content().strip() == "🔇"
-            assert sound_toggle.get_attribute("aria-pressed") == "false"
+            # Initial state is off
+            assert sound_toggle.text_content().strip() == "Sound: off"
+            assert sound_toggle.get_attribute("aria-checked") == "false"
 
             # Verify localStorage is initially off
             # The key is written only on toggle, so it is unset (None) or "off".
@@ -372,8 +377,8 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
             sound_toggle.click()
 
             # Verify UI updated
-            assert sound_toggle.text_content().strip() == "🔊"
-            assert sound_toggle.get_attribute("aria-pressed") == "true"
+            assert sound_toggle.text_content().strip() == "Sound: on"
+            assert sound_toggle.get_attribute("aria-checked") == "true"
 
             # Verify localStorage updated
             sound_state = page.evaluate("localStorage.getItem('containerFanfareSound')")
@@ -386,6 +391,7 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
             # Open the pack again
             pack_row = page.locator('tr:has-text("Test Pack")')
             pack_row.wait_for()
+            pack_row.locator(".wm-row-menu-toggle").click()
             pack_row.locator('button:has-text("Open")').click()
 
             page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
@@ -395,8 +401,8 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
             sound_toggle.wait_for(timeout=5000)
 
             # Sound should still be on after reload
-            assert sound_toggle.text_content().strip() == "🔊"
-            assert sound_toggle.get_attribute("aria-pressed") == "true"
+            assert sound_toggle.text_content().strip() == "Sound: on"
+            assert sound_toggle.get_attribute("aria-checked") == "true"
 
             sound_state = page.evaluate("localStorage.getItem('containerFanfareSound')")
             assert sound_state == "on"
@@ -452,6 +458,7 @@ def test_fanfare_empty_result_shows_message_no_animation(
 
             pack_row = page.locator('tr:has-text("Empty Box")')
             pack_row.wait_for()
+            pack_row.locator(".wm-row-menu-toggle").click()
             pack_row.locator('button:has-text("Open")').click()
 
             page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
@@ -472,5 +479,58 @@ def test_fanfare_empty_result_shows_message_no_animation(
             sound_toggle = page.locator(SOUND_TOGGLE)
             assert sound_toggle.count() == 0
 
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U791")
+def test_open_result_phone_layout_and_skip(transactional_db, live_server):
+    """At 390 px Done is full width and nothing scrolls sideways; Skip ends the reveal."""
+    _seed_demo()
+
+    from playwright.sync_api import sync_playwright
+
+    user = User.objects.get(email="bob@example.com")
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Tilda Brightwater")
+    session_id = _session_id(user)
+
+    container = make_container(character.club, "Test Pack")
+    sword = Item.objects.create(club=character.club, name="Sword", symbol="⚔️", value_cp=100)
+    add_slot(container, [(sword, 1, 1, 1)], chance_pct=100)
+    record(character, "award", [Line(item=container, quantity=1)], actor=character.owner.user)
+    detail_url = reverse(
+        "characters:detail", kwargs={"club_slug": DEMO_CLUB_SLUG, "pk": character.pk}
+    )
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 390, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(live_server.url + detail_url)
+            page.wait_for_load_state("networkidle")
+            pack_row = page.locator('tr:has-text("Test Pack")')
+            pack_row.wait_for()
+            pack_row.locator(".wm-row-menu-toggle").click()
+            pack_row.locator('button:has-text("Open")').click()
+            page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
+            page.locator(REPLAY_BUTTON).wait_for(timeout=5000)
+            _wait_for(page, f'document.querySelector("{LIVE_REGION}").textContent !== ""')
+
+            done = page.locator("#app-modal .modal-footer a.btn-primary")
+            footer = page.locator("#app-modal .modal-footer").bounding_box()
+            assert done.bounding_box()["width"] > footer["width"] * 0.8
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+            )
+            assert page.locator(SOUND_TOGGLE).get_attribute("role") == "switch"
+            assert "Test Pack" in page.locator(LIVE_REGION).text_content()
+
+            page.locator(REPLAY_BUTTON).click()
+            assert page.locator(REPLAY_BUTTON).text_content().strip() in ("Skip", "Replay")
+            page.locator(REPLAY_BUTTON).click()
+            _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
         finally:
             browser.close()

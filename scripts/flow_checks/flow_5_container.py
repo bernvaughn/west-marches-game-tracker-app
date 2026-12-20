@@ -443,18 +443,18 @@ def check_open_and_reveal(w: Walker) -> int:
             f"before={before} after={after}",
             after == before and len(after) == len(expected),
         )
-    # Sound toggle: aria-pressed flips and localStorage is updated.
+    # Sound toggle: aria-checked flips and localStorage is updated.
     sound = page.locator("#app-modal [data-wm-fanfare-sound]")
     w.ck("sound toggle present", "1 sound toggle", sound.count(), sound.count() == 1)
     if sound.count():
-        before = sound.get_attribute("aria-pressed")
+        before = sound.get_attribute("aria-checked")
         sound.first.click()
-        after = sound.get_attribute("aria-pressed")
+        after = sound.get_attribute("aria-checked")
         stored = page.evaluate("localStorage.getItem('containerFanfareSound')")
         sound.first.click()
-        back = sound.get_attribute("aria-pressed")
+        back = sound.get_attribute("aria-checked")
         w.ck(
-            "sound toggle flips aria-pressed and localStorage",
+            "sound toggle flips aria-checked and localStorage",
             "false -> true (stored on) -> false",
             f"{before} -> {after} (stored {stored}) -> {back}",
             (before, after, stored, back) == ("false", "true", "on", "false"),

@@ -9,6 +9,7 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
 from items.opening import OpenError, open_container, opening_view_model
+from ledger.services import coin_balance
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
 
@@ -59,6 +60,10 @@ def open_container_view(request, club_slug, pk, item_pk):
         "rows": rows,
         "coins_cp": opening.coins_cp,
     }
+    if opening.coins_cp:
+        purse_cp = coin_balance(character)
+        ctx["purse_cp"] = purse_cp
+        ctx["purse_before_cp"] = purse_cp - opening.coins_cp
     response = render_modal_or_page(
         request,
         "player_characters/characters/_open_result_modal.html",

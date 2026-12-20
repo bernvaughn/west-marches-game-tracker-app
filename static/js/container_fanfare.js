@@ -1,12 +1,10 @@
-/* Container fanfare animation (S2): items pop out of the opened container.
-   - Container icon pops large in the middle.
-   - Item icons pop out one by one (~250 ms apart) with small bounce and fall into a centred row below the container.
-   - Items settle into the row with name and quantity fading in.
-   - "Replay" button replays the animation from the same stored data (never calls the server).
-   - Sound toggle (off by default), choice remembered in localStorage key "containerFanfareSound".
-   - Honours prefers-reduced-motion (final row shown immediately, no animation).
-   - Empty result: shows a short, friendly message and no animation.
-   - Uses CSS animations and Web Animations API only. No libraries. No inline script/style (CSP compliant).
+/* Container opened screen: a calm reveal.
+   - The coin wheels spin once (coin_spinner.js); items fade up in turn.
+   - One button reads Skip during the reveal and Replay after. It never calls the server.
+   - Sound switch (off by default), choice kept in localStorage key "containerFanfareSound".
+   - Reduced motion: the final result shows at once.
+   - The live region announces the full result, including the purse.
+   - CSS animations and Web Animations API only. No inline script/style (CSP).
  */
 (function () {
   var FANFARE_ATTR = "data-fanfare";
@@ -22,13 +20,14 @@
   var ARMED_CLASS = "wm-fanfare--armed";
   var SOUND_KEY = "containerFanfareSound";
   var REDUCED_MQ = "(prefers-reduced-motion: reduce)";
-  var STAGGER_MS = 250;
-  var ITEM_MS = 650;
+  var STAGGER_MS = 150;
+  var ITEM_MS = 300;
+  var COIN_MS = 1500;
   var RUN_ATTR = "data-wm-fanfare-run";
-  var IN_FLIGHT = new Map(); // root => {timer, items, handler} for the in-flight run
+  var IN_FLIGHT = new Map(); // root => {timer} for the in-flight run
   var AUDIO_CTX = null;
   var mq = window.matchMedia && window.matchMedia(REDUCED_MQ);
-  var OPEN_RESULT_ATTR = 'data-wm-open-result';
+  var PURSE_ATTR = "data-wm-purse-announce";
 
   function soundOn() {
     try { return localStorage.getItem(SOUND_KEY) === "on"; } catch (e) { return false; }
@@ -114,7 +113,8 @@
 
   function messageFor(root) {
     var items = Array.from(root.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]"));
-    var heading = root.querySelector("h2");
+    var scope = root.closest("[data-wm-open-result]") || root;
+    var heading = scope.querySelector("h2");
     var parts = [];
     if (heading && heading.textContent) parts.push(heading.textContent.trim());
     if (items.length) {
@@ -128,194 +128,135 @@
       if (block) coinSentence = block.getAttribute(ANNOUNCE_ATTR) || "";
     }
     if (coinSentence) parts.push(coinSentence);
+    var purse = root.querySelector("[data-wm-purse]");
+    if (purse && purse.getAttribute(PURSE_ATTR)) parts.push(purse.getAttribute(PURSE_ATTR));
     if (!items.length && !coinSentence) {
       parts.push("Nothing was inside.");
     }
     return parts.join(" ");
   }
 
-  /* End of a motion run: clear the armed state; the icon stays above the row. */
-  function settle(root) {
-    root.classList.remove(ARMED_CLASS);
-    var items = root.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]");
-    items.forEach(function (item) {
-      item.style.opacity = "";
-      item.style.transform = "";
-      item.style.removeProperty("--wm-fanfare-i");
-      item.style.removeProperty("--wm-fanfare-dx");
-      item.style.removeProperty("--wm-fanfare-dy");
-    });
-    var reveal = root.querySelector("[" + REVEAL_ATTR + "]");
-    if (reveal) reveal.style.display = "";
+  function itemsOf(root) {
+    return Array.from(root.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]"));
   }
 
-  /* Reduced motion and mq change: hide the icon too, show the row at once. */
-  function showFinalRow(root) {
-    settle(root);
-    var containerIcon = root.querySelector("." + CONTAINER_ICON_CLASS);
-    if (containerIcon) containerIcon.style.display = "none";
+  /* End of a reveal: items show at once, the button reads Replay. */
+  function settle(root) {
+    root.classList.remove(ARMED_CLASS);
+    itemsOf(root).forEach(function (item) {
+      item.style.removeProperty("--wm-fanfare-i");
+    });
+    setRevealButton(root, false);
   }
 
   function cancelFanfareRun(root) {
     var run = IN_FLIGHT.get(root);
     if (!run) return;
     clearTimeout(run.timer);
-    run.items.forEach(function (item) {
-      item.removeEventListener("animationend", run.handler);
-    });
     IN_FLIGHT.delete(root);
   }
 
-  function animateFanfare(root) {
-    /* Play the coin spinner if there are coins. Runs with the items pop. */
-    playCoinSpinner(root);
+  function reducedMotion() {
+    return !!(mq && mq.matches);
+  }
 
-    var reveal = root.querySelector("[" + REVEAL_ATTR + "]");
-    var items = Array.from(reveal ? reveal.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]") : []);
-    var containerIconEl = root.querySelector("." + CONTAINER_ICON_CLASS);
-    var hasCoins = !!root.querySelector("[" + COINS_ATTR + "]");
+  function setRevealButton(root, running) {
+    var button = root.querySelector("[" + REPLAY_ATTR + "]");
+    if (!button) return;
+    button.textContent = running ? "Skip" : "Replay";
+    button.setAttribute("data-wm-fanfare-state", running ? "running" : "done");
+    button.title = running ? "Show the result now." : "Play the reveal again.";
+  }
 
-    if (!items.length) {
-      liveText(root, messageFor(root));
-      return;
-    }
-
-    /* Reduced motion: instant reveal, no animation. */
-    if (mq && mq.matches) {
-      showFinalRow(root);
-      liveText(root, messageFor(root));
-      return;
-    }
-
-    /* Cancel any in-flight run on this root so Replay during a run restarts
-       cleanly: its listeners and timer are dropped. */
+  /* Skip: end the coin spin and the item fade at once. */
+  function skip(root) {
     cancelFanfareRun(root);
+    root.setAttribute(RUN_ATTR, String((parseInt(root.getAttribute(RUN_ATTR) || "0", 10) || 0) + 1));
+    if (window.wmCoinSpinner) window.wmCoinSpinner.finish(root);
+    settle(root);
+    liveText(root, messageFor(root));
+  }
 
-    /* Guard each run with a counter on root so it settles only once per run. */
+  function animateFanfare(root) {
+    cancelFanfareRun(root);
+    var items = itemsOf(root);
     var run = (parseInt(root.getAttribute(RUN_ATTR) || "0", 10) || 0) + 1;
     root.setAttribute(RUN_ATTR, String(run));
 
-    /* Prepare the stage: show the container icon, then measure where each
-       item sits in its final row. Offsets ignore transforms, so leftovers from
-       container_open.js or a Replay mid-run cannot skew them. */
+    /* Reduced motion: the final result shows at once. */
+    if (reducedMotion()) {
+      playCoinSpinner(root);
+      if (window.wmCoinSpinner) window.wmCoinSpinner.finish(root);
+      settle(root);
+      liveText(root, messageFor(root));
+      return;
+    }
+
+    playCoinSpinner(root);
     root.classList.remove(ARMED_CLASS);
-    if (containerIconEl) {
-      containerIconEl.style.display = "block";
-      containerIconEl.style.fontSize = "clamp(4rem, 15vw, 8rem)";
-      containerIconEl.style.animation = "none";
-    }
-    items.forEach(function (item) {
-      item.style.opacity = "";
-      item.style.transform = "";
-      item.style.removeProperty("--wm-fanfare-dx");
-      item.style.removeProperty("--wm-fanfare-dy");
-    });
-    root.offsetHeight; // force reflow: layout without armed state
-    if (containerIconEl) containerIconEl.style.animation = "";
-    var originX;
-    var originY;
-    if (containerIconEl) {
-      originX = containerIconEl.offsetLeft + containerIconEl.offsetWidth / 2;
-      originY = containerIconEl.offsetTop + containerIconEl.offsetHeight;
-    } else {
-      originX = reveal.offsetLeft + reveal.offsetWidth / 2;
-      originY = reveal.offsetTop - 40;
-    }
+    root.offsetHeight; // force reflow so the fade restarts
     items.forEach(function (item, index) {
       item.style.setProperty("--wm-fanfare-i", index);
-      var dx = originX - (item.offsetLeft + item.offsetWidth / 2);
-      var dy = originY - item.offsetTop;
-      item.style.setProperty("--wm-fanfare-dx", Math.round(dx) + "px");
-      item.style.setProperty("--wm-fanfare-dy", Math.round(dy) + "px");
     });
     root.classList.add(ARMED_CLASS);
+    setRevealButton(root, true);
 
-    /* Animate items one by one with stagger. Only the pop animation ending
-       on the item itself counts: the settle animation also fires animationend,
-       and child elements bubble it up. */
-    var pending = items.length;
-    var settled = false;
-    var timer = null;
-
-    function finish() {
-      if (settled) return;
+    var timer = setTimeout(function () {
       if (root.getAttribute(RUN_ATTR) != String(run)) return;
-      settled = true;
       cancelFanfareRun(root);
       settle(root);
       liveText(root, messageFor(root));
       playSettle();
-    }
+    }, Math.max(root.querySelector("[" + COINS_ATTR + "]") ? COIN_MS : 0, items.length ? (items.length - 1) * STAGGER_MS + ITEM_MS : 0) + 100);
+    IN_FLIGHT.set(root, { timer: timer });
 
-    function onItemEnd(event) {
-      if (settled) return;
-      if (root.getAttribute(RUN_ATTR) != String(run)) return;
-      if (event.target !== event.currentTarget) return;
-      if (event.animationName !== "wm-fanfare-item-pop") return;
-      pending -= 1;
-      if (pending <= 0) finish();
-    }
-
-    items.forEach(function (item) {
-      item.addEventListener("animationend", onItemEnd, { once: true });
-    });
-
-    /* Timer fallback: settle even if an animationend is lost (tab in
-       background, Firefox). Fires after the last staggered pop would end. */
-    timer = setTimeout(finish, (items.length - 1) * STAGGER_MS + ITEM_MS + 150);
-
-    IN_FLIGHT.set(root, { timer: timer, items: items, handler: onItemEnd });
-
-    /* Trigger pop sounds with stagger. */
     items.forEach(function (item, index) {
-      setTimeout(playPop, index * STAGGER_MS);
+      setTimeout(function () {
+        if (root.getAttribute(RUN_ATTR) == String(run)) playPop();
+      }, index * STAGGER_MS);
     });
+  }
+
+  function controlsOf(root) {
+    return root.querySelector("[data-wm-fanfare-controls]") || root;
   }
 
   function addReplayButton(root) {
     if (root.querySelector("[" + REPLAY_ATTR + "]")) return;
     var button = document.createElement("button");
     button.type = "button";
-    button.className = "btn btn-outline-secondary wm-fanfare-replay";
+    button.className = "btn btn-sm btn-outline-secondary wm-fanfare-replay";
     button.setAttribute(REPLAY_ATTR, "");
     button.textContent = "Replay";
     button.addEventListener("click", function () {
-      animateFanfare(root);
-      var openResult = root.closest('[' + OPEN_RESULT_ATTR + ']');
-      if (openResult) {
-        /* container_open.js owns the chest-shake reveal inside
-         * [data-wm-open-result]; ask it to re-run via custom event, no inline script. */
-        openResult.dispatchEvent(new CustomEvent('wm:replay', { bubbles: true }));
-      }
+      if (button.getAttribute("data-wm-fanfare-state") === "running") skip(root);
+      else animateFanfare(root);
     });
-    var reveal = root.querySelector("[" + REVEAL_ATTR + "]");
-    if (reveal) reveal.after(button);
-    else root.append(button);
+    controlsOf(root).append(button);
+  }
+
+  function soundLabel(on) {
+    return "Sound: " + (on ? "on" : "off");
   }
 
   function addSoundToggle(root) {
     if (root.querySelector("[" + SOUND_TOGGLE_ATTR + "]")) return;
     var button = document.createElement("button");
     button.type = "button";
-    button.className = "btn btn-outline-secondary wm-fanfare-sound ms-2";
+    button.className = "btn btn-sm btn-outline-secondary wm-fanfare-sound";
     button.setAttribute(SOUND_TOGGLE_ATTR, "");
-    button.setAttribute("aria-pressed", soundOn() ? "true" : "false");
-    button.setAttribute("aria-label", "Toggle fanfare sound");
-    button.textContent = soundOn() ? "🔊" : "🔇";
+    button.setAttribute("role", "switch");
+    button.setAttribute("aria-label", "Sound");
+    button.setAttribute("aria-checked", soundOn() ? "true" : "false");
+    button.textContent = soundLabel(soundOn());
     button.addEventListener("click", function () {
       var on = !soundOn();
       setSound(on);
-      button.textContent = on ? "🔊" : "🔇";
-      button.setAttribute("aria-pressed", on ? "true" : "false");
+      button.textContent = soundLabel(on);
+      button.setAttribute("aria-checked", on ? "true" : "false");
       if (on) ensureAudio(); // user gesture enables audio context
     });
-    var replayBtn = root.querySelector("[" + REPLAY_ATTR + "]");
-    if (replayBtn) replayBtn.after(button);
-    else {
-      var reveal = root.querySelector("[" + REVEAL_ATTR + "]");
-      if (reveal) reveal.after(button);
-      else root.append(button);
-    }
+    controlsOf(root).append(button);
   }
 
   function init(root) {
@@ -327,7 +268,7 @@
       var reveal = container.querySelector("[" + REVEAL_ATTR + "]");
       if (!reveal) return;
 
-      var items = Array.from(reveal.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]"));
+      var items = itemsOf(container);
       var hasCoins = !!container.querySelector("[" + COINS_ATTR + "]");
       if (!items.length && !hasCoins) {
         liveText(container, messageFor(container));
@@ -355,8 +296,7 @@
     mq.addEventListener("change", function (event) {
       if (!event.matches) return;
       document.querySelectorAll("[" + FANFARE_ATTR + "]." + ARMED_CLASS).forEach(function (root) {
-        showFinalRow(root);
-        liveText(root, messageFor(root));
+        skip(root);
       });
     });
   }
