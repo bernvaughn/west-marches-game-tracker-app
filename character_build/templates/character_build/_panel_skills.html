@@ -30,4 +30,16 @@
     </li>
     {% endfor %}
   </ul>
+  {% if tool_rows %}
+  <h3 class="wm-sheet-subtitle">Tools</h3>
+  <ul class="wm-build-rows wm-build-tool-list">
+    {% for row in tool_rows %}
+    <li class="wm-build-row">
+      <span class="wm-build-name">{{ row.label }}</span>
+      <span class="wm-build-mark">Proficient</span>
+      <span class="wm-build-src">{{ row.sources|join:", " }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 </section>

@@ -542,10 +542,11 @@ class SkillProficiency:
 class Proficiencies:
     skills: dict
     saves: dict
+    tools: dict
 
 
 def proficiencies(character, *, build=None):
-    """Return skill and save proficiencies with their sources.
+    """Return skill, save and tool proficiencies with their sources.
 
     Sources: grants of active features, skill picks (proficient), expertise picks
     (expertise) and marks. Expertise wins over proficient. Unknown keys are skipped.
@@ -553,6 +554,7 @@ def proficiencies(character, *, build=None):
     state = _state(character, build)
     skills = {}
     saves = {}
+    tools = {}
 
     def add_skill(key, level, source):
         if key not in rules.SKILL_KEYS:
@@ -575,6 +577,9 @@ def proficiencies(character, *, build=None):
             add_skill(key, "proficient", feature.name)
         for key in feature.grants_saves or ():
             add_save(key, feature.name)
+        for key in feature.grants_tools or ():
+            if key in rules.TOOL_KEYS:
+                tools.setdefault(key, {}).setdefault(feature.name, None)
     for feature, pick in _active_picks(state):
         if pick.skill and feature.choice_kind == "skill":
             add_skill(pick.skill, "proficient", feature.name)
@@ -591,6 +596,7 @@ def proficiencies(character, *, build=None):
     return Proficiencies(
         skills={k: SkillProficiency(lvl, tuple(src)) for k, (lvl, src) in skills.items()},
         saves={k: tuple(v) for k, v in saves.items()},
+        tools={key: tuple(sources) for key, sources in tools.items()},
     )
 
 
@@ -727,6 +733,19 @@ def skill_rows(character, *, build=None):
     return rows
 
 
+@dataclass(frozen=True)
+class ToolRow:
+    key: str
+    label: str
+    sources: tuple
+
+
+def tool_rows(character, *, build=None):
+    """Return granted tool proficiencies in rules order."""
+    tools = proficiencies(character, build=build).tools
+    return [ToolRow(key, label, tools[key]) for key, label in rules.TOOLS if key in tools]
+
+
 __all__ = [
     "BuildState",
     "ChoiceSlot",
@@ -737,6 +756,7 @@ __all__ = [
     "SaveRow",
     "SkillProficiency",
     "SkillRow",
+    "ToolRow",
     "active_features",
     "choice_slots",
     "chosen_feats",
@@ -750,5 +770,6 @@ __all__ = [
     "proficiency_bonus",
     "save_rows",
     "skill_rows",
+    "tool_rows",
     "total_level",
 ]
