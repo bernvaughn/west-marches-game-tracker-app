@@ -1456,6 +1456,17 @@ def test_optional_row_renders_and_old_link_is_gone(club, player, character, poti
 
 
 @pytest.mark.django_db
+@pytest.mark.story("U838")
+def test_ready_card_root_disinherits_swap(club, player, character, potions_on, login):
+    """Modal triggers inside the card must not inherit the root's outerHTML swap."""
+    html = _dashboard_get(login, player, club).content.decode()
+    root = re.search(r'<div\s+id="dashboard-card-ready"[^>]*>', html, re.S)
+    assert root
+    assert 'hx-swap="outerHTML"' in root.group(0)
+    assert 'hx-disinherit="hx-swap"' in root.group(0)
+
+
+@pytest.mark.django_db
 @pytest.mark.story("U692")
 def test_optional_row_absent_without_potions(club, player, character, monkeypatch, login):
     monkeypatch.setattr("accounts.dashboard_ready.has_healing_potions", lambda *a: False)
