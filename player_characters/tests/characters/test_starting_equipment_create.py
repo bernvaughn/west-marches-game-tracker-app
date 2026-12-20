@@ -22,6 +22,10 @@ def create_url(club):
     return reverse("characters:create", kwargs={"club_slug": club.slug})
 
 
+def setup_next_url(club, character):
+    return reverse("characters:setup_next", kwargs={"club_slug": club.slug, "pk": character.pk})
+
+
 def detail_url(club, character):
     return reverse("characters:detail", kwargs={"club_slug": club.slug, "pk": character.pk})
 
@@ -105,8 +109,8 @@ class TestCreateWithStartingEquipment:
         assert character.background == "Acolyte"
         assert character.club == club
         # No class/background FKs were matched, so nothing was granted:
-        # the player goes straight to the sheet.
-        assert response.url == detail_url(club, character)
+        # the player goes on to the next setup step.
+        assert response.url == setup_next_url(club, character)
 
     def test_grants_class_and_background_items_and_coins(
         self, club, login, player, active_template, class_option_fighter, bg_option_acolyte
@@ -163,7 +167,7 @@ class TestCreateWithStartingEquipment:
 
         character = Character.objects.get(name="Aria")
         assert character.background == "Acolyte"
-        assert response.url == detail_url(club, character)
+        assert response.url == setup_next_url(club, character)
         assert LedgerEntry.objects.count() == 0
 
     def test_text_only_creation_no_fk_grants_no_gear(
