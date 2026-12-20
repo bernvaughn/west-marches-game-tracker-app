@@ -6,6 +6,7 @@ from character_options.editions import BOTH, EDITION_CHOICES
 from character_options.kinds import get_kind
 from character_options.models import HIT_DICE
 from character_options.services import create_option
+from player_characters import portraits
 
 EDITION_HELP = (
     "Under 2014 rules only 2014 and Both rows are offered to new characters. "
@@ -46,6 +47,16 @@ class OptionForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select", "aria-describedby": "id_hit_die_help"}),
     )
 
+    portrait_set = forms.ChoiceField(
+        choices=[("", "Same name as the species"), *portraits.SPECIES_SETS],
+        required=False,
+        label="Portrait set",
+        help_text="Characters of this species pick portraits from this set.",
+        widget=forms.Select(
+            attrs={"class": "form-select", "aria-describedby": "id_portrait_set_help"}
+        ),
+    )
+
     def __init__(self, *args, club=None, kind_slug=None, instance=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
@@ -58,8 +69,12 @@ class OptionForm(forms.Form):
             self.fields["edition"].initial = instance.edition
             if kind_slug == "classes":
                 self.fields["hit_die"].initial = instance.hit_die
+            elif kind_slug == "species":
+                self.fields["portrait_set"].initial = instance.portrait_set
         if kind_slug != "classes":
             del self.fields["hit_die"]
+        if kind_slug != "species":
+            del self.fields["portrait_set"]
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -87,12 +102,19 @@ class OptionForm(forms.Form):
         if self.instance:
             self.instance.name = name
             self.instance.edition = edition
+            update_fields = ["name", "edition"]
+            if self.kind_slug == "species":
+                self.instance.portrait_set = self.cleaned_data["portrait_set"]
+                update_fields.append("portrait_set")
             if commit:
-                self.instance.save(update_fields=["name", "edition"])
+                self.instance.save(update_fields=update_fields)
             return self.instance
         else:
             option = create_option(self.kind_slug, self.club, name, edition=edition)
             if self.kind_slug == "classes":
                 option.hit_die = self.cleaned_data.get("hit_die")
                 option.save(update_fields=["hit_die"])
+            elif self.kind_slug == "species":
+                option.portrait_set = self.cleaned_data["portrait_set"]
+                option.save(update_fields=["portrait_set"])
             return option

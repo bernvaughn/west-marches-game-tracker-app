@@ -11,6 +11,7 @@ from accounts.scoping import ClubScopedManager
 from character_options import effects as effect_rules
 from character_options import rules
 from character_options.editions import EDITION_CHOICES
+from player_characters import portraits
 
 
 class CharacterOption(models.Model):
@@ -51,8 +52,14 @@ class Species(CharacterOption):
 
     is_srd = models.BooleanField(default=False, db_default=False)
 
+    portrait_set = models.CharField(max_length=32, blank=True, default="", db_default="")
+
     class Meta(CharacterOption.Meta):
         verbose_name_plural = "Species"
+
+    @property
+    def portrait_set_key(self):
+        return self.portrait_set or portraits.set_key_for_name(self.name)
 
 
 HIT_DICE = [(6, "d6"), (8, "d8"), (10, "d10"), (12, "d12")]

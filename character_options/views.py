@@ -2,7 +2,7 @@
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -100,19 +100,25 @@ def _option_form_view(request, club, kind, instance=None):
     form = OptionForm(request.POST, club=club, kind_slug=kind, instance=instance)
     if form.is_valid():
         try:
-            if is_create:
-                form.save()
-            else:
-                rename_option(kind, instance, form.cleaned_data["name"])
-                edition = form.cleaned_data.get("edition") or ""
-                if instance.edition != edition:
-                    instance.edition = edition
-                    instance.save(update_fields=["edition"])
-                if kind == "classes":
-                    hit_die = form.cleaned_data.get("hit_die")
-                    if instance.hit_die != hit_die:
-                        instance.hit_die = hit_die
-                        instance.save(update_fields=["hit_die"])
+            with transaction.atomic():
+                if is_create:
+                    form.save()
+                else:
+                    rename_option(kind, instance, form.cleaned_data["name"])
+                    edition = form.cleaned_data.get("edition") or ""
+                    if instance.edition != edition:
+                        instance.edition = edition
+                        instance.save(update_fields=["edition"])
+                    if kind == "classes":
+                        hit_die = form.cleaned_data.get("hit_die")
+                        if instance.hit_die != hit_die:
+                            instance.hit_die = hit_die
+                            instance.save(update_fields=["hit_die"])
+                    elif kind == "species":
+                        portrait_set = form.cleaned_data["portrait_set"]
+                        if instance.portrait_set != portrait_set:
+                            instance.portrait_set = portrait_set
+                            instance.save(update_fields=["portrait_set"])
         except IntegrityError:
             form.add_error(
                 "name",
