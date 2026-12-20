@@ -102,6 +102,7 @@ def _summary(feature, subclasses=None):
     for text in (
         feature_numbers.uses_summary(feature),
         feature_numbers.table_summary(feature.level_table),
+        feature_numbers.formulas_summary(feature.formulas),
     ):
         if text:
             parts.append(text)

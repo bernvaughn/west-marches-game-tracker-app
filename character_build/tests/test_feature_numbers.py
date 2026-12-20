@@ -20,6 +20,7 @@ def feature(**kw):
         "uses_ability": "",
         "recharge": "",
         "level_table": {},
+        "formulas": [],
         "character_class_id": None,
         "subclass": None,
     }
@@ -116,3 +117,29 @@ def test_uses_text_for_a_character():
 def test_feat_row_and_blank_feature_give_empty_numbers():
     assert for_row(row(None, "feat"), state([(1, 5)])) == FeatureNumbers()
     assert for_row(row(feature(), "class"), state([(1, 5)])) == FeatureNumbers()
+
+
+@pytest.mark.story("U774")
+def test_formula_uses_subclass_level_and_follows_the_table():
+    martial_arts = {
+        "columns": ["Martial Arts die"],
+        "rows": [{"level": 1, "values": ["d6"]}, {"level": 5, "values": ["d8"]}],
+    }
+    f = feature(
+        subclass=SimpleNamespace(character_class_id=2),
+        level_table=martial_arts,
+        formulas=[{"name": "Ward HP", "per_level": 2, "ability": "intelligence"}],
+    )
+    result = for_row(row(f, "subclass"), state([(1, 9), (2, 3)]))
+    assert list(result.level_values.items()) == [("Martial Arts die", "d6"), ("Ward HP", "6")]
+    assert result.level_text == "Martial Arts die: d6 · Ward HP: 6"
+    result = for_row(row(f, "subclass"), state([(1, 9), (2, 5)]))
+    assert result.level_text == "Martial Arts die: d8 · Ward HP: 10"
+
+
+@pytest.mark.story("U774")
+def test_formula_without_a_table_shows_summary_for_blank_ability():
+    f = feature(formulas=[{"name": "Temp HP", "per_level": 3, "ability": "wisdom"}])
+    result = for_row(row(f, "species"), state([(1, 3)], wisdom=None))
+    assert result.level_values == {"Temp HP": "3 × level + Wisdom modifier"}
+    assert result.level_text == "Temp HP: 3 × level + Wisdom modifier"

@@ -1,4 +1,4 @@
-"""A feature's uses and level-table text for one character."""
+"""A feature's uses, level-table values and formulas for one character."""
 
 from dataclasses import dataclass, field
 
@@ -16,7 +16,7 @@ class FeatureNumbers:
 
 
 def _feature_level(row, state):
-    """Return the level that picks the table row: the feature's class level, else total."""
+    """Return the feature's class level, or the total level for other features."""
     feature = row.feature
     class_id = None
     if row.source_kind == "class":
@@ -29,21 +29,25 @@ def _feature_level(row, state):
     return state.total
 
 
-def for_row(row, state):
+def for_row(row, state, *, scores=None):
     """Return ``FeatureNumbers`` for one ``build.FeatureRow`` and ``build.BuildState``."""
     feature = row.feature
     if feature is None:
         return FeatureNumbers()
     bonus = build.proficiency_bonus(state.total)
-    scores = numbers.ability_scores(state.character, build=state)
+    if scores is None:
+        scores = numbers.ability_scores(state.character, build=state)
     uses_text = feature_numbers.uses_line(feature, bonus, scores)
     table = feature.level_table
-    chosen = feature_numbers.level_row(table, _feature_level(row, state))
-    if chosen is None:
-        return FeatureNumbers(uses_text=uses_text)
-    values = dict(zip(table["columns"], chosen["values"], strict=True))
+    level = _feature_level(row, state)
+    chosen = feature_numbers.level_row(table, level)
+    values = dict(zip(table["columns"], chosen["values"], strict=True)) if chosen else {}
+    parts = [feature_numbers.level_row_text(table, chosen)] if chosen else []
+    formulas = feature_numbers.formula_values(feature.formulas, level, scores)
+    values.update(formulas)
+    parts.extend(f"{name}: {value}" for name, value in formulas)
     return FeatureNumbers(
         uses_text=uses_text,
         level_values=values,
-        level_text=feature_numbers.level_row_text(table, chosen),
+        level_text=" · ".join(parts),
     )
