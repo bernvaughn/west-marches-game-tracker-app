@@ -1,0 +1,3 @@
+summary = "A new character's AC, max HP and carrying capacity are now worked out for you. You can still set them by hand for an existing character."
+audience = "everyone"
+stories = ["U790"]

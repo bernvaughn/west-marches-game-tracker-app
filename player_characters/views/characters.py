@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
 
+import character_ac.method
 from accounts.features import feature_enabled
 from accounts.mixins import (
     CharacterContextMixin,
@@ -330,6 +331,8 @@ def finish_new_character(request, club, character):
     Exactly what the tail of ``CreateView.post`` used to do, so the guided
     steps and the full form finish identically.
     """
+    if character.armor_class is None:
+        character_ac.method.switch(character, "worked", getattr(request, "membership", None))
     if demo_mode():
         grant_starting_points(character, request.user)
     template = StartingEquipmentTemplate.objects.filter(club=club, is_active=True).first()
