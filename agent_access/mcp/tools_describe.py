@@ -816,7 +816,14 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
     "characters": (
         "Who you are, the club's characters, play copies and awards.",
         None,
-        ("whoami", "list_characters", "get_character", "get_play_copy", "propose_awards"),
+        (
+            "whoami",
+            "list_characters",
+            "get_character",
+            "preview_character",
+            "get_play_copy",
+            "propose_awards",
+        ),
         (),
     ),
     "items": (

@@ -306,6 +306,7 @@ from . import (  # noqa: E402,F401
     tools_option_features,
     tools_pending,
     tools_play_copies,
+    tools_preview,
     tools_quests,
     tools_rotations,
     tools_sessions,
