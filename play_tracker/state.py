@@ -12,6 +12,8 @@ def full_state(snapshot):
         "temp_hp": 0,
         "death": {"success": 0, "fail": 0},
         "spent": {},
+        "on": [],
+        "picked": {},
     }
 
 
@@ -41,6 +43,12 @@ def clean(state, snapshot):
     for key, value in spent_in.items():
         if key in counts:
             spent[key] = min(max(0, _int(value)), counts[key])
+    on_in = state.get("on") if isinstance(state.get("on"), list) else []
+    known = {s["key"] for s in snapshot.get("states", [])}
+    on = [k for k in dict.fromkeys(on_in) if isinstance(k, str) and k in known]
+    options = {p["feature"]: {o["key"] for o in p["options"]} for p in snapshot.get("picks", [])}
+    picked_in = state.get("picked") if isinstance(state.get("picked"), dict) else {}
+    picked = {f: v for f, v in picked_in.items() if f in options and v in options[f]}
     return {
         "hp": hp,
         "temp_hp": max(0, _int(state.get("temp_hp"))),
@@ -49,4 +57,6 @@ def clean(state, snapshot):
             "fail": min(max(0, _int(death.get("fail"))), MAX_DEATH),
         },
         "spent": spent,
+        "on": on,
+        "picked": picked,
     }
