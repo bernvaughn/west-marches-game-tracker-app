@@ -936,6 +936,7 @@ def _build_pages() -> list[Page]:
         P("characters-slips-alice", "alice", _c("characters:slips")),
         P("characters-detail-alice", "alice", _c("characters:detail", "aria.pk")),
         P("characters-setup-alice", "alice", _c("characters:setup", "aria.pk")),
+        P("characters-setup-about-alice", "alice", _c("characters:setup_about", "aria.pk")),
         P("character-choices-alice", "alice", _c("character_build:choices", "aria.pk")),
         P("character-abilities-alice", "alice", _c("character_build:abilities", "aria.pk")),
         P("characters-detail-gm", "gm", _c("characters:detail", "aria.pk")),
