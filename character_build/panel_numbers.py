@@ -51,6 +51,28 @@ def working(number, url=""):
     }
 
 
+def speed_working(character):
+    """Return the display dict of the Speed row, read from the species."""
+    species = character.species_option
+    speed = species.speed if species is not None else None
+    if species is None:
+        label, detail = "Species", "Choose a species to see a speed."
+    elif speed is None:
+        label, detail = f"Species: {species.name}", "The club has not set a speed for this species."
+    else:
+        label, detail = f"Species: {species.name}", "Features that change speed are not counted."
+    text = DASH if speed is None else f"{speed} ft"
+    return {
+        "label": "Speed",
+        "total_text": text,
+        "base": {"label": label, "value_text": text, "detail": detail},
+        "lines": [],
+        "adjustment": None,
+        "advantage": None,
+        "adjust_url": "",
+    }
+
+
 def context(request, character):
     """Return the template context for _panel_numbers.html."""
     all_numbers = numbers.sheet_numbers(character)
@@ -81,7 +103,7 @@ def context(request, character):
         "character": character,
         "groups": [
             {"title": "Ability scores", "numbers": build(abilities), "link": link},
-            {"title": "Combat", "numbers": build(combat)},
+            {"title": "Combat", "numbers": [*build(combat), speed_working(character)]},
         ],
         "skills": {"title": "Skills and saves", "numbers": build(skills)},
     }
