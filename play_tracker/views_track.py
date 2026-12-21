@@ -23,6 +23,7 @@ BOX_OPS = {"spend", "restore", "spend_dice"}
 TRADE_OPS = {"trade"}
 DEATH_OPS = {"death_mark", "death_clear"}
 TEMP_OPS = {"temp_hp"}
+GAIN_OPS = {"gain_temp"}
 STATE_OPS = {"state_on", "state_off"}
 
 
@@ -175,6 +176,17 @@ def _plan(request, tracker, current, snapshot):
     if op in TEMP_OPS:
         amount = _amount(request, 0)
         return K.TEMP_HP, None, "pc-hp", f"Temp HP {amount}", lambda s: actions.set_temp(s, amount)
+    if op in GAIN_OPS:
+        box = next((b for b in tracker.boxes if b.key == request.POST.get("box")), None)
+        if box is None or box.temp_hp < 1:
+            raise BadRequest("This box gives no temp HP.")
+        return (
+            K.TEMP_HP,
+            box,
+            f"pc-box-{box.key}",
+            f"Gain {box.temp_hp} temp HP from {box.label}",
+            lambda s: actions.gain_temp(s, box.temp_hp),
+        )
     if op in BOX_OPS:
         box = next((b for b in tracker.boxes if b.key == request.POST.get("box")), None)
         if box is None:

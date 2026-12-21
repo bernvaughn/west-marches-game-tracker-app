@@ -10,7 +10,7 @@ from accounts.dashboard_providers import is_consumable
 from character_build import build as build_module
 from character_build import choices, numbers
 from character_build import feature_numbers as build_feature_numbers
-from character_options import feature_numbers, rules
+from character_options import feature_numbers, movement, rules
 from character_options.editions import club_edition
 from core import request_memo
 from items.models import Item
@@ -40,6 +40,7 @@ class Box:
     restore_with: dict = field(default_factory=dict)
     resource: str = ""
     die: str = ""
+    temp_hp: int = 0
 
 
 @dataclass(frozen=True)
@@ -239,6 +240,7 @@ def _feature_boxes(character, state):
                 restore_with=dict(feature.restore_with or {}),
                 resource=feature.resource,
                 die=die,
+                temp_hp=build_feature_numbers.temp_hp_gain(feature, bonus)[0],
             )
         )
     boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 5))
@@ -352,6 +354,8 @@ def _reference(character, state, shown):
             }
         )
     species = character.species_option
+    size = movement.character_size(character)
+    speeds = movement.speed_rows(species) if species else []
     features = []
     active = []
     for row in build_module.active_features(character, build=state):
@@ -376,6 +380,8 @@ def _reference(character, state, shown):
         "initiative": format_modifier(shown[("initiative", "")].total),
         "passive_perception": shown[("passive_perception", "")].total,
         "speed": species.speed if species is not None else None,
+        "size": None if size["needs_pick"] else size["text"] or None,
+        "speeds": [{"label": row["label"], "feet": row["feet"]} for row in speeds],
         "abilities": abilities,
         "features": features,
         "active_features": active,

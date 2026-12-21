@@ -34,7 +34,10 @@ AMOUNTS = [
     ("advantage", "Advantage on the roll"),
     ("flat_base", "Flat base AC (no Dexterity)"),
     ("resistance", "Resistance"),
+    ("proficiency_times", "Proficiency bonus times the value (1 to 5)"),
 ]
+PROFICIENCY_TIMES_MAX = 5
+TEMP_HP_FIXED_MAX = 20
 CASTER_AMOUNTS = [
     ("full_caster", "Full caster"),
     ("half_caster", "Half caster"),
@@ -160,6 +163,8 @@ register_target("pact_slots", "Pact slots")
 register_target(
     "resistance", "Damage resistance", keys=rules.DAMAGE_TYPE_KEYS, key_labels=rules.DAMAGE_TYPES
 )
+register_target("temp_hp", "Temp HP")
+_TEMP_HP_AMOUNTS = frozenset({"fixed", "proficiency_times"})
 _AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod", "flat_base"})
 _AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield"})
 
@@ -285,12 +290,28 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
         errors.append("Spellcasting always applies.")
     if target is not None and target.key == "resistance" and condition != "always":
         errors.append("Damage resistance always applies.")
+    if target is not None and target.key == "temp_hp":
+        errors.extend(_temp_hp_errors(effect, source_kind, amount, condition))
     cap = effect.get("cap")
     if cap is not None:
         if target is not None and not target.cap:
             errors.append("Only an ability effect has a cap.")
         elif not _is_int(cap) or not CAP_MIN <= cap <= CAP_MAX:
             errors.append(f"The cap is {CAP_MIN} to {CAP_MAX}.")
+    return errors
+
+
+def _temp_hp_errors(effect, source_kind, amount, condition):
+    errors = []
+    if source_kind != "feature":
+        errors.append("Temp HP is only for a feature.")
+    if amount is not None and amount not in _TEMP_HP_AMOUNTS:
+        errors.append("Temp HP uses a fixed number or the proficiency bonus times a value.")
+    value = effect.get("value", 0)
+    if amount == "fixed" and _is_int(value) and not 1 <= value <= TEMP_HP_FIXED_MAX:
+        errors.append(f"Fixed temp HP is a whole number from 1 to {TEMP_HP_FIXED_MAX}.")
+    if condition != "always":
+        errors.append("Temp HP always applies.")
     return errors
 
 
@@ -365,6 +386,11 @@ def _amount_errors(effect, amount, target, condition="always"):
     if amount == "flat_base":
         if not _is_int(value) or not 1 <= value <= VALUE_MAX:
             errors.append(f"A flat base AC is a whole number from 1 to {VALUE_MAX}.")
+    elif amount == "proficiency_times":
+        if not _is_int(value) or not 1 <= value <= PROFICIENCY_TIMES_MAX:
+            errors.append(
+                f"The proficiency multiple is a whole number from 1 to {PROFICIENCY_TIMES_MAX}."
+            )
     elif amount in VALUE_AMOUNTS:
         if not _is_int(value) or value == 0 or not VALUE_MIN <= value <= VALUE_MAX:
             errors.append(f"The value is a whole number from {VALUE_MIN} to {VALUE_MAX}, not 0.")
@@ -392,6 +418,8 @@ def _amount_errors(effect, amount, target, condition="always"):
             errors.append("Advantage on a save needs the condition while the feature is on.")
         elif amount == "advantage" and target_key not in ("initiative", "save"):
             errors.append("Advantage is only for initiative.")
+        if amount == "proficiency_times" and target_key != "temp_hp":
+            errors.append("Proficiency times is only for temp HP.")
         if amount == "resistance" and target_key != "resistance":
             errors.append("Resistance is only for damage resistance.")
         if target_key == "resistance" and amount != "resistance":
@@ -441,6 +469,8 @@ def _describe_plain(effect, target, amount, value):
     subject = _subject(target, effect.get("key", ""))
     if target.key == "ac_base":
         return _describe_ac_base(effect, amount, value)
+    if target.key == "temp_hp":
+        return f"Temp HP {_temp_hp_text(amount, value)}"
     if target.key == "spellcasting":
         return f"Spellcasting ability {subject}, {_CASTER_TEXT.get(amount, amount)}"
     if amount == "proficient":
@@ -452,6 +482,12 @@ def _describe_plain(effect, target, amount, value):
     if amount == "resistance":
         return f"Resistance to {subject} damage"
     return f"{subject} {_amount_text(effect, amount, value)}"
+
+
+def _temp_hp_text(amount, value):
+    if amount == "proficiency_times":
+        return f"{value} x proficiency bonus"
+    return str(value)
 
 
 def _describe_ac_base(effect, amount, value):
