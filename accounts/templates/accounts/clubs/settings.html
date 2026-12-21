@@ -48,7 +48,7 @@
     {% else %}
     <button type="submit" class="btn btn-danger">Turn off and save</button>
     {% endif %}
-    <a href="{% url 'accounts:club_settings' club.slug %}#features" class="btn btn-outline-secondary">Cancel</a>
+    <a href="{% url 'accounts:club_settings' club.slug %}" class="btn btn-outline-secondary">Cancel</a>
   </div>
 {% if features_confirm_all %}</div>{% else %}</form>{% endif %}
 {% include "components/card_close.html" %}
