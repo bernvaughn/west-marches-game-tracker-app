@@ -464,7 +464,15 @@ def check_width(server, width, spec, browser, password: str | None = None):
             if cancel:
                 confirm.get_by_role("link", name="Cancel").click()
                 page.wait_for_load_state("networkidle")
-                page.reload(wait_until="networkidle")
+                hidden = not confirm.is_visible()
+                ctrl(
+                    f"Cancel hides the confirm card for {label} (bug 01a299e6-02e2)",
+                    "confirm card hidden",
+                    "hidden" if hidden else "still visible",
+                    ok=hidden,
+                )
+                # A reload here would re-POST the answer page, so use a fresh GET.
+                page.goto(base_url + SETTINGS_PATH, wait_until="networkidle")
                 check_switch(feature, True)
             else:
                 save_settings(
@@ -600,7 +608,7 @@ def check_width(server, width, spec, browser, password: str | None = None):
             club_home,
         )
         follow(
-            page.get_by_role("link", name="Starting equipment templates"),
+            page.locator("main").get_by_role("link", name="Starting equipment templates"),
             "starting equipment templates",
         )
         for link in page.locator("#other-settings a").all():
@@ -827,7 +835,14 @@ def main(argv=None) -> int:
                         closing(sqlite3.connect(db_path)) as target,
                     ):
                         source.backup(target)
-                    env = {**seed_env, **spec.env, "DATABASE_PATH": str(db_path)}
+                    env = {
+                        **seed_env,
+                        **spec.env,
+                        "DATABASE_PATH": str(db_path),
+                        "DJANGO_CACHE_LOCATION": str(
+                            Path(work_dir) / f"cache-{spec.letter}-{width}"
+                        ),
+                    }
                     password = env.get("DEMO_PASSWORD")
                     label = f"{spec.letter.upper()}: {spec.name} @{width}"
                     try:
