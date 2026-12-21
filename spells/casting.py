@@ -11,8 +11,8 @@ from character_build import numbers
 from character_options import rules, spell_slots
 from character_options.editions import DEFAULT_EDITION
 from character_options.models import Feat
+from core.formatting import DASH, format_modifier
 
-DASH = "—"
 _SLOT_KINDS = (spell_slots.FULL, spell_slots.HALF, spell_slots.THIRD)
 _ABILITY_LABELS = {key: label for key, _short, label in rules.ABILITIES}
 _KIND_TEXT = {
@@ -191,10 +191,6 @@ def max_spell_level(source, *, build=None):
     return max((n for n, count in enumerate(row, start=1) if count), default=0)
 
 
-def _signed(total):
-    return DASH if total is None else f"{total:+d}"
-
-
 def own_number(spell, source, sheet_numbers):
     """Return the character's own number for a spell, such as "+7 to hit".
 
@@ -204,7 +200,7 @@ def own_number(spell, source, sheet_numbers):
     parts = []
     if spell.attack:
         number = sheet_numbers.get(("spell_attack", source.key))
-        parts.append(f"{_signed(number.total if number else None)} to hit")
+        parts.append(f"{format_modifier(number.total if number else None)} to hit")
     if spell.save_ability:
         number = sheet_numbers.get(("spell_dc", source.key))
         total = DASH if number is None or number.total is None else number.total

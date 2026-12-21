@@ -4,10 +4,11 @@ import re
 from dataclasses import asdict, dataclass
 
 from character_options.editions import club_edition
+from core.formatting import MINUS
 from items import weapons
 from items.models import Item
 from ledger.services import item_quantities
-from player_characters.sheet import MINUS, ability_modifier, format_modifier
+from player_characters.sheet import ability_modifier, format_modifier
 
 from . import build as build_module
 from . import numbers
