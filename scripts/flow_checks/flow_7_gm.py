@@ -1408,6 +1408,7 @@ def run_width(browser, width: int, height: int) -> tuple[list[Recorder], list[st
                         traceback.print_exc(limit=3)
 
                 section(player, "player message", player_message, player)
+                section(player, "player reward request", player_reward_request, player)
                 section(player, "player stock request", player_stock, player)
                 try:
                     state = player_before(player)
