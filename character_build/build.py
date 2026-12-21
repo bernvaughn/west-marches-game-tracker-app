@@ -331,7 +331,7 @@ def assemble(
     class_first = {cl.character_class.pk: cl.is_first for cl in levels}
 
     def slots_for(feature):
-        if not feature.choice_kind:
+        if not feature.choice_kind or feature.choice_timing in ("use", "long_rest"):
             return []
         pickable = _slot_pickable(feature, subclasses, feats)
         return [
