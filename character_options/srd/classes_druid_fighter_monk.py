@@ -297,6 +297,10 @@ FIGHTER = SrdClass(
             1,
             "Use the mastery properties of three kinds of Simple or Martial weapons. Change "
             "one choice after a Long Rest. More kinds at higher levels.",
+            choice_kind="mastery",
+            choice_count=0,
+            choice_count_kind="table",
+            choice_from=(),
             level_table=_table(["Weapon Mastery"], (1, "3"), (4, "4"), (10, "5"), (16, "6")),
         ),
         _f(

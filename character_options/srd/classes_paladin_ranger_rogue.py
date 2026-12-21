@@ -124,6 +124,10 @@ PALADIN = SrdClass(
             1,
             "Use the mastery properties of two kinds of weapons you are proficient with. You "
             "can change them after a Long Rest.",
+            choice_kind="mastery",
+            choice_count=2,
+            choice_count_kind="fixed",
+            choice_from=(),
         ),
         _style(
             "Gain a Fighting Style feat. Instead, you can take Blessed Warrior: learn two "
@@ -315,6 +319,10 @@ RANGER = SrdClass(
             1,
             "Use the mastery properties of two kinds of weapons you are proficient with. You "
             "can change them after a Long Rest.",
+            choice_kind="mastery",
+            choice_count=2,
+            choice_count_kind="fixed",
+            choice_from=(),
         ),
         F(
             "Deft Explorer",
@@ -520,6 +528,10 @@ ROGUE = SrdClass(
             1,
             "Use the mastery properties of two kinds of weapons you are proficient with. You "
             "can change them after a Long Rest.",
+            choice_kind="mastery",
+            choice_count=2,
+            choice_count_kind="fixed",
+            choice_from=(),
         ),
         F(
             "Cunning Action",
