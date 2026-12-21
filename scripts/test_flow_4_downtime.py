@@ -1,10 +1,16 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_4_downtime.py."""
 
+import pytest
+
 from scripts.flow_checks.flow_4_downtime import (
+    COST_HIGH,
+    FORCE_CLOSE_ROLL,
     SEED_EXTRAS,
     dt_points,
     first_int,
+    normalize,
     parse_result_pk,
+    reward_delta,
     wait_until,
 )
 
@@ -43,5 +49,22 @@ def test_wait_until_returns_value_or_none():
 def test_seed_extras_is_valid_python():
     compile(SEED_EXTRAS, "<seed_extras>", "exec")
     assert "Work at a bakery" not in SEED_EXTRAS
-    assert "Copy a manuscript" in SEED_EXTRAS
+    assert f'name="{COST_HIGH}", cost=9' in SEED_EXTRAS
     assert "Future dig" in SEED_EXTRAS
+
+
+@pytest.mark.story("D11")
+def test_normalize_reward_table_and_result_spacing():
+    assert normalize("20 sp,\n   2 x Sweet roll") == "20 sp, 2 x Sweet roll"
+
+
+@pytest.mark.story("D11")
+def test_reward_delta_reads_coins_items_and_no_reward():
+    assert reward_delta("1 gp 5 sp, 2 x Sweet roll") == (150, {"Sweet roll": 2})
+    assert reward_delta("1 x Loaf of bread") == (0, {"Loaf of bread": 1})
+    assert reward_delta("Nothing") == (0, {})
+
+
+@pytest.mark.story("D11")
+def test_forced_roll_snippet_is_valid_python():
+    compile(FORCE_CLOSE_ROLL.replace("__PK__", "1"), "<force_close_roll>", "exec")

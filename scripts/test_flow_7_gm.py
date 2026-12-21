@@ -5,6 +5,7 @@ from scripts.flow_checks.flow_7_gm import (
     expected_for,
     filter_expected,
     money,
+    pk_in,
 )
 
 
@@ -102,3 +103,10 @@ def test_batch_text_output_for_1_and_2_grants():
         "((document.querySelector('#app-modal .modal-footer')||{}).innerText||'')"
         ".includes('Batch: 2 grants')"
     )
+
+
+def test_pk_in_reads_the_request_id_from_a_reward_link():
+    assert pk_in("/c/demo/rewards/requests/12/grant/") == "12"
+    assert pk_in("/c/demo/rewards/requests/3/decline/") == "3"
+    assert pk_in("/c/demo/accounts/messages/") == ""
+    assert pk_in(None) == ""

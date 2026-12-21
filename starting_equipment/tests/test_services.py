@@ -120,10 +120,12 @@ class TestApplyStartingEquipment:
         class_line,
         bg_entry,
         bg_line,
-        level_coins,
         game_master_user,
     ):
-        """Level 1 character does NOT get level coins."""
+        """Level 1 character does NOT get level coins, even if a level 1 row exists."""
+        from starting_equipment.models import StartingEquipmentLevelCoins
+
+        StartingEquipmentLevelCoins.objects.create(template=template, level=1, coins_cp=9999)
 
         result = apply_starting_equipment(character_with_class_bg, template, game_master_user)
         entry = result.entry

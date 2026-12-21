@@ -18,7 +18,15 @@ from starting_equipment.models import (
 )
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotUndoable,
+    DiffRow,
+    fmt_value,
+    is_whole,
+    reject_unknown,
+)
 from .starting_common import (
     CLASS_SPEC,
     active_template,
@@ -56,12 +64,8 @@ MIN_LEVEL = 1
 MAX_LEVEL = 20
 
 
-def _is_int(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
 def range_label(min_level, max_level) -> str:
-    if _is_int(min_level) and _is_int(max_level):
+    if is_whole(min_level) and is_whole(max_level):
         return f"levels {min_level}-{max_level}"
     return "levels ?-?"
 
@@ -107,14 +111,14 @@ def resolve_template_for_validate(club, raw: dict):
     """
     if "template_id" in raw:
         template_id = raw["template_id"]
-        if not _is_int(template_id):
+        if not is_whole(template_id):
             raise ChangeInvalid("template_id must be a whole number.")
         template = StartingEquipmentTemplate.objects.for_club(club).filter(pk=template_id).first()
         if template is None:
             name = raw.get("template_name") or f"id={template_id}"
             raise ChangeInvalid(f'The template "{name}" no longer exists in this club.')
         given_active = raw.get("active_template_id")
-        if given_active is not None and not _is_int(given_active):
+        if given_active is not None and not is_whole(given_active):
             raise ChangeInvalid("active_template_id must be a whole number.")
         return template, given_active
 
@@ -126,9 +130,7 @@ def validate(club, raw: dict) -> dict:
     """Validate a class entry proposal; returns the cleaned, stored payload."""
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
-    unknown = set(raw) - ALLOWED_KEYS
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, ALLOWED_KEYS)
 
     class_name = raw.get("class_name")
     if not isinstance(class_name, str) or not class_name.strip():
@@ -137,9 +139,9 @@ def validate(club, raw: dict) -> dict:
 
     min_level = raw.get("min_level")
     max_level = raw.get("max_level")
-    if not _is_int(min_level):
+    if not is_whole(min_level):
         raise ChangeInvalid("min_level must be a whole number between 1 and 20.")
-    if not _is_int(max_level):
+    if not is_whole(max_level):
         raise ChangeInvalid("max_level must be a whole number between 1 and 20.")
     if not MIN_LEVEL <= min_level <= MAX_LEVEL:
         raise ChangeInvalid("min_level must be between 1 and 20.")
@@ -149,7 +151,7 @@ def validate(club, raw: dict) -> dict:
         raise ChangeInvalid("min_level must be at most max_level.")
 
     coins_cp = raw.get("coins_cp")
-    if not _is_int(coins_cp):
+    if not is_whole(coins_cp):
         raise ChangeInvalid("coins_cp must be a whole number.")
     if coins_cp < 0 or coins_cp > MAX_INT:
         raise ChangeInvalid("coins_cp must be between 0 and 2147483647.")
@@ -157,7 +159,7 @@ def validate(club, raw: dict) -> dict:
     lines = validate_lines(club, raw.get("lines"), allow_refs=True)
 
     entry_id = raw.get("entry_id")
-    if entry_id is not None and not _is_int(entry_id):
+    if entry_id is not None and not is_whole(entry_id):
         raise ChangeInvalid("entry_id must be a whole number.")
 
     named_template = raw.get("template")
@@ -471,8 +473,8 @@ def _unsaved_entry(
         class_option=class_option,
         coins_cp=coins_cp or 0,
         gold_option_cp=gold_option_cp,
-        min_level=min_level if _is_int(min_level) else 1,
-        max_level=max_level if _is_int(max_level) else 20,
+        min_level=min_level if is_whole(min_level) else 1,
+        max_level=max_level if is_whole(max_level) else 20,
     )
 
 

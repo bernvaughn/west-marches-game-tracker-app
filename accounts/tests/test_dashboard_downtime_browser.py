@@ -15,8 +15,9 @@ from unittest import mock
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
-from accounts.models import Club
+from accounts.models import Club, User
 from conftest import csp_violations
+from tests.browser import new_page, session_cookie
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
@@ -42,20 +43,6 @@ def _reset_to_aria(client):
     )
 
 
-def _login(page, live_server):
-    """Log in server-side and hand the session cookie to the browser."""
-    from django.contrib.auth import get_user_model
-    from django.test import Client
-
-    # Playwright's sync API runs an event loop, so Django needs this opt-out for ORM calls.
-    with mock.patch.dict(os.environ, {"DJANGO_ALLOW_ASYNC_UNSAFE": "true"}):
-        client = Client()
-        client.force_login(get_user_model().objects.get(email=DEMO_PLAYER_EMAIL))
-    page.context.add_cookies(
-        [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": live_server.url}]
-    )
-
-
 @pytest.mark.browser
 @pytest.mark.django_db
 def test_dashboard_switch_character(live_server, client):
@@ -65,15 +52,12 @@ def test_dashboard_switch_character(live_server, client):
         # Reseed and reset selection to Aria before each width.
         _seed_demo()
         _reset_to_aria(client)
+        session = session_cookie(User.objects.get(email=DEMO_PLAYER_EMAIL))
 
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            context = browser.new_context(viewport={"width": width, "height": 800})
-            page = context.new_page()
+            browser, page = new_page(pw, live_server, session, width=width)
             page.on("pageerror", lambda err: errors.append(str(err)))
             try:
-                _login(page, live_server)
-
                 page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/dashboard/")
                 page.wait_for_load_state("networkidle")
 
@@ -129,7 +113,6 @@ def test_dashboard_switch_character(live_server, client):
                     f"Other character Aria Windrunner should appear in Switch menu at width {width}"
                 )
             finally:
-                context.close()
                 browser.close()
 
     assert not errors, f"Unexpected page errors: {errors}"
@@ -166,16 +149,13 @@ def _run_tooltip_race_test(live_server, viewport_width, setup_fn, race_fn, test_
         test_name: description for error messages
     """
     _seed_demo()
+    session = session_cookie(User.objects.get(email=DEMO_PLAYER_EMAIL))
 
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": viewport_width, "height": 800})
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session, width=viewport_width)
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            _login(page, live_server)
-
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
             page.wait_for_load_state("networkidle")
 
@@ -203,7 +183,6 @@ def _run_tooltip_race_test(live_server, viewport_width, setup_fn, race_fn, test_
 
             assert not errors, f"{test_name}: Unexpected page errors: {errors}"
         finally:
-            context.close()
             browser.close()
 
 
@@ -423,7 +402,6 @@ def test_csp_violation_is_detected(live_server, _csp_guard):
             violations = csp_violations(_csp_guard)
             assert len(violations) > 0, f"Expected CSP violation, got: {_csp_guard}"
         finally:
-            context.close()
             browser.close()
 
     # Clear so the autouse fixture teardown does not fail this test.

@@ -1,0 +1,2 @@
+{% load humanize %}
+<p id="edit-xp-total" class="mb-2">XP: {% if xp is None %}No XP yet{% else %}{{ xp|intcomma }}{% endif %}</p>

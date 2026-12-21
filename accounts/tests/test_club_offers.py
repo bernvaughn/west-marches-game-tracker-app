@@ -152,6 +152,24 @@ def test_post_accept_makes_membership_with_roles(club, club_admin, other_user, l
     assert offer.status == JoinRequest.Status.APPROVED
 
 
+@pytest.mark.story("U861")
+@pytest.mark.parametrize(("required", "level", "xp"), [(True, 5, 6500), (False, None, None)])
+def test_offer_character_starts_at_base_xp(
+    club, club_admin, other_user, login, required, level, xp
+):
+    club.starting_level = 5
+    club.require_starting_level = required
+    club.save(update_fields=["starting_level", "require_starting_level"])
+    offer = make_offer(club, other_user, club_admin, character_name="Borin")
+
+    response = login(other_user).post(reverse("offer_accept", args=[offer.pk]))
+
+    assert response.status_code == 302
+    character = Character.objects.get(club=club, owner__user=other_user, name="Borin")
+    assert character.level == level
+    assert character.xp == xp
+
+
 @pytest.mark.story("U558")
 def test_post_decline(club, club_admin, other_user, login):
     offer = make_offer(club, other_user, club_admin)

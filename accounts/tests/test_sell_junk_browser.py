@@ -8,7 +8,6 @@ silently doing nothing. Covers /c/<club>/accounts/dashboard/ at 1280 and 390 px.
 import re
 
 import pytest
-from django.test import Client
 from playwright.sync_api import expect, sync_playwright
 
 from accounts.models import Club, Membership, User
@@ -17,13 +16,7 @@ from ledger.services import Line, available_coins, record
 from player_characters.junk import set_junk
 from player_characters.models import Character
 from shops.models import Rotation, Shop
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
+from tests.browser import new_page, session_cookie
 
 
 def _seed(club: Club):
@@ -50,20 +43,15 @@ def _seed(club: Club):
 def test_dashboard_sell_junk_nothing_ticked_shows_error(live_server, club, width):
     """Submit the dashboard Sell junk modal with no row ticked: visible error."""
     user, shop, character, item = _seed(club)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     before_coins = available_coins(character)
 
     console_errors = []
     error_statuses = []
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
-            context = browser.new_context(viewport={"width": width, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
             page.on(
                 "console",
                 lambda m: console_errors.append(m.text) if m.type == "error" else None,
@@ -113,16 +101,11 @@ def test_dashboard_sell_junk_nothing_ticked_shows_error(live_server, club, width
 def test_todo_sell_row_sells_and_card_reloads(live_server, club, width):
     """Sell from the to-do row: the modal frame survives and the card drops the row."""
     user, shop, character, item = _seed(club)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
-            context = browser.new_context(viewport={"width": width, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
             page.goto(f"{live_server.url}/c/{club.slug}/accounts/dashboard/")
             page.wait_for_load_state("networkidle")
 

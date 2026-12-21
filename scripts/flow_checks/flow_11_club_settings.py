@@ -24,17 +24,20 @@ No real mail is ever sent: run B routes Resend traffic to a closed proxy and
 keeps at most one send per server, well under the 5-per-hour-per-club limit.
 
 The script exits 1 on any problem. Bugs are filed separately as children of
-epic 01a24478-1f4f-7eff-9c24-27b74dc54314 (at most two).
+epic 01a298e7-1e6b-79eb-9065-86c89930e14d (at most two).
 """
 
 from __future__ import annotations
 
 import argparse
 import secrets
+import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
+from time import monotonic
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
@@ -46,11 +49,13 @@ from scripts.flow_check_lib import (  # noqa: E402
     fresh_demo_db,
     launch_browser,
     login,
+    pass_two_factor_setup,
+    poll,
     run_server,
 )
 
 FLOW = "11"
-EPIC = "01a24478-1f4f-7eff-9c24-27b74dc54314"
+EPIC = "01a298e7-1e6b-79eb-9065-86c89930e14d"
 
 BASE = "/c/demo"
 SETTINGS_PATH = BASE + "/accounts/settings/"
@@ -96,7 +101,12 @@ RUNS: tuple[RunSpec, ...] = (
     RunSpec(
         "b",
         "B: dummy key + closed proxy (email on, send fails)",
-        {"RESEND_API_KEY": DUMMY_KEY, "HTTPS_PROXY": CLOSED_PROXY, "ALL_PROXY": CLOSED_PROXY},
+        {
+            "RESEND_API_KEY": DUMMY_KEY,
+            "HTTPS_PROXY": CLOSED_PROXY,
+            "ALL_PROXY": CLOSED_PROXY,
+            "NO_PROXY": "127.0.0.1,localhost",
+        },
         True,
         False,
     ),
@@ -168,8 +178,13 @@ def check_width(server, width, spec, browser, password: str | None = None):
     rec = Recorder()
     rec.attach(page)
     login(page, base_url, "admin", password)
-    http_seen: list = []
-    page.on("response", lambda r: http_seen.append(r))
+    page.set_default_timeout(10_000)
+    if "/two-factor/setup/" in page.url:
+        pass_two_factor_setup(page)
+        page.get_by_role("link", name="Continue", exact=True).click()
+        poll(page, "!window.location.pathname.includes('/two-factor/')")
+
+    save = page.locator("#club-settings-form .wm-save-bar button.btn-primary")
 
     def ctrl(control, expected, actual, ok=True, url=settings):
         rec.check(FLOW, url, control, expected, actual=actual, ok=ok)
@@ -188,14 +203,51 @@ def check_width(server, width, spec, browser, password: str | None = None):
                 ok=False,
             )
 
-    def wait_card_alert(card, kind="success", timeout=5000):
-        cls = "alert-success" if kind == "success" else "alert-danger"
-        el = card.locator(f".{cls}").first
-        try:
-            el.wait_for(timeout=timeout)
-        except Exception:
-            pass
-        return el
+    def save_settings(label, button=save, *, feature_message=""):
+        status = post_status(page, SETTINGS_PATH, button)
+        page.wait_for_load_state("networkidle")
+        ctrl(f"{label} save", "302", status, ok=status == 302)
+        flash = page.locator(".alert-success").filter(has_text="Club settings saved.")
+        ctrl(
+            f"{label} saved flash",
+            "Club settings saved.",
+            flash.all_text_contents(),
+            ok=flash.first.is_visible(),
+        )
+        if feature_message:
+            ctrl(
+                f"{label} feature flash",
+                feature_message,
+                flash.all_text_contents(),
+                ok=flash.filter(has_text=feature_message).first.is_visible(),
+            )
+        page.reload(wait_until="networkidle")
+
+    def check_value(field, expected):
+        value = field.input_value()
+        ctrl(field.get_attribute("name"), expected, value, ok=value == expected)
+
+    def check_switch(field, expected):
+        value = field.is_checked()
+        ctrl(field.get_attribute("name"), expected, value, ok=value == expected)
+
+    def follow(link, label, expected_url=None):
+        href = link.get_attribute("href")
+        with page.expect_response(
+            lambda response: (
+                response.request.method == "GET" and response.request.is_navigation_request()
+            ),
+        ) as info:
+            link.click()
+        page.wait_for_load_state("networkidle")
+        status = info.value.status
+        ctrl(
+            label,
+            expected_url or f"GET {href} 2xx",
+            f"{page.url}: HTTP {status}",
+            ok=200 <= status < 300 and (expected_url is None or page.url == expected_url),
+        )
+        page.goto(settings, wait_until="networkidle")
 
     def assert_no_internals_visible():
         """Template/view internals must never reach rendered text."""
@@ -214,7 +266,7 @@ def check_width(server, width, spec, browser, password: str | None = None):
         ok = resp is not None and resp.status < 400
         actual = f"HTTP {resp.status}" if resp is not None else "no response"
         ctrl("settings page loads", "2xx/3xx", actual, ok=ok)
-        primary = page.locator("button.btn-primary")
+        primary = page.locator("#club-settings-form button.btn-primary")
         if primary.count():
             primary_text = primary.first.inner_text().strip()
         else:
@@ -297,260 +349,278 @@ def check_width(server, width, spec, browser, password: str | None = None):
             ok=sel_text == "-- Select an admin --" or "gm@example.com" in sel_text,
         )
 
-    # ---- 3. time zone: pick a new zone, save, keep after reload ----
     def _time_zone():
-        tz_card = card_with(page, "select[name=timezone]")
-        tz_select = tz_card.locator("select[name=timezone]")
-        tz_select.select_option(NEW_TIMEZONE)
-        status = post_status(page, SETTINGS_PATH, page.locator(".wm-save-bar button.btn-primary"))
-        page.wait_for_load_state("networkidle")
-        ctrl("time zone save responds 302", "302", str(status), ok=status == 302)
-        saved = page.locator(".alert-success:has-text('Club settings saved.')")
-        ctrl(
-            "time zone saved flash",
-            "'Club settings saved.'",
-            "present" if saved.count() else "missing",
-            ok=saved.count() >= 1,
-        )
-        page.goto(settings, wait_until="networkidle")
-        tz_select = card_with(page, "select[name=timezone]").locator("select[name=timezone]")
-        value = tz_select.input_value()
-        ctrl("time zone kept after reload", NEW_TIMEZONE, value, ok=value == NEW_TIMEZONE)
+        field = page.locator("select[name=timezone]")
+        field.select_option(NEW_TIMEZONE)
+        save_settings("time zone")
+        check_value(field, NEW_TIMEZONE)
 
-    # ---- 4. weight: toggle, save, keep after reload ----
     def _weight():
-        w_card = card_with(page, "input[name=count_coin_weight]")
-        cb = w_card.locator("input[name=count_coin_weight]")
-        was_checked = cb.is_checked()
-        if was_checked:
-            cb.uncheck()
-        else:
-            cb.check()
-        status = post_status(page, SETTINGS_PATH, page.locator(".wm-save-bar button.btn-primary"))
-        page.wait_for_load_state("networkidle")
-        ctrl("weight save responds 302", "302", str(status), ok=status == 302)
-        saved = page.locator(".alert-success:has-text('Club settings saved.')")
-        ctrl(
-            "weight settings saved flash",
-            "'Club settings saved.'",
-            "present" if saved.count() else "missing",
-            ok=saved.count() >= 1,
-        )
-        page.goto(settings, wait_until="networkidle")
-        cb = card_with(page, "input[name=count_coin_weight]").locator(
-            "input[name=count_coin_weight]"
-        )
-        now = cb.is_checked()
-        ctrl(
-            "weight kept after reload",
-            "toggled value kept",
-            f"checked={now}",
-            ok=now == (not was_checked),
-        )
+        field = page.locator("input[name=count_coin_weight]")
+        checked = not field.is_checked()
+        field.set_checked(checked)
+        save_settings("weight")
+        check_switch(field, checked)
 
-    # ---- 5. contact email: valid, invalid, clear ----
-    def _contact():
-        c_card = card_with(page, "#id_contact_email")
-        c_input = c_card.locator("#id_contact_email")
-
-        c_input.fill(VALID_EMAIL)
-        before = len(http_seen)
-        c_card.locator("button[type=submit]").click()
-        page.wait_for_timeout(500)
-        c_card = card_with(page, "#id_contact_email")
-        alert = wait_card_alert(c_card, "success")
-        alert_text = alert.text_content() if alert.count() else ""
-        ok = "Contact email saved." in alert_text and VALID_EMAIL in alert_text
-        ctrl(
-            "contact email saved alert",
-            "'Contact email saved.' + address",
-            alert_text,
-            ok=ok,
-        )
-        post = [
-            r.status
-            for r in http_seen[before:]
-            if r.request.method == "POST" and r.url.endswith(CONTACT_PATH)
+    def _ability_scores():
+        methods = [
+            page.locator(f"#id_{name}_on") for name in ("roll", "array", "point_buy", "free")
         ]
+        roll, array, *_ = methods
+        array.check()
+        roll.uncheck()
+        budget = page.locator("#id_point_buy_budget")
+        formula = page.locator("#id_roll_formula")
+        budget.fill("30")
+        formula.fill("3d6")
+        save_settings("ability scores")
+        check_switch(roll, False)
+        check_value(budget, "30")
+        check_value(formula, "3d6")
+        saved_formula = page.get_by_text("Saved formula: 3d6.", exact=True)
         ctrl(
-            "contact email save answers 200",
-            "200",
-            ", ".join(map(str, post)) or "none",
-            ok=not post or 200 in post,
+            "saved roll formula",
+            "Saved formula: 3d6.",
+            saved_formula.all_text_contents(),
+            ok=saved_formula.is_visible(),
         )
-        val = c_card.locator("#id_contact_email").input_value()
-        ctrl("contact input shows new address", VALID_EMAIL, val, ok=val == VALID_EMAIL)
+
+        original = [field.is_checked() for field in methods]
+        for field in methods:
+            field.uncheck()
+        zone = page.locator("select[name=timezone]")
+        zone.select_option("UTC")
+        status = post_status(page, SETTINGS_PATH, save)
+        page.wait_for_load_state("networkidle")
+        ctrl("all methods off", "200", status, ok=status == 200)
+        for text in ("Nothing was saved", "Turn on at least one method."):
+            visible = page.get_by_text(text, exact=True).first.is_visible()
+            ctrl(text, "visible", visible, ok=visible)
         page.goto(settings, wait_until="networkidle")
-        c_card = card_with(page, "#id_contact_email")
-        val = c_card.locator("#id_contact_email").input_value()
-        ctrl("contact email kept after reload", VALID_EMAIL, val, ok=val == VALID_EMAIL)
+        check_value(zone, NEW_TIMEZONE)
+        for field, checked in zip(methods, original, strict=True):
+            check_switch(field, checked)
 
-        # HTML5 email validation blocks the submission client-side, so switch
-        # the input to a plain text field to reach the server-side check.
-        c_card.locator("#id_contact_email").evaluate("el => el.type = 'text'")
-        c_input2 = c_card.locator("#id_contact_email")
-        c_input2.fill(INVALID_EMAIL)
-        status = post_status(page, CONTACT_PATH, c_card.locator("button[type=submit]"))
-        page.wait_for_timeout(300)
-        c_card = card_with(page, "#id_contact_email")
-        ctrl(
-            "invalid contact email answers 400",
-            "400",
-            str(status),
-            ok=status == 400,
-        )
-        err = c_card.locator(".text-danger").first
-        err_text = err.text_content() if err.count() else ""
-        # htmx 2.0.4 does not swap 400 responses and base.html configures no
-        # responseHandling, so the inline error must still reach the user.
-        visible_err = err.count() >= 1 and "Enter a valid email address" in err_text
-        ctrl(
-            "inline invalid email error visible to the user",
-            "'Enter a valid email address.' shown",
-            f"visible={'yes' if visible_err else 'no'} text={err_text!r}",
-            ok=visible_err,
-        )
+    def _hit_points():
+        radio = page.locator("input[name=hit_point_method]:not(:checked)").first
+        value = radio.get_attribute("value")
+        radio.check()
+        save_settings("hit points")
+        check_value(page.locator("input[name=hit_point_method]:checked"), value)
 
-        c_input2.fill("")
-        c_card.locator("button[type=submit]").click()
-        page.wait_for_timeout(500)
-        c_card = card_with(page, "#id_contact_email")
-        cleared = c_card.locator(".alert-success:has-text('Contact email cleared.')")
-        try:
-            cleared.wait_for(timeout=5000)
-        except Exception:
-            pass
-        ctrl(
-            "contact email cleared alert",
-            "'Contact email cleared.'",
-            "present" if cleared.count() else "missing",
-            ok=cleared.count() >= 1,
-        )
-        ctrl(
-            "contact input empty after clear",
-            "",
-            c_card.locator("#id_contact_email").input_value(),
-            ok=c_card.locator("#id_contact_email").input_value() == "",
-        )
+    def _rules_and_starting_level():
+        edition = page.locator("#id_rules_edition")
+        value = "2014" if edition.input_value() == "2024" else "2024"
+        edition.select_option(value)
+        level = page.locator("#id_starting_level")
+        new_level = "2" if level.input_value() == "1" else "1"
+        level.fill(new_level)
+        required = page.locator("#id_require_starting_level")
+        checked = not required.is_checked()
+        required.set_checked(checked)
+        save_settings("rules edition and starting level")
+        check_value(edition, value)
+        check_value(level, new_level)
+        check_switch(required, checked)
 
-    # ---- 6. send test email: no recipient, then an admin ----
+    def _features():
+        pets = page.locator("#id_feature_pets")
+        use_pets = not pets.is_disabled()
+        feature = pets if use_pets else page.locator("#id_feature_graveyard")
+        label = "Pets" if use_pets else "The Fallen"
+        for switch in page.locator("#features input[type=checkbox]").all():
+            if switch.get_attribute("id") != feature.get_attribute("id"):
+                disabled = switch.is_disabled()
+                ctrl(
+                    switch.get_attribute("name"),
+                    "switch shown",
+                    "disabled" if disabled else "enabled",
+                    ok=switch.is_visible(),
+                )
+
+        if not feature.is_checked():
+            feature.check()
+            save_settings(f"enable {label}", feature_message=f"{label} on")
+        check_switch(feature, True)
+
+        if use_pets:
+            percent = page.locator("#pets input[name=pet_sale_percent]")
+            value = "50" if percent.input_value() != "50" else "60"
+            percent.fill(value)
+            save_settings("pet sale percent")
+            check_value(percent, value)
+
+        confirm = page.locator("#features-confirm")
+        for cancel in (True, False):
+            feature.uncheck()
+            status = post_status(page, SETTINGS_PATH, save)
+            page.wait_for_load_state("networkidle")
+            ctrl(
+                f"confirm turning off {label}",
+                "200 and confirmation card",
+                status,
+                ok=status == 200 and confirm.is_visible(),
+            )
+            if cancel:
+                confirm.get_by_role("link", name="Cancel").click()
+                page.wait_for_load_state("networkidle")
+                hidden = not confirm.is_visible()
+                ctrl(
+                    f"Cancel hides the confirm card for {label} (bug 01a299e6-02e2)",
+                    "confirm card hidden",
+                    "hidden" if hidden else "still visible",
+                    ok=hidden,
+                )
+                # A reload here would re-POST the answer page, so use a fresh GET.
+                page.goto(base_url + SETTINGS_PATH, wait_until="networkidle")
+                check_switch(feature, True)
+            else:
+                save_settings(
+                    f"disable {label}",
+                    confirm.get_by_role("button", name="Turn off and save"),
+                    feature_message=f"{label} off",
+                )
+                check_switch(feature, False)
+        if use_pets:
+            visible = page.locator("#pets").is_visible()
+            ctrl("Pets card after turning off", "hidden", visible, ok=not visible)
+
+    def _contact():
+        contact = card_with(page, "#id_contact_email")
+        field = contact.locator("#id_contact_email")
+        button = contact.get_by_role("button", name="Save email")
+        for value, status, text in (
+            (VALID_EMAIL, 200, "Contact email saved."),
+            (INVALID_EMAIL, 400, "Enter a valid email address."),
+            ("", 200, "Contact email cleared."),
+        ):
+            if status == 400:
+                # Reach server validation past the browser's email validation.
+                field.evaluate("el => el.type = 'text'")
+            field.fill(value)
+            actual = post_status(page, CONTACT_PATH, button)
+            result = contact.get_by_text(text, exact=True).first
+            result.wait_for()
+            ctrl(
+                f"contact email {value or 'clear'}",
+                f"HTTP {status} and {text}",
+                actual,
+                ok=actual == status and result.is_visible(),
+            )
+            page.goto(settings, wait_until="networkidle")
+            check_value(field, VALID_EMAIL if status == 400 else value)
+
     def _send():
-        # Fresh state: prior contact-email HTMX swaps can replace cards.
-        page.goto(settings, wait_until="networkidle")
-        t_card = card_with(page, "#id_recipient")
-        recipient = t_card.locator("#id_recipient")
-        btn = t_card.locator("button[type=submit]")
-
-        blocked = not spec.email_on or not spec.can_send
-        ctrl(
-            "send test email blocked when email off or cannot be sent",
-            "button disabled",
-            f"disabled={btn.is_disabled()}",
-            ok=btn.is_disabled() == blocked,
+        card = card_with(page, "#id_recipient")
+        recipient = card.locator("#id_recipient")
+        button = card.get_by_role("button", name="Send test email")
+        gm_value = recipient.locator('option:has-text("gm@example.com")').first.get_attribute(
+            "value"
         )
-        if blocked:
-            # The Send button is disabled, so drive the form directly to prove
-            # the server still refuses and writes no "Failed" row.
-            before_rows = t_card.locator("tbody tr").count()
-            cookies = {c["name"]: c["value"] for c in page.context.cookies()}
-            resp = page.request.post(
+        rows = card.locator("tbody tr")
+        before = rows.count()
+        if not spec.email_on or not spec.can_send:
+            response = page.request.post(
                 base_url + TEST_PATH,
-                data={"recipient": ""},
+                form={"recipient": gm_value if spec.email_on else ""},
                 headers={
-                    "X-CSRFToken": cookies.get("csrftoken", ""),
-                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-CSRFToken": card.locator("input[name=csrfmiddlewaretoken]").input_value(),
                     "Referer": settings,
                 },
             )
+            page.reload(wait_until="networkidle")
             ctrl(
-                "direct send POST refused without a usable key",
-                "400",
-                str(resp.status),
-                ok=resp.status == 400,
-            )
-            page.wait_for_timeout(300)
-            t_card = card_with(page, "#id_recipient")
-            after_rows = t_card.locator("tbody tr").count()
-            ctrl(
-                "no recent test email row after a refused send",
-                "row count unchanged",
-                f"before={before_rows} after={after_rows}",
-                ok=after_rows == before_rows,
+                "disabled test email POST",
+                "refused and no new row",
+                f"HTTP {response.status}, rows={rows.count()}",
+                ok=response.status == 400 and rows.count() == before,
             )
             return
 
         recipient.select_option("")
-        status = post_status(page, TEST_PATH, btn)
-        page.wait_for_timeout(300)
-        t_card = card_with(page, "#id_recipient")
+        status = post_status(page, TEST_PATH, button)
+        error = card.get_by_text("Select a recipient.", exact=True)
+        error.wait_for()
         ctrl(
-            "send with no recipient answers 400",
-            "400",
-            str(status),
-            ok=status == 400,
-        )
-        err = t_card.locator(".text-danger").first
-        err_text = err.text_content() if err.count() else ""
-        # htmx 2.0.4 does not swap 400 responses and base.html configures no
-        # responseHandling, so the inline error must still reach the user.
-        visible_err = err.count() >= 1 and "Select a recipient." in err_text
-        ctrl(
-            "'Select a recipient.' error visible to the user",
-            "'Select a recipient.' shown",
-            f"visible={'yes' if visible_err else 'no'} text={err_text!r}",
-            ok=visible_err,
+            "send with no recipient",
+            "400 and visible error",
+            status,
+            ok=status == 400 and error.is_visible(),
         )
 
-        gm_option = recipient.locator('option:has-text("gm@example.com")').first
-        gm_value = gm_option.get_attribute("value")
         recipient.select_option(gm_value)
-        post_status(page, TEST_PATH, t_card.locator("button[type=submit]"))
-        page.wait_for_timeout(300)
-        t_card = card_with(page, "#id_recipient")
-        sent = t_card.locator(".alert-success:has-text('Sent')")
-        failed = t_card.locator(".alert-danger:has-text('Failed')")
-        failed_text = failed.first.text_content() if failed.count() else ""
-        sent_count = sent.count()
-        net = any(word in failed_text.lower() for word in ("network", "proxy", "connect"))
-        ok = failed.count() >= 1 and sent_count == 0 and net
-        ctrl(
-            "send result run B (dummy key, closed proxy)",
-            "'Failed' + network reason, no 'Sent'",
-            failed_text,
-            ok=ok,
-        )
-
-        rows = t_card.locator("tbody tr")
-        if rows.count() >= 1:
-            row_text = " | ".join(rows.first.locator("td").all_text_contents())
-            match = any(word in row_text.lower() for word in ("network", "proxy", "connect"))
-            ctrl(
-                "recent tests row matches the send result",
-                "status and error match the on-screen result",
-                row_text,
-                ok=match,
-            )
-        else:
-            ctrl("recent tests row present", "one row for the test send", "no rows", ok=False)
-
-    # ---- 7. Back link goes to the club home ----
-    def _back_link():
-        before = len(http_seen)
-        page.locator("a.wm-back-link").first.click()
+        with page.expect_response(
+            lambda response: response.request.method == "POST" and response.url.endswith(TEST_PATH)
+        ) as info:
+            button.click()
+        response = info.value
         page.wait_for_load_state("networkidle")
-        home = [
-            r.status
-            for r in http_seen[before:]
-            if r.request.method == "GET" and r.url.endswith(CLUB_HOME_PATH)
+        rows.first.wait_for()
+        failed = card.locator(".alert-danger").filter(has_text="Failed")
+        failed_text = failed.first.inner_text() if failed.count() else ""
+        sent = card.locator(".alert-success").filter(has_text="Sent").count()
+        busy = not failed_text and rows.count() == before + 1
+
+        deadline = monotonic() + 5
+        while rows.first.locator("td").nth(2).inner_text().strip() == "Sending":
+            if monotonic() >= deadline:
+                break
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_timeout(200)
+
+        _, address, state, reason = [
+            text.strip() for text in rows.first.locator("td").all_text_contents()
         ]
         ctrl(
-            "back link goes to club home",
-            "GET /c/demo/ 2xx",
-            f"url={page.url} home={home or 'none'}",
-            ok=page.url == club_home and 200 in home,
+            "recent tests row matches the send result",
+            "one new Queued/Failed row for gm@example.com with the same network error",
+            f"HTTP {response.status}, rows={rows.count()}, {address}, {state}, {reason}",
+            ok=response.status == 200
+            and rows.count() == before + 1
+            and address == "gm@example.com"
+            and state in {"Queued", "Failed"}
+            and reason.startswith("network:")
+            and (busy or reason in failed_text)
+            and not sent,
         )
+        if busy:
+            # The HTMX response is only the card. A message queued for the
+            # next full-page GET does not give feedback to the original click.
+            ctrl(
+                "busy send result",
+                "visible 'already being sent' result",
+                "no card result",
+                ok="already being sent" in response.text(),
+            )
+        else:
+            ctrl(
+                "send result",
+                "Failed with a network error",
+                failed_text,
+                ok="network:" in failed_text and not sent,
+            )
+
+    def _links():
+        follow(page.locator("a.wm-back-link").first, "back link", club_home)
+        follow(
+            page.locator(".wm-save-bar").get_by_role("link", name="Cancel"),
+            "save bar Cancel",
+            club_home,
+        )
+        follow(
+            page.locator("main").get_by_role("link", name="Starting equipment templates"),
+            "starting equipment templates",
+        )
+        for link in page.locator("#other-settings a").all():
+            follow(link, link.inner_text())
+        for label in ("Transfer this club", "Export this club", "Archive this club"):
+            link = page.get_by_role("link", name=label, exact=True)
+            if link.count():
+                follow(link, label)
+        plans = page.locator("#features a").filter(has_text="See the plans")
+        for link in plans.all():
+            follow(link, "See the plans")
         assert_no_internals_visible()
-        page.goto(settings, wait_until="networkidle")
 
     # ---- 8. email preferences as a player ----
     def _preferences():
@@ -559,8 +629,7 @@ def check_width(server, width, spec, browser, password: str | None = None):
         player_page = player_ctx.new_page()
         player_rec = Recorder()
         player_rec.attach(player_page)
-        player_http: list = []
-        player_page.on("response", lambda r: player_http.append(r))
+        player_page.set_default_timeout(10_000)
         login(player_page, base_url, "player", password)
 
         def pctrl(control, expected, actual, ok=True, url=preferences):
@@ -577,69 +646,28 @@ def check_width(server, width, spec, browser, password: str | None = None):
         def kind_card(label):
             return player_page.locator(f".wm-card:has(h2.wm-card-title:has-text('{label}'))").first
 
-        def toggle_state(kind_label):
-            card = kind_card(kind_label)
-            badge = card.locator(".wm-badge").first
-            return badge.text_content() if badge.count() else ""
-
-        def post_toggle(kind_label, value):
-            card = kind_card(kind_label)
-            before = len(player_http)
-            card.locator("form button[type=submit]").first.click()
-            player_page.wait_for_load_state("networkidle")
-            swaps = [
-                r.status
-                for r in player_http[before:]
-                if r.request.method == "POST" and r.url.endswith(preferences)
-            ]
-            return swaps
-
-        # Reminder: On -> Off -> On
-        card = kind_card("Session reminders")
-        pctrl(
-            "reminder has no 'always on' claim",
-            "badge On or Off, not 'Always on'",
-            toggle_state("Session reminders"),
-            ok=toggle_state("Session reminders") in ("On", "Off"),
-        )
-        swaps = post_toggle("Session reminders", "off")
-        pctrl(
-            "reminder toggle answers 2xx/3xx",
-            "2xx/3xx",
-            str(swaps or "none"),
-            ok=swaps and swaps[0] < 400,
-        )
-        card = kind_card("Session reminders")
-        pctrl(
-            "reminder badge flips to Off",
-            "Off",
-            toggle_state("Session reminders"),
-            ok=toggle_state("Session reminders") == "Off",
-        )
-        player_page.goto(preferences, wait_until="networkidle")
-        card = kind_card("Session reminders")
-        pctrl(
-            "reminder keeps Off after reload",
-            "Off",
-            toggle_state("Session reminders"),
-            ok=toggle_state("Session reminders") == "Off",
-        )
-
-        # Session notices: On -> Off
-        swaps = post_toggle("Session notices (cancelled/changed)", "off")
-        pctrl(
-            "notices toggle answers 2xx/3xx",
-            "2xx/3xx",
-            str(swaps or "none"),
-            ok=swaps and swaps[0] < 400,
-        )
-        card = kind_card("Session notices (cancelled/changed)")
-        pctrl(
-            "notices badge flips to Off",
-            "Off",
-            toggle_state("Session notices (cancelled/changed)"),
-            ok=toggle_state("Session notices (cancelled/changed)") == "Off",
-        )
+        for label in ("Session reminders", "Session notices (cancelled/changed)", "Newsletter"):
+            card = kind_card(label)
+            if label == "Newsletter" and not card.count():
+                continue
+            for button_text, state, action in (
+                ("Turn off", "Off", "disabled"),
+                ("Turn on", "On", "enabled"),
+            ):
+                status = post_status(
+                    player_page, PREFERENCES_PATH, card.get_by_role("button", name=button_text)
+                )
+                player_page.wait_for_load_state("networkidle")
+                flash = player_page.get_by_text(f"{label} {action}.", exact=True)
+                pctrl(
+                    f"{label} {button_text}",
+                    "302 and success flash",
+                    status,
+                    ok=status == 302 and flash.first.is_visible(),
+                )
+                player_page.reload(wait_until="networkidle")
+                badge = card.locator(".wm-badge").inner_text().strip()
+                pctrl(f"{label} after reload", state, badge, ok=badge == state)
 
         # Always-on kinds have no toggle button.
         for kind_label in ("Welcome email", "Password reset email"):
@@ -695,7 +723,7 @@ def check_width(server, width, spec, browser, password: str | None = None):
         )
         for contains, label in (
             (".wm-save-bar", "Save (club settings)"),
-            ("#id_contact_email", "Save (contact email)"),
+            ("#id_contact_email", "Save email"),
             ("#id_recipient", "Send test email"),
         ):
             if contains == ".wm-save-bar":
@@ -715,11 +743,16 @@ def check_width(server, width, spec, browser, password: str | None = None):
     section("weight", _weight)
     section("contact email", _contact)
     section("send test email", _send)
-    section("back link", _back_link)
+    section("ability scores", _ability_scores)
+    section("hit points", _hit_points)
+    section("rules and starting level", _rules_and_starting_level)
+    section("features", _features)
+    section("links", _links)
     if width == 390:
         section("layout @390", _layout)
 
     # Preferences are checked once per run, at the current width.
+    ctx.close()
     p_controls, p_problems = _preferences()
 
     unfiltered = filter_problems(rec.problems(), ignore_static)
@@ -786,16 +819,30 @@ def main(argv=None) -> int:
     print(f"flow check {FLOW}: club admin settings and email ({SETTINGS_PATH})")
     print(f"runs: {', '.join(s.name for s in specs)}")
 
-    with sync_playwright() as pw:
+    with tempfile.TemporaryDirectory(prefix="flow11-") as work_dir, sync_playwright() as pw:
         browser, browser_name = launch_browser(pw)
-        print(f"browser: {browser_name}")
+        browser_label = f"{browser_name} {browser.version}"
+        print(f"browser: {browser_label}")
         try:
+            seed = Path(work_dir) / "seed.sqlite3"
+            seed_env = fresh_demo_db(seed)
             for spec in specs:
                 for width in WIDTHS:
-                    db_dir = tempfile.mkdtemp(prefix=f"flow11-{spec.letter}-{width}-")
-                    db_path = Path(db_dir) / "demo.sqlite3"
-                    env = fresh_demo_db(db_path)
-                    env.update(spec.env)
+                    db_path = Path(work_dir) / f"{spec.letter}-{width}.sqlite3"
+                    # Include committed changes still in SQLite's WAL after seeding.
+                    with (
+                        closing(sqlite3.connect(seed)) as source,
+                        closing(sqlite3.connect(db_path)) as target,
+                    ):
+                        source.backup(target)
+                    env = {
+                        **seed_env,
+                        **spec.env,
+                        "DATABASE_PATH": str(db_path),
+                        "DJANGO_CACHE_LOCATION": str(
+                            Path(work_dir) / f"cache-{spec.letter}-{width}"
+                        ),
+                    }
                     password = env.get("DEMO_PASSWORD")
                     label = f"{spec.letter.upper()}: {spec.name} @{width}"
                     try:
@@ -829,9 +876,10 @@ def main(argv=None) -> int:
             browser.close()
 
     print()
-    print(f"browser: {browser_name}")
+    print(f"browser: {browser_label}")
     print(f"total: {controls_total} control(s) tried, {problems_total} problem(s)")
-    print("no suspects confirmed; every control behaved as expected")
+    if not problems_total:
+        print("no suspects confirmed; every control behaved as expected")
 
     return 1 if problems_total > 0 else 0
 

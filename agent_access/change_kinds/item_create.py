@@ -4,7 +4,7 @@ from items.weights import format_weight
 
 from ..field_help import field_label
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .item import (
     ARMOR_KEYS,
     ITEM_FIELDS,
@@ -67,9 +67,7 @@ def validate(club, raw: dict) -> dict:
       Only on a container. Errors name the field.
     """
     raw = convert_legacy_traits(saved_payload_to_raw(raw))
-    unknown = set(raw.keys()) - set(ITEM_FIELDS)
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, set(ITEM_FIELDS))
 
     name = validate_name(raw.get("name"))
     symbol = validate_symbol(raw.get("symbol"))

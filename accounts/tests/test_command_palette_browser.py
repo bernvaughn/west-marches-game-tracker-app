@@ -18,33 +18,23 @@ import pytest
 from browser_env import wait_for_expression
 from playwright.sync_api import sync_playwright
 
+from tests.browser import new_page, session_cookie
+
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
 
 
-_SESSION = {}
-
-
 def _seed_demo():
-    """Seed the demo club and log the demo user in server-side.
+    """Seed the demo club and return the demo user's session cookie.
 
     The session id is made here, before Playwright starts, because the ORM
     cannot run inside Playwright's event loop.
     """
     from django.contrib.auth import get_user_model
     from django.core.management import call_command
-    from django.test import Client
 
     call_command("seed_demo", verbosity=0)
-    client = Client()
-    client.force_login(get_user_model().objects.get(email=DEMO_PLAYER_EMAIL))
-    _SESSION["id"] = client.cookies["sessionid"].value
-
-
-def _login(page, live_server):
-    page.context.add_cookies(
-        [{"name": "sessionid", "value": _SESSION["id"], "url": live_server.url}]
-    )
+    return session_cookie(get_user_model().objects.get(email=DEMO_PLAYER_EMAIL))
 
 
 def _blur(page):
@@ -72,17 +62,13 @@ def _wait_hidden(page, palette):
 @pytest.mark.django_db
 def test_command_palette_opens_lists_entries_and_closes(live_server):
     """Ctrl+K opens the command palette listing menu entries; Esc closes it."""
-    _seed_demo()
+    session = _seed_demo()
 
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session)
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            _login(page, live_server)
-
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
             page.wait_for_load_state("networkidle")
 
@@ -164,7 +150,6 @@ def test_command_palette_opens_lists_entries_and_closes(live_server):
             assert page.url.rstrip("/") != f"{live_server.url}/c/{DEMO_CLUB_SLUG}"
             assert target.startswith(f"/c/{DEMO_CLUB_SLUG}/")
         finally:
-            context.close()
             browser.close()
 
     assert not errors, f"Unexpected page errors: {errors}"

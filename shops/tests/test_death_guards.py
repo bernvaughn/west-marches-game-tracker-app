@@ -241,14 +241,18 @@ def test_archived_cannot_sell_many(club, shop, always_open, character, item, pla
     assert "is archived" in str(exc.value)
 
 
-def test_archived_cannot_set_junk(club, character, item, player):
+def test_archived_cannot_set_junk(club, character, item, player, login):
     _archive(character)
     _award_item(character, item, 3)
-    from player_characters.junk import set_junk
+    from player_characters.models import JunkMark
 
-    with pytest.raises(Exception) as exc:
-        set_junk(character, item, 1, player)
-    assert "is archived" in str(exc.value)
+    resp = login(player).post(
+        reverse("characters:junk", args=[club.slug, character.pk, item.pk]),
+        {"quantity": 1},
+    )
+    assert resp.status_code == 200
+    assert not JunkMark.objects.filter(character=character, item=item).exists()
+    assert "is archived" in resp.content.decode()
 
 
 def test_archived_seller_buy_from_refused(club, character, item, other_character, player):

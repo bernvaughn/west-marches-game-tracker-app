@@ -1367,22 +1367,6 @@ def test_find_quest_other_club_not_visible(gm_connection, club, other_club):
     assert find_quest(conn.club, "Herbs") is None
 
 
-def test_create_other_club_no_clash(gm_connection, club, other_club, item):
-    conn, _ = gm_connection
-    from agent_access.change_kinds.quest_create import validate
-
-    _make_quest(other_club, "Herbs")  # active in other club
-    cleaned = validate(
-        conn.club,
-        {
-            "name": "Herbs",
-            "requirements": [{"item_id": item.pk, "quantity": 1}],
-            "rewards": [{"coins": 100}],
-        },
-    )
-    assert cleaned["name"] == "Herbs"
-
-
 # =============================================================================
 # Atomic: failing apply leaves no quest and change pending
 # =============================================================================

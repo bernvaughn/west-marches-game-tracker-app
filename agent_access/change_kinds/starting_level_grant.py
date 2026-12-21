@@ -16,7 +16,7 @@ from items.models import Item
 from starting_equipment.models import StartingEquipmentLevelCoins
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .starting_common import (
     Band,
     band_label,
@@ -239,9 +239,7 @@ def undo(change, actor) -> None:
 def validate(club, raw: dict) -> dict:
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
-    unknown = set(raw) - GRANT_KEYS
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, GRANT_KEYS)
 
     template, active_id = resolve_band_template(club, raw)
     min_level, max_level = validate_levels(raw)

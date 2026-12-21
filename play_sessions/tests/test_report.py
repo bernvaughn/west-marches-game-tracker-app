@@ -523,9 +523,10 @@ def test_nav_admin_sees_report_link(client):
     _make_membership(admin_user, club, is_admin=True)
     client.force_login(admin_user)
 
-    url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
-    response = client.get(url)
+    response = client.get(reverse("club_home", kwargs={"club_slug": club.slug}), follow=True)
     assert response.status_code == 200
+    report_url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
+    assert report_url in response.content.decode()
 
 
 def test_nav_player_no_report(client):
@@ -534,9 +535,10 @@ def test_nav_player_no_report(client):
     _make_membership(player_user, club)
     client.force_login(player_user)
 
-    url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
-    response = client.get(url)
-    assert response.status_code == 403
+    response = client.get(reverse("club_home", kwargs={"club_slug": club.slug}), follow=True)
+    assert response.status_code == 200
+    report_url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
+    assert report_url not in response.content.decode()
 
 
 @pytest.mark.story("U483")

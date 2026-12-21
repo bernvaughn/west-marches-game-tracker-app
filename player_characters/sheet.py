@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from core.formatting import DASH, MINUS, format_modifier
 from items.models import Item
 from items.weights import format_item_weight, format_weight, item_weight_exact, item_weight_total
 from ledger.coins import display_parts, format_coins
@@ -11,9 +12,6 @@ from . import classes
 from .life import can_act
 from .models import ABILITIES, ABILITY_GROUPS, CharacterLevelChange
 from .xp_levels import MAX_LEVEL, level_for_xp, next_threshold, progress_fraction
-
-DASH = "—"
-MINUS = "−"
 
 ABILITY_FIELDS = {name for name, _abbr, _label in ABILITIES}
 
@@ -46,12 +44,6 @@ def ability_modifier(score):
     if score is None:
         return None
     return (score - 10) // 2
-
-
-def format_modifier(mod):
-    if mod is None:
-        return DASH
-    return f"+{mod}" if mod >= 0 else f"{MINUS}{-mod}"
 
 
 def combat_numbers(character, *, build=None):

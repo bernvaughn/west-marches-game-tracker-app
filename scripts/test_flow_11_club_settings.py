@@ -9,6 +9,10 @@ email preferences page. No browser is started and no mail is sent.
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
+
+import httpx
 import pytest
 from bs4 import BeautifulSoup
 from django.test import override_settings
@@ -200,7 +204,16 @@ def _kind_card(soup: BeautifulSoup, label: str):
     return None
 
 
-def test_preferences_toggle_flips_and_survives_reload(club, player, login):
+@pytest.mark.story("U307")
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [
+        ("reminder", "Session reminders"),
+        ("notice", "Session notices (cancelled/changed)"),
+        ("newsletter", "Newsletter"),
+    ],
+)
+def test_preferences_toggle_flips_and_survives_reload(club, player, login, kind, label):
     client = login(player)
     url = reverse(PREFERENCES_PATH_NAME, args=[club.slug])
 
@@ -210,25 +223,12 @@ def test_preferences_toggle_flips_and_survives_reload(club, player, login):
     assert _kind_card(soup, "Session reminders") is not None
     assert _kind_card(soup, "Session notices (cancelled/changed)") is not None
 
-    # Reminder defaults to On; flipping it to Off sticks.
-    reminder = _kind_card(soup, "Session reminders")
-    assert reminder.find("span", class_="wm-badge").get_text(strip=True) == "On"
-    r = client.post(url, {"kind": "reminder", "enabled": "off"})
-    assert r.status_code == 302
-    soup = _parse(client.get(url).content)
-    assert (
-        _kind_card(soup, "Session reminders").find("span", class_="wm-badge").get_text(strip=True)
-        == "Off"
-    )
-
-    # Flipping back to On survives a reload.
-    r = client.post(url, {"kind": "reminder", "enabled": "on"})
-    assert r.status_code == 302
-    soup = _parse(client.get(url).content)
-    assert (
-        _kind_card(soup, "Session reminders").find("span", class_="wm-badge").get_text(strip=True)
-        == "On"
-    )
+    for enabled, badge, action in (("off", "Off", "disabled"), ("on", "On", "enabled")):
+        r = client.post(url, {"kind": kind, "enabled": enabled}, follow=True)
+        assert r.redirect_chain == [(url, 302)]
+        assert f"{label} {action}." in _parse(r.content).get_text()
+        soup = _parse(client.get(url).content)
+        assert _kind_card(soup, label).select_one(".wm-badge").get_text(strip=True) == badge
 
     # The back link returns to the club home.
     back = soup.find("a", class_="wm-back-link")
@@ -272,6 +272,8 @@ class _FakeServer:
 class _FakeBrowser:
     """Minimal stand-in for a Playwright browser; no real browser is started."""
 
+    version = "test"
+
     def new_context(self, **kwargs):
         return self
 
@@ -308,9 +310,12 @@ def test_seeded_password_reaches_login(monkeypatch):
         captured["check_player_403"] = password
         return 0, []
 
-    monkeypatch.setattr(
-        mod, "fresh_demo_db", lambda path: {"DEMO_PASSWORD": "seeded-random-pw-123"}
-    )
+    def seed(path):
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE demo_seed (id INTEGER)")
+        return {"DEMO_PASSWORD": "seeded-random-pw-123"}
+
+    monkeypatch.setattr(mod, "fresh_demo_db", seed)
     monkeypatch.setattr(mod, "run_server", lambda env: _FakeServer())
     monkeypatch.setattr(mod, "launch_browser", lambda pw: (_FakeBrowser(), "chromium"))
     monkeypatch.setattr(mod, "check_width", fake_check_width)
@@ -322,3 +327,101 @@ def test_seeded_password_reaches_login(monkeypatch):
     assert rc == 0
     assert captured["check_width"] == "seeded-random-pw-123"
     assert captured["check_player_403"] == "seeded-random-pw-123"
+
+
+def _main_form_payload(soup):
+    form = soup.select_one("#club-settings-form")
+    data = {}
+    for field in form.select("input[name], select[name]"):
+        if field.has_attr("disabled"):
+            continue
+        if field.get("type") in {"checkbox", "radio"} and not field.has_attr("checked"):
+            continue
+        if field.name == "select":
+            option = field.select_one("option[selected]") or field.select_one("option")
+            data[field["name"]] = option["value"]
+        else:
+            data[field["name"]] = field.get("value", "on")
+    return data
+
+
+@pytest.mark.story("U655")
+def test_club_settings_save_time_zone(club, club_admin, login):
+    client = _club_admin_client(club, club_admin, login)
+    url = reverse(SETTINGS_PATH_NAME, args=[club.slug])
+    soup = _parse(client.get(url).content)
+    save = soup.select("#club-settings-form button.btn-primary")
+    assert [button.get_text(strip=True) for button in save] == ["Save"]
+    data = _main_form_payload(soup)
+    assert data["form"] == "all"
+    assert client.post(url, {**data, "timezone": "America/New_York"}).status_code == 302
+    assert _main_form_payload(_parse(client.get(url).content))["timezone"] == "America/New_York"
+
+
+@pytest.mark.story("U734")
+def test_ability_scores_save_and_reject_all_methods_off(club, club_admin, login):
+    client = _club_admin_client(club, club_admin, login)
+    url = reverse(SETTINGS_PATH_NAME, args=[club.slug])
+    data = _main_form_payload(_parse(client.get(url).content))
+    data.update(array_on="on", point_buy_budget="30", roll_formula="3d6")
+    data.pop("roll_on", None)
+    assert client.post(url, data).status_code == 302
+
+    soup = _parse(client.get(url).content)
+    saved = _main_form_payload(soup)
+    assert "roll_on" not in saved
+    assert saved["array_on"] == "on"
+    assert saved["point_buy_budget"] == "30"
+    assert saved["roll_formula"] == "3d6"
+    assert "Saved formula: 3d6." in soup.get_text()
+
+    methods = ("roll_on", "array_on", "point_buy_on", "free_on")
+    invalid = {field: value for field, value in saved.items() if field not in methods}
+    invalid["timezone"] = "America/New_York"
+    response = client.post(url, invalid)
+    assert response.status_code == 200
+    assert "Nothing was saved" in response.content.decode()
+    assert "Turn on at least one method." in response.content.decode()
+    reloaded = _main_form_payload(_parse(client.get(url).content))
+    for field in (*methods, "timezone"):
+        assert reloaded.get(field) == saved.get(field)
+
+
+@pytest.mark.story("U741")
+def test_hit_point_method_survives_reload(club, club_admin, login):
+    client = _club_admin_client(club, club_admin, login)
+    url = reverse(SETTINGS_PATH_NAME, args=[club.slug])
+    soup = _parse(client.get(url).content)
+    data = _main_form_payload(soup)
+    other = soup.select_one("input[name=hit_point_method]:not([checked])")["value"]
+    assert client.post(url, {**data, "hit_point_method": other}).status_code == 302
+    assert _main_form_payload(_parse(client.get(url).content))["hit_point_method"] == other
+
+
+@pytest.mark.story("E11")
+@override_settings(MAIL_ENABLED=True, RESEND_API_KEY=DUMMY_KEY)
+def test_failed_test_email_agrees_with_recent_row(club, club_admin, login, monkeypatch):
+    def fail_post(*args, **kwargs):
+        raise httpx.ConnectError("Connection refused")
+
+    monkeypatch.setattr(httpx.Client, "post", fail_post)
+    client = _club_admin_client(club, club_admin, login)
+    recipient = club_admin.memberships.get(club=club)
+    response = client.post(
+        reverse(TEST_PATH_NAME, args=[club.slug]),
+        {"recipient": recipient.pk},
+        HTTP_HX_REQUEST="true",
+    )
+    assert response.status_code == 200
+    card = _parse(response.content)
+    assert card.select_one(".alert-danger .wm-alert-title").get_text(strip=True) == "Failed"
+    assert not card.select(".alert-success")
+    settings = _parse(client.get(reverse(SETTINGS_PATH_NAME, args=[club.slug])).content)
+    for rendered in (card, settings):
+        rows = rendered.select(".wm-card:has(#id_recipient) tbody tr")
+        assert len(rows) == 1
+        _, address, state, reason = [cell.get_text(strip=True) for cell in rows[0].select("td")]
+        assert address == club_admin.email
+        assert state == "Queued"
+        assert reason == "network: ConnectError"
+        assert reason in card.select_one(".alert-danger").get_text()

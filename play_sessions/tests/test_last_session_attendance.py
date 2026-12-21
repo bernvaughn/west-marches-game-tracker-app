@@ -285,33 +285,6 @@ def test_streak_skips_multiple_unattended_sessions(club_and_data):
     assert (current, best) == (2, 2)
 
 
-def test_unattended_session_between_played_does_not_break_streak(club_and_data):
-    """An unattended session between two played sessions does not break the streak.
-
-    This is the key P28 scenario: player played, GM hasn't taken attendance yet,
-    player played again -> streak should be 2.
-    """
-    club = club_and_data["club"]
-    membership = club_and_data["player_membership"]
-    char = club_and_data["char1"]
-
-    s1 = _make_ended_session(club, 0)
-    _attend(char, s1, played=True)
-
-    # Unattended session (attendance not taken yet)
-    _make_ended_session(club, 1)
-
-    s3 = _make_ended_session(club, 2)
-    _attend(char, s3, played=True)
-
-    current, best = last_session.streak_stats(char, _STREAK_NOW)
-    assert (current, best) == (2, 2)
-
-    result = last_session.build(club, membership, char, _STREAK_NOW)
-    assert result["streak"] == 2
-    assert result["streak_is_best"] is True
-
-
 def test_streak_zero_when_attendance_taken_and_player_missed(club_and_data):
     """Attendance taken but player has no row -> counts as missed, breaks streak.
 

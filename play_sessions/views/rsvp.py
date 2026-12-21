@@ -5,12 +5,12 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import is_htmx
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from core.redirects import safe_next_url
 
 from ..models import PlayerRSVP, PlaySession
 from ..rsvp_awards import pay_due_rsvp_points
@@ -62,11 +62,7 @@ def rsvp_set(request, club_slug, pk):
     pay_due_rsvp_points(session.club)
 
     # Success handling
-    next_url = form.cleaned_data.get("next")
-    if next_url and not url_has_allowed_host_and_scheme(
-        next_url, allowed_hosts={request.get_host()}
-    ):
-        next_url = None
+    next_url = safe_next_url(request, form.cleaned_data.get("next"))
 
     if is_htmx(request):
         # Re-render the RSVP section fragment for any HTMX request,

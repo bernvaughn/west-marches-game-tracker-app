@@ -18,6 +18,7 @@ from accounts import navigation
 from accounts.models import Membership
 from play_sessions.models import PlaySession
 from shops.models import Shop
+from tests.browser import open_page, session_cookie
 
 
 def _wait_for(page, expression, timeout=5.0):
@@ -219,13 +220,12 @@ def test_no_bar_on_club_less_site_home(login, player):
 @pytest.mark.story("U683")
 @pytest.mark.parametrize("color_scheme", ["light", "dark"])
 @pytest.mark.django_db(transaction=True)
-def test_more_tab_computed_style_matches_home(login, club, player, live_server, color_scheme):
+def test_more_tab_computed_style_matches_home(club, player, live_server, color_scheme):
     """At 390 px, the More tab's computed style matches a non-active Home link in light and dark."""
     # Use Playwright to inspect computed styles
 
     # Get the session cookie for login
-    client = login(player)
-    session_id = client.cookies["sessionid"].value
+    session_id = session_cookie(player)
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -278,20 +278,15 @@ def test_more_tab_computed_style_matches_home(login, club, player, live_server, 
 @pytest.mark.browser
 @pytest.mark.story("U553")
 @pytest.mark.django_db(transaction=True)
-def test_active_tab_line_touches_top_of_bar(login, club, player, live_server):
+def test_active_tab_line_touches_top_of_bar(club, player, live_server):
     """At 390 x 844 px, the active tab's red line touches the top border of the bar."""
-    client = login(player)
-    session_id = client.cookies["sessionid"].value
+    session_id = session_cookie(player)
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 390, "height": 844})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = open_page(
+            pw, live_server, session_id, f"/c/{club.slug}/", width=390, height=844
+        )
         try:
-            page.goto(f"{live_server.url}/c/{club.slug}/", wait_until="networkidle")
-            page.wait_for_load_state("networkidle")
-
             rects = page.evaluate(
                 """() => {
                 const bar = document.querySelector(".wm-bottom-bar");

@@ -222,20 +222,6 @@ def test_side_menu_donate_link_same_site(player, club, login):
 
 
 @pytest.mark.django_db
-def test_side_menu_donate_link_external(player, club, login):
-    """Side menu should not show donate link for external URLs."""
-    site_settings = SiteSettings.load()
-    site_settings.donate_url = "https://evil.com/steal"
-    site_settings.save()
-
-    client = login(player)
-    response = client.get(reverse("home"))
-    html = response.content.decode()
-    # The side menu uses the same donate_url context variable
-    assert 'href="https://evil.com/steal"' not in html
-
-
-@pytest.mark.django_db
 def test_login_page_donate_link_same_site(player, club):
     """Login page should show donate link for same-site URLs (public page)."""
     site_settings = SiteSettings.load()

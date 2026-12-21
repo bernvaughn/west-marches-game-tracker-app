@@ -3,7 +3,7 @@
 from django.utils import timezone
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, reject_unknown
 from .downtime_action import (
     FIELDS,
     _date_iso,
@@ -26,9 +26,7 @@ def validate(club, raw: dict) -> dict:
     - end_date optional; defaults to today when omitted
     - End not before the action's start date
     """
-    unknown = set(raw.keys()) - set(FIELDS)
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, set(FIELDS))
 
     name = validate_name(raw.get("name"))
 
