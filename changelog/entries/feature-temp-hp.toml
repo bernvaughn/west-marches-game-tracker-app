@@ -1,4 +1,4 @@
 summary = "A feature such as Shifting can give temp HP from your proficiency bonus. The sheet shows the number and the play copy has a Gain button."
 audience = "everyone"
-stories = ["U851"]
+stories = ["U852"]
 agent_fields = ["describe_mcp.effects_rule"]

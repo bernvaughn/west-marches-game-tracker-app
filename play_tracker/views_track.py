@@ -24,6 +24,7 @@ TRADE_OPS = {"trade"}
 DEATH_OPS = {"death_mark", "death_clear"}
 TEMP_OPS = {"temp_hp"}
 GAIN_OPS = {"gain_temp"}
+STATE_OPS = {"state_on", "state_off"}
 
 
 class BadRequest(Exception):
@@ -136,10 +137,37 @@ def _plan_dice(request, box, current):
     )
 
 
-def _plan(request, tracker, current):
+def _plan_state(request, tracker, snapshot):
+    entry = next((s for s in tracker.states if s["key"] == request.POST.get("state")), None)
+    if entry is None:
+        raise BadRequest("Unknown state.")
+    box = next((b for b in tracker.boxes if b.key == entry["box"]), None)
+    anchor = f"pc-state-{entry['key']}"
+    if request.POST.get("op") == "state_off":
+        text = f"{entry['label']}: off"
+        return K.RESTORE, box, anchor, text, lambda s: actions.turn_off(s, snapshot, entry["key"])
+    pick = request.POST.get("pick") or None
+    text = f"{entry['label']}: on"
+    for found in tracker.picks:
+        if found["feature"] == entry["feature"] and found["timing"] == "use":
+            label = next((o["label"] for o in found["options"] if o["key"] == pick), None)
+            text += f", {label}" if label else ""
+
+    def mutate(current):
+        try:
+            return actions.turn_on(current, snapshot, entry["key"], pick)
+        except ValueError as error:
+            raise BadRequest(str(error)) from error
+
+    return K.SPEND, box, anchor, text, mutate
+
+
+def _plan(request, tracker, current, snapshot):
     """Return (kind, box, anchor, summary, mutate) for the posted op."""
     op = request.POST.get("op", "")
     max_hp = tracker.max_hp
+    if op in STATE_OPS:
+        return _plan_state(request, tracker, snapshot)
     if op in HP_OPS:
         amount = _amount(request, 1)
         if op == "damage":
@@ -233,7 +261,7 @@ def _apply_action(request, copy):
     tracker = Tracker.from_snapshot(copy.snapshot)
     current = state_mod.clean(copy.state, copy.snapshot)
     try:
-        kind, box, anchor, text, mutate = _plan(request, tracker, current)
+        kind, box, anchor, text, mutate = _plan(request, tracker, current, copy.snapshot)
         if state_mod.clean(mutate(current), copy.snapshot) == current:
             return _done(request, copy, _announce(copy, f"No change: {text}", box), anchor, box)
         services.apply_change(

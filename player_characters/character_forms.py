@@ -9,6 +9,7 @@ from character_build import ability_scores
 from character_build.ability_methods import BASE_LABELS, METHOD_LABELS, POINT_RANGE, ability_keys
 from character_build.ability_scores import rules_for
 from character_build.forms_abilities import AssignForm
+from character_options import movement
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
@@ -186,6 +187,7 @@ class CharacterForm(forms.ModelForm):
             "level",
             "char_class",
             "species",
+            "size",
             "background",
             "pronouns",
             "alignment",
@@ -198,7 +200,9 @@ class CharacterForm(forms.ModelForm):
             "portrait",
             "portrait_color",
         ]
+        help_texts = {"size": "Pick one when your species allows more than one size."}
         widgets = {
+            "size": forms.Select(choices=(("", "Species size"), *movement.SIZES)),
             "portrait": PortraitSelect,
             "portrait_color": forms.RadioSelect,
             "level": forms.NumberInput(attrs={"min": 1}),
@@ -282,6 +286,7 @@ class CharacterForm(forms.ModelForm):
         rules = ability_rules or rules_for(club)
         self.hand_numbers = True
         if not self.instance.pk:
+            self.fields.pop("size", None)
             self.hand_numbers = staff or rules.free_on
             for name in HAND_NUMBERS:
                 if name not in self.fields:
@@ -546,6 +551,14 @@ class CharacterForm(forms.ModelForm):
                 else:
                     # No match (legacy POSTs, unseeded test clubs): keep as custom text, no FK.
                     self._options[field_name] = None
+
+        if "size" in cleaned_data:
+            species = self._options["species"]
+            sizes = species.sizes if species else []
+            if len(sizes) < 2:
+                cleaned_data["size"] = ""
+            elif cleaned_data["size"] and cleaned_data["size"] not in sizes:
+                self.add_error("size", "Pick a size your species allows.")
 
         if "portrait" in cleaned_data:
             self._clean_portrait(cleaned_data)
