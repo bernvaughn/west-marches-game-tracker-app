@@ -91,3 +91,29 @@ def test_use_shared_browser_sets_vars_when_empty_value(monkeypatch, tmp_path):
     # LD_LIBRARY_PATH should be set because /opt/chrome-libs exists
     assert "LD_LIBRARY_PATH" in os.environ
     assert os.environ["LD_LIBRARY_PATH"] == str(libs_dir)
+
+
+def test_use_shared_browser_sets_vars_when_fallback_only(monkeypatch, tmp_path):
+    """use_shared_browser sets PLAYWRIGHT_BROWSERS_PATH when only one shared folder exists."""
+    # Only one shared folder exists (fallback case)
+    browsers_dir = tmp_path / "playwright-browsers"
+    libs_dir = tmp_path / "chrome-libs" / "root" / "usr" / "lib" / "x86_64-linux-gnu"
+    browsers_dir.mkdir(parents=True)
+    # libs_dir does not exist to simulate fallback only
+
+    browser_env = _import_browser_env()
+
+    # Set PLAYWRIGHT_BROWSERS_PATH to empty string to simulate empty value
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", "")
+
+    with (
+        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, libs_dir)),
+        patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", libs_dir),
+    ):
+        browser_env.use_shared_browser()
+
+    # Should set PLAYWRIGHT_BROWSERS_PATH to the existing folder (fallback)
+    assert "PLAYWRIGHT_BROWSERS_PATH" in os.environ
+    assert os.environ["PLAYWRIGHT_BROWSERS_PATH"] == str(browsers_dir)
+    # LD_LIBRARY_PATH should NOT be set because /opt/chrome-libs doesn't exist
+    assert "LD_LIBRARY_PATH" not in os.environ

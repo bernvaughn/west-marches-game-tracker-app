@@ -27,6 +27,7 @@ def use_shared_browser() -> None:
       is not already set, set it to that path.
     - Does nothing when the folders do not exist (so laptops and CI are unaffected).
     - Never overrides a value the person already set.
+    - An empty PLAYWRIGHT_BROWSERS_PATH (unset or empty string) triggers discovery.
     """
     # Set PLAYWRIGHT_BROWSERS_PATH if not already set and any shared folder exists
     if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ or os.environ["PLAYWRIGHT_BROWSERS_PATH"] == "":
