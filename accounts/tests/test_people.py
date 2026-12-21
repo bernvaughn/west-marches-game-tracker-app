@@ -44,6 +44,23 @@ def test_new_email_creates_user_membership_entry(club, club_admin, login):
     assert WhitelistEntry.objects.filter(club=club, email="new@example.com").exists()
 
 
+@pytest.mark.story("U861")
+@pytest.mark.parametrize(("required", "level", "xp"), [(True, 5, 6500), (False, None, None)])
+def test_whitelist_character_starts_at_base_xp(club, club_admin, login, required, level, xp):
+    club.starting_level = 5
+    club.require_starting_level = required
+    club.save(update_fields=["starting_level", "require_starting_level"])
+
+    response = login(club_admin).post(
+        wl(club), {"email": "new@example.com", "character_name": "Borin"}
+    )
+
+    assert response.status_code == 200
+    character = Character.objects.get(club=club, owner__user__email="new@example.com", name="Borin")
+    assert character.level == level
+    assert character.xp == xp
+
+
 @pytest.mark.story("U133")
 def test_whitelist_club_admin_only(club, club_admin, login):
     resp = login(club_admin).post(

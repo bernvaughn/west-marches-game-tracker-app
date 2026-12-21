@@ -108,9 +108,11 @@ def test_adjustment_requires_living_unarchived_owner(
     assert not SelfXP.objects.filter(character=character).exists()
 
 
-def test_adjustment_is_post_only(club, login, player, character, xp_url):
+def test_plain_adjustment_get_redirects_to_sheet(club, login, player, character, xp_url):
     assert reverse("characters:xp_adjust", args=[club.slug, character.pk]) == xp_url
-    assert login(player).get(xp_url).status_code == 405
+    response = login(player).get(xp_url)
+    assert response.status_code == 302
+    assert response.url == reverse("characters:detail", args=[club.slug, character.pk])
 
 
 def test_legacy_add_records_session_xp(club, login, player, character, played_session):

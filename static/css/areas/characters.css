@@ -348,6 +348,23 @@
 .wm-fav-mark { color: var(--wm-accent); flex: none; line-height: 1; font-size: var(--wm-text-sm); }
 .wm-row-menu form { margin: 0; }
 .wm-row-menu .dropdown-item { display: flex; align-items: center; gap: var(--wm-space-2); }
+/* Openable marker: a pill button that opens a container with the existing open flow.
+   Same look as the Junk pill; no open logic lives here. */
+.wm-open-pill-form { display: inline-flex; margin: 0; }
+.wm-open-pill {
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  position: relative;
+}
+.wm-open-pill::after {
+  /* Hit area of at least 24 px tall while the pill keeps the Junk pill's size. */
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.wm-open-pill:hover { border-color: var(--wm-text); }
+.wm-open-pill:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
 /* Phone inventory: one compact row per item. Only the Item column and the actions menu show. */
 @media screen and (max-width: 575.98px) {
   .wm-sheet-inventory .wm-sheet-table thead th:not(:first-child, .wm-row-actions-cell),
