@@ -51,7 +51,7 @@
     <ul class="list-unstyled">
       {% for s in made %}
       <li class="mb-2">
-        <strong>{{ s.label }} &middot; {{ s.feature.name }}</strong>{% if s.feature.choice_count > 1 %} (choice {{ s.slot|add:1 }} of {{ s.feature.choice_count }}){% endif %}:
+        <strong>{{ s.label }} &middot; {{ s.feature.name }}</strong>{% if s.count > 1 %} (choice {{ s.slot|add:1 }} of {{ s.count }}){% endif %}:
         {{ s.text }}
         {% if s.pick.note %}<span class="text-muted">&mdash; {{ s.pick.note }}</span>{% endif %}
         {% if s.pick.chosen_by %}<small class="text-muted d-block">By {{ s.pick.chosen_by.user.display_name }}, {{ s.pick.chosen_at|date:"DATE_FORMAT" }}</small>{% endif %}

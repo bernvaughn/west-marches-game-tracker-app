@@ -8,7 +8,7 @@
      {% endif %}>
   <fieldset>
     <legend>
-      {{ feature.name }}{% if feature.choice_count > 1 %} <small>(choice {{ card.number }} of {{ feature.choice_count }})</small>{% endif %}
+      {{ feature.name }}{% if card.count > 1 %} <small>(choice {{ card.number }} of {{ card.count }})</small>{% endif %}
       {% if card.source %}<small class="text-muted d-block">{{ card.source }}</small>{% endif %}
     </legend>
     {% if feature.description %}<p>{{ feature.description|linebreaksbr }}</p>{% endif %}

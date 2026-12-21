@@ -137,7 +137,9 @@ def choice_selects(character, state):
         pick = slot.pick
         selected = ""
         if pick is not None:
-            value = pick.skill or pick.feat_id or pick.option_id or pick.subclass_id
+            value = (
+                pick.skill or pick.feat_id or pick.option_id or pick.subclass_id or pick.weapon_id
+            )
             selected = f"{feature.pk}:{slot.slot}:{value}"
             if value and selected not in dict(options):
                 text = pick.value_text() or str(value)
@@ -145,7 +147,7 @@ def choice_selects(character, state):
         selects.append(
             {
                 "id": f"preview-pick-{feature.pk}-{slot.slot}",
-                "label": feature.name + (f" ({slot.slot + 1})" if feature.choice_count > 1 else ""),
+                "label": feature.name + (f" ({slot.slot + 1})" if slot.count > 1 else ""),
                 "options": options,
                 "selected": selected,
             }
