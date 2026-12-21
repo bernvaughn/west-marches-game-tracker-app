@@ -6,7 +6,7 @@
 {% include "components/page_header.html" with title="Choices" back_url=sheet_url back_label="Back to sheet" subtitle=character.name %}
 {% setup_progress character "choices" %}
 <div class="wm-choices">
-  <p>Pick one value for each choice. Past levels count too. You can undo your own pick for 24 hours. After that, a game master can change it.</p>
+  <p>Pick one value for each choice. Past levels count too. To swap a weapon mastery, undo the pick and choose again. You can do this at any time. For other choices, you can undo your own pick for 24 hours. After that, a game master can change it.</p>
   {% include "components/form_error_summary.html" %}
   {% if block_reason %}
   {% include "components/alert.html" with level="warning" title="You cannot make choices now" text=block_reason %}

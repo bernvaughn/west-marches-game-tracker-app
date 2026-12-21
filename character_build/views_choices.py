@@ -24,7 +24,8 @@ from .build import SOURCE_ORDER, PendingParts, _source, load_build
 from .forms_choices import PartsForm, PickForm
 
 ALREADY_MADE = (
-    "That choice is already made. You can undo your own choice for 24 hours. "
+    "That choice is already made. You can undo weapon mastery picks at any time. "
+    "For other choices, you can undo your own pick for 24 hours. "
     "After that, a game master can change it."
 )
 
