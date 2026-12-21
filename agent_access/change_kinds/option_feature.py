@@ -14,7 +14,17 @@ from character_options.srd_edits import note_srd_edit
 from items.weapons import WEAPON_CATEGORIES
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotUndoable,
+    DiffRow,
+    fail,
+    fmt_value,
+    is_whole,
+    note_unknown,
+    yes_no,
+)
 from .edition_names import (
     clash_message,
     clean_edition,
@@ -91,18 +101,10 @@ def number_defaults() -> dict:
     }
 
 
-def _fail(errors):
-    raise ChangeInvalid(next(iter(errors.values())), errors=errors)
-
-
 def _model(source_type):
     from character_options import models
 
     return getattr(models, SOURCE_TYPES[source_type][0])
-
-
-def _is_whole(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _source_type_of(feature) -> str:
@@ -163,11 +165,11 @@ def clean_spells(club, value, fields, source_type, errors, option_names=None) ->
     feature_level = fields.get("level", 1)
     feature = OptionFeature(
         club=club,
-        level=feature_level if _is_whole(feature_level) else rules.LEVEL_MIN,
+        level=feature_level if is_whole(feature_level) else rules.LEVEL_MIN,
         edition=fields.get("edition", BOTH),
     )
     ids = {
-        row["spell_id"] for row in value if isinstance(row, dict) and _is_whole(row.get("spell_id"))
+        row["spell_id"] for row in value if isinstance(row, dict) and is_whole(row.get("spell_id"))
     }
     spells = Spell.objects.for_club(club).in_bulk(ids)
     seen = set()
@@ -181,7 +183,7 @@ def clean_spells(club, value, fields, source_type, errors, option_names=None) ->
             errors[f"{key}.{field}"] = f"Unknown grant field {field}."
         spell_id = row.get("spell_id")
         spell = None
-        if not _is_whole(spell_id):
+        if not is_whole(spell_id):
             errors[f"{key}.spell_id"] = "Spell id must be a whole number."
         else:
             spell = spells.get(spell_id)
@@ -201,7 +203,7 @@ def clean_spells(club, value, fields, source_type, errors, option_names=None) ->
             seen.add((option, spell_id))
 
         level = row.get("level", feature_level)
-        level_ok = _is_whole(level) and rules.LEVEL_MIN <= level <= rules.LEVEL_MAX
+        level_ok = is_whole(level) and rules.LEVEL_MIN <= level <= rules.LEVEL_MAX
         if not level_ok:
             errors[f"{key}.level"] = f"Level must be {rules.LEVEL_MIN} to {rules.LEVEL_MAX}."
         always_prepared = row.get("always_prepared", True)
@@ -352,16 +354,10 @@ def _text(value) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
-def _unknown(raw, allowed, errors):
-    unknown = set(raw.keys()) - allowed
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
-
-
 def _check_extras(raw, errors):
     if "sort_order" in raw:
         value = raw["sort_order"]
-        if not _is_whole(value) or not 0 <= value <= MAX_SORT:
+        if not is_whole(value) or not 0 <= value <= MAX_SORT:
             errors["sort_order"] = f"Sort order must be a whole number from 0 to {MAX_SORT}."
     if "is_active" in raw and not isinstance(raw["is_active"], bool):
         errors["is_active"] = "Active must be true or false."
@@ -383,7 +379,7 @@ def _check_extras(raw, errors):
     ):
         if key in raw and not isinstance(raw[key], str):
             errors[key] = f"{key.replace('_', ' ').capitalize()} must be text."
-    if "uses_count" in raw and not _is_whole(raw["uses_count"]):
+    if "uses_count" in raw and not is_whole(raw["uses_count"]):
         errors["uses_count"] = "Uses count must be a whole number."
     if "level_table" in raw and not isinstance(raw["level_table"], dict):
         errors["level_table"] = "Level table must be an object with columns and rows."
@@ -611,11 +607,11 @@ def clean_nested_feature(club, source, raw, edition, *, source_type="subclasses"
     """
     errors = {}
     if not isinstance(raw, dict):
-        _fail({"feature": "A feature must be an object."})
-    _unknown(raw, set(FEATURE_KEYS), errors)
+        fail({"feature": "A feature must be an object."})
+    note_unknown(raw, set(FEATURE_KEYS), errors)
     fields = _clean_fields(club, source, raw, edition, errors, source_type)
     if errors:
-        _fail(errors)
+        fail(errors)
     return fields
 
 
@@ -625,14 +621,14 @@ def clean_nested_feature(club, source, raw, edition, *, source_type="subclasses"
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"source_type", "source_id", *FEATURE_KEYS}, errors)
+    note_unknown(raw, {"source_type", "source_id", *FEATURE_KEYS}, errors)
     source_type = raw.get("source_type")
     source = None
     if not isinstance(source_type, str) or source_type not in SOURCE_TYPES:
         errors["source_type"] = f"Source type must be one of: {', '.join(SOURCE_TYPES)}."
     else:
         source_id = raw.get("source_id")
-        if not _is_whole(source_id):
+        if not is_whole(source_id):
             errors["source_id"] = "Source id must be a whole number."
         else:
             source = _model(source_type).objects.for_club(club).filter(pk=source_id).first()
@@ -644,7 +640,7 @@ def validate_create(club, raw: dict) -> dict:
         club, source, raw, source.edition if source else BOTH, errors, source_type
     )
     if errors:
-        _fail(errors)
+        fail(errors)
     return {"source_type": source_type, "source_id": raw["source_id"], **fields}
 
 
@@ -671,7 +667,7 @@ def _recheck(change, source, fields, instance=None):
     if clash:
         errors["name"] = clash
     if errors:
-        _fail(errors)
+        fail(errors)
 
 
 def apply_create(change, actor):
@@ -699,7 +695,7 @@ def apply_create(change, actor):
         [o["name"] for o in payload.get("options") or []],
     )
     if errors:
-        _fail(errors)
+        fail(errors)
     sort_order = payload.get("sort_order")
     if sort_order is None:
         sort_order = _next_sort(source_type, source)
@@ -761,10 +757,6 @@ def _role_text(role) -> str:
     from character_options import rules
 
     return dict(rules.CLASS_ROLES).get(role or "any", str(role))
-
-
-def _yes_no(value) -> str:
-    return "Yes" if value else "No"
 
 
 def _skills_text(keys) -> str:
@@ -921,7 +913,7 @@ def diff_create(change) -> list[DiffRow]:
         DiffRow("Class role", "—", _role_text(p.get("class_role"))),
         DiffRow("Description", "—", fmt_value(p.get("description"))),
         DiffRow("Sort order", "—", "End of list" if sort_order is None else str(sort_order)),
-        DiffRow("Active", "—", _yes_no(p.get("is_active", True))),
+        DiffRow("Active", "—", yes_no(p.get("is_active", True))),
         DiffRow("Skill proficiencies", "—", _skills_text(p.get("grants_skills"))),
         DiffRow("Saving throws", "—", _saves_text(p.get("grants_saves"))),
         DiffRow("Tool proficiencies", "—", _tools_text(p.get("grants_tools"))),
@@ -955,10 +947,10 @@ def diff_create(change) -> list[DiffRow]:
 def validate_update(club, raw: dict) -> dict:
     """Validate an update payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"feature_id", *FEATURE_KEYS}, errors)
+    note_unknown(raw, {"feature_id", *FEATURE_KEYS}, errors)
     feature_id = raw.get("feature_id")
     feature = None
-    if not _is_whole(feature_id):
+    if not is_whole(feature_id):
         errors["feature_id"] = "Feature id must be a whole number."
     else:
         feature = find_feature(club, feature_id)
@@ -1031,7 +1023,7 @@ def validate_update(club, raw: dict) -> dict:
         if same:
             errors["fields"] = "Nothing would change."
     if errors:
-        _fail(errors)
+        fail(errors)
     cleaned = {"feature_id": feature_id}
     for k in sent:
         if k == "options":
@@ -1140,7 +1132,7 @@ def apply_update(change, actor):
     errors = {}
     spells = _update_spells(change.club, payload, current, merged, errors, payload.get("options"))
     if errors:
-        _fail(errors)
+        fail(errors)
     with transaction.atomic():
         for k in _SCALAR_KEYS:
             if k in payload:
@@ -1262,7 +1254,7 @@ def diff_update(change) -> list[DiffRow]:
     if "sort_order" in p:
         rows.append(DiffRow("Sort order", str(b.get("sort_order")), str(p["sort_order"])))
     if "is_active" in p:
-        rows.append(DiffRow("Active", _yes_no(b.get("is_active")), _yes_no(p["is_active"])))
+        rows.append(DiffRow("Active", yes_no(b.get("is_active")), yes_no(p["is_active"])))
     if "grants_skills" in p:
         rows.append(
             DiffRow(

@@ -10,7 +10,17 @@ from character_options.editions import BOTH, covers, edition_label
 from character_options.models import HIT_DICE
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotUndoable,
+    DiffRow,
+    fail,
+    fmt_value,
+    is_whole,
+    note_unknown,
+    yes_no,
+)
 from .edition_names import clash_message, clean_edition, pending_payloads, state_matches
 
 OPTION_TYPES = ("species", "classes", "backgrounds")
@@ -49,10 +59,6 @@ def option_fields(slug, option) -> dict:
 def find_option(club, slug, option_id):
     """Return the club's option of that type, or None."""
     return _kind(slug).model.objects.for_club(club).filter(pk=option_id).first()
-
-
-def _is_whole(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _name_holder(club, slug, name, exclude_pk=None):
@@ -100,7 +106,7 @@ def _check_name(raw, errors):
 
 
 def _check_sort(value, errors):
-    if not _is_whole(value) or not 0 <= value <= MAX_SORT:
+    if not is_whole(value) or not 0 <= value <= MAX_SORT:
         errors["sort_order"] = f"Sort order must be a whole number from 0 to {MAX_SORT}."
         return False
     return True
@@ -122,7 +128,7 @@ def _check_hit_die(slug, raw, errors):
         return True, None
     if isinstance(raw, str) and raw.strip().isdigit():
         raw = int(raw.strip())
-    if not _is_whole(raw) or raw not in HIT_DIE_VALUES:
+    if not is_whole(raw) or raw not in HIT_DIE_VALUES:
         errors["hit_die"] = "Hit die must be 6, 8, 10 or 12, or blank to clear."
         return False, None
     return True, raw
@@ -144,7 +150,7 @@ def _check_species_fields(slug, raw, errors) -> dict:
                 continue
             if isinstance(value, str) and value.strip().isdigit():
                 value = int(value.strip())
-            if not _is_whole(value) or not 0 <= value <= movement.MAX_FEET:
+            if not is_whole(value) or not 0 <= value <= movement.MAX_FEET:
                 errors[key] = (
                     f"Speed must be a whole number of feet from 0 to {movement.MAX_FEET}, "
                     "or blank to clear."
@@ -184,23 +190,13 @@ def _die_text(value) -> str:
     return "Not set" if value is None else f"d{value}"
 
 
-def _fail(errors):
-    raise ChangeInvalid(next(iter(errors.values())), errors=errors)
-
-
-def _unknown(raw, allowed, errors):
-    unknown = set(raw.keys()) - allowed
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
-
-
 # --- create ---
 
 
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(
+    note_unknown(
         raw,
         {"option_type", "name", "sort_order", "edition", "hit_die", *SPECIES_KEYS},
         errors,
@@ -218,7 +214,7 @@ def validate_create(club, raw: dict) -> dict:
         _ok, hit_die = _check_hit_die(slug, raw["hit_die"], errors)
     species = _check_species_fields(slug, raw, errors)
     if errors:
-        _fail(errors)
+        fail(errors)
     cleaned = {"option_type": slug, "name": name}
     if hit_die is not None:
         cleaned["hit_die"] = hit_die
@@ -308,7 +304,7 @@ def diff_create(change) -> list[DiffRow]:
 def validate_update(club, raw: dict) -> dict:
     """Validate an update payload; collect every error and raise once."""
     errors = {}
-    _unknown(
+    note_unknown(
         raw,
         {
             "option_type",
@@ -326,7 +322,7 @@ def validate_update(club, raw: dict) -> dict:
 
     option_id = raw.get("option_id")
     option = None
-    if not _is_whole(option_id):
+    if not is_whole(option_id):
         errors["option_id"] = "Option id must be a whole number."
     elif slug:
         option = find_option(club, slug, option_id)
@@ -376,7 +372,7 @@ def validate_update(club, raw: dict) -> dict:
         if all(current.get(k) == v for k, v in cleaned_values.items()):
             errors["fields"] = "Nothing would change."
     if errors:
-        _fail(errors)
+        fail(errors)
     return {"option_type": slug, "option_id": option_id, **cleaned_values}
 
 
@@ -456,10 +452,6 @@ def undo_update(change, actor) -> None:
     _set_flags(option, before)
 
 
-def _yes_no(value) -> str:
-    return "Yes" if value else "No"
-
-
 def diff_update(change) -> list[DiffRow]:
     payload = change.effective_payload or {}
     before = change.before or {}
@@ -475,7 +467,7 @@ def diff_update(change) -> list[DiffRow]:
         )
     if "is_active" in payload:
         rows.append(
-            DiffRow("Active", _yes_no(before.get("is_active")), _yes_no(payload["is_active"]))
+            DiffRow("Active", yes_no(before.get("is_active")), yes_no(payload["is_active"]))
         )
     if "edition" in payload:
         rows.append(

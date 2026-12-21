@@ -15,7 +15,7 @@ from starting_equipment.magic import MAGIC
 from starting_equipment.models import MagicEntitlement
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, reject_unknown
 from .starting_common import (
     band_label,
     is_int,
@@ -260,9 +260,7 @@ def preview_magic(change, after_rarities) -> tuple[str, dict]:
 def validate(club, raw: dict) -> dict:
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
-    unknown = set(raw) - ENTITLEMENT_KEYS
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, ENTITLEMENT_KEYS)
 
     template, active_id = resolve_band_template(club, raw)
     min_level, max_level = validate_band(raw)

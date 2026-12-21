@@ -11,7 +11,7 @@ from django.db import transaction
 from starting_equipment.models import StartingEquipmentLevelCoins
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .starting_common import (
     band_label,
     format_cp,
@@ -48,9 +48,7 @@ def existing_bands_text(template) -> str:
 def validate(club, raw: dict) -> dict:
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
-    unknown = set(raw) - BASE_KEYS
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, BASE_KEYS)
 
     template, active_id = resolve_band_template(club, raw)
     min_level, max_level = validate_levels(raw)
