@@ -25,6 +25,9 @@ is never changed, and a class with another name is left blank.
 It fills a blank `speed` on a species with an SRD name (see `srd.speeds`). A row tagged with
 an edition gets that edition's speed; a "Both editions" row gets the club edition's speed. A
 speed a club set is never changed, and a species with another name is left blank.
+
+It fills an empty `sizes` list on a species with an SRD name (see `srd.sizes`) the same way. A
+list a club set is never changed.
 """
 
 from dataclasses import dataclass, field
@@ -46,6 +49,7 @@ from character_options.models import (
 )
 from character_options.srd import iter_srd_modules, module_edition, resolve_edition
 from character_options.srd.hit_dice import hit_die_for
+from character_options.srd.sizes import sizes_for
 from character_options.srd.speeds import speed_for
 
 # SRD species added to DEFAULT_SPECIES after clubs existed.
@@ -71,6 +75,7 @@ class SeedReport:
     filled_effects: int = 0
     filled_hit_dice: int = 0
     filled_speeds: int = 0
+    filled_sizes: int = 0
     created_species: list = field(default_factory=list)
     kept_edited: list = field(default_factory=list)
 
@@ -379,6 +384,19 @@ def _fill_speeds(club, report):
         report.lines.append(f"  Species: {row.name}: filled speed {speed} ft")
 
 
+def _fill_sizes(club, report):
+    """Fill empty sizes on species with an SRD name, archived ones too."""
+    default_edition = club_edition(club)
+    for row in Species.objects.for_club(club).filter(sizes=[]):
+        sizes = sizes_for(row.name, row.edition or default_edition)
+        if sizes is None:
+            continue
+        row.sizes = sizes
+        row.save(update_fields=["sizes"])
+        report.filled_sizes += 1
+        report.lines.append(f"  Species: {row.name}: filled sizes {', '.join(sizes)}")
+
+
 def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
     """Add missing SRD features, subclasses and feats to a club.
 
@@ -423,6 +441,7 @@ def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
         _seed_feats(club, report, editions)
         _fill_hit_dice(club, report)
         _fill_speeds(club, report)
+        _fill_sizes(club, report)
         report.marked_first = class_roles.mark_first_class_traits(club)
         if report.marked_first:
             report.lines.append(f"  Marked {report.marked_first} Core Traits as first class only")

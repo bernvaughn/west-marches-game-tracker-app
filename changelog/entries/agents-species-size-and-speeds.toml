@@ -1,0 +1,5 @@
+summary = "A club admin's agent can read a species' walking speed, sizes and swim, fly and climb speeds, and propose new values when it adds or updates a species."
+audience = "admin"
+stories = ["U847"]
+agent_tools = ["list_character_options", "propose_character_option", "propose_character_option_update"]
+agent_fields = ["list_character_options.speed", "list_character_options.sizes", "list_character_options.speeds"]
