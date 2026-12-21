@@ -10,7 +10,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
-from accounts.htmx import htmx_or_redirect, is_htmx
+from accounts.htmx import htmx_or_redirect, is_htmx, set_hx_headers
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters import classes
@@ -111,15 +111,28 @@ def adjust_xp_view(request, club_slug, pk):
             character.refresh_from_db(fields=["xp", "level"])
             errors = [str(exc)]
         else:
-            messages.success(
-                request,
-                {
-                    "add": f"Added {amount:,} XP. Total: {total:,}.",
-                    "subtract": f"Took off {amount:,} XP. Total: {total:,}.",
-                    "set": f"Set XP to {total:,}.",
-                }[action],
-            )
-            return htmx_or_redirect(request, _next_url(request, club_slug, pk))
+            message = {
+                "add": f"Added {amount:,} XP. Total: {total:,}.",
+                "subtract": f"Took off {amount:,} XP. Total: {total:,}.",
+                "set": f"Set XP to {total:,}.",
+            }[action]
+            next_url = _next_url(request, club_slug, pk)
+            edit_url = reverse("characters:edit", kwargs={"club_slug": club_slug, "pk": pk})
+            if is_htmx(request) and next_url == edit_url:
+                response = render(
+                    request, "player_characters/characters/_edit_xp_total.html", {"xp": total}
+                )
+                response["HX-Retarget"] = "#edit-xp-total"
+                response["HX-Reswap"] = "outerHTML"
+                return set_hx_headers(
+                    response,
+                    trigger={
+                        "appModalClose": True,
+                        "toast": {"message": message, "type": "success"},
+                    },
+                )
+            messages.success(request, message)
+            return htmx_or_redirect(request, next_url)
 
     if is_htmx(request):
         return _adjust_modal(request, character, request.POST, errors=errors)

@@ -74,7 +74,7 @@ def test_preview_does_not_save(login, player, character, xp, action, amount, exp
     assert not SelfXP.objects.filter(character=character).exists()
 
 
-def test_htmx_save_error_preserves_input_and_success_returns_to_edit(login, player, character):
+def test_htmx_save_error_preserves_input_and_success_updates_edit(login, player, character):
     Character.objects.filter(pk=character.pk).update(level=1, xp=275)
     client = login(player)
     url = _url(character, "xp_adjust")
@@ -85,8 +85,11 @@ def test_htmx_save_error_preserves_input_and_success_returns_to_edit(login, play
     assert b'value="300"' in response.content
     assert b'value="subtract" id="xp-subtract" checked' in response.content
     response = client.post(url, {"action": "set", "amount": 300, "next": edit}, **HTMX)
-    assert response.status_code == 204
-    assert response.headers["HX-Redirect"] == edit
+    assert response.status_code == 200
+    assert "HX-Redirect" not in response.headers
+    assert response.headers["HX-Retarget"] == "#edit-xp-total"
+    assert "appModalClose" in response.headers["HX-Trigger"]
+    assert b"XP: 300" in response.content
     character.refresh_from_db()
     assert (character.xp, character.level) == (300, 1)
 
@@ -123,12 +126,13 @@ def test_edit_opens_dialog_and_ignores_posted_xp(login, player, character):
 
 @pytest.mark.browser
 @pytest.mark.parametrize("width", [390, 1280])
-def test_sheet_modal_preview_and_level_up(
+def test_edit_adjustment_preserves_name_and_sheet_allows_level_up(
     width, transactional_db, live_server, login, player, character
 ):
     from playwright.sync_api import expect, sync_playwright
 
     Character.objects.filter(pk=character.pk).update(level=1, xp=275)
+    original_name = character.name
     session = login(player).cookies["sessionid"].value
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -137,11 +141,20 @@ def test_sheet_modal_preview_and_level_up(
             context.add_cookies([{"name": "sessionid", "value": session, "url": live_server.url}])
             page = context.new_page()
             page.goto(live_server.url + _url(character, "edit"))
+            name = page.locator("#id_name")
+            name.fill("Unsaved name")
             page.get_by_role("link", name="Adjust XP").click()
             modal = page.locator("#app-modal .modal-dialog > .modal-content")
             expect(modal.get_by_role("heading", name="Adjust XP")).to_be_visible()
-            modal.get_by_role("button", name="Cancel").click()
+            modal.get_by_label("XP amount").fill("25")
+            modal.get_by_role("button", name="Save").click()
             expect(modal).to_be_hidden()
+            expect(page.get_by_text("XP: 300", exact=True)).to_be_visible()
+            expect(name).to_have_value("Unsaved name")
+            character.refresh_from_db()
+            assert (character.name, character.xp) == (original_name, 300)
+
+            Character.objects.filter(pk=character.pk).update(xp=275)
 
             page.goto(live_server.url + _url(character, "detail"))
             page.get_by_role("link", name="Adjust XP").click()

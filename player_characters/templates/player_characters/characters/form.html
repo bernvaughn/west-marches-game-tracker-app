@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static character_tags humanize life_tags %}
+{% load static character_tags life_tags %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% if character %}{% url 'characters:detail' club.slug character.pk as back %}{% else %}{% url 'characters:mine' club.slug as back %}{% endif %}
@@ -96,7 +96,7 @@
           {% include "player_characters/characters/_field_current.html" with field=form.armor_class current=current.armor_class %}
           {% include "player_characters/characters/_field_current.html" with field=form.max_hp current=current.max_hp %}
           <div>
-            <p class="mb-2">XP: {% if character.xp is None %}No XP yet{% else %}{{ character.xp|intcomma }}{% endif %}</p>
+            {% include "player_characters/characters/_edit_xp_total.html" with xp=character.xp only %}
             {% if character.owner.user_id == request.user.id and not character|act_block_reason %}
             {% url 'characters:xp_adjust' club.slug character.pk as adjust_url %}
             <a class="btn btn-sm btn-outline-primary" href="{{ adjust_url }}"
