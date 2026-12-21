@@ -14,6 +14,13 @@ KIND_LABELS = {
     "feat": "Feats",
 }
 CHOICE_LABELS = dict(rules.CHOICE_KINDS)
+TIMING_LABELS = {"use": "Chosen at each use", "long_rest": "Chosen after each long rest"}
+UNRESTRICTED_CHOICES = {
+    "skill": "any skill",
+    "tool": "any tool",
+    "skill_tool": "any skill or tool",
+    "expertise": "any skill you are proficient in",
+}
 
 
 @dataclass(frozen=True)
@@ -39,6 +46,7 @@ class FeatureView:
     granted_by: str = ""
     level_label: str = ""
     uses_text: str = ""
+    timing_text: str = ""
     level_text: str = ""
     subclass_line: str = ""
     srd_edited: bool = False
@@ -125,6 +133,19 @@ def _subclass_line(feature, state):
     )
 
 
+def _timing_text(feature):
+    timing = TIMING_LABELS.get(feature.choice_timing)
+    if not timing or feature.choice_kind not in rules.TIMED_CHOICE_KINDS:
+        return ""
+    if feature.choice_kind == "option":
+        options = ", ".join(option.name for option in feature.active_options)
+    elif feature.choice_from:
+        options = ", ".join(rules.choice_key_label(key) for key in feature.choice_from)
+    else:
+        options = UNRESTRICTED_CHOICES[feature.choice_kind]
+    return f"{timing}: {options}." if options else f"{timing}."
+
+
 def _view(row, slots_of, state):
     if row.feat is not None:
         return FeatureView(
@@ -151,6 +172,7 @@ def _view(row, slots_of, state):
         slots=slots,
         level_label=_level_label(row, state),
         uses_text=numbers.uses_text,
+        timing_text=_timing_text(row.feature),
         level_text=numbers.level_text,
     )
 
