@@ -1,12 +1,17 @@
 #!/usr/bin/env python
 """Flow 7: game master click check.
 
-A player (alice, Aria Windrunner) sends a message and a stock request. The game
-master (gm) then works the inbox (filters, row status, bulk status, loot give,
-starting-equipment approval, stock approval), the agent pages (batch edit,
-confirm, discard, proposed item approve/reject, connection create/revoke), the
-player-items review page and the ledger. Last, the player reloads and must see
-the result (message status, coins, items, ledger).
+A player (alice, Aria Windrunner) sends a message, a stock request and a reward
+request (#1609). The game master (gm) then works the inbox (filters, row status,
+bulk status, loot give, starting-equipment approval, stock approval), declines one
+reward request with a note (#1611), grants another from the pre-filled sheet and
+undoes and repeats the grant (#1613), and checks the request pills (#1600). Then
+the agent pages (batch edit, confirm, discard, proposed item approve/reject,
+connection create/revoke), the player-items review page and the ledger. Last, the
+player reloads and must see the result (message status, coins, items, ledger and
+the answered-request notices, #1607).
+
+Part of the epic 01a298e7-1e6b-79eb-9065-86c89930e14d (Flow check: click every control).
 
 Every control is a ``Recorder.check``: it needs the visible result, a 2xx/3xx
 answer and a clean recorder (no console error, CSP violation, page error or
@@ -73,6 +78,13 @@ PlayerNotice.objects.create(
 )
 """
 
+# The demo seed holds 5 open messages (message, stock, starting, magic item, reward
+# request) and 1 handled one (a granted reward request). The player adds 3 more.
+SEED_OPEN, SEED_HANDLED, SENT = 5, 1, 3
+REWARD_SEEDED = "Found in the mill cellar"  # source of Aria's seeded (open) reward request
+REWARD_PLAYER = "Flow 7 reward request: troll bridge toll"
+REWARD_LINE = "Flow 7 rope"
+DECLINE_NOTE = "Flow 7: the mill loot went to the party chest"
 MSG_SEEDED = "silver ring from the goblin cave"
 MSG_PLAYER = "Flow 7 message: the goblin chief dropped a jade charm"
 STOCK_SEEDED = "super cool armor"
@@ -402,8 +414,25 @@ def player_message(p: Tab):
     p.check(
         "own message list shows the seeded message", "row 'Open' + text", seeded_row, seeded_row
     )
+    link = p.need("a:text-is('Missing rewards')", "Missing rewards link")
+    href = link.get_attribute("href") or ""
+    p.check(
+        "'Missing rewards' link points at the reward request form",
+        "href .../characters/1/rewards/ask/?reward=loot",
+        href,
+        "/characters/1/rewards/ask/" in href and "reward=loot" in href,
+    )
+    link.click()
+    p.page.wait_for_load_state("networkidle")
+    ticked = p.page.locator("input[name=ask_loot]").is_checked()
+    p.check(
+        "'Missing rewards' opens the form with Loot ticked",
+        "form open, Loot ticked",
+        f"{p.page.url}, ticked {ticked}",
+        "Ask for missing rewards" in p.text() and ticked,
+    )
+    p.go(f"{CLUB}/accounts/messages/new/", "back to the message form")
     templates = {
-        "loot": "is missing:",
         "map": "as having visited/found:",
         "shop": "start carrying",
     }
@@ -458,6 +487,91 @@ def player_stock(p: Tab):
     )
 
 
+def open_ask_form(p: Tab, control: str):
+    """From Aria's sheet, click 'Ask for missing rewards' and wait for the form."""
+    p.go(f"{CLUB}/characters/1/", f"open Aria's sheet for {control}")
+    p.need("#sheet-tab-inventory", "sheet Inventory tab").click()
+    shown = p.wait("!document.querySelector('#sheet-tab-inventory-panel').hidden")
+    p.check("sheet Inventory tab opens the inventory panel", "panel visible", shown, shown)
+    p.need("a:text-is('Ask for missing rewards')", "sheet link 'Ask for missing rewards'").click()
+    p.page.wait_for_load_state("networkidle")
+    ok = "/characters/1/rewards/ask/" in p.page.url and p.count("form.wm-form") > 0
+    p.check(f"sheet link opens the reward request form ({control})", "form open", p.page.url, ok)
+
+
+def player_reward_request(p: Tab):
+    """Ask for rewards (#1609): Cancel, empty submit, a full request, then the pill (#1600)."""
+    open_ask_form(p, "Cancel")
+    p.need("form.wm-form a:text-is('Cancel')", "request form Cancel").click()
+    p.page.wait_for_load_state("networkidle")
+    p.check(
+        "request form Cancel returns to the sheet",
+        "URL /characters/1/",
+        p.page.url,
+        p.page.url.rstrip("/").endswith("/characters/1"),
+    )
+    open_ask_form(p, "back link")
+    p.need("a:has-text('Back to the sheet')", "request form back link").click()
+    p.page.wait_for_load_state("networkidle")
+    p.check(
+        "request form 'Back to the sheet' link",
+        "URL /characters/1/",
+        p.page.url,
+        p.page.url.rstrip("/").endswith("/characters/1"),
+    )
+    open_ask_form(p, "empty submit")
+    # The browser blocks an empty required field. Switch that off to test the server.
+    p.page.evaluate("document.querySelector('form.wm-form').noValidate = true")
+    with p.page.expect_navigation(wait_until="networkidle") as nav:
+        p.page.locator("form.wm-form button[type=submit]").click()
+    text = p.text()
+    p.check(
+        "empty request is refused",
+        "HTTP 200 and the form shows an error",
+        f"HTTP {nav.value.status}",
+        nav.value.status == 200 and "required" in text.lower(),
+    )
+    more = p.page.locator("details.wm-quest-more")
+    if more.count():
+        more.locator("summary").click()
+        opened = p.wait("document.querySelector('details.wm-quest-more').open")
+        p.check("'More item rows' opens", "details open", opened, opened)
+        more.locator("summary").click()
+        shut = p.wait("!document.querySelector('details.wm-quest-more').open")
+        p.check("'More item rows' closes", "details closed", shut, shut)
+    else:
+        p.check("'More item rows' present", "details element", "missing", False)
+    p.page.locator("input[name=ask_loot]").check()
+    p.page.fill("input[name=coins_gp]", "3")
+    p.page.locator("input[name=ask_xp]").check()
+    p.page.fill("input[name=xp]", "50")
+    p.page.fill("input[name=line-0-text]", REWARD_LINE)
+    p.page.fill("input[name=source]", REWARD_PLAYER)
+    with p.page.expect_navigation(wait_until="networkidle") as nav:
+        p.page.locator("form.wm-form button[type=submit]").click()
+    flash = p.text(".alert") if p.count(".alert") else ""
+    p.check(
+        "Send reward request",
+        "redirect to the rewards page, flash 'Request sent to the game masters.'",
+        f"HTTP {nav.value.status}, {p.page.url}, flash {flash[:50]!r}",
+        nav.value.status < 400
+        and "/characters/1/rewards/" in p.page.url
+        and "Request sent to the game masters." in flash,
+    )
+    p.go(f"{CLUB}/", "player dashboard after the request")
+    card = p.page.evaluate(
+        "Array.from(document.querySelectorAll('.wm-dashboard-section'))"
+        ".filter(e => e.textContent.includes('My messages')).map(e => e.textContent).join(' ')"
+    )
+    waiting = "Waiting for a reply" in card and "Rewards earned in play" in card
+    p.check(
+        "My messages pill shows the reward request as 'Waiting for a reply'",
+        "'Waiting for a reply' on the reward request row",
+        waiting,
+        waiting,
+    )
+
+
 def player_before(p: Tab) -> dict:
     """Coins before the GM works, read from the sheet."""
     p.go(f"{CLUB}/characters/1/", "open Aria's sheet (before)")
@@ -472,19 +586,27 @@ def player_before(p: Tab) -> dict:
 # --------------------------------------------------------------------------- GM inbox
 def gm_inbox_filters(g: Tab):
     goto_inbox(g, "open", "all", "open inbox")
+    open_n, all_n = SEED_OPEN + SENT, SEED_OPEN + SEED_HANDLED + SENT
     n = len(inbox_rows(g))
-    g.check("default Open list", "5 open rows (3 seeded + 2 sent)", n, n == 5)
-    click_filter(g, "Filter by status", "Handled", 0, "status pill Handled")
+    g.check(
+        "default Open list",
+        f"{open_n} open rows ({SEED_OPEN} seeded + {SENT} sent)",
+        n,
+        n == open_n,
+    )
+    click_filter(g, "Filter by status", "Handled", SEED_HANDLED, "status pill Handled")
     click_filter(g, "Filter by status", "Closed", 0, "status pill Closed")
-    click_filter(g, "Filter by status", "All", 5, "status pill All")
-    click_filter(g, "Filter by status", "Open", 5, "status pill Open")
+    click_filter(g, "Filter by status", "All", all_n, "status pill All")
+    click_filter(g, "Filter by status", "Open", open_n, "status pill Open")
     click_filter(g, "Filter by kind", "Messages", 2, "kind pill Messages")
     click_filter(g, "Filter by kind", "Stock requests", 2, "kind pill Stock requests")
     click_filter(g, "Filter by kind", "Starting requests", 1, "kind pill Starting requests")
-    click_filter(g, "Filter by kind", "All", 5, "kind pill All")
-    # Row content: the sender and the message the player sent.
-    ok = row_has(g, MSG_PLAYER) and row_has(g, STOCK_PLAYER)
-    g.check("player's new message and stock request are in the inbox", "both rows present", ok, ok)
+    click_filter(g, "Filter by kind", "Magic item requests", 1, "kind pill Magic item requests")
+    click_filter(g, "Filter by kind", "Reward requests", 2, "kind pill Reward requests")
+    click_filter(g, "Filter by kind", "All", open_n, "kind pill All")
+    # Row content: the sender and what the player sent.
+    ok = row_has(g, MSG_PLAYER) and row_has(g, STOCK_PLAYER) and row_has(g, REWARD_PLAYER)
+    g.check("player's message, stock and reward request are in the inbox", "three rows", ok, ok)
 
 
 def gm_inbox_row_status(g: Tab):
@@ -570,7 +692,9 @@ def gm_inbox_bulk(g: Tab):
     )
     unticked = g.page.locator("input[name=message_ids]:checked").count() == 0
     g.check("list refresh clears ticks", "no tick remains", unticked, unticked)
-    # Select all, Reopen everything.
+    # Select all, Reopen everything. Use the Messages kind: Select all must not reopen the
+    # seeded granted reward request.
+    goto_inbox(g, "all", "message", "open inbox (All, Messages) for Select all")
     g.need("#inbox-select-all", "Select all checkbox")
     tick_all(g)
     n_checked = g.page.locator("input[name=message_ids]:checked").count()
@@ -579,18 +703,19 @@ def gm_inbox_bulk(g: Tab):
         "Select all ticks every row",
         f"{total} ticked",
         n_checked,
-        n_checked == total and total == 5,
+        n_checked == total and total == 2,
     )
     g.page.select_option("#inbox-bulk-bar select[name=status]", "open")
     g.page.locator("#inbox-bulk-form button[type=submit]").click()
     ok = all_rows_open(g)
     g.check(
         "bulk Reopen with Select all",
-        "all five rows Open",
+        "both messages Open",
         f"{[row_badge(g, n) for n in (MSG_SEEDED, MSG_PLAYER)]}",
         ok,
     )
     # Mark handled in bulk for the stock seed + player message, then reopen them.
+    goto_inbox(g, "all", "all", "open inbox (All) for bulk Mark handled")
     for needle in (MSG_PLAYER, STOCK_SEEDED):
         row_loc(g, needle).locator("input[name=message_ids]").check()
     g.page.select_option("#inbox-bulk-bar select[name=status]", "handled")
@@ -602,10 +727,12 @@ def gm_inbox_bulk(g: Tab):
         f"{row_badge(g, MSG_PLAYER)} / {row_badge(g, STOCK_SEEDED)}",
         ok,
     )
-    tick_all(g)
+    for needle in (MSG_PLAYER, STOCK_SEEDED):
+        row_loc(g, needle).locator("input[name=message_ids]").check()
     g.page.select_option("#inbox-bulk-bar select[name=status]", "open")
     g.page.locator("#inbox-bulk-form button[type=submit]").click()
-    all_rows_open(g)
+    ok = badges_are(g, (MSG_PLAYER, STOCK_SEEDED), "Open")
+    g.check("bulk Reopen", "two rows Open", ok, ok)
 
 
 def gm_inbox_requests(g: Tab):
@@ -658,6 +785,191 @@ def gm_inbox_requests(g: Tab):
         present,
         present,
     )
+
+
+def pk_in(href: str | None) -> str:
+    """The request id in a /rewards/requests/<pk>/... link."""
+    m = re.search(r"/rewards/requests/(\d+)/", href or "")
+    return m.group(1) if m else ""
+
+
+def pk_badge(g: Tab, pk: str) -> str | None:
+    """Status badge of the inbox row that links to reward request ``pk``."""
+    return g.page.evaluate(
+        """(pk) => {
+          const row = Array.from(document.querySelectorAll('#inbox-list tbody tr')).find(
+            r => r.querySelector(`a[href*="/rewards/requests/${pk}/grant/"]`));
+          if (!row) return null;
+          const b = Array.from(row.querySelectorAll('.wm-badge')).find(
+            e => /^(Open|Handled|Closed)$/.test(e.textContent.trim()));
+          return b ? b.textContent.trim() : null;
+        }""",
+        pk,
+    )
+
+
+def decline_open(g: Tab, label: str):
+    row = row_loc(g, REWARD_SEEDED)
+    btn = row.locator("a[aria-label='Decline']")
+    if btn.count() == 0:
+        g.check(f"reward request {label}", "Decline button on the row", "missing", False)
+        raise MissingControl(label)
+    btn.first.click()
+    ok = g.modal_open() and g.modal_has("Decline reward request")
+    g.check(
+        f"reward request {label}: modal opens",
+        "modal 'Decline reward request' with a note field",
+        g.modal_text()[:60],
+        ok and g.count("#app-modal textarea[name=note]") == 1,
+    )
+
+
+def gm_reward_requests(g: Tab):
+    """Reward requests in the inbox (#1609): pills, decline with a note (#1611), grant from the
+    pre-filled sheet and undo it (#1613)."""
+    goto_inbox(g, "open", "reward_request", "open inbox (Open, Reward requests)")
+    n = len(inbox_rows(g))
+    g.check("two open reward requests", "2 rows", n, n == 2)
+    aria = row_loc(g, REWARD_SEEDED)
+    mine = row_loc(g, REWARD_PLAYER)
+    for label, row in (("seeded", aria), ("alice's", mine)):
+        buttons = row.locator("a[aria-label='Grant'], a[aria-label='Decline']").count()
+        gives = row.locator(".wm-inbox-give-toggle").count()
+        g.check(
+            f"{label} reward request row: Grant and Decline, no Give",
+            "2 decision buttons, 0 Give",
+            f"{buttons} buttons, {gives} Give",
+            buttons == 2 and gives == 0,
+        )
+        badge = row.locator(".wm-badge", has_text="Rewards earned in play").count()
+        g.check(
+            f"{label} reward request row: kind pill",
+            "'Rewards earned in play' pill",
+            badge,
+            badge > 0,
+        )
+    decline_pk = pk_in(aria.locator("a[aria-label='Grant']").first.get_attribute("href"))
+    grant_pk = pk_in(mine.locator("a[aria-label='Grant']").first.get_attribute("href"))
+    g.shared["decline_pk"], g.shared["grant_pk"] = decline_pk, grant_pk
+    # --- decline with a note
+    decline_open(g, "Decline (Cancel)")
+    g.page.locator("#app-modal .modal-footer button[data-bs-dismiss=modal]").first.click()
+    closed = g.modal_closed()
+    still = row_has(g, REWARD_SEEDED) and row_badge(g, REWARD_SEEDED) == "Open"
+    g.check(
+        "Decline: Cancel closes the modal, row stays Open", "closed, Open", closed, closed and still
+    )
+    decline_open(g, "Decline (empty note)")
+    g.page.locator("#app-modal .modal-footer button[type=submit]").first.click()
+    blocked = g.page.evaluate(
+        "document.querySelector('#app-modal textarea[name=note]').matches(':invalid')"
+    )
+    g.check(
+        "Decline: empty note is blocked by the browser",
+        "modal stays open, note invalid",
+        blocked,
+        blocked and g.modal_open(),
+    )
+    # A blank note passes the browser but not the server: the modal must stay with an error.
+    g.expected.extend(expected_for(400, g.base, f"{CLUB}/rewards/requests/{decline_pk}/decline/"))
+    g.page.fill("#app-modal textarea[name=note]", "   ")
+    g.page.locator("#app-modal .modal-footer button[type=submit]").first.click()
+    shown = g.modal_has("required") or g.modal_has("This field")
+    g.check(
+        "Decline: blank note shows an error in the modal",
+        "modal stays open with an error",
+        g.modal_text()[-120:],
+        shown and g.modal_open(),
+        expect_problem="400",
+    )
+    g.page.fill("#app-modal textarea[name=note]", DECLINE_NOTE)
+    g.page.locator("#app-modal .modal-footer button[type=submit]").first.click()
+    closed = g.modal_closed()
+    toast = g.wait(
+        "document.body.innerText.includes('Request declined. The player got your note.')"
+    )
+    gone = row_gone(g, REWARD_SEEDED)
+    g.check(
+        "Decline: note sent",
+        "modal closed, toast 'Request declined...', row leaves Open",
+        f"closed={closed} toast={toast} gone={gone}",
+        closed and toast and gone,
+    )
+    # --- grant from the pre-filled sheet
+    mine = row_loc(g, REWARD_PLAYER)
+    mine.locator("a[aria-label='Grant']").first.click()
+    g.page.wait_for_load_state("networkidle")
+    coins = g.page.locator("input[name=coins_gp]").input_value()
+    xp = g.page.locator("input[name=xp]").input_value()
+    rope = REWARD_LINE in g.text()
+    g.check(
+        "Grant sheet is pre-filled",
+        "coins 3 gp, XP 50, the text line listed",
+        f"{g.page.url}: coins {coins!r}, xp {xp!r}, rope {rope}",
+        f"/rewards/requests/{grant_pk}/grant/" in g.page.url
+        and coins == "3"
+        and xp == "50"
+        and rope,
+    )
+    g.need("a:has-text('Back to the inbox')", "grant sheet back link").click()
+    g.page.wait_for_load_state("networkidle")
+    g.check(
+        "Grant sheet: 'Back to the inbox' link",
+        "inbox, Reward requests filter",
+        g.page.url,
+        "/accounts/messages/" in g.page.url and "reward_request" in g.page.url,
+    )
+    row_loc(g, REWARD_PLAYER).locator("a[aria-label='Grant']").first.click()
+    g.page.wait_for_load_state("networkidle")
+    g.need("a:text-is('Decline')", "grant sheet Decline link").click()
+    g.page.wait_for_load_state("networkidle")
+    ok = "/decline/" in g.page.url and g.count("textarea[name=note]") == 1
+    g.check(
+        "Grant sheet: Decline link opens the decline page",
+        "decline page with a note",
+        g.page.url,
+        ok,
+    )
+    g.page.go_back(wait_until="networkidle")
+    g.page.locator("form.wm-form button[type=submit]:text-is('Grant')").click()
+    g.page.wait_for_load_state("networkidle")
+    flash = g.text(".alert") if g.count(".alert") else ""
+    ok = "Granted to Aria Windrunner." in flash and g.count("h2:text-is('Granted')") == 1
+    g.check("Grant", "flash 'Granted to Aria Windrunner.', 'Granted' block", flash[:60], ok)
+    g.need("button:text-is('Undo this grant')", "Undo this grant button").click()
+    g.page.wait_for_load_state("networkidle")
+    flash = g.text(".alert") if g.count(".alert") else ""
+    ok = (
+        "Grant undone. The request is open again." in flash
+        and g.count("h2:text-is('Granted')") == 0
+    )
+    g.check("Undo this grant", "flash 'Grant undone...', form back", flash[:70], ok)
+    g.page.locator("form.wm-form button[type=submit]:text-is('Grant')").click()
+    g.page.wait_for_load_state("networkidle")
+    ok = g.count("h2:text-is('Granted')") == 1 and "3 gp" in g.text() and "50 XP" in g.text()
+    g.check("Grant again after the undo", "'Granted' block with 3 gp and 50 XP", ok, ok)
+    # --- the handled list and the answered sheets
+    # A decline closes the request. A grant marks it handled.
+    for status, count, pk, text, label in (
+        ("handled", 2, grant_pk, "Granted", "granted"),
+        ("closed", 1, decline_pk, "Declined", "declined"),
+    ):
+        goto_inbox(g, status, "reward_request", f"open inbox ({status}, Reward requests)")
+        n = len(inbox_rows(g))
+        g.check(f"{count} {status} reward request rows", f"{count} rows", n, n == count)
+        badge = pk_badge(g, pk)
+        want = status.capitalize()
+        g.check(f"{label} reward request pill is {want}", f"badge {want}", badge, badge == want)
+        link = g.page.locator(f"a[aria-label='View grant'][href*='/rewards/requests/{pk}/grant/']")
+        if link.count() == 0:
+            g.check(f"View button on the {label} row", "button present", "missing", False)
+            continue
+        link.first.click()
+        g.page.wait_for_load_state("networkidle")
+        ok = g.count(f"h2:text-is('{text}')") == 1 and (
+            label == "granted" or DECLINE_NOTE in g.text()
+        )
+        g.check(f"View opens the {label} sheet", f"'{text}' heading", g.text()[:80], ok)
 
 
 def open_give(g: Tab, needle: str, label: str):
@@ -901,7 +1213,7 @@ def gm_player_items(g: Tab):
     g.page.fill("#id_q", "zzz")
     g.page.locator("form.d-flex button[type=submit]").first.click()
     g.page.wait_for_load_state("networkidle")
-    ok = "q=zzz" in g.page.url and "No open player-item groups" in g.text()
+    ok = "q=zzz" in g.page.url and "No open player items match your search" in g.text()
     g.check("review Search", "q=zzz in URL, empty state", g.page.url, ok)
     g.need("a:text-is('Clear')", "review Clear link").click()
     g.page.wait_for_load_state("networkidle")
@@ -990,7 +1302,7 @@ def gm_agent(g: Tab):
     t = g.text()
     ok = "Approved" in t and "Frost-touched dagger" in t and g.count("button.wm-agent-approve") == 0
     g.check("proposed item Approve", "status Approved, in the catalogue", ok, ok)
-    g.go(f"{CLUB}/items/", "open item catalogue")
+    g.go(f"{CLUB}/items/?q=Frost-touched", "search the item catalogue")
     ok = "Frost-touched dagger" in g.text()
     g.check("approved item is in the catalogue", "'Frost-touched dagger' listed", ok, ok)
     g.go(f"{CLUB}/agent/proposed-items/", "open proposed items for Reject")
@@ -1051,8 +1363,8 @@ def player_results(p: Tab, before: dict):
     item = p.shared.get("item", "(no item was given)")
     p.go(f"{CLUB}/characters/1/", "reload Aria's sheet (after)")
     after = money(p.text())
-    want = before["coins"] + 7
-    p.check("sheet coins = before + 5 gp + 2 gp", f"{want} gp", f"{after} gp", after == want)
+    want = before["coins"] + 10
+    p.check("sheet coins = before + 5 gp + 2 gp + 3 gp", f"{want} gp", f"{after} gp", after == want)
     p.go(f"{CLUB}/characters/mine/", "open my character's inventory")
     pelts, given = inventory_qty(p, "Wolf pelt"), inventory_qty(p, item)
     p.check(
@@ -1067,12 +1379,41 @@ def player_results(p: Tab, before: dict):
     wants = {
         "5 gp coin award": "+5 gp",
         "2 gp batch award": "+2 gp",
+        "3 gp reward grant": "+3 gp",
         "agent batch Wolf pelt award": "+2 \U0001f43a Wolf pelt",
         "given item award": item,
         "message note": "From message #1",
     }
     for label, text in wants.items():
         p.check(f"ledger history lists the {label}", f"'{text}'", text in t, text in t)
+    p.go(f"{CLUB}/characters/1/rewards/", "reload Aria's rewards page")
+    t = p.text()
+    p.check(
+        "rewards page loads with the session", "'The Drowned Mill'", t[:80], "Drowned Mill" in t
+    )
+    p.go(f"{CLUB}/", "reload dashboard for the answered-request notices")
+    notices = p.page.evaluate(
+        "Array.from(document.querySelectorAll('#dashboard-card-notices [id^=notice-]'))"
+        ".map(e => e.textContent.replace(/\\s+/g, ' ').trim())"
+    )
+    granted = any("was granted" in n and "The Drowned Mill" in n for n in notices)
+    declined = any("was declined" in n and DECLINE_NOTE in n for n in notices)
+    p.check(
+        "dashboard Notices: granted and declined reward request notices",
+        "one 'was granted' notice and one 'was declined' notice with the GM note",
+        notices,
+        granted and declined,
+    )
+    card = p.page.evaluate(
+        "Array.from(document.querySelectorAll('.wm-dashboard-section'))"
+        ".filter(e => e.textContent.includes('My messages')).map(e => e.textContent).join(' ')"
+    )
+    p.check(
+        "My messages card shows the answered reward request",
+        "'Answered' beside 'Rewards earned in play'",
+        "Answered" in card,
+        "Answered" in card and "Rewards earned in play" in card,
+    )
     p.go(f"{CLUB}/accounts/messages/new/", "reload message list")
     rows = p.page.evaluate(ROW_JS)
     both = all(
@@ -1409,6 +1750,7 @@ def run_width(browser, width: int, height: int) -> tuple[list[Recorder], list[st
 
                 section(player, "player message", player_message, player)
                 section(player, "player stock request", player_stock, player)
+                section(player, "player reward request", player_reward_request, player)
                 try:
                     state = player_before(player)
                 except Exception as exc:
@@ -1418,6 +1760,7 @@ def run_width(browser, width: int, height: int) -> tuple[list[Recorder], list[st
                 section(gm, "inbox row status", gm_inbox_row_status, gm)
                 section(gm, "inbox bulk", gm_inbox_bulk, gm)
                 section(gm, "inbox requests", gm_inbox_requests, gm)
+                section(gm, "reward requests", gm_reward_requests, gm)
                 section(gm, "inbox give", gm_inbox_give, gm)
                 if width <= 480:
                     section(gm, "layout", gm_layout_390, gm)
