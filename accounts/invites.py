@@ -195,6 +195,7 @@ def _check_offer(offer, user):
 
 def accept_offer(offer, user):
     from player_characters.models import Character
+    from player_characters.xp_levels import base_xp
 
     expired = False
     with transaction.atomic():
@@ -208,13 +209,13 @@ def accept_offer(offer, user):
             )
             if locked.character_name:
                 require_room(locked.club, "characters")
+                level = locked.club.starting_level if locked.club.require_starting_level else None
                 Character.objects.create(
                     club=locked.club,
                     owner=membership,
                     name=locked.character_name,
-                    level=locked.club.starting_level
-                    if locked.club.require_starting_level
-                    else None,
+                    level=level,
+                    xp=base_xp(level),
                 )
             _decide(locked, Status.APPROVED, user)
             offer.status = locked.status

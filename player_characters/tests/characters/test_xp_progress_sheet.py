@@ -78,13 +78,14 @@ def test_blank_level_with_max_xp_shows_max_level(club, login, player, character)
     assert "Level up ready" not in content
 
 
-def test_blank_xp_shows_nothing_new(club, login, player, character):
+def test_blank_xp_offers_adjustment_without_progress(club, login, player, character):
     _set(character, level=5, xp=None)
     content = login(player).get(detail_url(club, character)).content.decode()
     assert "XP to level" not in content
     assert 'role="progressbar"' not in content
     assert "Level up ready" not in content
-    assert "&mdash;" in content
+    assert "No XP yet" in content
+    assert "Adjust XP" in content
 
 
 def test_blank_level_with_xp_shows_bar_no_badge(club, login, player, character):

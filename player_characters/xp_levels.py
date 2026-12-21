@@ -61,3 +61,18 @@ def progress_fraction(xp):
 def base_xp(level):
     """Minimum XP for a level, or None for a blank level or one outside 1 to MAX_LEVEL."""
     return XP_THRESHOLDS.get(level)
+
+
+def standing(xp, level):
+    """Describe progress from the character's recorded level."""
+    level = level or level_for_xp(xp or 0)
+    next_level = level + 1 if level < MAX_LEVEL else None
+    next_xp = base_xp(next_level)
+    return {
+        "xp": xp,
+        "level": level,
+        "start": base_xp(level),
+        "next_level": next_level,
+        "next_xp": next_xp,
+        "left": max(0, next_xp - xp) if xp is not None and next_xp is not None else None,
+    }

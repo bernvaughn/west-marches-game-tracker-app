@@ -40,7 +40,6 @@ COINS_STATE_ATTR = "data-wm-coins-state"
 COIN_GROUP = "[data-wm-coin-wheels] .wm-coin-group"
 COIN_TEXT = "[data-wm-coins-text]"
 LIVE = "[data-wm-live]"
-REPLAY_BTN = "[data-wm-fanfare-replay]"
 REVEAL_ITEM = "[data-wm-reveal-item]"
 
 # Deterministic bag: min == max (no step) so the roll is known without
@@ -99,10 +98,11 @@ def _open_bag(page, live_server, character, bag):
     """Open the bag through its inventory row menu."""
     page.goto(live_server.url + _detail_url(DEMO_CLUB_SLUG, character))
     page.wait_for_load_state("networkidle")
+    page.locator('[data-wm-tab-key="inventory"]').click()
 
     row = page.locator(f'tr:has-text("{bag.name}")')
     row.locator(".wm-row-menu-toggle").click()
-    row.locator('button:has-text("Open")').click()
+    row.locator('.wm-row-menu button:has-text("Open")').click()
     page.wait_for_selector(MODAL, state="visible", timeout=5000)
 
 
@@ -224,9 +224,8 @@ def test_coin_bag_modal_wheels_settle_and_live_text(viewport, transactional_db, 
 
             # Replay clears state then settles again, makes no POST request.
             post_requests.clear()
-            replay = page.locator(REPLAY_BTN)
-            replay.wait_for(timeout=5000)
-            replay.click()
+            # The control can still say Skip after the coin wheels settle.
+            page.locator(MODAL).get_by_role("button", name="Replay", exact=True).click(timeout=5000)
 
             _wait_for(
                 page,

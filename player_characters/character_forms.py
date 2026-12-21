@@ -192,7 +192,6 @@ class CharacterForm(forms.ModelForm):
             *[a[0] for a in ABILITIES],
             "armor_class",
             "max_hp",
-            "xp",
             "description",
             "carrying_capacity_lb",
             "portrait",
@@ -207,7 +206,6 @@ class CharacterForm(forms.ModelForm):
             **{a[0]: forms.NumberInput(attrs={"min": 1, "max": 30}) for a in ABILITIES},
             "armor_class": forms.NumberInput(attrs={"min": 0, "max": 40}),
             "max_hp": forms.NumberInput(attrs={"min": 1}),
-            "xp": forms.NumberInput(attrs={"min": 0}),
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
         }
@@ -341,8 +339,6 @@ class CharacterForm(forms.ModelForm):
             self.initial["portrait"] = portraits.canonical(self.initial.get("portrait"))
 
         self._setup_starting_level(club)
-        if not self.instance.pk:
-            self.fields.pop("xp", None)
 
         self.saved_values = dict(self.initial)
         self._match_saved_dropdowns()
@@ -632,6 +628,18 @@ class CharacterForm(forms.ModelForm):
             self.instance.owner = self.cleaned_data["owner"]
         if not self.instance.pk:
             self.instance.xp = base_xp(self.instance.level)
+        if commit and self.instance.pk:
+            # XP has its own save path. An edit must not overwrite a concurrent adjustment.
+            character = super().save(commit=False)
+            character.save(
+                update_fields=[
+                    field.name
+                    for field in character._meta.concrete_fields
+                    if not field.primary_key and field.name != "xp"
+                ]
+            )
+            self._save_m2m()
+            return character
         return super().save(commit=commit)
 
 

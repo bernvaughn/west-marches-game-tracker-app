@@ -38,7 +38,7 @@ from character_build.ability_scores import assign, claim_new_roll, roll_new, rul
 from character_options.custom_values import review_states
 from core.sorting import sort_from_request
 from downtime.models import DowntimePointEntry
-from items.models import ClubWeightSettings
+from items.models import ClubWeightSettings, ContainerSlot
 from ledger.models import LedgerEntry, LedgerLine
 from play_sessions.last_session import last_played_subquery
 from player_characters.classes import prefetch_classes
@@ -73,7 +73,7 @@ from ..character_forms import CharacterForm, HandoverForm
 from ..classes import edit_snapshot, record_edit
 from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
-from ..life import sell_block_reason
+from ..life import can_act, sell_block_reason
 from ..models import Character
 from ..notes import item_notes
 from ..player_shop import listed_quantity
@@ -470,6 +470,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             "owner_name": character.owner.user.display_name,
             "can_view": can_view,
             "can_edit": can_view,
+            "can_open_containers": bool(can_view and can_act(character) and not lock_reason),
             "can_adjust": admin or gm,
             "can_request_points": owns_character(request.user, character) and not (admin or gm),
             "is_owner": owns_character(request.user, character),
@@ -516,6 +517,15 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             row_values = inventory_values(rows)
             favorite_ids = favorite_item_ids(character)
             prefetch_related_objects([r.item for r in rows], "tags")
+            containers_with_slots = set()
+            if ctx["can_open_containers"]:
+                container_ids = [r.item.pk for r in rows if r.item.is_container and r.available > 0]
+                containers_with_slots = set(
+                    ContainerSlot.objects.filter(container_id__in=container_ids)
+                    .order_by()
+                    .values_list("container_id", flat=True)
+                    .distinct()
+                )
             rows_with_fav = []
             for r, v in zip(rows, row_values, strict=False):
                 row_dict = {
@@ -530,6 +540,15 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "weight_hundredths": v["weight_hundredths"],
                     "weight_rate_text": v["weight_rate_text"],
                     "is_favorite": r.item.pk in favorite_ids,
+                    "is_openable": (
+                        ctx["can_open_containers"]
+                        and r.item.is_container
+                        and r.available > 0
+                        and (
+                            r.item.pk in containers_with_slots
+                            or (r.item.coins_min_cp is not None and r.item.coins_max_cp is not None)
+                        )
+                    ),
                 }
                 rows_with_fav.append(row_dict)
             ctx["rows"] = rows_with_fav
