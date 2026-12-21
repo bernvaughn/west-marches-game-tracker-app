@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from player_characters.models import Character
+from player_characters.xp_adjust import XPError, adjust_xp
 
 pytestmark = [pytest.mark.django_db]
 
@@ -196,19 +197,15 @@ def test_add_xp_locked_path_adds_from_locked_value(club, login, player, characte
     assert character.xp == 1500
 
 
-def test_add_xp_cap_check_uses_locked_value(club, login, player, character):
-    """Cap check reads XP from the locked row."""
+def test_add_xp_cap_check_uses_locked_value(club, player, character):
+    """Cap check reads XP from the locked row, not from the instance passed in."""
     _set(character, xp=9_900_000, level=20)
-    client = login(player)
-    resp = client.post(
-        xp_add_url(club, character), {"xp": 200_000, "next": detail_url(club, character)}
-    )
-    assert resp.status_code == 302
+    stale = Character.objects.get(pk=character.pk)
+    stale.xp = 1000  # stale in memory only; the database still holds 9,900,000
+    with pytest.raises(XPError, match="exceed"):
+        adjust_xp(stale, action="add", amount=200_000, user=player, club=club)
     character.refresh_from_db()
     assert character.xp == 9_900_000
-    resp2 = client.get(resp.url)
-    messages = [m.message for m in resp2.context["messages"]]
-    assert any("exceed" in m for m in messages)
 
 
 # --- Level Up tests ---

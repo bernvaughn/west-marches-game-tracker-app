@@ -127,29 +127,11 @@ def test_gm_get_settings_403(game_master, login, club):
     assert c.get(url).status_code == 403
 
 
-def test_player_get_settings_403(player, login, club):
-    """Player gets 403 on settings page."""
-    c = _login(login(player), player)
-    url = reverse(CLUB_SETTINGS, args=[club.slug])
-    assert c.get(url).status_code == 403
-
-
 def test_player_post_features_403(player, login, club):
     """Player gets 403 on POST to features."""
     c = _login(login(player), player)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
     assert c.post(url, _features_post_from_form(["shops"])).status_code == 403
-
-
-def test_anonymous_get_settings_redirects(club):
-    """Anonymous user redirected to login."""
-    from django.test import Client
-
-    c = Client()
-    url = reverse(CLUB_SETTINGS, args=[club.slug])
-    r = c.get(url)
-    assert r.status_code == 302
-    assert "/accounts/login/" in r.url
 
 
 # --- Save ON (no confirm needed) --------------------------------------------

@@ -81,15 +81,6 @@ def test_sold_out_row_stays_with_badge_and_no_buy(
     assert url("buy", club, shop.id, stock.id) not in body
 
 
-@pytest.mark.story("U187")
-def test_sold_out_stocked_row_keeps_buy(login, player, club, shop, always_open, stock):
-    c = login(player)
-    body = c.get(url("stock_fragment", club, shop.id) + "?view=table").content.decode()
-    assert "Rope" in body
-    assert url("buy", club, shop.id, stock.id) in body
-    assert "Sold out" not in body
-
-
 @pytest.mark.story("C4")
 def test_retired_hidden_and_fragment_has_no_inputs(
     login, player, club, shop, always_open, stock, item

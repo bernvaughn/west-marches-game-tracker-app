@@ -5,16 +5,17 @@ The site serves ``Content-Security-Policy: script-src 'self'`` (see
 attributes are blocked in production. This test scans all project templates
 statically and fails with a ``file:line`` list when it finds any.
 
-It walks every ``*.html`` under ``BASE_DIR/templates`` and each project
-app's ``BASE_DIR/<app>/templates`` directory (third-party templates are
-never scanned).
+It walks the project templates with the shared ``_iter_template_files``
+helper from ``test_templates_csp_safe`` (third-party templates are never
+scanned).
 """
 
 import re
-from pathlib import Path
 
 import pytest
 from django.conf import settings
+
+from config.tests.test_templates_csp_safe import _iter_template_files
 
 # Match href="javascript:..." or src="javascript:..." (case-insensitive, allows whitespace)
 _JAVASCRIPT_URL_RE = re.compile(r'(?:href|src)\s*=\s*["\']\s*javascript:', re.IGNORECASE)
@@ -43,29 +44,6 @@ def scan_source(source, filename):
         if _JAVASCRIPT_URL_RE.search(line):
             problems.append(f"{filename}:{i + 1}: javascript: URL in href or src attribute")
     return problems
-
-
-def _iter_template_files():
-    """Yield every project ``*.html`` template.
-
-    Only project templates are scanned: ``BASE_DIR/templates`` plus each
-    top-level ``BASE_DIR/<app>/templates`` dir. Hidden dirs (such as a
-    ``.venv`` inside the repo) are skipped, so third-party templates in
-    ``site-packages`` are never scanned.
-    """
-    base = Path(settings.BASE_DIR)
-    roots = [base / "templates"]
-    for child in sorted(base.iterdir()):
-        if child.name.startswith(".") or child.name in {"node_modules", "templates"}:
-            continue
-        if child.is_dir() and (child / "templates").is_dir():
-            roots.append(child / "templates")
-    for root in roots:
-        if not root.is_dir():
-            continue
-        for path in sorted(root.rglob("*.html")):
-            if path.is_file():
-                yield path
 
 
 def _all_javascript_url_problems():
@@ -98,18 +76,6 @@ def test_scanner_keeps_line_numbers_after_multiline_comment():
     assert scan_source(source, "fake.html") == [
         "fake.html:5: javascript: URL in href or src attribute"
     ]
-
-
-def test_only_project_templates_are_scanned():
-    """Third-party templates (Django admin, site-packages) are out of scope."""
-    base = Path(settings.BASE_DIR).resolve()
-    paths = list(_iter_template_files())
-    assert paths, "expected to find project templates"
-    for path in paths:
-        resolved = path.resolve()
-        assert resolved.is_relative_to(base), resolved
-        assert "site-packages" not in resolved.parts, resolved
-        assert not any(part.startswith(".") for part in resolved.relative_to(base).parts), resolved
 
 
 def test_templates_have_no_javascript_urls():

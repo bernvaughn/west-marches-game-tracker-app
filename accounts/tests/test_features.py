@@ -11,6 +11,7 @@ from accounts.features import (
     FEATURES,
     FEATURES_BY_KEY,
     TOWN_FEATURES,
+    Feature,
     enabled_features,
     feature_enabled,
     feature_for_match,
@@ -585,12 +586,24 @@ def test_feature_for_match_namespace():
     assert result == "shops"
 
 
-def test_feature_for_match_exact_before_namespace():
-    """Exact url_name match takes precedence over namespace."""
-    # A URL that's in both a feature's url_names and namespace
-    match = make_resolver_match("stock_request_new", "accounts", "accounts")
-    result = feature_for_match(match)
-    assert result == "shops"  # Should match shops via exact url_name
+def test_feature_for_match_exact_before_namespace(monkeypatch):
+    """Exact url_name match takes precedence over namespace, whatever the feature order."""
+    by_ns = Feature(
+        key="by_ns", label="By ns", hides="x", namespaces=("x",), url_names=(), depends_on=""
+    )
+    by_name = Feature(
+        key="by_name",
+        label="By name",
+        hides="x",
+        namespaces=(),
+        url_names=("x:special",),
+        depends_on="",
+    )
+    # The namespace owner comes first, so only the lookup order can make by_name win.
+    monkeypatch.setattr("accounts.features.FEATURES", (by_ns, by_name))
+
+    assert feature_for_match(make_resolver_match("special", "x")) == "by_name"
+    assert feature_for_match(make_resolver_match("other", "x")) == "by_ns"
 
 
 def test_feature_for_match_none_for_unknown():
