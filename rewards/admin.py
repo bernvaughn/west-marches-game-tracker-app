@@ -70,11 +70,11 @@ class OutsideRewardsDismissalAdmin(admin.ModelAdmin):
 
 @admin.register(SelfXP)
 class SelfXPAdmin(admin.ModelAdmin):
-    list_display = ["character", "session", "amount", "created"]
+    list_display = ["character", "session", "kind", "amount", "created"]
     search_fields = ["character__name"]
     list_select_related = ["character", "session"]
     raw_id_fields = ["character", "session", "added_by"]
-    readonly_fields = ["character", "session", "amount", "added_by", "created"]
+    readonly_fields = ["character", "session", "kind", "amount", "added_by", "created"]
 
     def has_add_permission(self, request):
         return False

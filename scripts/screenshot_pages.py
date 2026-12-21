@@ -746,6 +746,7 @@ EXCLUDED = {
     "character_options:custom_keep": "POST only.",
     "character_options:custom_dismiss": "POST only.",
     "characters:xp_add": "POST only.",
+    "characters:xp_adjust": "POST only.",
     "characters:level_up": "POST only.",
     "character_options:restore": "POST only.",
     "character_options:move": "POST only.",

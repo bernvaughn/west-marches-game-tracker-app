@@ -15,16 +15,12 @@ from player_characters import classes
 from player_characters.access import owns_character
 from player_characters.life import can_act
 from player_characters.models import Character
+from player_characters.xp_adjust import ACTIONS, MAX_XP_STEP, BlankXPError, XPError, adjust_xp
 from player_characters.xp_levels import level_for_xp
-from rewards.models import SelfXP
-from rewards.states import played_sessions
-
-MAX_XP_CAP = 10_000_000
-MAX_XP_ADD = 1_000_000
 
 
 class AddXPForm(forms.Form):
-    xp = forms.IntegerField(min_value=1, max_value=MAX_XP_ADD)
+    xp = forms.IntegerField(min_value=1, max_value=MAX_XP_STEP)
 
 
 @club_member_required
@@ -42,26 +38,62 @@ def add_xp(request, club_slug, pk):
 
     xp_to_add = form.cleaned_data["xp"]
 
-    with transaction.atomic():
-        locked = Character.objects.select_for_update().get(pk=character.pk)
-        if locked.xp is None:
-            messages.error(request, "Set starting XP in the edit form first.")
-            return _redirect_back(request, club_slug, pk)
-        new_total = locked.xp + xp_to_add
-        if new_total > MAX_XP_CAP:
-            messages.error(request, f"Total XP would exceed {MAX_XP_CAP:,}.")
-            return _redirect_back(request, club_slug, pk)
-        locked.xp = new_total
-        locked.save(update_fields=["xp"])
-        sessions = played_sessions(request.club, [locked.pk])[locked.pk]
-        SelfXP.objects.create(
-            character=locked,
-            session=sessions[0] if sessions else None,
-            amount=xp_to_add,
-            added_by=request.user,
+    try:
+        _, total = adjust_xp(
+            character, action="add", amount=xp_to_add, user=request.user, club=request.club
         )
+    except BlankXPError:
+        messages.error(request, "Set starting XP in the edit form first.")
+    except XPError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Added {xp_to_add:,} XP. Total: {total:,}.")
+    return _redirect_back(request, club_slug, pk)
 
-    messages.success(request, f"Added {xp_to_add:,} XP. Total: {new_total:,}.")
+
+class AdjustXPForm(forms.Form):
+    action = forms.ChoiceField(
+        choices=[(action, action) for action in ACTIONS],
+        error_messages={
+            "required": "Choose whether to add, subtract or set XP.",
+            "invalid_choice": "Choose whether to add, subtract or set XP.",
+        },
+    )
+    amount = forms.IntegerField()
+
+
+@club_member_required
+@require_POST
+def adjust_xp_view(request, club_slug, pk):
+    """Apply an XP change requested by the owner."""
+    character = club_get_object_or_404(request, Character, pk=pk)
+    if not owns_character(request.user, character) or not can_act(character):
+        raise PermissionDenied
+
+    form = AdjustXPForm(request.POST)
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
+        return _redirect_back(request, club_slug, pk)
+
+    action = form.cleaned_data["action"]
+    amount = form.cleaned_data["amount"]
+    try:
+        _, total = adjust_xp(
+            character, action=action, amount=amount, user=request.user, club=request.club
+        )
+    except XPError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            {
+                "add": f"Added {amount:,} XP. Total: {total:,}.",
+                "subtract": f"Took off {amount:,} XP. Total: {total:,}.",
+                "set": f"Set XP to {total:,}.",
+            }[action],
+        )
     return _redirect_back(request, club_slug, pk)
 
 
