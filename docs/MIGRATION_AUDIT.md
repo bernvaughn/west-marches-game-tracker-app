@@ -25,6 +25,6 @@ v1.8.4, because the v1.9.0 deploy failed. The next audit starts from migrations 
 
 The other migrations since v1.9.0 are AddField with `db_default` or null, CreateModel, or choices-only AlterField. They need no row. Skip `character_options` 0007 and 0009: they are listed as hardened and unchanged since #1676. `makemigrations --check --dry-run` is clean on main (fca3e83d).
 
-The next audit starts from migrations added after commit `<origin/main sha at build time>`.
+The next audit starts from migrations added after commit `76bcd8dbe72dbc2118932e0321c8d2e386b50c72`.
 
 Do not change any migration, CI file, story file or changelog. A test-and-docs change gets no changelog entry.
