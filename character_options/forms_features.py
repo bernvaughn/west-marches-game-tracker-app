@@ -248,6 +248,15 @@ class FeatureForm(forms.Form):
         choices=rules.RECHARGES,
         widget=forms.Select(attrs={"class": "form-select"}),
     )
+    recharge_dice = forms.CharField(
+        required=False,
+        max_length=rules.RECHARGE_DICE_MAX,
+        label="Recharge dice",
+        help_text="Only for After a number of long rests: dice such as 1d4.",
+        widget=forms.TextInput(
+            attrs={"class": "form-control", "aria-describedby": "id_recharge_dice_help"}
+        ),
+    )
     restore_kind = forms.ChoiceField(
         required=False,
         label="Restore by spending",
@@ -341,6 +350,7 @@ class FeatureForm(forms.Form):
             "uses_count": feature.uses_count,
             "uses_ability": feature.uses_ability,
             "recharge": feature.recharge,
+            "recharge_dice": feature.recharge_dice,
             "restore_kind": feature.restore_with.get("kind", ""),
             "restore_min_level": feature.restore_with.get("min_level"),
             "restore_resource": feature.restore_with.get("resource", ""),
@@ -416,6 +426,7 @@ class FeatureForm(forms.Form):
             "uses_count": 0 if uses_count is None else uses_count,
             "uses_ability": data.get("uses_ability") or "",
             "recharge": data.get("recharge") or "",
+            "recharge_dice": rules.normalize_recharge_dice(data.get("recharge_dice")),
             "restore_with": restore_with,
             "resource": data.get("resource") or "",
             "level_table": data.get("level_table") or {},
@@ -485,6 +496,7 @@ class FeatureForm(forms.Form):
                 "uses_count",
                 "uses_ability",
                 "recharge",
+                "recharge_dice",
                 "restore_with",
                 "resource",
                 "level_table",
