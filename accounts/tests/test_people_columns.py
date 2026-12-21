@@ -30,7 +30,8 @@ def test_last_played_is_the_newest_counted_session(club, admin, client):
     a = member(club, "ann")
     played(club, a, session(club, 20))
     c2 = Character.objects.create(club=club, owner=a, name="second")
-    SessionAttendance.objects.create(session=session(club, 10), character=c2, played=True)
+    newest_played = session(club, 10)
+    SessionAttendance.objects.create(session=newest_played, character=c2, played=True)
     SessionAttendance.objects.create(session=session(club, 2), character=c2, played=False)
     cancelled = session(club, 1)
     cancelled.cancelled = True
@@ -39,7 +40,7 @@ def test_last_played_is_the_newest_counted_session(club, admin, client):
     member(club, "bob")
     r = get(client, club, admin.user)
     rows = {m.user.display_name: m for m in r.context["members"]}
-    assert rows["ann"].last_played.date() == ago(10).date()
+    assert rows["ann"].last_played == newest_played.starts_at
     assert rows["bob"].last_played is None
     assert "Never" in r.content.decode()
 
