@@ -22,7 +22,15 @@ from spells import casting, grants, picks
 SNAPSHOT_VERSION = 2
 ITEM_COUNT_MAX = 30
 _ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
-_RECHARGE_ORDER = {"short": 0, "short_or_long": 1, "short_one": 2, "long": 3, "dawn": 4, "": 5}
+_RECHARGE_ORDER = {
+    "short": 0,
+    "short_or_long": 1,
+    "short_one": 2,
+    "long": 3,
+    "long_dice": 4,
+    "dawn": 5,
+    "": 6,
+}
 
 
 @dataclass(frozen=True)
@@ -42,6 +50,7 @@ class Box:
     resource: str = ""
     die: str = ""
     temp_hp: int = 0
+    recharge_dice: str = ""
 
 
 @dataclass(frozen=True)
@@ -208,7 +217,7 @@ def _dice(feature, level):
     if not re.fullmatch(r"d[0-9]{1,3}", die):
         return None
     detail = feature_numbers.level_row_text(table, row)
-    recharge = feature_numbers.recharge_label(feature.recharge)
+    recharge = feature_numbers.recharge_text(feature)
     if recharge:
         detail += f", {recharge}"
     return detail, die
@@ -245,9 +254,10 @@ def _feature_boxes(character, state):
                 resource=feature.resource,
                 die=die,
                 temp_hp=build_feature_numbers.temp_hp_gain(feature, bonus)[0],
+                recharge_dice=feature.recharge_dice if feature.recharge == "long_dice" else "",
             )
         )
-    boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 5))
+    boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 6))
     return boxes
 
 

@@ -15,6 +15,7 @@
       <span class="wm-pc-box-label">{{ box.label }}</span>
       {% if box.detail %}<span class="small text-body-secondary">{{ box.detail }}</span>{% endif %}
       <span class="small" data-pc-left>{{ left|get_item:box.key }} of {{ box.count }} left</span>
+      {% if box.recharge == "long_dice" %}{% with wait=state.wait|get_item:box.key %}<span class="small" data-pc-wait{% if not wait %} hidden{% endif %}>{% if wait %}Back after {{ wait }} more long rest{{ wait|pluralize }}{% endif %}</span>{% endwith %}{% endif %}
       {% if box.kind == "item_use" and can_track and request.user|owns:character %}
       <a class="small" href="{% url 'characters:player_consume' request.club.slug character.pk box.item_id %}" aria-label="Consume {{ box.label }} on your sheet">Consume</a>
       {% endif %}
@@ -29,6 +30,14 @@
         <option value="">Choose an option</option>
         {% for option in choice.options %}<option value="{{ option.key }}">{{ option.label }}</option>{% endfor %}
       </select>
+    </div>
+    {% endif %}
+    {% if box.recharge == "long_dice" and box.recharge_dice and can_track %}
+    <div class="mb-2" data-pc-roll{% if state.wait|get_item:box.key %} hidden{% endif %}>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+      <label for="pc-roll-{{ box.key }}" class="small">Your {{ box.recharge_dice }} roll (blank: the app rolls)</label>
+      <input type="number" name="roll" min="1" inputmode="numeric" class="form-control form-control-sm w-auto" id="pc-roll-{{ box.key }}">
+      </div>
     </div>
     {% endif %}
     <div class="wm-pc-circles">

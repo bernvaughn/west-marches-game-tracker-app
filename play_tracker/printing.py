@@ -11,7 +11,7 @@ PAGE_ONE_ROWS = 22
 
 FEATURE_GROUPS = (
     ("Short rest", ("short", "short_or_long", "short_one")),
-    ("Long rest", ("long",)),
+    ("Long rest", ("long", "long_dice")),
     ("Dawn", ("dawn",)),
     ("No recharge", ("",)),
 )
