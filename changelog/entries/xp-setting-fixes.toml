@@ -1,0 +1,5 @@
+summary = "New characters now save with correct XP based on their level"
+audience = "everyone"
+stories = ["U861"]
+agent_tools = ["list_changelog"]
+agent_fields = ["whoami.app_version"]
