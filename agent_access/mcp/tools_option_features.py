@@ -57,6 +57,7 @@ def propose_option_feature(
     resource: str = "",
     state_name: str | None = None,
     choice_timing: str | None = None,
+    choice_count_kind: str = "fixed",
 ) -> dict[str, Any]:
     """Propose a new feature of a species, class, subclass or background.
 
@@ -70,10 +71,14 @@ def propose_option_feature(
     most 4000 characters. `grants_skills` and `grants_saves` list skill keys and save (ability) keys
     the feature gives. `grants_tools` lists the tool proficiency keys it gives.
     `choice_kind` is blank (no choice), skill, expertise, tool, skill_tool,
-    feat, option or subclass. `choice_count` is how many picks (0 to 10).
-    `choice_from` holds skill keys for skill and expertise, tool keys for
-    tool, skill and tool keys for skill_tool, feat categories
-    for feat, and is empty for option and subclass; empty means any.
+    feat, option, subclass or mastery. With `choice_count_kind` fixed,
+    `choice_count` is how many picks (0 to 10). With table, set `choice_count`
+    to 0 and supply a `level_table`. The count comes from the first level table
+    column at the class level. Its values must be whole numbers from 0 to 10.
+    `choice_from` holds skill keys for skill and expertise, tool keys for tool,
+    skill and tool keys for skill_tool, feat categories for feat, and weapon
+    category keys for mastery (simple_melee, simple_ranged, martial_melee,
+    martial_ranged). It is empty for option and subclass. Empty means any.
     A tool or skill_tool pick adds a tool proficiency to the sheet.
     For subclass and species features, `spells` takes up to 40 grants with
     spell_id, level, always_prepared and option. Level defaults to the feature
@@ -151,6 +156,7 @@ def propose_option_feature(
             "grants_saves": grants_saves,
             "choice_kind": choice_kind,
             "choice_count": choice_count,
+            "choice_count_kind": choice_count_kind,
             "choice_from": choice_from,
             "options": options,
             "class_role": class_role,
@@ -209,6 +215,7 @@ def propose_option_feature_update(
     resource: str | None = None,
     state_name: str | None = None,
     choice_timing: str | None = None,
+    choice_count_kind: str | None = None,
 ) -> dict[str, Any]:
     """Propose a change to a feature.
 
@@ -223,10 +230,14 @@ def propose_option_feature_update(
     feature. `grants_skills` and `grants_saves` list skill keys and save (ability) keys
     the feature gives. `grants_tools` lists the tool proficiency keys it gives.
     `choice_kind` is blank (no choice), skill, expertise, tool, skill_tool,
-    feat, option or subclass. `choice_count` is how many picks (0 to 10).
-    `choice_from` holds skill keys for skill and expertise, tool keys for
-    tool, skill and tool keys for skill_tool, feat categories
-    for feat, and is empty for option and subclass; empty means any.
+    feat, option, subclass or mastery. With `choice_count_kind` fixed,
+    `choice_count` is how many picks (0 to 10). With table, set `choice_count`
+    to 0 and supply a `level_table`. The count comes from the first level table
+    column at the class level. Its values must be whole numbers from 0 to 10.
+    `choice_from` holds skill keys for skill and expertise, tool keys for tool,
+    skill and tool keys for skill_tool, feat categories for feat, and weapon
+    category keys for mastery (simple_melee, simple_ranged, martial_melee,
+    martial_ranged). It is empty for option and subclass. Empty means any.
     A tool or skill_tool pick adds a tool proficiency to the sheet.
     For subclass and species features, `spells` replaces the whole grant list,
     option grants included. Omit it to keep the grants or send [] to clear
@@ -301,6 +312,7 @@ def propose_option_feature_update(
             "grants_saves": grants_saves,
             "choice_kind": choice_kind,
             "choice_count": choice_count,
+            "choice_count_kind": choice_count_kind,
             "choice_from": choice_from,
             "options": options,
             "class_role": class_role,

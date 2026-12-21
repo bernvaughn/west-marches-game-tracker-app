@@ -1,0 +1,5 @@
+summary = "Agents can propose weapon mastery choices and set the number of picks from a feature’s level table."
+audience = "admin"
+stories = ["A117"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]
+agent_fields = ["list_option_features.choice_count_kind"]

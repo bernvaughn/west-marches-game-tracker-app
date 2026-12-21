@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 
 from character_options.editions import BOTH, clash_q, covers, edition_label
 from character_options.srd_edits import note_srd_edit
+from items.weapons import WEAPON_CATEGORIES
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
@@ -47,6 +48,7 @@ FEATURE_KEYS = (
     "grants_tools",
     "choice_kind",
     "choice_count",
+    "choice_count_kind",
     "choice_from",
     "class_role",
     "uses_kind",
@@ -280,6 +282,7 @@ def feature_fields(feature) -> dict:
         "grants_tools": list(feature.grants_tools or []),
         "choice_kind": feature.choice_kind,
         "choice_count": feature.choice_count,
+        "choice_count_kind": feature.choice_count_kind,
         "choice_from": list(feature.choice_from or []),
         "class_role": feature.class_role,
         "uses_kind": feature.uses_kind,
@@ -310,6 +313,7 @@ def _state(d):
             "resource": "",
             "state_name": "",
             "choice_timing": "build",
+            "choice_count_kind": "fixed",
             **number_defaults(),
             **d,
         }
@@ -368,6 +372,7 @@ def _check_extras(raw, errors):
     if "class_role" in raw and not isinstance(raw["class_role"], str):
         errors["class_role"] = "Class role must be text."
     for key in (
+        "choice_count_kind",
         "uses_kind",
         "uses_ability",
         "recharge",
@@ -537,6 +542,7 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         "grants_tools": [],
         "choice_kind": "",
         "choice_count": 0,
+        "choice_count_kind": "fixed",
         "choice_from": [],
         "class_role": "any",
         "effects": [],
@@ -560,7 +566,15 @@ def _clean_fields(club, source, raw, source_edition, errors, source_type):
         clash = _name_clash(club, source, fields["name"], edition)
     if not any(
         k in errors
-        for k in ("name", "description", "class_role", "state_name", "choice_timing", *_LIST_KEYS)
+        for k in (
+            "name",
+            "description",
+            "class_role",
+            "state_name",
+            "choice_timing",
+            "choice_count_kind",
+            *_LIST_KEYS,
+        )
     ):
         _rule_errors(club, source, fields, errors)
     if clash:
@@ -772,29 +786,36 @@ def _tools_text(keys) -> str:
     return ", ".join(rules.tool_label(k) for k in keys) if keys else "None"
 
 
-def _choice_text(kind, count, choice_from) -> str:
+def _choice_text(kind, count, choice_from, count_kind) -> str:
     from character_options import rules
 
     if not kind:
         return "No choice"
     if kind == "subclass":
         return "Pick 1 subclass"
-    if kind == "option":
-        return f"Pick {count} option" + ("s" if count != 1 else "")
     noun = {
         "skill": "skill",
         "expertise": "expertise",
         "feat": "feat",
         "tool": "tool",
         "skill_tool": "skill or tool",
+        "mastery": "weapon mastery",
     }.get(kind, kind)
-    text = f"Pick {count} {noun}" + ("s" if count != 1 else "")
-    if kind == "feat":
-        cats = dict(rules.FEAT_CATEGORIES)
-        listed = ", ".join(cats.get(k, k) for k in choice_from)
+    if count_kind == "table" or count != 1:
+        noun = "weapon masteries" if kind == "mastery" else f"{noun}s"
+    categories = {"feat": rules.FEAT_CATEGORIES, "mastery": WEAPON_CATEGORIES}
+    if kind in categories:
+        labels = dict(categories[kind])
+        listed = ", ".join(labels.get(k, k) for k in choice_from)
     else:
         listed = ", ".join(rules.choice_key_label(k) for k in choice_from)
-    return f"{text} from {listed}" if choice_from else f"{text} (any)"
+    if count_kind == "table":
+        text = f"Pick {noun} from the level table"
+        return f"{text} ({listed})" if listed else text
+    text = f"Pick {count} {noun}"
+    if kind == "option":
+        return text
+    return f"{text} from {listed}" if listed else f"{text} (any)"
 
 
 def _source_text(state) -> str:
@@ -908,7 +929,10 @@ def diff_create(change) -> list[DiffRow]:
             "Choice",
             "—",
             _choice_text(
-                p.get("choice_kind"), p.get("choice_count", 0), p.get("choice_from") or []
+                p.get("choice_kind"),
+                p.get("choice_count", 0),
+                p.get("choice_from") or [],
+                p.get("choice_count_kind"),
             ),
         ),
     ]
@@ -973,6 +997,7 @@ def validate_update(club, raw: dict) -> dict:
                 "class_role",
                 "state_name",
                 "choice_timing",
+                "choice_count_kind",
                 *_LIST_KEYS,
             )
         ):
@@ -1260,7 +1285,7 @@ def diff_update(change) -> list[DiffRow]:
                 _tools_text(p["grants_tools"]),
             )
         )
-    if any(k in p for k in ("choice_kind", "choice_count", "choice_from")):
+    if any(k in p for k in ("choice_kind", "choice_count", "choice_from", "choice_count_kind")):
 
         def pick(key):
             return p.get(key, b.get(key))
@@ -1268,8 +1293,18 @@ def diff_update(change) -> list[DiffRow]:
         rows.append(
             DiffRow(
                 "Choice",
-                _choice_text(b.get("choice_kind"), b.get("choice_count", 0), b.get("choice_from")),
-                _choice_text(pick("choice_kind"), pick("choice_count") or 0, pick("choice_from")),
+                _choice_text(
+                    b.get("choice_kind"),
+                    b.get("choice_count", 0),
+                    b.get("choice_from") or [],
+                    b.get("choice_count_kind"),
+                ),
+                _choice_text(
+                    pick("choice_kind"),
+                    pick("choice_count") or 0,
+                    pick("choice_from") or [],
+                    pick("choice_count_kind"),
+                ),
             )
         )
     rows.extend(_number_rows(b, p))
