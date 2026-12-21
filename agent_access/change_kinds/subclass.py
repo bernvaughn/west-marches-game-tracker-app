@@ -12,7 +12,17 @@ from character_options.editions import BOTH, clash_q, covers, edition_label
 from character_options.srd_edits import note_srd_edit
 
 from . import option_feature, register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotUndoable,
+    DiffRow,
+    fail,
+    fmt_value,
+    is_whole,
+    note_unknown,
+    yes_no,
+)
 from .edition_names import (
     clash_message,
     clean_edition,
@@ -60,7 +70,7 @@ def _find_class(club, class_id):
 
 def _check_spell_list_class(club, class_id, value, errors):
     key = "spell_list_class_id"
-    if not _is_whole(value):
+    if not is_whole(value):
         errors[key] = "Spell list class id must be a whole number."
     elif value == 0:
         return None
@@ -76,20 +86,6 @@ def _check_spell_list_class(club, class_id, value, errors):
 def _spell_list_text(club, class_id):
     klass = _find_class(club, class_id) if class_id else None
     return klass.name if klass else f"Class {class_id}" if class_id else "The class's own list"
-
-
-def _is_whole(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def _fail(errors):
-    raise ChangeInvalid(next(iter(errors.values())), errors=errors)
-
-
-def _unknown(raw, allowed, errors):
-    unknown = set(raw.keys()) - allowed
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
 
 def _clash(class_id, name, edition, exclude_pk=None):
@@ -152,14 +148,10 @@ def _check_description(value, errors):
 
 
 def _check_sort(value, errors) -> bool:
-    if not _is_whole(value) or not 0 <= value <= MAX_SORT:
+    if not is_whole(value) or not 0 <= value <= MAX_SORT:
         errors["sort_order"] = f"Sort order must be a whole number from 0 to {MAX_SORT}."
         return False
     return True
-
-
-def _yes_no(value) -> str:
-    return "Yes" if value else "No"
 
 
 def _sort_text(value) -> str:
@@ -210,7 +202,7 @@ def _clean_features(club, raw, edition, errors) -> list[dict]:
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(
+    note_unknown(
         raw,
         {
             "class_id",
@@ -225,7 +217,7 @@ def validate_create(club, raw: dict) -> dict:
     )
     class_id = raw.get("class_id")
     klass = None
-    if not _is_whole(class_id):
+    if not is_whole(class_id):
         errors["class_id"] = "Class id must be a whole number."
     else:
         klass = _find_class(club, class_id)
@@ -250,7 +242,7 @@ def validate_create(club, raw: dict) -> dict:
     if raw.get("features") is not None and edition is not None:
         features = _clean_features(club, raw["features"], edition, errors)
     if errors:
-        _fail(errors)
+        fail(errors)
     cleaned = {"class_id": class_id, "name": name, "edition": edition}
     if description is not None:
         cleaned["description"] = description
@@ -288,7 +280,7 @@ def apply_create(change, actor):
         change.club, klass.pk, payload.get("spell_list_class_id", 0), errors
     )
     if errors:
-        _fail(errors)
+        fail(errors)
     _raise_if_taken(klass.pk, name, edition)
     sort_order = payload.get("sort_order")
     if sort_order is None:
@@ -339,7 +331,7 @@ def apply_create(change, actor):
                     [o["name"] for o in item.get("options") or []],
                 )
                 if errors:
-                    _fail(errors)
+                    fail(errors)
                 option_feature.replace_spells(feature, spells)
             created.append(feature)
     change.applied = {
@@ -436,10 +428,10 @@ _UPDATE_FIELDS = (
 def validate_update(club, raw: dict) -> dict:
     """Validate an update payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"subclass_id", *_UPDATE_FIELDS}, errors)
+    note_unknown(raw, {"subclass_id", *_UPDATE_FIELDS}, errors)
     subclass_id = raw.get("subclass_id")
     sub = None
-    if not _is_whole(subclass_id):
+    if not is_whole(subclass_id):
         errors["subclass_id"] = "Subclass id must be a whole number."
     else:
         sub = find_subclass(club, subclass_id)
@@ -490,7 +482,7 @@ def validate_update(club, raw: dict) -> dict:
         if all(current[k] == v for k, v in values.items()):
             errors["fields"] = "Nothing would change."
     if errors:
-        _fail(errors)
+        fail(errors)
     return {"subclass_id": subclass_id, **values}
 
 
@@ -535,7 +527,7 @@ def apply_update(change, actor):
             change.club, sub.character_class_id, payload["spell_list_class_id"], errors
         )
         if errors:
-            _fail(errors)
+            fail(errors)
     _save_fields(sub, payload)
     change.applied = subclass_fields(sub)
     change.target = sub
@@ -613,7 +605,7 @@ def diff_update(change) -> list[DiffRow]:
         )
     if "is_active" in payload:
         rows.append(
-            DiffRow("Active", _yes_no(before.get("is_active")), _yes_no(payload["is_active"]))
+            DiffRow("Active", yes_no(before.get("is_active")), yes_no(payload["is_active"]))
         )
     return rows
 

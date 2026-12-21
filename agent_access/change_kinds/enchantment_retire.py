@@ -1,7 +1,7 @@
 """The enchantment_retire change kind (A54): retire an enchantment."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .enchantment import enchantment_state, stale_key
 from .enchantment_update import STALE, affected_counts, find_enchantment
 
@@ -12,9 +12,7 @@ LABEL = "Retire enchantment"
 def validate(club, raw: dict) -> dict:
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
-    unknown = set(raw) - {"enchantment_id"}
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, {"enchantment_id"})
     enchantment = find_enchantment(club, raw.get("enchantment_id"))
     if enchantment.retired:
         msg = f'"{enchantment.name_pattern}" is already retired.'

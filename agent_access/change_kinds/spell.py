@@ -15,7 +15,17 @@ from character_options.editions import BOTH, clash_q, edition_label
 from character_options.srd_edits import note_srd_edit
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotUndoable,
+    DiffRow,
+    fail,
+    fmt_value,
+    is_whole,
+    note_unknown,
+    yes_no,
+)
 from .edition_names import clash_message, clean_edition, pending_payloads, state_matches
 
 KIND_CREATE = "spell_create"
@@ -96,14 +106,6 @@ def find_spell(club, spell_id):
     return Spell.objects.for_club(club).filter(pk=spell_id).first()
 
 
-def _is_whole(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def _fail(errors):
-    raise ChangeInvalid(next(iter(errors.values())), errors=errors)
-
-
 def _label(key) -> str:
     return _LABELS.get(key, key.replace("_", " ").capitalize())
 
@@ -144,7 +146,7 @@ def _resolve_classes(club, raw, errors):
     by_name = {c.name.lower(): c for c in rows}
     ids, bad = set(), []
     for item in raw:
-        if _is_whole(item):
+        if is_whole(item):
             found = by_id.get(item)
         elif isinstance(item, str):
             found = by_name.get(item.strip().lower())
@@ -176,13 +178,13 @@ def _check_types(club, raw, errors) -> dict:
             else:
                 errors[key] = f"{_label(key)} must be true or false."
     if "level" in raw:
-        if _is_whole(raw["level"]):
+        if is_whole(raw["level"]):
             values["level"] = raw["level"]
         else:
             errors["level"] = "Level must be a whole number from 0 to 9."
     if "sort_order" in raw:
         value = raw["sort_order"]
-        if _is_whole(value) and 0 <= value <= MAX_SORT:
+        if is_whole(value) and 0 <= value <= MAX_SORT:
             values["sort_order"] = value
         else:
             errors["sort_order"] = f"Sort order must be a whole number from 0 to {MAX_SORT}."
@@ -251,15 +253,11 @@ def _class_names(ids) -> str:
     return ", ".join(names.get(pk, f"#{pk}") for pk in ids)
 
 
-def _yes_no(value) -> str:
-    return "Yes" if value else "No"
-
-
 def _show(key, value) -> str:
     if key == "classes":
         return _class_names(value or [])
     if key in (*_BOOL_FIELDS, "is_active"):
-        return _yes_no(value)
+        return yes_no(value)
     if key == "scaling_table":
         return json.dumps(value, separators=(",", ":")) if value else "—"
     if key == "edition":
@@ -273,9 +271,7 @@ def _show(key, value) -> str:
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    unknown = set(raw) - {*_VALUE_FIELDS, "edition"}
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
+    note_unknown(raw, {*_VALUE_FIELDS, "edition"}, errors)
     for key in ("name", "level"):
         if key not in raw:
             errors[key] = f"{_label(key)} is required."
@@ -289,7 +285,7 @@ def validate_create(club, raw: dict) -> dict:
         _model_check(club, values, errors)
     _check_name_clash(club, values, errors)
     if errors:
-        _fail(errors)
+        fail(errors)
     return values
 
 
@@ -377,12 +373,10 @@ def diff_create(change) -> list[DiffRow]:
 def validate_update(club, raw: dict) -> dict:
     """Validate an update payload; collect every error and raise once."""
     errors = {}
-    unknown = set(raw) - {"spell_id", *_UPDATE_FIELDS}
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
+    note_unknown(raw, {"spell_id", *_UPDATE_FIELDS}, errors)
     spell_id = raw.get("spell_id")
     spell = None
-    if not _is_whole(spell_id):
+    if not is_whole(spell_id):
         errors["spell_id"] = "Spell id must be a whole number."
     else:
         spell = find_spell(club, spell_id)
@@ -406,7 +400,7 @@ def validate_update(club, raw: dict) -> dict:
         if all(current[k] == v for k, v in values.items()):
             errors["fields"] = "Nothing would change."
     if errors:
-        _fail(errors)
+        fail(errors)
     return {"spell_id": spell_id, **values}
 
 

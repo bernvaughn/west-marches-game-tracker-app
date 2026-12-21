@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, reject_unknown
 from .downtime_action import (
     BUILDING_LABELS,
     CREATE_FIELDS,
@@ -63,9 +63,7 @@ def validate(club, raw: dict) -> dict:
     - `entries` replaces the whole table when present
     - At least one field must be provided
     """
-    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"name", "entries", "adventure"}
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, set(CREATE_FIELDS) | {"name", "entries", "adventure"})
 
     name = validate_name(raw.get("name"))
 

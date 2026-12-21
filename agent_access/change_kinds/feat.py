@@ -13,7 +13,17 @@ from character_options.editions import BOTH, EDITION_2014, EDITION_2024, clash_q
 from character_options.srd_edits import note_srd_edit
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotUndoable,
+    DiffRow,
+    fail,
+    fmt_value,
+    is_whole,
+    note_unknown,
+    yes_no,
+)
 from .edition_names import (
     clash_message,
     clean_edition,
@@ -62,20 +72,6 @@ def find_feat(club, feat_id):
     from character_options.models import Feat
 
     return Feat.objects.for_club(club).filter(pk=feat_id).first()
-
-
-def _is_whole(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def _fail(errors):
-    raise ChangeInvalid(next(iter(errors.values())), errors=errors)
-
-
-def _unknown(raw, allowed, errors):
-    unknown = set(raw.keys()) - allowed
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
 
 def _clash(club, name, edition, exclude_pk=None):
@@ -144,7 +140,7 @@ def _check_values(raw, errors) -> dict:
                 errors[key] = f"{label} must be true or false."
     if "sort_order" in raw:
         value = raw["sort_order"]
-        if _is_whole(value) and 0 <= value <= MAX_SORT:
+        if is_whole(value) and 0 <= value <= MAX_SORT:
             values["sort_order"] = value
         else:
             errors["sort_order"] = f"Sort order must be a whole number from 0 to {MAX_SORT}."
@@ -172,10 +168,6 @@ def _effects_text(items) -> str:
     return "; ".join(effects.describe(e) for e in items)
 
 
-def _yes_no(value) -> str:
-    return "Yes" if value else "No"
-
-
 def _category_label(key) -> str:
     from character_options import rules
 
@@ -188,7 +180,7 @@ def _category_label(key) -> str:
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {*_VALUE_FIELDS, "edition"}, errors)
+    note_unknown(raw, {*_VALUE_FIELDS, "edition"}, errors)
     if "name" not in raw:
         errors["name"] = "Name is required."
     values = _check_values(raw, errors)
@@ -197,7 +189,7 @@ def validate_create(club, raw: dict) -> dict:
         values["edition"] = edition
     _check_name_clash(club, values, errors)
     if errors:
-        _fail(errors)
+        fail(errors)
     return values
 
 
@@ -259,7 +251,7 @@ def diff_create(change) -> list[DiffRow]:
         DiffRow("Edition", "—", edition_label(payload.get("edition", BOTH))),
         DiffRow("Category", "—", _category_label(payload.get("category", "general"))),
         DiffRow("Prerequisite", "—", fmt_value(payload.get("prerequisite"))),
-        DiffRow("Repeatable", "—", _yes_no(payload.get("repeatable", False))),
+        DiffRow("Repeatable", "—", yes_no(payload.get("repeatable", False))),
         DiffRow("Description", "—", fmt_value(payload.get("description"))),
         DiffRow("Sort order", "—", "End of list" if sort_order is None else str(sort_order)),
         DiffRow("Effects", "—", _effects_text(payload.get("effects"))),
@@ -273,10 +265,10 @@ def diff_create(change) -> list[DiffRow]:
 def validate_update(club, raw: dict) -> dict:
     """Validate an update payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"feat_id", *_UPDATE_FIELDS}, errors)
+    note_unknown(raw, {"feat_id", *_UPDATE_FIELDS}, errors)
     feat_id = raw.get("feat_id")
     feat = None
-    if not _is_whole(feat_id):
+    if not is_whole(feat_id):
         errors["feat_id"] = "Feat id must be a whole number."
     else:
         feat = find_feat(club, feat_id)
@@ -296,7 +288,7 @@ def validate_update(club, raw: dict) -> dict:
         if all(current[k] == v for k, v in values.items()):
             errors["fields"] = "Nothing would change."
     if errors:
-        _fail(errors)
+        fail(errors)
     return {"feat_id": feat_id, **values}
 
 
@@ -383,7 +375,7 @@ def diff_update(change) -> list[DiffRow]:
             rows.append(DiffRow(label, fmt_value(before.get(key)), fmt_value(payload[key])))
     if "repeatable" in payload:
         rows.append(
-            DiffRow("Repeatable", _yes_no(before.get("repeatable")), _yes_no(payload["repeatable"]))
+            DiffRow("Repeatable", yes_no(before.get("repeatable")), yes_no(payload["repeatable"]))
         )
     if "sort_order" in payload:
         rows.append(
@@ -399,7 +391,7 @@ def diff_update(change) -> list[DiffRow]:
         )
     if "is_active" in payload:
         rows.append(
-            DiffRow("Active", _yes_no(before.get("is_active")), _yes_no(payload["is_active"]))
+            DiffRow("Active", yes_no(before.get("is_active")), yes_no(payload["is_active"]))
         )
     return rows
 
