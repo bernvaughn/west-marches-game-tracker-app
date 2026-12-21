@@ -7,6 +7,7 @@ import re
 
 from character_options.editions import BOTH, clash_q
 from core import dice
+from items import weapons
 from player_characters.models import ABILITIES
 
 DAMAGE_TYPES = [
@@ -114,6 +115,7 @@ CHOICE_KINDS = [
     ("feat", "Feat"),
     ("option", "Option"),
     ("subclass", "Subclass"),
+    ("mastery", "Weapon mastery"),
 ]
 CHOICE_KIND_KEYS = frozenset(key for key, _label in CHOICE_KINDS if key)
 # Kinds whose pick is a skill or tool key stored in CharacterChoice.skill.
@@ -610,6 +612,8 @@ def _choice_errors(fields, errors):
         msg = _key_list_errors(choice_from, SKILL_KEYS | TOOL_KEYS, "skill or tool keys")
     elif kind == "feat":
         msg = _key_list_errors(choice_from, FEAT_CATEGORY_KEYS, "feat categories")
+    elif kind == "mastery":
+        msg = _key_list_errors(choice_from, weapons.WEAPON_CATEGORY_KEYS, "weapon categories")
     else:
         msg = "Choose from must be empty for this kind." if choice_from else None
     if msg:

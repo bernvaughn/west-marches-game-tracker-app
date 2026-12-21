@@ -330,6 +330,15 @@ def test_every_foreign_key_repointed(club):
     # Create an item that leaves the source behind when consumed
     Item.objects.create(club=club, name="Potion", value_cp=50, leaves_behind=source)
 
+    # A weapon mastery pick holds the source
+    from character_build.models import CharacterChoice
+    from character_options.models import OptionFeature
+
+    mastery = OptionFeature.objects.create(
+        club=club, character_class=class_opt, name="Mastery", level=1, choice_kind="mastery"
+    )
+    CharacterChoice.objects.create(character=char, feature=mastery, slot=0, weapon=source)
+
     # Run merge
     run(club, apply=True)
 

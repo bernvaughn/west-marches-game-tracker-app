@@ -287,7 +287,7 @@ def _load_build(character, *, hp=True):
     picks_by_slot = {
         (p.feature_id, p.slot): p
         for p in CharacterChoice.objects.filter(character=character).select_related(
-            "feat", "option", "subclass"
+            "feat", "option", "subclass", "weapon"
         )
     }
     marks = tuple(ProficiencyMark.objects.filter(character=character))
@@ -435,7 +435,7 @@ def preload_builds(characters):
     clubs = Club.objects.in_bulk({c.club_id for c in chars})
     picks = {}
     for pick in CharacterChoice.objects.filter(character__in=chars).select_related(
-        "feat", "option", "subclass"
+        "feat", "option", "subclass", "weapon"
     ):
         picks.setdefault(pick.character_id, {})[(pick.feature_id, pick.slot)] = pick
     marks = {}
