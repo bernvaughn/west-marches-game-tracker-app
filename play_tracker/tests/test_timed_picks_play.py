@@ -7,7 +7,7 @@ from play_tracker.tests import factories
 from play_tracker.tests.test_play_tabs_browser import CLIPPED, _open, _session_id
 from play_tracker.tests.test_state_switch import _ac, _ac_cell
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U853")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U858")]
 JSON = {"HTTP_ACCEPT": "application/json"}
 
 
