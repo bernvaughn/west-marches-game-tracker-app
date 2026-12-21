@@ -4,6 +4,8 @@ import pytest
 from django.urls import reverse
 from playwright.sync_api import expect, sync_playwright
 
+from tests.browser import open_page, session_cookie
+
 
 @pytest.mark.django_db
 @pytest.mark.story("U824")
@@ -28,18 +30,20 @@ def test_design_tabs_render_selected_panel(client, django_user_model):
 @pytest.mark.django_db
 @pytest.mark.story("U824")
 @pytest.mark.story("U823")
-def test_design_tabs_keyboard_links_layout_and_print(client, django_user_model, live_server):
+def test_design_tabs_keyboard_links_layout_and_print(django_user_model, live_server):
     admin = django_user_model.objects.create_superuser(email="tabs@example.com")
-    client.force_login(admin)
+    session = session_cookie(admin)
     url = live_server.url + reverse("site_design")
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        page = browser.new_page(viewport={"width": 390, "height": 844})
-        page.context.add_cookies(
-            [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]
+        browser, page = open_page(
+            pw,
+            live_server,
+            session,
+            reverse("site_design") + "?sort=name#component-tabs",
+            width=390,
+            height=844,
         )
-        page.goto(f"{url}?sort=name#component-tabs")
         sample = page.locator("#component-tabs")
         strip = sample.get_by_role("tablist")
         tabs = strip.get_by_role("tab")

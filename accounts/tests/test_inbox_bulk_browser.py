@@ -14,29 +14,12 @@ Run with: uv run pytest -m browser accounts/tests/test_inbox_bulk_browser.py
 import re
 
 import pytest
-from django.test import Client
 from playwright.sync_api import expect, sync_playwright
 
 from accounts.models import Membership, Message, User
+from tests.browser import open_page, session_cookie
 
 BULK_RE = re.compile(r"/bulk-status/")
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
-
-
-def _launch_page(pw, live_server, width, club_slug, session_id):
-    browser = pw.chromium.launch()
-    context = browser.new_context(viewport={"width": width, "height": 800})
-    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-    page = context.new_page()
-    page.goto(f"{live_server.url}/c/{club_slug}/accounts/messages/?status=all")
-    page.wait_for_load_state("networkidle")
-    return browser, page
 
 
 @pytest.mark.browser
@@ -51,13 +34,19 @@ def test_inbox_bulk_apply_nothing_ticked_warns(
     Message.objects.create(club=club, sender=gm_membership, body="Needs attention")
     Message.objects.create(club=club, sender=gm_membership, body="Also needs attention")
 
-    session_id = _session_id(User.objects.get(email="gm@example.com"))
+    session_id = session_cookie(User.objects.get(email="gm@example.com"))
 
     bulk_status_errors = []
     console_errors = []
 
     with sync_playwright() as pw:
-        browser, page = _launch_page(pw, live_server, width, club.slug, session_id)
+        browser, page = open_page(
+            pw,
+            live_server,
+            session_id,
+            f"/c/{club.slug}/accounts/messages/?status=all",
+            width=width,
+        )
         page.on(
             "response",
             lambda r: (
@@ -100,13 +89,19 @@ def test_inbox_bulk_apply_ticked_still_works(
     gm_membership.save()
     Message.objects.create(club=club, sender=gm_membership, body="To be closed")
 
-    session_id = _session_id(User.objects.get(email="gm@example.com"))
+    session_id = session_cookie(User.objects.get(email="gm@example.com"))
 
     bulk_status_errors = []
     console_errors = []
 
     with sync_playwright() as pw:
-        browser, page = _launch_page(pw, live_server, width, club.slug, session_id)
+        browser, page = open_page(
+            pw,
+            live_server,
+            session_id,
+            f"/c/{club.slug}/accounts/messages/?status=all",
+            width=width,
+        )
         page.on(
             "response",
             lambda r: (

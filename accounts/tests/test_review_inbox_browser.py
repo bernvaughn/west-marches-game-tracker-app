@@ -7,11 +7,11 @@ import time
 from datetime import timedelta
 
 import pytest
-from django.test import Client
 from django.utils import timezone
 
 from accounts import review_inbox as registry
 from accounts.tests._inbox_fake import FakeSource
+from tests.browser import new_page, session_cookie
 
 pytestmark = pytest.mark.story("U575")
 
@@ -51,17 +51,12 @@ def source():
 def test_keys_move_decide_and_ignore_text_fields(
     transactional_db, live_server, club, game_master, source, width
 ):
-    client = Client()
-    client.force_login(game_master)
-    session_id = client.cookies["sessionid"].value
+    session_id = session_cookie(game_master)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{club.slug}/accounts/review/")
             page.wait_for_load_state("networkidle")
@@ -117,9 +112,7 @@ def test_keys_move_decide_and_ignore_text_fields(
 def test_touch_buttons_decide_and_hint_is_hidden(
     transactional_db, live_server, club, game_master, source
 ):
-    client = Client()
-    client.force_login(game_master)
-    session_id = client.cookies["sessionid"].value
+    session_id = session_cookie(game_master)
 
     from playwright.sync_api import sync_playwright
 
@@ -154,17 +147,12 @@ def test_touch_buttons_decide_and_hint_is_hidden(
 def test_list_uses_the_page_width_on_desktop(
     transactional_db, live_server, club, game_master, source
 ):
-    client = Client()
-    client.force_login(game_master)
-    session_id = client.cookies["sessionid"].value
+    session_id = session_cookie(game_master)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id)
         try:
             page.goto(f"{live_server.url}/c/{club.slug}/accounts/review/")
             page.wait_for_load_state("networkidle")

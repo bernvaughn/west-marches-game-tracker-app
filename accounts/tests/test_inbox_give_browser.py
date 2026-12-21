@@ -14,9 +14,9 @@ import time
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
 
 from accounts.models import User
+from tests.browser import new_page, session_cookie
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_GM_EMAIL = "gm@example.com"
@@ -45,28 +45,18 @@ def _seed_demo():
     call_command("seed_demo", verbosity=0)
 
 
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
-
-
 @pytest.mark.browser
 @pytest.mark.parametrize("width", [1280, 390])
 def test_inbox_give_flow_review_back_give_shows_granted(transactional_db, live_server, width):
     """A single coins grant can go Review, Back, Review, Give and lands in Granted."""
     _seed_demo()
     user = User.objects.get(email=DEMO_GM_EMAIL)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
             page.wait_for_load_state("networkidle")
@@ -112,15 +102,12 @@ def test_inbox_give_batch_back_returns_to_form(transactional_db, live_server, wi
     """Batch Back returns to the form showing 'Batch: 2 grants' (no loop)."""
     _seed_demo()
     user = User.objects.get(email=DEMO_GM_EMAIL)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
             page.wait_for_load_state("networkidle")
@@ -166,15 +153,12 @@ def test_inbox_give_map_only_batch_grants(transactional_db, live_server, width):
     """A map-only batch confirms and shows a Granted entry."""
     _seed_demo()
     user = User.objects.get(email=DEMO_GM_EMAIL)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
             page.wait_for_load_state("networkidle")
@@ -222,15 +206,12 @@ def test_inbox_give_escape_closes_after_review_error(
     """
     _seed_demo()
     user = User.objects.get(email=DEMO_GM_EMAIL)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
             page.wait_for_load_state("networkidle")
@@ -254,15 +235,12 @@ def test_inbox_give_escape_closes_after_confirm(transactional_db, live_server, w
     """Escape closes the Give coins modal after Review reaches the confirm step."""
     _seed_demo()
     user = User.objects.get(email=DEMO_GM_EMAIL)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
             page.wait_for_load_state("networkidle")

@@ -12,25 +12,21 @@ from playwright.sync_api import sync_playwright
 
 from accounts.tests.test_shortcuts_browser import (
     DEMO_CLUB_SLUG,
-    _login,
     _seed_demo,
 )
+from tests.browser import new_page
 
 
 @pytest.mark.browser
 @pytest.mark.django_db
 def test_palette_hint_hidden_at_390(live_server):
     """The palette hint 'Press ? for all keyboard shortcuts' is hidden at 390 px."""
-    _seed_demo()
+    session = _seed_demo()
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 390, "height": 800})
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session, width=390)
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            _login(page, live_server)
-
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
             page.wait_for_load_state("networkidle")
 
@@ -52,7 +48,6 @@ def test_palette_hint_hidden_at_390(live_server):
                 "hint should have zero width when hidden"
             )
         finally:
-            context.close()
             browser.close()
 
     assert not errors, f"Unexpected page errors: {errors}"
@@ -62,16 +57,12 @@ def test_palette_hint_hidden_at_390(live_server):
 @pytest.mark.django_db
 def test_palette_hint_visible_at_1280(live_server):
     """The palette hint 'Press ? for all keyboard shortcuts' is visible at 1280 px."""
-    _seed_demo()
+    session = _seed_demo()
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session)
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            _login(page, live_server)
-
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
             page.wait_for_load_state("networkidle")
 
@@ -95,7 +86,6 @@ def test_palette_hint_visible_at_1280(live_server):
                 and "keyboard shortcuts" in hint_text.lower()
             )
         finally:
-            context.close()
             browser.close()
 
     assert not errors, f"Unexpected page errors: {errors}"
