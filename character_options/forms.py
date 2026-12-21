@@ -2,6 +2,7 @@
 
 from django import forms
 
+from character_options import movement
 from character_options.editions import BOTH, EDITION_CHOICES
 from character_options.kinds import get_kind
 from character_options.models import HIT_DICE
@@ -58,6 +59,14 @@ class OptionForm(forms.Form):
         ),
     )
 
+    sizes = forms.MultipleChoiceField(
+        choices=movement.SIZES,
+        required=False,
+        label="Size",
+        help_text="Tick one size. Tick two or more to let the player choose.",
+        widget=forms.CheckboxSelectMultiple(attrs={"aria-describedby": "id_sizes_help"}),
+    )
+
     portrait_set = forms.ChoiceField(
         choices=[("", "Same name as the species"), *portraits.SPECIES_SETS],
         required=False,
@@ -67,6 +76,23 @@ class OptionForm(forms.Form):
             attrs={"class": "form-select", "aria-describedby": "id_portrait_set_help"}
         ),
     )
+
+    for _kind, _label in movement.SPEED_KINDS:
+        locals()[f"{_kind}_speed"] = forms.IntegerField(
+            required=False,
+            min_value=0,
+            max_value=movement.MAX_FEET,
+            label=f"{_label} speed (feet)",
+            widget=forms.NumberInput(
+                attrs={"class": "form-control", "aria-describedby": f"id_{_kind}_speed_help"}
+            ),
+        )
+        locals()[f"{_kind}_walk"] = forms.BooleanField(
+            required=False,
+            label="Equal to walking speed",
+            widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        )
+    del _kind, _label
 
     def __init__(self, *args, club=None, kind_slug=None, instance=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -83,11 +109,23 @@ class OptionForm(forms.Form):
             elif kind_slug == "species":
                 self.fields["speed"].initial = instance.speed
                 self.fields["portrait_set"].initial = instance.portrait_set
+                self.fields["sizes"].initial = list(instance.sizes or [])
+                stored = instance.speeds if isinstance(instance.speeds, dict) else {}
+                for speed_kind, _label in movement.SPEED_KINDS:
+                    value = stored.get(speed_kind)
+                    if value == movement.WALK:
+                        self.fields[f"{speed_kind}_walk"].initial = True
+                    elif isinstance(value, int):
+                        self.fields[f"{speed_kind}_speed"].initial = value
         if kind_slug != "classes":
             del self.fields["hit_die"]
         if kind_slug != "species":
             del self.fields["speed"]
             del self.fields["portrait_set"]
+            del self.fields["sizes"]
+            for speed_kind, _label in movement.SPEED_KINDS:
+                del self.fields[f"{speed_kind}_speed"]
+                del self.fields[f"{speed_kind}_walk"]
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -107,6 +145,29 @@ class OptionForm(forms.Form):
 
         return name
 
+    def clean(self):
+        cleaned = super().clean()
+        if self.kind_slug != "species":
+            return cleaned
+        raw = {}
+        for kind, _label in movement.SPEED_KINDS:
+            feet = cleaned.get(f"{kind}_speed")
+            if feet is not None and cleaned.get(f"{kind}_walk"):
+                self.add_error(
+                    f"{kind}_speed", "Enter feet or tick Equal to walking speed, not both."
+                )
+            elif cleaned.get(f"{kind}_walk"):
+                raw[kind] = movement.WALK
+            else:
+                raw[kind] = feet
+        if not self.errors:
+            try:
+                cleaned["sizes"] = movement.clean_sizes(cleaned.get("sizes") or [])
+                cleaned["speeds"] = movement.clean_speeds(raw)
+            except ValueError as error:
+                raise forms.ValidationError(str(error)) from error
+        return cleaned
+
     def save(self, commit=True):
         """Create or update the option."""
         name = self.cleaned_data["name"]
@@ -119,7 +180,9 @@ class OptionForm(forms.Form):
             if self.kind_slug == "species":
                 self.instance.portrait_set = self.cleaned_data["portrait_set"]
                 self.instance.speed = self.cleaned_data["speed"]
-                update_fields.extend(["portrait_set", "speed"])
+                self.instance.sizes = self.cleaned_data["sizes"]
+                self.instance.speeds = self.cleaned_data["speeds"]
+                update_fields.extend(["portrait_set", "speed", "sizes", "speeds"])
             if commit:
                 self.instance.save(update_fields=update_fields)
             return self.instance
@@ -131,5 +194,7 @@ class OptionForm(forms.Form):
             elif self.kind_slug == "species":
                 option.portrait_set = self.cleaned_data["portrait_set"]
                 option.speed = self.cleaned_data["speed"]
-                option.save(update_fields=["portrait_set", "speed"])
+                option.sizes = self.cleaned_data["sizes"]
+                option.speeds = self.cleaned_data["speeds"]
+                option.save(update_fields=["portrait_set", "speed", "sizes", "speeds"])
             return option

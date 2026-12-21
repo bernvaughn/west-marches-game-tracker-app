@@ -1,0 +1,16 @@
+<fieldset class="mb-3">
+  <legend class="form-label fs-6">{{ form.sizes.label }}</legend>
+  <div aria-describedby="id_sizes_help">
+    {% for checkbox in form.sizes %}
+    <div class="form-check form-check-inline">
+      {{ checkbox.tag }}
+      <label class="form-check-label" for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label>
+    </div>
+    {% endfor %}
+  </div>
+  <div id="id_sizes_help" class="form-text">{{ form.sizes.help_text }}</div>
+  {% if form.sizes.errors %}<div class="text-danger mt-1">{{ form.sizes.errors }}</div>{% endif %}
+</fieldset>
+{% with swim=form.swim_speed swim_walk=form.swim_walk %}{% include "character_options/_speed_row.html" with number=swim box=swim_walk kind="swim" %}{% endwith %}
+{% with fly=form.fly_speed fly_walk=form.fly_walk %}{% include "character_options/_speed_row.html" with number=fly box=fly_walk kind="fly" %}{% endwith %}
+{% with climb=form.climb_speed climb_walk=form.climb_walk %}{% include "character_options/_speed_row.html" with number=climb box=climb_walk kind="climb" %}{% endwith %}
