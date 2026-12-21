@@ -27,6 +27,15 @@ def _reject_bool(value):
     return value
 
 
+def _reject_bool_speed(value):
+    if isinstance(value, bool):
+        raise ValueError("speed must be a whole number of feet, not true or false.")
+    return value
+
+
+SpeedParam = Annotated[int | str | None, BeforeValidator(_reject_bool_speed)]
+
+
 def _row(slug, option):
     row = {
         "option_id": option.pk,
@@ -39,6 +48,10 @@ def _row(slug, option):
     }
     if slug == "classes":
         row["hit_die"] = option.hit_die
+    if slug == "species":
+        row["speed"] = option.speed
+        row["sizes"] = list(option.sizes or [])
+        row["speeds"] = dict(option.speeds or {})
     return row
 
 
@@ -68,7 +81,9 @@ def list_character_options(
     Each row: option_id, option_type, name, is_active, sort_order, edition
     (empty means both editions, else "2014" or "2024"), is_srd (true when the
     name is in SRD 5.1 or SRD 5.2.1). A class row also has hit_die (6, 8, 10 or 12,
-    null when not set). Rows are
+    null when not set). A species row also has speed (walking feet, null when
+    not set), sizes (list of tiny, small, medium, large) and speeds (swim, fly
+    and climb: feet, or "walk" for equal to walking speed). Rows are
     ordered by type (species, classes, backgrounds), then sort_order, name, id.
     Returns total, has_more, offset and limit. Use offset to page.
     """
@@ -102,6 +117,9 @@ def propose_character_option(
     sort_order: int | None = None,
     edition: str | None = None,
     hit_die: int | None = None,
+    speed: SpeedParam = None,
+    sizes: list[Any] | None = None,
+    speeds: dict[str, Any] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -114,7 +132,10 @@ def propose_character_option(
     characters and is unique per club and type, ignoring case. `sort_order`
     is optional. `edition` is 2014, 2024 or both (empty means both). The name
     stays unique in the club across editions. `hit_die` is 6, 8, 10 or 12 and
-    only for a class; species and backgrounds refuse it. Every problem is reported at
+    only for a class; species and backgrounds refuse it. `speed` (walking feet,
+    0 to 120), `sizes` (tiny, small, medium, large) and `speeds` (swim, fly,
+    climb: feet 0 to 120 or "walk") are for a species only; classes and
+    backgrounds refuse them. Every problem is reported at
     once. At most 20 pending character_option_create proposals per connection.
 
     Limits: name 60 chars, note 2000 chars, idempotency_key 200 chars.
@@ -127,6 +148,9 @@ def propose_character_option(
         raw["edition"] = edition
     if hit_die is not None:
         raw["hit_die"] = hit_die
+    for key, value in (("speed", speed), ("sizes", sizes), ("speeds", speeds)):
+        if value is not None:
+            raw[key] = value
     return submit_proposal(
         ctx,
         mcp_ctx,
@@ -151,6 +175,9 @@ def propose_character_option_update(
     is_active: bool | None = None,
     edition: str | None = None,
     hit_die: Annotated[int | str | None, BeforeValidator(_reject_bool)] = None,
+    speed: SpeedParam = None,
+    sizes: list[Any] | None = None,
+    speeds: dict[str, Any] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -165,7 +192,10 @@ def propose_character_option_update(
     or both (empty means both); leave it out to keep the row's value. An
     edition change is refused when a feature or subclass of the option has an
     edition the new one does not cover. `hit_die` is 6, 8, 10 or 12, classes only;
-    send "" to clear it. The name has at most 60
+    send "" to clear it. For a species only: `speed` is walking feet 0 to 120 ("" clears),
+    `sizes` is a list of tiny, small, medium or large ([] clears), and `speeds`
+    is a map of swim, fly or climb to feet or "walk" ({} clears). `speeds`
+    replaces the whole map, so send every speed the species keeps. The name has at most 60
     characters and is unique per club and type, ignoring case. Undo restores
     the earlier state. Every problem is reported at once. At most 20 pending
     character_option_update proposals per connection.
@@ -182,6 +212,9 @@ def propose_character_option_update(
         ("is_active", is_active),
         ("edition", edition),
         ("hit_die", hit_die),
+        ("speed", speed),
+        ("sizes", sizes),
+        ("speeds", speeds),
     ):
         if value is not None:
             raw[key] = value
