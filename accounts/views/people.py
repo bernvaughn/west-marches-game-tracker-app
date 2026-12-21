@@ -16,6 +16,7 @@ from mail.service import queue_email
 from mail.tokens import issue, revoke_older
 from play_sessions.models import SessionAttendance
 from player_characters.models import Character
+from player_characters.xp_levels import base_xp
 
 from .. import activity, invites
 from ..forms.people import DeactivateForm, RolesForm, WhitelistForm
@@ -328,13 +329,13 @@ def whitelist(request, club_slug):
             )
             if data["character_name"].strip():
                 require_room(request.club, "characters")
+                level = request.club.starting_level if request.club.require_starting_level else None
                 Character.objects.create(
                     club=request.club,
                     owner=membership,
                     name=data["character_name"].strip(),
-                    level=(
-                        request.club.starting_level if request.club.require_starting_level else None
-                    ),
+                    level=level,
+                    xp=base_xp(level),
                 )
     except LimitReached as exc:
         return _whitelist_page(request, form, plan_notice=exc.message)
