@@ -1,5 +1,3 @@
-import
-
 from django import forms
 from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
@@ -343,6 +341,8 @@ class CharacterForm(forms.ModelForm):
             self.initial["portrait"] = portraits.canonical(self.initial.get("portrait"))
 
         self._setup_starting_level(club)
+        if not self.instance.pk:
+            self.fields.pop("xp", None)
 
         self.saved_values = dict(self.initial)
         self._match_saved_dropdowns()
@@ -587,8 +587,6 @@ class CharacterForm(forms.ModelForm):
             field.widget.attrs["readonly"] = True
         else:
             field.help_text = f"This club suggests level {level}."
-
-        field.widget.attrs["data-level-input"] = self["level"].id_for_label
 
     def clean_level(self):
         level = self.cleaned_data.get("level")

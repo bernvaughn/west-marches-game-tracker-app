@@ -13,6 +13,7 @@ from sandbox.player_rules import existing_character
 from starting_equipment.models import StartingEquipmentTemplate
 
 from ..character_forms import CharacterForm
+from ..xp_levels import base_xp
 from .characters import finish_new_character
 
 GUIDED_PLACEHOLDERS = {
@@ -145,6 +146,7 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             character = form.save(commit=False)
             character.owner = self.membership
             character.level = self.club.starting_level
+            character.xp = base_xp(character.level)
             character.setup_open = True
             character.save()
             return finish_new_character(request, self.club, character)
