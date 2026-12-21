@@ -13,24 +13,76 @@ _SAVE_LABELS = {label: key for key, label in rules.SAVES}
 _SKILL_LABELS = {label: key for key, label, _ability in rules.SKILLS}
 
 
-def live_deltas(snapshot, state):
-    """Return the deltas of each state that is on, and of its option picked at use."""
+def _picked_option(pick, state):
+    key = (state.get("picked") or {}).get(pick["feature"])
+    return next((option for option in pick["options"] if option["key"] == key), None)
+
+
+def _active_picks(snapshot, state):
     on = set(state.get("on") or [])
-    picked = state.get("picked") or {}
-    found = []
-    for entry in snapshot.get("states", []):
-        if entry["key"] not in on:
-            continue
-        found.extend(entry.get("deltas", []))
-        for pick in snapshot.get("picks", []):
-            if pick["feature"] != entry["feature"] or pick["timing"] != "use":
-                continue
-            option = next(
-                (o for o in pick["options"] if o["key"] == picked.get(pick["feature"])), None
-            )
+    switches = {entry["feature"]: entry["key"] for entry in snapshot.get("states", [])}
+    for pick in snapshot.get("picks", []):
+        feature = pick["feature"]
+        if feature not in switches or switches[feature] in on:
+            option = _picked_option(pick, state)
             if option is not None:
-                found.extend(option.get("deltas", []))
+                yield pick, option
+
+
+def live_deltas(snapshot, state):
+    """Return deltas from active states and applicable picks."""
+    on = set(state.get("on") or [])
+    found = [
+        delta
+        for entry in snapshot.get("states", [])
+        if entry["key"] in on
+        for delta in entry.get("deltas", [])
+    ]
+    for _, option in _active_picks(snapshot, state):
+        found.extend(option.get("deltas", []))
     return found
+
+
+def _pick_row(pick, state):
+    chosen = _picked_option(pick, state)
+    return {
+        **pick,
+        "chosen": chosen,
+        "deltas": ", ".join(delta_text(d) for d in (chosen or {}).get("deltas", [])),
+    }
+
+
+def pick_rows(snapshot, state):
+    """Choices made separately from spending a use or switching on a state."""
+    boxes = {box["key"] for box in snapshot.get("boxes", [])}
+    switches = {entry["feature"] for entry in snapshot.get("states", [])}
+    attached = boxes | switches
+    return [
+        _pick_row(pick, state)
+        for pick in snapshot.get("picks", [])
+        if pick["timing"] == "long_rest"
+        or (pick["timing"] == "use" and pick["feature"] not in attached)
+    ]
+
+
+def box_picks(snapshot, state):
+    """Index choices made when spending a use on a feature without a switch."""
+    boxes = {box["key"] for box in snapshot.get("boxes", [])}
+    switches = {entry["feature"] for entry in snapshot.get("states", [])}
+    eligible = boxes - switches
+    return {
+        pick["feature"]: _pick_row(pick, state)
+        for pick in snapshot.get("picks", [])
+        if pick["timing"] == "use" and pick["feature"] in eligible
+    }
+
+
+def picked_tools(snapshot, state):
+    return [
+        {"label": f"{option['label']} ({pick['label']})"}
+        for pick, option in _active_picks(snapshot, state)
+        if option["key"] in rules.TOOL_KEYS
+    ]
 
 
 def _parse_modifier(text):

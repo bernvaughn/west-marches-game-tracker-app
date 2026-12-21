@@ -1,0 +1,32 @@
+{% if pick_rows %}
+{% url 'play_tracker:act' request.club.slug copy.pk as act_url %}
+<section id="pc-picks" class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-picks-title">
+  <h3 id="pc-picks-title" class="wm-sheet-box-title">Choices</h3>
+  <ul class="list-unstyled mb-0">
+    {% for row in pick_rows %}
+    <li id="pc-pick-{{ row.feature }}" class="py-1">
+      <strong>{{ row.label }}</strong>
+      {% if row.chosen %}
+      <span class="small">{% if row.timing == "long_rest" %}Chosen until your next long rest:{% else %}Chosen:{% endif %} {{ row.chosen.label }}{% if row.deltas %} ({{ row.deltas }}){% endif %}</span>
+      {% elif row.timing == "long_rest" %}
+      <span class="small text-body-secondary">Choose after each long rest</span>
+      {% endif %}
+      {% if can_track %}
+      {% if not row.chosen or row.timing == "use" %}
+      <form method="post" action="{{ act_url }}" class="d-flex flex-wrap align-items-center gap-2 mt-1">
+        {% csrf_token %}
+        <input type="hidden" name="feature" value="{{ row.feature }}">
+        <label class="visually-hidden" for="pc-pick-option-{{ row.feature }}">Option for {{ row.label }}</label>
+        <select name="pick" id="pc-pick-option-{{ row.feature }}" class="form-select w-auto mw-100" required>
+          <option value="">Choose an option</option>
+          {% for option in row.options %}<option value="{{ option.key }}"{% if row.chosen.key == option.key %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+        </select>
+        <button type="submit" name="op" value="pick" class="btn btn-outline-secondary">Choose</button>
+      </form>
+      {% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
