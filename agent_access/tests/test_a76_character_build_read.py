@@ -166,6 +166,7 @@ def test_features_order_and_fields(call, secret, sources):
         "spells",
         "choice_kind",
         "choice_count",
+        "choice_count_kind",
         "choice_from",
         "class_role",
         "uses_kind",
