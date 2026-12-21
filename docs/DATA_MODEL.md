@@ -328,7 +328,7 @@ All models are club-scoped with `club_path` set and use `ClubScopedManager`. Chi
 - **RewardGrant**: what the GM gave for a request. At most one active grant per request; an undo sets `undone_at`. Links the ledger entries and point entries it wrote.
 - **RewardMark**: a player's "nothing to record" for one reward (loot, XP or points) of one character in one session.
 - **OutsideRewardsDismissal**: a character's owner hid the "items earned before the app" prompt. One per character.
-- **SelfXP**: XP a player added on the sheet for a session. Append-only.
+- **SelfXP**: Append-only record of a player's signed XP change. The kind is `added` (linked to the latest played session when available) or `corrected` (no session).
 
 Reward states (Open, Requested, Awarded, Nothing) are not stored. `rewards/states.py` works them out from attendance, wrap-ups, awards, ledger entries, grants, requests and marks. Sessions that start before the `SESSION_REWARDS_START` setting are not tracked. All models are club-scoped.
 
