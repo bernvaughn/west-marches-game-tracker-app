@@ -7,6 +7,7 @@ from django.core.exceptions import ObjectDoesNotExist
 
 from character_build import numbers
 from core import request_memo
+from core.formatting import MINUS
 from items import armor
 from player_characters.models import ABILITIES
 
@@ -22,7 +23,6 @@ _NEEDS = {
     "no_armor_no_shield": "Needs no armor and no shield",
 }
 NO_ARMOR = "No armor"
-MINUS = "−"
 
 
 @dataclass(frozen=True)
