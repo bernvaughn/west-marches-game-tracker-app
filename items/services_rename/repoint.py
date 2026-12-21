@@ -5,6 +5,7 @@ from collections.abc import Callable
 from django.db.models import F
 
 from agent_access.models import ProposedItem, ProposedLine
+from character_build.models import CharacterChoice
 from downtime.models import AdventureChoice, DowntimeEntryItem
 from items.models import (
     ContainerOpening,
@@ -62,6 +63,7 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
         ("startingequipmentrequest_set", StartingEquipmentRequest, "item", None),
         ("junk_marks", JunkMark, "item", ["character"]),
         ("recent_picks", RecentItemPick, "item", ["membership"]),
+        ("mastery_choices", CharacterChoice, "weapon", None),
         # Generated items made from the merged item follow the survivor.
         ("generated_items", Item, "base_item", ["enchantment", "enchantment_choice"]),
         # Items that leave the merged item behind now leave the survivor.
