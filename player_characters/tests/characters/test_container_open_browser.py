@@ -107,11 +107,12 @@ def test_container_open_single_replay_button_replays_without_post(
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{character.pk}/")
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
 
             # Click "Open" on the pack
             row = page.locator(f'tr:has(td:has-text("{container.name}"))')
             row.locator(".wm-row-menu-toggle").click()
-            row.locator('button:has-text("Open")').click()
+            row.locator('.wm-row-menu button:has-text("Open")').click()
 
             # Wait for modal to open
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
