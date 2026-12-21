@@ -10,7 +10,7 @@ from play_tracker import live, rests
 from play_tracker.models import PlayCopyChange
 from play_tracker.tests import factories
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U850")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U851")]
 
 
 def _ac(value, **kw):

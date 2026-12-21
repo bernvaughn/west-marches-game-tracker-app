@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET
 
 from accounts.permissions import club_member_required
 
-from . import access, live
+from . import access, live, play_live
 from . import state as state_mod
 from .tabs import SPELLS, tab_for_box, tab_list
 from .tracker import Tracker, spell_levels
@@ -39,6 +39,8 @@ def play_copy(request, club_slug, copy_pk):
             "state": state,
             "spell_levels": levels,
             "spell_show_source": show_source,
+            "spell_details": play_live.spell_details(copy, tracker),
+            "feature_groups": play_live.feature_groups(copy, tracker),
             "track_boxes": track_boxes,
             "spell_boxes": spell_boxes,
             "tabs": tabs,
