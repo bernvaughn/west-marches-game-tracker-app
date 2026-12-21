@@ -3,7 +3,7 @@ import pytest
 from character_options.models import Species
 from character_options.movement import clean_sizes, clean_speeds, size_text, speed_rows
 
-pytestmark = pytest.mark.story("U850")
+pytestmark = pytest.mark.story("U845")
 
 
 def test_clean_sizes_orders_and_dedupes():
