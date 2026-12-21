@@ -33,6 +33,7 @@ def _import_browser_env():
 
 def test_use_shared_browser_sets_vars_when_folders_exist(monkeypatch, tmp_path):
     """use_shared_browser sets PLAYWRIGHT_BROWSERS_PATH and LD_LIBRARY_PATH when folders exist."""
+    # Both folders exist: choose first
     browsers_dir = tmp_path / "playwright-browsers"
     libs_dir = tmp_path / "chrome-libs" / "root" / "usr" / "lib" / "x86_64-linux-gnu"
     browsers_dir.mkdir(parents=True)
@@ -41,7 +42,8 @@ def test_use_shared_browser_sets_vars_when_folders_exist(monkeypatch, tmp_path):
     browser_env = _import_browser_env()
 
     with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATH", browsers_dir),
+        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, libs_dir)),
+        # Note: we still patch LD_LIBRARY_PATH path for consistency
         patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", libs_dir),
     ):
         browser_env.use_shared_browser()
@@ -66,7 +68,7 @@ def test_use_shared_browser_never_overrides_existing_vars(monkeypatch, tmp_path)
     browser_env = _import_browser_env()
 
     with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATH", browsers_dir),
+        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, libs_dir)),
         patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", libs_dir),
     ):
         browser_env.use_shared_browser()
@@ -88,7 +90,7 @@ def test_use_shared_browser_keeps_existing_ld_library_path(monkeypatch, tmp_path
     browser_env = _import_browser_env()
 
     with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATH", browsers_dir),
+        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, libs_dir)),
         patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", libs_dir),
     ):
         browser_env.use_shared_browser()
@@ -107,7 +109,7 @@ def test_use_shared_browser_does_nothing_when_folders_missing(monkeypatch, tmp_p
     browser_env = _import_browser_env()
 
     with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATH", missing_browsers),
+        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (missing_browsers, missing_libs)),
         patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", missing_libs),
     ):
         browser_env.use_shared_browser()
@@ -125,7 +127,7 @@ def test_use_shared_browser_only_browsers_exist(monkeypatch, tmp_path):
     browser_env = _import_browser_env()
 
     with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATH", browsers_dir),
+        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, missing_libs)),
         patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", missing_libs),
     ):
         browser_env.use_shared_browser()
@@ -143,7 +145,7 @@ def test_use_shared_browser_only_libs_exist(monkeypatch, tmp_path):
     browser_env = _import_browser_env()
 
     with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATH", missing_browsers),
+        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (missing_browsers,)),
         patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", libs_dir),
     ):
         browser_env.use_shared_browser()

@@ -2,8 +2,8 @@
 
 On the CodeHerder agent machine, Playwright's Chromium and its required libraries
 are installed in shared, readable folders:
+- /opt/pw (contains chromium-1259 and chromium_headless_shell-1259)
 - /opt/playwright-browsers (contains chromium-1254 and chromium_headless_shell-1254)
-- /opt/chrome-libs/root/usr/lib/x86_64-linux-gnu (extra shared libraries)
 
 This module configures the environment to use those folders automatically when
 they exist, without overriding values the user has already set.
@@ -14,24 +14,26 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-SHARED_BROWSERS_PATH = Path("/opt/playwright-browsers")
+SHARED_BROWSERS_PATHS = (Path("/opt/pw"), Path("/opt/playwright-browsers"))
 SHARED_CHROME_LIBS_PATH = Path("/opt/chrome-libs/root/usr/lib/x86_64-linux-gnu")
 
 
 def use_shared_browser() -> None:
     """Configure Playwright to use the shared browser installation if available.
 
-    - If /opt/playwright-browsers exists and PLAYWRIGHT_BROWSERS_PATH is not
-      already set, set it to that path.
+    - If any of the shared folders exist and PLAYWRIGHT_BROWSERS_PATH is not
+      already set, set it to the first existing path.
     - If /opt/chrome-libs/root/usr/lib/x86_64-linux-gnu exists and LD_LIBRARY_PATH
       is not already set, set it to that path.
     - Does nothing when the folders do not exist (so laptops and CI are unaffected).
     - Never overrides a value the person already set.
     """
-    # Set PLAYWRIGHT_BROWSERS_PATH if not already set and shared folder exists
+    # Set PLAYWRIGHT_BROWSERS_PATH if not already set and any shared folder exists
     if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:
-        if SHARED_BROWSERS_PATH.exists():
-            os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(SHARED_BROWSERS_PATH)
+        for path in SHARED_BROWSERS_PATHS:
+            if path.exists():
+                os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(path)
+                break
 
     # Set LD_LIBRARY_PATH if not already set and shared folder exists
     if "LD_LIBRARY_PATH" not in os.environ:
@@ -56,7 +58,7 @@ def check_browser(pw) -> None:
         browser.close()
     except Exception:
         # Print a clear one-line message, not a long stack trace
-        shared_path = SHARED_BROWSERS_PATH
+        shared_path = SHARED_BROWSERS_PATHS[0]
         msg = (
             f"Chromium not found. Run: PLAYWRIGHT_BROWSERS_PATH={shared_path} "
             f"uv run playwright install chromium (shared folder: {shared_path})"
