@@ -53,7 +53,9 @@ def _page(login, player, club, copy):
 
 
 def _ac_cell(html):
-    return re.search(r"<dt>AC</dt><dd>(\d+)</dd>", html).group(1)
+    match = re.search(r"<dt>AC</dt><dd>(\d+)</dd>", html)
+    assert match is not None
+    return match.group(1)
 
 
 def test_shell_defense_on_and_off(club, shell, login, player):
