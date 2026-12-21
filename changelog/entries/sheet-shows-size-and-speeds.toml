@@ -1,0 +1,4 @@
+summary = "You can see your size and your swim, fly and climb speeds on your character sheet, table sheet and new play copies."
+audience = "everyone"
+stories = ["U849"]
+agent_fields = ["get_play_copy.snapshot.reference.size", "get_play_copy.snapshot.reference.speeds"]
