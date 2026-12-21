@@ -38,6 +38,7 @@ class SrdFeature:
     level_table: dict | None = None
     effects: tuple = ()
     resource: str = ""
+    choice_count_kind: str = "fixed"
 
 
 @dataclass(frozen=True)

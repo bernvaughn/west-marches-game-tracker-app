@@ -129,6 +129,10 @@ BARBARIAN = SrdClass(
             1,
             "Use the mastery properties of two kinds of Simple or Martial Melee weapons. You "
             "can change one after a Long Rest. More kinds at higher levels.",
+            choice_kind="mastery",
+            choice_count=0,
+            choice_count_kind="table",
+            choice_from=("simple_melee", "martial_melee"),
             level_table=_table(["Weapon Mastery"], (1, "2"), (4, "3"), (10, "4")),
         ),
         F(

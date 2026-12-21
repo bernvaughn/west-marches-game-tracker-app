@@ -33,6 +33,6 @@
 
 **U857 SRD Weapon Mastery features come set up for picks.** As a club admin, I want the SRD Weapon Mastery features to arrive ready for picks, so that players can use them at once. *(character_options)*
 
-- The Fighter, Barbarian, Paladin, Ranger and Rogue mastery features use a level table count.
+- Fighter and Barbarian count from the level table; Paladin, Ranger and Rogue pick 2.
 - Existing clubs get the change without losing picks.
 - A feature that an admin edited is left as the admin set it.

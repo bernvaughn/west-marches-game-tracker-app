@@ -14,6 +14,7 @@ of the same edition when all five are blank. On unedited SRD class pools, it als
 fills a blank pool key and enables table uses when the existing table matches the SRD.
 For unedited SRD rows of the same edition, it upgrades the old `long` recharge to
 `short_one` where the SRD now uses that rule.
+It fills blank Weapon Mastery choices on unedited SRD features of the same edition.
 
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
 when its list is empty. A list a club set is never overwritten. Each fill is checked with
@@ -127,6 +128,52 @@ def _fill_numbers(existing, srd, edition, fields, report, label):
         row.save(update_fields=list(NUMBER_FIELDS))
         report.filled += 1
         report.lines.append(f"  {label}: filled numbers for {srd.name}")
+
+
+def _choice_fields(srd):
+    return {
+        "choice_kind": srd.choice_kind,
+        "choice_count": srd.choice_count,
+        "choice_count_kind": srd.choice_count_kind,
+        "choice_from": list(srd.choice_from),
+    }
+
+
+def _fill_mastery_choice(existing, srd, edition, report, label):
+    """Fill a missing Weapon Mastery choice on unedited SRD rows."""
+    if srd.choice_kind != "mastery":
+        return
+
+    updates = _choice_fields(srd)
+    for row in existing:
+        if (
+            row.name.lower() != srd.name.lower()
+            or not row.is_srd
+            or row.edition != edition
+            or row.srd_edited
+            or row.choice_kind
+            or row.choice_count != 0
+        ):
+            continue
+
+        fields = {
+            "name": row.name,
+            "level": row.level,
+            "restore_with": row.restore_with,
+            "resource": row.resource,
+            **_numbers(row),
+            **updates,
+        }
+        problems = rules.feature_field_errors(fields)
+        if problems:
+            reasons = "; ".join(problems.values())
+            report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+            continue
+        for name, value in updates.items():
+            setattr(row, name, value)
+        row.save(update_fields=list(updates))
+        report.filled += 1
+        report.lines.append(f"  {label}: filled weapon mastery choice for {srd.name}")
 
 
 def _fill_pool(existing, srd, edition, report, label):
@@ -305,9 +352,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             "description": srd.description,
             "grants_skills": list(srd.grants_skills),
             "grants_saves": list(srd.grants_saves),
-            "choice_kind": srd.choice_kind,
-            "choice_count": srd.choice_count,
-            "choice_from": list(srd.choice_from),
+            **_choice_fields(srd),
             "class_role": srd.class_role,
             "effects": normalize(list(srd.effects)),
             "resource": srd.resource,
@@ -319,6 +364,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
                     report.kept_edited.append(f"{label} / {row.name}")
                     report.lines.append(f"  {label}: kept edited feature {row.name}")
             _fill_numbers(existing, srd, edition, fields, report, label)
+            _fill_mastery_choice(existing, srd, edition, report, label)
             _fill_pool(existing, srd, edition, report, label)
             _fill_recharge(existing, srd, edition, report, label)
             _fill_feature_effects(existing, srd, edition, report, label)
