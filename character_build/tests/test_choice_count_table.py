@@ -7,7 +7,7 @@ from character_build import build, choices
 from character_options import rules
 from character_options.models import CharacterClass, OptionFeature, Species, Subclass
 
-STORY = "U850"
+STORY = "U851"
 TABLE = {
     "columns": ["Masteries"],
     "rows": [

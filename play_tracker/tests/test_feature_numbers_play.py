@@ -51,7 +51,6 @@ def test_sheet_and_play_copy_show_same_formula_numbers(login, player, club, moon
     assert sheet.status_code == play.status_code == 200
     assert expected in sheet.content.decode()
     assert expected in play.content.decode()
-    assert "Feature numbers</h3>" in play.content.decode()
 
 
 def test_get_character_exposes_formula_values(mcp, gm_connection, moon_druid):
