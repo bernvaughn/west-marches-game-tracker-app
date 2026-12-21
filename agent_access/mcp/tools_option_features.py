@@ -44,6 +44,7 @@ def propose_option_feature(
     uses_count: int = 0,
     uses_ability: str = "",
     recharge: str = "",
+    recharge_dice: str = "",
     level_table: dict[str, Any] | None = None,
     effects: list[dict[str, Any]] | None = None,
     edition: str | None = None,
@@ -87,7 +88,9 @@ def propose_option_feature(
     ability (an ability modifier, at least 1) or table (the first level table
     column, 0 to 30 or Unlimited, at the class level). `uses_count` is 1 to 20 for
     fixed and 0 for the others. `uses_ability` is an ability key and only for
-    kind ability. `recharge` is blank, short, long, short_or_long, short_one or dawn.
+    kind ability. `recharge` is blank, short, long, short_or_long, short_one, dawn or long_dice.
+    `recharge_dice` is dice such as 1d4 and only with long_dice: the use comes back after that
+    many long rests.
     `restore_with` needs uses. Pass {"kind": "spell_slot", "min_level": 2}
     for a spell slot of level 2 or higher (set 1 to 9), or {"kind": "pact_slot"}
     for a Pact Magic slot. Pass {"kind": "resource", "resource": "sorcery_points",
@@ -155,6 +158,7 @@ def propose_option_feature(
             "uses_count": uses_count,
             "uses_ability": uses_ability,
             "recharge": recharge,
+            "recharge_dice": recharge_dice,
             "level_table": level_table,
             "restore_with": restore_with,
             "resource": resource,
@@ -192,6 +196,7 @@ def propose_option_feature_update(
     uses_count: int | None = None,
     uses_ability: str | None = None,
     recharge: str | None = None,
+    recharge_dice: str | None = None,
     level_table: dict[str, Any] | None = None,
     effects: list[dict[str, Any]] | None = None,
     edition: str | None = None,
@@ -236,7 +241,9 @@ def propose_option_feature_update(
     ability (an ability modifier, at least 1) or table (the first level table
     column, 0 to 30 or Unlimited, at the class level). `uses_count` is 1 to 20 for
     fixed and 0 for the others. `uses_ability` is an ability key and only for
-    kind ability. `recharge` is blank, short, long, short_or_long, short_one or dawn.
+    kind ability. `recharge` is blank, short, long, short_or_long, short_one, dawn or long_dice.
+    `recharge_dice` is dice such as 1d4 and only with long_dice: the use comes back after that
+    many long rests. To change recharge away from long_dice, send recharge_dice as "".
     `restore_with` needs uses. Pass {"kind": "spell_slot", "min_level": 2}
     for a spell slot of level 2 or higher (set 1 to 9), or {"kind": "pact_slot"}
     for a Pact Magic slot. Pass {"kind": "resource", "resource": "sorcery_points",
@@ -301,6 +308,7 @@ def propose_option_feature_update(
             "uses_count": uses_count,
             "uses_ability": uses_ability,
             "recharge": recharge,
+            "recharge_dice": recharge_dice,
             "level_table": level_table,
             "restore_with": restore_with,
             "resource": resource,

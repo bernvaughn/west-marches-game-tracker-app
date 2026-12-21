@@ -52,12 +52,12 @@ def test_empty_speed_shows_a_dash(login, player, club, copy):
     assert "Speed</dt><dd>—</dd>" in html
 
 
-def test_five_tabs_and_track_opens_first(login, player, club, copy):
+def test_six_tabs_and_track_opens_first(login, player, club, copy):
     html = _get(login, player, club, copy).content.decode()
     labels = re.findall(r'role="tab"[^>]*>\s*([A-Za-z]+)', html)
-    assert labels == ["Track", "Stats", "Spells", "Features", "Notes"]
+    assert labels == ["Track", "Stats", "Spells", "Features", "Items", "Notes"]
     assert not _hidden(html, "track")
-    for key in ("stats", "spells", "features", "notes"):
+    for key in ("stats", "spells", "features", "items", "notes"):
         assert _hidden(html, key)
 
 

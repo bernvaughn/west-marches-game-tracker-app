@@ -53,6 +53,7 @@ FEATURE_KEYS = (
     "uses_count",
     "uses_ability",
     "recharge",
+    "recharge_dice",
     "level_table",
     "restore_with",
     "resource",
@@ -64,14 +65,28 @@ FEATURE_KEYS = (
     "options",
     "spells",
 )
-_NUMBER_KEYS = ("uses_kind", "uses_count", "uses_ability", "recharge", "level_table")
+_NUMBER_KEYS = (
+    "uses_kind",
+    "uses_count",
+    "uses_ability",
+    "recharge",
+    "recharge_dice",
+    "level_table",
+)
 _LIST_KEYS = ("grants_skills", "grants_saves", "grants_tools", "choice_from")
 _SCALAR_KEYS = tuple(k for k in FEATURE_KEYS if k not in ("options", "spells"))
 
 
 def number_defaults() -> dict:
-    """The model defaults of the five number fields, with a fresh table dict."""
-    return {"uses_kind": "", "uses_count": 0, "uses_ability": "", "recharge": "", "level_table": {}}
+    """The model defaults of the six number fields, with a fresh table dict."""
+    return {
+        "uses_kind": "",
+        "uses_count": 0,
+        "uses_ability": "",
+        "recharge": "",
+        "recharge_dice": "",
+        "level_table": {},
+    }
 
 
 def _fail(errors):
@@ -271,6 +286,7 @@ def feature_fields(feature) -> dict:
         "uses_count": feature.uses_count,
         "uses_ability": feature.uses_ability,
         "recharge": feature.recharge,
+        "recharge_dice": feature.recharge_dice,
         "level_table": dict(feature.level_table or {}),
         "restore_with": dict(feature.restore_with or {}),
         "resource": feature.resource,
@@ -351,7 +367,15 @@ def _check_extras(raw, errors):
         errors["name"] = "Name is required."
     if "class_role" in raw and not isinstance(raw["class_role"], str):
         errors["class_role"] = "Class role must be text."
-    for key in ("uses_kind", "uses_ability", "recharge", "resource", "state_name", "choice_timing"):
+    for key in (
+        "uses_kind",
+        "uses_ability",
+        "recharge",
+        "recharge_dice",
+        "resource",
+        "state_name",
+        "choice_timing",
+    ):
         if key in raw and not isinstance(raw[key], str):
             errors[key] = f"{key.replace('_', ' ').capitalize()} must be text."
     if "uses_count" in raw and not _is_whole(raw["uses_count"]):
@@ -438,6 +462,8 @@ def _normalise(raw_values) -> dict:
         out["name"] = out["name"].strip()
     if isinstance(out.get("state_name"), str):
         out["state_name"] = out["state_name"].strip()
+    if isinstance(out.get("recharge_dice"), str):
+        out["recharge_dice"] = rules.normalize_recharge_dice(out["recharge_dice"])
     return out
 
 
@@ -843,7 +869,15 @@ def _number_rows(before, p) -> list[DiffRow]:
     old_uses = _uses_text(before) if before else "—"
     old_table = _table_text(before.get("level_table")) if before else "—"
     after = {**(before or {}), **p}
-    uses_keys = ("uses_kind", "uses_count", "uses_ability", "recharge", "restore_with", "resource")
+    uses_keys = (
+        "uses_kind",
+        "uses_count",
+        "uses_ability",
+        "recharge",
+        "recharge_dice",
+        "restore_with",
+        "resource",
+    )
     if any(k in p for k in uses_keys) or not before:
         rows.append(DiffRow("Uses", old_uses, _uses_text(after)))
     if "level_table" in p or not before:
@@ -981,7 +1015,7 @@ def validate_update(club, raw: dict) -> dict:
             cleaned[k] = spells
         elif k == "name":
             cleaned[k] = merged["name"]
-        elif k in ("edition", "effects", "formulas", "state_name"):
+        elif k in ("edition", "effects", "formulas", "state_name", "recharge_dice"):
             cleaned[k] = merged[k]
         else:
             cleaned[k] = raw[k]

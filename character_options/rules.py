@@ -6,6 +6,7 @@ This module must not import models at module level: ``models.py`` imports it.
 import re
 
 from character_options.editions import BOTH, clash_q
+from core import dice
 from player_characters.models import ABILITIES
 
 DAMAGE_TYPES = [
@@ -155,11 +156,13 @@ RECHARGES = [
     ("", "No recharge"),
     ("short", "Short rest"),
     ("long", "Long rest"),
+    ("long_dice", "After a number of long rests"),
     ("short_or_long", "Short or long rest"),
     ("short_one", "One on a short rest, all on a long rest"),
     ("dawn", "Dawn"),
 ]
 RECHARGE_KEYS = frozenset(key for key, _label in RECHARGES if key)
+RECHARGE_DICE_MAX = 12
 RESTORE_KINDS = [
     ("", "No restore cost"),
     ("spell_slot", "Spell slot"),
@@ -296,6 +299,10 @@ def feature_field_errors(fields):
         errors["resource"] = "A pool needs uses."
     if (fields.get("recharge") or "") and fields["recharge"] not in RECHARGE_KEYS:
         errors["recharge"] = "Unknown recharge."
+    if "recharge_dice" in fields:
+        msg = _recharge_dice_errors(fields.get("recharge") or "", fields["recharge_dice"])
+        if msg:
+            errors["recharge_dice"] = msg
     msg = _level_table_errors(fields.get("level_table"))
     if msg:
         errors["level_table"] = msg
@@ -307,6 +314,31 @@ def feature_field_errors(fields):
     _state_errors(fields, errors)
     _effects_errors(fields, errors)
     return errors
+
+
+def normalize_recharge_dice(text):
+    """Return the short dice form when the text parses, else the stripped text."""
+    text = (text or "").strip()
+    try:
+        return dice.short(text)
+    except dice.FormulaError:
+        return text
+
+
+def _recharge_dice_errors(recharge, text):
+    """Return the first problem with a feature's recharge dice, or None when valid."""
+    text = (text or "").strip()
+    if recharge != "long_dice":
+        return "Dice are only for recharge after a number of long rests." if text else None
+    if not text:
+        return "Type the dice, such as 1d4."
+    if len(text) > RECHARGE_DICE_MAX:
+        return f"Use at most {RECHARGE_DICE_MAX} characters."
+    try:
+        dice.parse(text)
+    except dice.FormulaError as exc:
+        return str(exc)
+    return None
 
 
 def _state_errors(fields, errors):

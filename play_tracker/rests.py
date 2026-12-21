@@ -6,6 +6,7 @@ import re
 SHORT = frozenset({"short", "short_or_long"})
 SHORT_ONE = frozenset({"short_one"})
 LONG = SHORT | SHORT_ONE | {"long"}
+LONG_DICE = frozenset({"long_dice"})
 DAWN = frozenset({"dawn"})
 HP_GAIN_MAX = 999
 HIT_DICE = "hit_dice"
@@ -26,6 +27,7 @@ REST_CHOICES = (
         "confirm": "Take a long rest",
         "effect": (
             "HP, all spell slots, uses and hit dice come back. Temp HP and death saves clear."
+            " Uses that come back after a number of long rests count down by one."
         ),
     },
     {
@@ -60,6 +62,31 @@ def _restore_one(state, snapshot, recharges):
                 spent.pop(key, None)
 
 
+def _count_down(state, snapshot):
+    spent = state.setdefault("spent", {})
+    wait = state.setdefault("wait", {})
+    for box in _boxes(snapshot):
+        if box.get("recharge") not in LONG_DICE:
+            continue
+        key = box["key"]
+        left = int(wait.get(key, 0)) - 1
+        if left > 0:
+            wait[key] = left
+        else:
+            wait.pop(key, None)
+            spent.pop(key, None)
+
+
+def spend_with_wait(state, box_key, count, wait):
+    """Spend one use. When that was the last use, the box waits ``wait`` long rests."""
+    state = copy.deepcopy(state)
+    spent = state.setdefault("spent", {})
+    spent[box_key] = min(count, int(spent.get(box_key, 0)) + 1)
+    if spent[box_key] >= count:
+        state.setdefault("wait", {})[box_key] = wait
+    return state
+
+
 def _die_size(box):
     found = re.fullmatch(r"hd-d(\d+)", box["key"])
     return int(found.group(1)) if found else 0
@@ -84,16 +111,16 @@ def short_rest(state, snapshot, *, dice=None, hp_gained=0):
 
 
 def long_rest(state, snapshot):
-    """HP to max, clear temp HP and death saves, restore long boxes and hit dice."""
+    """Restore HP, long boxes and hit dice. Clear temp HP, death saves, states and picks."""
     state = copy.deepcopy(state)
     if snapshot.get("max_hp") is not None:
         state["hp"] = snapshot["max_hp"]
     state["temp_hp"] = 0
     state["death"] = {"success": 0, "fail": 0}
     state["on"] = []
-    use_picks = {p["feature"] for p in snapshot.get("picks", []) if p.get("timing") == "use"}
-    state["picked"] = {f: v for f, v in (state.get("picked") or {}).items() if f not in use_picks}
+    state["picked"] = {}
     _restore(state, snapshot, LONG)
+    _count_down(state, snapshot)
     dice = _hit_dice(snapshot)
     spent = state.get("spent", {})
     if snapshot.get("edition") == "2014":

@@ -10,6 +10,7 @@ from accounts.dashboard_providers import is_consumable
 from character_build import build as build_module
 from character_build import choices, numbers
 from character_build import feature_numbers as build_feature_numbers
+from character_build.attacks import attack_rows
 from character_options import feature_numbers, movement, rules
 from character_options.editions import club_edition
 from core import request_memo
@@ -21,7 +22,15 @@ from spells import casting, grants, picks
 SNAPSHOT_VERSION = 2
 ITEM_COUNT_MAX = 30
 _ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
-_RECHARGE_ORDER = {"short": 0, "short_or_long": 1, "short_one": 2, "long": 3, "dawn": 4, "": 5}
+_RECHARGE_ORDER = {
+    "short": 0,
+    "short_or_long": 1,
+    "short_one": 2,
+    "long": 3,
+    "long_dice": 4,
+    "dawn": 5,
+    "": 6,
+}
 
 
 @dataclass(frozen=True)
@@ -41,6 +50,7 @@ class Box:
     resource: str = ""
     die: str = ""
     temp_hp: int = 0
+    recharge_dice: str = ""
 
 
 @dataclass(frozen=True)
@@ -68,6 +78,7 @@ class Tracker:
     spells: tuple = field(default_factory=tuple)
     states: tuple = field(default_factory=tuple)
     picks: tuple = field(default_factory=tuple)
+    attacks: tuple = field(default_factory=tuple)
 
     @classmethod
     def from_snapshot(cls, data):
@@ -80,6 +91,7 @@ class Tracker:
             spells=tuple(SpellRow(**r) for r in data.get("spells", [])),
             states=tuple(data.get("states", [])),
             picks=tuple(data.get("picks", [])),
+            attacks=tuple(data.get("attacks", [])),
         )
 
 
@@ -95,6 +107,7 @@ def snapshot(tracker):
         "spells": [asdict(r) for r in tracker.spells],
         "states": [dict(s) for s in tracker.states],
         "picks": [dict(p) for p in tracker.picks],
+        "attacks": [dict(row) for row in tracker.attacks],
     }
 
 
@@ -204,7 +217,7 @@ def _dice(feature, level):
     if not re.fullmatch(r"d[0-9]{1,3}", die):
         return None
     detail = feature_numbers.level_row_text(table, row)
-    recharge = feature_numbers.recharge_label(feature.recharge)
+    recharge = feature_numbers.recharge_text(feature)
     if recharge:
         detail += f", {recharge}"
     return detail, die
@@ -241,9 +254,10 @@ def _feature_boxes(character, state):
                 resource=feature.resource,
                 die=die,
                 temp_hp=build_feature_numbers.temp_hp_gain(feature, bonus)[0],
+                recharge_dice=feature.recharge_dice if feature.recharge == "long_dice" else "",
             )
         )
-    boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 5))
+    boxes.sort(key=lambda b: _RECHARGE_ORDER.get(b.recharge, 6))
     return boxes
 
 
@@ -420,6 +434,14 @@ def tracker_for(character, *, build=None):
     owner = character.owner
     boxes = _hit_dice(state) + _slot_boxes(character, state, shown)
     boxes += _feature_boxes(character, state) + _item_boxes(character)
+    attacks = (
+        request_memo.memo(
+            ("tracker_attack_rows", character.pk),
+            lambda: attack_rows(character, build=state),
+        )
+        if build is None
+        else attack_rows(character, build=state)
+    )
     return Tracker(
         header={
             "name": character.name,
@@ -434,4 +456,5 @@ def tracker_for(character, *, build=None):
         spells=tuple(_spell_rows(character, state, shown)),
         states=tuple(_states(character, state, shown, boxes)),
         picks=tuple(_picks(character, state, shown)),
+        attacks=tuple(row.as_dict() for row in attacks),
     )

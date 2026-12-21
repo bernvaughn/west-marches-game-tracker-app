@@ -1,7 +1,10 @@
-"""Feature text and spell details for the play copy, read live from the database."""
+"""Feature text, spell details and inventory for the play copy, read live from the database."""
 
 from character_build import build as build_module
 from character_options.models import Feat, OptionFeature
+from items.models import ClubWeightSettings
+from items.weapons import properties_text
+from player_characters import carrying, sheet
 from spells.models import Spell
 
 GROUP_LABELS = (
@@ -73,3 +76,27 @@ def spell_details(copy, tracker):
         return {}
     spells = Spell.objects.filter(club=copy.character.club, pk__in=ids, is_active=True)
     return {s.pk: s for s in spells}
+
+
+def items_context(character, edition):
+    rows = sheet.inventory_rows(character)
+    settings = ClubWeightSettings.objects.filter(club_id=character.club_id).first()
+    total, unweighted_count, _ = carrying.calculate_carried_weight(
+        rows, character=character, club_weight_settings=settings
+    )
+    return {
+        "coins": sheet.coin_summary(character),
+        "carrying_line": carrying.format_carrying_line(
+            total, carrying.carrying_capacity(character)
+        ),
+        "unweighted_count": unweighted_count,
+        "rows": [
+            {
+                "item": row.item,
+                "quantity": row.owned,
+                "weight": values["weight_text"],
+                "properties": properties_text(row.item, edition),
+            }
+            for row, values in zip(rows, sheet.inventory_values(rows), strict=True)
+        ],
+    }

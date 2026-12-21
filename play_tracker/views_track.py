@@ -1,5 +1,7 @@
 """Tap to track: spend, restore, HP, death saves and Undo. Both views take POST only."""
 
+import secrets
+
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
@@ -8,8 +10,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_member_required
+from core import dice
 
-from . import access, actions, services
+from . import access, actions, live, rests, services
 from . import state as state_mod
 from .models import PlayCopy, PlayCopyChange
 from .tabs import SPELLS, tab_for_box, tab_query
@@ -137,6 +140,30 @@ def _plan_dice(request, box, current):
     )
 
 
+def _plan_wait(request, box, current):
+    """Plan the spend of a box that waits some long rests after its last use."""
+    high = dice.bounds(box.recharge_dice)[1]
+    typed = request.POST.get("roll", "").strip()
+    if typed:
+        if not (typed.isascii() and typed.isdigit() and 1 <= int(typed) <= high):
+            raise BadRequest(f"Type a roll from 1 to {high}.")
+        wait, how = int(typed), "your roll"
+    else:
+        wait = dice.roll(box.recharge_dice, secrets.SystemRandom()).total
+        how = f"rolled {box.recharge_dice}"
+    text = f"Spend {box.label}"
+    if state_mod.left(current, box) == 1:
+        more = "long rest" if wait == 1 else "long rests"
+        text += f": back after {wait} more {more} ({how})"
+    return (
+        K.SPEND,
+        box,
+        f"pc-box-{box.key}",
+        text,
+        lambda s: rests.spend_with_wait(s, box.key, box.count, wait),
+    )
+
+
 def _plan_state(request, tracker, snapshot):
     entry = next((s for s in tracker.states if s["key"] == request.POST.get("state")), None)
     if entry is None:
@@ -162,12 +189,47 @@ def _plan_state(request, tracker, snapshot):
     return K.SPEND, box, anchor, text, mutate
 
 
+def _plan_pick(request, snapshot, row, box=None):
+    feature = row["feature"]
+    key = request.POST.get("pick")
+    option = next((o for o in row["options"] if o["key"] == key), None)
+    if option is None:
+        raise BadRequest(f"Choose an option for {row['label']}.")
+    at_rest = row["timing"] == "long_rest"
+
+    def mutate(current):
+        if at_rest and feature in current["picked"]:
+            if current["picked"][feature] == key:
+                return current
+            raise BadRequest("You can choose again after your next long rest.")
+        if box is not None:
+            if state_mod.left(current, box) < 1:
+                raise BadRequest(live.NO_USES)
+            current = actions.spend(current, box.key, box.count)
+        try:
+            return actions.choose(current, snapshot, feature, key)
+        except ValueError as error:
+            raise BadRequest(str(error)) from error
+
+    anchor = f"pc-box-{box.key}" if box is not None else f"pc-pick-{feature}"
+    kind = K.LONG_REST if at_rest else K.SPEND
+    return kind, box, anchor, f"{row['label']}: {option['label']}", mutate
+
+
 def _plan(request, tracker, current, snapshot):
     """Return (kind, box, anchor, summary, mutate) for the posted op."""
     op = request.POST.get("op", "")
     max_hp = tracker.max_hp
     if op in STATE_OPS:
         return _plan_state(request, tracker, snapshot)
+    if op == "pick":
+        feature = request.POST.get("feature")
+        row = next(
+            (row for row in live.pick_rows(snapshot, current) if row["feature"] == feature), None
+        )
+        if row is None:
+            raise BadRequest("Unknown choice.")
+        return _plan_pick(request, snapshot, row)
     if op in HP_OPS:
         amount = _amount(request, 1)
         if op == "damage":
@@ -195,6 +257,11 @@ def _plan(request, tracker, current, snapshot):
             return _plan_dice(request, box, current)
         anchor = f"pc-box-{box.key}"
         if op == "spend":
+            pick = live.box_picks(snapshot, current).get(box.key)
+            if pick is not None:
+                return _plan_pick(request, snapshot, pick, box)
+            if box.recharge == "long_dice" and box.recharge_dice:
+                return _plan_wait(request, box, current)
             return (
                 K.SPEND,
                 box,

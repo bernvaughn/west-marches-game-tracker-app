@@ -41,9 +41,18 @@ def test_tabs_and_strip_are_not_clipped(transactional_db, live_server, club, pla
         browser, page = _open(pw, live_server, club, session_id, copy, width)
         try:
             assert page.eval_on_selector_all(".wm-pc-ref-cell", CLIPPED) == []
-            assert page.eval_on_selector_all('[role="tab"]', CLIPPED) == []
-            for name in ("Track", "Stats", "Spells", "Features", "Notes"):
-                assert page.get_by_role("tab", name=name).is_visible()
+            for name in ("Track", "Stats", "Spells", "Features", "Items", "Notes"):
+                tab = page.get_by_role("tab", name=name)
+                tab.scroll_into_view_if_needed()
+                assert tab.evaluate(
+                    """tab => {
+                      const bounds = tab.getBoundingClientRect();
+                      const rail = tab.closest('[role="tablist"]').getBoundingClientRect();
+                      return bounds.left >= rail.left - 1
+                        && bounds.right <= rail.right + 1
+                        && tab.scrollWidth <= tab.clientWidth + 1;
+                    }"""
+                )
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
@@ -69,5 +78,9 @@ def test_arrow_keys_move_tabs_and_reload_keeps_the_tab(transactional_db, live_se
             assert "tab=stats" in page.url
             assert page.get_by_role("tab", name="Stats").get_attribute("aria-selected") == "true"
             assert page.get_by_role("heading", name="Saving throws").is_visible()
+            page.get_by_role("tab", name="Features").focus()
+            page.keyboard.press("ArrowRight")
+            assert page.get_by_role("tab", name="Items").get_attribute("aria-selected") == "true"
+            assert page.get_by_role("heading", name="Inventory").is_visible()
         finally:
             browser.close()

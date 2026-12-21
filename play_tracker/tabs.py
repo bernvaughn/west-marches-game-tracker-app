@@ -21,6 +21,7 @@ TABS = (
     CopyTab("stats", "Stats"),
     CopyTab(SPELLS, "Spells", always=False),
     CopyTab("features", "Features"),
+    CopyTab("items", "Items"),
     CopyTab("notes", "Notes"),
 )
 
