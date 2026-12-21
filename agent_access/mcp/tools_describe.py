@@ -70,7 +70,9 @@ CHARACTER_OPTIONS_RULE = (
     "earlier state. A new class also gets the feature '<Class> Subclass' at level 3 "
     "with a subclass choice. Undo of the class removes it. A class has a hit_die of "
     "6, 8, 10 or 12, or null when not set. A proposal can set or clear it; species "
-    "and backgrounds refuse it."
+    "and backgrounds refuse it. A species has speed (walking feet), sizes (tiny, small, "
+    "medium, large) and speeds (swim, fly, climb); a proposal can set or clear them, and "
+    "classes and backgrounds refuse them."
 )
 
 

@@ -119,6 +119,11 @@ def _option_form_view(request, club, kind, instance=None):
                         if instance.speed != speed:
                             instance.speed = speed
                             instance.save(update_fields=["speed"])
+                        for field in ("sizes", "speeds"):
+                            value = form.cleaned_data[field]
+                            if getattr(instance, field) != value:
+                                setattr(instance, field, value)
+                                instance.save(update_fields=[field])
                         portrait_set = form.cleaned_data["portrait_set"]
                         if instance.portrait_set != portrait_set:
                             instance.portrait_set = portrait_set
