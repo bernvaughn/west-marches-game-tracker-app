@@ -1020,6 +1020,7 @@ Next round: 166
 | U856 | A club admin sets up a weapon mastery choice on a feature | [round-164-weapon-mastery.md](round-164-weapon-mastery.md) |
 | U857 | SRD Weapon Mastery features come set up for picks | [round-164-weapon-mastery.md](round-164-weapon-mastery.md) |
 | U858 | A play copy rolls how many long rests a spent use waits and counts them down | [round-165-feature-recharge-after-long-rests.md](round-165-feature-recharge-after-long-rests.md) |
+| U858 | A player chooses again at each use or long rest in the play copy | [round-165-timed-picks-in-play-copy.md](round-165-timed-picks-in-play-copy.md) |
 
 ## Files
 
@@ -1201,5 +1202,6 @@ Next round: 166
 - [round-163-feature-temp-hp.md](round-163-feature-temp-hp.md): Round 163: A feature gives temp HP from a formula (2026-12-20)
 - [round-164-weapon-mastery.md](round-164-weapon-mastery.md): Round 164: Weapon Mastery (2026-12-20)
 - [round-165-feature-recharge-after-long-rests.md](round-165-feature-recharge-after-long-rests.md): Round 165: A feature use comes back after a number of long rests (2026-12-20)
+- [round-165-timed-picks-in-play-copy.md](round-165-timed-picks-in-play-copy.md): Round 165: Timed choices in the play copy (2026-12-21)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

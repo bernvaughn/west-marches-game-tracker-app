@@ -34,7 +34,7 @@
       {% for c in circles %}<button type="submit" name="op" value="{% if c.spent %}death_clear{% else %}death_mark{% endif %}" class="wm-pc-circle" aria-pressed="{% if c.spent %}true{% else %}false{% endif %}" aria-label="{{ c.label }}"{% if not can_track %} disabled{% endif %}></button>{% endfor %}
     </form>
   </div>
-  <form method="post" action="{{ undo_url }}" class="wm-pc-undo" data-pc-act>
+  <form method="post" action="{{ undo_url }}" class="wm-pc-undo"{% if not tracker.picks %} data-pc-act{% endif %}>
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-secondary"{% if not can_track %} disabled{% endif %}>Undo</button>
   </form>

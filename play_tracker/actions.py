@@ -128,6 +128,18 @@ def summary(text):
     return text[:SUMMARY_MAX]
 
 
+def choose(state, snapshot, feature_key, option_key):
+    """Record a valid timed choice on a new state."""
+    pick = next((p for p in snapshot.get("picks", []) if p["feature"] == feature_key), None)
+    if pick is None:
+        raise ValueError("Unknown choice.")
+    if option_key not in {option["key"] for option in pick["options"]}:
+        raise ValueError(f"Choose an option for {pick['label']}.")
+    new = _new(state)
+    new.setdefault("picked", {})[feature_key] = option_key
+    return new
+
+
 def turn_on(state, snapshot, key, pick=None):
     """Turn a feature state on. It spends one use of the feature's box, if it has one.
 
