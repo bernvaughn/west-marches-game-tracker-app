@@ -1,9 +1,12 @@
 """Weapon mastery picks through the player choices, sheet and play copy pages."""
 
+from datetime import timedelta
+
 import pytest
 from bs4 import BeautifulSoup
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.club_seeding import seed_new_club
 from character_build.choices import validate_pick
@@ -92,3 +95,33 @@ def test_play_copy_without_masteries_renders(club, character, login, player, old
     response = login(player).get(url, {"tab": "features"})
     assert response.status_code == 200
     assert b'id="pc-masteries"' not in response.content
+
+
+@pytest.mark.story("U854")
+def test_owner_replaces_a_mastery_pick_after_25_hours(club, fighter, login, player):
+    client = login(player)
+    args = [club.slug, fighter.pk]
+    choices_url = reverse("character_build:choices", args=args)
+    feature = OptionFeature.objects.get(
+        character_class=fighter.class_option, edition="2024", choice_kind="mastery"
+    )
+    longsword = Item.objects.get(club=club, name="Longsword")
+    dagger = Item.objects.get(club=club, name="Dagger")
+    pick_field = f"pick-{feature.pk}-0-value"
+    assert client.post(choices_url, {pick_field: longsword.pk}).status_code == 302
+    pick = CharacterChoice.objects.filter(character=fighter, feature=feature, slot=0)
+    assert pick.get().weapon == longsword
+    pick.update(chosen_at=timezone.now() - timedelta(hours=25))
+
+    page = client.get(choices_url)
+    assert page.status_code == 200
+    clear_url = reverse("character_build:choice_clear", args=[*args, feature.pk, 0])
+    cleared = client.post(clear_url, {"back": "choices"})
+    assert cleared.status_code == 302
+    assert cleared.url == choices_url
+    assert BeautifulSoup(page.content, "html.parser").find("form", action=clear_url)
+    assert not pick.exists()
+
+    assert client.post(choices_url, {pick_field: dagger.pk}).status_code == 302
+    assert pick.get().weapon == dagger
+    assert b"Dagger (Nick)" in client.get(choices_url).content
