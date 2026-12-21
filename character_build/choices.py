@@ -148,7 +148,7 @@ def validate_pick(character, feature, slot, value, *, build=None):
         raise ValidationError("This feature is not active for the character.")
     if feature.choice_timing in ("use", "long_rest"):
         raise ValidationError("This choice is made in the play copy.")
-    if not 0 <= slot < feature.choice_count:
+    if (feature.pk, slot) not in {(sl.feature.pk, sl.slot) for sl in state.slots}:
         raise ValidationError("That slot does not exist.")
     allowed = allowed_values(character, feature, slot=slot, build=state)
     if any(a.value == value for a in allowed):
