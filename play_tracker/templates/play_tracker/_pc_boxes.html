@@ -7,7 +7,8 @@
   {% for box in group.list %}
   {% pc_name box as name %}
   {% pc_circles box state as circles %}
-  <form method="post" action="{{ act_url }}" id="pc-box-{{ box.key }}" class="wm-pc-box" data-pc-act data-pc-box="{{ box.key }}" data-pc-name="{{ name }}" data-pc-count="{{ box.count }}">
+  {% with choice=box_picks|get_item:box.key %}
+  <form method="post" action="{{ act_url }}" id="pc-box-{{ box.key }}" class="wm-pc-box"{% if not choice %} data-pc-act{% endif %} data-pc-box="{{ box.key }}" data-pc-name="{{ name }}" data-pc-count="{{ box.count }}">
     {% csrf_token %}
     <input type="hidden" name="box" value="{{ box.key }}">
     <div class="wm-pc-box-head">
@@ -18,6 +19,18 @@
       <a class="small" href="{% url 'characters:player_consume' request.club.slug character.pk box.item_id %}" aria-label="Consume {{ box.label }} on your sheet">Consume</a>
       {% endif %}
     </div>
+    {% if choice.chosen %}
+    <p class="small mb-1">Chosen: {{ choice.chosen.label }}{% if choice.deltas %} ({{ choice.deltas }}){% endif %}</p>
+    {% endif %}
+    {% if choice and can_track %}
+    <div class="mb-2">
+      <label class="visually-hidden" for="pc-box-pick-{{ box.key }}">Option for {{ box.label }}</label>
+      <select class="form-select form-select-sm w-auto mw-100" name="pick" id="pc-box-pick-{{ box.key }}">
+        <option value="">Choose an option</option>
+        {% for option in choice.options %}<option value="{{ option.key }}">{{ option.label }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
     <div class="wm-pc-circles">
       {% for c in circles %}<button type="submit" name="op" value="{% if c.spent %}restore{% else %}spend{% endif %}" class="wm-pc-circle" aria-pressed="{% if c.spent %}true{% else %}false{% endif %}" aria-label="{{ c.label }}"{% if not can_track %} disabled{% endif %}></button>{% endfor %}
     </div>
@@ -48,6 +61,7 @@
     </div>
     {% endif %}
   </form>
+  {% endwith %}
   {% if box.temp_hp and can_track %}
   <form method="post" action="{{ act_url }}" id="pc-gain-{{ box.key }}" data-pc-act>
     {% csrf_token %}

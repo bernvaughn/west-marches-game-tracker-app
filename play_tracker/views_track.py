@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_member_required
 
-from . import access, actions, services
+from . import access, actions, live, services
 from . import state as state_mod
 from .models import PlayCopy, PlayCopyChange
 from .tabs import SPELLS, tab_for_box, tab_query
@@ -162,12 +162,47 @@ def _plan_state(request, tracker, snapshot):
     return K.SPEND, box, anchor, text, mutate
 
 
+def _plan_pick(request, snapshot, row, box=None):
+    feature = row["feature"]
+    key = request.POST.get("pick")
+    option = next((o for o in row["options"] if o["key"] == key), None)
+    if option is None:
+        raise BadRequest(f"Choose an option for {row['label']}.")
+    at_rest = row["timing"] == "long_rest"
+
+    def mutate(current):
+        if at_rest and feature in current["picked"]:
+            if current["picked"][feature] == key:
+                return current
+            raise BadRequest("You can choose again after your next long rest.")
+        if box is not None:
+            if state_mod.left(current, box) < 1:
+                raise BadRequest(live.NO_USES)
+            current = actions.spend(current, box.key, box.count)
+        try:
+            return actions.choose(current, snapshot, feature, key)
+        except ValueError as error:
+            raise BadRequest(str(error)) from error
+
+    anchor = f"pc-box-{box.key}" if box is not None else f"pc-pick-{feature}"
+    kind = K.LONG_REST if at_rest else K.SPEND
+    return kind, box, anchor, f"{row['label']}: {option['label']}", mutate
+
+
 def _plan(request, tracker, current, snapshot):
     """Return (kind, box, anchor, summary, mutate) for the posted op."""
     op = request.POST.get("op", "")
     max_hp = tracker.max_hp
     if op in STATE_OPS:
         return _plan_state(request, tracker, snapshot)
+    if op == "pick":
+        feature = request.POST.get("feature")
+        row = next(
+            (row for row in live.pick_rows(snapshot, current) if row["feature"] == feature), None
+        )
+        if row is None:
+            raise BadRequest("Unknown choice.")
+        return _plan_pick(request, snapshot, row)
     if op in HP_OPS:
         amount = _amount(request, 1)
         if op == "damage":
@@ -195,6 +230,9 @@ def _plan(request, tracker, current, snapshot):
             return _plan_dice(request, box, current)
         anchor = f"pc-box-{box.key}"
         if op == "spend":
+            pick = live.box_picks(snapshot, current).get(box.key)
+            if pick is not None:
+                return _plan_pick(request, snapshot, pick, box)
             return (
                 K.SPEND,
                 box,

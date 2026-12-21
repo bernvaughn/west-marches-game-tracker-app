@@ -84,15 +84,14 @@ def short_rest(state, snapshot, *, dice=None, hp_gained=0):
 
 
 def long_rest(state, snapshot):
-    """HP to max, clear temp HP and death saves, restore long boxes and hit dice."""
+    """Restore HP, long boxes and hit dice. Clear temp HP, death saves, states and picks."""
     state = copy.deepcopy(state)
     if snapshot.get("max_hp") is not None:
         state["hp"] = snapshot["max_hp"]
     state["temp_hp"] = 0
     state["death"] = {"success": 0, "fail": 0}
     state["on"] = []
-    use_picks = {p["feature"] for p in snapshot.get("picks", []) if p.get("timing") == "use"}
-    state["picked"] = {f: v for f, v in (state.get("picked") or {}).items() if f not in use_picks}
+    state["picked"] = {}
     _restore(state, snapshot, LONG)
     dice = _hit_dice(snapshot)
     spent = state.get("spent", {})

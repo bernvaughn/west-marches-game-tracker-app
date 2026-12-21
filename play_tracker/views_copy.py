@@ -20,10 +20,11 @@ def play_copy(request, club_slug, copy_pk):
     copy = access.get_copy_or_404(request, copy_pk)
     tracker = Tracker.from_snapshot(copy.snapshot)
     state = state_mod.clean(copy.state, copy.snapshot)
-    tracker = dataclasses.replace(
-        tracker,
-        reference=live.shown_reference(tracker.reference, live.live_deltas(copy.snapshot, state)),
-    )
+    reference = live.shown_reference(tracker.reference, live.live_deltas(copy.snapshot, state))
+    tools = live.picked_tools(copy.snapshot, state)
+    if tools:
+        reference.setdefault("tools", []).extend(tools)
+    tracker = dataclasses.replace(tracker, reference=reference)
     levels, show_source = spell_levels(tracker)
     spell_boxes = [b for b in tracker.boxes if tab_for_box(b) == SPELLS]
     track_boxes = [b for b in tracker.boxes if tab_for_box(b) != SPELLS]
@@ -36,6 +37,8 @@ def play_copy(request, club_slug, copy_pk):
             "character": copy.character,
             "tracker": tracker,
             "state_rows": live.state_rows(copy.snapshot, state),
+            "pick_rows": live.pick_rows(copy.snapshot, state),
+            "box_picks": live.box_picks(copy.snapshot, state),
             "state": state,
             "spell_levels": levels,
             "spell_show_source": show_source,
