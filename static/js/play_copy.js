@@ -45,6 +45,14 @@
       });
       var left = form.querySelector('[data-pc-left]');
       if (left) { left.textContent = (count - spent) + ' of ' + count + ' left'; }
+      var wait = (state.wait && state.wait[key]) || 0;
+      var waitEl = form.querySelector('[data-pc-wait]');
+      if (waitEl) {
+        waitEl.textContent = wait ? 'Back after ' + wait + ' more long rest' + (wait === 1 ? '' : 's') : '';
+        waitEl.hidden = !wait;
+      }
+      var rollRow = form.querySelector('[data-pc-roll]');
+      if (rollRow) { rollRow.hidden = !!wait; }
       var trade = form.querySelector('[data-pc-trade]');
       if (trade) {
         var select = trade.querySelector('select');
@@ -83,6 +91,8 @@
       return response.json().catch(function () { return {}; }).then(function (data) {
         if (!response.ok) { say(data.error || 'That change did not save.'); return; }
         apply(data);
+        var rollInput = form.querySelector('input[name="roll"]');
+        if (rollInput) { rollInput.value = ''; }
         if (form.hasAttribute('data-pc-hp-form')) {
           var amount = form.querySelector('input[name="amount"]');
           if (amount) { amount.value = ''; }

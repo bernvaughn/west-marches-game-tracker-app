@@ -2,6 +2,8 @@
 
 import copy
 
+from core import dice
+
 MAX_DEATH = 3
 
 
@@ -14,6 +16,7 @@ def full_state(snapshot):
         "spent": {},
         "on": [],
         "picked": {},
+        "wait": {},
     }
 
 
@@ -49,6 +52,15 @@ def clean(state, snapshot):
     options = {p["feature"]: {o["key"] for o in p["options"]} for p in snapshot.get("picks", [])}
     picked_in = state.get("picked") if isinstance(state.get("picked"), dict) else {}
     picked = {f: v for f, v in picked_in.items() if f in options and v in options[f]}
+    wait_in = state.get("wait") if isinstance(state.get("wait"), dict) else {}
+    waiting = {
+        b["key"]: b["count"] for b in snapshot.get("boxes", []) if b.get("recharge") == "long_dice"
+    }
+    wait = {}
+    for key, value in wait_in.items():
+        number = _int(value, 0)
+        if key in waiting and spent.get(key) == waiting[key] and 1 <= number <= dice.HIGH:
+            wait[key] = number
     return {
         "hp": hp,
         "temp_hp": max(0, _int(state.get("temp_hp"))),
@@ -59,4 +71,5 @@ def clean(state, snapshot):
         "spent": spent,
         "on": on,
         "picked": picked,
+        "wait": wait,
     }
