@@ -3,7 +3,8 @@
 On the CodeHerder agent machine, Playwright's Chromium and its required libraries
 are installed in shared, readable folders:
 - /opt/pw (contains chromium-1259 and chromium_headless_shell-1259)
-- /opt/playwright-browsers (contains chromium-1254 and chromium_headless_shell-1254)
+- /opt/playwright-browsers (older fallback, used only when /opt/pw is absent)
+- /opt/chrome-libs/root/usr/lib/x86_64-linux-gnu (extra shared libraries)
 
 This module configures the environment to use those folders automatically when
 they exist, without overriding values the user has already set.
@@ -21,16 +22,15 @@ SHARED_CHROME_LIBS_PATH = Path("/opt/chrome-libs/root/usr/lib/x86_64-linux-gnu")
 def use_shared_browser() -> None:
     """Configure Playwright to use the shared browser installation if available.
 
-    - If any of the shared folders exist and PLAYWRIGHT_BROWSERS_PATH is not
-      already set or is empty, set it to the first existing path.
+    - Tries the shared browser folders in order (/opt/pw first) and sets
+      PLAYWRIGHT_BROWSERS_PATH to the first one that exists, but only when the
+      variable is unset or empty.
     - If /opt/chrome-libs/root/usr/lib/x86_64-linux-gnu exists and LD_LIBRARY_PATH
       is not already set, set it to that path.
     - Does nothing when the folders do not exist (so laptops and CI are unaffected).
     - Never overrides a value the person already set.
-    - An empty PLAYWRIGHT_BROWSERS_PATH (unset or empty string) triggers discovery.
     """
-    # Set PLAYWRIGHT_BROWSERS_PATH if not already set and any shared folder exists
-    if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ or os.environ["PLAYWRIGHT_BROWSERS_PATH"] == "":
+    if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
         for path in SHARED_BROWSERS_PATHS:
             if path.exists():
                 os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(path)
