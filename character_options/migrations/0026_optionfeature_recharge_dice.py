@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('character_options', '0024_species_sizes_speeds'),
+        ('character_options', '0025_optionfeature_choice_count_kind'),
     ]
 
     operations = [

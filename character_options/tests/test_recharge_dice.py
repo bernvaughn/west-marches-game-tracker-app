@@ -1,4 +1,4 @@
-"""A feature use can come back after a number of long rests (A117, U853)."""
+"""A feature use can come back after a number of long rests (A118, U858)."""
 
 from types import SimpleNamespace
 
@@ -10,7 +10,7 @@ from character_options.forms_features import FeatureForm
 from character_options.models import OptionFeature, Species
 from character_options.tests.test_feature_numbers_form import post_data, url
 
-pytestmark = [pytest.mark.story("A117")]
+pytestmark = [pytest.mark.story("A118")]
 
 BASE = {"name": "Lethargy Resilience", "level": 1, "uses_kind": "fixed", "uses_count": 1}
 

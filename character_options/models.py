@@ -215,6 +215,9 @@ class OptionFeature(models.Model):
     choice_count = models.PositiveSmallIntegerField(
         default=0, validators=[MaxValueValidator(rules.CHOICE_COUNT_MAX)]
     )
+    choice_count_kind = models.CharField(
+        max_length=6, choices=rules.CHOICE_COUNT_KINDS, default="fixed", db_default="fixed"
+    )
     choice_from = models.JSONField(default=list, blank=True)
     state_name = models.CharField(
         max_length=rules.STATE_NAME_MAX, blank=True, default="", db_default=""
@@ -301,6 +304,7 @@ class OptionFeature(models.Model):
                 "grants_tools": self.grants_tools,
                 "choice_kind": self.choice_kind,
                 "choice_count": self.choice_count,
+                "choice_count_kind": self.choice_count_kind,
                 "choice_from": self.choice_from,
                 "state_name": self.state_name,
                 "choice_timing": self.choice_timing,

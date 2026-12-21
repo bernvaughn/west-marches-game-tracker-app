@@ -25,7 +25,7 @@ from django.db.models import Exists, OuterRef, Prefetch, Q, prefetch_related_obj
 
 from accounts.models import Club
 from character_options import effects as effect_rules
-from character_options import rules
+from character_options import feature_numbers, rules
 from character_options.editions import club_edition, edition_q
 from character_options.models import Feat, FeatureOption, OptionFeature, Subclass
 from core import request_memo
@@ -94,6 +94,7 @@ class ChoiceSlot:
     slot: int
     pick: object
     pickable: bool
+    count: int = 0
 
     @property
     def pending(self):
@@ -314,6 +315,17 @@ def _load_build(character, *, hp=True):
     )
 
 
+def choice_count_at(feature, level):
+    """Return how many slots a feature's choice has at a level."""
+    if feature.choice_count_kind != "table":
+        return feature.choice_count
+    row = feature_numbers.level_row(feature.level_table, level)
+    if not row:
+        return 0
+    uses = rules.table_uses(row["values"][0])
+    return uses if isinstance(uses, int) else 0
+
+
 def assemble(
     character,
     levels,
@@ -330,14 +342,22 @@ def assemble(
     class_level = {cl.character_class.pk: cl.level for cl in levels}
     class_first = {cl.character_class.pk: cl.is_first for cl in levels}
 
-    def slots_for(feature):
+    def slots_for(feature, level):
         if not feature.choice_kind or feature.choice_timing in ("use", "long_rest"):
             return []
         pickable = _slot_pickable(feature, subclasses, feats)
+        count = choice_count_at(feature, level)
         return [
-            ChoiceSlot(feature, n, picks_by_slot.get((feature.pk, n)), pickable)
-            for n in range(feature.choice_count)
+            ChoiceSlot(feature, n, picks_by_slot.get((feature.pk, n)), pickable, count)
+            for n in range(count)
         ]
+
+    def level_of(feature):
+        if feature.character_class_id is not None:
+            return class_level.get(feature.character_class_id, 0)
+        if feature.subclass_id is not None:
+            return class_level.get(chosen_ids.get(feature.subclass_id), 0)
+        return total
 
     # Class features first: they hold the subclass pick.
     class_features = sorted(
@@ -371,7 +391,7 @@ def assemble(
             active.append(feature)
     active.sort(key=_sort_key)
 
-    slots = tuple(slot for feature in active for slot in slots_for(feature))
+    slots = tuple(slot for feature in active for slot in slots_for(feature, level_of(feature)))
     parts_slots = {
         feature.pk: picks_by_slot[(feature.pk, 0)]
         for feature in active

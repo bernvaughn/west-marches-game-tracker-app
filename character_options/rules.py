@@ -220,6 +220,8 @@ OPTION_DESCRIPTION_MAX = 1000
 NOTE_MAX = 200
 PREREQUISITE_MAX = 200
 CHOICE_COUNT_MAX = 10
+CHOICE_COUNT_KINDS = [("fixed", "Fixed number"), ("table", "Level table (first column)")]
+CHOICE_COUNT_KIND_KEYS = frozenset(key for key, _ in CHOICE_COUNT_KINDS)
 LEVEL_MIN = 1
 LEVEL_MAX = 20
 SRD_SUMMARY_MAX = 400
@@ -551,10 +553,35 @@ def _formulas_errors(formulas, level_table):
     return None
 
 
+def _table_count_errors(fields, kind, count, errors):
+    if count:
+        errors["choice_count"] = "Choice count must be 0 when the count follows the level table."
+    if kind == "subclass":
+        errors["choice_count_kind"] = "A subclass choice has a fixed count."
+        return
+    table = fields.get("level_table")
+    rows = table.get("rows") if isinstance(table, dict) else None
+    if not isinstance(rows, list) or not rows:
+        errors["level_table"] = "A table count needs at least one level table row."
+        return
+    for row in rows:
+        values = row.get("values") if isinstance(row, dict) else None
+        first = table_uses(values[0]) if isinstance(values, list) and values else None
+        if isinstance(first, bool) or not isinstance(first, int) or first > CHOICE_COUNT_MAX:
+            errors["level_table"] = (
+                f"Each first column value must be a whole number from 0 to {CHOICE_COUNT_MAX}."
+            )
+            return
+
+
 def _choice_errors(fields, errors):
     kind = fields.get("choice_kind") or ""
     count = fields.get("choice_count") or 0
     choice_from = fields.get("choice_from") or []
+    count_kind = fields.get("choice_count_kind") or "fixed"
+    if count_kind not in CHOICE_COUNT_KIND_KEYS:
+        errors["choice_count_kind"] = "Unknown choice count kind."
+        return
     if kind and kind not in CHOICE_KIND_KEYS:
         errors["choice_kind"] = "Unknown choice kind."
         return
@@ -562,12 +589,16 @@ def _choice_errors(fields, errors):
         errors["choice_count"] = f"Choice count must be 0 to {CHOICE_COUNT_MAX}."
         return
     if not kind:
+        if count_kind == "table":
+            errors["choice_count_kind"] = "A table count needs a choice kind."
         if count:
             errors["choice_count"] = "Choice count must be 0 when there is no choice."
         if choice_from:
             errors["choice_from"] = "Choose from must be empty when there is no choice."
         return
-    if count < 1:
+    if count_kind == "table":
+        _table_count_errors(fields, kind, count, errors)
+    elif count < 1:
         errors["choice_count"] = "A choice needs a count of 1 or more."
     elif kind == "subclass" and count != 1:
         errors["choice_count"] = "A subclass choice has a count of 1."
