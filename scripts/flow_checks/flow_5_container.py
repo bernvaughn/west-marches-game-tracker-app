@@ -46,6 +46,11 @@ from scripts.flow_checks.flow_3_quest import (  # noqa: E402
 FLOW = "flow_5_container"
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")
 CLUB_HOME = "/c/demo/"
+INVENTORY_TAB = '[data-wm-tab-key="inventory"]'
+# The favourite star sits inside the name and adds accessible text.
+INVENTORY_JS = SHEET_JS.replace(
+    ".wm-item-symbol, .wm-item-info", ".wm-item-symbol, .wm-item-info, .wm-fav-mark"
+)
 
 # Explorer's Pack contents (pack_seeding.PACKS): 8 fixed slots, chance 100.
 PACK_CONTENTS = [
@@ -192,7 +197,7 @@ class Walker:
             page.locator('#site-menu a:text-is("My character")').first.click()
         page.wait_for_load_state("networkidle")
         self.sheet_url = page.evaluate("location.pathname")
-        page.locator('[data-wm-tab-key="inventory"]').click()
+        page.locator(INVENTORY_TAB).click()
 
     def wait_for_modal(self, timeout: float = 15.0) -> bool:
         modal = self.page.locator("#app-modal.show")
@@ -205,7 +210,7 @@ class Walker:
     # -- reading ---------------------------------------------------------
 
     def read_sheet(self) -> dict:
-        data = self.page.evaluate(SHEET_JS)
+        data = self.page.evaluate(INVENTORY_JS)
         items: dict[str, int | None] = {}
         for row in data["rows"]:
             qty = first_int(row["inline"] if row["inline"] else row["owned"])
@@ -240,6 +245,12 @@ class Walker:
 
     def reveal_labels(self) -> list[str]:
         return [el.inner_text() for el in self.reveal_items().all()]
+
+
+def reload_inventory(page):
+    response = page.reload(wait_until="networkidle")
+    page.locator(INVENTORY_TAB).click()
+    return response
 
 
 def open_row_menu(item):
@@ -325,7 +336,7 @@ def check_favourite_star(w: Walker) -> None:
             star().get_attribute("aria-pressed"),
             star().get_attribute("aria-pressed") == want,
         )
-        page.reload(wait_until="networkidle")
+        reload_inventory(page)
         w.ck(
             f"favourite star {step}: state after reload",
             want,
@@ -557,7 +568,7 @@ def check_reload_and_ledger(w: Walker, base: dict, opens: int) -> None:
     ``opens``.
     """
     page = w.page
-    resp = page.reload(wait_until="networkidle")
+    resp = reload_inventory(page)
     status = resp.status if resp else None
     w.ck("sheet reload", "2xx/3xx", status, status is not None and 200 <= status < 400)
     sheet = w.read_sheet()
@@ -602,7 +613,7 @@ def check_stale_second_open(w: Walker) -> None:
     rec2.attach(tab2)
     try:
         tab2.goto(w.base_url + w.sheet_url, wait_until="networkidle")
-        tab2.locator('[data-wm-tab-key="inventory"]').click()
+        tab2.locator(INVENTORY_TAB).click()
         row = (
             tab2.locator("tr")
             .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
@@ -628,7 +639,7 @@ def check_stale_second_open(w: Walker) -> None:
             tab2.wait_for_timeout(700)
             tab2.locator("#app-modal .btn-close").first.click()
             wait_until(lambda: tab2.locator("#app-modal.show").count() == 0, 10, 0.2)
-            tab2.reload(wait_until="networkidle")
+            reload_inventory(tab2)
             row = (
                 tab2.locator("tr")
                 .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
@@ -666,7 +677,7 @@ def check_stale_second_open(w: Walker) -> None:
             page.locator("#app-modal .btn-close").first.click()
             w.wait_for_modal_closed()
             # reload the stale tab so it re-reads from the server (pack now 0)
-            page.reload(wait_until="networkidle")
+            reload_inventory(page)
             new_problems = w.rec.since(mark)
             w.ck(
                 "stale test: no 5xx and inventory unchanged",
@@ -681,7 +692,7 @@ def check_stale_second_open(w: Walker) -> None:
 
 def check_no_leave_behind(w: Walker) -> None:
     """The open path leaves nothing behind (#1012 applies to consume only)."""
-    w.page.reload(wait_until="networkidle")
+    reload_inventory(w.page)
     sheet = w.read_sheet()
     names = list(sheet["items"])
     gone = "Explorer's Pack" not in names or not sheet["items"].get("Explorer's Pack")
@@ -724,7 +735,7 @@ def check_enchanted_cache(w: Walker) -> None:
     )
     page.locator("#app-modal a:has-text('Done')").first.click()
     page.wait_for_load_state("networkidle")
-    page.reload(wait_until="networkidle")
+    reload_inventory(page)
     items = w.read_sheet()["items"]
     w.ck(
         "after reload: Longsword +1 is 1",
