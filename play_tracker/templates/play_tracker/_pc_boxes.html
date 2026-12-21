@@ -33,9 +33,11 @@
     </div>
     {% endif %}
     {% if box.recharge == "long_dice" and box.recharge_dice and can_track %}
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-pc-roll{% if state.wait|get_item:box.key %} hidden{% endif %}>
+    <div class="mb-2" data-pc-roll{% if state.wait|get_item:box.key %} hidden{% endif %}>
+      <div class="d-flex flex-wrap align-items-center gap-2">
       <label for="pc-roll-{{ box.key }}" class="small">Your {{ box.recharge_dice }} roll (blank: the app rolls)</label>
       <input type="number" name="roll" min="1" inputmode="numeric" class="form-control form-control-sm w-auto" id="pc-roll-{{ box.key }}">
+      </div>
     </div>
     {% endif %}
     <div class="wm-pc-circles">

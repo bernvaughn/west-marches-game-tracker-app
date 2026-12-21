@@ -133,6 +133,8 @@ def test_wait_text_shows_without_reload(transactional_db, live_server, club, pla
             form.locator('input[name="roll"]').fill("3")
             form.locator(".wm-pc-circle").first.click()
             form.get_by_text("Back after 3 more long rests").wait_for()
+            assert not form.locator("[data-pc-roll]").is_visible()
+            assert form.locator("[data-pc-wait]").is_visible()
             assert page.eval_on_selector_all(".wm-pc-box", CLIPPED) == []
         finally:
             browser.close()
