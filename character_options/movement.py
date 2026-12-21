@@ -1,4 +1,4 @@
-"""Species sizes and swim, fly and climb speeds. No database reads."""
+"""Helpers for species sizes and swim, fly and climb speeds."""
 
 SIZES = (("tiny", "Tiny"), ("small", "Small"), ("medium", "Medium"), ("large", "Large"))
 SPEED_KINDS = (("swim", "Swim"), ("fly", "Fly"), ("climb", "Climb"))
@@ -52,6 +52,21 @@ def size_text(sizes):
     if len(chosen) <= 1:
         return "".join(chosen)
     return ", ".join(chosen[:-1]) + " or " + chosen[-1]
+
+
+def character_size(character) -> dict:
+    """Return the display size, species choices and pick status."""
+    species = character.species_option
+    sizes = species.sizes if species else []
+    labels = {key: label for key, label in SIZES if key in sizes}
+    has_choice = len(labels) > 1
+    picked = has_choice and character.size in labels
+    return {
+        "text": labels[character.size] if picked else size_text(sizes),
+        "choices": list(labels.values()),
+        "picked": picked,
+        "needs_pick": has_choice and not picked,
+    }
 
 
 def speed_rows(species):

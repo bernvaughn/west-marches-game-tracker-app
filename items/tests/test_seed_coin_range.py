@@ -343,13 +343,15 @@ class TestStartingEquipmentWithKeys:
         # Delete any pre-existing Longsword so it gets created fresh
         Item.objects.filter(club=club, name="Longsword").delete()
 
-        monkeypatch.setitem(
-            se.ITEM_COIN_RANGES,
-            "Longsword",
+        monkeypatch.setattr(
+            se,
+            "ITEM_COIN_RANGES",
             {
-                "coins_min_cp": 1000,
-                "coins_max_cp": 5000,
-                "coins_round_cp": 1000,
+                "Longsword": {
+                    "coins_min_cp": 1000,
+                    "coins_max_cp": 5000,
+                    "coins_round_cp": 1000,
+                }
             },
         )
 

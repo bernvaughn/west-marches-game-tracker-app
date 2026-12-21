@@ -1,10 +1,18 @@
-{% if tracker.reference.features %}
-<section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-features-title">
-  <h3 id="pc-features-title" class="wm-sheet-box-title">Feature numbers</h3>
+{% for label, entries in feature_groups %}
+<section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-features-{{ forloop.counter }}">
+  <h3 id="pc-features-{{ forloop.counter }}" class="wm-sheet-box-title">{{ label }}</h3>
   <ul class="list-unstyled mb-0">
-    {% for feature in tracker.reference.features %}
-    <li><strong>{{ feature.name }}</strong> <span class="small text-body-secondary">{{ feature.text }}</span></li>
+    {% for e in entries %}
+    <li class="mb-2">
+      <strong>{{ e.name }}</strong>{% if e.source %} <span class="small text-body-secondary">{{ e.source }}</span>{% endif %}{% if e.uses %} <span class="small text-body-secondary">{{ e.uses }}</span>{% endif %}{% if e.numbers %} <span class="small text-body-secondary">{{ e.numbers }}</span>{% endif %}
+      {% if e.text %}
+      <details class="small">
+        <summary>Text</summary>
+        <div class="mt-1">{{ e.text|linebreaks }}</div>
+      </details>
+      {% endif %}
+    </li>
     {% endfor %}
   </ul>
 </section>
-{% endif %}
+{% endfor %}
