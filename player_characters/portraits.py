@@ -12,6 +12,7 @@ frame, with the shoulders on the bottom edge. Keep `xmlns` (see U555).
 takes the text colour of the disc.
 """
 
+import re
 from dataclasses import dataclass
 
 DEFAULT_COLOR = "crimson"
@@ -65,7 +66,16 @@ SPECIES_SETS = (
 )
 
 _SPECIES_BY_SET = dict(SPECIES_SETS)
-_SET_BY_NAME = {label.casefold(): key for key, label in SPECIES_SETS}
+_EDITION_TOKEN = re.compile(r"\b(?:srd|\d+(?:\.\d+)*)\b")
+
+
+def _name_key(name):
+    """Fold a species name: no case, no edition label, no spaces or punctuation."""
+    text = _EDITION_TOKEN.sub(" ", (name or "").casefold())
+    return re.sub(r"[\W_]+", "", text)
+
+
+_SET_BY_NAME = {_name_key(label): key for key, label in SPECIES_SETS}
 
 
 def _sil(set_key, number):
@@ -238,7 +248,8 @@ def silhouette(key):
 
 def set_key_for_name(name):
     """Return the portrait set for a species name, or None."""
-    return _SET_BY_NAME.get((name or "").strip().casefold())
+    folded = _name_key(name)
+    return _SET_BY_NAME.get(folded) if folded else None
 
 
 def in_set(set_key):
