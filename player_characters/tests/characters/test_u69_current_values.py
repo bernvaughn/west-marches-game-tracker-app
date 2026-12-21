@@ -51,11 +51,12 @@ def test_every_field_shows_its_saved_value(club, login, player, character):
         "charisma": "8 (−1)",
         "armor_class": "16",
         "max_hp": "34",
-        "xp": "2400",
         "description": "A keen-eyed ranger of the deep woods.",
     }
     for name, text in expected.items():
         assert current_value(soup, name) == text, f"wrong current value for {name}"
+    assert soup.select_one('[name="xp"]') is None
+    assert "XP: 2,400" in soup.get_text()
 
 
 @pytest.mark.story("U69")

@@ -1,6 +1,7 @@
-{% comment %}XP progress bar and level-up nudge. Renders nothing for blank XP.
+{% comment %}XP progress bar and level-up nudge. Also offers Adjust XP to eligible owners.
 Context: xp_progress (from sheet.xp_progress), can_edit, character, club.
 request.user is available via context processors.{% endcomment %}
+{% load life_tags %}
 {% if xp_progress %}
 {% if xp_progress.is_max %}
 <p class="wm-xp-text">Max level</p>
@@ -23,18 +24,17 @@ request.user is available via context processors.{% endcomment %}
       {% include "components/badge.html" with status="warning" text="Level up ready" %}
     </a>
   {% endif %}
+</div>
+{% endif %}
+{% endif %}
 
-  {% comment %}Owner-only forms for adding XP and leveling up{% endcomment %}
-  {% if character.owner.user_id == request.user.id and xp_progress.can_change %}
-  <div class="wm-xp-forms no-print mt-2">
-    {% comment %}Add XP form{% endcomment %}
-    <form method="post" action="{% url 'characters:xp_add' club.slug character.pk %}" class="d-inline-flex align-items-center gap-2 flex-wrap">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.path }}">
-      <label for="id_xp_{{ character.pk }}" class="visually-hidden">Add XP</label>
-      <input type="number" name="xp" id="id_xp_{{ character.pk }}" min="1" step="1" inputmode="numeric" class="form-control form-control-sm w-auto" placeholder="Add XP" aria-label="Add XP" required>
-      <button type="submit" class="btn btn-sm btn-outline-primary">Add XP</button>
-    </form>
+{% if character.owner.user_id == request.user.id and not character|act_block_reason %}
+  {% if not xp_progress %}<p class="mb-0">No XP yet</p>{% endif %}
+  {% url 'characters:xp_adjust' club.slug character.pk as adjust_url %}
+  <div class="no-print mt-2">
+    <a class="btn btn-sm btn-outline-primary" href="{{ adjust_url }}"
+      hx-get="{{ adjust_url }}?next={{ request.path|urlencode }}" hx-target="#app-modal .modal-content"
+      hx-swap="innerHTML" data-app-modal>Adjust XP</a>
 
     {% comment %}Level up form{% endcomment %}
     {% if xp_progress.level_up_ready %}
@@ -59,8 +59,6 @@ request.user is available via context processors.{% endcomment %}
     {% endif %}
     {% endif %}
   </div>
-  {% endif %}
-</div>
 {% endif %}
 
 {% comment %}Fanfare on level up: shown when ?leveled=N matches the character's level and viewer is owner{% endcomment %}
@@ -79,5 +77,4 @@ request.user is available via context processors.{% endcomment %}
     <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
   </div>
 </section>
-{% endif %}
 {% endif %}

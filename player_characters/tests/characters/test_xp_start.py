@@ -32,17 +32,15 @@ def test_forced_level_sets_base_xp(club, player, login):
     assert (character.level, character.xp) == (5, 6500)
 
 
-def test_create_hides_xp_input_and_edit_keeps_it(club, player, character, login):
+def test_create_hides_xp_input(club, player, login):
     client = login(player)
     create = client.get(_url(club, "create"))
-    edit = client.get(_url(club, "edit", pk=character.pk))
-    assert create.status_code == edit.status_code == 200
+    assert create.status_code == 200
     assert b'name="xp"' not in create.content
     assert b"data-level-xp" not in create.content
-    assert b'name="xp"' in edit.content
 
 
-def test_guided_create_shows_add_xp_on_owner_sheet(club, player, login):
+def test_guided_create_shows_adjust_xp_on_owner_sheet(club, player, login):
     club.starting_level = 3
     club.save(update_fields=["starting_level"])
     client = login(player)
@@ -51,6 +49,6 @@ def test_guided_create_shows_add_xp_on_owner_sheet(club, player, login):
     character = Character.objects.get(club=club, name="Aria")
     sheet = client.get(_url(club, "detail", pk=character.pk))
     assert sheet.status_code == 200
-    assert b"Add XP" in sheet.content
-    assert f'action="{_url(club, "xp_add", pk=character.pk)}"'.encode() in sheet.content
+    assert b"Adjust XP" in sheet.content
+    assert f'hx-get="{_url(club, "xp_adjust", pk=character.pk)}?'.encode() in sheet.content
     assert (character.level, character.xp) == (3, 900)
