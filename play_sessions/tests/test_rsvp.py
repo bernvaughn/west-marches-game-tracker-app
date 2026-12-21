@@ -262,6 +262,21 @@ def test_next_redirect_safe(client, rsvp_setup):
     assert "sessions" in response.url
 
 
+def test_next_http_on_secure_request_ignored(client, rsvp_setup):
+    """An http next on an HTTPS request falls back to session detail."""
+    club = rsvp_setup["club"]
+    client.force_login(rsvp_setup["player_user"])
+    url = reverse(
+        "play_sessions:rsvp_set", kwargs={"club_slug": club.slug, "pk": rsvp_setup["session"].pk}
+    )
+    response = client.post(
+        url, {"answer": "yes", "next": "http://testserver/elsewhere/"}, secure=True
+    )
+    assert response.status_code == 302
+    assert response.url.startswith("/c/")
+    assert "sessions" in response.url
+
+
 def test_htmx_post_returns_section_fragment(client, rsvp_setup):
     """HTMX POST returns the section fragment."""
     player_user = rsvp_setup["player_user"]

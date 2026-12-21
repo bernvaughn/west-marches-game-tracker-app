@@ -7,10 +7,10 @@ a player's message detail page and see the message body, without a 500 error.
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
 from django.urls import reverse
 
 from accounts.models import Message, User
+from tests.browser import new_page, session_cookie
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
@@ -19,13 +19,6 @@ SITE_ADMIN_EMAIL = "admin@example.com"
 
 def _seed_demo():
     call_command("seed_demo", verbosity=0)
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _alice_message_pk():
@@ -38,7 +31,7 @@ def _alice_message_pk():
 def _open_detail_as_site_admin(live_server, width):
     """Open Alice's message detail as site admin, return (status, page content)."""
     _seed_demo()
-    session_id = _session_id(User.objects.get(email=SITE_ADMIN_EMAIL))
+    session_id = session_cookie(User.objects.get(email=SITE_ADMIN_EMAIL))
     # Verify the site admin has no club membership
     site_admin = User.objects.get(email=SITE_ADMIN_EMAIL)
     assert site_admin.memberships.count() == 0, "Site admin should have no club membership"
@@ -47,10 +40,7 @@ def _open_detail_as_site_admin(live_server, width):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             response = page.goto(f"{live_server.url}{detail_path}")
             assert response is not None

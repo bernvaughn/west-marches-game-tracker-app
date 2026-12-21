@@ -41,6 +41,7 @@ MODAL_SELECTORS = {
     "junk_modal": 'a[data-app-modal][href*="/junk/"]',
     "note_modal": 'a[data-app-modal][href*="/note/"]',
     "archive_modal": 'a[data-app-modal][hx-get*="/archive/"]',
+    "xp_adjust_modal": 'a[data-app-modal][hx-get*="/xp/adjust/"]',
     "unarchive_modal": 'a[data-app-modal][hx-get*="/unarchive/"]',
     "consume_modal": 'a[data-app-modal][href*="/consume/"]',
     "stall_buy_modal": 'a[data-app-modal][href*="/stall/"]',
@@ -1425,6 +1426,13 @@ def _build_pages() -> list[Page]:
             _c("characters:detail", "aria.pk"),
             action="junk_modal",
             modal_url=_c("characters:junk", "aria.pk", "torch.pk"),
+        ),
+        P(
+            "xp_adjust_modal",
+            "alice",
+            _c("characters:detail", "aria.pk"),
+            action="xp_adjust_modal",
+            modal_url=_c("characters:xp_adjust", "aria.pk"),
         ),
         P(
             "characters-archive-modal",

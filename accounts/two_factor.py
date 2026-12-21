@@ -13,10 +13,12 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme, urlencode
+from django.utils.http import urlencode
 from django.utils.safestring import mark_safe
 from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 from django_otp.plugins.otp_totp.models import TOTPDevice
+
+from core.redirects import safe_next_url
 
 VERIFY_LIMIT = 5
 VERIFY_WINDOW = 15 * 60
@@ -83,12 +85,8 @@ def secret_text(device):
 
 
 def safe_next(request, default="home"):
-    target = request.POST.get("next") or request.GET.get("next") or ""
-    if target and url_has_allowed_host_and_scheme(
-        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        return target
-    return reverse(default)
+    target = request.POST.get("next") or request.GET.get("next")
+    return safe_next_url(request, target) or reverse(default)
 
 
 class TokenForm(forms.Form):

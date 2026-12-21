@@ -13,9 +13,9 @@ from playwright.sync_api import sync_playwright
 
 from accounts.tests.test_shortcuts_browser import (
     DEMO_CLUB_SLUG,
-    _login,
     _seed_demo,
 )
+from tests.browser import new_page
 
 PIN_PATH = f"/c/{DEMO_CLUB_SLUG}/accounts/home/pins/pin/"
 UNPIN_PATH = f"/c/{DEMO_CLUB_SLUG}/accounts/home/pins/unpin/"
@@ -26,16 +26,12 @@ UNPIN_PATH = f"/c/{DEMO_CLUB_SLUG}/accounts/home/pins/unpin/"
 @pytest.mark.story("U572")
 def test_pin_cap_error_shows_once_inside_pinned_section(live_server):
     """Pin 12, try a 13th twice: one alert inside #home-pinned. Unpin one: none."""
-    _seed_demo()
+    session = _seed_demo()
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session)
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            _login(page, live_server)
-
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
             page.wait_for_load_state("networkidle")
 
@@ -72,7 +68,6 @@ def test_pin_cap_error_shows_once_inside_pinned_section(live_server):
             page.wait_for_timeout(200)
             assert page.locator('[role="alert"]').count() == 0
         finally:
-            context.close()
             browser.close()
 
     assert not errors, f"Unexpected page errors: {errors}"

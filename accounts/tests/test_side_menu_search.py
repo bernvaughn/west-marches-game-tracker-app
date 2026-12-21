@@ -17,18 +17,13 @@ from django.test import Client
 from django.urls import reverse
 
 from accounts.models import Membership
+from tests.browser import new_page, session_cookie
 
 
 def _page(login, user, club):
     client = Client()
     client.force_login(user)
     return client.get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
-
-
-def _session_id(user):
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _wait_for(page, expression, timeout=8.0):
@@ -101,14 +96,11 @@ def test_desktop_focus_and_filtering(transactional_db, live_server, club, game_m
     """Desktop: focus lands in the box; typing filters links and sections."""
     from playwright.sync_api import sync_playwright
 
-    session_id = _session_id(game_master)
+    session_id = session_cookie(game_master)
     url = live_server.url + reverse("club_home", args=[club.slug])
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id)
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
@@ -183,14 +175,11 @@ def test_highlight_arrows_and_enter(transactional_db, live_server, club, game_ma
     """The top match is highlighted; arrows move it; Enter opens it."""
     from playwright.sync_api import sync_playwright
 
-    session_id = _session_id(game_master)
+    session_id = session_cookie(game_master)
     url = live_server.url + reverse("club_home", args=[club.slug])
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id)
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
@@ -253,14 +242,11 @@ def test_no_match_and_enter_does_nothing(transactional_db, live_server, club, pl
     """No matches shows "No pages match" and Enter does nothing."""
     from playwright.sync_api import sync_playwright
 
-    session_id = _session_id(player)
+    session_id = session_cookie(player)
     url = live_server.url + reverse("club_home", args=[club.slug])
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id)
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
@@ -287,14 +273,11 @@ def test_escape_clears_and_closes(transactional_db, live_server, club, player):
     """Escape clears the box; a second Escape closes the menu; reopening resets."""
     from playwright.sync_api import sync_playwright
 
-    session_id = _session_id(player)
+    session_id = session_cookie(player)
     url = live_server.url + reverse("club_home", args=[club.slug])
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id)
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
@@ -333,7 +316,7 @@ def test_touch_device_no_autofocus(transactional_db, live_server, club, player):
     """Touch devices: the box is not focused until tapped; filtering works."""
     from playwright.sync_api import sync_playwright
 
-    session_id = _session_id(player)
+    session_id = session_cookie(player)
     url = live_server.url + reverse("club_home", args=[club.slug])
 
     with sync_playwright() as pw:
@@ -370,14 +353,11 @@ def test_site_admin_links_filter_for_superuser(transactional_db, live_server, cl
 
     from playwright.sync_api import sync_playwright
 
-    session_id = _session_id(site_admin)
+    session_id = session_cookie(site_admin)
     url = live_server.url + reverse("club_home", args=[club.slug])
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id)
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
@@ -398,14 +378,11 @@ def test_no_request_while_typing(transactional_db, live_server, club, player):
     """Typing in the box fires no server request."""
     from playwright.sync_api import sync_playwright
 
-    session_id = _session_id(player)
+    session_id = session_cookie(player)
     url = live_server.url + reverse("club_home", args=[club.slug])
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id)
         requests = []
         page.on("request", lambda req: requests.append(req.url))
         try:

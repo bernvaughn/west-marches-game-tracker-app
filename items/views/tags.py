@@ -7,11 +7,11 @@ from django.db.models import Count
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
+from core.redirects import safe_next_url
 from items.enchanting import is_generated
 from items.models import Item, ItemTag
 from items.services import _gate_choices_for_tag, _gate_refusal_message
@@ -182,10 +182,9 @@ def _count_text(n):
 
 
 def _bulk_redirect(request):
-    target = request.POST.get("next") if not _too_many(request) else None
-    if target and url_has_allowed_host_and_scheme(
-        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
+    target = None if _too_many(request) else request.POST.get("next")
+    target = safe_next_url(request, target)
+    if target:
         return redirect(target)
     return redirect("items:index", club_slug=request.club.slug)
 

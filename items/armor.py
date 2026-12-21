@@ -4,6 +4,8 @@ The Dexterity rule is set exactly when the base AC is set. A bonus is a shield, 
 or a magic plus on armor. This module reads no database.
 """
 
+from core.formatting import format_modifier
+
 DEX_RULES = [
     ("full", "Full Dexterity (light)"),
     ("max2", "Dexterity, at most 2 (medium)"),
@@ -59,18 +61,18 @@ def dex_value(rule, mod):
     return min(mod, 2) if rule == "max2" else mod
 
 
-def _signed(value):
-    return f"+{value}" if value >= 0 else f"−{abs(value)}"
-
-
 def describe(item, role=None):
     """Return the armor data in short words, such as "AC 14 + Dex (max 2)"."""
     base, bonus = item.armor_base_ac, item.ac_bonus
     if base is not None:
         text = f"AC {base}{_DEX_TEXT.get(item.armor_dex, '')}"
-        return f"{text}, {_signed(bonus)} magic" if bonus else text
+        return f"{text}, {format_modifier(bonus)} magic" if bonus else text
     if bonus:
-        return f"Shield {_signed(bonus)}" if role == "shield" else f"AC bonus {_signed(bonus)}"
+        return (
+            f"Shield {format_modifier(bonus)}"
+            if role == "shield"
+            else f"AC bonus {format_modifier(bonus)}"
+        )
     return ""
 
 

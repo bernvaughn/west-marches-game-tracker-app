@@ -399,6 +399,11 @@ def _reference(character, state, shown):
         "abilities": abilities,
         "features": features,
         "active_features": active,
+        "masteries": [
+            {"weapon": slot.pick.weapon.name, "property": slot.pick.weapon.get_mastery_display()}
+            for slot in state.slots
+            if slot.feature.choice_kind == "mastery" and slot.pick and slot.pick.weapon_id
+        ],
         "saves": [
             {"label": r.label, "modifier": r.modifier_text, "proficient": r.proficient}
             for r in build_module.save_rows(character, build=state)

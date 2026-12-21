@@ -20,7 +20,7 @@ from ledger.coins import format_coins
 
 from ..mcp.limits import MAX_NAME
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .enchantment import enchanting_error_to_invalid
 from .item import item_fields, with_armor_defaults
 
@@ -103,9 +103,7 @@ def validate(club, raw: dict) -> dict:
             f"{', '.join(sorted(refs))}: refs work only inside propose_bundle. "
             "Use base_item_id and enchantment_id."
         )
-    unknown = set(raw) - ALLOWED_KEYS
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, ALLOWED_KEYS)
 
     base = _find(Item, club, raw, "base_item_id", "Item")
     enchantment = _find(Enchantment, club, raw, "enchantment_id", "Enchantment")

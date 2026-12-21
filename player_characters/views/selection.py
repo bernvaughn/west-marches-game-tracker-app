@@ -3,11 +3,11 @@ from urllib.parse import urlsplit
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import Resolver404, resolve, reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404, club_queryset
+from core.redirects import safe_next_url
 
 from ..classes import prefetch_classes
 from ..models import Character
@@ -51,11 +51,7 @@ def select(request, club_slug):
         raise Http404("No such character.") from None
     character = club_get_object_or_404(request, Character, pk=pk)
     set_selected_character(request, character)
-    target = request.POST.get("next", "")
-    if not url_has_allowed_host_and_scheme(
-        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        target = None
+    target = safe_next_url(request, request.POST.get("next"))
     if target:
         target = _follow(request, target, character) or target
     return redirect(target or "club_home", **({} if target else {"club_slug": request.club.slug}))

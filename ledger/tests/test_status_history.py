@@ -215,17 +215,6 @@ def test_ledger_entries_pagination_unchanged(login, game_master, club, character
     assert entries[2].note == "entry0"
 
 
-def test_history_pagination_unchanged(login, player, club, character):
-    """Character history pagination unchanged."""
-    for i in range(51):
-        record(character, "award", [Line(coins=1)], note=f"n{i}", date=d(1) + datetime.timedelta(i))
-    c = login(player)
-    r1 = c.get(hist(club, character))
-    assert len(r1.context["entries"]) == 50
-    r2 = c.get(hist(club, character) + "?page=2")
-    assert len(r2.context["entries"]) == 1
-
-
 def test_query_count_no_n_plus_one(login, game_master, club, character, item):
     """Status section adds a bounded number of queries (no N+1 across 10 rows)."""
     gm_m = Membership.objects.get(user=game_master, club=club)
@@ -273,22 +262,6 @@ def test_club_ledger_tests_still_pass(login, game_master, club, character, other
     r = login(game_master).get(index(club))
     t = text(r)
     assert t.index("newest") < t.index("older")
-
-
-def test_history_tests_still_pass(login, player, game_master, club, character, item):
-    """Existing test_history.py tests still pass."""
-    record(
-        character,
-        "award",
-        [Line(item=item, quantity=3), Line(coins=1250)],
-        note="Dragon hoard",
-        date=d(2),
-        actor=game_master,
-    )
-    html = login(player).get(hist(club, character)).content.decode()
-    html = re.sub(r"<[^>]+>", "", html)
-    for s in ("2 Jan 2025", "Award", "Dragon hoard", "+3 Rope", "+12 gp 5 sp", "GM"):
-        assert s in html
 
 
 # Helper to create the request-like object for mark_dead

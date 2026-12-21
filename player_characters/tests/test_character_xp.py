@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from player_characters.models import Character
+from player_characters.xp_adjust import XPError, adjust_xp
 
 pytestmark = [pytest.mark.django_db]
 
@@ -40,19 +41,21 @@ def test_owner_can_add_xp(club, login, player, character):
     assert resp.url == detail_url(club, character)
 
 
-def test_owner_sees_add_xp_on_sheet(club, login, player, character):
+def test_owner_sees_adjust_xp_on_sheet(club, login, player, character):
     _set(character, xp=1000, level=2)
     content = login(player).get(detail_url(club, character)).content.decode()
-    assert 'action="' + xp_add_url(club, character) + '"' in content
-    assert "Add XP" in content
+    adjust_url = reverse("characters:xp_adjust", args=[club.slug, character.pk])
+    assert f'hx-get="{adjust_url}?' in content
+    assert "Adjust XP" in content
 
 
-def test_owner_sees_add_xp_on_dashboard(club, login, player, character):
+def test_owner_sees_adjust_xp_on_dashboard(club, login, player, character):
     _set(character, xp=1000, level=2)
     dashboard_url = reverse("accounts:player_dashboard", kwargs={"club_slug": club.slug})
     content = login(player).get(dashboard_url).content.decode()
-    assert 'action="' + xp_add_url(club, character) + '"' in content
-    assert "Add XP" in content
+    adjust_url = reverse("characters:xp_adjust", args=[club.slug, character.pk])
+    assert f'hx-get="{adjust_url}?' in content
+    assert "Adjust XP" in content
 
 
 @pytest.mark.parametrize("bad_xp", [0, -1, "abc", "1.5", "", "1000001"])
@@ -85,18 +88,18 @@ def test_add_xp_over_cap_shows_error(club, login, player, character):
     assert any("exceed" in m for m in messages)
 
 
-def test_blank_xp_no_form_on_sheet(club, login, player, character):
+def test_blank_xp_offers_adjustment_on_sheet(club, login, player, character):
     _set(character, xp=None, level=2)
     content = login(player).get(detail_url(club, character)).content.decode()
-    assert "Add XP" not in content
-    assert "xp_add" not in content
+    assert "Adjust XP" in content
+    assert "No XP yet" in content
 
 
-def test_blank_xp_no_form_on_dashboard(club, login, player, character):
+def test_blank_xp_dashboard_omits_progress_controls(club, login, player, character):
     _set(character, xp=None, level=2)
     dashboard_url = reverse("accounts:player_dashboard", kwargs={"club_slug": club.slug})
     content = login(player).get(dashboard_url).content.decode()
-    assert "Add XP" not in content
+    assert "Adjust XP" not in content
 
 
 def test_blank_xp_post_changes_nothing(club, login, player, character):
@@ -143,7 +146,7 @@ def test_superuser_post_returns_403(club, login, site_admin, character):
 def test_dead_character_no_form_and_403(club, login, player, character):
     _set(character, xp=1000, level=2, died_on="2024-01-01")
     content = login(player).get(detail_url(club, character)).content.decode()
-    assert "Add XP" not in content
+    assert "Adjust XP" not in content
     client = login(player)
     resp = client.post(
         xp_add_url(club, character), {"xp": 100, "next": detail_url(club, character)}
@@ -174,7 +177,7 @@ def test_level_up_nonexistent_character_404(club, login, player):
 def test_archived_character_no_form_and_403(club, login, player, character):
     _set(character, xp=1000, level=2, archived_at="2024-01-01T00:00:00Z")
     content = login(player).get(detail_url(club, character)).content.decode()
-    assert "Add XP" not in content
+    assert "Adjust XP" not in content
     client = login(player)
     resp = client.post(
         xp_add_url(club, character), {"xp": 100, "next": detail_url(club, character)}
@@ -194,19 +197,15 @@ def test_add_xp_locked_path_adds_from_locked_value(club, login, player, characte
     assert character.xp == 1500
 
 
-def test_add_xp_cap_check_uses_locked_value(club, login, player, character):
-    """Cap check reads XP from the locked row."""
+def test_add_xp_cap_check_uses_locked_value(club, player, character):
+    """Cap check reads XP from the locked row, not from the instance passed in."""
     _set(character, xp=9_900_000, level=20)
-    client = login(player)
-    resp = client.post(
-        xp_add_url(club, character), {"xp": 200_000, "next": detail_url(club, character)}
-    )
-    assert resp.status_code == 302
+    stale = Character.objects.get(pk=character.pk)
+    stale.xp = 1000  # stale in memory only; the database still holds 9,900,000
+    with pytest.raises(XPError, match="exceed"):
+        adjust_xp(stale, action="add", amount=200_000, user=player, club=club)
     character.refresh_from_db()
     assert character.xp == 9_900_000
-    resp2 = client.get(resp.url)
-    messages = [m.message for m in resp2.context["messages"]]
-    assert any("exceed" in m for m in messages)
 
 
 # --- Level Up tests ---
@@ -369,9 +368,9 @@ def test_archived_character_level_up_403_and_no_button(club, login, player, char
     assert resp.status_code == 403
 
 
-def test_max_level_shows_no_forms(club, login, player, character):
+def test_max_level_can_adjust_xp(club, login, player, character):
     _set(character, xp=355000, level=20)
     content = login(player).get(detail_url(club, character)).content.decode()
     assert "Max level" in content
-    assert "Add XP" not in content
+    assert "Adjust XP" in content
     assert "Level up to" not in content

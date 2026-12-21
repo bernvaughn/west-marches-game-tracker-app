@@ -8,10 +8,10 @@ for admins.
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
 from django.urls import reverse
 
 from accounts.models import Message, User
+from tests.browser import new_page, session_cookie
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
@@ -20,13 +20,6 @@ DEMO_ADMIN_EMAIL = "gm@example.com"
 
 def _seed_demo():
     call_command("seed_demo", verbosity=0)
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _alice_message_pk():
@@ -39,16 +32,13 @@ def _alice_message_pk():
 def _open_detail_and_click_back(live_server, width, email):
     """Open Alice's message detail as `email`, click Back, return (href, landing page info)."""
     _seed_demo()
-    session_id = _session_id(User.objects.get(email=email))
+    session_id = session_cookie(User.objects.get(email=email))
     detail_path = f"/c/{DEMO_CLUB_SLUG}/accounts/messages/{_alice_message_pk()}/"
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             response = page.goto(f"{live_server.url}{detail_path}")
             assert response is not None and response.status == 200

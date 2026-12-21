@@ -81,3 +81,37 @@ def validate_name(name, *, max_len=200, field_name="name") -> str:
         msg = f"{field_name.capitalize()} exceeds {max_len} characters"
         raise ChangeInvalid(msg, errors={field_name: msg})
     return name
+
+
+def is_whole(value) -> bool:
+    """Return True for an int that is not a bool."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def yes_no(value) -> str:
+    """Return "Yes" or "No" for a truthy or falsy value."""
+    return "Yes" if value else "No"
+
+
+def fail(errors):
+    """Raise ChangeInvalid with the first message and the whole errors dict."""
+    raise ChangeInvalid(next(iter(errors.values())), errors=errors)
+
+
+def _unknown_message(raw, allowed) -> str | None:
+    unknown = set(raw) - set(allowed)
+    return f"Unknown fields: {', '.join(sorted(unknown))}" if unknown else None
+
+
+def note_unknown(raw, allowed, errors) -> None:
+    """Set errors["unknown"] when raw has keys outside allowed."""
+    message = _unknown_message(raw, allowed)
+    if message:
+        errors["unknown"] = message
+
+
+def reject_unknown(raw, allowed) -> None:
+    """Raise ChangeInvalid when raw has keys outside allowed."""
+    message = _unknown_message(raw, allowed)
+    if message:
+        raise ChangeInvalid(message)

@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.forms.people import WhitelistForm
 from accounts.models import Club, JoinRequest, Membership
@@ -115,11 +116,21 @@ class TestWelcomeTokens:
         consumed = consume(raw, "welcome")
         assert consumed is None
 
-    def test_welcome_link_expires_after_7_days(self, test_user):
-        """Welcome link expires after 7 days."""
-        raw = issue("welcome", test_user, ttl=timedelta(seconds=-1))
-        token = peek(raw, "welcome")
-        assert token is None
+    def test_welcome_link_expires_after_7_days(self, test_user, monkeypatch):
+        """Welcome link works just under 7 days and fails just over 7 days."""
+        start = timezone.now()
+        monkeypatch.setattr("django.utils.timezone.now", lambda: start)
+        raw = issue("welcome", test_user)
+
+        monkeypatch.setattr(
+            "django.utils.timezone.now", lambda: start + timedelta(days=7, minutes=-1)
+        )
+        assert peek(raw, "welcome") is not None
+
+        monkeypatch.setattr(
+            "django.utils.timezone.now", lambda: start + timedelta(days=7, minutes=1)
+        )
+        assert peek(raw, "welcome") is None
 
     def test_resend_cancels_older_link(self, test_user, test_club):
         """Resending welcome email revokes older links."""

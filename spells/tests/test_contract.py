@@ -413,3 +413,14 @@ def test_summary_template_renders(club_x):
     assert "Your number" not in html
     html = render_to_string("spells/_spell_summary.html", {"spell": ball, "own_number": "DC 15"})
     assert "DC 15" in html
+
+
+@pytest.mark.story("U754")
+def test_own_number_negative_attack_uses_true_minus():
+    from types import SimpleNamespace
+
+    source = SimpleNamespace(key="class-1")
+    spell = SimpleNamespace(attack=True, save_ability="")
+    shown = {("spell_attack", "class-1"): SimpleNamespace(total=-1)}
+    assert casting.own_number(spell, source, shown) == "−1 to hit"
+    assert casting.own_number(spell, source, {}) == "— to hit"

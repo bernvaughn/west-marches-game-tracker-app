@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 
 from character_options import rules
+from core.formatting import MINUS, format_modifier
 
 EFFECTS_MAX = 8
 VALUE_MIN = -20
@@ -427,10 +428,6 @@ def _amount_errors(effect, amount, target, condition="always"):
     return errors
 
 
-def _signed(value):
-    return f"+{value}" if value >= 0 else f"−{abs(value)}"
-
-
 _NOUNS = {
     "ability": ("ability", "abilities"),
     "skill": ("skill", "skills"),
@@ -496,20 +493,20 @@ def _describe_ac_base(effect, amount, value):
     if amount == "ability_mod":
         ability = _ABILITY_LABELS.get(effect.get("ability"), "ability")
         return f"AC 10 + Dexterity + {ability} modifier"
-    return f"AC 10 + Dexterity {'+' if value >= 0 else '−'} {abs(value)}"
+    return f"AC 10 + Dexterity {'+' if value >= 0 else MINUS} {abs(value)}"
 
 
 def _amount_text(effect, amount, value):
     if amount == "per_level":
-        return f"{_signed(value)} per level"
+        return f"{format_modifier(value)} per level"
     if amount == "per_class_level":
-        return f"{_signed(value)} per class level"
+        return f"{format_modifier(value)} per class level"
     if amount == "proficiency":
         return "+ proficiency bonus"
     if amount == "ability_mod":
         ability = _ABILITY_LABELS.get(effect.get("ability"), "ability")
         return f"+ {ability} modifier"
-    return _signed(value)
+    return format_modifier(value)
 
 
 def _describe_choice(effect, target, amount, value):
@@ -528,9 +525,9 @@ def _describe_choice(effect, target, amount, value):
     elif amount == "resistance":
         text = f"Resistance to {count} {noun}"
     elif amount in VALUE_AMOUNTS:
-        text = f"{_signed(value)} to {count} {noun}"
+        text = f"{format_modifier(value)} to {count} {noun}"
         if count > 1 and amount == "fixed":
-            text += f", at most {_signed(value * choose.get('same_max', 1))} to one"
+            text += f", at most {format_modifier(value * choose.get('same_max', 1))} to one"
     else:
         text = f"{_amount_text(effect, amount, value)} to {count} {noun}"
     if allowed:

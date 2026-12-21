@@ -10,9 +10,16 @@ from django.db import transaction
 from starting_equipment.models import StartingEquipmentClassEntry
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotUndoable,
+    DiffRow,
+    fmt_value,
+    is_whole,
+    reject_unknown,
+)
 from .starting_class_entry import (
-    _is_int,
     _lines_text,
     _unsaved_entry,
     _unsaved_line,
@@ -45,7 +52,7 @@ ALLOWED_KEYS = {
 
 
 def _load_entry(club, entry_id) -> StartingEquipmentClassEntry:
-    if not _is_int(entry_id):
+    if not is_whole(entry_id):
         raise ChangeInvalid("entry_id must be a whole number.")
     entry = StartingEquipmentClassEntry.objects.for_club(club).filter(pk=entry_id).first()
     if entry is None:
@@ -57,9 +64,7 @@ def validate(club, raw: dict) -> dict:
     """Validate a remove proposal; the display keys are recomputed from the entry."""
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
-    unknown = set(raw) - ALLOWED_KEYS
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, ALLOWED_KEYS)
 
     entry_id = raw.get("entry_id")
     if entry_id is None:
@@ -67,7 +72,7 @@ def validate(club, raw: dict) -> dict:
     entry = _load_entry(club, entry_id)
 
     given_active = raw.get("active_template_id")
-    if given_active is not None and not _is_int(given_active):
+    if given_active is not None and not is_whole(given_active):
         raise ChangeInvalid("active_template_id must be a whole number.")
 
     return {

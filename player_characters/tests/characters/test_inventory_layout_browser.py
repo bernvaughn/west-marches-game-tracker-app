@@ -93,6 +93,7 @@ def _open_sheet(live_server, width, shot=None):
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
             if shot:
                 page.locator(".wm-sheet-inventory").screenshot(path=shot)
             rows = page.evaluate(MEASURE)
@@ -228,6 +229,7 @@ def test_many_tags_never_cover_the_name(transactional_db, live_server, width):
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
             rows = page.evaluate(MEASURE_TAGS)
         finally:
             browser.close()
@@ -295,6 +297,7 @@ def test_menu_works_by_keyboard(transactional_db, live_server):
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
             toggle = page.locator(".wm-sheet-inventory .wm-row-menu-toggle").first
             toggle.focus()
             page.keyboard.press("Enter")
@@ -307,3 +310,143 @@ def test_menu_works_by_keyboard(transactional_db, live_server):
             assert page.evaluate("document.activeElement.classList.contains('wm-row-menu-toggle')")
         finally:
             browser.close()
+
+
+# Openable and Junk pills beside a long, heavily tagged item name: no overlap,
+# no sideways scroll, pill not clipped.
+MEASURE_OPEN = """
+() => {
+  const rows = [];
+  for (const row of document.querySelectorAll(
+    '.wm-sheet-inventory tbody tr:not(.wm-inventory-divider)'
+  )) {
+    const name = row.querySelector('.wm-sheet-item-name');
+    const nr = name ? name.getBoundingClientRect() : null;
+    const cell = row.querySelector('.wm-row-actions-cell');
+    const cr = cell ? cell.getBoundingClientRect() : null;
+    const owned = row.querySelector('.wm-sheet-owned-inline');
+    const or = owned ? owned.getBoundingClientRect() : null;
+    const pills = [];
+    for (const pill of row.querySelectorAll('.wm-badge, .wm-trait, .wm-trait-more')) {
+      const r = pill.getBoundingClientRect();
+      const {fontFamily, fontSize, fontWeight, lineHeight} = getComputedStyle(pill);
+      pills.push({
+        cls: pill.className,
+        typography: [fontFamily, fontSize, fontWeight, lineHeight],
+        text: pill.textContent.trim(),
+        top: Math.round(r.top), bottom: Math.round(r.bottom),
+        left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height),
+      });
+    }
+    rows.push({
+      name: name ? name.textContent.trim() : '',
+      nameTop: nr ? Math.round(nr.top) : null,
+      nameBottom: nr ? Math.round(nr.bottom) : null,
+      nameLeft: nr ? Math.round(nr.left) : null,
+      nameRight: nr ? Math.round(nr.right) : null,
+      pills,
+      ownedLeft: or ? Math.round(or.left) : null,
+      ownedRight: or ? Math.round(or.right) : null,
+      cellLeft: cr ? Math.round(cr.left) : null,
+    });
+  }
+  return rows;
+}
+"""
+
+
+def _pill(row, cls, text=None):
+    for p in row["pills"]:
+        if cls in p["cls"].split() and (text is None or p["text"].startswith(text)):
+            return p
+    return None
+
+
+def _overlaps(a, b):
+    return not (
+        a["right"] <= b["left"] + 1
+        or a["left"] >= b["right"] - 1
+        or a["bottom"] <= b["top"] + 1
+        or a["top"] >= b["bottom"] - 1
+    )
+
+
+@pytest.mark.browser
+@pytest.mark.story("U863")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_openable_and_junk_pills_do_not_overlap(transactional_db, live_server, width):
+    """Openable and Junk sit beside a long tagged name without overlap or clipping."""
+    call_command("seed_demo", verbosity=0)
+    character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
+
+    container, _ = Item.objects.get_or_create(
+        club=character.club,
+        name="Priest's Pack of the Deep Vault",
+        defaults={"is_container": True, "value_cp": 1, "coins_min_cp": 1, "coins_max_cp": 2},
+    )
+    for tag_name in ("camp and food", "food and drink", "winter"):
+        tag, _ = ItemTag.objects.get_or_create(club=character.club, name=tag_name)
+        container.tags.add(tag)
+    record(character, "award", [Line(item=container, quantity=1)])
+    set_junk(character, container, 1, character.owner.user)
+
+    client = Client()
+    client.force_login(character.owner.user)
+    session_id = client.cookies["sessionid"].value
+    url = live_server.url + reverse("characters:detail", args=["demo", character.pk])
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(url)
+            page.wait_for_load_state("networkidle")
+            # The inventory tab shows the item rows.
+            page.locator('[data-wm-tab-key="inventory"]').click()
+            rows = page.evaluate(MEASURE_OPEN)
+            scroll_width = page.evaluate("document.documentElement.scrollWidth")
+        finally:
+            browser.close()
+
+    assert rows
+    assert scroll_width <= width, f"sideways scroll at {width}px: {scroll_width}"
+
+    def named(needle):
+        for row in rows:
+            if needle in row["name"]:
+                return row
+        raise AssertionError(f"no row containing {needle!r} in {[r['name'] for r in rows]}")
+
+    row = named("Priest's Pack")
+    name = {
+        "top": row["nameTop"],
+        "bottom": row["nameBottom"],
+        "left": row["nameLeft"],
+        "right": row["nameRight"],
+    }
+    openable = _pill(row, "wm-open-pill")
+    junk = _pill(row, "wm-badge", "Junk")
+    assert openable is not None, f"no Openable pill at {width}px: {row['pills']}"
+    assert junk is not None, f"no Junk pill at {width}px: {row['pills']}"
+
+    assert row["pills"].index(openable) == row["pills"].index(junk) + 1
+    assert openable["typography"] == junk["typography"]
+    assert not _overlaps(openable, junk), f"{width}px: Openable overlaps Junk"
+    assert not _overlaps(openable, name), f"{width}px: Openable overlaps name"
+    for tag in row["pills"]:
+        if "wm-trait" in tag["cls"].split():
+            assert not _overlaps(openable, tag), f"{width}px: Openable overlaps tag {tag['text']}"
+    if row["ownedLeft"]:
+        # On phones the quantity sits inline beside the badges; on desktop it
+        # lives in the table columns instead and the inline pill is hidden.
+        assert openable["right"] <= row["ownedLeft"] + 1, f"{width}px: Openable overlaps quantity"
+
+    assert openable["right"] <= (row["cellLeft"] or width) + 1, (
+        f"{width}px: Openable reaches the menu"
+    )
+    assert openable["right"] <= width + 1, f"{width}px: Openable clipped at viewport edge"
+    assert openable["height"] > 0, f"{width}px: Openable has no height"

@@ -9,9 +9,9 @@ import time
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
 
 from accounts.models import User
+from tests.browser import new_page, session_cookie
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_ADMIN_EMAIL = "gm@example.com"
@@ -19,14 +19,6 @@ DEMO_ADMIN_EMAIL = "gm@example.com"
 
 def _seed_demo():
     call_command("seed_demo", verbosity=0)
-
-
-def _session_id(email):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    user = User.objects.get(email=email)
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _wait_for(page, expression, timeout=5.0):
@@ -47,13 +39,10 @@ def test_contact_email_saved_alert_expands_address(transactional_db, live_server
 
     from playwright.sync_api import sync_playwright
 
-    session_id = _session_id(DEMO_ADMIN_EMAIL)
+    session_id = session_cookie(User.objects.get(email=DEMO_ADMIN_EMAIL))
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(
                 f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/settings/",

@@ -5,7 +5,7 @@ from .features import enabled_features
 from .models import Club, SiteSettings
 
 
-def _get_valid_donate_url():
+def valid_donate_url():
     """Return donate_url if it's a same-site HTTPS URL, else empty string."""
     donate_url = SiteSettings.load().donate_url
     if donate_url and url_has_allowed_host_and_scheme(
@@ -30,7 +30,7 @@ def clubs(request):
         "user_clubs": user_clubs,
         "club": club,
         "club_features": frozenset(enabled_features(club)),
-        "donate_url": _get_valid_donate_url(),
+        "donate_url": valid_donate_url(),
     }
 
 

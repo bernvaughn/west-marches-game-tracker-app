@@ -6,7 +6,7 @@ from django.db.models import ProtectedError
 from items.models import Enchantment
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .enchantment import (
     ENCHANTMENT_FIELDS,
     TAG_FIELDS,
@@ -32,9 +32,7 @@ def validate(club, raw: dict) -> dict:
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
     raw = convert_legacy_enchantment_traits(club, raw)
-    unknown = set(raw) - set(ENCHANTMENT_FIELDS)
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, set(ENCHANTMENT_FIELDS))
     cleaned = validate_enchantment_fields(club, raw)
     if name_pattern_taken(club, cleaned["name_pattern"]):
         msg = "An enchantment with this name pattern already exists."

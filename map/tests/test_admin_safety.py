@@ -58,11 +58,14 @@ class TestMapRequestAdminSafety:
         ["requested_request", "approved_request", "declined_request"],
     )
     def test_changelist_loads(self, site_admin, login, request_fixture, request):
-        """Changelist returns 200 for all statuses."""
+        """Changelist returns 200 and lists a request of each status."""
         client = login(site_admin)
+        map_request = request.getfixturevalue(request_fixture)
         url = reverse("admin:map_maprequest_changelist")
         response = client.get(url)
         assert response.status_code == 200
+        change_url = reverse("admin:map_maprequest_change", args=[map_request.pk])
+        assert change_url in response.content.decode()
 
     @pytest.mark.parametrize(
         "request_fixture",

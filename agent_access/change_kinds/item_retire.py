@@ -5,7 +5,7 @@ from django.db import transaction
 from accounts.plan_limits import can_add
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .item import (
     validate_name,
 )
@@ -96,9 +96,7 @@ def validate(club, raw: dict) -> dict:
     - Name required (200 max) and identifies the item (case-insensitive)
     - Sets retired=True
     """
-    unknown = set(raw.keys()) - {"name", "replace_with"}
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, {"name", "replace_with"})
 
     name = validate_name(raw.get("name"))
 

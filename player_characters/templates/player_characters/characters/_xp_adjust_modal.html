@@ -1,0 +1,61 @@
+{% extends "components/modal_frame.html" %}
+{% load humanize %}
+{% block content %}
+{% url 'characters:xp_adjust' request.club.slug character.pk as adjust_url %}
+<form method="post" action="{{ adjust_url }}" hx-post="{{ adjust_url }}"
+  hx-target="#app-modal .modal-content" hx-swap="innerHTML" hx-sync="this:drop">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}Adjust XP{% endblock %}
+{% block body %}
+<dl class="wm-dl">
+  <dt>Current XP</dt><dd>{% if standing.xp is None %}No XP yet{% else %}{{ standing.xp|intcomma }} XP{% endif %}</dd>
+  <dt>Current level</dt><dd>{{ standing.level }}</dd>
+  <dt>Level {{ standing.level }} starts at</dt><dd>{{ standing.start|intcomma }} XP</dd>
+  {% if standing.next_level %}
+  <dt>Level {{ standing.next_level }} starts at</dt><dd>{{ standing.next_xp|intcomma }} XP</dd>
+  <dt>XP left to level up</dt><dd>{% if standing.left is None %}&mdash;{% else %}{{ standing.left|intcomma }} XP{% endif %}</dd>
+  {% else %}
+  <dt>Next level</dt><dd>Max level</dd>
+  {% endif %}
+</dl>
+<fieldset hx-get="{% url 'characters:xp_adjust' request.club.slug character.pk %}"
+  hx-trigger="input delay:300ms" hx-include="closest form" hx-params="action,amount"
+  hx-target="#xp-preview" hx-select="#xp-preview" hx-swap="outerHTML" hx-sync="this:queue last">
+  <legend class="h6">Change XP</legend>
+  {% if standing.xp is not None %}
+  <div class="form-check">
+    <input class="form-check-input" type="radio" name="action" value="add" id="xp-add"{% if action == "add" %} checked{% endif %} required>
+    <label class="form-check-label" for="xp-add">Add XP</label>
+  </div>
+  <div class="form-check">
+    <input class="form-check-input" type="radio" name="action" value="subtract" id="xp-subtract"{% if action == "subtract" %} checked{% endif %}>
+    <label class="form-check-label" for="xp-subtract">Subtract XP</label>
+  </div>
+  {% endif %}
+  <div class="form-check">
+    <input class="form-check-input" type="radio" name="action" value="set" id="xp-set"{% if action == "set" %} checked{% endif %}>
+    <label class="form-check-label" for="xp-set">Set total</label>
+  </div>
+  <label class="form-label mt-3" for="xp-amount">XP amount</label>
+  <input type="number" name="amount" id="xp-amount" value="{{ amount|stringformat:'s' }}"
+    step="1" inputmode="numeric" class="form-control" required aria-describedby="xp-preview">
+</fieldset>
+<div id="xp-preview" class="mt-3" role="status" aria-live="polite">
+  {% if errors %}
+    {% for error in errors %}<p class="text-danger mb-0">{{ error }}</p>{% endfor %}
+  {% elif total is not None %}
+    <p class="mb-0">New total: {{ total|intcomma }} XP</p>
+    {% if unlock_level %}<p class="mb-0">Unlocks level up to {{ unlock_level }}</p>{% endif %}
+  {% else %}
+    <p class="form-text mb-0">Enter an amount to preview the new total.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+<button type="submit" class="btn btn-primary">Save</button>
+{% endblock %}

@@ -15,11 +15,11 @@ Run with: pytest -n0 -m browser accounts/tests/test_inbox_give_items_browser.py
 """
 
 import pytest
-from django.test import Client
 from playwright.sync_api import expect, sync_playwright
 
 from accounts.models import Membership, Message
 from items.models import Item
+from tests.browser import new_page, session_cookie
 
 pytestmark = [pytest.mark.browser, pytest.mark.django_db(transaction=True)]
 
@@ -36,15 +36,10 @@ def give_items_page(club, club_admin, player, character, live_server):
         body="Please give me a sword",
     )
 
-    client = Client()
-    client.force_login(club_admin)
-    session_id = client.cookies["sessionid"].value
+    session_id = session_cookie(club_admin)
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id)
         posts = []
         page.on(
             "request", lambda r: posts.append(r.post_data or "") if r.method == "POST" else None
@@ -54,7 +49,6 @@ def give_items_page(club, club_admin, player, character, live_server):
         try:
             yield page, posts
         finally:
-            context.close()
             browser.close()
 
 
