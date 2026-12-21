@@ -15,13 +15,14 @@ card's reward table, the sheet delta and the ledger row -- it never asserts a
 fixed outcome.
 
 Bug budget: up to 2. Real bugs are filed as CodeHerder bug tasks under the
-epic "Flow check: click every control"; the fix story must add a browser test.
+epic "Flow check: click every control" (01a298e7-1e6b-79eb-9065-86c89930e14d).
 
-Run: ``python scripts/flow_checks/flow_4_downtime.py`` (exit 0 clean, 1 on problems).
+Run: ``PLAYWRIGHT_BROWSERS_PATH=/opt/pw uv run python scripts/flow_checks/flow_4_downtime.py``.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -42,16 +43,15 @@ DASHBOARD_PATH = "/c/demo/"
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")
 
 BAKERY = "Work at a bakery"
-COST_3 = "Copy a manuscript"
+COST_HIGH = "Copy a manuscript"
 COST_1_ITEMS = "Scavenge the market"
 COST_2_MIXED = "Odd jobs"
 UPCOMING = "Future dig"
-NOTHING_OUTCOME = "Burnt loaf, no pay"
 
 CP_PER = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000}
 
 # Extra rows added to the fresh demo database so every filter chip and the
-# disabled state exist. None of these touches Aria's two downtime points.
+# disabled state exist. None of these touches Aria's downtime points.
 SEED_EXTRAS = (
     """
 from datetime import timedelta
@@ -64,7 +64,7 @@ club = Club.objects.get(slug="demo")
 today = timezone.localdate()
 
 a3 = DowntimeAction.objects.create(
-    club=club, name="__COST3__", cost=3,
+    club=club, name="__COST_HIGH__", cost=9,
     description="A coins-only action that costs more than Aria can afford.",
     start_date=today - timedelta(days=7),
 )
@@ -98,8 +98,8 @@ au = DowntimeAction.objects.create(
     start_date=today + timedelta(days=7),
 )
 DowntimeEntry.objects.create(action=au, label="Later pay", weight=10, coins=50)
-print("__COST3__", "__COST1ITEMS__", "__COST2MIXED__", "__UPCOMING__")
-""".replace("__COST3__", COST_3)
+print("__COST_HIGH__", "__COST1ITEMS__", "__COST2MIXED__", "__UPCOMING__")
+""".replace("__COST_HIGH__", COST_HIGH)
     .replace("__COST1ITEMS__", COST_1_ITEMS)
     .replace("__COST2MIXED__", COST_2_MIXED)
     .replace("__UPCOMING__", UPCOMING)
@@ -303,16 +303,14 @@ class Walker:
         return [t.strip() for t in locator.all_inner_texts()]
 
     def wait_for_result(self, timeout: float = 6.0) -> bool:
-        end = time.time() + timeout
-        while time.time() < end:
-            try:
-                hidden = self.page.locator("[data-wheel-result]").get_attribute("hidden")
-            except Exception:
-                hidden = "true"
-            if hidden is None:
-                return True
-            time.sleep(0.1)
-        return False
+        return bool(
+            wait_until(
+                lambda: self.page.locator(
+                    "[data-wheel-result]:not([hidden]):not([data-result-url]) [data-reveal-card] h2"
+                ).count(),
+                timeout,
+            )
+        )
 
     def read_result(self) -> dict:
         res = self.page.locator("[data-wheel-result]")
@@ -322,7 +320,7 @@ class Walker:
         balance = ""
         for p in res.locator("p").all():
             t = p.inner_text().strip()
-            if "downtime point" in t:
+            if "now has" in t:
                 balance = t
                 break
         wheel = self.page.locator("[data-downtime-wheel]")
@@ -384,7 +382,7 @@ class Walker:
                 "yes" if wheel_shown else "no",
                 wheel_shown,
             )
-            settled = self.wait_for_result(6)
+            settled = check_spin(self, "spend")
             self.ck(
                 "spend: wheel settles and result appears (<=6s)",
                 "result visible",
@@ -426,9 +424,9 @@ def check_baseline(w: Walker) -> dict:
     dt = w.sheet_downtime_points()
     w.ck(
         "baseline: sheet downtime points",
-        "2 downtime points",
+        "at least 2 downtime points",
         dt,
-        ok_char and dt == 2,
+        ok_char and dt is not None and dt >= 2,
     )
     w.ck(
         "baseline: sheet coins and items readable",
@@ -462,9 +460,9 @@ def check_baseline(w: Walker) -> dict:
     balance = w.page_balance()
     w.ck(
         "baseline: play page balance line",
-        "Aria Windrunner has 2 downtime points",
+        f"{dt} points, matching the sheet",
         balance,
-        balance == "Aria Windrunner has 2 downtime points.",
+        dt_points(balance) == dt,
     )
     bakery = w.card_named(BAKERY)
     w.ck(
@@ -473,7 +471,7 @@ def check_baseline(w: Walker) -> dict:
         bakery.count() == 1,
         bakery.count() == 1,
     )
-    state["balance_start"] = dt
+    state["balance_start"] = dt_points(balance)
     return state
 
 
@@ -574,22 +572,22 @@ def check_filters(w: Walker) -> None:
 
 
 def check_disabled_blocked(w: Walker) -> None:
-    """3. Disabled / blocked cards: cost-3 card disabled with reason, no POST fires."""
+    """3. Disabled / blocked cards: high-cost card disabled with reason, no POST fires."""
     page = w.page
     # Fresh play page so any leftover filter chips are cleared.
     w.nav_to("Downtime", re.compile(r"/c/demo/downtime/"))
-    card = w.card_named(COST_3)
+    card = w.card_named(COST_HIGH)
     w.ck(
-        f"disabled card present: {COST_3}",
+        f"disabled card present: {COST_HIGH}",
         "card listed",
         card.count() == 1,
         card.count() == 1,
     )
     if card.count():
         button = card.locator("form button[type=submit]").first
-        reason = button.evaluate("b => (b.nextElementSibling || {}).textContent.trim() || ''")
+        reason = button.evaluate("b => (b.nextElementSibling?.textContent || '').trim()")
         w.ck(
-            f"cost-3 button disabled with reason: {COST_3}",
+            f"high-cost button disabled with reason: {COST_HIGH}",
             "disabled + 'Not enough downtime points.'",
             f"disabled={button.is_disabled()} reason={reason!r}",
             button.is_disabled() and "Not enough downtime points" in reason,
@@ -602,7 +600,7 @@ def check_disabled_blocked(w: Walker) -> None:
         http_new = [p for p in new if p.startswith("http ")]
         still_play = "/c/demo/downtime/" in page.evaluate("location.pathname")
         w.ck(
-            f"disabled card: no POST fires on click: {COST_3}",
+            f"disabled card: no POST fires on click: {COST_HIGH}",
             "no 4xx/5xx, still on play page",
             f"http_errors={http_new} path={page.evaluate('location.pathname')}",
             not http_new and still_play,
@@ -624,24 +622,15 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
         result.get("label", ""),
         outcome["opened"] and result.get("label") in w.reward_labels(card),
     )
-    bal_modal = dt_points(result.get("balance", ""))
-    w.ck(
-        "spend 1: balance in modal = 1",
-        "1 downtime point",
-        bal_modal,
-        bal_modal == 1,
-    )
-    # Page balance line refreshed by the downtimeSpent htmx trigger.
-    waited = wait_until(
-        lambda: w.page_balance() is not None and "1 downtime point" in w.page_balance(), 5
-    )
-    page_balance = w.page_balance()
-    w.ck(
-        "spend 1: #downtime-balance on page = 1",
-        "1 downtime point",
-        page_balance,
-        waited and page_balance == "Aria Windrunner has 1 downtime point.",
-    )
+    balance = state["balance_start"] - 1
+    rewards = {
+        cells[0].strip(): normalize(cells[1])
+        for row in card.locator("table.wm-downtime-rewards tbody tr").all()
+        if (cells := row.locator("td").all_inner_texts())
+    }
+    state["rewards"] = rewards
+    check_reveal(w, "spend 1", result["label"], rewards)
+    check_balances(w, "spend 1", result, balance)
 
     # Replay: Spin again -> same slice, same result, balance unchanged.
     chosen_before = result.get("chosen")
@@ -654,8 +643,10 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
     )
     again_href = again.get_attribute("hx-get") if again.count() else None
     if again.count():
-        again.click()
-        settled = w.wait_for_result(6)
+        with page.expect_response(lambda response: response.url.endswith(again_href)) as replay:
+            again.click()
+        w.ck("replay: request succeeds", "2xx", replay.value.status, replay.value.ok)
+        settled = check_spin(w, "replay")
         result2 = w.read_result() if settled else {}
         w.ck(
             "replay: wheel re-spins and result reappears",
@@ -675,12 +666,9 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
             result2.get("label", ""),
             result.get("label") == result2.get("label"),
         )
-        w.ck(
-            "replay: balance unchanged (still 1)",
-            "1 downtime point",
-            dt_points(result2.get("balance", "")),
-            dt_points(result2.get("balance", "")) == 1,
-        )
+        check_balances(w, "replay", result2, balance)
+        if settled:
+            check_reveal(w, "replay", result2["label"], rewards)
 
     # Capture inputs for the full result page check (section 4b) while still
     # on the play page: the result pk from the replay href and the card's
@@ -710,46 +698,12 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
             before != after and after != back,
         )
 
-    # Close the replay modal via its Close button (data-bs-dismiss).
-    close_btn = page.locator('#app-modal [data-bs-dismiss="modal"]').first
-    w.ck(
-        "replay: modal Close button present",
-        "Close button present",
-        close_btn.count() == 1,
-        close_btn.count() == 1,
-    )
-    if close_btn.count():
-        close_btn.click()
-        closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
-        w.ck(
-            "replay: Close button closes the modal",
-            "modal closed",
-            "closed" if closed else "still open",
-            closed,
-        )
-
-    # Back to Downtime link: href points to the play page. The real click on
-    # this link is exercised on the full result page in section 4b.
-    back_link = page.locator('#app-modal a:has-text("Back to Downtime")').first
-    href = back_link.get_attribute("href") if back_link.count() else None
-    w.ck(
-        "replay: 'Back to Downtime' link",
-        f"href = {PLAY_PATH}",
-        href,
-        back_link.count() == 1 and href == PLAY_PATH,
-    )
-
-    # Reload: balance still 1.
-    resp = page.reload(wait_until="networkidle")
-    status = resp.status if resp else None
-    wait_until(lambda: w.page_balance() is not None, 5)
-    w.ck(
-        "spend 1: reload keeps balance 1",
-        "2xx, balance 1",
-        f"{status} {w.page_balance()}",
-        200 <= status < 400 and w.page_balance() == "Aria Windrunner has 1 downtime point.",
-    )
-    state["after_spend1_balance"] = 1
+    check_next_steps(w, "modal", balance)
+    w.goto(PLAY_PATH, "return to board before reload")
+    response = page.reload(wait_until="networkidle")
+    actual = dt_points(w.page_balance())
+    w.ck("spend 1: reload keeps balance", balance, actual, response.ok and actual == balance)
+    state["after_spend1_balance"] = balance
 
 
 def check_result_page(w: Walker, state: dict) -> None:
@@ -786,6 +740,7 @@ def check_result_page(w: Walker, state: dict) -> None:
         label,
         label in labels,
     )
+    check_reveal(w, "full result page", label, state["rewards"])
     wheel = page.locator("[data-downtime-wheel]")
     if wheel.count():
         chosen = wheel.get_attribute("data-chosen")
@@ -812,54 +767,48 @@ def check_result_page(w: Walker, state: dict) -> None:
     )
     if back.count() and href == PLAY_PATH:
         w.click_nav(back, "'Back to Downtime' link", PLAY_PATH)
-    toggle = page.locator("[data-sound-toggle]").first
-    if toggle.count():
-        before = toggle.inner_text().strip()
-        toggle.click()
-        after = toggle.inner_text().strip()
-        toggle.click()
-        back_txt = toggle.inner_text().strip()
-        w.ck(
-            "full result page: sound toggle flips 🔇 <-> 🔊",
-            f"{before} -> {after} -> {back_txt}",
-            f"{before} -> {after} -> {back_txt}",
-            before != after and after != back_txt,
-        )
-    else:
-        w.ck(
-            "full result page: sound toggle",
-            "n/a on the full page",
-            "absent",
-            True,
-        )
+    w.goto(f"{PLAY_PATH}result/{pk}/", "reopen full result page for next steps")
+    check_next_steps(w, "full result page", state["after_spend1_balance"])
 
 
-def check_result_vs_state(w: Walker, state: dict, sheet_before: dict) -> None:
+def check_result_vs_state(w: Walker, state: dict) -> None:
     """5. Result vs state: sheet, ledger/history row, points -1 row after spend 1."""
     w.close_any_modal()
     result = state["spend1"]["result"]
 
-    # Sheet: downtime points = 1 (one point spent).
     w.nav_to("Character", SHEET_PATH_RE, "My character")
     dt = w.sheet_downtime_points()
     w.ck(
-        "result vs state: sheet downtime points = 1",
-        "1",
+        "result vs state: sheet downtime points",
+        state["after_spend1_balance"],
         dt,
-        dt == 1,
+        dt == state["after_spend1_balance"],
     )
     sheet = w.read_sheet()
+    before = state["sheet_before"]
+    reward = state["rewards"].get(result.get("label"), "")
+    coins, items = reward_delta(reward)
+    expected_cp = before["cp"] + coins
+    expected_items = before["items"].copy()
+    for name, quantity in items.items():
+        expected_items[name] = (expected_items.get(name) or 0) + quantity
     w.ck(
-        "result vs state: sheet coins/items readable",
-        f"cp={sheet['cp']} items={list(sheet['items'])}",
-        f"cp={sheet['cp']} items={list(sheet['items'])}",
-        sheet["cp"] is not None,
+        "result vs state: sheet coins match reward",
+        expected_cp,
+        sheet["cp"],
+        sheet["cp"] == expected_cp,
+    )
+    w.ck(
+        "result vs state: sheet items match reward",
+        expected_items,
+        sheet["items"],
+        sheet["items"] == expected_items,
     )
 
     # History page: the downtime row and the -1 spend row.
     w.goto(w.history_url() or "/c/demo/", "character history after spend")
     table_text = w.entries_text()
-    has_reward = bool(result.get("label")) and result["label"] != NOTHING_OUTCOME
+    has_reward = bool(coins or items)
     expected_growth = 1 if has_reward else 0
     if has_reward:
         w.ck(
@@ -900,8 +849,8 @@ def check_result_vs_state(w: Walker, state: dict, sheet_before: dict) -> None:
     w.nav_to("Downtime", re.compile(r"/c/demo/downtime/"))
 
 
-def check_spend_2_dashboard(w: Walker) -> None:
-    """7. Spend 2: the to-do row links to the board, then spend there."""
+def check_spend_down(w: Walker, state: dict) -> None:
+    """7. Follow the dashboard to-do row, then spend to zero."""
     page = w.page
     w.close_any_modal()
     w.goto(DASHBOARD_PATH, "club home / dashboard")
@@ -923,25 +872,35 @@ def check_spend_2_dashboard(w: Walker) -> None:
     w.ck("dashboard: downtime row opens no modal", "no hx-get", hx_get, hx_get is None)
     w.click_nav(row.first, "dashboard: downtime row opens the board", PLAY_PATH)
 
-    w.spend_bakery()
-    now_has = page.locator("[data-wheel-result]").locator("p:has-text('now has')")
-    bal_modal = (
-        dt_points(now_has.first.inner_text().split("now has")[-1]) if now_has.count() else None
-    )
-    w.ck("spend 2: balance in modal = 0", "0 downtime points", bal_modal, bal_modal == 0)
-    w.close_any_modal()
-    waited = wait_until(lambda: "0 downtime point" in (w.page_balance() or ""), 5)
-    w.ck(
-        "spend 2: #downtime-balance on the board = 0",
-        "0 downtime points",
-        w.page_balance(),
-        waited,
-    )
+    modal = page.locator("#app-modal")
+    for remaining in range(state["after_spend1_balance"] - 1, -1, -1):
+        outcome = w.spend_bakery()
+        check_balances(w, "spend down", outcome["result"], remaining)
+        count = modal.get_by_role("link", name=re.compile("Take another job")).count()
+        w.ck(
+            "spend down: take another job link",
+            int(remaining > 0),
+            count,
+            count == int(remaining > 0),
+        )
+        if remaining:
+            modal.get_by_role("button", name="Close", exact=True).last.click()
+            closed = wait_until(lambda: not modal.is_visible(), 5)
+            w.ck("spend down: modal Close", "closed", closed, closed)
+        else:
+            w.click_nav(
+                modal.get_by_role("link", name="Back to Downtime"),
+                "modal: Back to Downtime",
+                PLAY_PATH,
+            )
+    response = page.reload(wait_until="networkidle")
+    actual = dt_points(w.page_balance())
+    w.ck("spend down: reload keeps zero points", 0, actual, response.ok and actual == 0)
 
     w.goto(DASHBOARD_PATH, "club home / dashboard")
     gone = page.locator(row_sel).count() == 0
     w.ck(
-        "dashboard: downtime row gone after spend 2", "no row", page.locator(row_sel).count(), gone
+        "dashboard: downtime row gone at zero points", "no row", page.locator(row_sel).count(), gone
     )
 
 
@@ -1106,7 +1065,252 @@ def check_sheet_spend_link(w: Walker) -> None:
         )
 
 
-def run_flow(w: Walker) -> None:
+def normalize(text: str) -> str:
+    """Ignore layout whitespace and spacing around comma-separated rewards."""
+    return re.sub(r"\s*,\s*", ", ", " ".join(text.split()))
+
+
+def reward_delta(reward: str) -> tuple[int, dict[str, int]]:
+    """Read the Bakery table's coin and item quantities."""
+    parts = reward.split(", ")
+    coins = re.findall(r"\b\d+ (?:cp|sp|gp|pp)\b", parts[0]) if " x " not in parts[0] else []
+    items = {}
+    for part in parts:
+        if match := re.fullmatch(r"(\d+) x (.+)", part):
+            quantity, name = match.groups()
+            items[name] = items.get(name, 0) + int(quantity)
+    return parse_coins(coins) or 0, items
+
+
+def check_balances(w: Walker, stage: str, result: dict, expected: int) -> None:
+    modal = dt_points(result.get("balance"))
+    w.ck(f"{stage}: result balance", expected, modal, modal == expected)
+    waited = wait_until(lambda: dt_points(w.page_balance()) == expected, 5)
+    w.ck(f"{stage}: board balance", expected, w.page_balance(), waited)
+
+
+def check_reveal(w: Walker, stage: str, label: str, rewards: dict) -> None:
+    page = w.page
+    card = page.locator("[data-wheel-result] [data-reveal-card]")
+    gains = page.locator("[data-wheel-result] [data-reveal-gains]")
+    names = (
+        card.evaluate("el => getComputedStyle(el).animationName"),
+        gains.evaluate("el => getComputedStyle(el).animationName"),
+    )
+    expected = ("wm-reveal-turn", "wm-reveal-fade")
+    w.ck(f"{stage}: result card turns and gains fade in", expected, names, names == expected)
+    visible = wait_until(lambda: gains.evaluate("el => getComputedStyle(el).opacity") == "1", 2)
+    w.ck(f"{stage}: gains reach full opacity", "opacity 1", visible, visible)
+    reward = rewards.get(label)
+    expected_gain = (
+        "You earned nothing this time." if reward == "Nothing" else f"You earned: {reward}"
+    )
+    actual = normalize(gains.locator("p").first.inner_text())
+    w.ck(
+        f"{stage}: gains match the reward table",
+        expected_gain,
+        actual,
+        reward is not None and actual == expected_gain,
+    )
+    spent = gains.get_by_text("Spent: 1 downtime point.", exact=False).count()
+    w.ck(f"{stage}: one point spent", 1, spent, spent == 1)
+
+
+def check_spin(w: Walker, stage: str, *, require_close: bool = False) -> bool:
+    wheel = w.page.locator("[data-downtime-wheel]")
+    script = wheel.locator('script[type="application/json"]')
+    script.wait_for(state="attached", timeout=6000)
+    data = json.loads(script.text_content())
+    close = data["close"]
+    line = wheel.locator("[data-wheel-close]")
+    if close:
+        blank = wait_until(lambda: not line.text_content().strip(), 1)
+        w.ck(f"{stage}: close message hidden during spin", "empty", blank, blank)
+    else:
+        w.ck(
+            f"{stage}: no close message for this roll",
+            0,
+            line.count(),
+            not require_close and line.count() == 0,
+        )
+    settled = w.wait_for_result()
+    if close and settled:
+        label = close["neighbour_label"]
+        expected = f"So close! It nearly stopped on {label}."
+        actual = line.inner_text().strip()
+        w.ck(f"{stage}: close message after spin", expected, actual, actual == expected)
+        index = close["index"]
+        paths = wheel.locator(".wm-wheel-disc path")
+        marked = paths.nth(index).get_attribute("data-near-miss") is not None
+        bakery = w.card_named(BAKERY)
+        in_table = not bakery.count() or label in w.reward_labels(bakery)
+        w.ck(
+            f"{stage}: close slice matches the wheel legend",
+            label,
+            data["slices"][index],
+            marked
+            and wheel.locator("path[data-near-miss]").count() == 1
+            and data["slices"][index]["label"] == label
+            and in_table,
+        )
+    return settled
+
+
+def check_next_steps(w: Walker, stage: str, balance: int) -> None:
+    page = w.page
+    take = page.get_by_role("link", name=re.compile(r"^Take another job"))
+    unit = "point" if balance == 1 else "points"
+    expected = f"Take another job ({balance} {unit} left)"
+    actual = take.inner_text().strip() if take.count() else None
+    w.ck(f"{stage}: take another job text", expected, actual, actual == expected)
+    todo = page.locator("[data-next-todo]")
+    link = todo.get_by_role("link")
+    if link.count():
+        actual = link.inner_text().strip()
+        w.ck(
+            f"{stage}: next to-do skips downtime",
+            "another task",
+            actual,
+            "downtime action" not in actual.lower() and link.get_attribute("href") != PLAY_PATH,
+        )
+    else:
+        text = todo.inner_text() if todo.count() else ""
+        w.ck(
+            f"{stage}: next to-do ready message",
+            "ready for the next session",
+            text,
+            "is ready for the next session." in text,
+        )
+    if take.count():
+        url = page.url
+        w.click_nav(take, f"{stage}: Take another job opens the board", PLAY_PATH)
+        if stage == "full result page":
+            w.goto(url.removeprefix(w.base_url), f"{stage}: return for next to-do")
+    if stage == "full result page" and link.count():
+        hx_get = link.get_attribute("hx-get")
+        if hx_get:
+            modal = page.locator("#app-modal .modal-content")
+            before = modal.text_content()
+            with page.expect_response(lambda response: response.url.endswith(hx_get)) as reply:
+                link.click()
+            changed = wait_until(lambda: modal.is_visible() and modal.text_content() != before, 5)
+            w.ck(
+                f"{stage}: next to-do opens modal",
+                "2xx and changed modal",
+                (reply.value.status, changed),
+                reply.value.ok and changed,
+            )
+            w.close_any_modal()
+        else:
+            w.click_nav(link, f"{stage}: next to-do opens its page", link.get_attribute("href"))
+
+
+def check_rsvp(w: Walker) -> None:
+    title = "The Sunless Cellar"
+    w.goto("/c/demo/sessions/", "RSVP: sessions list")
+    session = w.page.get_by_role("link", name=title, exact=True).first
+    path = session.get_attribute("href")
+    w.click_nav(session, "RSVP: open The Sunless Cellar", path)
+    note = f"RSVP award: answered for {title}"
+    for answer in ("maybe", "no", "yes"):
+        button = w.page.locator(f'#rsvp-section button[value="{answer}"]')
+        post = button.locator("xpath=ancestor::form").get_attribute("action")
+        with w.page.expect_response(
+            lambda response, post=post: (
+                response.request.method == "POST" and response.url.endswith(post)
+            )
+        ) as reply:
+            button.click()
+        pressed = wait_until(
+            lambda button=button: button.get_attribute("aria-pressed") == "true", 5
+        )
+        w.ck(
+            f"RSVP: {answer} is selected",
+            "2xx and pressed",
+            (reply.value.status, pressed),
+            reply.value.ok and pressed,
+        )
+        w.goto(PLAY_PATH, f"RSVP {answer}: open the board")
+        w.page.reload(wait_until="networkidle")
+        balance = dt_points(w.page_balance())
+        enabled = w.card_named(BAKERY).get_by_role("button", name="Take the job").is_enabled()
+        w.ck(
+            f"RSVP {answer}: balance holds and Bakery is enabled",
+            (1, True),
+            (balance, enabled),
+            balance == 1 and enabled,
+        )
+        w.nav_to("Character", SHEET_PATH_RE, "My character")
+        points = w.sheet_downtime_points()
+        w.ck(f"RSVP {answer}: sheet has one point", 1, points, points == 1)
+        w.goto(w.history_url(), f"RSVP {answer}: open ledger")
+        lines = [line for line in w.points_section_text().splitlines() if note in line]
+        w.ck(
+            f"RSVP {answer}: one award row",
+            f"+1 {note}",
+            lines,
+            len(lines) == 1 and re.search(r"\b1\b", lines[0].split(note)[0]),
+        )
+        w.goto(path, f"RSVP {answer}: return to the session")
+        w.ck(
+            f"RSVP {answer}: selection persists",
+            "true",
+            button.get_attribute("aria-pressed"),
+            button.get_attribute("aria-pressed") == "true",
+        )
+
+
+FORCE_CLOSE_ROLL = """
+from downtime.models import DowntimeResult
+from downtime.wheel import CLOSE_FRACTION, wheel_payload
+
+result = DowntimeResult.objects.get(pk=__PK__, action__club__slug="demo")
+wheel = wheel_payload(result)
+chosen = wheel["slices"][wheel["chosen"]]
+inset = chosen["angle"] * CLOSE_FRACTION / 2
+for degrees in (chosen["start"] + inset, chosen["end"] - inset):
+    result.roll = degrees / 360
+    if wheel_payload(result)["close"]:
+        result.save(update_fields=["roll"])
+        print("close roll set")
+        break
+else:
+    print("neither neighbour is worth more")
+"""
+
+
+def check_forced_close(w: Walker, state: dict, env: dict) -> None:
+    pk = state["result_pk"]
+    if not pk:
+        w.ck("forced close: saved result exists", "result pk", pk, False)
+        return
+    result = subprocess.run(
+        [
+            sys.executable,
+            "manage.py",
+            "shell",
+            "-c",
+            FORCE_CLOSE_ROLL.replace("__PK__", str(int(pk))),
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    if "neither neighbour is worth more" in result.stdout:
+        w.ck(
+            "forced close", "n/a: no better neighbour", result.stdout.strip().splitlines()[-1], True
+        )
+        return
+    w.goto(f"{PLAY_PATH}result/{pk}/?spin=1", "forced close: open result wheel")
+    settled = check_spin(w, "forced close", require_close=True)
+    actual = w.read_result()["label"] if settled else None
+    expected = state["spend1"]["result"]["label"]
+    w.ck("forced close: same saved outcome after spin", expected, actual, actual == expected)
+
+
+def run_flow(w: Walker, env: dict) -> None:
     lib.login(w.page, w.base_url, "player")
     w.goto("/c/demo/", "club home")
     w.ck(
@@ -1128,12 +1332,14 @@ def run_flow(w: Walker) -> None:
     w.section("4b. full result page", lambda: check_result_page(w, state))
     w.section(
         "5. result vs state",
-        lambda: check_result_vs_state(w, state, state.get("sheet_before", {})),
+        lambda: check_result_vs_state(w, state),
     )
-    w.section("7. spend 2 (to-do row, then board)", lambda: check_spend_2_dashboard(w))
+    w.section("7. spend down", lambda: check_spend_down(w, state))
     w.section("8. out of points", lambda: check_out_of_points(w, state))
     w.section("9. request points", lambda: check_request_points(w, state))
     w.section("10. sheet Spend link", lambda: check_sheet_spend_link(w))
+    w.section("11. RSVP points", lambda: check_rsvp(w))
+    w.section("12. forced close roll", lambda: check_forced_close(w, state, env))
 
 
 def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
@@ -1151,7 +1357,7 @@ def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
         with lib.run_server(env) as server:
             w = Walker(browser, server.base_url, width, height)
             try:
-                run_flow(w)
+                run_flow(w, env)
             except Exception as exc:
                 w.ck("flow", "completes", f"{type(exc).__name__}: {exc}"[:300], False)
             finally:
@@ -1173,7 +1379,7 @@ def main() -> int:
     browser_name = "unknown"
     with sync_playwright() as pw:
         browser, browser_name = lib.launch_browser(pw)
-        print(f"Flow 4 downtime check: browser={browser_name}")
+        print(f"Flow 4 downtime check: browser={browser_name} {browser.version}")
         try:
             for width, height in ((1280, 800), (390, 844)):
                 print(f"--- width {width} ---")
