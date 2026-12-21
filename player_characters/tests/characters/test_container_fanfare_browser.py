@@ -117,6 +117,7 @@ def test_fanfare_animation_finishes_with_all_items(viewport, transactional_db, l
         try:
             page.goto(live_server.url + detail_url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
 
             # Open the pack
             pack_row = page.locator('tr:has-text("Test Pack")')
@@ -218,6 +219,7 @@ def test_fanfare_items_stay_below_container_and_on_screen(viewport, transactiona
         try:
             page.goto(live_server.url + detail_url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
             page.evaluate(SAMPLER)
 
             pack_row = page.locator('tr:has-text("Test Pack")')
@@ -283,6 +285,7 @@ def test_fanfare_replay_does_not_post(transactional_db, live_server):
         try:
             page.goto(live_server.url + detail_url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
 
             pack_row = page.locator('tr:has-text("Test Pack")')
             pack_row.wait_for()
@@ -352,6 +355,7 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
         try:
             page.goto(live_server.url + detail_url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
 
             pack_row = page.locator('tr:has-text("Test Pack")')
             pack_row.wait_for()
@@ -387,6 +391,7 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
             # Reload the page
             page.reload()
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
 
             # Open the pack again
             pack_row = page.locator('tr:has-text("Test Pack")')
@@ -455,6 +460,7 @@ def test_fanfare_empty_result_shows_message_no_animation(
         try:
             page.goto(live_server.url + detail_url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
 
             pack_row = page.locator('tr:has-text("Empty Box")')
             pack_row.wait_for()
@@ -511,6 +517,7 @@ def test_open_result_phone_layout_and_skip(transactional_db, live_server):
         try:
             page.goto(live_server.url + detail_url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
             pack_row = page.locator('tr:has-text("Test Pack")')
             pack_row.wait_for()
             pack_row.locator(".wm-row-menu-toggle").click()

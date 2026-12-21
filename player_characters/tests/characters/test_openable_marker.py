@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from items.models import Item
 from items.opening import open_container
-from items.tests.factories import add_slot, make_container
+from items.tests.factories import add_slot, make_coin_bag, make_container
 from ledger.services import Line, record
 
 pytestmark = [pytest.mark.story("U861"), pytest.mark.django_db]
@@ -61,6 +61,23 @@ def test_non_container_item_has_no_marker(login, player, club, character, club_a
 
     assert "Openable" not in content
     assert "wm-open-pill" not in content
+
+
+def test_unconfigured_container_has_no_marker(login, player, club, character, club_admin):
+    container = make_container(club, name="Unconfigured Pack")
+    award(character, container, actor=club_admin)
+
+    content = sheet(login(player), club, character)
+
+    assert container.name in content
+    assert "wm-open-pill" not in content
+
+
+def test_coin_bag_with_no_slots_shows_marker(login, player, club, character, club_admin):
+    bag = make_coin_bag(club)
+    award(character, bag, actor=club_admin)
+
+    assert "wm-open-pill" in sheet(login(player), club, character)
 
 
 def test_used_up_container_has_no_marker(login, player, club, character, club_admin):

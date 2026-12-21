@@ -69,10 +69,11 @@ def test_open_pack_close_x_refreshes_inventory(transactional_db, live_server):
         try:
             page.goto(live_server.url + detail_url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
 
             # The sheet lists Priest's Pack with an Open button.
             pack_row = page.locator('tr:has-text("Priest\'s Pack")')
-            pack_row.wait_for()
+            pack_row.locator(".wm-row-menu-toggle").click()
             pack_row.locator('.wm-row-menu button:has-text("Open")').click()
 
             # The result modal opens and reveals the contents.

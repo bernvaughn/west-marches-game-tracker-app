@@ -107,6 +107,7 @@ def test_container_open_single_replay_button_replays_without_post(
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{character.pk}/")
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
 
             # Click "Open" on the pack
             row = page.locator(f'tr:has(td:has-text("{container.name}"))')

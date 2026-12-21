@@ -99,6 +99,7 @@ def _open_bag(page, live_server, character, bag):
     """Open the bag through its inventory row menu."""
     page.goto(live_server.url + _detail_url(DEMO_CLUB_SLUG, character))
     page.wait_for_load_state("networkidle")
+    page.locator('[data-wm-tab-key="inventory"]').click()
 
     row = page.locator(f'tr:has-text("{bag.name}")')
     row.locator(".wm-row-menu-toggle").click()

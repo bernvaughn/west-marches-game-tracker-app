@@ -192,6 +192,7 @@ class Walker:
             page.locator('#site-menu a:text-is("My character")').first.click()
         page.wait_for_load_state("networkidle")
         self.sheet_url = page.evaluate("location.pathname")
+        page.locator('[data-wm-tab-key="inventory"]').click()
 
     def wait_for_modal(self, timeout: float = 15.0) -> bool:
         modal = self.page.locator("#app-modal.show")
@@ -249,7 +250,7 @@ def open_row_menu(item):
 
 def open_form(row):
     """The Open form on a row. The favourite star form is a second form on the same row."""
-    return row.locator("form:has(button:has-text('Open'))")
+    return row.locator(".wm-row-menu form:has(button:text-is('Open'))")
 
 
 def pack_row(w: Walker):
@@ -288,7 +289,7 @@ def check_sheet_baseline(w: Walker) -> dict:
     )
     # Open button on the pack row: aria-label.
     row = pack_row(w)
-    open_btn = row.locator("form button:has-text('Open')")
+    open_btn = row.locator(".wm-row-menu button:text-is('Open')")
     w.open_url = open_form(row).get_attribute("action")
     w.ck(
         "Open button present on the pack row",
@@ -353,7 +354,7 @@ def check_open_and_reveal(w: Walker) -> int:
     """
     page = w.page
     row = pack_row(w)
-    open_btn = row.locator("form button:has-text('Open')")
+    open_btn = row.locator(".wm-row-menu button:text-is('Open')")
     open_row_menu(open_btn.first)
     w.ck("Open button enabled", "enabled", open_btn.is_enabled(), open_btn.is_enabled())
     open_btn.first.click()
@@ -494,7 +495,7 @@ def check_close_controls(w: Walker, pack: int) -> tuple[int, int]:
     opens = 0
     for close_control in ("Esc", "backdrop", "Done"):
         row = pack_row(w)
-        open_btn = row.locator("form button:has-text('Open')")
+        open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         if open_btn.count() == 0 or not open_btn.is_enabled():
             w.ck(f"open for {close_control}", "Open button available", "missing or disabled", False)
             continue
@@ -601,13 +602,13 @@ def check_stale_second_open(w: Walker) -> None:
     rec2.attach(tab2)
     try:
         tab2.goto(w.base_url + w.sheet_url, wait_until="networkidle")
-        tab2.wait_for_load_state("networkidle")
+        tab2.locator('[data-wm-tab-key="inventory"]').click()
         row = (
             tab2.locator("tr")
             .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
             .first
         )
-        open_btn = row.locator("form button:has-text('Open')")
+        open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         w.ck("stale test: tab2 Open button present", "1", open_btn.count(), open_btn.count() == 1)
         # Tab 2 opens the remaining packs one at a time until the server has none.
         for n in range(pack):
@@ -633,10 +634,10 @@ def check_stale_second_open(w: Walker) -> None:
                 .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
                 .first
             )
-            open_btn = row.locator("form button:has-text('Open')")
+            open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         # pack now 0 on the server; main tab still shows a stale Open button.
         row = pack_row(w)
-        open_btn = row.locator("form button:has-text('Open')")
+        open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         stale_present = open_btn.count() == 1 and open_btn.is_enabled()
         w.ck(
             "stale test: main tab still shows Open button",
@@ -702,7 +703,7 @@ def check_enchanted_cache(w: Walker) -> None:
         .filter(has=page.locator(".wm-sheet-item-name").filter(has_text=CACHE_NAME))
         .first
     )
-    open_btn = row.locator("form button:has-text('Open')")
+    open_btn = row.locator(".wm-row-menu button:text-is('Open')")
     w.ck("cache Open button present", "1", open_btn.count(), open_btn.count() == 1)
     if open_btn.count() != 1:
         return
@@ -752,7 +753,7 @@ def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> li
     try:
         lib.login(page, base_url, "player2")
         page.goto(base_url + sheet_url, wait_until="networkidle")
-        open_buttons = page.locator("form button:has-text('Open')")
+        open_buttons = page.locator(".wm-row-menu button:text-is('Open')")
         rec.check(
             FLOW,
             page.url,

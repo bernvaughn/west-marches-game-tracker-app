@@ -8,7 +8,7 @@
         {% if r.item.retired %}{% include "components/badge.html" with text="Retired" %}{% endif %}
         {% if ac.badge %}{% include "components/badge.html" with text=ac.badge status="info" %}{% endif %}
         {% for pk, qty in junk.items %}{% if pk == r.item.pk %}{% if qty < r.owned %}<span class="wm-badge wm-badge--neutral">Junk &times;{{ qty }}</span>{% else %}{% include "components/badge.html" with text="Junk" %}{% endif %}{% endif %}{% endfor %}
-        {% if r.item.is_container and r.available > 0 and can_open_containers %}
+        {% if r.is_openable %}
           {% url 'characters:open_container' club.slug character.pk r.item.pk as open_url %}
           <form method="post" action="{{ open_url }}" hx-post="{{ open_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" hx-disabled-elt="find button" class="wm-open-pill-form no-print">{% csrf_token %}<button type="submit" class="wm-badge wm-badge--neutral wm-open-pill">{% include "components/icon.html" with name="box" %}Openable<span class="visually-hidden">: open {{ r.item.name }}</span></button></form>
         {% endif %}

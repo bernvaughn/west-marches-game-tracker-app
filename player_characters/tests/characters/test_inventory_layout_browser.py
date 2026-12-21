@@ -93,6 +93,7 @@ def _open_sheet(live_server, width, shot=None):
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
             if shot:
                 page.locator(".wm-sheet-inventory").screenshot(path=shot)
             rows = page.evaluate(MEASURE)
@@ -228,6 +229,7 @@ def test_many_tags_never_cover_the_name(transactional_db, live_server, width):
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
             rows = page.evaluate(MEASURE_TAGS)
         finally:
             browser.close()
@@ -295,6 +297,7 @@ def test_menu_works_by_keyboard(transactional_db, live_server):
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
             toggle = page.locator(".wm-sheet-inventory .wm-row-menu-toggle").first
             toggle.focus()
             page.keyboard.press("Enter")
@@ -326,8 +329,10 @@ MEASURE_OPEN = """
     const pills = [];
     for (const pill of row.querySelectorAll('.wm-badge, .wm-trait, .wm-trait-more')) {
       const r = pill.getBoundingClientRect();
+      const {fontFamily, fontSize, fontWeight, lineHeight} = getComputedStyle(pill);
       pills.push({
         cls: pill.className,
+        typography: [fontFamily, fontSize, fontWeight, lineHeight],
         text: pill.textContent.trim(),
         top: Math.round(r.top), bottom: Math.round(r.bottom),
         left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height),
@@ -377,7 +382,7 @@ def test_openable_and_junk_pills_do_not_overlap(transactional_db, live_server, w
     container, _ = Item.objects.get_or_create(
         club=character.club,
         name="Priest's Pack of the Deep Vault",
-        defaults={"is_container": True, "value_cp": 1},
+        defaults={"is_container": True, "value_cp": 1, "coins_min_cp": 1, "coins_max_cp": 2},
     )
     for tag_name in ("camp and food", "food and drink", "winter"):
         tag, _ = ItemTag.objects.get_or_create(club=character.club, name=tag_name)
@@ -428,6 +433,8 @@ def test_openable_and_junk_pills_do_not_overlap(transactional_db, live_server, w
     assert openable is not None, f"no Openable pill at {width}px: {row['pills']}"
     assert junk is not None, f"no Junk pill at {width}px: {row['pills']}"
 
+    assert row["pills"].index(openable) == row["pills"].index(junk) + 1
+    assert openable["typography"] == junk["typography"]
     assert not _overlaps(openable, junk), f"{width}px: Openable overlaps Junk"
     assert not _overlaps(openable, name), f"{width}px: Openable overlaps name"
     for tag in row["pills"]:
