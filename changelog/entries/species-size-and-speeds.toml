@@ -1,0 +1,3 @@
+summary = "On the species form you can now set the size, or the sizes a player can choose from, and the swim, fly and climb speeds."
+audience = "admin"
+stories = ["U845"]

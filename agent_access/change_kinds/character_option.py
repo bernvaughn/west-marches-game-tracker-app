@@ -5,6 +5,7 @@ follow the same rules as the club admin pages. Only a club admin's connection
 may propose them.
 """
 
+from character_options import movement
 from character_options.editions import BOTH, covers, edition_label
 from character_options.models import HIT_DICE
 
@@ -16,6 +17,7 @@ OPTION_TYPES = ("species", "classes", "backgrounds")
 HIT_DIE_VALUES = {value for value, _label in HIT_DICE}
 MAX_NAME = 60
 MAX_SORT = 2147483647
+SPECIES_KEYS = ("speed", "sizes", "speeds")
 CHANGED_MESSAGE = "This option changed since it was proposed. Open it again and re-propose."
 
 
@@ -37,6 +39,10 @@ def option_fields(slug, option) -> dict:
     }
     if slug == "classes":
         fields["hit_die"] = option.hit_die
+    if slug == "species":
+        fields["speed"] = option.speed
+        fields["sizes"] = list(option.sizes or [])
+        fields["speeds"] = dict(option.speeds or {})
     return fields
 
 
@@ -122,6 +128,58 @@ def _check_hit_die(slug, raw, errors):
     return True, raw
 
 
+def _check_species_fields(slug, raw, errors) -> dict:
+    """Return the cleaned species keys found in `raw`; add one error per bad key."""
+    cleaned = {}
+    for key, noun in (("speed", "a walking speed"), ("sizes", "sizes"), ("speeds", "other speeds")):
+        if key not in raw:
+            continue
+        if slug != "species":
+            errors[key] = f"Only a species has {noun}."
+            continue
+        value = raw[key]
+        if key == "speed":
+            if value is None or value == "":
+                cleaned[key] = None
+                continue
+            if isinstance(value, str) and value.strip().isdigit():
+                value = int(value.strip())
+            if not _is_whole(value) or not 0 <= value <= movement.MAX_FEET:
+                errors[key] = (
+                    f"Speed must be a whole number of feet from 0 to {movement.MAX_FEET}, "
+                    "or blank to clear."
+                )
+                continue
+            cleaned[key] = value
+            continue
+        try:
+            clean = movement.clean_sizes if key == "sizes" else movement.clean_speeds
+            cleaned[key] = clean(value)
+        except ValueError as exc:
+            errors[key] = str(exc)
+    return cleaned
+
+
+def _speed_text(value) -> str:
+    return "Not set" if value is None else f"{value} ft"
+
+
+def _sizes_text(value) -> str:
+    return movement.size_text(value) or "Not set"
+
+
+def _speeds_text(value) -> str:
+    parts = []
+    for kind, label in movement.SPEED_KINDS:
+        feet = (value or {}).get(kind)
+        if feet is None:
+            continue
+        parts.append(
+            f"{label} equal to walking speed" if feet == movement.WALK else f"{label} {feet} ft"
+        )
+    return ", ".join(parts) or "None"
+
+
 def _die_text(value) -> str:
     return "Not set" if value is None else f"d{value}"
 
@@ -142,7 +200,11 @@ def _unknown(raw, allowed, errors):
 def validate_create(club, raw: dict) -> dict:
     """Validate a create payload; collect every error and raise once."""
     errors = {}
-    _unknown(raw, {"option_type", "name", "sort_order", "edition", "hit_die"}, errors)
+    _unknown(
+        raw,
+        {"option_type", "name", "sort_order", "edition", "hit_die", *SPECIES_KEYS},
+        errors,
+    )
     slug = _check_type(raw.get("option_type"), errors)
     name = _check_name(raw.get("name"), errors)
     holder = _name_holder(club, slug, name) if name and slug else None
@@ -154,11 +216,13 @@ def validate_create(club, raw: dict) -> dict:
     hit_die = None
     if "hit_die" in raw:
         _ok, hit_die = _check_hit_die(slug, raw["hit_die"], errors)
+    species = _check_species_fields(slug, raw, errors)
     if errors:
         _fail(errors)
     cleaned = {"option_type": slug, "name": name}
     if hit_die is not None:
         cleaned["hit_die"] = hit_die
+    cleaned.update(species)
     if "edition" in raw:
         cleaned["edition"] = edition
     if "sort_order" in raw:
@@ -187,6 +251,11 @@ def apply_create(change, actor):
     if payload.get("hit_die") is not None:
         option.hit_die = payload["hit_die"]
         option.save(update_fields=["hit_die"])
+    species_keys = [key for key in SPECIES_KEYS if key in payload]
+    if species_keys:
+        for key in species_keys:
+            setattr(option, key, payload[key])
+        option.save(update_fields=species_keys)
     change.applied = option_fields(slug, option)
     change.target = option
     return option
@@ -226,6 +295,10 @@ def diff_create(change) -> list[DiffRow]:
     if payload["option_type"] == "classes":
         rows.append(DiffRow("Hit die", "—", _die_text(payload.get("hit_die"))))
         rows.append(DiffRow("Subclass choice", "—", f"{payload.get('name')} Subclass at level 3"))
+    if payload["option_type"] == "species":
+        rows.append(DiffRow("Speed", "—", _speed_text(payload.get("speed"))))
+        rows.append(DiffRow("Size", "—", _sizes_text(payload.get("sizes"))))
+        rows.append(DiffRow("Other speeds", "—", _speeds_text(payload.get("speeds"))))
     return rows
 
 
@@ -237,7 +310,16 @@ def validate_update(club, raw: dict) -> dict:
     errors = {}
     _unknown(
         raw,
-        {"option_type", "option_id", "name", "sort_order", "is_active", "edition", "hit_die"},
+        {
+            "option_type",
+            "option_id",
+            "name",
+            "sort_order",
+            "is_active",
+            "edition",
+            "hit_die",
+            *SPECIES_KEYS,
+        },
         errors,
     )
     slug = _check_type(raw.get("option_type"), errors)
@@ -253,9 +335,12 @@ def validate_update(club, raw: dict) -> dict:
                 f"No {_kind(slug).singular.lower()} with id {option_id} in this club."
             )
 
-    fields = [f for f in ("name", "sort_order", "is_active", "edition", "hit_die") if f in raw]
-    if not fields:
-        errors["fields"] = "Give at least one of name, sort_order, is_active, edition or hit_die."
+    names = ("name", "sort_order", "is_active", "edition", "hit_die", *SPECIES_KEYS)
+    if not any(f in raw for f in names):
+        errors["fields"] = (
+            "Give at least one of name, sort_order, is_active, edition, hit_die, "
+            "speed, sizes or speeds."
+        )
 
     cleaned_values = {}
     if "name" in raw:
@@ -276,6 +361,7 @@ def validate_update(club, raw: dict) -> dict:
         ok, hit_die = _check_hit_die(slug, raw["hit_die"], errors)
         if ok:
             cleaned_values["hit_die"] = hit_die
+    cleaned_values.update(_check_species_fields(slug, raw, errors))
     if "edition" in raw:
         edition = clean_edition(raw["edition"], errors)
         if edition is not None:
@@ -334,9 +420,10 @@ def _set_flags(option, values: dict) -> None:
         if values.get(key) is not None:
             setattr(option, key, values[key])
             fields.append(key)
-    if "hit_die" in values:
-        option.hit_die = values["hit_die"]
-        fields.append("hit_die")
+    for key in ("hit_die", *SPECIES_KEYS):
+        if key in values:
+            setattr(option, key, values[key])
+            fields.append(key)
     if fields:
         option.save(update_fields=fields)
 
@@ -402,6 +489,13 @@ def diff_update(change) -> list[DiffRow]:
         rows.append(
             DiffRow("Hit die", _die_text(before.get("hit_die")), _die_text(payload["hit_die"]))
         )
+    for key, label, text in (
+        ("speed", "Speed", _speed_text),
+        ("sizes", "Size", _sizes_text),
+        ("speeds", "Other speeds", _speeds_text),
+    ):
+        if key in payload:
+            rows.append(DiffRow(label, text(before.get(key)), text(payload[key])))
     return rows
 
 
