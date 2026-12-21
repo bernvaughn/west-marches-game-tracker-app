@@ -1,0 +1,3 @@
+summary = "Club admins can set up weapon mastery on a feature and choose which weapon categories it offers. The number of picks can be fixed or follow the class level table."
+audience = "admin"
+stories = ["U856"]

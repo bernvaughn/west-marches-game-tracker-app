@@ -30,6 +30,7 @@ from character_options.models import (
 )
 from character_options.services import content_delete_blocker
 from character_options.views import option_admin_required
+from items.weapons import WEAPON_CATEGORIES
 from spells.forms import FeatureSpellForm
 
 FEATURE_KIND = SimpleNamespace(singular="Feature", plural="Features")
@@ -93,7 +94,14 @@ def _summary(feature, subclasses=None):
         parts.append("Tools: " + ", ".join(rules.tool_label(k) for k in feature.grants_tools))
     if feature.choice_kind:
         kind = dict(rules.CHOICE_KINDS)[feature.choice_kind]
-        parts.append(f"Choose {feature.choice_count}: {kind}")
+        if feature.choice_count_kind == "table":
+            parts.append(f"Choose from the level table: {kind}")
+        else:
+            parts.append(f"Choose {feature.choice_count}: {kind}")
+        if feature.choice_kind == "mastery" and feature.choice_from:
+            labels = dict(WEAPON_CATEGORIES)
+            categories = ", ".join(labels.get(key, key) for key in feature.choice_from)
+            parts.append(f"Weapon categories: {categories}")
     if subclasses is not None:
         if subclasses:
             parts.append("Subclasses: " + ", ".join(s.name for s in subclasses))
