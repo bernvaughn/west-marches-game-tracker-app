@@ -172,6 +172,7 @@ def test_features_order_and_fields(call, secret, sources):
         "uses_count",
         "uses_ability",
         "recharge",
+        "recharge_dice",
         "resource",
         "level_table",
         "formulas",

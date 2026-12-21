@@ -1,0 +1,5 @@
+summary = "Agents can propose a feature use that comes back after a random number of long rests, such as 1d4, and read that dice on features."
+audience = "admin"
+stories = ["A118"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]
+agent_fields = ["list_option_features.recharge_dice"]
