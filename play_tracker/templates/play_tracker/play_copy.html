@@ -21,6 +21,7 @@
   <div role="tabpanel" id="pc-tab-track-panel" aria-labelledby="pc-tab-track" tabindex="0" data-wm-tabpanel{% if active_tab != "track" %} hidden{% endif %}>
     {% include "play_tracker/_pc_hp.html" %}
     {% include "play_tracker/_pc_states.html" %}
+    {% include "play_tracker/_pc_picks.html" %}
     {% include "play_tracker/_pc_boxes.html" with boxes=track_boxes %}
     {% include "play_tracker/_pc_rests.html" %}
   </div>
