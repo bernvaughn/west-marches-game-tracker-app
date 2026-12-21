@@ -4,7 +4,7 @@ import pytest
 
 from character_options import effects
 
-STORY = "U850"
+STORY = "U851"
 
 
 def one(**kw):

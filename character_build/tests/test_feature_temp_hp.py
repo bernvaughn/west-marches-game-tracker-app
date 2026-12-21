@@ -8,7 +8,7 @@ from character_build.build import FeatureRow
 from character_build.feature_numbers import for_row, temp_hp_gain
 from character_build.tests.test_feature_numbers import feature, state
 
-STORY = "U850"
+STORY = "U851"
 
 
 def temp(**kw):
