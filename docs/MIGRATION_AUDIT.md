@@ -19,10 +19,15 @@ v1.8.4, because the v1.9.0 deploy failed. The next audit starts from migrations 
 | `items.0024_item_tag_names_use_spaces` | 2026-12-19 | ok | |
 | `items.0027_mark_srd_items` | 2026-12-19 | ok | |
 
-Week 2 (2026-12-21) covers the 3 data migrations added since v1.9.0.
+Week 2 (2026-12-21) covers one new data migration since v1.9.0, plus 4 re-audited or schema
+migrations. No migration file changed.
 
 | Migration | Date | Result | Note |
 | --- | --- | --- | --- |
-| `character_build.0005_add_armor_options` | 2026-12-21 | ok | |
-| `character_options.0010_additional_features` | 2026-12-21 | hardened | Helper copied into the migration. |
-| `items.0028_additional_item_tags` | 2026-12-21 | ok | |
+| `player_characters.0027_character_portrait_keys` | 2026-12-21 | ok | Uses `apps.get_model` only. Safe to run twice. Has a reverse. Test: `test_portrait_key_migration.py`. |
+| `character_build.0004_move_perception_bonus` | 2026-12-21 | hardened | It called live app code before #1677 and no longer does. New test: `test_migration_0004_branches.py`. |
+| `character_build.0008_remove_characterchoice_character_build_choice_at_most_one_value_and_more` | 2026-12-21 | ok | New check is the old one plus `weapon IS NULL`. Old rows have a null `weapon`. |
+| `items.0028_item_weapon_fields` | 2026-12-21 | ok | New columns default to blank or null and pass both checks. Test: `test_weapon_migration.py`. |
+| `spells.0003_featurespell_option` | 2026-12-21 | ok | Old rows have a null `option` and stay unique on (feature, spell). |
+
+The next audit starts from migrations added after commit `fca3e83d`.
