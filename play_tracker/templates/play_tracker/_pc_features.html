@@ -1,3 +1,13 @@
+{% if tracker.reference.masteries %}
+<section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-masteries">
+  <h3 id="pc-masteries" class="wm-sheet-box-title">Weapon mastery</h3>
+  <ul class="list-unstyled mb-0">
+    {% for mastery in tracker.reference.masteries %}
+    <li><strong>{{ mastery.weapon }}</strong>: {{ mastery.property }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% for label, entries in feature_groups %}
 <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-features-{{ forloop.counter }}">
   <h3 id="pc-features-{{ forloop.counter }}" class="wm-sheet-box-title">{{ label }}</h3>
