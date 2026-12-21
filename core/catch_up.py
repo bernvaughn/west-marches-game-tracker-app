@@ -263,6 +263,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_weapon_mastery",
+        "seed_srd_features",
+        _d("2026-12-21"),
+        "Weapon mastery choices on SRD Weapon Mastery features",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "srd_spells",
         "seed_srd_spells",
         _d("2026-12-19"),

@@ -96,7 +96,7 @@ def test_open_pack_close_x_refreshes_inventory(transactional_db, live_server):
 
 
 @pytest.mark.browser
-@pytest.mark.story("U861")
+@pytest.mark.story("U863")
 def test_openable_marker_opens_the_pack(transactional_db, live_server):
     """Tapping the Openable pill opens Priest's Pack with the existing flow.
 

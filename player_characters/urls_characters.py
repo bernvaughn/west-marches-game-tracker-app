@@ -108,5 +108,6 @@ urlpatterns = [
     path("<int:pk>/archive/", character_archive.archive, name="archive"),
     path("<int:pk>/unarchive/", character_archive.unarchive, name="unarchive"),
     path("<int:pk>/xp/", character_xp.add_xp, name="xp_add"),
+    path("<int:pk>/xp/adjust/", character_xp.adjust_xp_view, name="xp_adjust"),
     path("<int:pk>/level-up/", character_xp.level_up, name="level_up"),
 ]

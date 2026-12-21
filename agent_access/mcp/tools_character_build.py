@@ -43,7 +43,7 @@ _SOURCES = {
 def _pick_value(pick):
     if pick.skill:
         return pick.skill
-    return pick.feat_id or pick.option_id or pick.subclass_id
+    return pick.feat_id or pick.option_id or pick.subclass_id or pick.weapon_id
 
 
 def _sheet_numbers(sheet) -> list[dict[str, Any]]:
@@ -510,7 +510,7 @@ def list_option_features(
     Each row: feature_id, source_type, source_id, source_name, name, level,
     description, sort_order, is_active, is_srd, srd_edited, edition, grants_skills, grants_saves,
     grants_tools,
-    choice_kind, choice_count, choice_from, class_role, uses_kind, uses_count,
+    choice_kind, choice_count, choice_count_kind, choice_from, class_role, uses_kind, uses_count,
     uses_ability, recharge, recharge_dice, resource, level_table, formulas, effects, subclasses,
     options and spells.
     Each spell grant has spell_id, name, spell_level, level, always_prepared and option
@@ -610,6 +610,7 @@ def list_option_features(
                 "grants_tools": list(f.grants_tools or []),
                 "choice_kind": f.choice_kind,
                 "choice_count": f.choice_count,
+                "choice_count_kind": f.choice_count_kind,
                 "choice_from": list(f.choice_from or []),
                 "class_role": f.class_role,
                 "uses_kind": f.uses_kind,

@@ -352,7 +352,7 @@ def extra_fixtures(password=None):
     from django.utils import timezone
 
     from accounts.models import Club, Membership
-    from character_options.models import OptionFeature
+    from character_options.models import CharacterClass, OptionFeature
     from newsletter.access import get_or_create_draft
     from newsletter.document import freeze
     from newsletter.models import NewsletterIssue
@@ -361,6 +361,21 @@ def extra_fixtures(password=None):
     from spells.models import FeatureSpell, Spell
 
     club = Club.objects.get(slug="demo")
+    OptionFeature.objects.get_or_create(
+        club=club,
+        character_class=CharacterClass.objects.get(club=club, name="Fighter"),
+        name="Melee Weapon Mastery",
+        edition="2024",
+        defaults={
+            "choice_kind": "mastery",
+            "choice_count_kind": "table",
+            "choice_from": ["simple_melee", "martial_melee"],
+            "level_table": {
+                "columns": ["Masteries"],
+                "rows": [{"level": 1, "values": ["3"]}, {"level": 4, "values": ["4"]}],
+            },
+        },
+    )
     feature = OptionFeature.objects.get(
         club=club, subclass__name="Draconic Bloodline", name="Dragon Ancestor", edition="2014"
     )
@@ -512,6 +527,9 @@ def demo_objects() -> SimpleNamespace:
         adventure=DowntimeAction.objects.get(club=club, name="Explore the old watchtower"),
         play_session=play_session,
         character_class=character_class,
+        mastery_feature=OptionFeature.objects.get(
+            club=club, character_class__name="Fighter", name="Melee Weapon Mastery", edition="2024"
+        ),
         species_feature=OptionFeature.objects.get(
             club=club, species__name="Dragonborn", name="Draconic Ancestry", edition="2024"
         ),
@@ -728,6 +746,7 @@ EXCLUDED = {
     "character_options:custom_keep": "POST only.",
     "character_options:custom_dismiss": "POST only.",
     "characters:xp_add": "POST only.",
+    "characters:xp_adjust": "POST only.",
     "characters:level_up": "POST only.",
     "character_options:restore": "POST only.",
     "character_options:move": "POST only.",
@@ -1166,6 +1185,22 @@ def _build_pages() -> list[Page]:
             lambda d: reverse(
                 "character_options:feature_list",
                 args=[d.slug, "classes", d.character_class.pk],
+            ),
+        ),
+        P(
+            "options-weapon-mastery-feature",
+            "club_admin",
+            lambda d: (
+                reverse(
+                    "character_options:feature_edit",
+                    args=[
+                        d.slug,
+                        "classes",
+                        d.mastery_feature.character_class_id,
+                        d.mastery_feature.pk,
+                    ],
+                )
+                + "#feature-choice"
             ),
         ),
         P(

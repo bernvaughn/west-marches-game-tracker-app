@@ -13,7 +13,7 @@ from items.opening import open_container
 from items.tests.factories import add_slot, make_coin_bag, make_container
 from ledger.services import Line, record
 
-pytestmark = [pytest.mark.story("U861"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U863"), pytest.mark.django_db]
 
 
 def open_url(club, character, item):

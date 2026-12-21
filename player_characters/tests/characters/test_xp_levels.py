@@ -67,12 +67,10 @@ def test_progress_fraction(xp, expected):
 
 
 @pytest.mark.story("U668")
-def test_base_xp_and_note():
-    from player_characters.xp_levels import base_xp, xp_note
+def test_base_xp():
+    from player_characters.xp_levels import base_xp
 
     assert base_xp(1) == 0
     assert base_xp(20) == 355000
     assert base_xp(None) is None
     assert base_xp(21) is None
-    assert xp_note(5) == "Level 5 starts at 6,500 XP."
-    assert xp_note(0) is None

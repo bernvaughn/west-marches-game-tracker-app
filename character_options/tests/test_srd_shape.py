@@ -57,6 +57,7 @@ def _feature_errors(label, features, allow_subclass_choice):
             "grants_saves": list(feature.grants_saves),
             "choice_kind": feature.choice_kind,
             "choice_count": feature.choice_count,
+            "choice_count_kind": feature.choice_count_kind,
             "choice_from": list(feature.choice_from),
             "class_role": feature.class_role,
             "uses_kind": feature.uses_kind,

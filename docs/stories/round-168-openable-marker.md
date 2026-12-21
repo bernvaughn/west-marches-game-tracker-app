@@ -1,6 +1,6 @@
-## Round 166: Openable marker on inventory items that can be opened (2026-12-21)
+## Round 168: Openable marker on inventory items that can be opened (2026-12-21)
 
-**U861 Show an "Openable" marker on inventory items that can be opened.** As a player, I want an Openable pill on the container items in my inventory, so that I can open a container straight from its sheet row instead of opening the row menu. *(player_characters)*
+**U863 Show an "Openable" marker on inventory items that can be opened.** As a player, I want an Openable pill on the container items in my inventory, so that I can open a container straight from its sheet row instead of opening the row menu. *(player_characters)*
 
 - An unopened container shows an Openable button in the compact (390 px) and full (1280 px) rows, after the Junk pill. A non-container never shows it.
 - Tapping it opens the container with the existing open flow and reveal screen. No open logic changes.

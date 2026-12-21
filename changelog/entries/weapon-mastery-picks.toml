@@ -1,0 +1,3 @@
+summary = "You can pick the weapon kinds your character has mastered on the choices page. Each weapon's mastery property appears on the character sheet."
+audience = "everyone"
+stories = ["U854", "U855"]

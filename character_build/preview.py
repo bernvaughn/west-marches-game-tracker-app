@@ -23,6 +23,7 @@ from character_options.models import (
     Species,
     Subclass,
 )
+from items.models import Item
 from player_characters.classes import ClassRow, multiclassing_enabled
 from player_characters.models import Character
 from player_characters.sheet import format_modifier
@@ -34,7 +35,7 @@ from .models import CharacterChoice, HitPointLevel
 _SCORE_KEYS = dict(
     zip(("str", "dex", "con", "int", "wis", "cha"), ability_methods.ability_keys(), strict=True)
 )
-_VALUE_MODELS = {"feat": Feat, "option": FeatureOption, "subclass": Subclass}
+_VALUE_MODELS = {"feat": Feat, "option": FeatureOption, "subclass": Subclass, "mastery": Item}
 
 
 @dataclass(frozen=True)
@@ -199,7 +200,7 @@ def to_params(inp):
 
 
 def _pick_value(pick):
-    return pick.skill or pick.feat_id or pick.option_id or pick.subclass_id
+    return pick.skill or pick.feat_id or pick.option_id or pick.subclass_id or pick.weapon_id
 
 
 def from_character(character):
@@ -280,7 +281,8 @@ def _lookup(club, model, ids):
 def _visible(row, scope, edition, warnings):
     if row is None or scope is Scope.STAFF:
         return row
-    if not row.is_active:
+    active = not row.retired if isinstance(row, Item) else row.is_active
+    if not active:
         warnings.append(f"{row.name} is archived and was left out.")
         return None
     if getattr(row, "edition", "") not in ("", edition):

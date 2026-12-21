@@ -372,7 +372,7 @@ def _overlaps(a, b):
 
 
 @pytest.mark.browser
-@pytest.mark.story("U861")
+@pytest.mark.story("U863")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_openable_and_junk_pills_do_not_overlap(transactional_db, live_server, width):
     """Openable and Junk sit beside a long tagged name without overlap or clipping."""

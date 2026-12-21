@@ -202,7 +202,11 @@ class OutsideRewardsDismissal(models.Model):
 
 
 class SelfXP(AppendOnlyModel):
-    """XP a player added on the sheet for a session. Append-only."""
+    """A signed XP change made by a player. Append-only."""
+
+    class Kind(models.TextChoices):
+        ADDED = "added"
+        CORRECTED = "corrected"
 
     club_path = "character__club"
 
@@ -216,7 +220,10 @@ class SelfXP(AppendOnlyModel):
         on_delete=models.PROTECT,
         related_name="+",
     )
-    amount = models.PositiveIntegerField()
+    kind = models.CharField(
+        max_length=10, choices=Kind.choices, default=Kind.ADDED, db_default=Kind.ADDED
+    )
+    amount = models.IntegerField()
     added_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -228,4 +235,4 @@ class SelfXP(AppendOnlyModel):
         ordering = ["-created", "-id"]
 
     def __str__(self):
-        return f"{self.character} added {self.amount} XP"
+        return f"{self.character} {self.get_kind_display().lower()} XP ({self.amount:+d})"
