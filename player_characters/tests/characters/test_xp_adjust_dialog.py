@@ -8,7 +8,7 @@ from django.urls import reverse
 from player_characters.models import Character
 from rewards.models import SelfXP
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U863")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U864")]
 HTMX = {"HTTP_HX_REQUEST": "true"}
 
 

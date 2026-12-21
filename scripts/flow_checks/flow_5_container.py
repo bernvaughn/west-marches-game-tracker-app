@@ -46,6 +46,11 @@ from scripts.flow_checks.flow_3_quest import (  # noqa: E402
 FLOW = "flow_5_container"
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")
 CLUB_HOME = "/c/demo/"
+INVENTORY_TAB = '[data-wm-tab-key="inventory"]'
+# The favourite star sits inside the name and adds accessible text.
+INVENTORY_JS = SHEET_JS.replace(
+    ".wm-item-symbol, .wm-item-info", ".wm-item-symbol, .wm-item-info, .wm-fav-mark"
+)
 
 # Explorer's Pack contents (pack_seeding.PACKS): 8 fixed slots, chance 100.
 PACK_CONTENTS = [
@@ -192,6 +197,7 @@ class Walker:
             page.locator('#site-menu a:text-is("My character")').first.click()
         page.wait_for_load_state("networkidle")
         self.sheet_url = page.evaluate("location.pathname")
+        page.locator(INVENTORY_TAB).click()
 
     def wait_for_modal(self, timeout: float = 15.0) -> bool:
         modal = self.page.locator("#app-modal.show")
@@ -204,7 +210,7 @@ class Walker:
     # -- reading ---------------------------------------------------------
 
     def read_sheet(self) -> dict:
-        data = self.page.evaluate(SHEET_JS)
+        data = self.page.evaluate(INVENTORY_JS)
         items: dict[str, int | None] = {}
         for row in data["rows"]:
             qty = first_int(row["inline"] if row["inline"] else row["owned"])
@@ -241,6 +247,12 @@ class Walker:
         return [el.inner_text() for el in self.reveal_items().all()]
 
 
+def reload_inventory(page):
+    response = page.reload(wait_until="networkidle")
+    page.locator(INVENTORY_TAB).click()
+    return response
+
+
 def open_row_menu(item):
     """Open the Actions menu of the inventory row that holds `item`, so the item can be clicked."""
     item.locator("xpath=ancestor::tr[1]").locator(".wm-row-menu-toggle").click()
@@ -249,7 +261,7 @@ def open_row_menu(item):
 
 def open_form(row):
     """The Open form on a row. The favourite star form is a second form on the same row."""
-    return row.locator("form:has(button:has-text('Open'))")
+    return row.locator(".wm-row-menu form:has(button:text-is('Open'))")
 
 
 def pack_row(w: Walker):
@@ -288,7 +300,7 @@ def check_sheet_baseline(w: Walker) -> dict:
     )
     # Open button on the pack row: aria-label.
     row = pack_row(w)
-    open_btn = row.locator("form button:has-text('Open')")
+    open_btn = row.locator(".wm-row-menu button:text-is('Open')")
     w.open_url = open_form(row).get_attribute("action")
     w.ck(
         "Open button present on the pack row",
@@ -324,7 +336,7 @@ def check_favourite_star(w: Walker) -> None:
             star().get_attribute("aria-pressed"),
             star().get_attribute("aria-pressed") == want,
         )
-        page.reload(wait_until="networkidle")
+        reload_inventory(page)
         w.ck(
             f"favourite star {step}: state after reload",
             want,
@@ -353,7 +365,7 @@ def check_open_and_reveal(w: Walker) -> int:
     """
     page = w.page
     row = pack_row(w)
-    open_btn = row.locator("form button:has-text('Open')")
+    open_btn = row.locator(".wm-row-menu button:text-is('Open')")
     open_row_menu(open_btn.first)
     w.ck("Open button enabled", "enabled", open_btn.is_enabled(), open_btn.is_enabled())
     open_btn.first.click()
@@ -494,7 +506,7 @@ def check_close_controls(w: Walker, pack: int) -> tuple[int, int]:
     opens = 0
     for close_control in ("Esc", "backdrop", "Done"):
         row = pack_row(w)
-        open_btn = row.locator("form button:has-text('Open')")
+        open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         if open_btn.count() == 0 or not open_btn.is_enabled():
             w.ck(f"open for {close_control}", "Open button available", "missing or disabled", False)
             continue
@@ -556,7 +568,7 @@ def check_reload_and_ledger(w: Walker, base: dict, opens: int) -> None:
     ``opens``.
     """
     page = w.page
-    resp = page.reload(wait_until="networkidle")
+    resp = reload_inventory(page)
     status = resp.status if resp else None
     w.ck("sheet reload", "2xx/3xx", status, status is not None and 200 <= status < 400)
     sheet = w.read_sheet()
@@ -601,13 +613,13 @@ def check_stale_second_open(w: Walker) -> None:
     rec2.attach(tab2)
     try:
         tab2.goto(w.base_url + w.sheet_url, wait_until="networkidle")
-        tab2.wait_for_load_state("networkidle")
+        tab2.locator(INVENTORY_TAB).click()
         row = (
             tab2.locator("tr")
             .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
             .first
         )
-        open_btn = row.locator("form button:has-text('Open')")
+        open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         w.ck("stale test: tab2 Open button present", "1", open_btn.count(), open_btn.count() == 1)
         # Tab 2 opens the remaining packs one at a time until the server has none.
         for n in range(pack):
@@ -627,16 +639,16 @@ def check_stale_second_open(w: Walker) -> None:
             tab2.wait_for_timeout(700)
             tab2.locator("#app-modal .btn-close").first.click()
             wait_until(lambda: tab2.locator("#app-modal.show").count() == 0, 10, 0.2)
-            tab2.reload(wait_until="networkidle")
+            reload_inventory(tab2)
             row = (
                 tab2.locator("tr")
                 .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
                 .first
             )
-            open_btn = row.locator("form button:has-text('Open')")
+            open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         # pack now 0 on the server; main tab still shows a stale Open button.
         row = pack_row(w)
-        open_btn = row.locator("form button:has-text('Open')")
+        open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         stale_present = open_btn.count() == 1 and open_btn.is_enabled()
         w.ck(
             "stale test: main tab still shows Open button",
@@ -665,7 +677,7 @@ def check_stale_second_open(w: Walker) -> None:
             page.locator("#app-modal .btn-close").first.click()
             w.wait_for_modal_closed()
             # reload the stale tab so it re-reads from the server (pack now 0)
-            page.reload(wait_until="networkidle")
+            reload_inventory(page)
             new_problems = w.rec.since(mark)
             w.ck(
                 "stale test: no 5xx and inventory unchanged",
@@ -680,7 +692,7 @@ def check_stale_second_open(w: Walker) -> None:
 
 def check_no_leave_behind(w: Walker) -> None:
     """The open path leaves nothing behind (#1012 applies to consume only)."""
-    w.page.reload(wait_until="networkidle")
+    reload_inventory(w.page)
     sheet = w.read_sheet()
     names = list(sheet["items"])
     gone = "Explorer's Pack" not in names or not sheet["items"].get("Explorer's Pack")
@@ -702,7 +714,7 @@ def check_enchanted_cache(w: Walker) -> None:
         .filter(has=page.locator(".wm-sheet-item-name").filter(has_text=CACHE_NAME))
         .first
     )
-    open_btn = row.locator("form button:has-text('Open')")
+    open_btn = row.locator(".wm-row-menu button:text-is('Open')")
     w.ck("cache Open button present", "1", open_btn.count(), open_btn.count() == 1)
     if open_btn.count() != 1:
         return
@@ -723,7 +735,7 @@ def check_enchanted_cache(w: Walker) -> None:
     )
     page.locator("#app-modal a:has-text('Done')").first.click()
     page.wait_for_load_state("networkidle")
-    page.reload(wait_until="networkidle")
+    reload_inventory(page)
     items = w.read_sheet()["items"]
     w.ck(
         "after reload: Longsword +1 is 1",
@@ -752,7 +764,7 @@ def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> li
     try:
         lib.login(page, base_url, "player2")
         page.goto(base_url + sheet_url, wait_until="networkidle")
-        open_buttons = page.locator("form button:has-text('Open')")
+        open_buttons = page.locator(".wm-row-menu button:text-is('Open')")
         rec.check(
             FLOW,
             page.url,

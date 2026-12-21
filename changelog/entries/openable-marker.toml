@@ -1,0 +1,3 @@
+summary = "Unopened containers show an Openable pill on the character sheet. Tapping it opens the container with the existing reveal screen, and the pill is gone once the container is opened or used up."
+audience = "everyone"
+stories = ["U863"]
