@@ -8,9 +8,36 @@ from django.urls import reverse
 from player_characters import portraits
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
-SETS = ("firbolg", "genasi", "shifter", "warforged")
-NEW_KEYS = tuple(f"{species}_{number}" for species in SETS for number in range(1, 6))
 BANNED = ("stroke", "style=", "class=", "transform", "<text")
+KEYS = tuple(s.key for s in portraits.SILHOUETTES)
+SPECIES = tuple(key for key, _ in portraits.SPECIES_SETS)
+SRD_SPECIES = (
+    "dragonborn",
+    "dwarf",
+    "elf",
+    "gnome",
+    "goliath",
+    "half_elf",
+    "half_orc",
+    "halfling",
+    "human",
+    "orc",
+    "tiefling",
+)
+MORE_SPECIES = (
+    "aasimar",
+    "changeling",
+    "kalashtar",
+    "khoravar",
+    "firbolg",
+    "genasi",
+    "shifter",
+    "warforged",
+    "aarakocra",
+    "kenku",
+    "tabaxi",
+    "tortle",
+)
 
 
 def read(key):
@@ -25,14 +52,21 @@ def path_data(key):
     return root, list(root)
 
 
-@pytest.mark.story("U833")
-def test_keys_are_in_registry():
-    keys = {s.key for s in portraits.SILHOUETTES}
-    assert set(NEW_KEYS) <= keys
+def path_d(key):
+    return path_data(key)[1][0].get("d")
 
 
-@pytest.mark.story("U833")
-@pytest.mark.parametrize("key", NEW_KEYS)
+@pytest.mark.story("U604", "U814", "U833")
+def test_registry_has_every_species_set():
+    assert set(SRD_SPECIES) | set(MORE_SPECIES) <= set(SPECIES)
+    expected = {
+        f"{species}_{number}" for species in SRD_SPECIES + MORE_SPECIES for number in range(1, 6)
+    }
+    assert expected <= set(KEYS)
+
+
+@pytest.mark.story("U604", "U814", "U833")
+@pytest.mark.parametrize("key", KEYS)
 def test_file_is_a_single_path_svg(key):
     text = read(key)
     assert len(text.encode()) < 6000
@@ -52,10 +86,10 @@ def test_file_is_a_single_path_svg(key):
     assert art.get("fill-rule") == "evenodd"
 
 
-@pytest.mark.story("U833")
-@pytest.mark.parametrize("key", NEW_KEYS)
+@pytest.mark.story("U604", "U814", "U833")
+@pytest.mark.parametrize("key", KEYS)
 def test_path_stays_in_the_frame(key):
-    d = path_data(key)[1][0].get("d")
+    d = path_d(key)
     assert re.fullmatch(r"[MLCQZ0-9.,\s-]+", d)
     assert d.count("Z") >= 2
     nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", d)]
@@ -64,33 +98,27 @@ def test_path_stays_in_the_frame(key):
     assert 0 <= min(ys) and max(ys) == 160
 
 
-@pytest.mark.story("U833")
-def test_new_paths_differ():
-    paths = {path_data(key)[1][0].get("d") for key in NEW_KEYS}
-    assert len(paths) == len(NEW_KEYS)
+@pytest.mark.story("U604", "U814", "U833")
+def test_every_portrait_has_its_own_path():
+    owner = {}
+    for key in KEYS:
+        d = path_d(key)
+        assert d not in owner, f"{key} copies {owner.get(d)}"
+        owner[d] = key
 
 
-@pytest.mark.story("U833")
-@pytest.mark.parametrize("species", SETS)
-def test_each_species_has_five_rows_and_files(species):
+@pytest.mark.story("U814", "U833")
+@pytest.mark.parametrize("species", SPECIES)
+def test_species_has_five_rows_and_files(species):
     entries = portraits.in_set(species)
     assert [entry.key for entry in entries] == [f"{species}_{number}" for number in range(1, 6)]
     for entry in entries:
         assert finders.find(entry.static_path), entry.key
 
 
-@pytest.mark.story("U833")
-def test_new_species_do_not_copy_other_sets():
-    others = set()
-    for set_key in ("goliath", "half_orc", "orc", "human", "elf"):
-        others |= {path_data(entry.key)[1][0].get("d") for entry in portraits.in_set(set_key)}
-    for key in NEW_KEYS:
-        assert path_data(key)[1][0].get("d") not in others
-
-
-@pytest.mark.story("U833")
+@pytest.mark.story("U814", "U833")
 @pytest.mark.django_db
-@pytest.mark.parametrize("species", SETS)
+@pytest.mark.parametrize("species", SPECIES)
 def test_character_edit_offers_all_five_portraits(club, character, player, login, species):
     character.species = dict(portraits.SPECIES_SETS)[species]
     character.save(update_fields=["species"])
