@@ -4,19 +4,28 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.vary import vary_on_headers
 
+from accounts.htmx import htmx_or_redirect, is_htmx
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters import classes
 from player_characters.access import owns_character
 from player_characters.life import can_act
 from player_characters.models import Character
-from player_characters.xp_adjust import ACTIONS, MAX_XP_STEP, BlankXPError, XPError, adjust_xp
-from player_characters.xp_levels import level_for_xp
+from player_characters.xp_adjust import (
+    ACTIONS,
+    MAX_XP_STEP,
+    BlankXPError,
+    XPError,
+    adjust_xp,
+    new_total,
+)
+from player_characters.xp_levels import level_for_xp, standing
 
 
 class AddXPForm(forms.Form):
@@ -43,7 +52,7 @@ def add_xp(request, club_slug, pk):
             character, action="add", amount=xp_to_add, user=request.user, club=request.club
         )
     except BlankXPError:
-        messages.error(request, "Set starting XP in the edit form first.")
+        messages.error(request, "Set starting XP in Adjust XP first.")
     except XPError as exc:
         messages.error(request, str(exc))
     else:
@@ -63,38 +72,88 @@ class AdjustXPForm(forms.Form):
 
 
 @club_member_required
-@require_POST
+@require_http_methods(["GET", "POST"])
+@vary_on_headers("HX-Request")
 def adjust_xp_view(request, club_slug, pk):
-    """Apply an XP change requested by the owner."""
+    """Preview or apply an XP change requested by the owner."""
     character = club_get_object_or_404(request, Character, pk=pk)
     if not owns_character(request.user, character) or not can_act(character):
         raise PermissionDenied
 
+    if request.method == "GET":
+        if not is_htmx(request):
+            return _redirect_back(request, club_slug, pk)
+        data = request.GET
+        form = AdjustXPForm(data)
+        total = None
+        errors = []
+        if data.get("amount"):
+            if form.is_valid():
+                try:
+                    total = new_total(character.xp, **form.cleaned_data)
+                except XPError as exc:
+                    errors = [str(exc)]
+            else:
+                errors = [error for field in (form.errors or {}).values() for error in field]
+        return _adjust_modal(request, character, data, errors=errors, total=total)
+
     form = AdjustXPForm(request.POST)
     if not form.is_valid():
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, error)
-        return _redirect_back(request, club_slug, pk)
-
-    action = form.cleaned_data["action"]
-    amount = form.cleaned_data["amount"]
-    try:
-        _, total = adjust_xp(
-            character, action=action, amount=amount, user=request.user, club=request.club
-        )
-    except XPError as exc:
-        messages.error(request, str(exc))
+        errors = [error for field in (form.errors or {}).values() for error in field]
     else:
-        messages.success(
-            request,
-            {
-                "add": f"Added {amount:,} XP. Total: {total:,}.",
-                "subtract": f"Took off {amount:,} XP. Total: {total:,}.",
-                "set": f"Set XP to {total:,}.",
-            }[action],
-        )
+        action = form.cleaned_data["action"]
+        amount = form.cleaned_data["amount"]
+        try:
+            _, total = adjust_xp(
+                character, action=action, amount=amount, user=request.user, club=request.club
+            )
+        except XPError as exc:
+            character.refresh_from_db(fields=["xp", "level"])
+            errors = [str(exc)]
+        else:
+            messages.success(
+                request,
+                {
+                    "add": f"Added {amount:,} XP. Total: {total:,}.",
+                    "subtract": f"Took off {amount:,} XP. Total: {total:,}.",
+                    "set": f"Set XP to {total:,}.",
+                }[action],
+            )
+            return htmx_or_redirect(request, _next_url(request, club_slug, pk))
+
+    if is_htmx(request):
+        return _adjust_modal(request, character, request.POST, errors=errors)
+    for error in errors:
+        messages.error(request, error)
     return _redirect_back(request, club_slug, pk)
+
+
+def _adjust_modal(request, character, data, *, errors, total=None):
+    xp_standing = standing(character.xp, character.level)
+    default_action = "set" if character.xp is None else "add"
+    default_amount = xp_standing["start"] if character.xp is None else ""
+    if "action" not in data and not errors and character.xp is None:
+        total = default_amount
+
+    unlock_level = None
+    if total is not None and character.level is not None:
+        preview_level = level_for_xp(total)
+        if preview_level > character.level:
+            unlock_level = preview_level
+    return render(
+        request,
+        "player_characters/characters/_xp_adjust_modal.html",
+        {
+            "character": character,
+            "standing": xp_standing,
+            "action": data.get("action", default_action) if character.xp is not None else "set",
+            "amount": data.get("amount", default_amount),
+            "next": data.get("next", ""),
+            "errors": errors,
+            "total": total,
+            "unlock_level": unlock_level,
+        },
+    )
 
 
 @club_member_required
@@ -112,7 +171,7 @@ def level_up(request, club_slug, pk):
 
     posted_level = int(level_str)
     if character.xp is None:
-        messages.error(request, "Set starting XP in the edit form first.")
+        messages.error(request, "Set starting XP in Adjust XP first.")
         return _redirect_back(request, club_slug, pk)
 
     xp_level = level_for_xp(character.xp)
