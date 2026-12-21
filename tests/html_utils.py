@@ -9,6 +9,8 @@ content.
 
 from bs4 import BeautifulSoup
 
+from core.once import ONCE_FIELD
+
 # Direct attribute names whose values hold CSRF tokens (random per-request text).
 _CSRF_ATTRS = ("hx-headers", "data-csrf-token")
 
@@ -22,7 +24,7 @@ def _strip_attr_values(soup, attr_names):
 
 
 def strip_tokens(content):
-    """Return HTML with CSRF tokens, nonces, and script/style bodies removed.
+    """Return HTML with CSRF tokens, once tokens, nonces, and script/style bodies removed.
 
     The markup is preserved; only values that can contain random text are
     blanked out. Accepts a response, bytes, or str.
@@ -39,6 +41,11 @@ def strip_tokens(content):
 
     # Blank out the value of csrfmiddlewaretoken inputs (name=csrfmiddlewaretoken).
     for tag in soup.find_all("input", attrs={"name": "csrfmiddlewaretoken"}):
+        tag["value"] = ""
+
+    # Blank out the value of once-token inputs (name=once_token). The one-time
+    # form token is random per render, so it can hold a short word by chance.
+    for tag in soup.find_all("input", attrs={"name": ONCE_FIELD}):
         tag["value"] = ""
 
     # Blank out nonce values.

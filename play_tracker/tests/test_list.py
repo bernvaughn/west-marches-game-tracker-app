@@ -10,6 +10,7 @@ from accounts.models import Membership
 from play_tracker.models import PlayCopy
 from play_tracker.tests import factories
 from play_tracker.tracker import tracker_for
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U768")]
 
@@ -53,7 +54,7 @@ def test_list_newest_first_and_hides_deleted(club, wiz, login, player):
     response = login(player).get(_url("list", club, wiz.pk))
     assert response.status_code == 200
     assert list(response.context["copies"]) == [b, a]
-    assert b"Gone" not in response.content
+    assert "Gone" not in strip_tokens(response)
 
 
 def test_list_access(club, wiz, login, player, game_master, club_admin, other_player):
