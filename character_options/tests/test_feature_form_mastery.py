@@ -82,3 +82,30 @@ def test_fixed_mastery_count_keeps_the_number_in_the_summary(club, club_admin, l
     assert client.post(url("create", club, "classes", fighter), data).status_code == 302
     listing = client.get(url("list", club, "classes", fighter))
     assert "Choose 2: Weapon mastery" in listing.content.decode()
+
+
+def test_admin_removes_mastery_with_categories_still_in_post(club, club_admin, login, fighter):
+    client = login(club_admin)
+    assert client.post(url("create", club, "classes", fighter), mastery_data()).status_code == 302
+    feature = OptionFeature.objects.get(character_class=fighter)
+
+    edit_url = url("edit", club, "classes", fighter, feature.pk)
+    # The hidden mastery checkboxes still submit the selected categories.
+    data = mastery_data(choice_kind="", choice_count_kind="fixed", choice_count="0")
+    response = client.post(edit_url, data)
+    assert response.status_code == 302, response.context["form"].errors
+    feature.refresh_from_db()
+    assert feature.choice_kind == ""
+    assert feature.choice_count_kind == "fixed"
+    assert feature.choice_count == 0
+    assert feature.choice_from == []
+
+
+def test_admin_sees_invalid_mastery_category_error(club, club_admin, login, fighter):
+    response = login(club_admin).post(
+        url("create", club, "classes", fighter),
+        mastery_data(choice_from_weapons=["invalid_category"]),
+    )
+    assert response.status_code == 200
+    assert "choice_from_weapons" in response.context["form"].errors
+    assert not OptionFeature.objects.filter(character_class=fighter).exists()

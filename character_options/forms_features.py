@@ -409,12 +409,11 @@ class FeatureForm(forms.Form):
             return list(data.get("choice_from_skills") or []) + list(
                 data.get("choice_from_tools") or []
             )
-        # Any ticked box with no matching kind is stray input the rule must refuse.
+        # Ignore weapon categories left checked when the mastery fieldset is hidden.
         return (
             list(data.get("choice_from_skills") or [])
             + list(data.get("choice_from_tools") or [])
             + list(data.get("choice_from_feats") or [])
-            + list(data.get("choice_from_weapons") or [])
         )
 
     def clean_level_table(self):
