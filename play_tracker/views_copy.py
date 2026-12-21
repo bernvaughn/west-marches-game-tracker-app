@@ -1,12 +1,14 @@
 """The play copy page."""
 
+import dataclasses
+
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from accounts.permissions import club_member_required
 
-from . import access
+from . import access, live
 from . import state as state_mod
 from .tabs import SPELLS, tab_for_box, tab_list
 from .tracker import Tracker, spell_levels
@@ -18,6 +20,10 @@ def play_copy(request, club_slug, copy_pk):
     copy = access.get_copy_or_404(request, copy_pk)
     tracker = Tracker.from_snapshot(copy.snapshot)
     state = state_mod.clean(copy.state, copy.snapshot)
+    tracker = dataclasses.replace(
+        tracker,
+        reference=live.shown_reference(tracker.reference, live.live_deltas(copy.snapshot, state)),
+    )
     levels, show_source = spell_levels(tracker)
     spell_boxes = [b for b in tracker.boxes if tab_for_box(b) == SPELLS]
     track_boxes = [b for b in tracker.boxes if tab_for_box(b) != SPELLS]
@@ -29,6 +35,7 @@ def play_copy(request, club_slug, copy_pk):
             "copy": copy,
             "character": copy.character,
             "tracker": tracker,
+            "state_rows": live.state_rows(copy.snapshot, state),
             "state": state,
             "spell_levels": levels,
             "spell_show_source": show_source,
