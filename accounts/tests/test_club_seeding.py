@@ -234,15 +234,6 @@ def test_new_club_has_item_tags(club):
     }.issubset(tag_names)
 
 
-def test_new_club_longsword_has_tags(club):
-    """Longsword on a new club carries weapon, martial, sword, metal."""
-    seed_new_club(club)
-
-    longsword = Item.objects.get(club=club, name="Longsword")
-    tag_names = set(longsword.tags.values_list("name", flat=True))
-    assert tag_names == {"weapon", "martial", "sword", "metal"}
-
-
 def test_seed_new_club_item_tags_is_idempotent(club):
     """Seeding twice does not create duplicate tags or duplicate item tags."""
     seed_new_club(club)

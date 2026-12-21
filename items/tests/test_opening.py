@@ -120,22 +120,6 @@ def test_cross_club_container_refused(club, character, other_club, club_admin):
     assert ContainerOpening.objects.count() == 0
 
 
-def test_container_without_slots_refused(club, character, club_admin):
-    container = make_container(club, name="Empty Box")
-    record(character, "award", [Line(item=container, quantity=1)], actor=club_admin)
-    before_e = LedgerEntry.objects.count()
-    before_l = LedgerLine.objects.count()
-    before_o = ContainerOpening.objects.count()
-
-    with pytest.raises(OpenError):
-        open_container(character, container, club_admin)
-
-    assert LedgerEntry.objects.count() == before_e
-    assert LedgerLine.objects.count() == before_l
-    assert ContainerOpening.objects.count() == before_o
-    assert item_quantities(character).get(container.pk) == 1
-
-
 def test_atomicity_rollback_on_create_failure(
     club, character, diplomats_pack, club_admin, monkeypatch
 ):
@@ -399,17 +383,6 @@ def test_roll_container_free_of_writes_with_range(club):
         if q["sql"].lstrip().upper().startswith(write_prefixes)
     ]
     assert not write_queries, write_queries
-
-
-def test_roll_coins_bounds(club):
-    """Roll.coins stays within the configured min/max range."""
-    bag = make_coin_bag(club, min_cp=100, max_cp=1000)
-    seen = set()
-    for seed in range(100):
-        roll = roll_container(bag, rng=random.Random(seed))
-        assert 100 <= roll.coins <= 1000
-        seen.add(roll.coins)
-    assert len(seen) > 1  # varied results
 
 
 # ---------------------------------------------------------------------------

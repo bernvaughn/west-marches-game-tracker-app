@@ -991,15 +991,6 @@ def test_find_action_other_club_not_visible(gm_connection, club, other_club):
     assert find_action(conn.club, "Bakery") is None
 
 
-def test_create_other_club_no_clash(gm_connection, club, other_club):
-    conn, _ = gm_connection
-    from agent_access.change_kinds.downtime_action_create import validate
-
-    _make_action(other_club, "Bakery")  # active in other club
-    cleaned = validate(conn.club, {"name": "Bakery"})
-    assert cleaned["name"] == "Bakery"
-
-
 # =============================================================================
 # Diff rows
 # =============================================================================

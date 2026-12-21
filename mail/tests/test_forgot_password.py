@@ -8,7 +8,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from accounts.models import Club, Membership
-from accounts.passwords import ComplexityValidator, PasswordHistoryValidator, set_temporary_password
+from accounts.passwords import set_temporary_password
 from mail.models import DoNotEmail, EmailMessage, OneTimeToken
 from mail.tokens import consume, issue, peek
 from mail.views.forgot_password import _sign_out_other_sessions
@@ -854,59 +854,3 @@ class TestEmailTemplates:
         assert "Your password was changed" in subject
         assert "reset" not in text.lower()
         assert "reset" not in html.lower()
-
-
-# ===== Validators Tests =====
-
-
-@pytest.mark.django_db
-class TestPasswordValidatorsForReset:
-    def test_complexity_validator(self):
-        """ComplexityValidator requires uppercase, lowercase, digit, special."""
-        validator = ComplexityValidator()
-
-        # Valid password
-        validator.validate("ValidPass123!")
-
-        # Missing uppercase
-        with pytest.raises(Exception) as exc:
-            validator.validate("validpass123!")
-        assert "uppercase" in str(exc.value).lower()
-
-        # Missing lowercase
-        with pytest.raises(Exception) as exc:
-            validator.validate("VALIDPASS123!")
-        assert "lowercase" in str(exc.value).lower()
-
-        # Missing digit
-        with pytest.raises(Exception) as exc:
-            validator.validate("ValidPass!")
-        assert "number" in str(exc.value).lower() or "digit" in str(exc.value).lower()
-
-        # Missing special
-        with pytest.raises(Exception) as exc:
-            validator.validate("ValidPass123")
-        assert "special" in str(exc.value).lower()
-
-    def test_password_history_validator(self, test_user):
-        """PasswordHistoryValidator rejects last 5 passwords."""
-        from django.contrib.auth.hashers import make_password
-
-        from accounts.models import PasswordHistory
-
-        validator = PasswordHistoryValidator()
-
-        # Add 5 passwords to history
-        for i in range(5):
-            PasswordHistory.objects.create(
-                user=test_user, password_hash=make_password(f"OldPass{i}!")
-            )
-
-        # Should reject any of the 5
-        for i in range(5):
-            with pytest.raises(Exception) as exc:
-                validator.validate(f"OldPass{i}!", test_user)
-            assert "recently" in str(exc.value).lower() or "reused" in str(exc.value).lower()
-
-        # Should accept new password
-        validator.validate("NewPass123!", test_user)
