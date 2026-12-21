@@ -1,4 +1,4 @@
-"""A feature use can come back after a number of long rests (A117, U852)."""
+"""A feature use can come back after a number of long rests (A117, U853)."""
 
 from types import SimpleNamespace
 

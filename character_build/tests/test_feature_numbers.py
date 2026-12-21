@@ -21,6 +21,7 @@ def feature(**kw):
         "recharge": "",
         "level_table": {},
         "formulas": [],
+        "effects": [],
         "character_class_id": None,
         "subclass": None,
     }

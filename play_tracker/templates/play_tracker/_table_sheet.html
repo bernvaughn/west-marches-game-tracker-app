@@ -19,6 +19,10 @@
           <li><span>Initiative</span> <strong>{{ ref.initiative }}</strong></li>
           <li><span>Passive Perception</span> <strong>{{ ref.passive_perception|default_if_none:"—" }}</strong></li>
           <li><span>Speed</span> {% if ref.speed %}<strong>{{ ref.speed }} ft</strong>{% else %}<span class="wm-ts-box wm-ts-box--small"></span>{% endif %}</li>
+          {% for speed in ref.speeds %}
+          <li><span>{{ speed.label }}</span> <strong>{% if speed.feet is None %}—{% else %}{{ speed.feet }} ft{% endif %}</strong></li>
+          {% endfor %}
+          {% if ref.size %}<li><span>Size</span> <strong>{{ ref.size }}</strong></li>{% endif %}
         </ul>
         {% for c in ref.casting %}<p class="wm-ts-casting">{{ c.label }}: attack {{ c.attack }}, DC {{ c.dc }}</p>{% endfor %}
       </section>

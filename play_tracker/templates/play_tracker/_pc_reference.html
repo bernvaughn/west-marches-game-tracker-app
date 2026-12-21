@@ -6,6 +6,10 @@
     <div class="wm-pc-ref-cell"><dt>Initiative</dt><dd>{{ ref.initiative|or_dash }}</dd></div>
     <div class="wm-pc-ref-cell"><dt>Passive Perception</dt><dd>{{ ref.passive_perception|or_dash }}</dd></div>
     <div class="wm-pc-ref-cell"><dt>Speed</dt><dd>{{ ref.speed|or_dash }}</dd></div>
+    {% for speed in ref.speeds %}
+    <div class="wm-pc-ref-cell"><dt>{{ speed.label }}</dt><dd>{% if speed.feet is None %}—{% else %}{{ speed.feet }} ft{% endif %}</dd></div>
+    {% endfor %}
+    {% if ref.size %}<div class="wm-pc-ref-cell"><dt>Size</dt><dd>{{ ref.size }}</dd></div>{% endif %}
   </dl>
   <dl class="wm-pc-ref-abilities">
     {% for a in ref.abilities %}

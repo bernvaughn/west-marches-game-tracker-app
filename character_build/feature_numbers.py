@@ -29,6 +29,25 @@ def feature_level(row, state):
     return state.total
 
 
+def temp_hp_gain(feature, bonus):
+    """Return ``(total, text)`` for the feature's temp HP effects, or ``(0, "")``."""
+    total = 0
+    parts = []
+    for effect in feature.effects or []:
+        if effect.get("target") != "temp_hp":
+            continue
+        value = effect.get("value", 0)
+        if effect.get("amount") == "proficiency_times":
+            total += value * bonus
+            parts.append(f"{value} x Proficiency bonus")
+        else:
+            total += value
+            parts.append(str(value))
+    if not total:
+        return 0, ""
+    return total, f"Temp HP {total} ({' + '.join(parts)})"
+
+
 def for_row(row, state, *, scores=None):
     """Return ``FeatureNumbers`` for one ``build.FeatureRow`` and ``build.BuildState``."""
     feature = row.feature
@@ -46,6 +65,10 @@ def for_row(row, state, *, scores=None):
     formulas = feature_numbers.formula_values(feature.formulas, level, scores)
     values.update(formulas)
     parts.extend(f"{name}: {value}" for name, value in formulas)
+    temp_total, temp_text = temp_hp_gain(feature, bonus)
+    if temp_total:
+        values["Temp HP"] = temp_total
+        parts.append(temp_text)
     return FeatureNumbers(
         uses_text=uses_text,
         level_values=values,

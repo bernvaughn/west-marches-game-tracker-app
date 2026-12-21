@@ -6,7 +6,7 @@ Later epics reuse both for their own numbers.
 
 from django.urls import reverse
 
-from character_options import rules
+from character_options import movement, rules
 from player_characters.sheet import DASH, format_modifier
 
 from . import numbers
@@ -62,15 +62,48 @@ def speed_working(character):
     else:
         label, detail = f"Species: {species.name}", "Features that change speed are not counted."
     text = DASH if speed is None else f"{speed} ft"
+    return _species_row("Speed", text, label, detail)
+
+
+def _species_row(label, text, source, detail):
     return {
-        "label": "Speed",
+        "label": label,
         "total_text": text,
-        "base": {"label": label, "value_text": text, "detail": detail},
+        "base": {"label": source, "value_text": text, "detail": detail},
         "lines": [],
         "adjustment": None,
         "advantage": None,
         "adjust_url": "",
     }
+
+
+def _species_movement(character):
+    species = character.species_option
+    source = f"Species: {species.name}" if species else "Species"
+    if species:
+        for speed in movement.speed_rows(species):
+            feet = speed["feet"]
+            text = DASH if feet is None else f"{feet} ft"
+            detail = ""
+            if speed["equals_walk"]:
+                detail = (
+                    "Equal to walking speed, which the club has not set."
+                    if feet is None
+                    else "Equal to walking speed."
+                )
+            yield _species_row(speed["label"], text, source, detail)
+
+    size = movement.character_size(character)
+    detail = ""
+    if size["picked"]:
+        detail = f"Your pick: {movement.size_text(species.sizes)}."
+    elif size["needs_pick"]:
+        detail = "Pick a size on the character edit page."
+    elif species is None:
+        detail = "Choose a species to see a size."
+    elif not size["text"]:
+        detail = "The club has not set a size for this species."
+    yield _species_row("Size", size["text"] or DASH, source, detail)
 
 
 def context(request, character):
@@ -103,7 +136,14 @@ def context(request, character):
         "character": character,
         "groups": [
             {"title": "Ability scores", "numbers": build(abilities), "link": link},
-            {"title": "Combat", "numbers": [*build(combat), speed_working(character)]},
+            {
+                "title": "Combat",
+                "numbers": [
+                    *build(combat),
+                    speed_working(character),
+                    *_species_movement(character),
+                ],
+            },
         ],
         "skills": {"title": "Skills and saves", "numbers": build(skills)},
     }
