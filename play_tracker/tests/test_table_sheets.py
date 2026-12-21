@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.models import Membership, User
 from play_sessions.models import AttendanceHint, PlayerRSVP, PlaySession, SessionAttendance
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("U761"), pytest.mark.django_db]
 
@@ -66,7 +67,7 @@ def test_gm_and_admin_see_every_club_character(
 
 
 def test_player_sees_only_own(login, club, player, mine, theirs, gms):
-    body = login(player).get(picker(club)).content.decode()
+    body = strip_tokens(login(player).get(picker(club)))
     assert mine.name in body
     assert theirs.name not in body and gms.name not in body
 
