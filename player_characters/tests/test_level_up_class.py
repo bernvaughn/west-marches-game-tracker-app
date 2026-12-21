@@ -1,6 +1,7 @@
 """Tests for choosing the class of each gained level (U1)."""
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from accounts.models import Membership
@@ -154,6 +155,7 @@ def test_character_without_class_levels_up(club, login, player, character):
 @LAYOUT
 def test_select_has_label_and_stays_out_of_print(club, login, player, fighter4, wizard):
     html = login(player).get(detail_url(club, fighter4)).content.decode()
-    assert f'for="id_class_for_5_{fighter4.pk}"' in html
-    assert f'id="id_class_for_5_{fighter4.pk}"' in html
-    assert html.index("wm-xp-forms no-print") < html.index("Level 5 goes to")
+    soup = BeautifulSoup(html, "html.parser")
+    select_id = f"id_class_for_5_{fighter4.pk}"
+    assert soup.select_one(f'label[for="{select_id}"]').get_text(strip=True) == "Level 5 goes to"
+    assert soup.select_one(f".no-print form#level-up select#{select_id}") is not None
