@@ -1,6 +1,13 @@
 """Migration 0004 on a database from the previous release, built with the executor.
 
 Migration to the parents of 0004 (0003_parts_and_adjustments) then to 0004_move_perception_bonus.
+
+At the 0003 state the ``character_ac`` app is not installed, so ``_load_worn`` returns
+``None`` and ``condition_holds("no_armor", None)`` returns ``None``. The ``no_armor``
+effect is therefore skipped, not applied. The +1 adjustment comes from the gap between
+the hand-entered base (10 + perception_bonus = 16) and the worked value (15), not from
+armour being worn. This test covers the "stored bonus moved to adjustment" branch, not
+the worn-armour branch.
 """
 
 import os
@@ -91,10 +98,10 @@ SCRIPT = textwrap.dedent(
         name="ChampionSubclass",
     )
 
-    # Champion level 1, effect
+    # Champion level 1, effect (linked to the Champion subclass)
     OptionFeature.objects.create(
         club=club,
-        character_class=Fighter,
+        subclass=champion,
         level=1,
         effects=[
             {
@@ -118,9 +125,8 @@ SCRIPT = textwrap.dedent(
         name="RogueExpertise",
     )
 
-    # Subclass Rogue (Rogue, levels=1, position=0)
     CharacterAddedClass = apps.get_model("player_characters", "CharacterAddedClass")
-    rogue_added = CharacterAddedClass.objects.create(
+    CharacterAddedClass.objects.create(
         character=multi,
         character_class=Rogue,
         levels=1,
@@ -210,5 +216,3 @@ def test_migration_0004_branches_runs_on_rows_from_the_previous_release(tmp_path
         timeout=600,
     )
     assert result.returncode == 0, result.stderr[-2000:]
-    """
-"""
