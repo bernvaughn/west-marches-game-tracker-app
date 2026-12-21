@@ -40,7 +40,6 @@ COINS_STATE_ATTR = "data-wm-coins-state"
 COIN_GROUP = "[data-wm-coin-wheels] .wm-coin-group"
 COIN_TEXT = "[data-wm-coins-text]"
 LIVE = "[data-wm-live]"
-REPLAY_BTN = "[data-wm-fanfare-replay]"
 REVEAL_ITEM = "[data-wm-reveal-item]"
 
 # Deterministic bag: min == max (no step) so the roll is known without
@@ -225,9 +224,8 @@ def test_coin_bag_modal_wheels_settle_and_live_text(viewport, transactional_db, 
 
             # Replay clears state then settles again, makes no POST request.
             post_requests.clear()
-            replay = page.locator(REPLAY_BTN)
-            replay.wait_for(timeout=5000)
-            replay.click()
+            # The control can still say Skip after the coin wheels settle.
+            page.locator(MODAL).get_by_role("button", name="Replay", exact=True).click(timeout=5000)
 
             _wait_for(
                 page,
