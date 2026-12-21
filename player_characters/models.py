@@ -108,6 +108,7 @@ class Character(models.Model):
     )
     char_class = models.CharField("Class", max_length=60, blank=True)
     species = models.CharField(max_length=60, blank=True)
+    size = models.CharField(max_length=10, blank=True, default="", db_default="")
     background = models.CharField(
         max_length=60,
         blank=True,
