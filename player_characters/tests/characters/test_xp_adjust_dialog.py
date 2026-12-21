@@ -1,5 +1,7 @@
 """Exercise the Adjust XP dialog through the character pages and its htmx URL."""
 
+from contextlib import contextmanager
+
 import pytest
 from django.urls import reverse
 
@@ -124,52 +126,70 @@ def test_edit_opens_dialog_and_ignores_posted_xp(login, player, character):
     assert (character.name, character.xp) == ("Edited", 275)
 
 
-@pytest.mark.browser
-@pytest.mark.parametrize("width", [390, 1280])
-def test_edit_adjustment_preserves_name_and_sheet_allows_level_up(
-    width, transactional_db, live_server, login, player, character
-):
-    from playwright.sync_api import expect, sync_playwright
+@contextmanager
+def _chromium_page(width, server_url, session):
+    from playwright.sync_api import sync_playwright
 
-    Character.objects.filter(pk=character.pk).update(level=1, xp=275)
-    original_name = character.name
-    session = login(player).cookies["sessionid"].value
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
             context = browser.new_context(viewport={"width": width, "height": 844})
-            context.add_cookies([{"name": "sessionid", "value": session, "url": live_server.url}])
-            page = context.new_page()
-            page.goto(live_server.url + _url(character, "edit"))
-            name = page.locator("#id_name")
-            name.fill("Unsaved name")
-            page.get_by_role("link", name="Adjust XP").click()
-            modal = page.locator("#app-modal .modal-dialog > .modal-content")
-            expect(modal.get_by_role("heading", name="Adjust XP")).to_be_visible()
-            modal.get_by_label("XP amount").fill("25")
-            modal.get_by_role("button", name="Save").click()
-            expect(modal).to_be_hidden()
-            expect(page.get_by_text("XP: 300", exact=True)).to_be_visible()
-            expect(name).to_have_value("Unsaved name")
-            character.refresh_from_db()
-            assert (character.name, character.xp) == (original_name, 300)
-
-            Character.objects.filter(pk=character.pk).update(xp=275)
-
-            page.goto(live_server.url + _url(character, "detail"))
-            page.get_by_role("link", name="Adjust XP").click()
-            expect(modal.get_by_role("heading", name="Adjust XP")).to_be_visible()
-
-            modal.get_by_label("XP amount").fill("25")
-            expect(modal.locator("#xp-preview")).to_contain_text("Unlocks level up to 2")
-            modal.get_by_label("Subtract XP").check()
-            expect(modal.locator("#xp-preview")).to_contain_text("New total: 250 XP")
-            modal.get_by_label("Add XP").check()
-            expect(modal.locator("#xp-preview")).to_contain_text("New total: 300 XP")
-            modal.get_by_role("button", name="Save").click()
-            level_up = page.get_by_role("button", name="Level up to 2")
-            expect(level_up).to_be_visible()
-            level_up.click()
-            expect(page.get_by_role("heading", name="Level 2!")).to_be_visible()
+            context.add_cookies([{"name": "sessionid", "value": session, "url": server_url}])
+            yield context.new_page()
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 1280])
+def test_edit_adjustment_preserves_unsaved_name(width, live_server, login, player, character):
+    from playwright.sync_api import expect
+
+    Character.objects.filter(pk=character.pk).update(level=1, xp=275)
+    session = login(player).cookies["sessionid"].value
+    url = live_server.url + _url(character, "edit")
+    original_name = character.name
+    with _chromium_page(width, live_server.url, session) as page:
+        page.goto(url)
+        name = page.locator("#id_name")
+        name.fill("Unsaved name")
+        page.get_by_role("link", name="Adjust XP").click()
+        modal = page.locator("#app-modal .modal-dialog > .modal-content")
+        expect(modal.get_by_role("heading", name="Adjust XP")).to_be_visible()
+        modal.get_by_label("XP amount").fill("25")
+        modal.get_by_role("button", name="Save").click()
+        expect(modal).to_be_hidden()
+        expect(page.get_by_text("XP: 300", exact=True)).to_be_visible()
+        expect(name).to_have_value("Unsaved name")
+
+    character.refresh_from_db()
+    assert (character.name, character.xp) == (original_name, 300)
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 1280])
+def test_sheet_adjustment_previews_and_allows_level_up(
+    width, live_server, login, player, character
+):
+    from playwright.sync_api import expect
+
+    Character.objects.filter(pk=character.pk).update(level=1, xp=275)
+    session = login(player).cookies["sessionid"].value
+    url = live_server.url + _url(character, "detail")
+    with _chromium_page(width, live_server.url, session) as page:
+        page.goto(url)
+        page.get_by_role("link", name="Adjust XP").click()
+        modal = page.locator("#app-modal .modal-dialog > .modal-content")
+        expect(modal.get_by_role("heading", name="Adjust XP")).to_be_visible()
+
+        modal.get_by_label("XP amount").fill("25")
+        expect(modal.locator("#xp-preview")).to_contain_text("Unlocks level up to 2")
+        modal.get_by_label("Subtract XP").check()
+        expect(modal.locator("#xp-preview")).to_contain_text("New total: 250 XP")
+        modal.get_by_label("Add XP").check()
+        expect(modal.locator("#xp-preview")).to_contain_text("New total: 300 XP")
+        modal.get_by_role("button", name="Save").click()
+        level_up = page.get_by_role("button", name="Level up to 2")
+        expect(level_up).to_be_visible()
+        level_up.click()
+        expect(page.get_by_role("heading", name="Level 2!")).to_be_visible()
