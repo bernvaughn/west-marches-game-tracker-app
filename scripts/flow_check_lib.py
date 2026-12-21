@@ -394,6 +394,15 @@ def main() -> int:
                             rec.attach(page)
                             try:
                                 login(page, server.base_url, role)
+                                # Add 2FA step for admin role
+                                if role == "admin":
+                                    # Navigate to two-factor setup page
+                                    page.goto(
+                                        f"{server.base_url}/accounts/two-factor/setup/",
+                                        wait_until="networkidle",
+                                    )
+                                    # Complete 2FA setup
+                                    pass_two_factor_setup(page)
                                 resp = page.goto(
                                     f"{server.base_url}/c/demo/",
                                     wait_until="networkidle",
