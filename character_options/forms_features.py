@@ -9,6 +9,7 @@ from character_options.forms import edition_field
 from character_options.forms_effects import EffectFormSet
 from character_options.models import CharacterClass, FeatureOption, OptionFeature, Subclass
 from character_options.srd_edits import note_srd_edit
+from items.weapons import WEAPON_CATEGORIES
 from player_characters.models import ABILITIES
 
 SOURCE_FIELDS = {
@@ -162,6 +163,18 @@ class FeatureForm(forms.Form):
         label="Choice count",
         widget=forms.NumberInput(attrs={"class": "form-control", "inputmode": "numeric"}),
     )
+    choice_count_kind = forms.ChoiceField(
+        required=False,
+        choices=rules.CHOICE_COUNT_KINDS,
+        initial="fixed",
+        label="Pick count from",
+        help_text=(
+            "Level table reads the first column of the level table at the character's class level."
+        ),
+        widget=forms.Select(
+            attrs={"class": "form-select", "aria-describedby": "id_choice_count_kind_help"}
+        ),
+    )
     choice_timing = forms.ChoiceField(
         required=False,
         label="Choice timing",
@@ -186,6 +199,14 @@ class FeatureForm(forms.Form):
         label="Choose from these feat categories",
         choices=rules.FEAT_CATEGORIES,
         widget=forms.CheckboxSelectMultiple(attrs={"class": "row row-cols-2 row-cols-md-3 g-1"}),
+    )
+
+    choice_from_weapons = forms.MultipleChoiceField(
+        required=False,
+        choices=WEAPON_CATEGORIES,
+        label="Choose from these weapon categories",
+        help_text="Leave empty for all Simple and Martial weapons with a mastery.",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "row row-cols-1 row-cols-md-3 g-1"}),
     )
 
     class_role = forms.ChoiceField(
@@ -342,6 +363,7 @@ class FeatureForm(forms.Form):
             "grants_tools": feature.grants_tools,
             "choice_kind": feature.choice_kind,
             "choice_count": feature.choice_count,
+            "choice_count_kind": feature.choice_count_kind,
             "choice_timing": feature.choice_timing,
             "state_name": feature.state_name,
             "class_role": feature.class_role,
@@ -360,6 +382,8 @@ class FeatureForm(forms.Form):
         }
         if feature.choice_kind == "feat":
             initial["choice_from_feats"] = feature.choice_from
+        elif feature.choice_kind == "mastery":
+            initial["choice_from_weapons"] = feature.choice_from
         elif feature.choice_kind == "tool":
             initial["choice_from_tools"] = feature.choice_from
         elif feature.choice_kind == "skill_tool":
@@ -377,6 +401,8 @@ class FeatureForm(forms.Form):
             return list(data.get("choice_from_skills") or [])
         if kind == "feat":
             return list(data.get("choice_from_feats") or [])
+        if kind == "mastery":
+            return list(data.get("choice_from_weapons") or [])
         if kind == "tool":
             return list(data.get("choice_from_tools") or [])
         if kind == "skill_tool":
@@ -388,6 +414,7 @@ class FeatureForm(forms.Form):
             list(data.get("choice_from_skills") or [])
             + list(data.get("choice_from_tools") or [])
             + list(data.get("choice_from_feats") or [])
+            + list(data.get("choice_from_weapons") or [])
         )
 
     def clean_level_table(self):
@@ -396,6 +423,7 @@ class FeatureForm(forms.Form):
     def clean(self):
         data = super().clean()
         kind = data.get("choice_kind") or ""
+        count_kind = data.get("choice_count_kind") or "fixed"
         count = data.get("choice_count")
         uses_count = data.get("uses_count")
         restore_kind = data.get("restore_kind")
@@ -416,7 +444,8 @@ class FeatureForm(forms.Form):
             "grants_saves": list(data.get("grants_saves") or []),
             "grants_tools": list(data.get("grants_tools") or []),
             "choice_kind": kind,
-            "choice_count": 0 if count is None else count,
+            "choice_count": 0 if count_kind == "table" or count is None else count,
+            "choice_count_kind": count_kind,
             "choice_timing": data.get("choice_timing") or "build",
             "state_name": (data.get("state_name") or "").strip(),
             "choice_from": self._choice_from(kind),
@@ -452,6 +481,7 @@ class FeatureForm(forms.Form):
             if key == "choice_from":
                 key = {
                     "feat": "choice_from_feats",
+                    "mastery": "choice_from_weapons",
                     "tool": "choice_from_tools",
                 }.get(kind, "choice_from_skills")
             elif key == "restore_with":
@@ -487,6 +517,7 @@ class FeatureForm(forms.Form):
                 "grants_tools",
                 "choice_kind",
                 "choice_count",
+                "choice_count_kind",
                 "choice_timing",
                 "state_name",
                 "choice_from",
