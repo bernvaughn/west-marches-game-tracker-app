@@ -1244,12 +1244,16 @@ def check_rsvp(w: Walker) -> None:
         points = w.sheet_downtime_points()
         w.ck(f"RSVP {answer}: sheet has one point", 1, points, points == 1)
         w.goto(w.history_url(), f"RSVP {answer}: open ledger")
-        lines = [line for line in w.points_section_text().splitlines() if note in line]
+        rows = w.page.locator("table.wm-data-table:has(th:has-text('Points')) tbody tr").filter(
+            has_text=note
+        )
+        # Narrow screens hide optional columns, so read the row's text content.
+        lines = [t.strip() for t in rows.evaluate_all("els => els.map(e => e.textContent)")]
         w.ck(
             f"RSVP {answer}: one award row",
             f"+1 {note}",
             lines,
-            len(lines) == 1 and re.search(r"\b1\b", lines[0].split(note)[0]),
+            len(lines) == 1 and re.search(r"\+?\b1\b", re.sub(r"\s+", " ", lines[0])),
         )
         w.goto(path, f"RSVP {answer}: return to the session")
         w.ck(
