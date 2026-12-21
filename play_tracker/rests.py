@@ -90,6 +90,9 @@ def long_rest(state, snapshot):
         state["hp"] = snapshot["max_hp"]
     state["temp_hp"] = 0
     state["death"] = {"success": 0, "fail": 0}
+    state["on"] = []
+    use_picks = {p["feature"] for p in snapshot.get("picks", []) if p.get("timing") == "use"}
+    state["picked"] = {f: v for f, v in (state.get("picked") or {}).items() if f not in use_picks}
     _restore(state, snapshot, LONG)
     dice = _hit_dice(snapshot)
     spent = state.get("spent", {})

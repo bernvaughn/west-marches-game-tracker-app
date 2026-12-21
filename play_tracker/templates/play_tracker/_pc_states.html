@@ -1,0 +1,33 @@
+{% if state_rows %}
+{% url 'play_tracker:act' request.club.slug copy.pk as act_url %}
+<section id="pc-states" class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-states-title">
+  <h3 id="pc-states-title" class="wm-sheet-box-title">Feature states</h3>
+  <ul class="list-unstyled mb-0">
+    {% for row in state_rows %}
+    <li>
+      <form method="post" action="{{ act_url }}" id="pc-state-{{ row.key }}" class="d-flex flex-wrap align-items-center gap-2 py-1">
+        {% csrf_token %}
+        <input type="hidden" name="state" value="{{ row.key }}">
+        <span><strong>{{ row.label }}</strong>{% if row.deltas %} <span class="small text-body-secondary">{{ row.deltas }}</span>{% endif %}{% if row.left is not None %} <span class="small text-body-secondary">{{ row.left }} of {{ row.count }} uses left</span>{% endif %}{% if row.on %} <span class="small">On</span>{% endif %}</span>
+        {% if can_track %}
+        {% if row.options and not row.on %}
+        <label class="visually-hidden" for="pc-pick-{{ row.key }}">Option for {{ row.label }}</label>
+        <select name="pick" id="pc-pick-{{ row.key }}" class="form-select w-auto" required>
+          <option value="">Choose an option</option>
+          {% for o in row.options %}<option value="{{ o.key }}">{{ o.label }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        {% if row.on %}
+        <button type="submit" name="op" value="state_off" role="switch" aria-checked="true" class="btn btn-outline-secondary">Turn off</button>
+        {% elif row.can_turn_on %}
+        <button type="submit" name="op" value="state_on" role="switch" aria-checked="false" class="btn btn-outline-secondary">Turn on</button>
+        {% else %}
+        <button type="submit" name="op" value="state_on" role="switch" aria-checked="false" class="btn btn-outline-secondary" disabled>{{ row.no_uses }}</button>
+        {% endif %}
+        {% endif %}
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
