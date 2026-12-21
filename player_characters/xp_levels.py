@@ -61,11 +61,3 @@ def progress_fraction(xp):
 def base_xp(level):
     """Minimum XP for a level, or None for a blank level or one outside 1 to MAX_LEVEL."""
     return XP_THRESHOLDS.get(level)
-
-
-def xp_note(level):
-    """The note shown under the XP field, or None when the level has no base XP."""
-    xp = base_xp(level)
-    if xp is None:
-        return None
-    return f"Level {level} starts at {xp:,} XP."
