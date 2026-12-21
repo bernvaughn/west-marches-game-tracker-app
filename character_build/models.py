@@ -9,7 +9,22 @@ from accounts.scoping import ClubScopedManager
 from character_options import effects as effect_rules
 from character_options import rules
 from core import dice
+from items import weapons
 from ledger.models import AppendOnlyManager, AppendOnlyModel
+
+_VALUE_FIELDS = ("feat", "option", "subclass", "weapon")
+
+
+def _one_value_condition():
+    """Return the check: a skill key, or one of the object fields, or nothing."""
+    unset = {f"{name}__isnull": True for name in _VALUE_FIELDS}
+    condition = ~Q(skill="") & Q(**unset)
+    for name in (None, *_VALUE_FIELDS):
+        fields = dict(unset)
+        if name:
+            fields[f"{name}__isnull"] = False
+        condition |= Q(skill="") & Q(**fields)
+    return condition
 
 
 class CharacterChoice(models.Model):
@@ -51,6 +66,13 @@ class CharacterChoice(models.Model):
         on_delete=models.PROTECT,
         related_name="character_choices",
     )
+    weapon = models.ForeignKey(
+        "items.Item",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="mastery_choices",
+    )
     note = models.CharField(max_length=rules.NOTE_MAX, blank=True)
     chosen_by = models.ForeignKey(
         "accounts.Membership",
@@ -72,28 +94,7 @@ class CharacterChoice(models.Model):
                 "character", "feature", "slot", name="character_build_choice_unique_slot"
             ),
             CheckConstraint(
-                condition=(
-                    (
-                        ~Q(skill="")
-                        & Q(feat__isnull=True, option__isnull=True, subclass__isnull=True)
-                    )
-                    | (
-                        Q(skill="")
-                        & Q(feat__isnull=False, option__isnull=True, subclass__isnull=True)
-                    )
-                    | (
-                        Q(skill="")
-                        & Q(feat__isnull=True, option__isnull=False, subclass__isnull=True)
-                    )
-                    | (
-                        Q(skill="")
-                        & Q(feat__isnull=True, option__isnull=True, subclass__isnull=False)
-                    )
-                    | (
-                        Q(skill="")
-                        & Q(feat__isnull=True, option__isnull=True, subclass__isnull=True)
-                    )
-                ),
+                condition=_one_value_condition(),
                 name="character_build_choice_at_most_one_value",
             ),
         ]
@@ -105,6 +106,9 @@ class CharacterChoice(models.Model):
         """Return the picked value as display text."""
         if self.skill:
             return rules.choice_key_label(self.skill)
+        if self.weapon:
+            label = dict(weapons.MASTERIES).get(self.weapon.mastery)
+            return f"{self.weapon.name} ({label})" if label else self.weapon.name
         picked = self.feat or self.option or self.subclass
         return picked.name if picked else ""
 

@@ -70,6 +70,8 @@ def _pick_value(kind, pick):
         return pick.option.name if pick.option else ""
     if kind == "subclass":
         return pick.subclass.name if pick.subclass else ""
+    if kind == "mastery":
+        return pick.value_text()
     return ""
 
 

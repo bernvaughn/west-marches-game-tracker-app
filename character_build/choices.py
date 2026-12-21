@@ -10,6 +10,8 @@ from django.utils.text import Truncator
 from accounts.permissions import membership_in
 from character_options import effects as effect_rules
 from character_options import rules
+from items import weapons
+from items.models import Item
 from player_characters import life
 
 from . import numbers
@@ -73,6 +75,39 @@ def _skill_values(state, feature, slot):
     ]
 
 
+def _mastery_names(state, feature, slot):
+    """Lowercased names of the weapons picked in the character's other mastery slots."""
+    return {
+        s.pick.weapon.name.lower()
+        for s in state.slots
+        if s.pick is not None
+        and s.pick.weapon_id
+        and s.feature.choice_kind == "mastery"
+        and (s.feature.pk, s.slot) != (feature.pk, slot)
+    }
+
+
+def _mastery_values(character, state, feature, slot):
+    taken = _mastery_names(state, feature, slot)
+    categories = [k for k, _label in weapons.WEAPON_CATEGORIES]
+    keys = [k for k in categories if not feature.choice_from or k in feature.choice_from]
+    items = Item.objects.filter(
+        club_id=character.club_id,
+        retired=False,
+        base_item__isnull=True,
+        weapon_category__in=keys,
+    ).exclude(mastery="")
+    items = sorted(items, key=lambda i: (keys.index(i.weapon_category), i.name.lower(), i.pk))
+    values, seen = [], set(taken)
+    for item in items:
+        if item.name.lower() in seen:
+            continue
+        seen.add(item.name.lower())
+        label = dict(weapons.MASTERIES).get(item.mastery, item.mastery)
+        values.append(AllowedValue(str(item.pk), f"{item.name} ({label})", item))
+    return values
+
+
 def allowed_values(character, feature, *, slot=None, build=None):
     """Return the values a slot of this feature accepts.
 
@@ -127,6 +162,8 @@ def allowed_values(character, feature, *, slot=None, build=None):
     if kind == "subclass":
         subs = state.subclasses.get(feature.character_class_id, ())
         return [AllowedValue(str(s.pk), s.name, s) for s in subs]
+    if kind == "mastery":
+        return _mastery_values(character, state, feature, slot)
     return []
 
 
@@ -155,6 +192,12 @@ def validate_pick(character, feature, slot, value, *, build=None):
         return
     kind = feature.choice_kind
     if (
+        kind == "mastery"
+        and isinstance(value, Item)
+        and value.name.lower() in _mastery_names(state, feature, slot)
+    ):
+        raise ValidationError(f"{value.name} is already a weapon mastery pick.")
+    if (
         kind in ("skill", "skill_tool")
         and value in rules.SKILL_KEYS
         and value in _proficient_skills(state, feature, slot)
@@ -172,12 +215,15 @@ def _value_text(feature, value):
         return ""
     if feature.choice_kind in rules.KEY_CHOICE_KINDS:
         return rules.choice_key_label(value)
+    if feature.choice_kind == "mastery":
+        label = dict(weapons.MASTERIES).get(value.mastery)
+        return f"{value.name} ({label})" if label else value.name
     return value.name
 
 
 def _set_value(pick, feature, value):
     pick.skill = ""
-    pick.feat = pick.option = pick.subclass = None
+    pick.feat = pick.option = pick.subclass = pick.weapon = None
     kind = feature.choice_kind
     if not kind:
         return
@@ -187,6 +233,8 @@ def _set_value(pick, feature, value):
         pick.feat = value
     elif kind == "option":
         pick.option = value
+    elif kind == "mastery":
+        pick.weapon = value
     else:
         pick.subclass = value
 

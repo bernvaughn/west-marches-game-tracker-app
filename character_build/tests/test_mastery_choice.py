@@ -7,7 +7,7 @@ from django.urls import reverse
 from character_build.choices import allowed_values, record_pick
 from character_options import rules
 from character_options.models import CharacterClass, OptionFeature
-from items.models import Item
+from items.models import Enchantment, Item
 from items.services import delete_or_retire
 
 pytestmark = pytest.mark.django_db
@@ -47,9 +47,10 @@ def test_catalogue_filters_orders_and_deduplicates(club, other_club, character, 
     dart = weapon(club, "Dart", "simple_ranged", mastery="vex")
     bow = weapon(club, "Longbow", "martial_ranged", mastery="slow")
     weapon(club, "Retired sword", retired=True)
-    weapon(club, "Longsword +1", base_item=longsword)
+    enchantment = Enchantment.objects.create(club=club, name_pattern="{base} +1")
+    weapon(club, "Longsword +1", base_item=longsword, enchantment=enchantment)
     weapon(club, "Plain sword", mastery="")
-    weapon(club, "Uncategorised", "")
+    Item.objects.create(club=club, name="Rope")
     weapon(other_club, "Foreign sword")
 
     values = allowed_values(character, mastery, slot=0)
@@ -62,7 +63,7 @@ def test_catalogue_filters_orders_and_deduplicates(club, other_club, character, 
 
 @pytest.mark.story("U854")
 def test_mastery_feature_accepts_weapon_categories():
-    fields = {"name": "Weapon Mastery", "choice_kind": "mastery", "choice_count": 3}
+    fields = {"name": "Weapon Mastery", "level": 1, "choice_kind": "mastery", "choice_count": 3}
     for categories in ([], ["simple_melee", "martial_ranged"]):
         assert rules.feature_field_errors(dict(fields, choice_from=categories)) == {}
     errors = rules.feature_field_errors(dict(fields, choice_from=["origin"]))
