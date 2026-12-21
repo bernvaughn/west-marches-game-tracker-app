@@ -8,7 +8,7 @@ from items.models import ClubWeightSettings, Item
 from ledger.services import Line, record
 from play_tracker.tests import factories
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U852")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U853")]
 
 
 def test_inventory_updates_but_attacks_stay_as_saved(club, player, login):
