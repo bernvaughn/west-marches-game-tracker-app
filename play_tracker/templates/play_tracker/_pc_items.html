@@ -1,0 +1,27 @@
+<section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-coins-title">
+  <h3 id="pc-coins-title" class="wm-sheet-box-title">Coins</h3>
+  <p class="mb-0 d-flex flex-wrap gap-2">
+    {% for denomination, amount in items.coins.parts %}<span>{{ amount }} {{ denomination }}</span>{% endfor %}
+  </p>
+</section>
+<section class="wm-sheet-box wm-sheet-full text-break" aria-labelledby="pc-inventory-title">
+  <h3 id="pc-inventory-title" class="wm-sheet-box-title">Inventory</h3>
+  <p class="mb-2">{{ items.carrying_line }}{% if items.unweighted_count %} <span class="small text-body-secondary">({{ items.unweighted_count }} without a listed weight)</span>{% endif %}</p>
+  <ul class="list-unstyled mb-0">
+    {% for row in items.rows %}
+    <li class="mb-2">
+      <strong>{{ row.item.name }}</strong>
+      <span class="small text-body-secondary">×{{ row.quantity }} · {{ row.weight }}</span>
+      {% if row.properties %}<div class="small">{{ row.properties }}</div>{% endif %}
+      {% if row.item.description %}
+      <details class="small">
+        <summary>Description<span class="visually-hidden"> of {{ row.item.name }}</span></summary>
+        {{ row.item.description|linebreaks }}
+      </details>
+      {% endif %}
+    </li>
+    {% empty %}
+    <li>No items carried.</li>
+    {% endfor %}
+  </ul>
+</section>

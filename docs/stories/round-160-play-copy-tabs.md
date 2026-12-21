@@ -14,3 +14,9 @@
 - The Spells tab shows casting time, range, components, duration and the text for each spell.
 - The text is read from the current feature and spell, so an edit shows at once.
 - A deleted or archived feature or spell shows its stored name and no text.
+
+**U851 A player checks gear and attacks on the play copy.** As a player, I want to look up my inventory and attacks during play. *(play_tracker)*
+
+- Items shows current coins, quantities, item weights, descriptions, weapon properties and carrying weight.
+- Stats shows the attack bonus, damage and weapon properties saved when the play copy started.
+- An older copy without saved attacks still opens, and its Items tab reads the current inventory.

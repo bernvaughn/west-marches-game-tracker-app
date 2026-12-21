@@ -1,3 +1,18 @@
+{% if tracker.attacks %}
+<section class="wm-sheet-box wm-sheet-full text-break" aria-labelledby="pc-attacks-title">
+  <h3 id="pc-attacks-title" class="wm-sheet-box-title">Attacks</h3>
+  <ul class="list-unstyled mb-0">
+    {% for attack in tracker.attacks %}
+    <li class="mb-2">
+      <strong>{{ attack.name }}</strong>
+      <div>{{ attack.bonus_text|default:"—" }} to hit{% if attack.damage %} · {{ attack.damage }} damage{% endif %}</div>
+      {% if attack.versatile_damage %}<div class="small">{{ attack.versatile_damage }} damage with two hands</div>{% endif %}
+      {% if attack.properties %}<div class="small text-body-secondary">{{ attack.properties }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% with ref=tracker.reference %}
 <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-saves-title">
   <h3 id="pc-saves-title" class="wm-sheet-box-title">Saving throws</h3>

@@ -34,6 +34,7 @@ def play_copy(request, club_slug, copy_pk):
             "spell_show_source": show_source,
             "spell_details": play_live.spell_details(copy, tracker),
             "feature_groups": play_live.feature_groups(copy, tracker),
+            "items": play_live.items_context(copy.character, tracker.edition),
             "track_boxes": track_boxes,
             "spell_boxes": spell_boxes,
             "tabs": tabs,

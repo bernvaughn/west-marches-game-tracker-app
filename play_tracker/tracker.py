@@ -10,6 +10,7 @@ from accounts.dashboard_providers import is_consumable
 from character_build import build as build_module
 from character_build import choices, numbers
 from character_build import feature_numbers as build_feature_numbers
+from character_build.attacks import attack_rows
 from character_options import feature_numbers, rules
 from character_options.editions import club_edition
 from core import request_memo
@@ -67,6 +68,7 @@ class Tracker:
     spells: tuple = field(default_factory=tuple)
     states: tuple = field(default_factory=tuple)
     picks: tuple = field(default_factory=tuple)
+    attacks: tuple = field(default_factory=tuple)
 
     @classmethod
     def from_snapshot(cls, data):
@@ -79,6 +81,7 @@ class Tracker:
             spells=tuple(SpellRow(**r) for r in data.get("spells", [])),
             states=tuple(data.get("states", [])),
             picks=tuple(data.get("picks", [])),
+            attacks=tuple(data.get("attacks", [])),
         )
 
 
@@ -94,6 +97,7 @@ def snapshot(tracker):
         "spells": [asdict(r) for r in tracker.spells],
         "states": [dict(s) for s in tracker.states],
         "picks": [dict(p) for p in tracker.picks],
+        "attacks": [dict(row) for row in tracker.attacks],
     }
 
 
@@ -414,6 +418,14 @@ def tracker_for(character, *, build=None):
     owner = character.owner
     boxes = _hit_dice(state) + _slot_boxes(character, state, shown)
     boxes += _feature_boxes(character, state) + _item_boxes(character)
+    attacks = (
+        request_memo.memo(
+            ("tracker_attack_rows", character.pk),
+            lambda: attack_rows(character, build=state),
+        )
+        if build is None
+        else attack_rows(character, build=state)
+    )
     return Tracker(
         header={
             "name": character.name,
@@ -428,4 +440,5 @@ def tracker_for(character, *, build=None):
         spells=tuple(_spell_rows(character, state, shown)),
         states=tuple(_states(character, state, shown, boxes)),
         picks=tuple(_picks(character, state, shown)),
+        attacks=tuple(row.as_dict() for row in attacks),
     )
