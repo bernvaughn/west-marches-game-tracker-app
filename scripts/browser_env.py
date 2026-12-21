@@ -22,14 +22,14 @@ def use_shared_browser() -> None:
     """Configure Playwright to use the shared browser installation if available.
 
     - If any of the shared folders exist and PLAYWRIGHT_BROWSERS_PATH is not
-      already set, set it to the first existing path.
+      already set or is empty, set it to the first existing path.
     - If /opt/chrome-libs/root/usr/lib/x86_64-linux-gnu exists and LD_LIBRARY_PATH
       is not already set, set it to that path.
     - Does nothing when the folders do not exist (so laptops and CI are unaffected).
     - Never overrides a value the person already set.
     """
     # Set PLAYWRIGHT_BROWSERS_PATH if not already set and any shared folder exists
-    if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:
+    if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ or os.environ["PLAYWRIGHT_BROWSERS_PATH"] == "":
         for path in SHARED_BROWSERS_PATHS:
             if path.exists():
                 os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(path)

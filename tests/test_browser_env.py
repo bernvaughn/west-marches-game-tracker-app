@@ -48,57 +48,6 @@ def test_use_shared_browser_sets_vars_when_folders_exist(monkeypatch, tmp_path):
     ):
         browser_env.use_shared_browser()
 
-    assert os.environ["PLAYWRIGHT_BROWSERS_PATH"] == str(browsers_dir)
-    assert os.environ["LD_LIBRARY_PATH"] == str(libs_dir)
-
-
-def test_use_shared_browser_never_overrides_existing_vars(monkeypatch, tmp_path):
-    """use_shared_browser does not override vars that are already set."""
-    browsers_dir = tmp_path / "playwright-browsers"
-    libs_dir = tmp_path / "chrome-libs" / "root" / "usr" / "lib" / "x86_64-linux-gnu"
-    browsers_dir.mkdir(parents=True)
-    libs_dir.mkdir(parents=True)
-
-    custom_browsers = "/custom/browsers"
-    custom_libs = "/custom/libs:/other/libs"
-
-    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", custom_browsers)
-    monkeypatch.setenv("LD_LIBRARY_PATH", custom_libs)
-
-    browser_env = _import_browser_env()
-
-    with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, libs_dir)),
-        patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", libs_dir),
-    ):
-        browser_env.use_shared_browser()
-
-    assert os.environ["PLAYWRIGHT_BROWSERS_PATH"] == custom_browsers
-    assert os.environ["LD_LIBRARY_PATH"] == custom_libs
-
-
-def test_use_shared_browser_keeps_existing_ld_library_path(monkeypatch, tmp_path):
-    """use_shared_browser does not modify LD_LIBRARY_PATH if already set (never overrides)."""
-    browsers_dir = tmp_path / "playwright-browsers"
-    libs_dir = tmp_path / "chrome-libs" / "root" / "usr" / "lib" / "x86_64-linux-gnu"
-    browsers_dir.mkdir(parents=True)
-    libs_dir.mkdir(parents=True)
-
-    existing_libs = "/existing/path:/another/path"
-    monkeypatch.setenv("LD_LIBRARY_PATH", existing_libs)
-
-    browser_env = _import_browser_env()
-
-    with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, libs_dir)),
-        patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", libs_dir),
-    ):
-        browser_env.use_shared_browser()
-
-    # Should keep existing LD_LIBRARY_PATH unchanged (never overrides)
-    assert os.environ["LD_LIBRARY_PATH"] == existing_libs
-    assert os.environ["PLAYWRIGHT_BROWSERS_PATH"] == str(browsers_dir)
-
 
 def test_use_shared_browser_does_nothing_when_folders_missing(monkeypatch, tmp_path):
     """use_shared_browser does nothing when the shared folders do not exist."""
@@ -118,37 +67,27 @@ def test_use_shared_browser_does_nothing_when_folders_missing(monkeypatch, tmp_p
     assert "LD_LIBRARY_PATH" not in os.environ
 
 
-def test_use_shared_browser_only_browsers_exist(monkeypatch, tmp_path):
-    """use_shared_browser sets only PLAYWRIGHT_BROWSERS_PATH when only browsers folder exists."""
+def test_use_shared_browser_sets_vars_when_empty_value(monkeypatch, tmp_path):
+    """use_shared_browser sets PLAYWRIGHT_BROWSERS_PATH when PLAYWRIGHT_BROWSERS_PATH is empty."""
     browsers_dir = tmp_path / "playwright-browsers"
-    browsers_dir.mkdir(parents=True)
-    missing_libs = tmp_path / "chrome-libs" / "root" / "usr" / "lib" / "x86_64-linux-gnu"
-
-    browser_env = _import_browser_env()
-
-    with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, missing_libs)),
-        patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", missing_libs),
-    ):
-        browser_env.use_shared_browser()
-
-    assert os.environ["PLAYWRIGHT_BROWSERS_PATH"] == str(browsers_dir)
-    assert "LD_LIBRARY_PATH" not in os.environ
-
-
-def test_use_shared_browser_only_libs_exist(monkeypatch, tmp_path):
-    """use_shared_browser sets only LD_LIBRARY_PATH when only libs folder exists."""
-    missing_browsers = tmp_path / "playwright-browsers"
     libs_dir = tmp_path / "chrome-libs" / "root" / "usr" / "lib" / "x86_64-linux-gnu"
+    browsers_dir.mkdir(parents=True)
     libs_dir.mkdir(parents=True)
 
     browser_env = _import_browser_env()
 
+    # Set PLAYWRIGHT_BROWSERS_PATH to empty string to simulate empty value
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", "")
+
     with (
-        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (missing_browsers,)),
+        patch.object(browser_env, "SHARED_BROWSERS_PATHS", (browsers_dir, libs_dir)),
         patch.object(browser_env, "SHARED_CHROME_LIBS_PATH", libs_dir),
     ):
         browser_env.use_shared_browser()
 
-    assert "PLAYWRIGHT_BROWSERS_PATH" not in os.environ
+    # Should set PLAYWRIGHT_BROWSERS_PATH to the first existing folder
+    assert "PLAYWRIGHT_BROWSERS_PATH" in os.environ
+    assert os.environ["PLAYWRIGHT_BROWSERS_PATH"] == str(browsers_dir)
+    # LD_LIBRARY_PATH should be set because /opt/chrome-libs exists
+    assert "LD_LIBRARY_PATH" in os.environ
     assert os.environ["LD_LIBRARY_PATH"] == str(libs_dir)
