@@ -8,13 +8,13 @@ from django.db import IntegrityError
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_admin_required
 from character_options.editions import BOTH, edition_q
 from character_options.models import CharacterClass
 from character_options.views_content import srd_context
+from core.redirects import safe_next_url
 from spells.forms import LEVEL_CHOICES, SpellForm
 from spells.models import GRANTED_SPELL_DELETE_MESSAGE, SCHOOLS, FeatureSpell, Spell
 
@@ -138,8 +138,8 @@ def _set_active(request, pk, active):
     spell.is_active = active
     spell.save(update_fields=["is_active"])
     messages.success(request, f"{spell.name} is {'on' if active else 'off'}.")
-    target = request.POST.get("next", "")
-    if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
+    target = safe_next_url(request, request.POST.get("next"))
+    if target:
         return redirect(target)
     return redirect(_list_url(request.club))
 

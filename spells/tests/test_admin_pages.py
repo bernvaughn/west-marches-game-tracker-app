@@ -195,6 +195,16 @@ def test_turn_off_ignores_unsafe_next(club, club_admin, login):
     assert resp["Location"] == url("list", club)
 
 
+def test_turn_off_ignores_http_next_on_secure_request(club, club_admin, login):
+    spell = factories.fire_bolt(club)
+    resp = login(club_admin).post(
+        url("turn_off", club, spell.pk),
+        {"next": "http://testserver/elsewhere/"},
+        secure=True,
+    )
+    assert resp["Location"] == url("list", club)
+
+
 def test_nav_links_to_spells_and_detail_shows_text(club, club_admin, login):
     spell = factories.fireball(club, description="A bright streak.")
     c = login(club_admin)

@@ -5,7 +5,6 @@ from django.core.cache import cache
 from django.db.models import Count, prefetch_related_objects
 from django.shortcuts import redirect, render
 from django.utils.cache import patch_cache_control, patch_vary_headers
-from django.utils.http import url_has_allowed_host_and_scheme
 
 from player_characters.models import Character
 
@@ -185,12 +184,10 @@ def home(request):
 @login_required
 def donate(request):
     """Redirect to the configured donate URL if it's same-site."""
-    from ..models import SiteSettings
+    from ..context_processors import valid_donate_url
 
-    donate_url = SiteSettings.load().donate_url
-    if donate_url and url_has_allowed_host_and_scheme(
-        donate_url, allowed_hosts=settings.ALLOWED_HOSTS, require_https=True
-    ):
+    donate_url = valid_donate_url()
+    if donate_url:
         return redirect(donate_url)
     return redirect("home")
 

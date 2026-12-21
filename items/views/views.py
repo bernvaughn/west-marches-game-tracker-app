@@ -9,7 +9,6 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.decorators.http import require_POST
 
@@ -23,6 +22,7 @@ from accounts.permissions import (
 )
 from accounts.plan_limits import LimitReached, require_room
 from accounts.scoping import club_get_object_or_404
+from core.redirects import safe_next_url
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
 from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
 from starting_equipment.magic import (
@@ -351,12 +351,7 @@ def _handle_add_option(request, instance, form):
 
 
 def _safe_next(request):
-    target = request.POST.get("next") or request.GET.get("next")
-    if target and url_has_allowed_host_and_scheme(
-        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        return target
-    return None
+    return safe_next_url(request, request.POST.get("next") or request.GET.get("next"))
 
 
 def _with_item(target, pk):
