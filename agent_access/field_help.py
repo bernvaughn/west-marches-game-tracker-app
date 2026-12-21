@@ -165,6 +165,22 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "6, 8, 10 or 12. Classes only. Blank means not set.",
         None,
     ),
+    "speed": (
+        "Speed (feet)",
+        "Walking speed, 0 to 120. Species only. Blank clears it.",
+        None,
+    ),
+    "sizes": (
+        "Size",
+        "A list of tiny, small, medium or large. Species only. An empty list clears it.",
+        None,
+    ),
+    "speeds": (
+        "Other speeds",
+        'Swim, fly or climb, each in feet (0 to 120) or "walk" for equal to walking '
+        "speed. Species only. An update replaces the whole map. An empty map clears it.",
+        None,
+    ),
     "ac_bonus": (
         "AC bonus (shield, ring or magic armor)",
         "-10 to 10, not 0.",

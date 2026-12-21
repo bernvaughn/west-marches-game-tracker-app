@@ -256,6 +256,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_species_sizes",
+        "seed_srd_features",
+        _d("2026-12-21"),
+        "Size on SRD species",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "srd_spells",
         "seed_srd_spells",
         _d("2026-12-19"),
