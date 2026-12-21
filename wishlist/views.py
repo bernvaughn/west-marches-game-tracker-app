@@ -4,12 +4,12 @@ from django.contrib import messages
 from django.http import HttpResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import redirect
 from django.utils.decorators import method_decorator
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
 from accounts.htmx import is_htmx, set_hx_headers
 from accounts.mixins import CharacterContextMixin, ClubContextMixin, ClubScopedMixin
 from accounts.permissions import club_member_required
+from core.redirects import safe_next_url
 from items.models import Item
 from player_characters.life import can_buy
 from player_characters.selection import selected_character
@@ -68,10 +68,8 @@ class WishToggleView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, V
 
         # Normal POST - redirect with messages
         messages.success(request, message)
-        next_url = request.POST.get("next")
-        if next_url and url_has_allowed_host_and_scheme(
-            next_url, allowed_hosts={request.get_host()}
-        ):
+        next_url = safe_next_url(request, request.POST.get("next"))
+        if next_url:
             return HttpResponseRedirect(next_url)
 
         return redirect("items:detail", club_slug=club_slug, pk=item_pk)

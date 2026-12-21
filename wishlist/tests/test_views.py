@@ -89,6 +89,21 @@ def test_toggle_external_next_fallbacks_to_item_page(login, club, character, ite
     assert reverse("items:detail", args=[club.slug, item.pk]) in response.url
 
 
+def test_toggle_http_next_on_secure_request_falls_back(login, club, character, item):
+    """An http next on an HTTPS request falls back to the item page."""
+    _select_character(character.owner, character)
+    c = login(character.owner.user)
+    url = reverse("wishlist:toggle", args=[club.slug, item.pk])
+    response = c.post(
+        url,
+        {"wish": "1", "next": "http://testserver/elsewhere/"},
+        HTTP_HX_REQUEST="false",
+        secure=True,
+    )
+    assert response.status_code == 302
+    assert reverse("items:detail", args=[club.slug, item.pk]) in response.url
+
+
 def test_toggle_dead_character_403(login, club, character, item, game_master):
     """Dead character gives 403."""
     _select_character(character.owner, character)
