@@ -10,7 +10,6 @@ Run with: uv run pytest -m browser accounts/tests/test_message_detail_coins_brow
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
 
 from accounts.models import Message, User
 from ledger.models import LedgerEntry
@@ -18,6 +17,7 @@ from ledger.services import Line, record
 
 # record imported from ledger.services above
 from player_characters.models import Character
+from tests.browser import new_page, session_cookie
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_ALICE_EMAIL = "alice@example.com"
@@ -27,13 +27,6 @@ DEMO_PASSWORD = "demo-password"
 
 def _seed_demo():
     call_command("seed_demo", verbosity=0)
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _setup_message_with_coin_grant(club):
@@ -133,15 +126,12 @@ def test_message_detail_shows_coin_only_grant(transactional_db, live_server, wid
     msg, _ = _setup_message_with_coin_grant(club)
 
     alice = User.objects.get(email=DEMO_ALICE_EMAIL)
-    session_id = _session_id(alice)
+    session_id = session_cookie(alice)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/{msg.pk}/")
             page.wait_for_load_state("networkidle")
@@ -180,15 +170,12 @@ def test_message_detail_shows_mixed_grant(transactional_db, live_server, width):
     msg, _, item = _setup_message_with_mixed_grant(club)
 
     alice = User.objects.get(email=DEMO_ALICE_EMAIL)
-    session_id = _session_id(alice)
+    session_id = session_cookie(alice)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/{msg.pk}/")
             page.wait_for_load_state("networkidle")
@@ -228,15 +215,12 @@ def test_message_detail_shows_item_only_grant(transactional_db, live_server, wid
     msg, _, item = _setup_message_with_item_grant(club)
 
     alice = User.objects.get(email=DEMO_ALICE_EMAIL)
-    session_id = _session_id(alice)
+    session_id = session_cookie(alice)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        browser, page = new_page(pw, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/{msg.pk}/")
             page.wait_for_load_state("networkidle")

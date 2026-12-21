@@ -13,30 +13,19 @@ import pytest
 from playwright.sync_api import expect, sync_playwright
 
 from player_characters.models import Character
+from tests.browser import new_page, session_cookie
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
 
 
-_SESSION = {}
-
-
 def _seed_demo(email=DEMO_PLAYER_EMAIL):
-    """Seed the demo club and log the demo user in server-side."""
+    """Seed the demo club and return the demo user's session cookie."""
     from django.contrib.auth import get_user_model
     from django.core.management import call_command
-    from django.test import Client
 
     call_command("seed_demo", verbosity=0)
-    client = Client()
-    client.force_login(get_user_model().objects.get(email=email))
-    _SESSION["id"] = client.cookies["sessionid"].value
-
-
-def _login(page, live_server):
-    page.context.add_cookies(
-        [{"name": "sessionid", "value": _SESSION["id"], "url": live_server.url}]
-    )
+    return session_cookie(get_user_model().objects.get(email=email))
 
 
 def _blur(page):
@@ -56,18 +45,16 @@ def _press_ctrl(page, key):
 )
 def test_command_palette_search_lists_menu_links_then_records(live_server, viewport):
     """Ctrl+K shows menu links first, then search results; Enter opens a record."""
-    _seed_demo()
+    session = _seed_demo()
     aria_pk = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Aria Windrunner").pk
 
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport=viewport)
-        page = context.new_page()
+        browser, page = new_page(
+            pw, live_server, session, width=viewport["width"], height=viewport["height"]
+        )
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            _login(page, live_server)
-
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
             page.wait_for_load_state("networkidle")
 
@@ -110,7 +97,6 @@ def test_command_palette_search_lists_menu_links_then_records(live_server, viewp
                 "/"
             ) == f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{aria_pk}".rstrip("/")
         finally:
-            context.close()
             browser.close()
 
     assert not errors, f"Unexpected page errors: {errors}"
@@ -124,17 +110,16 @@ def test_command_palette_search_lists_menu_links_then_records(live_server, viewp
 )
 def test_command_palette_gm_action_opens_adjust(live_server, viewport):
     """A GM types "award aria", arrows to the loot action and Enter opens adjust."""
-    _seed_demo("gm@example.com")
+    session = _seed_demo("gm@example.com")
     aria_pk = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Aria Windrunner").pk
 
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport=viewport)
-        page = context.new_page()
+        browser, page = new_page(
+            pw, live_server, session, width=viewport["width"], height=viewport["height"]
+        )
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            _login(page, live_server)
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
             page.wait_for_load_state("networkidle")
 
@@ -157,7 +142,6 @@ def test_command_palette_gm_action_opens_adjust(live_server, viewport):
                 f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{aria_pk}/adjust"
             )
         finally:
-            context.close()
             browser.close()
 
     assert not errors, f"Unexpected page errors: {errors}"

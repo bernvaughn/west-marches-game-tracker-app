@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from accounts.design_tokens import contrast_ratio, read_print_tokens, read_tokens
 from config.static_bundles import GLOBAL_JS
+from tests.browser import session_cookie
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -150,12 +151,9 @@ def test_menu_has_a_labelled_theme_switch(club, club_admin, login):
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True)
 def test_theme_follows_device_and_switch_overrides(live_server, club, player):
-    from django.test import Client
     from playwright.sync_api import sync_playwright
 
-    http = Client()
-    http.force_login(player)
-    session_id = http.cookies["sessionid"].value
+    session_id = session_cookie(player)
     url = live_server.url + reverse("club_home", args=[club.slug])
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
