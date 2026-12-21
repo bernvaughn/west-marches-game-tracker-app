@@ -73,7 +73,7 @@ def test_open_pack_close_x_refreshes_inventory(transactional_db, live_server):
             # The sheet lists Priest's Pack with an Open button.
             pack_row = page.locator('tr:has-text("Priest\'s Pack")')
             pack_row.wait_for()
-            pack_row.locator('button:has-text("Open")').click()
+            pack_row.locator('.wm-row-menu button:has-text("Open")').click()
 
             # The result modal opens and reveals the contents.
             page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
@@ -89,6 +89,64 @@ def test_open_pack_close_x_refreshes_inventory(transactional_db, live_server):
                 f"{inventory} && {inventory}.textContent.includes('Backpack')",
             )
             assert "Priest's Pack" not in page.evaluate(f"{inventory}.textContent")
+            assert page.evaluate(f"{inventory}.textContent.includes('Backpack')")
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U861")
+def test_openable_marker_opens_the_pack(transactional_db, live_server):
+    """Tapping the Openable pill opens Priest's Pack with the existing flow.
+
+    The reveal modal shows; closing it refreshes the sheet and the pack and its
+    Openable marker are gone.
+    """
+    _seed_demo()
+
+    from playwright.sync_api import sync_playwright
+
+    user = User.objects.get(email="bob@example.com")
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Tilda Brightwater")
+    character.starting_items_marked_done_at = timezone.now()
+    character.save(update_fields=["starting_items_marked_done_at"])
+    session_id = _session_id(user)
+    detail_url = reverse(
+        "characters:detail", kwargs={"club_slug": DEMO_CLUB_SLUG, "pk": character.pk}
+    )
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(live_server.url + detail_url)
+            page.wait_for_load_state("networkidle")
+
+            # The inventory tab shows the item rows.
+            page.locator('[data-wm-tab-key="inventory"]').click()
+
+            # The sheet lists Priest's Pack with an Openable pill beside it.
+            pack_row = page.locator('tr:has-text("Priest\'s Pack")')
+            pack_row.wait_for()
+            pack_row.locator(".wm-open-pill").click()
+
+            # The result modal opens and reveals the contents.
+            page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
+
+            # Close with the X.
+            page.locator(MODAL_CONTENT + " .btn-close").click()
+            page.wait_for_selector(MODAL_CONTENT, state="hidden", timeout=5000)
+
+            # The inventory refreshed: pack gone, so its Openable marker is gone too.
+            inventory = 'document.querySelector("#sheet-inventory")'
+            _wait_for(
+                page,
+                f"{inventory} && {inventory}.textContent.includes('Backpack')",
+            )
+            assert page.locator('tr:has-text("Priest\'s Pack")').count() == 0
+            assert page.locator(".wm-open-pill").count() == 0
             assert page.evaluate(f"{inventory}.textContent.includes('Backpack')")
         finally:
             browser.close()

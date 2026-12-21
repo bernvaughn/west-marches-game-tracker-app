@@ -102,7 +102,7 @@ def _open_bag(page, live_server, character, bag):
 
     row = page.locator(f'tr:has-text("{bag.name}")')
     row.locator(".wm-row-menu-toggle").click()
-    row.locator('button:has-text("Open")').click()
+    row.locator('.wm-row-menu button:has-text("Open")').click()
     page.wait_for_selector(MODAL, state="visible", timeout=5000)
 
 

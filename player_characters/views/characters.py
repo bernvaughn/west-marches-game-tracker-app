@@ -73,7 +73,7 @@ from ..character_forms import CharacterForm, HandoverForm
 from ..classes import edit_snapshot, record_edit
 from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
-from ..life import sell_block_reason
+from ..life import can_act, sell_block_reason
 from ..models import Character
 from ..notes import item_notes
 from ..player_shop import listed_quantity
@@ -470,6 +470,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             "owner_name": character.owner.user.display_name,
             "can_view": can_view,
             "can_edit": can_view,
+            "can_open_containers": bool(can_view and can_act(character) and not lock_reason),
             "can_adjust": admin or gm,
             "can_request_points": owns_character(request.user, character) and not (admin or gm),
             "is_owner": owns_character(request.user, character),
