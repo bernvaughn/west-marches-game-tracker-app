@@ -31,12 +31,7 @@ LIMITS = {
 PRICES = {FREE: "$0", PLUS: "$3 a month", MAX: "$10 a month"}
 PRICE_NOTE = "Prices are tentative and may change."
 
-# New plan steps for downtime actions
-PLAN_FEATURES = (
-    "quests", "map", "pets", "newsletter", "adventures", "agent_access",
-    "downtime_action_points", "downtime_actions", "spinning_wheel", "request_downtime_points"
-)
-
+PLAN_FEATURES = ("quests", "map", "pets", "newsletter", "adventures", "agent_access")
 FEATURES = {
     FREE: frozenset(),
     PLUS: frozenset(PLAN_FEATURES),
@@ -46,9 +41,9 @@ FEATURES = {
 
 ADDS = {
     FREE: "Sessions, shops, characters, downtime, stats and the fallen for one small club.",
-    PLUS: "Quests, the map, pets, the newsletter, adventures, agent access, downtime action points, downtime actions, spinning wheel, request downtime points.",
-    MAX: "Everything in Plus, with room for many large clubs, downtime action points, downtime actions, spinning wheel, request downtime points.",
-    UNLIMITED: "No limits. The site admin sets this plan, downtime action points, downtime actions, spinning wheel, request downtime points.",
+    PLUS: "Quests, the map, pets, the newsletter, adventures and agent access.",
+    MAX: "Everything in Plus, with room for many large clubs.",
+    UNLIMITED: "No limits. The site admin sets this plan.",
 }
 
 ARCHIVE_DAYS = 30
