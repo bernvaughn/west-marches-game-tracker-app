@@ -22,6 +22,18 @@ class PickForm(forms.Form):
             self.fields["value"] = forms.ChoiceField(
                 choices=[("", "Choose a feat")] + options, label="Feat"
             )
+        elif kind == "mastery":
+            simple, martial = [], []
+            for entry in allowed:
+                group = simple if entry.value.weapon_category.startswith("simple_") else martial
+                group.append((entry.key, entry.label))
+            choices = [("", "Choose a weapon")]
+            choices += [
+                (name, group)
+                for name, group in (("Simple weapons", simple), ("Martial weapons", martial))
+                if group
+            ]
+            self.fields["value"] = forms.ChoiceField(choices=choices, label="Weapon")
         elif kind in ("tool", "skill_tool"):
             # Up to 39 tools are too many radios on a phone, so use a select.
             if kind == "tool":

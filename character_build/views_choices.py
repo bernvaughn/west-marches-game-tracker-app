@@ -13,6 +13,7 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from character_options import effects as effect_rules
 from character_options.models import OptionFeature
+from items.models import Item
 from player_characters import life, setup
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
@@ -118,6 +119,7 @@ def _card(
     state,
     character,
     item,
+    count,
     form=None,
     posted=None,
     waiting=False,
@@ -165,6 +167,7 @@ def _card(
         "feature": feature,
         "slot": slot,
         "number": slot + 1,
+        "count": count,
         "anchor": f"slot-{feature.pk}-{slot}",
         "key": f"{feature.pk}-{slot}",
         "summary": f"{_heading(feature, state)[2]} \u00b7 {feature.name}",
@@ -244,6 +247,7 @@ def _render(
     ``problems`` maps a key to error messages for a card with no form.
     """
     state = load_build(character)
+    counts = {(s.feature.pk, s.slot): s.count for s in state.slots}
     forms = forms or {}
     problems = problems or {}
     cards, waiting = [], []
@@ -259,6 +263,7 @@ def _render(
                     state,
                     character,
                     item,
+                    counts.get(key, 0),
                     forms.get(key),
                     posted,
                     waiting=is_waiting,
@@ -280,6 +285,7 @@ def _render(
     made = [
         {
             "slot": slot,
+            "count": counts.get((feature.pk, slot), 0),
             "feature": feature,
             "pick": pick,
             "text": choices.pick_text(feature, pick),
@@ -375,10 +381,11 @@ def _save(request, character, can_pick):
             if isinstance(item, PendingParts):
                 _save_parts(request, character, state, item, membership, saved, problems)
                 continue
-            if not request.POST.get(f"{prefix}-value", "").strip():
+            posted_key = request.POST.get(f"{prefix}-value", "").strip()
+            if not posted_key:
                 continue
             allowed = choices.allowed_values(character, feature, slot=slot, build=state)
-            if not allowed:
+            if not allowed and feature.choice_kind != "mastery":
                 continue
             form = PickForm(
                 request.POST,
@@ -388,6 +395,19 @@ def _save(request, character, can_pick):
                 use_required_attribute=False,
             )
             if not form.is_valid():
+                if (
+                    feature.choice_kind == "mastery"
+                    and form.has_error("value", "invalid_choice")
+                    and re.fullmatch(r"[0-9]{1,19}", posted_key)
+                ):
+                    # A newer pick can remove a weapon from a previously rendered select.
+                    weapon = Item.objects.for_club(character.club).filter(pk=posted_key).first()
+                    if weapon is not None:
+                        try:
+                            choices.validate_pick(character, feature, slot, weapon, build=state)
+                        except ValidationError as exc:
+                            form.errors.pop("value")
+                            form.add_error("value", exc)
                 failed[key] = form
                 continue
             value = form.cleaned_value()
