@@ -77,6 +77,13 @@ class ClassLineForm(ClubItemMixin, forms.ModelForm):
             self.fields["item"].widget = ItemPickerWidget(
                 club=club, allow_enchanted=True, enchanted_starting_only=True
             )
+        self.fields["coins_cp"].required = False
+
+    def clean_coins_cp(self):
+        value = self.cleaned_data.get("coins_cp")
+        if value is None:
+            return 0
+        return value
 
 
 ClassLineFormSet = inlineformset_factory(
@@ -130,6 +137,13 @@ class BackgroundLineForm(ClubItemMixin, forms.ModelForm):
             self.fields["item"].widget = ItemPickerWidget(
                 club=club, allow_enchanted=True, enchanted_starting_only=True
             )
+        self.fields["coins_cp"].required = False
+
+    def clean_coins_cp(self):
+        value = self.cleaned_data.get("coins_cp")
+        if value is None:
+            return 0
+        return value
 
 
 BackgroundLineFormSet = inlineformset_factory(

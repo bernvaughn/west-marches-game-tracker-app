@@ -546,19 +546,15 @@ def _granted_lines(entry_lines, picks=None) -> tuple[list, int]:
     picks = picks or {}
     granted = []
     coins_from_lines = 0
+
+    # Separate fixed lines (granted immediately) from choice lines (grouped into options).
+    option_map: dict[tuple, list] = {}
     for line in entry_lines.select_related("item").order_by("id"):
         if not line.is_choice:
             granted.append(LedgerLine(item=line.item, quantity=line.quantity, coins=0))
             coins_from_lines += line.coins_cp
             continue
         if not line.choice_group:
-            continue
-
-    # Group choice lines into options: key is (choice_group, choice_option) when
-    # choice_option is set, else ("standalone", line.id).
-    option_map: dict[tuple, list] = {}
-    for line in entry_lines.select_related("item").order_by("id"):
-        if not line.is_choice or not line.choice_group:
             continue
         if line.choice_option:
             key = (line.choice_group, line.choice_option)
@@ -567,12 +563,12 @@ def _granted_lines(entry_lines, picks=None) -> tuple[list, int]:
         option_map.setdefault(key, []).append(line)
 
     # Sort options within each group by lowest line id.
-    by_group: dict[str, list[tuple]] = {}
+    by_group: dict[str, list[list]] = {}
     for key, group_lines in option_map.items():
         slug = key[0] if key[0] != "standalone" else group_lines[0].choice_group
         by_group.setdefault(slug, []).append(group_lines)
-    for slug in by_group:
-        by_group[slug].sort(key=lambda grp: grp[0].id)
+    for _slug, option_lists in by_group.items():
+        option_lists.sort(key=lambda grp: grp[0].id)
 
     for group_slug, option_lists in by_group.items():
         option_ids = [grp[0].id for grp in option_lists]
