@@ -1,5 +1,7 @@
 """Tests for accounts.ratelimit: get_client_ip, rate_limit decorator, RateLimitMixin."""
 
+from unittest import mock
+
 import pytest
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponse
@@ -328,19 +330,28 @@ def test_whitelist_post_counts_toward_limit(club, club_admin, player, login):
     cache.clear()
     client = login(club_admin)
     url = wl(club)
-    for i in range(WL_ATTEMPTS):
-        resp = client.post(url, {"email": f"post{i}@example.com", "display_name": f"Post{i}"})
-        assert resp.status_code == 200, f"POST {i} failed: {resp.content.decode()[:200]}"
-    extra_post = {"email": "extra@example.com", "display_name": "Extra"}
-    resp = client.post(url, extra_post)
-    assert resp.status_code == 429
-    assert resp["X-RateLimit-Limit"] == str(WL_ATTEMPTS)
-    assert resp["X-RateLimit-Remaining"] == "0"
-    assert resp["Retry-After"] == str(WL_WINDOW)
-    body = resp.content.decode()
-    assert "Too many attempts" in body
-    assert "wait" in body.lower()
-    assert "Back" in body
+    # Pin the clock so Retry-After = ceil(start + window - now) is stable.
+    # On the real clock a gap of over 1 s between the first and the third POST
+    # makes the header 89 instead of WL_WINDOW (flaky on slow CI runners).
+    with mock.patch("time.time", return_value=1_000_000.0):
+        for i in range(WL_ATTEMPTS):
+            resp = client.post(url, {"email": f"post{i}@example.com", "display_name": f"Post{i}"})
+            assert resp.status_code == 200, f"POST {i} failed: {resp.content.decode()[:200]}"
+        extra_post = {"email": "extra@example.com", "display_name": "Extra"}
+        resp = client.post(url, extra_post)
+        assert resp.status_code == 429
+        assert resp["X-RateLimit-Limit"] == str(WL_ATTEMPTS)
+        assert resp["X-RateLimit-Remaining"] == "0"
+        assert resp["Retry-After"] == str(WL_WINDOW)
+        body = resp.content.decode()
+        assert "Too many attempts" in body
+        assert "wait" in body.lower()
+        assert "Back" in body
+    # 30 s later the same full window reports 30 s less time left.
+    with mock.patch("time.time", return_value=1_000_030.0):
+        resp = client.post(url, extra_post)
+        assert resp.status_code == 429
+        assert resp["Retry-After"] == str(WL_WINDOW - 30)
 
     Membership.objects.filter(club=club, user=player).update(is_club_admin=True)
     assert login(player).post(url, extra_post).status_code == 200
