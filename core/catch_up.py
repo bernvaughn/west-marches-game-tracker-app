@@ -171,6 +171,14 @@ ENTRIES = (
         "fix_srd_prices_and_2014_kits --club {slug} --apply",
     ),
     Entry(
+        "srd_quarterstaff_tools",
+        "fix_srd_quarterstaff_and_tools",
+        _d("2026-12-22"),
+        "SRD Quarterstaff price, 13 missing SRD tools and instruments, and the full Bard and "
+        "Monk kit choices",
+        "fix_srd_quarterstaff_and_tools --club {slug} --apply",
+    ),
+    Entry(
         "srd_pack_contents",
         "fix_srd_pack_contents",
         _d("2026-12-18"),

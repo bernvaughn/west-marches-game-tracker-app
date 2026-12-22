@@ -44,6 +44,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Spellcasting ability and caster type on the SRD Spellcasting and Pact Magic features (both editions) | 2026-12-19 (U751) | `seed_srd_features --all --apply` | `srd_spellcasting` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |
 | SRD prices for 10 tools, instruments and gaming sets; the 2014 template keeps only the SRD Acolyte kit | 2026-12-18 (U366) | `fix_srd_prices_and_2014_kits --all --apply` (run after `seed_rules_edition_templates --all --apply`) | `srd_prices_2014_kits` |
+| SRD Quarterstaff price (2 SP), 13 missing SRD tools and instruments, and the full Bard and Monk kit choices | 2026-12-22 (U366, U367) | `fix_srd_quarterstaff_and_tools --all --apply` (run after `seed_rules_edition_templates --all --apply`) | `srd_quarterstaff_tools` |
 | SRD 5.2.1 pack contents; the Bell costs 1 GP | 2026-12-18 (U112) | `fix_srd_pack_contents --all --apply` (run after `rename_seeded_items --apply`) | `srd_pack_contents` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
@@ -107,6 +108,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_item_weights` | Dry run | `--apply` |
 | `seed_coin_bags` | Dry run | `--apply` |
 | `fix_srd_prices_and_2014_kits` | Dry run | `--apply` |
+| `fix_srd_quarterstaff_and_tools` | Dry run | `--apply` |
 | `fix_srd_pack_contents` | Dry run | `--apply` |
 | `seed_rules_edition_templates` | Dry run | `--apply` |
 | `seed_item_tags` | Dry run | `--apply` |
@@ -166,6 +168,12 @@ Fills in the SRD weight on seeded items whose weight is blank. It also corrects 
 Needed for clubs created before 2026-12-18. Run it after `seed_rules_edition_templates`, because that command makes the 2014 template.
 
 Sets the SRD price on ten items: seven artisan's tools, the Lyre, Dice and Playing Cards. It changes an item only when it still holds the old seeded price. On the "2014 D&D Default" template it removes the lines of the 15 non-SRD background kits (it keeps their coins), but only for a kit that still matches the old seeded lines. It changes the Acolyte incense from 5 to 1, and updates the template description if it is still the old text. It never deletes items, so the old non-SRD items stay in the catalogue. Dry run by default; `--apply` writes. `--all` covers every club.
+
+### `fix_srd_quarterstaff_and_tools (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-22. Run it after `seed_rules_edition_templates`, because that command makes the 2014 template.
+
+Sets the Quarterstaff price from 2 GP to 2 SP, but only while it still holds the old seeded 200 cp. It creates the 13 SRD tools and instruments that were missing: 7 artisan's tools, 5 instruments and Poisoner's Kit. It appends the new choices to the Bard and Monk entries of "2024 D&D Default" and the Bard entry of "2014 D&D Default" (which also gets the Drum). It does this only when the entry's lines still equal the old seeded lines, and it lists every entry it keeps. The first line stays the default. Dry run by default; `--apply` writes. `--all` covers every club.
 
 ### `fix_srd_pack_contents (--club <slug> | --all) [--apply]`
 
