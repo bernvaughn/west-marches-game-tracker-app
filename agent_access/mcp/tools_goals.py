@@ -1,13 +1,22 @@
-"""Agent tools: read the club's goals (story A119)."""
+"""Agent tools: read the club's goals (A119) and propose goals (A120).
 
+A proposal never changes a ClubGoal. A club admin must approve it first.
+"""
+
+from functools import partial
 from typing import Any
+
+from mcp.server.mcpserver import Context
 
 from accounts.permissions import is_club_admin, is_game_master
 from goals.models import ClubGoal
 from goals.progress import goal_needs, goal_percent
 
+from ._common import check_text_args, serialize_change, submit_proposal, to_whole_number
 from .paging import paginate
 from .server import ToolError, agent_tool
+
+_serialize_change = partial(serialize_change, before_applied=True)
 
 STATUSES = ("open", "finished", "closed", "all")
 
@@ -113,3 +122,137 @@ def get_goal(ctx, goal_id: int) -> dict[str, Any]:
     except ClubGoal.DoesNotExist:
         raise ToolError(f"No goal with id {goal_id} in this club.") from None
     return _goal_row(goal, _can_manage(ctx))
+
+
+_FIELDS_HELP = """\
+`coins_needed` is in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+`points_needed` is downtime points. `street_position` is a whole number.
+Use a building key from describe_mcp allowed_values.buildings (default guild_hall).
+`item_needs` is a list of {"item_id", "quantity" (>= 1)}, at most 10 rows.
+`item_ref` works only inside propose_bundle.
+`planned_rewards` is a list of {"kind": "shop"|"quest"|"downtime"|"location", ...}.
+Give each planned reward exactly one of its id (shop_id, quest_id, downtime_action_id,
+location_id) or "name". Inside propose_bundle you may give shop_ref, quest_ref or
+downtime_action_ref instead. A location has no ref. A planned reward stays hidden and
+opens by itself when the goal finishes. A target must not be open now or planned by
+another goal.
+A goal needs at least one need: coins, points or an item.
+Limits: name 120 chars, description 5000 chars, note 2000 chars.
+"""
+
+
+def _with_field_help(fn):
+    fn.__doc__ = fn.__doc__.rstrip() + "\n\n" + _FIELDS_HELP
+    return fn
+
+
+@agent_tool(feature="goals")
+@_with_field_help
+def propose_goal(
+    ctx,
+    mcp_ctx: Context,
+    name: str = "",
+    description: str = "",
+    building: str | None = None,
+    street_position: int | None = None,
+    coins_needed: int | None = None,
+    points_needed: int | None = None,
+    item_needs: list[dict] | None = None,
+    planned_rewards: list[dict] | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose a new club goal. Never creates a goal; a club admin must approve it first.
+
+    A repeat name that is still pending, or a repeat idempotency key, returns that
+    proposal with created: false. At most 20 pending goal_create proposals per connection.
+    """
+    name = check_text_args(
+        name=name, description=description, note=note, idempotency_key=idempotency_key
+    )
+    raw: dict[str, Any] = {"name": name}
+    for key, value in (
+        ("description", description or None),
+        ("building", building),
+        ("street_position", to_whole_number(street_position, "street_position")),
+        ("coins_needed", to_whole_number(coins_needed, "coins_needed")),
+        ("points_needed", to_whole_number(points_needed, "points_needed")),
+        ("item_needs", item_needs),
+        ("planned_rewards", planned_rewards),
+    ):
+        if value is not None:
+            raw[key] = value
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "goal_create",
+        "goal",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
+
+
+@agent_tool(feature="goals")
+@_with_field_help
+def propose_goal_update(
+    ctx,
+    mcp_ctx: Context,
+    goal_id: int,
+    name: str | None = None,
+    description: str | None = None,
+    building: str | None = None,
+    street_position: int | None = None,
+    coins_needed: int | None = None,
+    points_needed: int | None = None,
+    item_needs: list[dict] | None = None,
+    planned_rewards: list[dict] | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose a change to one open goal, found by goal_id (see list_goals).
+
+    Give at least one field to change. Nothing changes until a club admin approves.
+    `item_needs` and `planned_rewards` replace the whole list when given; omit them
+    to keep the list. Needs lock after the first gift. Only an open goal can change.
+    A repeat goal_id that is still pending, or a repeat idempotency key, returns that
+    proposal with created: false. At most 20 pending goal_update proposals per connection.
+    """
+    name = check_text_args(
+        name=name,
+        name_required=False,
+        description=description,
+        note=note,
+        idempotency_key=idempotency_key,
+    )
+    raw: dict[str, Any] = {"goal_id": goal_id}
+    for key, value in (
+        ("name", name or None),
+        ("description", description),
+        ("building", building),
+        ("street_position", to_whole_number(street_position, "street_position")),
+        ("coins_needed", to_whole_number(coins_needed, "coins_needed")),
+        ("points_needed", to_whole_number(points_needed, "points_needed")),
+        ("item_needs", item_needs),
+        ("planned_rewards", planned_rewards),
+    ):
+        if value is not None:
+            raw[key] = value
+    if len(raw) == 1:
+        raise ToolError(
+            "At least one of name, description, building, street_position, coins_needed, "
+            "points_needed, item_needs or planned_rewards must be provided."
+        )
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "goal_update",
+        "goal update",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("goal_id", goal_id),
+    )

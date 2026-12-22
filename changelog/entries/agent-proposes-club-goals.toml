@@ -1,0 +1,4 @@
+summary = "An agent can now propose a new club goal, or a change to an open goal, for a club admin to approve. Planned rewards stay hidden and open by themselves when the goal finishes."
+audience = "gm"
+stories = ["A120"]
+agent_tools = ["propose_goal", "propose_goal_update"]
