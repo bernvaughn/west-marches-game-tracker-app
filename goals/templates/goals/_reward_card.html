@@ -1,6 +1,44 @@
-{% if reward_can_pick or reward_opened %}
+{% if reward_can_pick or reward_opened or reward_can_plan or reward_planned %}
 <section class="card wm-goal-rewards" aria-labelledby="goal-rewards-title">
   <div class="card-body">
+    {% if reward_can_plan or reward_planned %}
+    <h2 class="h5" id="goal-rewards-title">Opens when the goal finishes</h2>
+    <p class="text-muted small">Only the GM sees this. Planned rewards stay hidden until the last gift finishes the goal. Then they all open.</p>
+    {% if reward_planned %}
+    <ul class="list-unstyled">
+      {% for p in reward_planned %}
+      <li class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="wm-goal-reward-name">{{ p.label }}: {{ p.name }}</span>
+        <form method="post" action="{{ p.url }}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary btn-sm">Remove</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% elif reward_can_plan %}
+    <p class="text-muted">Nothing is planned yet.</p>
+    {% endif %}
+    {% if reward_can_plan %}
+    {% if reward_plannable %}
+    <form method="post" action="{{ reward_plan_url }}">
+      {% csrf_token %}
+      {% for w in reward_plannable %}
+      <label class="wm-goal-reward-row">
+        <input type="checkbox" name="pick" value="{{ w.key }}" class="wm-goal-reward-check">
+        <span>
+          <span class="wm-goal-reward-name">{{ w.label }}: {{ w.name }}</span>
+          <span class="wm-goal-reward-hint text-muted small">{{ w.hint }}</span>
+        </span>
+      </label>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary wm-goal-reward-submit">Plan picked rewards</button>
+    </form>
+    {% else %}
+    <p class="text-muted">Nothing is left to plan.</p>
+    {% endif %}
+    {% endif %}
+    {% endif %}
     {% if reward_can_pick %}
     <h2 class="h5" id="goal-rewards-title">Pick what opens</h2>
     <p class="text-muted small">Only the GM sees this. Each pick opens today for the whole club.</p>
@@ -23,7 +61,7 @@
     {% endif %}
     {% endif %}
     {% if reward_opened %}
-    <h2 class="h5{% if reward_can_pick %} mt-4{% endif %}"{% if not reward_can_pick %} id="goal-rewards-title"{% endif %}>What it opened</h2>
+    <h2 class="h5{% if reward_can_pick or reward_planned or reward_can_plan %} mt-4{% endif %}"{% if not reward_can_pick and not reward_planned and not reward_can_plan %} id="goal-rewards-title"{% endif %}>What it opened</h2>
     <ul class="wm-goal-reward-opened list-unstyled mb-0">
       {% for r in reward_opened %}
       <li>{{ r.label }}: {% if r.url %}<a href="{{ r.url }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}

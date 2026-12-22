@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.features import feature_enabled
 from downtime.models import DowntimeAction
@@ -15,6 +16,7 @@ from shops.services import open_shops
 from .models import ClubGoal, GoalReward
 
 Kind = GoalReward.Kind
+CANNOT_PLAN = "Something you picked cannot be planned. Reload the page and try again."
 CANNOT_OPEN = "Something you picked cannot open. Reload the page and try again."
 
 
@@ -114,6 +116,172 @@ def open_rewards(goal, picks, by, *, today) -> list[GoalReward]:
                 GoalReward.objects.create(goal=locked, kind=w.kind, opened_by=by, **{field: target})
             )
         return made
+
+
+def _planned_ids(field):
+    return GoalReward.objects.filter(opened_at__isnull=True, **{f"{field}__isnull": False}).values(
+        f"{field}_id"
+    )
+
+
+def plannable_rewards(goal, today) -> list[WaitingReward]:
+    """Targets of this club that a GM can plan on an open goal, for the features that are on."""
+    club = goal.club
+    rows = []
+    if feature_enabled(club, "shops"):
+        shops = (
+            Shop.objects.for_club(club)
+            .exclude(pk__in=open_shops(club, today).values("pk"))
+            .exclude(pk__in=_planned_ids("shop"))
+        )
+        for shop in shops.order_by("name", "pk"):
+            rows.append(
+                _waiting(Kind.SHOP, shop, shop.name, "Closed now. Opens when the goal finishes.")
+            )
+    for kind, feature, model, field in (
+        (Kind.QUEST, "quests", Quest, "quest"),
+        (Kind.DOWNTIME, "downtime", DowntimeAction, "downtime_action"),
+    ):
+        if not feature_enabled(club, feature):
+            continue
+        objs = (
+            model.objects.for_club(club)
+            .filter(held_by_goal=False)
+            .exclude(end_date__lt=today)
+            .exclude(pk__in=_planned_ids(field))
+        )
+        for obj in objs.order_by("start_date", "name", "pk"):
+            if obj.start_date is not None and obj.start_date > today:
+                hint = f"Starts {obj.start_date:%-d %b}. Opens when the goal finishes."
+            else:
+                hint = "Live now. Planning hides it until the goal finishes."
+            rows.append(_waiting(kind, obj, obj.name, hint))
+    if feature_enabled(club, "map"):
+        locations = (
+            Location.objects.for_club(club)
+            .filter(revealed_to_club=False, tile__map__archived=False)
+            .exclude(pk__in=_planned_ids("location"))
+            .select_related("tile__map")
+            .order_by("tile__map__name", "name", "pk")
+        )
+        for loc in locations:
+            hint = f"On {loc.tile.map.name}. Shows on the map when the goal finishes."
+            rows.append(_waiting(Kind.LOCATION, loc, loc.name, hint))
+    return rows
+
+
+_FIELDS = {
+    Kind.SHOP: "shop",
+    Kind.QUEST: "quest",
+    Kind.DOWNTIME: "downtime_action",
+    Kind.LOCATION: "location",
+}
+
+
+def plan_rewards(goal, keys, by, *, today) -> list[GoalReward]:
+    """Plan every pick to open when the goal finishes. All or nothing."""
+    with transaction.atomic():
+        locked = ClubGoal.objects.select_for_update().select_related("club").get(pk=goal.pk)
+        if locked.status != ClubGoal.Status.OPEN:
+            raise RewardError("Only an open goal can plan rewards.")
+        keys = list(dict.fromkeys(keys))
+        if not keys:
+            raise RewardError("Pick at least one reward to plan.")
+        plannable = {w.key: w for w in plannable_rewards(locked, today)}
+        if any(k not in plannable for k in keys):
+            raise RewardError(CANNOT_PLAN)
+        now = timezone.now()
+        made = []
+        for key in keys:
+            w = plannable[key]
+            if w.kind in (Kind.QUEST, Kind.DOWNTIME):
+                w.target.held_by_goal = True
+                w.target.save(update_fields=["held_by_goal"])
+            made.append(
+                GoalReward.objects.create(
+                    goal=locked,
+                    kind=w.kind,
+                    opened_at=None,
+                    planned_at=now,
+                    planned_by=by,
+                    **{_FIELDS[w.kind]: w.target},
+                )
+            )
+        return made
+
+
+def unplan_reward(goal, reward_id) -> None:
+    """Remove a planned reward from an open or closed goal and release its target."""
+    with transaction.atomic():
+        locked = ClubGoal.objects.select_for_update().get(pk=goal.pk)
+        if locked.status not in (ClubGoal.Status.OPEN, ClubGoal.Status.CLOSED):
+            raise RewardError("Only an open or closed goal can drop a planned reward.")
+        row = (
+            GoalReward.objects.filter(pk=reward_id, goal=locked, opened_at__isnull=True)
+            .select_related("quest", "downtime_action")
+            .first()
+        )
+        if row is None:
+            raise RewardError("That planned reward is gone. Reload the page.")
+        target = row.quest or row.downtime_action
+        if target is not None:
+            target.held_by_goal = False
+            target.save(update_fields=["held_by_goal"])
+        row.delete()
+
+
+def open_planned(goal, *, today) -> list[GoalReward]:
+    """Open every planned reward. Call inside the transaction that finishes the goal."""
+    rows = list(
+        goal.rewards.filter(opened_at__isnull=True)
+        .select_related("shop", "quest", "downtime_action", "location")
+        .order_by("planned_at", "pk")
+    )
+    now = timezone.now()
+    for row in rows:
+        row.opened_at = now
+        row.save(update_fields=["opened_at"])
+        if row.kind == Kind.SHOP:
+            shop = row.shop
+            if not open_shops(goal.club, today).filter(pk=shop.pk).exists():
+                rotation = Rotation.objects.create(
+                    club=goal.club, name=f"Opened by {goal.name}", open_date=today
+                )
+                rotation.shops.add(shop)
+        elif row.kind == Kind.LOCATION:
+            row.location.revealed_to_club = True
+            row.location.save(update_fields=["revealed_to_club"])
+        else:
+            target = row.quest or row.downtime_action
+            target.held_by_goal = False
+            fields = ["held_by_goal"]
+            if target.start_date is not None and target.start_date > today:
+                target.start_date = today
+                fields.append("start_date")
+            target.save(update_fields=fields)
+    return rows
+
+
+def planned_rewards(goal) -> list[dict]:
+    rows = (
+        goal.rewards.filter(opened_at__isnull=True)
+        .select_related("shop", "quest", "downtime_action", "location")
+        .order_by("planned_at", "pk")
+    )
+    return [
+        {
+            "id": row.pk,
+            "url": reverse("goals:unplan_reward", args=[goal.club.slug, goal.pk, row.pk]),
+            "label": row.get_kind_display(),
+            "name": (row.shop or row.quest or row.downtime_action or row.location).name,
+        }
+        for row in rows
+    ]
+
+
+def reward_name(row) -> str:
+    target = row.shop or row.quest or row.downtime_action or row.location
+    return f"{row.get_kind_display()}: {target.name}"
 
 
 def _url(club, row):
