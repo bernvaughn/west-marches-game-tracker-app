@@ -40,7 +40,7 @@ def _spell_blocks(request, character, membership, state, form, picked):
     found = casting.sources(character, build=state)
     granted = grants.for_character(character, build=state)
     expanded = {(g.source_key, g.spell.pk): g for g in granted if not g.always_prepared}
-    list_ids = {s.list_class_id for s in found if s.list_class_id != s.class_id}
+    list_ids = {s.list_class_id for s in found if s.list_class_id is not None}
     list_names = dict(CharacterClass.objects.filter(pk__in=list_ids).values_list("pk", "name"))
     for source in found:
         lists = []
@@ -61,6 +61,9 @@ def _spell_blocks(request, character, membership, state, form, picked):
                     }
                     for s in form.spells[name]
                 ]
+            ticked = sum(1 for o in offered if o["checked"])
+            total = len(rows) + ticked
+            cap = limit.get((source.key, list_name))
             lists.append(
                 {
                     "list": list_name,
@@ -70,6 +73,10 @@ def _spell_blocks(request, character, membership, state, form, picked):
                     "limit": limit.get((source.key, list_name)),
                     "picks": [_pick_row(request, p, membership, now) for p in rows],
                     "offered": offered,
+                    "ticked": ticked,
+                    "total": total,
+                    "left": max(cap - total, 0) if cap is not None else None,
+                    "over": max(total - cap, 0) if cap is not None else 0,
                 }
             )
         granted_rows = [g for g in granted if g.always_prepared and g.source_key == source.key]
@@ -85,6 +92,8 @@ def _spell_blocks(request, character, membership, state, form, picked):
             {
                 "source": source,
                 "empty_reason": setup_checks.empty_reason(character, source) if empty else "",
+                "list_name": _list_name(source, list_names),
+                "class_level": source.class_level if source.class_id else None,
                 "attack": worked.get(("spell_attack", source.key)),
                 "dc": worked.get(("spell_dc", source.key)),
                 "lists": lists,
@@ -105,6 +114,15 @@ def _spell_blocks(request, character, membership, state, form, picked):
             }
         )
     return blocks
+
+
+def _list_name(source, list_names):
+    """Return the name of the spell list a source uses."""
+    if source.list_class_id is None:
+        return "any class"
+    if source.list_class_id == source.class_id:
+        return source.label
+    return list_names.get(source.list_class_id, "")
 
 
 def _from(expanded, key, spell):
@@ -133,11 +151,17 @@ def _render(request, character, *, form=None, preview=None, preview_problems=(),
         form = _form(character, sources, picked, membership, state)
     keys = {s.key for s in sources}
     blocks = _spell_blocks(request, character, membership, state, form, picked)
+    levels, schools = _filter_choices(blocks)
     ctx = {
         "character": character,
         "club": request.club,
         "form": form if can_choose else None,
         "blocks": blocks,
+        "filter_levels": levels,
+        "filter_schools": schools,
+        "show_tally": any(
+            lst["limit"] is not None or lst["total"] for b in blocks for lst in b["lists"]
+        ),
         "has_offers": any(lst["offered"] for b in blocks for lst in b["lists"]),
         "other_picks": [
             _pick_row(request, p, membership, timezone.now())
@@ -154,6 +178,19 @@ def _render(request, character, *, form=None, preview=None, preview_problems=(),
         "page_url": _page_url(request, character),
     }
     return render(request, "spells/choose.html", ctx, status=status)
+
+
+def _filter_choices(blocks):
+    """Return the levels and schools on offer as (value, label) pairs."""
+    levels, schools = set(), {}
+    for block in blocks:
+        for lst in block["lists"]:
+            for o in lst["offered"]:
+                levels.add(o["spell"].level)
+                if o["spell"].school:
+                    schools[o["spell"].school] = o["spell"].get_school_display()
+    level_pairs = [(str(n), "Cantrip" if n == 0 else f"Level {n}") for n in sorted(levels)]
+    return level_pairs, sorted(schools.items(), key=lambda kv: kv[1])
 
 
 def _form(character, sources, picked, membership, state, data=None):

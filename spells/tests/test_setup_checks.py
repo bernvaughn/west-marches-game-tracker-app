@@ -8,7 +8,7 @@ from spells import casting
 from spells.models import Spell
 from spells.tests.test_spell_list_class import setup  # noqa: F401
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U873")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U874")]
 
 MARK = "Setup problem."
 
@@ -98,7 +98,7 @@ def test_pages_change_nothing(club, club_admin_client, setup):  # noqa: F811
     assert Spell.objects.count() == count
 
 
-@pytest.mark.story("U874")
+@pytest.mark.story("U875")
 def test_choose_spells_gives_reason(club, login, player, setup):  # noqa: F811
     hero, _fighter, wizard, knight, _bolt = setup
     url = reverse("spells:choose", args=[club.slug, hero.pk])
@@ -111,7 +111,7 @@ def test_choose_spells_gives_reason(club, login, player, setup):  # noqa: F811
     assert "There are no spells to choose." not in body
 
 
-@pytest.mark.story("U874")
+@pytest.mark.story("U875")
 def test_choose_spells_names_empty_list_class(club, login, player, setup):  # noqa: F811
     hero, _fighter, wizard, knight, bolt = setup
     knight.spell_list_class = wizard

@@ -2,6 +2,9 @@
 {% load accounts_tags setup_tags %}
 {% block title %}Choose spells for {{ character.name }}{% endblock %}
 
+{% load static %}
+{% block extra_scripts %}<script src="{% static 'js/spell_picker.js' %}" defer></script>{% endblock %}
+
 {% block content %}
 {% include "components/page_header.html" with title="Choose spells" subtitle=character.name back_url=sheet_url back_label="Back to sheet" %}
 {% setup_progress character "spells" %}
@@ -15,16 +18,44 @@
 {% if preview %}
 {% include "spells/_pick_preview.html" %}
 {% endif %}
+{% if can_choose and has_offers %}
+<div class="wm-spell-filters" data-spell-filters hidden>
+  <div>
+    <label class="form-label small mb-0" for="spell-q">Search spells</label>
+    <input type="search" class="form-control form-control-sm" id="spell-q" autocomplete="off">
+  </div>
+  <div>
+    <label class="form-label small mb-0" for="spell-level">Level</label>
+    <select class="form-select form-select-sm" id="spell-level">
+      <option value="">All levels</option>
+      {% for value, label in filter_levels %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="form-label small mb-0" for="spell-school">School</label>
+    <select class="form-select form-select-sm" id="spell-school">
+      <option value="">All schools</option>
+      {% for value, label in filter_schools %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-spell-clear>Clear</button>
+  <p class="small mb-0 w-100" role="status" data-spell-count></p>
+</div>
+{% endif %}
+<div class="wm-themed wm-theme-sheet wm-spell-pick">
 {% for block in blocks %}
-{% include "components/card_open.html" with title=block.source.label %}
-  <p class="small text-muted">
-    Spell attack {% if block.attack and block.attack.total is not None %}{{ block.attack.total|stringformat:"+d" }}{% else %}—{% endif %},
-    save DC {% if block.dc and block.dc.total is not None %}{{ block.dc.total }}{% else %}—{% endif %}
-  </p>
+<section class="wm-sheet-box mb-3" aria-labelledby="src-{{ forloop.counter }}">
+  <h2 class="wm-sheet-box-title" id="src-{{ forloop.counter }}">{{ block.source.label }}</h2>
+  <dl class="wm-spell-stats">
+    <div><dt>Class</dt><dd>{{ block.source.label }}{% if block.class_level %} {{ block.class_level }}{% endif %}</dd></div>
+    <div><dt>Spell list</dt><dd>{{ block.list_name|default:"—" }}</dd></div>
+    <div><dt>Spell attack</dt><dd>{% if block.attack and block.attack.total is not None %}{{ block.attack.total|stringformat:"+d" }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Save DC</dt><dd>{% if block.dc and block.dc.total is not None %}{{ block.dc.total }}{% else %}—{% endif %}</dd></div>
+  </dl>
   {% if block.empty_reason %}{% include "components/alert.html" with level="info" text=block.empty_reason %}{% endif %}
   {% if block.list_note %}<p class="small text-muted">{{ block.list_note }}.</p>{% endif %}
   {% if block.granted %}
-  <h3 class="h6 mt-3">Always prepared: {{ block.granted|length }}</h3>
+  <h3 class="wm-sheet-subtitle">Always prepared: {{ block.granted|length }}</h3>
   <p class="small text-muted">These do not count against your prepared spells.</p>
   <ul class="list-unstyled">
     {% for g in block.granted %}
@@ -33,53 +64,55 @@
   </ul>
   {% endif %}
   {% for lst in block.lists %}
-  {% if lst.limit is not None or lst.picks or lst.offered %}
-  <h3 class="h6 mt-3">{{ lst.title }}: {{ lst.count }}{% if lst.limit is not None %} of {{ lst.limit }}{% else %}, no limit{% endif %}</h3>
   {% if lst.picks %}
+  <h3 class="wm-sheet-subtitle">Your {{ lst.title|lower }}</h3>
   <ul class="list-unstyled">
     {% for row in lst.picks %}{% include "spells/_pick_row.html" %}{% endfor %}
   </ul>
-  {% endif %}
   {% endif %}
   {% endfor %}
   {% if can_choose %}
   {% for lst in block.lists %}
   {% if lst.offered %}
-  <fieldset class="mb-3">
-    <legend class="h6">Add {{ lst.title|lower }}</legend>
+  <fieldset class="mb-3" data-spell-list>
+    <legend class="wm-sheet-subtitle">{{ lst.title }}</legend>
     {% regroup lst.offered by spell.level as groups %}
     {% for group in groups %}
-    <p class="small fw-semibold mb-1 mt-2">{% if group.grouper == 0 %}Cantrips{% else %}Level {{ group.grouper }}{% endif %}</p>
-    <div class="wm-check-list">
-      {% for o in group.list %}
-      <div class="form-check">
-        <input class="form-check-input" form="spells-pick-form" type="checkbox" name="{{ lst.name }}" value="{{ o.value }}" id="{{ o.id }}"{% if o.checked %} checked{% endif %}>
-        <label class="form-check-label" for="{{ o.id }}">
-          {{ o.spell.name }}
-          <span class="text-muted small">{% if o.spell.school %}{{ o.spell.get_school_display }}{% endif %}{% if o.own_number %}, {{ o.own_number }}{% endif %}{% if o.from %}, from {{ o.from }}{% endif %}</span>
-        </label>
-        <details class="wm-spell-details small ms-4">
-          <summary>Details</summary>
-          {% include "spells/_spell_summary.html" with spell=o.spell own_number=o.own_number %}
-        </details>
-      </div>
-      {% endfor %}
-    </div>
+    <section data-spell-group>
+      {% if group.grouper != 0 %}<h4 class="wm-spell-level">Level {{ group.grouper }}</h4>{% endif %}
+      <ul class="wm-spell-grid list-unstyled">
+        {% for o in group.list %}{% include "spells/_spell_card.html" %}{% endfor %}
+      </ul>
+    </section>
     {% endfor %}
+    <p class="small text-muted" data-spell-empty hidden>No spells match the search.</p>
   </fieldset>
   {% elif lst.limit is not None or lst.count %}{% if not block.empty_reason %}
   <p class="small text-muted">No {{ lst.title|lower }} of your class and level are on the club's list.</p>{% endif %}
   {% endif %}
   {% endfor %}
   {% endif %}
-{% include "components/card_close.html" %}
+</section>
 {% endfor %}
 {% if can_choose and has_offers %}
-<form id="spells-pick-form" method="post" action="{{ page_url }}" class="mb-3">
-  {% csrf_token %}
-  <button type="submit" name="action" value="preview" class="btn {% if preview and not preview_problems %}btn-outline-secondary{% else %}btn-primary{% endif %}">Preview</button>
-</form>
+<div class="wm-save-bar wm-spell-tally" role="status" aria-live="polite">
+  {% if show_tally %}
+  <ul class="wm-spell-tally-list list-unstyled mb-0">
+    {% for block in blocks %}{% for lst in block.lists %}{% if lst.limit is not None or lst.total %}
+    <li data-tally-field="{{ lst.name }}" data-saved="{{ lst.count }}" data-limit="{{ lst.limit|default_if_none:'' }}"{% if lst.over %} class="is-over"{% endif %}>
+      <strong>{{ block.source.label }}, {{ lst.title|lower }}:</strong>
+      <span data-tally-total>{{ lst.total }}</span>{% if lst.limit is not None %} of {{ lst.limit }}, <span data-tally-left>{% if lst.over %}{{ lst.over }} too many{% else %}{{ lst.left }} left{% endif %}</span>{% else %} picked, no limit{% endif %}<span data-tally-new>{% if lst.ticked %}, {{ lst.ticked }} new{% endif %}</span>
+    </li>
+    {% endif %}{% endfor %}{% endfor %}
+  </ul>
+  {% endif %}
+  <form id="spells-pick-form" method="post" action="{{ page_url }}" class="ms-auto">
+    {% csrf_token %}
+    <button type="submit" name="action" value="preview" class="btn {% if preview and not preview_problems %}btn-outline-secondary{% else %}btn-primary{% endif %}">Preview</button>
+  </form>
+</div>
 {% endif %}
+</div>
 {% if other_picks %}
 {% include "components/card_open.html" with title="Other picks" id="sp-other" %}
   <p class="small text-muted">These spells belong to a source the character no longer has.</p>
