@@ -7,45 +7,7 @@
 {% url "spell_admin:list" club.slug as list_url %}
 {% include "components/page_header.html" with title=spell.name subtitle=club.name back_url=list_url back_label="Back to spells" action_url=edit_url action_label="Edit" action_icon="pencil" %}
 
-<div class="card mb-3">
-  <div class="card-body">
-    {% include "spells/_spell_summary.html" %}
-    <p class="mt-2 mb-1">
-      {% include "character_options/_edition_badge.html" with row=spell %}
-      {% if spell.is_srd %}{% if spell.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
-      {% if not spell.is_active %}{% include "components/badge.html" with status="neutral" text="Off" %}{% endif %}
-    </p>
-    <dl class="row small mb-0">
-      <dt class="col-4">Classes</dt>
-      <dd class="col-8">{% for c in spell.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</dd>
-      {% if spell.attack %}<dt class="col-4">Attack</dt><dd class="col-8">{{ spell.get_attack_display }}</dd>{% endif %}
-      {% if spell.save_ability %}<dt class="col-4">Save</dt><dd class="col-8">{{ spell.get_save_ability_display }}</dd>{% endif %}
-      {% if spell.damage_dice %}<dt class="col-4">Damage</dt><dd class="col-8">{{ spell.damage_dice }}{% if spell.damage_type %} {{ spell.get_damage_type_display|lower }}{% endif %}</dd>{% endif %}
-    </dl>
-  </div>
-</div>
-
-{% if spell.description %}
-<div class="card mb-3"><div class="card-body">{{ spell.description|linebreaks }}</div></div>
-{% endif %}
-
-{% if spell.scaling_by or scaling_rows or spell.scaling_text %}
-<div class="card mb-3">
-  <div class="card-body">
-    <h2 class="h5">Scaling</h2>
-    {% if spell.scaling_by %}<p class="small">By {{ spell.get_scaling_by_display|lower }}.</p>{% endif %}
-    {% if scaling_rows %}
-    <div class="wm-table-scroll">
-      <table class="table table-sm wm-data-table">
-        <thead><tr><th>Level</th>{% for col in scaling_columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
-        <tbody>{% for r in scaling_rows %}<tr><td>{{ r.level }}</td>{% for v in r.values %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
-      </table>
-    </div>
-    {% endif %}
-    {% if spell.scaling_text %}<p class="mb-0">{{ spell.scaling_text }}</p>{% endif %}
-  </div>
-</div>
-{% endif %}
+{% include "spells/_spell_full.html" %}
 
 <div class="d-flex flex-wrap gap-2 mb-3">
   {% if spell.is_active %}
