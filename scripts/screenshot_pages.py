@@ -1024,6 +1024,8 @@ def _build_pages() -> list[Page]:
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
         ),
         P("options-feats", "club_admin", _c("character_options:feat_list")),
+        P("spells-list", "alice", _c("spells:list")),
+        P("spells-detail", "alice", _c("spells:detail", "spell.pk")),
         P("options-spells", "club_admin", _c("spell_admin:list")),
         P("options-spells-new", "club_admin", _c("spell_admin:create")),
         P("options-spell-detail", "club_admin", _c("spell_admin:detail", "spell.pk")),

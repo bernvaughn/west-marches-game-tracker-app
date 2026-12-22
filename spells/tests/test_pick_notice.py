@@ -8,7 +8,7 @@ from spells import pick_service
 from spells.models import Spell
 from spells.tests import factories
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U874")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U875")]
 
 NOTICE = "You have spells to choose"
 
