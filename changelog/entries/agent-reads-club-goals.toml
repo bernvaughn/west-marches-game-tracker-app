@@ -1,0 +1,4 @@
+summary = "Your agent can list the club's goals and read one goal, with its needs, progress and rewards."
+audience = "everyone"
+stories = ["A119"]
+agent_tools = ["list_goals", "get_goal"]

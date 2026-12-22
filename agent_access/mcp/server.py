@@ -300,6 +300,7 @@ from . import (  # noqa: E402,F401
     tools_enchantments,
     tools_enchantments_read,
     tools_features,
+    tools_goals,
     tools_items,
     tools_lookup,
     tools_map,
