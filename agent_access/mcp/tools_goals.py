@@ -195,11 +195,6 @@ def propose_goal(
     )
 
 
-def _with_field_help(fn):
-    fn.__doc__ = fn.__doc__.rstrip() + "\n\n" + _FIELDS_HELP
-    return fn
-
-
 @agent_tool(feature="goals")
 @_with_field_help
 def propose_goal_update(

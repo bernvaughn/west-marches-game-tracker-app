@@ -876,6 +876,8 @@ PROPOSE_TOOL_LIMITS = [
             "propose_tag",
             "propose_tag_retire",
             "propose_tag_delete",
+            "propose_goal",
+            "propose_goal_update",
         )
         for field, limit_key in (("note", "max_note"), ("idempotency_key", "max_idempotency_key"))
     ],
@@ -1494,6 +1496,8 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_option_feature_update",
         "propose_spell",
         "propose_spell_update",
+        "propose_goal",
+        "propose_goal_update",
     }:
         pytest.skip("tool base payload is covered in its own test module")
     _, secret = gm_connection
