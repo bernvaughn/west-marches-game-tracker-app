@@ -369,7 +369,7 @@ def test_get_character_wizard_spellcasting(
 ):
     wizard = factories.wizard_class(club)
     owner = Membership.objects.get(user=player, club=club)
-    character = factories.caster(club, owner, [(wizard, 5)], intelligence=18)
+    character = factories.caster(club, owner, [(wizard, 5)], intelligence=18, armor_class=15)
     bolt = factories.fire_bolt(club)
     ball = factories.fireball(club)
     key = f"class-{wizard.pk}"

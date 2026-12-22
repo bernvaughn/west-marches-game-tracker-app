@@ -6,8 +6,7 @@ from typing import Any
 from django.db.models import Case, IntegerField, Prefetch, Value, When
 from django.db.models.functions import Coalesce
 
-from character_ac.models import CharacterAc
-from character_ac.worn import worn_state
+from character_ac.worn import works_out, worn_state
 from character_build import ability_methods, ability_scores, choices, hit_points, numbers
 from character_build import build as character_build
 from character_build import feature_numbers as build_numbers
@@ -277,7 +276,7 @@ def build_block(character) -> dict[str, Any]:
     state = character_build.load_build(character)
     # Load the worn state once. MCP has no request memo, so a second load is a second query set.
     ws = worn_state(character, build=state)
-    worn_for_numbers = ws if ws.method == CharacterAc.Method.WORKED else None
+    worn_for_numbers = ws if works_out(character, ws) else None
     sheet = numbers.sheet_numbers(character, build=state, worn=worn_for_numbers)
     class_levels = []
     for cl in state.levels:

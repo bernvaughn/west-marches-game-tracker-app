@@ -78,10 +78,17 @@ def worn_state(character, *, build=None):
     return request_memo.memo(("worn_state", pk), lambda: _compute(character))
 
 
+def works_out(character, state):
+    """Return True when the sheet works AC out: worked method, or a blank hand AC."""
+    if getattr(character, "pk", None) is None:
+        return False
+    return state.method == CharacterAc.Method.WORKED or character.armor_class is None
+
+
 def loader(character, state):
     """Return the worn state when the character works AC out, else None."""
     worn = worn_state(character, build=state)
-    return worn if worn.method == CharacterAc.Method.WORKED else None
+    return worn if works_out(character, worn) else None
 
 
 def preload_worn(characters):

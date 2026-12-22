@@ -51,12 +51,14 @@ def context(request, character):
     user = getattr(request, "user", None)
     number = numbers.sheet_numbers(character)[("ac", "")]
     state = worn.worn_state(character)
-    worked = state.method == CharacterAc.Method.WORKED
+    worked = worn.works_out(character, state)
+    auto = worked and state.method == CharacterAc.Method.HAND
     allowed = bool(user is not None and method.can_work_out(user, character))
     result = {
         "character": character,
         "total": _value_text(number.total),
         "worked": worked,
+        "auto": auto,
         "can_adjust": allowed,
         "marks": _marks(request, character, state, allowed),
     }
@@ -69,8 +71,11 @@ def context(request, character):
             lines=number.effects,
             others=[c for c in found if not c.used],
             pair=pair,
-            can_go_back=go_back,
-            ask_gm=allowed and not go_back,
+            can_go_back=go_back and not auto,
+            ask_gm=allowed and not go_back and not auto,
+            work_out_url=_method_url(character, CharacterAc.Method.WORKED)
+            if auto and allowed
+            else "",
             back_url=_method_url(character, CharacterAc.Method.HAND) if go_back else "",
         )
     else:

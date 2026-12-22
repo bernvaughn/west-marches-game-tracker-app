@@ -63,3 +63,16 @@ def test_owner_past_window_asks_a_gm(club, shielded, player, game_master, login)
     CharacterAc.objects.update(at=timezone.now() - timedelta(days=2))
     assert "Ask a game master to go back to entered by hand." in page(login(player), club, shielded)
     assert "Go back to entered by hand" in page(login(game_master), club, shielded)
+
+
+@pytest.mark.story("U882")
+def test_blank_ac_panel_works_out_and_points_to_the_button(club, shielded, player, login):
+    shielded.armor_class = None
+    shielded.save()
+    html = page(login(player), club, shielded)
+    assert "AC 18" in html
+    assert "Chain Mail: 16" in html
+    assert "No AC is entered by hand" in html
+    assert "Work out my AC" in html
+    assert "Go back to entered by hand" not in html
+    assert "Ask a game master to go back" not in html

@@ -391,3 +391,17 @@ def test_combatant_uses_the_worked_max_hp(setup):
     fighter.save()
     data = initiative.combatant(club, fighter)
     assert data["HP"] == {"Value": 12, "Max": 12}
+
+
+@pytest.mark.story("U882")
+def test_blank_ac_with_worn_armor_sends_the_worked_ac(club, character):
+    from character_ac.tests.factories import give, make_armor, mark
+
+    character.armor_class = None
+    character.dexterity = 10
+    character.save()
+    chain = make_armor(club, "Chain Mail", 16, "none")
+    give(character, chain)
+    mark(character, chain, "armor")
+    assert initiative.combatant(club, character)["AC"] == {"Value": 16}
+    assert initiative._row(character, "x", set())["ac"] == 16

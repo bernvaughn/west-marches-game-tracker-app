@@ -16,8 +16,8 @@ from player_characters.models import Character
 
 from . import wearing
 from .forms_worn import WornForm
-from .models import CharacterAc, WornItem
-from .worn import worn_state
+from .models import WornItem
+from .worn import works_out, worn_state
 
 
 @club_member_required
@@ -63,7 +63,7 @@ def worn(request, club_slug, pk, item_pk):
         "mark": mark,
         "held": held,
         "describe": armor.describe(item, mark.role if mark else None),
-        "hand": state.method == CharacterAc.Method.HAND,
+        "hand": not works_out(character, state),
         "ac_url": sheet + "#sheet-armor-class",
         "sheet_url": sheet_url,
         "form_url": form_url,

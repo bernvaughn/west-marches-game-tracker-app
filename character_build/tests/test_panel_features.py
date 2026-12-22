@@ -27,6 +27,7 @@ def fighter(club):
 def hero(character, fighter):
     character.class_option = fighter
     character.level = 5
+    character.armor_class = 15
     character.save()
     return character
 

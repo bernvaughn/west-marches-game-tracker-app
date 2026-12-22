@@ -23,6 +23,8 @@ def _today():
 @pytest.fixture
 def character_with_ledger(club, character, item):
     """Create a character with ledger entries: coins, items, reversed entry, source_message."""
+    character.armor_class = 15
+    character.save()
     # Create a second item
     other_item = Item.objects.create(club=club, name="Potion", value_cp=50)
     # Award 5 gp (500 cp)

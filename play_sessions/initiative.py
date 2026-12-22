@@ -49,7 +49,7 @@ def worked_ac_ids(characters):
 
 def _armor_class(character, worked):
     """The AC to show: the sheet's worked AC, or the stored number when set by hand."""
-    if character.pk in worked:
+    if character.pk in worked or character.armor_class is None:
         return sheet.combat_numbers(character)["ac"]
     return character.armor_class
 

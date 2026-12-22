@@ -116,6 +116,11 @@ def test_advantage_shows_and_the_numbers_section_marks_it(login, club, worked):
 
 
 def test_unmet_condition_gives_no_advantage(login, club, worked):
+    from character_ac.tests.factories import give, make_armor, mark
+
+    chain = make_armor(club, "Chain Mail", 16, "none")
+    give(worked, chain)
+    mark(worked, chain, "armor")
     pick(worked, advantage_feat(club, condition="no_armor"))
     html, sheet, pack, pills = shown(login, club, worked)
     assert sheet["Initiative"] == pack["Initiative"] == "+3"
