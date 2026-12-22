@@ -29,8 +29,8 @@ def sheet(login, player, club, character):
 def test_tags_show_as_pills_and_untagged_has_none(club, login, player, owned, item, third_item):
     item.tags.add(ItemTag.objects.create(club=club, name="gear"))
     html = sheet(login, player, club, owned).content.decode()
-    assert "wm-sheet-item-tags" in html
-    assert html.count("wm-sheet-item-tags") == 1
+    assert html.count('class="wm-inv-tags"') == 2
+    assert html.count('class="wm-trait wm-trait--') == 1
     assert "gear" in html
 
 
