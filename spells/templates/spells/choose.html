@@ -52,6 +52,7 @@
     <div><dt>Spell attack</dt><dd>{% if block.attack and block.attack.total is not None %}{{ block.attack.total|stringformat:"+d" }}{% else %}—{% endif %}</dd></div>
     <div><dt>Save DC</dt><dd>{% if block.dc and block.dc.total is not None %}{{ block.dc.total }}{% else %}—{% endif %}</dd></div>
   </dl>
+  {% if block.empty_reason %}{% include "components/alert.html" with level="info" text=block.empty_reason %}{% endif %}
   {% if block.list_note %}<p class="small text-muted">{{ block.list_note }}.</p>{% endif %}
   {% if block.granted %}
   <h3 class="wm-sheet-subtitle">Always prepared: {{ block.granted|length }}</h3>
@@ -86,8 +87,8 @@
     {% endfor %}
     <p class="small text-muted" data-spell-empty hidden>No spells match the search.</p>
   </fieldset>
-  {% elif lst.limit is not None or lst.count %}
-  <p class="small text-muted">No {{ lst.title|lower }} of your class and level are on the club's list.</p>
+  {% elif lst.limit is not None or lst.count %}{% if not block.empty_reason %}
+  <p class="small text-muted">No {{ lst.title|lower }} of your class and level are on the club's list.</p>{% endif %}
   {% endif %}
   {% endfor %}
   {% endif %}

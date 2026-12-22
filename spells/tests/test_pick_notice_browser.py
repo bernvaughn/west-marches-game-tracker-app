@@ -7,7 +7,7 @@ from accounts.models import Membership
 from spells.models import Spell
 from spells.tests import factories
 
-pytestmark = [pytest.mark.story("U875"), pytest.mark.browser]
+pytestmark = [pytest.mark.story("U877"), pytest.mark.browser]
 
 
 @pytest.mark.parametrize("width", [390, 1280])

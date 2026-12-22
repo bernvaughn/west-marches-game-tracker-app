@@ -22,6 +22,7 @@ _KIND_TEXT = {
 }
 _CANTRIP_COLUMNS = ("cantrips", "cantrips known")
 _SPELL_COLUMNS = ("prepared spells", "spells known")
+READ_COLUMNS_TEXT = '"Cantrips", "Cantrips known", "Prepared spells" or "Spells known"'
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,24 @@ def sources(character, *, build=None):
             list_class_id,
         )
     return list(found.values())
+
+
+def unread_count_columns(level_table):
+    """Return the column names that look like a spell count but that the app does not read."""
+    found = []
+    for column in (level_table or {}).get("columns", []):
+        name = str(column).strip().lower()
+        if name in _CANTRIP_COLUMNS + _SPELL_COLUMNS or "slot" in name:
+            continue
+        counts = (
+            "cantrip" in name
+            or "prepared" in name
+            or name in ("known", "spells")
+            or ("spell" in name and "known" in name)
+        )
+        if counts:
+            found.append(str(column).strip())
+    return found
 
 
 def _cell(feature, class_level, names):
