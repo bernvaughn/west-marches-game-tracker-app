@@ -126,6 +126,8 @@ from . import (  # noqa: E402
     enchantment_update,  # noqa: F401
     feat,  # noqa: F401
     feature_request,  # noqa: F401
+    goal_create,  # noqa: F401
+    goal_update,  # noqa: F401
     item_create,  # noqa: F401
     item_retire,  # noqa: F401
     item_update,  # noqa: F401
