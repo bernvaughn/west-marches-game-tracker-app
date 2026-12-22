@@ -1,0 +1,3 @@
+summary = "Choose spells shows spells as cards grouped by level, with search, level and school filters. A bar at the bottom keeps your counts in view as you tick."
+audience = "everyone"
+stories = ["U873"]

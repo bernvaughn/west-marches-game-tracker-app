@@ -7,7 +7,7 @@ from accounts.models import Membership
 from character_options.models import CharacterClass
 from spells.models import Spell
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U873")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U874")]
 
 
 def list_url(club):

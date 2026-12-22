@@ -1,0 +1,13 @@
+{% comment %}One offered spell as a card. Pass `o` and `lst`.{% endcomment %}
+<li class="wm-spell-card" data-spell-card data-name="{{ o.spell.name|lower }}" data-level="{{ o.spell.level }}" data-school="{{ o.spell.school }}">
+  <input class="form-check-input" form="spells-pick-form" type="checkbox" name="{{ lst.name }}" value="{{ o.value }}" id="{{ o.id }}"{% if o.checked %} checked{% endif %}>
+  <label class="wm-spell-card-name" for="{{ o.id }}">{{ o.spell.name }}</label>
+  <span class="wm-spell-card-mark" aria-hidden="true">&#10003; Picked</span>
+  <p class="wm-spell-card-meta small text-muted">
+    {% if o.spell.school %}{{ o.spell.get_school_display }}{% endif %}{% if o.own_number %}{% if o.spell.school %} · {% endif %}{{ o.own_number }}{% endif %}{% if o.spell.concentration %} · Concentration{% endif %}{% if o.spell.ritual %} · Ritual{% endif %}{% if o.from %} · from {{ o.from }}{% endif %}
+  </p>
+  <details class="wm-spell-details small">
+    <summary>Details<span class="visually-hidden"> of {{ o.spell.name }}</span></summary>
+    {% include "spells/_spell_summary.html" with spell=o.spell own_number=o.own_number %}
+  </details>
+</li>
