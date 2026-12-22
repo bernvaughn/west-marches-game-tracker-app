@@ -31,6 +31,7 @@ from character_options.models import (
 from character_options.services import content_delete_blocker
 from character_options.views import option_admin_required
 from items.weapons import WEAPON_CATEGORIES
+from spells import setup_checks
 from spells.forms import FeatureSpellForm
 
 FEATURE_KIND = SimpleNamespace(singular="Feature", plural="Features")
@@ -131,7 +132,15 @@ def feature_list(request, club, source_kind, source_pk):
             else None
         )
         row.summary = _summary(row, subs)
-    ctx = {**_base_ctx(club, source_kind, source), "rows": rows, **content.srd_context(rows)}
+    warnings = [setup_checks.subclass_warning(source)] if source_kind == "subclasses" else []
+    for row in rows:
+        warnings.extend(setup_checks.column_warnings(row))
+    ctx = {
+        **_base_ctx(club, source_kind, source),
+        "rows": rows,
+        "setup_warnings": [w for w in warnings if w],
+        **content.srd_context(rows),
+    }
     return render(request, "character_options/feature_list.html", ctx)
 
 
@@ -196,6 +205,11 @@ def _edit_ctx(club, source_kind, source, instance, form, *, grant_form=None, **o
         "choice_kinds": dict(rules.CHOICE_KINDS),
     }
     if instance is not None:
+        warnings = []
+        if instance.subclass_id is not None and setup_checks.is_casting(instance):
+            warnings.append(setup_checks.subclass_warning(instance.subclass))
+        warnings.extend(setup_checks.column_warnings(instance))
+        ctx["setup_warnings"] = [w for w in warnings if w]
         ctx.update(_options_ctx(club, source_kind, source, instance, **options_extra))
         if source_kind in {"species", "subclasses"}:
             ctx["spell_grants"] = instance.spell_grants.select_related("spell", "option")
