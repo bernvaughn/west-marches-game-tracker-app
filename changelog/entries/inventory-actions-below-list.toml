@@ -1,0 +1,3 @@
+summary = "On a character's Inventory tab, the item list comes first. Add item, Ask for missing rewards and the junk shop controls now sit below it."
+audience = "everyone"
+stories = ["U866"]
