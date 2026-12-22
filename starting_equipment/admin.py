@@ -19,7 +19,7 @@ from .models import (
 class StartingEquipmentClassLineInline(admin.TabularInline):
     model = StartingEquipmentClassLine
     extra = 0
-    fields = ["item", "quantity", "is_choice", "choice_group"]
+    fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
     autocomplete_fields = ["item"]
     search_fields = ["item__name"]
 
@@ -34,7 +34,7 @@ class StartingEquipmentClassEntryInline(admin.StackedInline):
 class StartingEquipmentBackgroundLineInline(admin.TabularInline):
     model = StartingEquipmentBackgroundLine
     extra = 0
-    fields = ["item", "quantity", "is_choice", "choice_group"]
+    fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
     autocomplete_fields = ["item"]
     search_fields = ["item__name"]
 

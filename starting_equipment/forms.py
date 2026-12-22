@@ -69,7 +69,7 @@ class ClassEntryForm(forms.ModelForm):
 class ClassLineForm(ClubItemMixin, forms.ModelForm):
     class Meta:
         model = StartingEquipmentClassLine
-        fields = ["item", "quantity", "is_choice", "choice_group"]
+        fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
 
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, club=club, **kwargs)
@@ -122,7 +122,7 @@ class BackgroundEntryForm(forms.ModelForm):
 class BackgroundLineForm(ClubItemMixin, forms.ModelForm):
     class Meta:
         model = StartingEquipmentBackgroundLine
-        fields = ["item", "quantity", "is_choice", "choice_group"]
+        fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
 
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, club=club, **kwargs)

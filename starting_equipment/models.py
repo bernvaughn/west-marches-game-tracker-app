@@ -109,13 +109,15 @@ class StartingEquipmentClassLine(models.Model):
     quantity = models.PositiveIntegerField(default=1)
     is_choice = models.BooleanField(default=False)  # If true, player picks one from a group
     choice_group = models.CharField(max_length=50, blank=True)  # Groups mutually exclusive choices
+    choice_option = models.CharField(max_length=50, blank=True, default="", db_default="")
+    coins_cp = models.PositiveIntegerField(default=0, db_default=0)
 
     objects = ClubScopedManager()
 
     class Meta:
         ordering = ["class_entry", "choice_group", "id"]
         indexes = [
-            models.Index(fields=["class_entry", "is_choice", "choice_group"]),
+            models.Index(fields=["class_entry", "is_choice", "choice_group", "id"]),
         ]
 
     def __str__(self):
@@ -177,13 +179,15 @@ class StartingEquipmentBackgroundLine(models.Model):
     quantity = models.PositiveIntegerField(default=1)
     is_choice = models.BooleanField(default=False)
     choice_group = models.CharField(max_length=50, blank=True)
+    choice_option = models.CharField(max_length=50, blank=True, default="", db_default="")
+    coins_cp = models.PositiveIntegerField(default=0, db_default=0)
 
     objects = ClubScopedManager()
 
     class Meta:
         ordering = ["background_entry", "choice_group", "id"]
         indexes = [
-            models.Index(fields=["background_entry", "is_choice", "choice_group"]),
+            models.Index(fields=["background_entry", "is_choice", "choice_group", "id"]),
         ]
 
     def __str__(self):

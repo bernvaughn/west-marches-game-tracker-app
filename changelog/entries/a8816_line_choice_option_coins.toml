@@ -1,0 +1,5 @@
+summary = "Add choice_option and coins_cp fields to StartingEquipmentClassLine and StartingEquipmentBackgroundLine models"
+audience = "gm"
+stories = ["U881"]
+agent_tools = ["list_changelog"]
+agent_fields = ["whoami.app_version"]
