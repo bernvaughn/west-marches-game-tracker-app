@@ -91,11 +91,17 @@ def serialize_change(
     """
     fmt = with_coins_formatted if format_coins_flag else lambda x: x
 
+    payload = change.payload
+    if change.kind == "bundle":
+        # The parent payload only keeps `name` in sync after an update; read
+        # the children from the child rows so the read-back is current.
+        payload = bundle_read_back(change)
+
     base = {
         "proposed_change_id": change.pk,
         "kind": change.kind,
         "status": change.status,
-        "payload": fmt(change.payload),
+        "payload": fmt(payload),
         "review_url": absolute_url(mcp_ctx, "agent_access:change_detail", change.club, change.pk),
     }
 
@@ -110,6 +116,33 @@ def serialize_change(
         base["created"] = change.created.isoformat() if change.created else None
 
     return base
+
+
+def bundle_read_back(change: ProposedChange) -> dict[str, Any]:
+    """Build a bundle MCP payload from its child rows.
+
+    The parent row only keeps ``name`` in sync after ``update_pending_proposal``;
+    the child payloads live on the child rows. Reading from the rows keeps
+    ``payload`` and ``effective_payload`` current for `update_pending_proposal`
+    and `list_proposed_changes`. An approved or rejected child reads back as
+    stored. With no child rows, falls back to the parent payload.
+    """
+    children = list(change.children.all())
+    if not children:
+        return change.payload or {}
+    children.sort(key=lambda child: child.pk)
+    return {
+        "name": (change.payload or {}).get("name", ""),
+        "children": [
+            {
+                "temp_id": child.temp_id,
+                "kind": child.kind,
+                "payload": child.payload or {},
+                "before": child.before or {},
+            }
+            for child in children
+        ],
+    }
 
 
 def decided_at(change: ProposedChange) -> str | None:

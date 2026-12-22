@@ -817,6 +817,221 @@ def test_update_bundle_mcp_identical_retry_noop(call, mcp_raw, gm_connection, cl
     assert data["revision"] == 1  # no bump
 
 
+# --- MCP read-back tests (A36) ---
+
+
+@pytest.mark.story("A36")
+def test_update_bundle_response_payload_shows_new_child_payload(call, mcp_raw, gm_connection, club):
+    """MCP update response payload shows the revised child payload, not the stale parent one."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+
+    children = [
+        ITEM_CREATE.copy(),
+        SHOP_CREATE.copy(),
+        {
+            **STOCK_ADD,
+            "payload": {
+                **STOCK_ADD["payload"],
+                "lines": [{**STOCK_ADD["payload"]["lines"][0], "quantity": 20}],
+            },
+        },
+        ACTION_CREATE.copy(),
+    ]
+
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": "Bundle Updated", "children": children},
+    )
+    assert not err, res["content"][0]["text"]
+    data = res["structuredContent"]
+    assert data["changed"] is True
+    assert data["revision"] == 1
+    assert data["changed_children"] == ["$stock1"]
+
+    stock_child = next(c for c in data["payload"]["children"] if c["temp_id"] == "$stock1")
+    assert stock_child["payload"]["lines"][0]["quantity"] == 20
+
+
+@pytest.mark.story("A36")
+def test_update_bundle_list_proposed_changes_read_back(call, mcp_raw, gm_connection, club):
+    """list_proposed_changes shows the revised child payload in payload and effective_payload."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+
+    children = [
+        ITEM_CREATE.copy(),
+        SHOP_CREATE.copy(),
+        {
+            **STOCK_ADD,
+            "payload": {
+                **STOCK_ADD["payload"],
+                "lines": [{**STOCK_ADD["payload"]["lines"][0], "quantity": 20}],
+            },
+        },
+        ACTION_CREATE.copy(),
+    ]
+
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": "Bundle Updated", "children": children},
+    )
+    assert not err
+    assert res["structuredContent"]["changed"] is True
+
+    err, res = call(secret, "list_proposed_changes")
+    assert not err
+    rows = res["structuredContent"]["proposed_changes"]
+    row = next(r for r in rows if r["proposed_change_id"] == parent.pk)
+
+    stock_child = next(c for c in row["payload"]["children"] if c["temp_id"] == "$stock1")
+    assert stock_child["payload"]["lines"][0]["quantity"] == 20
+
+    eff_stock = next(c for c in row["effective_payload"]["children"] if c["temp_id"] == "$stock1")
+    assert eff_stock["payload"]["lines"][0]["quantity"] == 20
+
+
+@pytest.mark.story("A36")
+def test_update_bundle_identical_retry_read_back_still_current(call, mcp_raw, gm_connection, club):
+    """Identical retry: changed: false, revision unchanged, payload still shows 20."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+
+    children = [
+        ITEM_CREATE.copy(),
+        SHOP_CREATE.copy(),
+        {
+            **STOCK_ADD,
+            "payload": {
+                **STOCK_ADD["payload"],
+                "lines": [{**STOCK_ADD["payload"]["lines"][0], "quantity": 20}],
+            },
+        },
+        ACTION_CREATE.copy(),
+    ]
+
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": "Bundle Updated", "children": children},
+    )
+    assert not err
+    assert res["structuredContent"]["changed"] is True
+    assert res["structuredContent"]["revision"] == 1
+
+    # Identical retry
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": "Bundle Updated", "children": children},
+    )
+    assert not err
+    data = res["structuredContent"]
+    assert data["changed"] is False
+    assert data["revision"] == 1  # no bump
+
+    stock_child = next(c for c in data["payload"]["children"] if c["temp_id"] == "$stock1")
+    assert stock_child["payload"]["lines"][0]["quantity"] == 20
+
+
+@pytest.mark.story("A36")
+def test_update_bundle_read_back_added_and_dropped_children(call, mcp_raw, gm_connection, club):
+    """An added child appears in the read-back; a dropped child is gone."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+
+    new_item = {
+        "temp_id": "$newitem",
+        "kind": "item_create",
+        "payload": {"name": "New Item", "value_cp": 50},
+    }
+
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={
+            "name": "Bundle Updated",
+            "children": [
+                ITEM_CREATE.copy(),
+                SHOP_CREATE.copy(),
+                ACTION_CREATE.copy(),
+                new_item,
+            ],  # $stock1 dropped, $newitem added
+        },
+    )
+    assert not err
+    data = res["structuredContent"]
+    assert data["changed"] is True
+    assert data["added"] == ["$newitem"]
+    assert data["dropped"] == ["$stock1"]
+
+    payload_temp_ids = [c["temp_id"] for c in data["payload"]["children"]]
+    assert "$newitem" in payload_temp_ids
+    assert "$stock1" not in payload_temp_ids
+
+    err, res = call(secret, "list_proposed_changes")
+    assert not err
+    rows = res["structuredContent"]["proposed_changes"]
+    row = next(r for r in rows if r["proposed_change_id"] == parent.pk)
+    list_temp_ids = [c["temp_id"] for c in row["payload"]["children"]]
+    assert "$newitem" in list_temp_ids
+    assert "$stock1" not in list_temp_ids
+    eff_temp_ids = [c["temp_id"] for c in row["effective_payload"]["children"]]
+    assert "$newitem" in eff_temp_ids
+    assert "$stock1" not in eff_temp_ids
+
+
+@pytest.mark.story("A36")
+def test_update_bundle_read_back_approved_child_stored_payload(call, mcp_raw, gm_connection, club):
+    """An approved child reads back with its stored payload."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+
+    from django.contrib.auth import get_user_model
+
+    from agent_access.change_kinds.bundle import approve_child as approve_bundle_child
+
+    user = get_user_model().objects.first()
+    rope_child = parent.children.get(temp_id="$rope")
+    approve_bundle_child(rope_child, user)
+    rope_child.refresh_from_db()
+    assert rope_child.status == ProposedChange.Status.APPROVED
+
+    # Change $shop1 only; $rope is approved and untouched
+    children = [
+        ITEM_CREATE.copy(),
+        {**SHOP_CREATE, "payload": {**SHOP_CREATE["payload"], "name": "Shop Renamed"}},
+        STOCK_ADD.copy(),
+        ACTION_CREATE.copy(),
+    ]
+
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": "Bundle Updated", "children": children},
+    )
+    assert not err
+    data = res["structuredContent"]
+    assert data["changed"] is True
+    assert data["changed_children"] == ["$shop1"]
+
+    rope_child_row = next(c for c in data["payload"]["children"] if c["temp_id"] == "$rope")
+    assert rope_child_row["payload"]["name"] == "Hemp Rope"
+
+
 # --- Regression tests for fixed bugs (reviewer-requested) ---
 
 

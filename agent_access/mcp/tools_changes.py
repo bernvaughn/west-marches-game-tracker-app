@@ -15,6 +15,7 @@ from agent_access.mcp.limits import CHANGE_STATUSES, LIST_STATUS_ALL
 from agent_access.models import ProposedChange
 
 from ._common import (
+    bundle_read_back,
     decided_at,
     serialize_change,
     with_coins_formatted,
@@ -115,10 +116,17 @@ def list_proposed_changes(
 
 def _serialize_change_full(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
     """Serialize a ProposedChange for MCP responses with all fields."""
-    # effective_payload is edited_payload if present, otherwise payload
-    effective_payload = (
-        change.edited_payload if change.edited_payload is not None else change.payload
-    )
+    # effective_payload is edited_payload if present, otherwise payload.
+    # A bundle reads back from its child rows: the parent payload only keeps
+    # `name` in sync after `update_pending_proposal`. Use `child.payload`,
+    # not `child.effective_payload`, so admin edits on children are not
+    # surfaced to agents here.
+    if change.kind == "bundle":
+        effective_payload = bundle_read_back(change)
+    else:
+        effective_payload = (
+            change.edited_payload if change.edited_payload is not None else change.payload
+        )
 
     # target_type as "app.model" or None
     target_type = None
