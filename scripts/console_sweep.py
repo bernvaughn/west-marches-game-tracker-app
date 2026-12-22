@@ -216,6 +216,11 @@ def sweep(pages_glob="*", width=1280, widths=None) -> list[str]:
                         if widths and p.audit_widths and w not in p.audit_widths:
                             continue
                         page = contexts[p.role].new_page()
+                        if w not in p.widths:
+                            # A page declared for other widths (phone-only control) runs at its own.
+                            page.set_viewport_size(
+                                {"width": p.widths[0], "height": HEIGHTS.get(p.widths[0], 800)}
+                            )
                         label = f"{p.name} ({p.role})" + (
                             f" @{w}" if widths and len(widths) > 1 else ""
                         )

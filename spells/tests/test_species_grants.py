@@ -131,7 +131,7 @@ def test_species_grants_fit_character_sheet(live_server, club, player, login, ge
     hero, legacy, fire, _water = genasi
     CharacterChoice.objects.create(character=hero, feature=legacy, slot=0, option=fire)
     session_id = login(player).cookies["sessionid"].value
-    url = reverse("characters:detail", args=[club.slug, hero.pk])
+    url = reverse("characters:detail", args=[club.slug, hero.pk]) + "?tab=spells"
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:

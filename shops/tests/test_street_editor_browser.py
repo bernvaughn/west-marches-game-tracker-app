@@ -28,15 +28,22 @@ def _session_id(user):
 
 
 def _clear_places(club):
-    """Delete the demo shops, quests and downtime actions so only our shops remain.
+    """Delete the demo shops, quests, downtime actions and club goals so only our shops remain.
 
     Town fixtures come back on every editor GET, after the last shop.
     """
+    from django.db.models.query import QuerySet
+
     from downtime.models import DowntimeAction
+    from goals.models import ClubGoal, GoalGift, GoalGiftItem
     from quests.models import Quest
     from shops.models import Shop, TownFixture
 
     Shop.objects.filter(club=club).delete()
+    # Goal gifts are append-only; the plain QuerySet.delete skips that guard for test setup.
+    QuerySet.delete(GoalGiftItem.objects.filter(gift__goal__club=club))
+    QuerySet.delete(GoalGift.objects.filter(goal__club=club))
+    ClubGoal.objects.filter(club=club).delete()
     Quest.objects.filter(club=club).delete()
     DowntimeAction.objects.filter(club=club).delete()
     TownFixture.objects.filter(club=club).delete()

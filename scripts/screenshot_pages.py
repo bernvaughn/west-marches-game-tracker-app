@@ -1425,7 +1425,7 @@ def _build_pages() -> list[Page]:
         P(
             "characters-junk-modal",
             "alice",
-            _c("characters:detail", "aria.pk"),
+            lambda d: _c("characters:detail", "aria.pk")(d) + "?tab=inventory",
             action="junk_modal",
             modal_url=_c("characters:junk", "aria.pk", "torch.pk"),
         ),
@@ -1454,14 +1454,14 @@ def _build_pages() -> list[Page]:
         P(
             "characters-note-modal",
             "alice",
-            _c("characters:detail", "aria.pk"),
+            lambda d: _c("characters:detail", "aria.pk")(d) + "?tab=inventory",
             action="note_modal",
             modal_url=_c("characters:note", "aria.pk", "torch.pk"),
         ),
         P(
             "characters-consume-modal",
             "alice",
-            _c("characters:detail", "aria.pk"),
+            lambda d: _c("characters:detail", "aria.pk")(d) + "?tab=inventory",
             action="consume_modal",
             modal_url=_c("characters:player_consume", "aria.pk", "owned_item.pk"),
         ),
