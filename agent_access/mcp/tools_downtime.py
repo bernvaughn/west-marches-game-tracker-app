@@ -29,7 +29,11 @@ def list_downtime_actions(ctx) -> dict[str, Any]:
     """
     from django.utils import timezone
 
+    from agent_access.mcp.tools_lookup import _can_see_gm
+
     actions = DowntimeAction.objects.for_club(ctx.club).order_by("name", "id")
+    if not _can_see_gm(ctx):
+        actions = actions.filter(held_by_goal=False)
     today = timezone.localdate()
     return {
         "actions": [

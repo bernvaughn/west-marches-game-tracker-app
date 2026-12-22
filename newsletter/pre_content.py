@@ -95,7 +95,7 @@ def _quest_items(club, session):
     """
     session_day = _session_day(club, session)
     quests = Quest.objects.for_club(club).filter(
-        start_date__isnull=False, start_date__lte=session_day
+        start_date__isnull=False, start_date__lte=session_day, held_by_goal=False
     )
     previous = _previous_session(club, session)
     if previous is not None:

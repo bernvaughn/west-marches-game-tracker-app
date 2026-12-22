@@ -40,7 +40,12 @@ def waiting_rewards(club, today) -> list[WaitingReward]:
     """Targets of this club that a goal can open today, for the features that are on."""
     rows = []
     if feature_enabled(club, "shops"):
-        shops = Shop.objects.for_club(club).exclude(pk__in=open_shops(club, today).values("pk"))
+        planned = GoalReward.objects.filter(opened_at__isnull=True, shop__isnull=False)
+        shops = (
+            Shop.objects.for_club(club)
+            .exclude(pk__in=open_shops(club, today).values("pk"))
+            .exclude(pk__in=planned.values("shop_id"))
+        )
         for shop in shops.order_by("name", "pk"):
             rows.append(
                 _waiting(Kind.SHOP, shop, shop.name, "Closed now. Opens today with no close date.")
@@ -51,7 +56,7 @@ def waiting_rewards(club, today) -> list[WaitingReward]:
     ):
         if not feature_enabled(club, feature):
             continue
-        upcoming = model.objects.for_club(club).filter(start_date__gt=today)
+        upcoming = model.objects.for_club(club).filter(start_date__gt=today, held_by_goal=False)
         for obj in upcoming.order_by("start_date", "name", "pk"):
             if obj.end_date is not None and obj.end_date < today:
                 continue
@@ -61,6 +66,11 @@ def waiting_rewards(club, today) -> list[WaitingReward]:
         locations = (
             Location.objects.for_club(club)
             .filter(revealed_to_club=False, tile__map__archived=False)
+            .exclude(
+                pk__in=GoalReward.objects.filter(
+                    opened_at__isnull=True, location__isnull=False
+                ).values("location_id")
+            )
             .select_related("tile__map")
             .order_by("tile__map__name", "name", "pk")
         )
@@ -129,9 +139,11 @@ def _url(club, row):
 
 
 def opened_rewards(goal) -> list[dict]:
-    rows = goal.rewards.select_related(
-        "shop", "quest", "downtime_action", "location__tile"
-    ).order_by("opened_at", "pk")
+    rows = (
+        goal.rewards.filter(opened_at__isnull=False)
+        .select_related("shop", "quest", "downtime_action", "location__tile")
+        .order_by("opened_at", "pk")
+    )
     out = []
     for row in rows:
         target = row.shop or row.quest or row.downtime_action or row.location
