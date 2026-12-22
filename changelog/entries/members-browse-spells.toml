@@ -1,0 +1,3 @@
+summary = "Every club member can open Spells from the menu to read the club's spells, and filter them by class and level."
+audience = "everyone"
+stories = ["U873"]

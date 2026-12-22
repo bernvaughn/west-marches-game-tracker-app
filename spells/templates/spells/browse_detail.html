@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}{{ spell.name }} - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "spells:list" club.slug as list_url %}
+{% if manage %}
+{% url "spell_admin:edit" club.slug spell.pk as edit_url %}
+{% include "components/page_header.html" with title=spell.name subtitle=club.name back_url=list_url back_label="Back to spells" action_url=edit_url action_label="Edit" action_icon="pencil" %}
+{% else %}
+{% include "components/page_header.html" with title=spell.name subtitle=club.name back_url=list_url back_label="Back to spells" %}
+{% endif %}
+
+{% include "spells/_spell_full.html" %}
+
+{% if show_srd_credit %}{% include "character_options/_srd_credit.html" %}{% endif %}
+{% endblock %}
