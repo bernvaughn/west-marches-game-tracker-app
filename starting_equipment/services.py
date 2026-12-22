@@ -562,13 +562,8 @@ def _granted_lines(entry_lines, picks=None) -> tuple[list, int]:
             key = ("standalone", line.id)
         option_map.setdefault(key, []).append(line)
 
-    # Sort options within each group by lowest line id.
-    by_group: dict[str, list[list]] = {}
-    for key, group_lines in option_map.items():
-        slug = key[0] if key[0] != "standalone" else group_lines[0].choice_group
-        by_group.setdefault(slug, []).append(group_lines)
-    for _slug, option_lists in by_group.items():
-        option_lists.sort(key=lambda grp: grp[0].id)
+    # Group options by choice_group slug using shared logic.
+    by_group = _group_options_by_slug(option_map)
 
     for group_slug, option_lists in by_group.items():
         option_ids = [grp[0].id for grp in option_lists]

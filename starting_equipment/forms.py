@@ -10,6 +10,7 @@ from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
 from character_options.models import Background, CharacterClass
 from items.models import Item
 from items.widgets import ItemPickerWidget
+from ledger.coins import format_coins
 from starting_equipment.models import (
     MagicEntitlement,
     StartingEquipmentBackgroundEntry,
@@ -305,7 +306,7 @@ def _option_label(option) -> str:
     """Build a radio label showing all items and coins of a choice option."""
     parts = ", ".join(f"{item.name} \u00d7{qty}" for item, qty in option.lines)
     if option.coins_cp:
-        parts += f" ({option.coins_cp} cp)"
+        parts += f" ({format_coins(option.coins_cp)})"
     return parts
 
 
