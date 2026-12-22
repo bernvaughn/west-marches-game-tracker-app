@@ -51,6 +51,7 @@ class Species(CharacterOption):
     """Playable species for a club."""
 
     is_srd = models.BooleanField(default=False, db_default=False)
+    srd_edited = models.BooleanField(default=False, db_default=False)
 
     speed = models.PositiveSmallIntegerField(null=True, blank=True)
     sizes = models.JSONField(default=list, blank=True, db_default=[])
@@ -72,6 +73,7 @@ class CharacterClass(CharacterOption):
     """Character classes for a club."""
 
     is_srd = models.BooleanField(default=False, db_default=False)
+    srd_edited = models.BooleanField(default=False, db_default=False)
     hit_die = models.PositiveSmallIntegerField(null=True, blank=True, choices=HIT_DICE)
 
     class Meta(CharacterOption.Meta):
@@ -82,6 +84,7 @@ class Background(CharacterOption):
     """Character backgrounds for a club."""
 
     is_srd = models.BooleanField(default=False, db_default=False)
+    srd_edited = models.BooleanField(default=False, db_default=False)
 
     class Meta(CharacterOption.Meta):
         pass

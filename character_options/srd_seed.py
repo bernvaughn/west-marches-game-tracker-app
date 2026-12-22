@@ -29,6 +29,9 @@ speed a club set is never changed, and a species with another name is left blank
 
 It fills an empty `sizes` list on a species with an SRD name (see `srd.sizes`) the same way. A
 list a club set is never changed.
+
+A hit die, speed or sizes fill skips an SRD class or species the club edited (`srd_edited`). The
+row goes in `kept_edited`, so a value the club cleared stays blank.
 """
 
 from dataclasses import dataclass, field
@@ -405,11 +408,24 @@ def _find(model, club, name, **extra):
     return model.objects.for_club(club).filter(name__iexact=name, **extra).first()
 
 
+def _kept_edited(row, label, report) -> bool:
+    """Return True and report the row when a club edited an SRD row: leave it alone."""
+    if not (row.is_srd and row.srd_edited):
+        return False
+    entry = f"{label}: {row.name}"
+    if entry not in report.kept_edited:
+        report.kept_edited.append(entry)
+        report.lines.append(f"  {label}: {row.name}: kept edited {label.lower()}")
+    return True
+
+
 def _fill_hit_dice(club, report):
     """Fill a blank hit die on classes with an SRD name. Both editions share the die."""
     for row in CharacterClass.objects.for_club(club).filter(hit_die__isnull=True):
         die = hit_die_for(row.name)
         if die is None:
+            continue
+        if _kept_edited(row, "Class", report):
             continue
         row.hit_die = die
         row.save(update_fields=["hit_die"])
@@ -424,6 +440,8 @@ def _fill_speeds(club, report):
         speed = speed_for(row.name, row.edition or default_edition)
         if speed is None:
             continue
+        if _kept_edited(row, "Species", report):
+            continue
         row.speed = speed
         row.save(update_fields=["speed"])
         report.filled_speeds += 1
@@ -436,6 +454,8 @@ def _fill_sizes(club, report):
     for row in Species.objects.for_club(club).filter(sizes=[]):
         sizes = sizes_for(row.name, row.edition or default_edition)
         if sizes is None:
+            continue
+        if _kept_edited(row, "Species", report):
             continue
         row.sizes = sizes
         row.save(update_fields=["sizes"])

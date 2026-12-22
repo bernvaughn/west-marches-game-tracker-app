@@ -19,6 +19,7 @@ from character_options.services import (
     move_option,
     rename_option,
 )
+from character_options.srd_edits import note_srd_values
 from character_options.views_content import srd_context
 
 
@@ -104,6 +105,15 @@ def _option_form_view(request, club, kind, instance=None):
                 if is_create:
                     form.save()
                 else:
+                    seeded = {
+                        "name": form.cleaned_data["name"],
+                        "edition": form.cleaned_data.get("edition") or "",
+                    }
+                    for key in ("hit_die", "speed", "sizes", "speeds"):
+                        if key in form.cleaned_data:
+                            seeded[key] = form.cleaned_data[key]
+                    if note_srd_values(instance, seeded):
+                        instance.save(update_fields=["srd_edited"])
                     rename_option(kind, instance, form.cleaned_data["name"])
                     edition = form.cleaned_data.get("edition") or ""
                     if instance.edition != edition:
