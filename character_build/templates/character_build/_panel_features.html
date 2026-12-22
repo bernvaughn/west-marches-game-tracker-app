@@ -1,13 +1,11 @@
 <section class="wm-sheet-box wm-sheet-full wm-build-features" aria-labelledby="sheet-features">
   <h2 class="wm-sheet-box-title" id="sheet-features">Features</h2>
-  {% for group in groups %}
-    <h3 class="wm-build-group-title">{{ group.title }}{% if group.kind_label != group.title and group.kind_label != "Feats" %} <span class="wm-sheet-note">({{ group.kind_label }})</span>{% endif %}</h3>
     <ul class="wm-build-feature-list">
-      {% for feature in group.features %}
+      {% for feature in features %}
         <li class="wm-build-feature">
           <p class="wm-build-feature-head">
             <strong>{{ feature.name }}</strong>
-            <span class="wm-sheet-note">{{ feature.level_label }}{% if feature.category_label %} · {{ feature.category_label }}{% endif %}{% if feature.granted_by %} · from {{ feature.granted_by }}{% endif %}{% if feature.srd_edited %} · SRD, edited{% endif %}</span>
+            <span class="wm-sheet-note">{{ feature.level_label }} · {{ feature.source_label }}{% if feature.category_label %} · {{ feature.category_label }}{% endif %}{% if feature.granted_by %} · from {{ feature.granted_by }}{% endif %}{% if feature.srd_edited %} · SRD, edited{% endif %}</span>
           </p>
           {% if feature.uses_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.uses_text }}</p>{% endif %}
           {% if feature.timing_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.timing_text }}</p>{% endif %}
@@ -28,7 +26,6 @@
         </li>
       {% endfor %}
     </ul>
-  {% endfor %}
   {% if show_srd_credit %}
     {% for credit in srd_credits %}
       <p class="wm-sheet-note wm-build-credit text-break">{{ credit.text|urlize }}</p>

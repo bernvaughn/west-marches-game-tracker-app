@@ -36,8 +36,8 @@ def feature(club, **kwargs):
     return OptionFeature.objects.create(club=club, **kwargs)
 
 
-def titles(ctx):
-    return [g.title for g in ctx["groups"]]
+def names(ctx):
+    return [f.name for f in ctx["features"]]
 
 
 def render(hero, club, login, player):
@@ -48,42 +48,87 @@ def render(hero, club, login, player):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U326")
-def test_grouping_and_order(club, hero, fighter):
+@pytest.mark.story("U865")
+def test_one_list_newest_level_first_with_sources(club, hero, fighter):
     species = Species.objects.create(club=club, name="Elf")
     bg = Background.objects.create(club=club, name="Sage")
-    feature(club, character_class=fighter, name="Second Wind", level=1, sort_order=2)
+    feature(club, character_class=fighter, name="Second Wind", level=1)
     feature(club, character_class=fighter, name="Action Surge", level=2)
-    feature(club, character_class=fighter, name="Fighting Style", level=1, sort_order=1)
+    feature(club, character_class=fighter, name="Extra Attack", level=5)
+    feature(club, character_class=fighter, name="Fighting Style", level=1)
     feature(club, species=species, name="Trance")
     feature(club, background=bg, name="Researcher")
     hero.species_option = species
     hero.background_option = bg
     hero.save()
     ctx = panel_features.context(None, hero)
-    assert titles(ctx) == ["Fighter, level 5", "Elf", "Sage"]
-    assert [f.name for f in ctx["groups"][0].features] == [
-        "Fighting Style",
-        "Second Wind",
+    assert names(ctx) == [
+        "Extra Attack",
         "Action Surge",
+        "Fighting Style",
+        "Researcher",
+        "Second Wind",
+        "Trance",
     ]
+    labels = {f.name: f.source_label for f in ctx["features"]}
+    assert labels["Extra Attack"] == "Fighter (Class)"
+    assert labels["Trance"] == "Elf (Species)"
+    assert labels["Researcher"] == "Sage (Background)"
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U329")
-def test_subclass_features_after_pick_and_by_level(club, hero, fighter):
+@pytest.mark.story("U865")
+def test_equal_levels_sort_ignoring_case(club, hero, fighter):
+    for name in ("cleave", "Bow", "axe"):
+        feature(club, character_class=fighter, name=name, level=3)
+    assert names(panel_features.context(None, hero)) == ["axe", "Bow", "cleave"]
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U865")
+def test_subclass_feature_appears_at_its_level_after_pick(club, hero, fighter):
     sub = Subclass.objects.create(club=club, character_class=fighter, name="Champion")
     arch = feature(club, character_class=fighter, name="Archetype", level=3)
     arch.choice_kind = "subclass"
     arch.choice_count = 1
     arch.save()
+    feature(club, character_class=fighter, name="Base", level=1)
     feature(club, subclass=sub, name="Crit", level=3)
     feature(club, subclass=sub, name="Survivor", level=7)
-    assert "Champion" not in titles(panel_features.context(None, hero))
+    assert "Crit" not in names(panel_features.context(None, hero))
     CharacterChoice.objects.create(character=hero, feature=arch, slot=0, subclass=sub)
     ctx = panel_features.context(None, hero)
-    assert titles(ctx) == ["Fighter, level 5", "Champion"]
-    assert [f.name for f in ctx["groups"][1].features] == ["Crit"]
+    assert names(ctx) == ["Archetype", "Crit", "Base"]
+    assert ctx["features"][1].source_label == "Champion (Subclass)"
+
+
+def _view(name, level, kind=""):
+    return panel_features.FeatureView(
+        name=name, level=level, description="", is_srd=False, source_kind=kind
+    )
+
+
+@pytest.mark.story("U865")
+def test_sort_puts_missing_level_last_and_traits_at_level_one():
+    views = [
+        _view("zeta", None, "class"),
+        _view("Alpha", None, "class"),
+        _view("Trait", None, "species"),
+        _view("Bg", 1, "background"),
+        _view("Top", 5, "class"),
+        _view("Base", 1, "class"),
+    ]
+    result = [v.name for v in panel_features.sort_features(views)]
+    assert result == ["Top", "Base", "Bg", "Trait", "Alpha", "zeta"]
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U865")
+def test_rendered_tab_has_no_group_headings(club, hero, fighter, login, player):
+    feature(club, character_class=fighter, name="Second Wind", level=1)
+    html = render(hero, club, login, player)
+    assert "wm-build-group-title" not in html
+    assert "Level 1 · Fighter (Class)" in html
 
 
 @pytest.mark.django_db
@@ -181,7 +226,7 @@ def _choice(club, fighter):
 
 def _line(hero):
     ctx = panel_features.context(None, hero)
-    return ctx["groups"][0].features[0].subclass_line
+    return ctx["features"][0].subclass_line
 
 
 @pytest.mark.django_db
