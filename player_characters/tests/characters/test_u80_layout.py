@@ -17,8 +17,8 @@ def section(html, sid):
 @pytest.mark.story("U80")
 def test_sheet_rows(club, login, player, sheet):  # noqa: F811
     html = login(player).get(u("characters:detail", club, sheet.pk)).content.decode()
-    assert "wm-sheet-half" in section(html, "sheet-combat")
-    assert "wm-sheet-half" in section(html, "sheet-description")
+    assert "wm-sheet-full" in section(html, "sheet-combat")
+    assert "wm-sheet-full" in section(html, "sheet-description")
     assert "wm-sheet-full" in section(html, "sheet-items")
     assert html.index("sheet-combat") < html.index("sheet-description") < html.index("sheet-items")
     assert "wm-sheet-inventory" in html

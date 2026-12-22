@@ -1,0 +1,3 @@
+summary = "On a character's Overview tab, Combat and Description now use the full width, and the Play card sits at the bottom."
+audience = "everyone"
+stories = ["U867"]

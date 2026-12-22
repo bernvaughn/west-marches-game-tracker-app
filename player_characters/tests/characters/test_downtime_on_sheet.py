@@ -112,7 +112,7 @@ def test_downtime_points_appears_in_printable_sheet(club, login, player, funded,
 
     # Verify Combat/Stats box structure includes downtime points
     combat_box_match = re.search(
-        r'<section class="wm-sheet-box wm-sheet-half"[^>]*aria-labelledby="sheet-combat"'
+        r'<section class="wm-sheet-box wm-sheet-full"[^>]*aria-labelledby="sheet-combat"'
         r"[^>]*>.*?</section>",
         html,
         re.DOTALL,

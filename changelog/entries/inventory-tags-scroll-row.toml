@@ -1,3 +1,3 @@
 summary = "On a character's Inventory tab, every item's tags now sit on their own line under the name. You can swipe that line sideways to see all of them."
 audience = "everyone"
-stories = ["U867"]
+stories = ["U868"]
