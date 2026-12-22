@@ -38,6 +38,26 @@ SEEDED_FIELDS = {
         "scaling_text",
     ),
     "OptionFeature": ("name", "level", "description", "effects", "resource", *NUMBER_FIELDS),
+    "Item": (
+        "name",
+        "value_cp",
+        "value_units",
+        "unit_name",
+        "is_stacked",
+        "weight_hundredth_lb",
+        "weight_units",
+        "armor_base_ac",
+        "armor_dex",
+        "ac_bonus",
+        "weapon_category",
+        "damage_dice",
+        "damage_type",
+        "versatile_dice",
+        "weapon_properties",
+        "range_normal_ft",
+        "range_long_ft",
+        "mastery",
+    ),
 }
 
 

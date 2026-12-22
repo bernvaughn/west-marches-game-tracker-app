@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 
+from character_options.srd_edits import note_srd_edit
 from core.csv_cells import unguard
 
 from . import armor
@@ -304,6 +305,8 @@ def apply_values(item, values):
             setattr(item, field, values[key])
             changed.append(field)
     if changed:
+        if note_srd_edit(item):
+            changed.append("srd_edited")
         item.save(update_fields=changed)
     if "tags" in values:
         item.tags.set(values["tags"])

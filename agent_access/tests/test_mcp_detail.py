@@ -189,6 +189,7 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "is_stacked": False,
         "no_starting_equipment": False,
         "is_srd": False,
+        "srd_edited": False,
         "armor_base_ac": None,
         "armor_dex": "",
         "ac_bonus": None,

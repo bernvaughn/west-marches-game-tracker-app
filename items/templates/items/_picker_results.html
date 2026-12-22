@@ -29,7 +29,7 @@ Context:
           <div class="flex-grow-1 text-start">
             <div class="fw-medium">{{ item.name }}</div>
             <div class="wm-item-picker-meta">
-              {% if item.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
+              {% if item.is_srd %}{% if item.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
               {% if item.magic_type %}
                 {% include "components/badge.html" with status="neutral" text=item.get_magic_type_display%}
               {% endif %}
@@ -65,7 +65,7 @@ Context:
         <div class="flex-grow-1 text-start">
           <div class="fw-medium">{{ item.name }}</div>
           <div class="wm-item-picker-meta">
-            {% if item.is_srd %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
+            {% if item.is_srd %}{% if item.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
             {% if item.magic_type %}
               {% include "components/badge.html" with status="neutral" text=item.get_magic_type_display%}
             {% endif %}

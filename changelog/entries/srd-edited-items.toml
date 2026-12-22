@@ -1,0 +1,4 @@
+summary = "An SRD item that your club changed now shows \"SRD, edited\" in the item list, on its page and in item pickers."
+audience = "gm"
+stories = ["U879"]
+agent_fields = ["search_items.srd_edited", "get_item.srd_edited"]
