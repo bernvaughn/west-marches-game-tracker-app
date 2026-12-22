@@ -442,17 +442,18 @@ def extra_fixtures(password=None):
 def demo_objects() -> SimpleNamespace:
     from accounts.models import Club, Membership, Message
     from agent_access.models import ProposedBatch, ProposedChange, ProposedItem
-    from character_options.models import CharacterClass, OptionFeature
+    from character_options.models import CharacterClass, Feat, OptionFeature, Subclass
     from downtime.models import DowntimeAction, DowntimePointRequest, DowntimeResult
     from items.models import Enchantment, Item
     from ledger.services import available_items
     from map.models import Encounter, HexMap, Location, MapRequest
     from newsletter.models import NewsletterIssue
-    from play_sessions.models import PlaySession
+    from play_sessions.models import PlaySession, Rumour
     from play_tracker.models import PlayCopy
     from player_characters.models import Character
     from quests.models import Quest
-    from shops.models import Rotation, Shop, ShopEnchantment, ShopStock
+    from shops.models import Rotation, Shop, ShopBuyEntry, ShopEnchantment, ShopStock
+    from spells.models import Spell
 
     club = Club.objects.get(slug="demo")
     batch = ProposedBatch.objects.get(idempotency_key="demo-session-1")
@@ -490,6 +491,14 @@ def demo_objects() -> SimpleNamespace:
     return SimpleNamespace(
         play_copy=play_copy,
         enchant_line=enchant_line,
+        spell=Spell.objects.get(club=club, name="Fireball", edition="2024"),
+        feat=Feat.objects.get(club=club, name="Alert", edition="2024"),
+        subclass=Subclass.objects.get(
+            club=club, name="Champion", edition="2024", character_class__name="Fighter"
+        ),
+        rumour=Rumour.objects.filter(club=club).order_by("pk").first(),
+        buy_entry=ShopBuyEntry.objects.filter(shop=caravan).order_by("pk").first(),
+        bundle=ProposedChange.objects.get(idempotency_key="demo-bundle", kind="bundle"),
         borin_armor=borin_armor,
         newsletter_issue=NewsletterIssue.objects.filter(
             club=club, status=NewsletterIssue.Status.PUBLISHED
@@ -555,9 +564,6 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
-    "spell_admin:detail": "Needs a spell row; the demo club has none.",
-    "spell_admin:edit": "Needs a spell row; the demo club has none.",
-    "spell_admin:delete": "Needs a spell row; the demo club has none.",
     "spell_admin:turn_off": "POST only.",
     "spell_admin:turn_on": "POST only.",
     "spell_admin:grant_add": "POST only.",
@@ -649,9 +655,7 @@ EXCLUDED = {
     "shops:stock_remove": "POST only.",
     "shops:buy_entry_remove": "POST only.",
     "shops:buy_tag_entry_remove": "POST only.",
-    "shops:buy_entry_edit": "The demo data has no buy list entries.",
     "shops:enchantment_line_remove": "POST only.",
-    "shops:enchantment_line_edit": "The demo data has no enchantment lines.",
     "shops:rotation_delete": "POST only.",
     "shops:stock_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:enchanting_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
@@ -690,10 +694,6 @@ EXCLUDED = {
     "agent_access:bundle_reject": "POST only.",
     "agent_access:bundle_undo": "POST only.",
     "agent_access:bundle_child_approve": "POST only.",
-    "agent_access:bundle_detail": (
-        "Bundle review page: no demo bundle proposal exists yet; screenshots deferred to review "
-        "(story A20)."
-    ),
     "accounts:quick_action_sell_junk": "HTMX partial endpoint for sell junk modal.",
     "accounts:quick_action_buy_potions": "HTMX partial endpoint for buy potions modal.",
     "accounts:character_preview": "HTMX partial (JSON), not a page.",
@@ -735,7 +735,6 @@ EXCLUDED = {
     # and the public token feed (needs a real token; not a demo page).
     "play_sessions:feed_reset": "POST only; admin resets the calendar link.",
     "play_sessions_public:feed": "Needs a real feed token; not a demo page.",
-    "play_sessions:rumour_edit": "The demo has no rumours; a fixture is needed.",
     "play_sessions:rumour_close": "POST only.",
     "play_sessions:rumour_reopen": "POST only.",
     "play_sessions:rumour_interest": "POST only.",
@@ -750,20 +749,14 @@ EXCLUDED = {
     "characters:level_up": "POST only.",
     "character_options:restore": "POST only.",
     "character_options:move": "POST only.",
-    "character_options:feat_edit": "The demo has no feats; a fixture is needed.",
     "character_options:feat_archive": "POST only.",
     "character_options:feat_restore": "POST only.",
-    "character_options:feat_delete": "The demo has no feats; a fixture is needed.",
     "character_options:feat_move": "POST only.",
-    "character_options:subclass_edit": "The demo has no subclasses; a fixture is needed.",
     "character_options:subclass_archive": "POST only.",
     "character_options:subclass_restore": "POST only.",
-    "character_options:subclass_delete": "The demo has no subclasses; a fixture is needed.",
     "character_options:subclass_move": "POST only.",
-    "character_options:feature_create": "The demo has no option features; a fixture is needed.",
     "character_options:feature_archive": "POST only.",
     "character_options:feature_restore": "POST only.",
-    "character_options:feature_delete": "The demo has no option features; a fixture is needed.",
     "character_options:feature_move": "POST only.",
     "character_options:feature_option_add": "POST only.",
     "character_options:feature_option_edit": "POST only.",
@@ -1033,6 +1026,9 @@ def _build_pages() -> list[Page]:
         P("options-feats", "club_admin", _c("character_options:feat_list")),
         P("options-spells", "club_admin", _c("spell_admin:list")),
         P("options-spells-new", "club_admin", _c("spell_admin:create")),
+        P("options-spell-detail", "club_admin", _c("spell_admin:detail", "spell.pk")),
+        P("options-spell-edit", "club_admin", _c("spell_admin:edit", "spell.pk")),
+        P("options-spell-delete", "club_admin", _c("spell_admin:delete", "spell.pk")),
         P("play-sessions-calendar", "gm", _c("play_sessions:calendar")),
         P("play-sessions-calendar-player", "alice", _c("play_sessions:calendar")),
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
@@ -1040,6 +1036,7 @@ def _build_pages() -> list[Page]:
         P("play-sessions-attendance", "gm", _c("play_sessions:attendance", "play_session.pk")),
         P("play-sessions-recap-edit", "gm", _c("play_sessions:recap_edit", "wrapped_session.pk")),
         P("rumour-create", "gm", _c("play_sessions:rumour_create")),
+        P("rumour-edit", "gm", _c("play_sessions:rumour_edit", "rumour.pk")),
         P("play-sessions-feed-reset-confirm", "gm", _c("play_sessions:feed_reset_confirm")),
         P("pets-shared", "alice", _c("pets:shared")),
         P("pets-manage", "gm", _c("pets:manage")),
@@ -1151,10 +1148,22 @@ def _build_pages() -> list[Page]:
         ),
         P("options-custom-values", "club_admin", _c("character_options:custom_values")),
         P("options-feat-create", "club_admin", _c("character_options:feat_create")),
+        P("options-feat-edit", "club_admin", _c("character_options:feat_edit", "feat.pk")),
+        P("options-feat-delete", "club_admin", _c("character_options:feat_delete", "feat.pk")),
         P(
             "options-subclass-create",
             "club_admin",
             _c("character_options:subclass_create", "character_class.pk"),
+        ),
+        P(
+            "options-subclass-edit",
+            "club_admin",
+            _c("character_options:subclass_edit", "subclass.character_class_id", "subclass.pk"),
+        ),
+        P(
+            "options-subclass-delete",
+            "club_admin",
+            _c("character_options:subclass_delete", "subclass.character_class_id", "subclass.pk"),
         ),
         P("items-tag-create", "club_admin", _c("items:tag_create")),
         P("items-tag-rename", "club_admin", _c("items:tag_rename", "tag.pk")),
@@ -1187,6 +1196,27 @@ def _build_pages() -> list[Page]:
             lambda d: reverse(
                 "character_options:feature_list",
                 args=[d.slug, "classes", d.character_class.pk],
+            ),
+        ),
+        P(
+            "options-feature-create",
+            "club_admin",
+            lambda d: reverse(
+                "character_options:feature_create",
+                args=[d.slug, "classes", d.character_class.pk],
+            ),
+        ),
+        P(
+            "options-feature-delete",
+            "club_admin",
+            lambda d: reverse(
+                "character_options:feature_delete",
+                args=[
+                    d.slug,
+                    "classes",
+                    d.mastery_feature.character_class_id,
+                    d.mastery_feature.pk,
+                ],
             ),
         ),
         P(
@@ -1276,8 +1306,18 @@ def _build_pages() -> list[Page]:
         P("shops-stock-add", "gm", _c("shops:stock_add", "caravan.pk")),
         P("shops-lines", "gm", _c("shops:shop_lines", "caravan.pk")),
         P("shops-buy-entry-add", "gm", _c("shops:buy_entry_add", "caravan.pk")),
+        P("shops-buy-entry-edit", "gm", _c("shops:buy_entry_edit", "caravan.pk", "buy_entry.pk")),
         P("shops-buy-tag-entry-add", "gm", _c("shops:buy_tag_entry_add", "caravan.pk")),
-        P("shops-enchantment-line-add", "gm", _c("shops:enchantment_line_add", "caravan.pk")),
+        P(
+            "shops-enchantment-line-add",
+            "gm",
+            _c("shops:enchantment_line_add", "caravan.pk"),
+        ),
+        P(
+            "shops-enchantment-line-edit",
+            "gm",
+            _c("shops:enchantment_line_edit", "caravan.pk", "enchant_line.pk"),
+        ),
         P("shops-stock-edit", "gm", _c("shops:stock_edit", "caravan.pk", "stock.pk")),
         P("shops-rotation-list", "gm", _c("shops:rotation_list")),
         P("shops-rotation-create", "gm", _c("shops:rotation_create")),
@@ -1369,6 +1409,7 @@ def _build_pages() -> list[Page]:
             "club_admin",
             _c("agent_access:change_detail", "proposed_change.pk"),
         ),
+        P("agent-bundle-detail", "club_admin", _c("agent_access:bundle_detail", "bundle.pk")),
         # --- Added for the U84 audit: every other GET page, and role variants ---
         # auth
         P("password-change-done", "alice", lambda d: reverse("password_change_done")),

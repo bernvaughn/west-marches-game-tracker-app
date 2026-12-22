@@ -163,6 +163,23 @@ NEW_PAGES_3 = {
     "play-sessions-detail-rewards",
 }
 
+# Pages added for the third screenshot coverage story.
+NEW_PAGES_4 = {
+    "agent-bundle-detail",
+    "options-feature-create",
+    "options-feature-delete",
+    "options-feat-delete",
+    "options-feat-edit",
+    "options-spell-delete",
+    "options-spell-detail",
+    "options-spell-edit",
+    "options-subclass-delete",
+    "options-subclass-edit",
+    "rumour-edit",
+    "shops-buy-entry-edit",
+    "shops-enchantment-line-edit",
+}  # fmt: skip
+
 
 @pytest.mark.story("U701")
 @pytest.mark.story("U702")
@@ -180,6 +197,11 @@ def test_new_pages_are_in_the_list():
     assert NEW_PAGES | NEW_PAGES_2 | NEW_PAGES_3 <= {p.name for p in PAGES}
 
 
+@pytest.mark.story("U872")
+def test_coverage_3_pages_are_in_the_list():
+    assert NEW_PAGES_4 <= {p.name for p in PAGES}
+
+
 @pytest.mark.story("U666")
 @pytest.mark.story("U698")
 def test_removing_a_page_is_caught(demo):
@@ -189,7 +211,7 @@ def test_removing_a_page_is_caught(demo):
     def views(page):
         return {resolve(urlsplit(u(demo)).path).view_name for u in (page.url, page.modal_url) if u}
 
-    for name in NEW_PAGES | NEW_PAGES_2 | NEW_PAGES_3:
+    for name in NEW_PAGES | NEW_PAGES_2 | NEW_PAGES_3 | NEW_PAGES_4:
         page = next(p for p in PAGES if p.name == name)
         others = set().union(*(views(p) for p in PAGES if p.name != name))
         lost = views(page) - others
@@ -430,6 +452,7 @@ OVERFLOW_ALLOWLIST = {
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",
+    "rumour-edit",  # bug 01a29e24-cdf2-7735-8ce4-1e9c61550915: clipped input.form_control
 }
 
 
