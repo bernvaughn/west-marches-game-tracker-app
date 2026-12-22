@@ -16,3 +16,15 @@ class SpellsConfig(AppConfig):
         from . import panel_spells
 
         register_sheet_section("spells", 23, "spells/_panel_spells.html", panel_spells.context)
+
+        from accounts import navigation
+
+        navigation.register(
+            "character",
+            "Spells",
+            "spells:list",
+            None,
+            35,
+            icon="stars",
+            also_current=("spells:detail",),
+        )
