@@ -518,3 +518,15 @@
   .wm-sheet-tabpanel { margin-top: 0; }
 }
 .wm-sheet-inventory-actions { margin-top: .75rem; }
+
+/* U867: Combat card tiles. Four number tiles, then XP and Downtime points. */
+.wm-sheet-combat { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--wm-space-2) var(--wm-space-3); }
+.wm-sheet-combat .wm-sheet-stat { display: flex; flex-direction: column; min-width: 0; }
+.wm-sheet-combat .wm-sheet-stat dt { font-size: var(--wm-text-sm, 0.875rem); }
+.wm-sheet-combat .wm-sheet-stat:not(.wm-sheet-stat-wide) dd { font-size: var(--wm-text-xl, 1.5rem); }
+.wm-sheet-combat .wm-sheet-stat-wide { grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .wm-sheet-combat { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wm-sheet-combat .wm-sheet-stat-wide { grid-column: span 2; }
+  .wm-sheet-combat .wm-sheet-stat-wide:nth-child(5):last-child { grid-column: 1 / -1; }
+}
