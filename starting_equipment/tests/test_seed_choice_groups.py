@@ -126,6 +126,20 @@ def test_entry_data_integrity(kind, name, data):
 # ---------------------------------------------------------------------------
 
 
+ALL_INSTRUMENTS = [
+    "Lute (Musical Instrument)",
+    "Flute (Musical Instrument)",
+    "Lyre (Musical Instrument)",
+    "Horn (Musical Instrument)",
+    "Drum (Musical Instrument)",
+    "Bagpipes (Musical Instrument)",
+    "Dulcimer (Musical Instrument)",
+    "Pan Flute (Musical Instrument)",
+    "Shawm (Musical Instrument)",
+    "Viol (Musical Instrument)",
+]
+
+
 @pytest.mark.django_db
 def test_seeded_template_has_choice_groups(club):
     seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
@@ -431,8 +445,8 @@ def test_instruments_share_one_record(club):
 
 
 @pytest.mark.django_db
-def test_drum_not_in_the_2014_bard_group(club):
-    """The 2014 Bard has no Drum; no 2014 background has an instrument group."""
+def test_2014_bard_group_offers_all_ten_instruments(club):
+    """The 2014 Bard offers all 10 SRD instruments; no 2014 background has an instrument group."""
     seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
     bard_entry = StartingEquipmentClassEntry.objects.get(
@@ -441,12 +455,7 @@ def test_drum_not_in_the_2014_bard_group(club):
     bard_instruments = bard_entry.lines.filter(choice_group="instrument").values_list(
         "item__name", flat=True
     )
-    assert set(bard_instruments) == {
-        "Lute (Musical Instrument)",
-        "Flute (Musical Instrument)",
-        "Lyre (Musical Instrument)",
-        "Horn (Musical Instrument)",
-    }
+    assert set(bard_instruments) == set(ALL_INSTRUMENTS)
     assert not StartingEquipmentBackgroundEntry.objects.filter(
         template__club=club, lines__choice_group="instrument"
     ).exists()
@@ -522,16 +531,11 @@ def test_bard_claim_defaults_to_lute_and_can_pick_others(club, player):
     ]:
         assert granted[name] == 0
 
-    # The choice lines for Bard's instrument group offer Flute, Lyre, Horn
+    # The choice lines for Bard's instrument group offer every instrument
     instrument_lines = (
         StartingEquipmentClassLine.objects.for_club(club)
         .filter(class_entry__class_option__name="Bard", choice_group="instrument")
         .order_by("id")
     )
     offered = [line.item.name for line in instrument_lines]
-    assert offered == [
-        "Lute (Musical Instrument)",
-        "Flute (Musical Instrument)",
-        "Lyre (Musical Instrument)",
-        "Horn (Musical Instrument)",
-    ]
+    assert offered == ALL_INSTRUMENTS

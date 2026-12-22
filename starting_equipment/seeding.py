@@ -22,7 +22,7 @@ from starting_equipment.kits_2024_backgrounds import (
     BACKGROUND_EQUIPMENT_2024,
     BACKGROUNDS_WITHOUT_SRD_KIT,
 )
-from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024
+from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024, NEW_INSTRUMENT_LINES
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,
@@ -91,7 +91,7 @@ CLASS_EQUIPMENT = {
             ("Handaxe", 500, "🪓", "standard", "", 2, True, "simple_weapon"),
             ("Mace", 500, "⚔️", "standard", "", 1, True, "simple_weapon"),
             ("Spear", 100, "🏹", "standard", "", 1, True, "simple_weapon"),
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, True, "simple_weapon"),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "simple_weapon"),
         ],
     },
     "Bard": {
@@ -112,6 +112,8 @@ CLASS_EQUIPMENT = {
             ("Flute (Musical Instrument)", 200, "🎵", "standard", "", 1, True, "instrument"),
             ("Lyre (Musical Instrument)", 3000, "🎵", "standard", "", 1, True, "instrument"),
             ("Horn (Musical Instrument)", 300, "📯", "standard", "", 1, True, "instrument"),
+            ("Drum (Musical Instrument)", 600, "🥁", "standard", "", 1, True, "instrument"),
+            *NEW_INSTRUMENT_LINES,
         ],
     },
     "Cleric": {
@@ -145,7 +147,7 @@ CLASS_EQUIPMENT = {
             ("Staff (Druidic Focus)", 500, "🪄", "standard", "", 1, False, ""),
             # shield_or_weapon: Wooden shield OR any simple weapon
             ("Wooden Shield", 1000, "🛡️", "standard", "", 1, True, "shield_or_weapon"),
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, True, "shield_or_weapon"),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "shield_or_weapon"),
             ("Spear", 100, "🏹", "standard", "", 1, True, "shield_or_weapon"),
             ("Club", 10, "⚔️", "standard", "", 1, True, "shield_or_weapon"),
             # melee: Scimitar OR any simple melee weapon
@@ -184,7 +186,7 @@ CLASS_EQUIPMENT = {
             # weapon: Shortsword OR any simple weapon
             ("Shortsword", 1000, "🗡️", "fine", "", 1, True, "weapon"),
             ("Spear", 100, "🏹", "standard", "", 1, True, "weapon"),
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, True, "weapon"),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "weapon"),
             ("Handaxe", 500, "🪓", "standard", "", 1, True, "weapon"),
             # pack: Dungeoneer's pack OR explorer's pack
             ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, True, "pack"),
@@ -255,7 +257,7 @@ CLASS_EQUIPMENT = {
             ("Dagger", 200, "🗡️", "standard", "", 2, False, ""),
             # ranged: Light crossbow + 20 bolts OR any simple weapon (bolts stay fixed)
             ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged"),
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, True, "ranged"),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "ranged"),
             ("Spear", 100, "🏹", "standard", "", 1, True, "ranged"),
             ("Handaxe", 500, "🪓", "standard", "", 1, True, "ranged"),
             # focus: Component pouch OR arcane focus
@@ -278,7 +280,7 @@ CLASS_EQUIPMENT = {
             ("Dagger", 200, "🗡️", "standard", "", 2, False, ""),
             # ranged: Light crossbow + 20 bolts OR any simple weapon (bolts stay fixed)
             ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged"),
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, True, "ranged"),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "ranged"),
             ("Spear", 100, "🏹", "standard", "", 1, True, "ranged"),
             ("Handaxe", 500, "🪓", "standard", "", 1, True, "ranged"),
             # focus: Component pouch OR arcane focus
@@ -298,7 +300,7 @@ CLASS_EQUIPMENT = {
         "items": [
             ("Spellbook", 5000, "📖", "standard", "", 1, False, ""),
             # weapon: Quarterstaff OR dagger
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, True, "weapon"),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "weapon"),
             ("Dagger", 200, "🗡️", "standard", "", 1, True, "weapon"),
             # focus: Component pouch OR arcane focus
             ("Component Pouch", 2500, "💼", "standard", "", 1, True, "focus"),
@@ -355,6 +357,7 @@ CATALOGUE_ITEMS = [
     ("Navigator's Tools", 2500, "🧭", "standard", "", 1, False, ""),
     ("Merchant's Scale", 500, "⚖️", "standard", "", 1, False, ""),
     ("Signet Ring", 500, "💍", "standard", "", 1, False, ""),
+    ("Poisoner's Kit", 5000, "🧪", "standard", "", 1, False, ""),
 ]
 
 # The SRD price (cp) of each item whose price was corrected.

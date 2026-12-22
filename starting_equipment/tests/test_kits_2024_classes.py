@@ -26,6 +26,11 @@ _BARD_INSTRUMENTS = [
     "Lyre (Musical Instrument)",
     "Horn (Musical Instrument)",
     "Drum (Musical Instrument)",
+    "Bagpipes (Musical Instrument)",
+    "Dulcimer (Musical Instrument)",
+    "Pan Flute (Musical Instrument)",
+    "Shawm (Musical Instrument)",
+    "Viol (Musical Instrument)",
 ]
 _MONK_TOOLS = [
     "Woodcarver's Tools (Artisan's Tools)",
@@ -38,7 +43,20 @@ _MONK_TOOLS = [
     "Smith's Tools (Artisan's Tools)",
     "Tinker's Tools (Artisan's Tools)",
     "Weaver's Tools (Artisan's Tools)",
+    "Alchemist's Supplies (Artisan's Tools)",
+    "Cartographer's Tools (Artisan's Tools)",
+    "Cobbler's Tools (Artisan's Tools)",
+    "Cook's Utensils (Artisan's Tools)",
+    "Glassblower's Tools (Artisan's Tools)",
+    "Jeweler's Tools (Artisan's Tools)",
+    "Painter's Supplies (Artisan's Tools)",
 ]
+
+
+def _monk_names():
+    """Old tools, old instruments, then the appended new tools and instruments."""
+    return _MONK_TOOLS[:10] + _BARD_INSTRUMENTS[:5] + _MONK_TOOLS[10:] + _BARD_INSTRUMENTS[5:]
+
 
 # class -> (coins_cp, option_b_cp, [(name, quantity, is_choice, group)])
 EXPECTED = {
@@ -91,7 +109,7 @@ EXPECTED = {
         1100,
         5000,
         [("Spear", 1), ("Dagger", 5), ("Explorer's Pack", 1)]
-        + [(n, 1, True, "tools_or_instrument") for n in _MONK_TOOLS + _BARD_INSTRUMENTS],
+        + [(n, 1, True, "tools_or_instrument") for n in _monk_names()],
     ),
     "Paladin": (
         900,
@@ -224,7 +242,7 @@ def test_bard_and_monk_groups_and_defaults():
     assert [i[0] for i in bard if i[6]] == _BARD_INSTRUMENTS
     assert {i[7] for i in bard if i[6]} == {"instrument"}
     monk = CLASS_EQUIPMENT_2024["Monk"]["items"]
-    assert [i[0] for i in monk if i[6]] == _MONK_TOOLS + _BARD_INSTRUMENTS
+    assert [i[0] for i in monk if i[6]] == _monk_names()
     assert {i[7] for i in monk if i[6]} == {"tools_or_instrument"}
     for name, entry in CLASS_EQUIPMENT_2024.items():
         if name not in ("Bard", "Monk"):
