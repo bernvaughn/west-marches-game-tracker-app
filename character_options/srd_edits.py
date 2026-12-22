@@ -2,6 +2,8 @@
 
 ``note_srd_edit`` compares the row with its saved copy just before a save. The flag is
 sticky: a later edit back to the SRD text, an undo or a reseed never clears it.
+``note_srd_values`` does the same for a save that writes several fields one by one: it
+compares the new values with the row before the first save.
 """
 
 import json
@@ -10,6 +12,9 @@ from character_options.srd_seed import NUMBER_FIELDS
 
 SEEDED_FIELDS = {
     "Subclass": ("name", "description"),
+    "Species": ("name", "edition", "speed", "sizes", "speeds"),
+    "CharacterClass": ("name", "edition", "hit_die"),
+    "Background": ("name", "edition"),
     "Feat": ("name", "category", "prerequisite", "repeatable", "description", "effects"),
     "Spell": (
         "name",
@@ -56,4 +61,15 @@ def note_srd_edit(obj) -> bool:
     if any(_normal(saved[f]) != _normal(getattr(obj, f)) for f in fields):
         obj.srd_edited = True
         return True
+    return False
+
+
+def note_srd_values(obj, values: dict) -> bool:
+    """Set ``obj.srd_edited`` when ``values`` change a seeded field. Call before saving."""
+    if obj.pk is None or not obj.is_srd or obj.srd_edited:
+        return False
+    for field in SEEDED_FIELDS[type(obj).__name__]:
+        if field in values and _normal(values[field]) != _normal(getattr(obj, field)):
+            obj.srd_edited = True
+            return True
     return False

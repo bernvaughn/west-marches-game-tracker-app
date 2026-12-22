@@ -8,6 +8,7 @@ may propose them.
 from character_options import movement
 from character_options.editions import BOTH, covers, edition_label
 from character_options.models import HIT_DICE
+from character_options.srd_edits import note_srd_values
 
 from . import register
 from .base import (
@@ -396,6 +397,12 @@ def apply_update(change, actor):
             msg = _coverage_message(option, edition, rows)
             raise ChangeInvalid(msg, errors={"edition": msg})
     name = payload.get("name")
+    seeded = {key: payload[key] for key in ("edition", "hit_die", *SPECIES_KEYS) if key in payload}
+    if edition is None:
+        seeded.pop("edition", None)
+    if name is not None:
+        seeded["name"] = name
+    flagged = note_srd_values(option, seeded)
     if name is not None:
         holder = _name_holder(change.club, slug, name, option.pk)
         if holder is not None:
@@ -404,14 +411,14 @@ def apply_update(change, actor):
         from character_options.services import rename_option
 
         rename_option(slug, option, name)
-    _set_flags(option, payload)
+    _set_flags(option, payload, flagged)
     change.applied = option_fields(slug, option)
     change.target = option
     return option
 
 
-def _set_flags(option, values: dict) -> None:
-    fields = []
+def _set_flags(option, values: dict, flagged=False) -> None:
+    fields = ["srd_edited"] if flagged else []
     for key in ("sort_order", "is_active", "edition"):
         if values.get(key) is not None:
             setattr(option, key, values[key])

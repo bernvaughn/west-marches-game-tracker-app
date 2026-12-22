@@ -44,6 +44,7 @@ def test_list_all_types_and_paging(call, gm_secret, club):
         "sort_order",
         "edition",
         "is_srd",
+        "srd_edited",
         "speed",
         "sizes",
         "speeds",

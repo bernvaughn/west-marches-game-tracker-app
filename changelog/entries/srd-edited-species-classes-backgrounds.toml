@@ -1,0 +1,4 @@
+summary = "The options list now shows \"SRD, edited\" on an SRD species, class or background that your club changed."
+audience = "gm"
+stories = ["U878"]
+agent_fields = ["list_character_options.srd_edited"]

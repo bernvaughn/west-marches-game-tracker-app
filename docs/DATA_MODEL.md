@@ -163,9 +163,9 @@ A player's email is shown only to club admins (U17). Email is optional and never
 
 ### character_options
 
-- **Species**: a club-scoped species option (name unique per club, case-insensitive). Is-active flag; sort order.
-- **Character class**: a club-scoped class option (name unique per club, case-insensitive). Is-active flag; sort order.
-- **Background**: a club-scoped background option (name unique per club, case-insensitive). Is-active flag; sort order.
+- **Species**: a club-scoped species option (name unique per club, case-insensitive). Is-active flag; sort order. `is_srd` and `srd_edited` (as for Subclass).
+- **Character class**: a club-scoped class option (name unique per club, case-insensitive). Is-active flag; sort order. `is_srd` and `srd_edited` (as for Subclass).
+- **Background**: a club-scoped background option (name unique per club, case-insensitive). Is-active flag; sort order. `is_srd` and `srd_edited` (as for Subclass).
 - Each option belongs to one club and has no default text snapshot; starting-equipment entries link to options by FK only (U97, U98, D1, D2, U104).
 - **Subclass**: a club-scoped option that extends the same base as the others. It belongs to one character class (name unique per class, case-insensitive; the base per-club constraint is replaced). Description (4000), `is_srd` and `srd_edited` (set once a club changes the seeded name or description of an SRD row; a reseed never clears it). `spell_list_class` is an optional FK to another class of the club (set null on delete); when set, the casting source uses that class's spell list for picks, as an Eldritch Knight uses the Wizard list.
 - **Feat**: a club-scoped option (name unique per club, case-insensitive). Category (origin, general, fighting style, epic boon, other), prerequisite (200), repeatable flag, description (4000), `is_srd` and `srd_edited` (as for Subclass; effects count too).

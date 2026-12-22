@@ -45,6 +45,7 @@ def _row(slug, option):
         "sort_order": option.sort_order,
         "edition": option.edition,
         "is_srd": option.is_srd,
+        "srd_edited": option.srd_edited,
     }
     if slug == "classes":
         row["hit_die"] = option.hit_die
@@ -80,7 +81,8 @@ def list_character_options(
 
     Each row: option_id, option_type, name, is_active, sort_order, edition
     (empty means both editions, else "2014" or "2024"), is_srd (true when the
-    name is in SRD 5.1 or SRD 5.2.1). A class row also has hit_die (6, 8, 10 or 12,
+    name is in SRD 5.1 or SRD 5.2.1), srd_edited (true when the club changed a
+    seeded field of an SRD row). A class row also has hit_die (6, 8, 10 or 12,
     null when not set). A species row also has speed (walking feet, null when
     not set), sizes (list of tiny, small, medium, large) and speeds (swim, fly
     and climb: feet, or "walk" for equal to walking speed). Rows are
