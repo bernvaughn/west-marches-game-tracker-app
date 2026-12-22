@@ -13,14 +13,14 @@ from character_build.build import load_build
 from character_options import rules
 from player_characters.models import Character
 
-from . import casting, picks
+from . import casting, grants, picks
 from .models import CharacterSpell, CharacterSpellChange
 
 Action = CharacterSpellChange.Action
 LISTS = ("cantrip", "spell")
 _TARGETS = {"cantrip": "cantrips_known", "spell": "spells_prepared"}
 
-__all__ = ["choose", "history", "limits", "missing", "preview", "remove"]
+__all__ = ["choose", "history", "limits", "may_choose", "missing", "pending", "preview", "remove"]
 
 
 def limits(character, *, build=None, worn=numbers._UNSET):
@@ -231,6 +231,44 @@ def missing(character, counts, *, build):
         for list_name in LISTS:
             cap = limit.get((source.key, list_name))
             if cap is not None and have.get((source.key, list_name), 0) < cap:
+                labels.append(source.label)
+                break
+    return labels
+
+
+_SLOT_PROGRESSIONS = ("full_caster", "half_caster", "third_caster", "pact_magic")
+
+
+def pending(character, *, build):
+    """Return the labels of the sources that still have spells to pick.
+
+    A list is short when its limit is above the picks, or, for the spell list with no limit,
+    when the source has slots and no spell pick. A short list counts only when the club has
+    a spell the source can still pick. A grant-only source never counts.
+    """
+    state = build
+    granted = grants.for_character(character, build=state)
+    limit = limits(character, build=state, worn=None)
+    mine = picks.for_character(character)
+    labels = []
+    for source in casting.sources(character, build=state):
+        if picks.is_grant_only(source, granted):
+            continue
+        own = [p for p in mine if p.source_key == source.key]
+        taken = {p.spell_id for p in own}
+        for list_name in LISTS:
+            have = sum(1 for p in own if p.list == list_name)
+            cap = limit.get((source.key, list_name))
+            if cap is not None:
+                short = have < cap
+            else:
+                short = (
+                    list_name == "spell" and source.progression in _SLOT_PROGRESSIONS and not have
+                )
+            if not short:
+                continue
+            found = picks.available(character, source, list_name, build=state)
+            if found.exclude(pk__in=taken).exists():
                 labels.append(source.label)
                 break
     return labels

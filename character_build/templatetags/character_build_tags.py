@@ -36,3 +36,14 @@ def build_choices_count(context, character):
     if not character:
         return ""
     return _render(context, panel_choices, "character_build/_choices_count.html", character)
+
+
+@register.simple_tag(takes_context=True)
+def spell_picks_notice(context, character):
+    from spells import panel_spells
+
+    request = context.get("request")
+    ctx = panel_spells.notice_context(request, character)
+    if ctx is None:
+        return ""
+    return render_to_string("spells/_pick_notice.html", ctx, request=request)
