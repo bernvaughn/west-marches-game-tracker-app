@@ -98,7 +98,7 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             try:
-                convert_to_stacked(item, factor, unit_name)
+                convert_to_stacked(item, factor, unit_name, mark_srd_edit=True)
             except StackedConversionError as err:
                 raise CommandError(str(err)) from err
             if dry_run:

@@ -10,6 +10,7 @@ from django.db import transaction
 from django.db.models import F, Sum
 
 from agent_access.models import ProposedBatch, ProposedLine
+from character_options.srd_edits import note_srd_edit
 from downtime.models import AdventureChoice, DowntimeEntryItem
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import Line, record_many
@@ -204,7 +205,7 @@ def conversion_preview(item, factor=1):
     )
 
 
-def convert_to_stacked(item, factor, unit_name, actor=None):
+def convert_to_stacked(item, factor, unit_name, actor=None, mark_srd_edit=False):
     """Convert ``item`` to stacked inside one atomic transaction.
 
     Multiplies every holder's owned quantity by ``factor`` once (one
@@ -239,11 +240,13 @@ def convert_to_stacked(item, factor, unit_name, actor=None):
         item.is_stacked = True
         item.unit_name = unit_name
         item.value_units = factor
+        fields = ["is_stacked", "unit_name", "value_units"]
         if item.weight_hundredth_lb is not None:
             item.weight_units = factor
-            item.save(update_fields=["is_stacked", "unit_name", "value_units", "weight_units"])
-        else:
-            item.save(update_fields=["is_stacked", "unit_name", "value_units"])
+            fields.append("weight_units")
+        if mark_srd_edit and note_srd_edit(item):
+            fields.append("srd_edited")
+        item.save(update_fields=fields)
 
         if factor > 1:
             specs = []

@@ -367,6 +367,7 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, AdventureGateDeleteMixin, admin.Mod
                         item,
                         form.cleaned_data["factor"],
                         form.cleaned_data["unit_name"],
+                        mark_srd_edit=True,
                     )
                     messages.success(request, f"Converted {item.name} to stacked.")
                     return HttpResponseRedirect(reverse("admin:items_item_changelist"))
