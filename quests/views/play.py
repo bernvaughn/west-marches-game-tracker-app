@@ -122,6 +122,11 @@ def index(request, club_slug):
                 continue
             q.notice_label = "Not posted yet"
             q.notice_url = reverse("quests:detail", args=[request.club.slug, q.pk])
+        elif status == "held":
+            if not can_see_upcoming:
+                continue
+            q.notice_label = "Waits for a goal"
+            q.notice_url = reverse("quests:detail", args=[request.club.slug, q.pk])
         else:
             q.notice_label = "Full"
             q.notice_url = reverse("quests:detail", args=[request.club.slug, q.pk])

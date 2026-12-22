@@ -36,6 +36,7 @@ def _live_q(today):
     return Q(
         Q(start_date__isnull=True) | Q(start_date__lte=today),
         Q(end_date__isnull=True) | Q(end_date__gte=today),
+        held_by_goal=False,
     )
 
 
@@ -141,7 +142,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             if "now" in avails:
                 cond |= _live_q(today)
             if "upcoming" in avails:
-                cond |= Q(start_date__gt=today)
+                cond |= Q(start_date__gt=today, held_by_goal=False)
             plain_qs = plain_qs.filter(cond)
             adventure_qs = adventure_qs.filter(cond)
         else:

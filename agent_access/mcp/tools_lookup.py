@@ -380,8 +380,9 @@ def list_quests(
     result includes `quests`, `total` (all rows matching the filters),
     `has_more`, `offset` and `limit`. Only this club's quests are returned.
     Each row has `id`, `name`, `description`, `start_date`, `end_date`,
-    `status` ("live", "upcoming", or "ended"), `max_completions`,
-    `max_per_character`, and `completions_count`.
+    `status` ("live", "upcoming", "ended", or "held"), `max_completions`,
+    `max_per_character`, and `completions_count`. A quest that waits for a
+    club goal has status "held"; only GMs and club admins see held quests.
     """
     today = timezone.localdate()
     qs = Quest.objects.for_club(ctx.club).annotate(completions_count=Count("completions"))
@@ -390,15 +391,15 @@ def list_quests(
         qs = qs.filter(Q(name__icontains=search) | Q(description__icontains=search))
     status = (status or "live").strip().lower()
     if status == "live":
-        qs = qs.filter(
-            Q(start_date__isnull=True) | Q(start_date__lte=today),
-            Q(end_date__isnull=True) | Q(end_date__gte=today),
-        )
+        qs = qs.live_on(today)
     elif status == "upcoming":
-        qs = qs.filter(start_date__isnull=False, start_date__gt=today)
+        qs = qs.filter(start_date__isnull=False, start_date__gt=today, held_by_goal=False)
     elif status == "ended":
-        qs = qs.filter(end_date__isnull=False, end_date__lt=today)
-    elif status != "all":
+        qs = qs.filter(end_date__isnull=False, end_date__lt=today, held_by_goal=False)
+    elif status == "all":
+        if not _can_see_gm(ctx):
+            qs = qs.filter(held_by_goal=False)
+    else:
         raise ToolError(f"Unknown status '{status}'. Use 'live', 'upcoming', 'ended', or 'all'.")
     rows, meta = paginate(qs.order_by("name", "pk"), limit, offset)
     return {
@@ -436,6 +437,8 @@ def get_quest(ctx, quest_id: int) -> dict[str, Any]:
         quest = Quest.objects.for_club(ctx.club).get(pk=quest_id)
     except Quest.DoesNotExist:
         raise ToolError(f"No quest with id {quest_id} in this club.") from None
+    if quest.held_by_goal and not _can_see_gm(ctx):
+        raise ToolError(f"No quest with id {quest_id} in this club.")
     today = timezone.localdate()
     character_completions = {
         str(row["character_id"]): row["count"]
@@ -488,7 +491,7 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
     from downtime.services import chances
 
     action = DowntimeAction.objects.for_club(ctx.club).filter(pk=action_id).first()
-    if not action:
+    if not action or (action.held_by_goal and not _can_see_gm(ctx)):
         raise ToolError(f"No downtime action with id {action_id} in this club.")
     today = timezone.localdate()
 
