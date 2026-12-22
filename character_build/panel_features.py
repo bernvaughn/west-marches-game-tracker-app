@@ -11,7 +11,7 @@ KIND_LABELS = {
     "subclass": "Subclass",
     "species": "Species",
     "background": "Background",
-    "feat": "Feats",
+    "feat": "Feat",
 }
 CHOICE_LABELS = dict(rules.CHOICE_KINDS)
 TIMING_LABELS = {"use": "Chosen at each use", "long_rest": "Chosen after each long rest"}
@@ -50,15 +50,8 @@ class FeatureView:
     level_text: str = ""
     subclass_line: str = ""
     srd_edited: bool = False
-
-
-@dataclass(frozen=True)
-class Group:
-    """Features that share a source."""
-
-    title: str
-    kind_label: str
-    features: list
+    source_kind: str = ""
+    source_label: str = ""
 
 
 def _pick_value(kind, pick):
@@ -86,27 +79,27 @@ def _pick_srd_editions(pick):
     return [obj.edition for obj in (pick.feat, pick.subclass) if getattr(obj, "is_srd", False)]
 
 
-def _group_key(row):
-    if row.source_kind == "feat":
-        return ("feat", None)
-    feature = row.feature
-    source = {
-        "class": feature.character_class_id,
-        "subclass": feature.subclass_id,
-        "species": feature.species_id,
-        "background": feature.background_id,
-    }[row.source_kind]
-    return (row.source_kind, source)
+def _source_label(row):
+    kind = KIND_LABELS[row.source_kind]
+    if row.source_kind == "feat" or not row.source_name:
+        return kind
+    return f"{row.source_name} ({kind})"
 
 
-def _group_title(row, state):
-    if row.source_kind == "feat":
-        return KIND_LABELS["feat"]
-    if row.source_kind == "class":
-        class_id = row.feature.character_class_id
-        level = next((cl.level for cl in state.levels if cl.character_class.pk == class_id), None)
-        return f"{row.source_name}, level {level}" if level else row.source_name
-    return row.source_name
+def _effective_level(view):
+    if view.level is not None:
+        return view.level
+    return 1 if view.source_kind in ("species", "background") else None
+
+
+def sort_features(views):
+    """Sort by level, highest first, then name A to Z ignoring case. No level goes last."""
+
+    def key(view):
+        level = _effective_level(view)
+        return (level is None, -(level or 0), view.name.casefold(), view.name, view.source_label)
+
+    return sorted(views, key=key)
 
 
 def _level_label(row, state):
@@ -160,6 +153,8 @@ def _view(row, slots_of, state):
             category_label=row.feat.get_category_display(),
             granted_by=row.source_name,
             level_label=f"Level {row.level}",
+            source_kind="feat",
+            source_label=_source_label(row),
         )
     slots = tuple(_slot_view(s) for s in slots_of.get(row.feature.pk, ()))
     numbers = feature_numbers.for_row(row, state)
@@ -176,6 +171,8 @@ def _view(row, slots_of, state):
         uses_text=numbers.uses_text,
         timing_text=_timing_text(row.feature),
         level_text=numbers.level_text,
+        source_kind=row.source_kind,
+        source_label=_source_label(row),
     )
 
 
@@ -188,18 +185,13 @@ def context(request, character):
     slots_of = {}
     for slot in state.slots:
         slots_of.setdefault(slot.feature.pk, []).append(slot)
-    groups = {}
-    for row in rows:
-        key = _group_key(row)
-        if key not in groups:
-            groups[key] = Group(_group_title(row, state), KIND_LABELS[row.source_kind], [])
-        groups[key].features.append(_view(row, slots_of, state))
-    editions = [f.edition for g in groups.values() for f in g.features if f.is_srd]
+    features = sort_features([_view(row, slots_of, state) for row in rows])
+    editions = [f.edition for f in features if f.is_srd]
     for slot in state.slots:
         if slot.pick is not None:
             editions.extend(_pick_srd_editions(slot.pick))
     srd_credits = credits_for(editions)
-    has_edits = any(f.srd_edited for g in groups.values() for f in g.features)
+    has_edits = any(f.srd_edited for f in features)
     for slot in state.slots:
         if slot.pick is not None:
             has_edits = has_edits or any(
@@ -208,7 +200,7 @@ def context(request, character):
             )
     return {
         "srd_has_edits": has_edits,
-        "groups": list(groups.values()),
+        "features": features,
         "show_srd_credit": bool(srd_credits),
         "srd_credits": srd_credits,
     }

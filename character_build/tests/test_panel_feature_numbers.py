@@ -34,7 +34,7 @@ def feat(club, **kwargs):
 
 def first(hero):
     ctx = panel_features.context(None, hero)
-    return ctx["groups"][0].features[0]
+    return ctx["features"][0]
 
 
 def set_level(hero, level):
@@ -105,7 +105,7 @@ def test_multiclass_uses_own_class_level(club, character, fighter):
         character=character, character_class=wizard, levels=2, position=1
     )
     ctx = panel_features.context(None, character)
-    wiz = next(f for g in ctx["groups"] for f in g.features if f.name == "Arcane")
+    wiz = next(f for f in ctx["features"] if f.name == "Arcane")
     assert wiz.level_text == "Dice: two"
 
 
@@ -124,7 +124,7 @@ def test_subclass_and_species_levels(club, hero, fighter):
     hero.species_option = species
     hero.save()
     ctx = panel_features.context(None, hero)
-    found = {f.name: f.level_text for g in ctx["groups"] for f in g.features}
+    found = {f.name: f.level_text for f in ctx["features"]}
     assert found["Crit"] == "Energy dice: 6d8"
     assert found["Trance"] == "Energy dice: 6d8"
 

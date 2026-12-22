@@ -1,0 +1,3 @@
+summary = "The Features tab on your character sheet now lists your newest features first. Each feature shows where it came from, such as your class or species."
+audience = "everyone"
+stories = ["U865"]

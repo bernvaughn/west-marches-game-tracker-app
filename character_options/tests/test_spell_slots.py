@@ -138,7 +138,7 @@ def test_sheet_shows_slot_row(club, character, fighter, subclass):
     )
     CharacterChoice.objects.create(character=character, feature=arch, slot=0, subclass=subclass)
     ctx = panel_features.context(None, character)
-    found = {f.name: f.level_text for g in ctx["groups"] for f in g.features}
+    found = {f.name: f.level_text for f in ctx["features"]}
     assert found["Spellcasting"] == "1st: 4 · 2nd: 2 · 3rd: — · 4th: —"
 
 

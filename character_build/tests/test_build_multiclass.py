@@ -198,7 +198,7 @@ def test_choices_page_single_class_unchanged(club, character, fighter, player, l
 @pytest.mark.story("U353")
 def test_panel_says_class_level(hero):
     ctx = panel_features.context(None, hero)
-    labels = {f.name: f.level_label for g in ctx["groups"] for f in g.features}
+    labels = {f.name: f.level_label for f in ctx["features"]}
     assert labels["Wizard Two"] == "Wizard level 2"
     assert labels["Fighter Two"] == "Fighter level 2"
 
@@ -210,5 +210,5 @@ def test_panel_single_class_says_level(character, fighter):
     character.level = 2
     character.save()
     ctx = panel_features.context(None, character)
-    labels = {f.name: f.level_label for g in ctx["groups"] for f in g.features}
+    labels = {f.name: f.level_label for f in ctx["features"]}
     assert labels["Fighter Two"] == "Level 2"
