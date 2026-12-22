@@ -539,3 +539,4 @@
   .wm-sheet-tabpanel[hidden] { display: block !important; }
   .wm-sheet-tabpanel { margin-top: 0; }
 }
+.wm-sheet-inventory-actions { margin-top: .75rem; }

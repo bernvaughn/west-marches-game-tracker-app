@@ -41,7 +41,7 @@ def test_part_junk_item_shows_count_once(club, login, player, owned, item):
     assert body.count("Junk &times;2") == 1
 
 
-@pytest.mark.story("U866")
+@pytest.mark.story("U867")
 def test_five_tags_show_five_pills_and_no_more(club, login, player, owned, item):
     for name in "abcde":
         item.tags.add(ItemTag.objects.create(club=club, name=f"tag-{name}"))
@@ -50,7 +50,7 @@ def test_five_tags_show_five_pills_and_no_more(club, login, player, owned, item)
     assert "more" not in body.split("wm-inv-tags", 1)[1].split("</tr>", 1)[0]
 
 
-@pytest.mark.story("U866")
+@pytest.mark.story("U867")
 def test_one_tag_shows_one_pill_in_the_tag_row(club, login, player, owned, item):
     item.tags.add(ItemTag.objects.create(club=club, name="gear"))
     body = sheet(login, player, club, owned)
@@ -58,13 +58,13 @@ def test_one_tag_shows_one_pill_in_the_tag_row(club, login, player, owned, item)
     assert body.count('class="wm-inv-tags"') == 1
 
 
-@pytest.mark.story("U866")
+@pytest.mark.story("U867")
 def test_untagged_item_still_has_an_empty_tag_row(club, login, player, owned, item):
     body = sheet(login, player, club, owned)
     assert len(re.findall(r'<div class="wm-inv-tags">\s*</div>', body)) == 1
 
 
-@pytest.mark.story("U866")
+@pytest.mark.story("U867")
 def test_player_written_row_has_an_empty_tag_row(club, login, player, character):
     PlayerItem.objects.create(club=club, character=character, name="Lucky coin", quantity=1)
     body = sheet(login, player, club, character)

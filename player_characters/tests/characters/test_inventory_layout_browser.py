@@ -476,7 +476,7 @@ TAG_ROWS = """
 
 
 @pytest.mark.browser
-@pytest.mark.story("U866")
+@pytest.mark.story("U867")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_tag_row_scrolls_on_one_line(transactional_db, live_server, width):
     call_command("seed_demo", verbosity=0)
@@ -551,7 +551,7 @@ def test_tag_row_scrolls_on_one_line(transactional_db, live_server, width):
 
 
 @pytest.mark.browser
-@pytest.mark.story("U866")
+@pytest.mark.story("U867")
 def test_swiping_tags_opens_nothing(transactional_db, live_server):
     call_command("seed_demo", verbosity=0)
     character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
