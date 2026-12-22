@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load ui %}
+
+{% block title %}Spells - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "spells:list" club.slug as list_url %}
+{% url "spell_admin:list" club.slug as manage_url %}
+
+{% if manage %}
+{% include "components/page_header.html" with title="Spells" subtitle=club.name action_url=manage_url action_label="Manage" action_icon="gear" %}
+{% else %}
+{% include "components/page_header.html" with title="Spells" subtitle=club.name %}
+{% endif %}
+
+<form method="get" class="row g-2 mb-3" aria-label="Filter spells">
+  <div class="col-6 col-md-auto">
+    <label for="f-level" class="form-label small mb-0">Level</label>
+    <select id="f-level" name="level" class="form-select form-select-sm">
+      <option value="">All</option>
+      {% for value, label in levels %}<option value="{{ value }}"{% if chosen.level == value|stringformat:"s" %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-auto">
+    <label for="f-school" class="form-label small mb-0">School</label>
+    <select id="f-school" name="school" class="form-select form-select-sm">
+      <option value="">All</option>
+      {% for value, label in schools %}<option value="{{ value }}"{% if chosen.school == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-auto">
+    <label for="f-class" class="form-label small mb-0">Class</label>
+    <select id="f-class" name="class" class="form-select form-select-sm">
+      <option value="">All</option>
+      {% for c in classes %}<option value="{{ c.pk }}"{% if chosen.class == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}{% if c.edition %} ({{ c.edition }}){% endif %}</option>{% endfor %}
+    </select>
+  </div>
+  {% if manage %}
+  <div class="col-6 col-md-auto">
+    <label for="f-edition" class="form-label small mb-0">Edition</label>
+    <select id="f-edition" name="edition" class="form-select form-select-sm">
+      <option value="">All</option>
+      <option value="2014"{% if chosen.edition == "2014" %} selected{% endif %}>2014</option>
+      <option value="2024"{% if chosen.edition == "2024" %} selected{% endif %}>2024</option>
+      <option value="both"{% if chosen.edition == "both" %} selected{% endif %}>Both</option>
+    </select>
+  </div>
+  <div class="col-6 col-md-auto">
+    <label for="f-active" class="form-label small mb-0">State</label>
+    <select id="f-active" name="active" class="form-select form-select-sm">
+      <option value="">All</option>
+      <option value="on"{% if chosen.active == "on" %} selected{% endif %}>On</option>
+      <option value="off"{% if chosen.active == "off" %} selected{% endif %}>Off</option>
+    </select>
+  </div>
+  {% endif %}
+  <div class="col-12 col-md-auto d-flex align-items-end gap-2">
+    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ list_url }}">Clear</a>
+  </div>
+</form>
+
+<div class="wm-table-scroll">
+  <table class="table table-striped align-middle wm-data-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Level</th>
+        <th class="wm-col-optional">School</th>
+        <th>Marks</th>
+        <th class="wm-col-optional">Classes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          <a href="{% url 'spells:detail' club.slug row.pk %}">{{ row.name }}</a>
+          {% include "character_options/_edition_badge.html" %}
+          {% if row.is_srd %}{% if row.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
+          {% if not row.is_active %}{% include "components/badge.html" with status="neutral" text="Off" %}{% endif %}
+        </td>
+        <td>{% if row.level == 0 %}Cantrip{% else %}{{ row.level }}{% endif %}</td>
+        <td class="wm-col-optional">{{ row.get_school_display|or_dash }}</td>
+        <td>
+          {% if row.concentration %}{% include "components/badge.html" with status="neutral" text="Concentration" %}{% endif %}
+          {% if row.ritual %}{% include "components/badge.html" with status="neutral" text="Ritual" %}{% endif %}
+        </td>
+        <td class="wm-col-optional">{% for c in row.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td>
+      </tr>
+      {% empty %}
+      {% include "components/data_table_empty.html" with cols=5 text="No spells match." %}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "components/_pager.html" with page_obj=page_obj page_range=page_range noun="spells" %}
+{% if show_srd_credit %}{% include "character_options/_srd_credit.html" %}{% endif %}
+{% endblock %}

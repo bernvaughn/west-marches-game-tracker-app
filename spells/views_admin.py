@@ -34,7 +34,7 @@ def _detail_url(spell):
     return reverse("spell_admin:detail", args=[spell.club.slug, spell.pk])
 
 
-def _filtered(club, params):
+def filter_spells(club, params):
     """Return the filtered queryset and the filter values that were valid."""
     qs = Spell.objects.for_club(club).prefetch_related("classes").order_by("level", "name")
     chosen = {}
@@ -68,7 +68,7 @@ def _filtered(club, params):
 def spell_list(request, club_slug):
     """List the club's spells with filters."""
     club = request.club
-    qs, chosen = _filtered(club, request.GET)
+    qs, chosen = filter_spells(club, request.GET)
     page_obj = Paginator(qs, PAGE_SIZE).get_page(request.GET.get("page"))
     ctx = {
         "club": club,
