@@ -13,7 +13,10 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U726")]
 def test_no_marks_is_hand_and_empty(character):
     state = worn.worn_state(character)
     assert (state.armor, state.shield, state.bonuses, state.method) == (False, False, (), "hand")
+    character.armor_class = 15
     assert worn.loader(character, None) is None
+    character.armor_class = None
+    assert worn.loader(character, None) == state
 
 
 def test_unsaved_character_runs_no_query(club, django_assert_num_queries):
@@ -46,9 +49,11 @@ def test_bonus_items_are_listed_in_mark_order(club, character):
 
 
 def test_loader_gives_state_only_when_worked(club, character):
+    character.armor_class = 15
     set_method(character, "worked")
     assert worn.loader(character, None).method == "worked"
     set_method(character, "hand")
+    character.armor_class = 15
     assert worn.loader(character, None) is None
 
 

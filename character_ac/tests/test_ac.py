@@ -209,3 +209,60 @@ def test_natural_armor_works_with_blank_dexterity(tortle):
     tortle.dexterity = None
     tortle.save(update_fields=["dexterity"])
     assert total(tortle).total == 17
+
+
+def _blank_with_chain_shield_defense(club, hero):  # noqa: F811
+    hero.armor_class = None
+    hero.dexterity = 14
+    hero.save()
+    grant(
+        club,
+        hero,
+        [{"target": "ac", "value": 1, "condition": "armor"}],
+        name="Defense",
+    )
+    chain = make_armor(club, "Chain Mail", 16, "none")
+    shield = make_shield(club)
+    for item, role in ((chain, "armor"), (shield, "shield")):
+        give(hero, item)
+        mark(hero, item, role)
+
+
+@pytest.mark.story("U873")
+def test_blank_ac_works_out_from_worn_items(club, hero):  # noqa: F811
+    _blank_with_chain_shield_defense(club, hero)
+    got = total(hero)
+    assert got.total == 19
+    assert (got.base.label, got.base.detail) == ("Chain Mail", "16")
+    assert [line.counted for line in got.effects if line.label == "Defense"] == [True]
+    assert ac.with_and_without_shield(hero) == (19, 17)
+
+
+@pytest.mark.story("U873")
+def test_blank_ac_without_armor_is_ten_plus_dex_or_a_dash(hero):  # noqa: F811
+    hero.armor_class = None
+    hero.dexterity = 14
+    hero.save()
+    assert total(hero).total == 12
+    hero.dexterity = None
+    hero.save()
+    assert total(hero).total is None
+
+
+@pytest.mark.story("U873")
+def test_typed_ac_ignores_worn_items(club, hero):  # noqa: F811
+    _blank_with_chain_shield_defense(club, hero)
+    hero.armor_class = 15
+    hero.save()
+    got = total(hero)
+    assert got.total == 15
+    assert got.base_kind == "hand"
+    assert ac.with_and_without_shield(hero) is None
+
+
+@pytest.mark.story("U873")
+def test_worked_mode_without_armor_still_says_needs_worn_armor(club, hero):  # noqa: F811
+    grant(club, hero, [{"target": "ac", "value": 1, "condition": "armor"}], name="Defense")
+    set_method(hero, "worked")
+    line = [x for x in total(hero).effects if x.label == "Defense"][0]
+    assert (line.detail, line.counted) == ("Needs worn armor", False)

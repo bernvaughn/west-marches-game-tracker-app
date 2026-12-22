@@ -12,6 +12,12 @@
     {% endfor %}
   </ul>
   {% if pair %}<p class="mb-2">{{ pair.0 }} with shield, {{ pair.1 }} without</p>{% endif %}
+  {% if auto %}
+  <p class="mb-2">No AC is entered by hand, so the sheet works it out from what you wear and your features.</p>
+  {% if work_out_url %}
+  <a class="btn btn-sm btn-outline-primary no-print" href="{{ work_out_url }}" hx-get="{{ work_out_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>Work out my AC</a>
+  {% endif %}
+  {% endif %}
   {% else %}
   <p class="mb-1"><strong>AC {{ total }}</strong></p>
   <p class="mb-2">Entered by hand: {{ hand_text }}. Worked out: {{ worked_text }}.</p>
@@ -27,7 +33,7 @@
     {% endfor %}
   </ul>
   {% endif %}
-  {% if worked %}
+  {% if worked and not auto %}
   {% if can_go_back %}
   <a class="btn btn-sm btn-outline-secondary no-print" href="{{ back_url }}" hx-get="{{ back_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>Go back to entered by hand</a>
   {% elif ask_gm %}

@@ -58,6 +58,7 @@ def champion(club, fighter):
 def hero(character, fighter):
     character.class_option = fighter
     character.level = 5
+    character.armor_class = 15
     character.strength = 16
     character.dexterity = 10
     character.intelligence = 10

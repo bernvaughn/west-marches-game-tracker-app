@@ -160,7 +160,8 @@ def _worked(character):
 
 def worn_loader(character, state):
     """Return the worn state in worked mode, else None. Hand mode costs one cached query."""
-    return worn.loader(character, state) if _worked(character) else None
+    blank = getattr(character, "pk", None) is not None and character.armor_class is None
+    return worn.loader(character, state) if blank or _worked(character) else None
 
 
 def candidates(character):
@@ -177,7 +178,7 @@ def candidates(character):
 def with_and_without_shield(character):
     """Return (with, without) AC totals, or None when no held item is marked as a shield."""
     state = worn.worn_state(character)
-    if state.method != "worked" or not state.shield:
+    if not worn.works_out(character, state) or not state.shield:
         return None
     with_shield = numbers.sheet_numbers(character)[("ac", "")].total
     without = numbers.sheet_numbers(character, worn=state.without_shield())[("ac", "")].total

@@ -39,6 +39,7 @@ COMPUTED = "computed"
 BY_HAND = "Entered by hand"
 IN_HAND_NUMBER = "In the hand-entered number"
 ADJUSTMENT_LABEL = "Adjustment"
+NEEDS_WORKED_AC = "Counts when your AC is worked out. Use Work out my AC under Armor class."
 _NEEDS = {
     "armor": "Needs worn armor",
     "no_armor": "Needs no armor",
@@ -408,6 +409,11 @@ def _while_note(source, effect, key):
     return f"While {source.feature.state_name}: {text}"
 
 
+def _needs(condition, holds):
+    """The note for a held-back effect: unknown worn state points to Work out my AC."""
+    return NEEDS_WORKED_AC if holds is None else _NEEDS[condition]
+
+
 def _line(ctx, kind, entry, new_levels=None):
     source, effect, key, multiple = entry
     amount = _amount(ctx, source, effect, multiple)
@@ -429,10 +435,10 @@ def _line(ctx, kind, entry, new_levels=None):
         )
     if effect["amount"] == "advantage":
         if condition != "always" and holds is not True:
-            return Line(source.obj.name, None, _NEEDS[condition], False, source.obj)
+            return Line(source.obj.name, None, _needs(condition, holds), False, source.obj)
         return Line(source.obj.name, None, detail, True, source.obj, advantage=True)
     if condition != "always" and holds is not True:
-        return Line(source.obj.name, amount, _NEEDS[condition], False, source.obj)
+        return Line(source.obj.name, amount, _needs(condition, holds), False, source.obj)
     if kind == HAND and not source.counts_on_hand and condition != "while_on":
         if new_levels is not None and effect["amount"] in ("per_level", "per_class_level"):
             count = (

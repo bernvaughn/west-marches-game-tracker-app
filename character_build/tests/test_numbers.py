@@ -181,7 +181,7 @@ def test_a_condition_shows_and_adds_nothing(club, hero):
     got = number(hero, "ac")
     assert got.total == 15
     line = got.effects[0]
-    assert (line.detail, line.counted, line.amount) == ("Needs worn armor", False, 1)
+    assert (line.detail, line.counted, line.amount) == (numbers.NEEDS_WORKED_AC, False, 1)
 
 
 def _feat(club, name, effects):
@@ -325,7 +325,7 @@ def test_advantage_with_an_unmet_condition_gives_none(club, hero):
     grant(club, hero, [{"target": "initiative", "amount": "advantage", "condition": "no_armor"}])
     got = number(hero, "initiative")
     assert got.advantage is False
-    assert got.effects[0].detail == "Needs no armor"
+    assert got.effects[0].detail == numbers.NEEDS_WORKED_AC
     assert got.effects[0].counted is False
 
 
