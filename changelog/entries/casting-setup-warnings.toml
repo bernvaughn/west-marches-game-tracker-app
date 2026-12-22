@@ -1,0 +1,3 @@
+summary = "Club admins see a warning on a casting subclass or level table that the app cannot use, such as a missing spell list or a column named Prepared. Choose spells now says why it has nothing to offer and tells you to ask a club admin."
+audience = "everyone"
+stories = ["U873", "U874"]

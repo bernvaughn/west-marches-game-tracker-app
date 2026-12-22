@@ -16,7 +16,7 @@ from player_characters import life, setup
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
 
-from . import casting, grants, pick_service, picks
+from . import casting, grants, pick_service, picks, setup_checks
 from .forms_picks import LISTS, ChooseForm, RemoveForm
 from .models import CharacterSpell
 
@@ -72,9 +72,19 @@ def _spell_blocks(request, character, membership, state, form, picked):
                     "offered": offered,
                 }
             )
+        granted_rows = [g for g in granted if g.always_prepared and g.source_key == source.key]
+        has_field = form is not None and any(
+            f"pick-{source.key}-{n}" in form.fields for n, _t in LISTS
+        )
+        empty = (
+            has_field
+            and not granted_rows
+            and not any(lst["offered"] or lst["picks"] for lst in lists)
+        )
         blocks.append(
             {
                 "source": source,
+                "empty_reason": setup_checks.empty_reason(character, source) if empty else "",
                 "attack": worked.get(("spell_attack", source.key)),
                 "dc": worked.get(("spell_dc", source.key)),
                 "lists": lists,
