@@ -29,12 +29,41 @@ NEW_ITEM_PRICES_CP = {
     "Studded Leather Armor": 4500,
 }
 
+# The 5 SRD instruments and 7 SRD artisan's tools that were added to the catalogue on
+# 2026-12-22 (name, price in cp, symbol). Kit choice groups append them after the old lines.
+_NEW_INSTRUMENTS = [
+    ("Bagpipes (Musical Instrument)", 3000, "🎵"),
+    ("Dulcimer (Musical Instrument)", 2500, "🎵"),
+    ("Pan Flute (Musical Instrument)", 1200, "🎵"),
+    ("Shawm (Musical Instrument)", 200, "🎵"),
+    ("Viol (Musical Instrument)", 3000, "🎵"),
+]
+_NEW_TOOLS = [
+    ("Alchemist's Supplies (Artisan's Tools)", 5000, "🧪"),
+    ("Cartographer's Tools (Artisan's Tools)", 1500, "🔨"),
+    ("Cobbler's Tools (Artisan's Tools)", 500, "🔨"),
+    ("Cook's Utensils (Artisan's Tools)", 100, "🔨"),
+    ("Glassblower's Tools (Artisan's Tools)", 3000, "🔨"),
+    ("Jeweler's Tools (Artisan's Tools)", 2500, "🔨"),
+    ("Painter's Supplies (Artisan's Tools)", 1000, "🔨"),
+]
+
+NEW_ITEM_PRICES_CP.update({n: cp for n, cp, _ in _NEW_TOOLS})
+
+
+def _choice_lines(specs, group):
+    return [(name, cp, sym, "standard", "", 1, True, group) for name, cp, sym in specs]
+
+
+NEW_INSTRUMENT_LINES = _choice_lines(_NEW_INSTRUMENTS, "instrument")
+
 _BARD_INSTRUMENTS = [
     ("Lute (Musical Instrument)", 3500, "🎵", "standard", "", 1, True, "instrument"),
     ("Flute (Musical Instrument)", 200, "🎵", "standard", "", 1, True, "instrument"),
     ("Lyre (Musical Instrument)", 3000, "🎵", "standard", "", 1, True, "instrument"),
     ("Horn (Musical Instrument)", 300, "📯", "standard", "", 1, True, "instrument"),
     ("Drum (Musical Instrument)", 600, "🥁", "standard", "", 1, True, "instrument"),
+    *NEW_INSTRUMENT_LINES,
 ]
 
 _MONK_TOOLS_OR_INSTRUMENT = [
@@ -125,6 +154,7 @@ _MONK_TOOLS_OR_INSTRUMENT = [
     ("Lyre (Musical Instrument)", 3000, "🎵", "standard", "", 1, True, "tools_or_instrument"),
     ("Horn (Musical Instrument)", 300, "📯", "standard", "", 1, True, "tools_or_instrument"),
     ("Drum (Musical Instrument)", 600, "🥁", "standard", "", 1, True, "tools_or_instrument"),
+    *_choice_lines(_NEW_TOOLS + _NEW_INSTRUMENTS, "tools_or_instrument"),
 ]
 
 CLASS_EQUIPMENT_2024 = {
@@ -165,7 +195,7 @@ CLASS_EQUIPMENT_2024 = {
             ("Leather Armor", 1000, "🧥", "standard", "", 1, False, ""),
             ("Shield", 1000, "🛡️", "standard", "", 1, False, ""),
             ("Sickle", 100, "🔪", "standard", "", 1, False, ""),
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, False, ""),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, False, ""),
             ("Explorer's Pack", 1000, "🎒", "standard", "", 1, False, ""),
             ("Herbalism Kit", 500, "🌿", "standard", "", 1, False, ""),
         ],
@@ -258,7 +288,7 @@ CLASS_EQUIPMENT_2024 = {
         "option_b_cp": 5500,
         "items": [
             ("Dagger", 200, "🗡️", "standard", "", 2, False, ""),
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, False, ""),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, False, ""),
             ("Robe", 100, "👘", "trivial", "", 1, False, ""),
             ("Spellbook", 5000, "📖", "standard", "", 1, False, ""),
             ("Scholar's Pack", 4000, "🎒", "standard", "", 1, False, ""),

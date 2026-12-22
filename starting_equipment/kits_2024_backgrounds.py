@@ -69,7 +69,7 @@ _SRD_KITS = {
         "coins_cp": 800,  # 8 gp
         "option_b_cp": OPTION_B_CP,
         "items": [
-            ("Quarterstaff", 200, "🪄", "standard", "", 1, False, ""),
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, False, ""),
             (
                 "Calligrapher's Supplies (Artisan's Tools)",
                 1000,

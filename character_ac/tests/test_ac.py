@@ -228,7 +228,7 @@ def _blank_with_chain_shield_defense(club, hero):  # noqa: F811
         mark(hero, item, role)
 
 
-@pytest.mark.story("U878")
+@pytest.mark.story("U882")
 def test_blank_ac_works_out_from_worn_items(club, hero):  # noqa: F811
     _blank_with_chain_shield_defense(club, hero)
     got = total(hero)
@@ -238,7 +238,7 @@ def test_blank_ac_works_out_from_worn_items(club, hero):  # noqa: F811
     assert ac.with_and_without_shield(hero) == (19, 17)
 
 
-@pytest.mark.story("U878")
+@pytest.mark.story("U882")
 def test_blank_ac_without_armor_is_ten_plus_dex_or_a_dash(hero):  # noqa: F811
     hero.armor_class = None
     hero.dexterity = 14
@@ -249,7 +249,7 @@ def test_blank_ac_without_armor_is_ten_plus_dex_or_a_dash(hero):  # noqa: F811
     assert total(hero).total is None
 
 
-@pytest.mark.story("U878")
+@pytest.mark.story("U882")
 def test_typed_ac_ignores_worn_items(club, hero):  # noqa: F811
     _blank_with_chain_shield_defense(club, hero)
     hero.armor_class = 15
@@ -260,7 +260,7 @@ def test_typed_ac_ignores_worn_items(club, hero):  # noqa: F811
     assert ac.with_and_without_shield(hero) is None
 
 
-@pytest.mark.story("U878")
+@pytest.mark.story("U882")
 def test_worked_mode_without_armor_still_says_needs_worn_armor(club, hero):  # noqa: F811
     grant(club, hero, [{"target": "ac", "value": 1, "condition": "armor"}], name="Defense")
     set_method(hero, "worked")
