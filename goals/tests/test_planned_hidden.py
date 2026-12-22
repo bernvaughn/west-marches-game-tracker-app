@@ -9,7 +9,6 @@ import agent_access.mcp.server  # noqa: F401  (avoids a circular import)
 from agent_access.mcp.tools_downtime import get_downtime_action, list_downtime_actions
 from agent_access.mcp.tools_lookup import get_quest, list_quests
 from downtime.models import DowntimeAction
-from downtime.views.play import _live_q
 from goals.models import GoalReward
 from goals.rewards import opened_rewards, waiting_rewards
 from newsletter.pre_content import _quest_items
@@ -65,14 +64,22 @@ def test_board_shows_held_quest_to_gm(club, game_master, login, held):
     assert "Full" not in html.split("HeldQuestNow")[1][:600]
 
 
-def test_downtime_chips_leave_out_held(club, held):
-    ids = set(DowntimeAction.objects.filter(_live_q(TODAY)).values_list("name", flat=True))
-    assert "HeldActNow" not in ids
-    assert "HeldActFut" not in ids
-    from django.db.models import Q
+@pytest.mark.parametrize("chips", [["now"], ["upcoming"], ["now", "upcoming"]])
+def test_downtime_page_chips_leave_out_held(club, player, login, held, chips):
+    from downtime.models import DowntimeEntry
 
-    upcoming = DowntimeAction.objects.filter(Q(start_date__gt=TODAY, held_by_goal=False))
-    assert not upcoming.exists()
+    for action in (held["a_now"], held["a_fut"]):
+        DowntimeEntry.objects.create(action=action, label="Gold", weight=1, coins=5)
+    free_now = DowntimeAction.objects.create(club=club, name="FreeActNow")
+    free_fut = DowntimeAction.objects.create(club=club, name="FreeActFut", start_date=FUTURE)
+    for action in (free_now, free_fut):
+        DowntimeEntry.objects.create(action=action, label="Bread", weight=1, coins=1)
+    url = reverse("downtime:play", args=[club.slug])
+    html = login(player).get(url, {"availability": chips}).content.decode()
+    assert "HeldActNow" not in html
+    assert "HeldActFut" not in html
+    assert ("FreeActNow" in html) == ("now" in chips)
+    assert ("FreeActFut" in html) == ("upcoming" in chips)
 
 
 def _names(result, key="quests"):
