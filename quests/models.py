@@ -11,6 +11,7 @@ class QuestQuerySet(ClubScopedQuerySet):
         return self.filter(
             Q(start_date__isnull=True) | Q(start_date__lte=date),
             Q(end_date__isnull=True) | Q(end_date__gte=date),
+            held_by_goal=False,
         )
 
 
@@ -30,6 +31,7 @@ class Quest(models.Model):
     street_position = models.PositiveSmallIntegerField(
         default=0, help_text="Lower numbers stand first on the street."
     )
+    held_by_goal = models.BooleanField(default=False, db_default=False)
 
     objects = models.Manager.from_queryset(QuestQuerySet)()
 
@@ -47,6 +49,8 @@ class Quest(models.Model):
         super().save(*args, **kwargs)
 
     def status_on(self, date):
+        if self.held_by_goal:
+            return "held"
         if self.start_date and date < self.start_date:
             return "upcoming"
         if self.end_date and date > self.end_date:

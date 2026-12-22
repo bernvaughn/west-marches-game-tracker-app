@@ -178,7 +178,15 @@ class GoalReward(models.Model):
     location = models.ForeignKey(
         "map.Location", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
-    opened_at = models.DateTimeField(default=timezone.now, db_default=Now())
+    opened_at = models.DateTimeField(null=True, default=timezone.now, db_default=Now())
+    planned_at = models.DateTimeField(null=True, blank=True)
+    planned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     opened_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -205,6 +213,14 @@ class GoalReward(models.Model):
                     fields=["goal", name],
                     condition=Q(**{f"{name}__isnull": False}),
                     name=f"goals_reward_{name}_once",
+                )
+                for name in _TARGETS
+            ],
+            *[
+                models.UniqueConstraint(
+                    fields=[name],
+                    condition=Q(opened_at__isnull=True, **{f"{name}__isnull": False}),
+                    name=f"goals_reward_{name}_planned_once",
                 )
                 for name in _TARGETS
             ],

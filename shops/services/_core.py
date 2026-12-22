@@ -74,9 +74,13 @@ def shop_sort_key(shop):
 
 
 def open_shops(club, today):
+    from goals.models import GoalReward
+
+    planned = GoalReward.objects.filter(opened_at__isnull=True, shop__isnull=False)
     # One filter() call so both conditions match the same rotation row.
     return (
         Shop.objects.for_club(club)
+        .exclude(pk__in=planned.values("shop_id"))
         .filter(
             Q(rotations__open_date__lte=today)
             & (Q(rotations__close_date__isnull=True) | Q(rotations__close_date__gte=today))
