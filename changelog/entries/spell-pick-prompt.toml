@@ -1,0 +1,3 @@
+summary = "Your character sheet tells you when you have spells to choose, with a button to Choose spells."
+audience = "everyone"
+stories = ["U877"]
