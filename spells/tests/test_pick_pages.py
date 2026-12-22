@@ -159,3 +159,38 @@ def test_the_owner_undo_works_inside_24_hours(club, setup, player, login):
     pick = CharacterSpell.objects.get()
     assert client.post(_url(club, character, "remove", pick.pk)).status_code == 302
     assert not CharacterSpell.objects.exists()
+
+
+@pytest.mark.story("U873")
+def test_the_page_shows_numbers_cards_filters_and_a_tally(club, setup, player, login):
+    character, key, bolt, spell, fireball = setup
+    client = login(player)
+    soup = BeautifulSoup(client.get(_url(club, character)).content.decode(), "html.parser")
+    stats = soup.select_one("dl.wm-spell-stats").get_text(" ", strip=True)
+    assert "Spell list" in stats and "Spell attack +5" in stats and "Save DC 13" in stats
+    cards = soup.select("li[data-spell-card]")
+    assert {c["data-name"] for c in cards} == {"fire bolt", "shield"}
+    assert all(c.has_attr("data-level") and c.has_attr("data-school") for c in cards)
+    levels = [g.select_one("li")["data-level"] for g in soup.select("[data-spell-group]")]
+    assert levels == sorted(levels)
+    assert soup.select_one("[data-spell-filters]").has_attr("hidden")
+    options = [o["value"] for o in soup.select("#spell-level option") if o["value"]]
+    assert options == ["0", "1"]
+    tally = soup.select_one(f'[data-tally-field="pick-{key}-cantrip"]')
+    assert "0 of 3" in tally.get_text(" ", strip=True)
+    assert tally["data-saved"] == "0" and tally["data-limit"] == "3"
+    assert len(soup.select('button[name="action"]')) == 1
+    assert len(soup.select("button.btn-primary")) == 1
+
+
+@pytest.mark.story("U873")
+def test_the_tally_counts_a_ticked_box_after_a_failed_preview(club, setup, player, login):
+    character, key, bolt, spell, fireball = setup
+    name = f"pick-{key}-cantrip"
+    data = {name: [str(bolt.pk), "999999"], "action": "preview"}
+    response = login(player).post(_url(club, character), data)
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    tally = soup.select_one(f'[data-tally-field="{name}"]')
+    assert tally is not None
+    assert "1 new" in tally.get_text(" ", strip=True)
+    assert "1 of 3" in tally.get_text(" ", strip=True)

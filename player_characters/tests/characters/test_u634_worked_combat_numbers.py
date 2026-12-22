@@ -165,3 +165,16 @@ def test_slip_cost_per_character_is_bounded(login, club, worked, player):
     one = count([worked])
     three = count([worked, *extra])
     assert three - one <= 2 * 10
+
+
+@pytest.mark.story("U874")
+def test_blank_ac_with_worn_armor_matches_on_sheet_pack_and_slip(login, club, worked):
+    from character_ac.tests.factories import give, make_armor, mark
+
+    Character.objects.filter(pk=worked.pk).update(armor_class=None)
+    chain = make_armor(club, "Chain Mail", 16, "none")
+    give(worked, chain)
+    mark(worked, chain, "armor")
+    sheet, pack, slip = shown(login, club, worked)
+    assert sheet["AC"] == pack["AC"] == "16"
+    assert slip_pills(slip)["AC"] == "16"
