@@ -80,7 +80,7 @@
               {% if line.is_choice %}
               <span class="text-muted">[Choice: {{ line.choice_group }}] </span>
               {% endif %}
-              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}
+              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
               {% loot_preview line.item as loot_rows %}
               {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
             </li>
@@ -119,7 +119,7 @@
               {% if line.is_choice %}
               <span class="text-muted">[Choice: {{ line.choice_group }}] </span>
               {% endif %}
-              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}
+              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
               {% loot_preview line.item as loot_rows %}
               {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
             </li>
