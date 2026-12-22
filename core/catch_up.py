@@ -179,6 +179,13 @@ ENTRIES = (
         "fix_srd_quarterstaff_and_tools --club {slug} --apply",
     ),
     Entry(
+        "srd_2014_kit_lines",
+        "fix_srd_2014_kit_lines",
+        _d("2026-12-22"),
+        "SRD 5.1 lines on the 2014 Warlock, Ranger, Rogue and Acolyte kits",
+        "fix_srd_2014_kit_lines --club {slug} --apply",
+    ),
+    Entry(
         "srd_pack_contents",
         "fix_srd_pack_contents",
         _d("2026-12-18"),

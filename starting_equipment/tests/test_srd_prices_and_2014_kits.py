@@ -128,6 +128,7 @@ def test_2014_template_keeps_acolyte_and_gives_other_backgrounds_coins_only(seed
         ("Incense (5 sticks)", 1, False, ""),
         ("Vestments", 1, False, ""),
         ("Common Clothes", 1, False, ""),
+        ("Pouch", 1, False, ""),
     ]
     others = [n for n in BACKGROUND_EQUIPMENT if n != "Acolyte"]
     assert len(others) == 15
