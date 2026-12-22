@@ -818,6 +818,8 @@ EXCLUDED = {
     "player_items:suggest": "HTMX partial endpoint for item suggestions; not a page.",
     "goals:give": "POST only; answers 405 on GET.",
     "goals:rewards": "POST only; answers 405 on GET.",
+    "goals:plan_rewards": "POST only; answers 405 on GET.",
+    "goals:unplan_reward": "POST only; answers 405 on GET.",
     "pets:activate": "POST only.",
     "pets:rename": "POST only.",
     "pets:show": "POST only.",
