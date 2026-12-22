@@ -229,6 +229,7 @@ CLASS_EQUIPMENT = {
             # pack: Dungeoneer's pack OR explorer's pack
             ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, True, "pack"),
             ("Explorer's Pack", 1000, "🎒", "standard", "", 1, True, "pack"),
+            ("Quiver", 100, "🏹", "trivial", "", 1, False, ""),
         ],
     },
     "Rogue": {
@@ -248,6 +249,7 @@ CLASS_EQUIPMENT = {
             ("Burglar's Pack", 1600, "🎒", "standard", "", 1, True, "pack"),
             ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, True, "pack"),
             ("Explorer's Pack", 1000, "🎒", "standard", "", 1, True, "pack"),
+            ("Quiver", 100, "🏹", "trivial", "", 1, False, ""),
         ],
     },
     "Sorcerer": {
@@ -293,6 +295,12 @@ CLASS_EQUIPMENT = {
             # pack: Scholar's pack OR dungeoneer's pack
             ("Scholar's Pack", 4000, "🎒", "standard", "", 1, True, "pack"),
             ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, True, "pack"),
+            # simple_weapon: "Leather armor, any simple weapon, and two daggers"
+            ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "simple_weapon"),
+            ("Mace", 500, "⚔️", "standard", "", 1, True, "simple_weapon"),
+            ("Spear", 100, "🏹", "standard", "", 1, True, "simple_weapon"),
+            ("Handaxe", 500, "🪓", "standard", "", 1, True, "simple_weapon"),
+            ("Sickle", 100, "🔪", "standard", "", 1, True, "simple_weapon"),
         ],
     },
     "Wizard": {
@@ -330,6 +338,7 @@ BACKGROUND_EQUIPMENT = {
             ("Incense (5 sticks)", 10, "🕯️", "trivial", "", 1, False, ""),
             ("Vestments", 500, "👘", "standard", "", 1, False, ""),
             ("Common Clothes", 50, "👕", "trivial", "", 1, False, ""),
+            ("Pouch", 50, "👝", "trivial", "", 1, False, ""),
         ],
     },
     "Artisan": {"coins_cp": 2000, "items": []},
