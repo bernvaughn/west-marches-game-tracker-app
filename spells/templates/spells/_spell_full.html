@@ -3,7 +3,6 @@
     {% include "spells/_spell_summary.html" %}
     <p class="mt-2 mb-1">
       {% include "character_options/_edition_badge.html" with row=spell %}
-      {% if spell.is_srd %}{% if spell.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
       {% if not spell.is_active %}{% include "components/badge.html" with status="neutral" text="Off" %}{% endif %}
     </p>
     <dl class="row small mb-0">
