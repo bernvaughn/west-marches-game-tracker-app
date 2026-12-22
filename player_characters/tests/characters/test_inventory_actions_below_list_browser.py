@@ -29,7 +29,7 @@ MEASURE = """
 
 
 @pytest.mark.browser
-@pytest.mark.story("U867")
+@pytest.mark.story("U866")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_actions_fit_below_the_list(transactional_db, live_server, width):
     call_command("seed_demo", verbosity=0)

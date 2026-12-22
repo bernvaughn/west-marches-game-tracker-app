@@ -6,7 +6,7 @@ from ledger.services import Line, record
 from player_characters.junk import set_junk
 from player_items.models import PlayerItem
 
-pytestmark = [pytest.mark.story("U867"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U866"), pytest.mark.django_db]
 
 
 def _inventory(html):
