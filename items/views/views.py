@@ -616,6 +616,7 @@ class ConvertView(ClubScopedMixin, View):
                     form.cleaned_data["factor"],
                     form.cleaned_data["unit_name"],
                     actor=request.user,
+                    mark_srd_edit=True,
                 )
             except StackedConversionError as exc:
                 messages.error(request, str(exc))
