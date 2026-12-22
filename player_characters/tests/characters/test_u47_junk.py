@@ -101,7 +101,8 @@ def test_htmx_modal_and_plain_page(club, login, player, owned, item):
     assert "modal-header" in modal and "<html" not in modal
     assert "<html" in page
     r = c.post(junk_url(club, owned, item), {"quantity": "1"}, HTTP_HX_REQUEST="true")
-    assert r.status_code == 204 and "HX-Redirect" in r.headers
+    assert r.status_code == 204 and "HX-Trigger" in r.headers
+    assert "HX-Redirect" not in r.headers
 
 
 def test_sheet_shows_badge_coins_line_and_quest_warning(club, login, player, owned, item):

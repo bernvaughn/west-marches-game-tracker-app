@@ -138,7 +138,7 @@
     <section class="wm-sheet-box wm-sheet-full wm-sheet-coins" aria-labelledby="sheet-coins">
       <h2 class="wm-sheet-box-title" id="sheet-coins">Coins</h2>
       <p class="wm-sheet-coins-total">{{ coins.owned|coins }}</p>
-      {% if junk_value %}<p class="wm-sheet-note">Junk: {{ junk_value|coins }}</p>{% endif %}
+      <div id="sheet-junk-value">{% if junk_value %}<p class="wm-sheet-note">Junk: {{ junk_value|coins }}</p>{% endif %}</div>
       {% if show_starting_animation %}
         {% include "player_characters/characters/_starting_coins_animation.html" with starting_coins=coins.owned %}
       {% endif %}
@@ -206,7 +206,7 @@
       {% endif %}
     </section>
     {% endif %}
-    <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-items" id="sheet-inventory">
+    <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-items" id="sheet-inventory" hx-get="{{ request.path }}?tab=inventory" hx-trigger="sheetInventoryChanged from:body" hx-select="#sheet-inventory" hx-swap="outerHTML" hx-select-oob="#sheet-junk-value" hx-sync="this:replace" hx-disinherit="*">
       <h2 class="wm-sheet-box-title" id="sheet-items">Inventory</h2>
       {% if favorite_rows or player_entries or other_rows %}
       <div class="wm-table-scroll wm-sheet-inventory"><table class="table table-sm wm-data-table wm-sheet-table">
