@@ -520,13 +520,65 @@
   font-size: var(--wm-text-sm);
 }
 
-@media (max-width: 575.98px) {
-  .wm-spell-details > summary {
-    display: flex;
-    align-items: center;
-    min-height: var(--wm-size-touch);
-  }
+/* Choose spells: sheet boxes, a card grid, filters and a sticky tally. */
+.wm-spell-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-1) var(--wm-space-4);
+  margin: 0 0 var(--wm-space-2);
 }
+.wm-spell-stats dt { font-size: var(--wm-text-sm); font-weight: 400; color: var(--wm-text-muted); }
+.wm-spell-stats dd { margin: 0; font-weight: 600; }
+.wm-spell-level { font-size: var(--wm-text-sm); margin: var(--wm-space-2) 0 var(--wm-space-1); }
+.wm-spell-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--wm-space-2);
+  margin: 0 0 var(--wm-space-2);
+  padding: 0;
+}
+.wm-spell-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--wm-space-1) var(--wm-space-2);
+  padding: var(--wm-space-2);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm);
+  background: var(--wm-surface-raised);
+  min-width: 0;
+}
+.wm-spell-card-name { font-weight: 600; overflow-wrap: anywhere; }
+.wm-spell-card-name::after { content: ""; position: absolute; inset: 0; }
+.wm-spell-card-mark { display: none; font-size: var(--wm-text-sm); font-weight: 600; }
+.wm-spell-card-meta, .wm-spell-details { grid-column: 1 / -1; margin: 0; }
+.wm-spell-details { position: relative; z-index: 1; }
+.wm-spell-details > summary { min-height: var(--wm-size-touch); display: flex; align-items: center; }
+.wm-spell-card:has(input:checked) {
+  border: 3px solid var(--wm-area-accent, var(--wm-text));
+  padding: calc(var(--wm-space-2) - 2px);
+  background: var(--wm-area-panel, var(--wm-surface-raised));
+}
+.wm-spell-card:has(input:checked) .wm-spell-card-mark { display: inline; }
+.wm-spell-card:has(input:focus-visible) { outline: var(--wm-focus-outline); outline-offset: 2px; }
+.wm-spell-card[hidden], [data-spell-group][hidden], [data-spell-empty][hidden] { display: none !important; }
+.wm-spell-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--wm-space-2);
+  margin-bottom: var(--wm-space-3);
+  padding: var(--wm-space-2) var(--wm-space-3);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm);
+  background: var(--wm-surface-raised);
+}
+.wm-spell-filters[hidden] { display: none !important; }
+.wm-spell-filters > div { flex: 1 1 10rem; }
+.wm-spell-tally { justify-content: space-between; }
+.wm-spell-tally-list { display: flex; flex-wrap: wrap; gap: var(--wm-space-1) var(--wm-space-3); }
+.wm-spell-tally-list .is-over { color: var(--wm-warning); font-weight: 600; }
 
 /* Sheet tabs: the alerts, the tab bar and the active panel stack with one gap. */
 .wm-sheet-alerts:has(> *) { margin-bottom: var(--wm-space-3); }
