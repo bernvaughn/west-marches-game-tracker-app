@@ -370,7 +370,10 @@ GOAL_RULE = (
     "opened_rewards are the shops, quests, downtime actions and map locations that "
     "the goal has opened. A planned reward is a reward that a GM set up ahead. It "
     "stays hidden and opens when the goal finishes. planned_rewards shows only on a "
-    "club admin or GM connection; for other connections the key is absent."
+    "club admin or GM connection; for other connections the key is absent. "
+    "propose_goal and propose_goal_update file a pending change. Give a planned reward "
+    "by id, by name, or by ref inside a bundle. Planned rewards stay hidden and open "
+    "by themselves when the goal finishes."
 )
 
 ADVENTURE_RULE = (
@@ -986,7 +989,7 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
     "goals": (
         "Club goals, their needs and rewards.",
         "goals",
-        ("list_goals", "get_goal"),
+        ("list_goals", "get_goal", "propose_goal", "propose_goal_update"),
         ("goal_rule",),
     ),
     "sessions": (
