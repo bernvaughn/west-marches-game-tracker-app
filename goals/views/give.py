@@ -21,6 +21,7 @@ from ..giving import GiveError, goal_closed_reason
 from ..giving import give as give_to_goal
 from ..models import ClubGoal
 from ..progress import goal_needs
+from ..rewards import reward_name
 
 
 def _holdings(character):
@@ -190,6 +191,9 @@ class GiveView(ClubContextMixin, CharacterContextMixin, View):
             text += f" The goal needed only {shown}, so the rest stayed with {character.name}."
         if result.finished:
             text += " That gift finished the goal."
+            if result.opened:
+                names = ", ".join(reward_name(r) for r in result.opened)
+                text += f" It opened: {names}."
         return text
 
 

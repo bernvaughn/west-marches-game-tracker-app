@@ -15,6 +15,7 @@ from player_characters.models import Character
 
 from .models import ClubGoal, GoalGift, GoalGiftItem
 from .progress import goal_is_full, goal_needs
+from .rewards import open_planned
 
 
 class GiveError(Exception):
@@ -33,6 +34,7 @@ class GiftResult:
     gift: GoalGift
     capped: list
     finished: bool
+    opened: tuple = ()
 
 
 def goal_closed_reason(goal) -> str:
@@ -154,4 +156,7 @@ def give(goal, character, *, coins=0, items=None, points=0, by) -> GiftResult:
         for item, quantity in give_items.items():
             GoalGiftItem.objects.create(gift=gift, item=item, quantity=quantity)
         finished = finish_if_full(goal)
-    return GiftResult(gift, capped, finished)
+        opened = ()
+        if finished:
+            opened = tuple(open_planned(goal, today=timezone.localdate()))
+    return GiftResult(gift, capped, finished, opened)
