@@ -377,6 +377,8 @@ def test_validate_covers_every_kind(gm_connection, club, kind_obj):
 
 # Guard test: every kind must have a valid sample payload
 VALID_SAMPLES = {
+    "goal_create": {"name": "Rebuild the bridge", "coins_needed": 500},
+    "goal_update": {"goal_id": 1, "name": "Renamed"},
     "character_option_create": {"option_type": "species", "name": "Placeholder"},
     "character_option_update": {"option_type": "species", "option_id": 1, "name": "Placeholder"},
     "downtime_action_create": VALID_PAYLOADS["downtime_action_create"],
@@ -522,6 +524,11 @@ def _setup_for_kind(club, kind_key):
 
         hex_map = HexMap.objects.create(club=club, name="Wilds")
         return {"map_id": hex_map.pk, "tiles": [{"q": 3, "r": 0, "terrain": "forest"}]}
+    if kind_key == "goal_update":
+        from goals.models import ClubGoal
+
+        goal = ClubGoal.objects.create(club=club, name="Old goal", coins_needed=100)
+        return {"goal_id": goal.pk, "name": "Renamed"}
     if kind_key == "downtime_action_update":
         DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
     elif kind_key == "downtime_action_retire":
@@ -697,7 +704,7 @@ def test_validate_valid_sample(gm_connection, club, kind_key, payload):
         | _FEATURE_KINDS
         | _SUBCLASS_FEAT_KINDS
         | _ENCHANTMENT_KINDS
-        | {"map_terrain"}
+        | {"map_terrain", "goal_update"}
     ):
         payload = _setup_for_kind(club, kind_key)
     else:
