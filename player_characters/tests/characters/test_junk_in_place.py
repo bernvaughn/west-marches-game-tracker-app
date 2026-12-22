@@ -7,7 +7,7 @@ from django.urls import reverse
 from ledger.services import Line, record
 from player_characters.junk import junk_rows
 
-pytestmark = [pytest.mark.story("U867"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U868"), pytest.mark.django_db]
 
 
 @pytest.fixture

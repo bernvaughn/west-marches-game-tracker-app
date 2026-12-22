@@ -9,7 +9,7 @@ from tests.browser import new_page, session_cookie
 
 
 @pytest.mark.browser
-@pytest.mark.story("U867")
+@pytest.mark.story("U868")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_junk_saves_without_navigation(transactional_db, live_server, width):
     call_command("seed_demo", verbosity=0)
