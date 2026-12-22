@@ -13,7 +13,7 @@ class PlayTrackerConfig(AppConfig):
 
         register_sheet_section(
             "play",
-            15,
+            80,
             "play_tracker/_panel_play.html",
             panel_play.context,
             visible_fn=panel_play.visible,
