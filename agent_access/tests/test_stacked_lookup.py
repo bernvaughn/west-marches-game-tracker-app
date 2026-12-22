@@ -110,6 +110,7 @@ class TestAgentSearchItemsStacked:
             "enchantment",
             "enchantment_choice",
             "is_srd",
+            "srd_edited",
             "armor_base_ac",
             "armor_dex",
             "ac_bonus",
