@@ -125,6 +125,29 @@
   overflow-wrap: anywhere;
 }
 .wm-sheet-item-tags { display: contents; }
+@property --wm-tag-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes wm-tag-fade { from { --wm-tag-fade: 1.5rem; } to { --wm-tag-fade: 0px; } }
+.wm-inv-tags {
+  contain: inline-size;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  font-size: var(--wm-text-xs);
+  min-height: calc(1.4em + 6px);
+  margin-top: var(--wm-space-1);
+}
+.wm-inv-tags .wm-trait-pills { flex-wrap: nowrap; }
+.wm-inv-tags .wm-trait { flex: none; white-space: nowrap; max-width: none; }
+@supports (animation-timeline: scroll()) {
+  .wm-inv-tags {
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--wm-tag-fade)), transparent);
+    animation: wm-tag-fade linear both; animation-timeline: scroll(self inline);
+  }
+  .wm-inv-tags::-webkit-scrollbar { display: none; }
+}
+@media print {
+  .wm-inv-tags { overflow: visible; mask-image: none; contain: none; }
+  .wm-inv-tags .wm-trait-pills { flex-wrap: wrap; }
+}
 .wm-row-menu-toggle { color: var(--wm-text); line-height: 1; }
 .wm-sheet-owned-inline {
   display: block; flex: none; margin-left: auto; white-space: nowrap;
@@ -373,9 +396,8 @@
   .wm-sheet-inventory .wm-sheet-table :is(th, td).wm-row-actions-cell { width: var(--wm-size-touch); padding-inline: 0; }
   .wm-sheet-inventory .wm-sheet-table :is(th, td):first-child { width: auto; overflow-wrap: anywhere; }
   .wm-sheet-inventory .wm-inv-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
-  .wm-sheet-inventory .wm-inv-main .wm-trait-pills { display: contents; }
-  .wm-sheet-inventory .wm-sheet-owned-inline { display: flex; align-items: center; min-height: var(--wm-size-touch); margin-left: 0; }
-  .wm-sheet-inventory .wm-inv-main :is(.wm-badge, .wm-trait, .wm-trait-more) { white-space: normal; overflow-wrap: anywhere; }
+  .wm-sheet-inventory .wm-sheet-owned-inline { display: flex; align-items: center; margin-left: 0; }
+  .wm-sheet-inventory .wm-inv-main .wm-badge { white-space: normal; overflow-wrap: anywhere; }
   .wm-sheet-inventory .wm-row-actions .btn {
     min-width: var(--wm-size-touch); min-height: var(--wm-size-touch);
   }

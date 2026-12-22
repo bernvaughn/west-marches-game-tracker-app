@@ -12,7 +12,6 @@
           {% url 'characters:open_container' club.slug character.pk r.item.pk as open_url %}
           <form method="post" action="{{ open_url }}" hx-post="{{ open_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" hx-disabled-elt="find button" class="wm-open-pill-form no-print">{% csrf_token %}<button type="submit" class="wm-badge wm-badge--neutral wm-open-pill">{% include "components/icon.html" with name="box" %}Openable<span class="visually-hidden">: open {{ r.item.name }}</span></button></form>
         {% endif %}
-        {% with tags=r.item.sorted_tags %}{% if tags %}<span class="wm-sheet-item-tags">{% tag_pills tags 3 %}</span>{% endif %}{% endwith %}
         {% feature_on "quests" %}{% for pk, quests in quest_needs.items %}{% if pk == r.item.pk %}<span class="wm-inv-chip wm-sheet-note">Quest: {% for q in quests %}{{ q.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% endfor %}{% endfeature_on %}
         {% with notes|get_item:r.item.pk as note %}
           {% if note %}
@@ -23,6 +22,7 @@
       </div>
       <small class="wm-sheet-owned-inline">{% if r.item.is_stacked %}{{ r.owned }} {{ r.item.unit_name }}{% else %}&times; {{ r.owned }}{% endif %}{% if r.available != r.owned %}&middot; {% if r.item.is_stacked %}{{ r.available }} {{ r.item.unit_name }}{% else %}{{ r.available }}{% endif %} available{% endif %}</small>
     </div>
+    <div class="wm-inv-tags">{% with tags=r.item.sorted_tags %}{% tag_pills tags %}{% endwith %}</div>
     {% with notes|get_item:r.item.pk as note %}{% if note %}<span class="wm-note-print wm-sheet-note">{{ note.text|linebreaksbr }}</span>{% endif %}{% endwith %}
   </td>
   <td class="num wm-col-value"{% if r.item.is_stacked %} data-wm-tooltip title="{{ r.value_per_unit_text }} per {{ r.item.unit_name }}"{% endif %}>{{ r.value_text }}</td>
