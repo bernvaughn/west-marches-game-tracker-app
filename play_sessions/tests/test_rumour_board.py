@@ -39,6 +39,14 @@ def test_gm_posts_rumour(club, game_master, login):
 
 
 @pytest.mark.story("U521")
+def test_rumour_edit_renders_textarea(club, game_master, login):
+    r = Rumour.objects.create(club=club, text="Lights burn in the Sunken Shrine after dark.")
+    body = login(game_master).get(_url(club, "rumour_edit", r.pk)).content.decode()
+    assert '<textarea name="text"' in body
+    assert 'maxlength="140"' in body
+
+
+@pytest.mark.story("U521")
 def test_admin_edits_and_gm_closes_reopens(club, club_admin, game_master, login):
     r = Rumour.objects.create(club=club, text="Old")
     login(club_admin).post(_url(club, "rumour_edit", r.pk), {"text": "New"})

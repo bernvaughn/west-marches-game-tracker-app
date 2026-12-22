@@ -24,7 +24,7 @@ class RumourForm(forms.ModelForm):
             "location": "Map location (optional)",
             "quest": "Quest (optional)",
         }
-        widgets = {"text": forms.TextInput(attrs={"maxlength": 140})}
+        widgets = {"text": forms.Textarea(attrs={"maxlength": 140, "rows": 3})}
 
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)

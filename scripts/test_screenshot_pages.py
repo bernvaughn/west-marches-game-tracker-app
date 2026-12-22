@@ -452,7 +452,6 @@ OVERFLOW_ALLOWLIST = {
 CLIPPED_INPUT_ALLOWLIST = {
     "agent-batch-detail",
     "agent-proposed-item-detail",
-    "rumour-edit",  # bug 01a29e24-cdf2-7735-8ce4-1e9c61550915: clipped input.form_control
 }
 
 

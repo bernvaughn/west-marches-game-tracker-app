@@ -1540,7 +1540,7 @@ def check_gm_rumours(w: Walker) -> None:
     if not new_button.count():
         return
     w.click_nav(new_button, "'Post a rumour' link", re.compile(r"/c/demo/sessions/rumours/new/$"))
-    page.locator('input[name="text"]').fill("GM Flow Check Rumour")
+    page.locator('textarea[name="text"]').fill("GM Flow Check Rumour")
     page.locator('select[name="quest"]').select_option(MAPS)
     save_button = page.get_by_role("button", name="Save").first
     w.ck("GM rumour Save button present", "1", save_button.count(), save_button.count() == 1)
@@ -1571,7 +1571,7 @@ def check_gm_rumours(w: Walker) -> None:
         "GM rumour Edit",
         re.compile(r"/c/demo/sessions/rumours/\d+/edit/$"),
     )
-    page.locator('input[name="text"]').fill("GM Flow Check Rumour (edited)")
+    page.locator('textarea[name="text"]').fill("GM Flow Check Rumour (edited)")
     page.get_by_role("button", name="Save").first.click()
     page.wait_for_load_state("networkidle")
     row = page.locator(".list-group-item").filter(has_text="GM Flow Check Rumour (edited)").first
