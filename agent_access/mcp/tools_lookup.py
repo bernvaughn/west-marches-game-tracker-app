@@ -175,7 +175,8 @@ def search_items(
 ) -> dict[str, Any]:
     """Search this club's item catalogue. Retired items are never listed.
 
-    Full rows carry ``is_srd``: true for an item seeded from the SRD.
+    Full rows carry ``is_srd`` (true for an item seeded from the SRD) and ``srd_edited``
+    (true when a club changed a seeded field).
     Armor data: `armor_base_ac` (int or None), `armor_dex` ("full", "max2", "none"
     or ""), `ac_bonus` (int or None) and `armor`, the same in words ("" when none).
 
@@ -317,6 +318,7 @@ def search_items(
         item_data["magic_type"] = item.magic_type
         if not compact:
             item_data["is_srd"] = item.is_srd
+            item_data["srd_edited"] = item.srd_edited
             item_data["armor_base_ac"] = item.armor_base_ac
             item_data["armor_dex"] = item.armor_dex
             item_data["ac_bonus"] = item.ac_bonus
@@ -550,7 +552,8 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
 def get_item(ctx, item_id: int) -> dict[str, Any]:
     """Get a single item by id with all catalogue fields, club scoped.
 
-    ``is_srd`` is true for an item seeded from the SRD.
+    ``is_srd`` is true for an item seeded from the SRD. ``srd_edited`` is true when a club
+    changed a seeded field of it.
     Armor data: `armor_base_ac` (int or None), `armor_dex` ("full", "max2", "none"
     or ""), `ac_bonus` (int or None) and `armor`, the same in words ("" when none).
 
@@ -608,6 +611,7 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "is_stacked": item.is_stacked,
         "no_starting_equipment": item.no_starting_equipment,
         "is_srd": item.is_srd,
+        "srd_edited": item.srd_edited,
         "armor_base_ac": item.armor_base_ac,
         "armor_dex": item.armor_dex,
         "ac_bonus": item.ac_bonus,

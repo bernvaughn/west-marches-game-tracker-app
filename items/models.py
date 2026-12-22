@@ -43,6 +43,11 @@ class Item(models.Model):
         db_default=False,
         help_text="Seeded from the SRD. Set by the seeders, not by the item form.",
     )
+    srd_edited = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="An SRD item whose seeded fields a person or agent changed. Never cleared.",
+    )
     unit_name = models.CharField(max_length=40, blank=True)
     value_units = models.PositiveIntegerField(default=1)
     weight_hundredth_lb = models.PositiveIntegerField(

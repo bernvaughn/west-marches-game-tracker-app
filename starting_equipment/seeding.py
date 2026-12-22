@@ -538,7 +538,7 @@ def _create_items(club: Club) -> int:
         else:
             # Never overwrite weights the admin set on an existing row.
             updated = []
-            if name in STACKED_AMMO_SPECS:
+            if name in STACKED_AMMO_SPECS and not item.srd_edited:
                 _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
                 if not item.is_stacked:
                     item.is_stacked = True

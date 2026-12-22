@@ -1,5 +1,6 @@
 """The item_update change kind."""
 
+from character_options.srd_edits import note_srd_edit
 from items.enchanting import GeneratedItemLocked, ensure_hand_editable
 from items.weights import format_weight
 
@@ -429,6 +430,7 @@ def apply(change, actor):
         # If no longer a container, slots are left as-is (inert)
         pass
 
+    note_srd_edit(item)
     item.save()
     if tags is not None:
         item.tags.set(tags)
