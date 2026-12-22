@@ -363,6 +363,16 @@ def _describe_type(schema: Any, defs: dict[str, Any] | None = None) -> dict[str,
     return info
 
 
+GOAL_RULE = (
+    "Club goals (list_goals, get_goal). status is open, finished or closed; list_goals "
+    "also takes all. percent is the mean of each need's percent, each capped at 100. "
+    "needs lists coins, items and downtime points: needed, given, remaining, met. "
+    "opened_rewards are the shops, quests, downtime actions and map locations that "
+    "the goal has opened. A planned reward is a reward that a GM set up ahead. It "
+    "stays hidden and opens when the goal finishes. planned_rewards shows only on a "
+    "club admin or GM connection; for other connections the key is absent."
+)
+
 ADVENTURE_RULE = (
     "propose_downtime_action and propose_downtime_action_update accept an optional "
     "adventure: {prompts: [{key, text, choices: [{label, hint, gate, goes_to}]}]}. "
@@ -706,6 +716,7 @@ def describe_all(ctx) -> dict[str, Any]:
     )
 
     adventure_rule = ADVENTURE_RULE
+    goal_rule = GOAL_RULE
 
     # 16. Starting equipment tables
     starting_tables_rule = STARTING_TABLES_RULE
@@ -823,6 +834,7 @@ def describe_all(ctx) -> dict[str, Any]:
         "leaves_behind_rule": leaves_behind_rule,
         "bundle_rule": bundle_rule,
         "adventure_rule": adventure_rule,
+        "goal_rule": goal_rule,
         "starting_tables_rule": starting_tables_rule,
         "starting_equipment_tables": starting_equipment_tables,
         "enchantments": enchantments,
@@ -970,6 +982,12 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_quest_retire",
         ),
         ("weight_rule",),
+    ),
+    "goals": (
+        "Club goals, their needs and rewards.",
+        "goals",
+        ("list_goals", "get_goal"),
+        ("goal_rule",),
     ),
     "sessions": (
         "Play sessions: dates, notes, recap and who played.",
@@ -1141,6 +1159,7 @@ def describe_mcp(ctx, topic: str | None = None, tool: str | None = None) -> dict
     - adventure_rule: the optional nested adventure on propose_downtime_action and
       propose_downtime_action_update (keys, gates, targets, limits, secret entries,
       bundle item_ref)
+    - goal_rule: club goals: status values, percent, needs, opened and planned rewards
     - app_version: the running app version, or null
     - changelog_rule: how to read what is new with list_changelog
     - character_options_rule: species, classes and backgrounds: the 60-character unique
