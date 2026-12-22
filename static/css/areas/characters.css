@@ -139,14 +139,10 @@
 @supports (animation-timeline: scroll()) {
   .wm-inv-tags {
     scrollbar-width: none;
-    mask-image: linear-gradient(to right, #000 calc(100% - var(--wm-tag-fade)), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - var(--wm-tag-fade)), transparent);
     animation: wm-tag-fade linear both; animation-timeline: scroll(self inline);
   }
   .wm-inv-tags::-webkit-scrollbar { display: none; }
-}
-@media print {
-  .wm-inv-tags { overflow: visible; mask-image: none; contain: none; }
-  .wm-inv-tags .wm-trait-pills { flex-wrap: wrap; }
 }
 .wm-row-menu-toggle { color: var(--wm-text); line-height: 1; }
 .wm-sheet-owned-inline {
@@ -260,6 +256,8 @@
   .wm-life-note { color: black; background: transparent; }
   .wm-xp-bar { display: none; }
   .wm-xp-text { color: black; }
+  .wm-inv-tags { overflow: visible; mask-image: none; contain: none; }
+  .wm-inv-tags .wm-trait-pills { flex-wrap: wrap; }
 }
 
 /* U165: hide Weight first, then Value, as the screen narrows. */
