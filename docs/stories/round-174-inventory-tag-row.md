@@ -1,6 +1,6 @@
-## Round 173: Inventory tag row (2026-12-22)
+## Round 174: Inventory tag row (2026-12-22)
 
-**U868 See an item's tags on their own scrolling line.** As a player, I want each inventory item's tags on their own line under its name, so I can read every tag without the row growing. *(player_characters)*
+**U869 See an item's tags on their own scrolling line.** As a player, I want each inventory item's tags on their own line under its name, so I can read every tag without the row growing. *(player_characters)*
 
 - I see every tag in one row that scrolls sideways, with a soft fade when there is more.
 - I see an empty tag row of the same height when an item has no tags.

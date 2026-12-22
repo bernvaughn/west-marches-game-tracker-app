@@ -1,4 +1,5 @@
 {% load units %}
+<input type="hidden" name="next" value="{{ next_url }}">
 <p><strong>{{ character.name }}</strong> owns {% if item.is_stacked %}{{ owned }} {{ item.unit_name }} {% include "items/_item_name.html" with item=item info=True %}{% else %}{{ owned }} × {% include "items/_item_name.html" with item=item info=True %}{% endif %}.</p>
 {% if form.non_field_errors %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert"><div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
 <p>
