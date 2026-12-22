@@ -15,6 +15,8 @@ or ``shop_id`` at these locations:
 * ``quest_create``: ``requirements[*].item_ref`` and ``rewards[*].item_ref``
 * ``starting_class_entry`` and ``starting_background_entry``: ``lines[*].item_ref``
 * ``starting_level_grant``: top-level ``item_ref`` in place of ``coin_bag_item_id``
+* ``goal_create`` and ``goal_update``: ``item_needs[*].item_ref`` and, in
+  ``planned_rewards[*]``, ``shop_ref``, ``quest_ref`` or ``downtime_action_ref``
 
 ``character_option_create`` and ``character_option_update`` children (club admin
 only) add or change a species, class or background. A ``starting_class_entry``
@@ -91,6 +93,7 @@ FLAT_KEYS = (
     "rotation",
     "action",
     "quest",
+    "goals",
     "starting_entries",
 )
 
@@ -109,6 +112,8 @@ CHILD_KINDS = {
     "shop_stock_update",
     "quest_create",
     "rotation_create",
+    "goal_create",
+    "goal_update",
     "character_option_create",
     "character_option_update",
     "subclass_create",
@@ -158,7 +163,12 @@ REF_TARGET_FAMILY = {
     "enchanted_item_create": "item",
     "shop_create": "shop",
     "enchantment_create": "enchantment",
+    "quest_create": "quest",
+    "downtime_action_create": "downtime_action",
 }
+
+# Goal children hold their planned rewards closed until the goal finishes.
+GOAL_KINDS = {"goal_create", "goal_update"}
 
 # Ref spec table: kind -> list of ref specs.
 # Each spec: (container_key, list_key, ref_key, target_key, target_family).
@@ -203,9 +213,17 @@ REF_SPECS = {
         ("shops", None, "shop_ref", "shop_id", "shop"),
     ],
     "subclass_create": [(None, None, "class_ref", "class_id", "class")],
+    "goal_create": [
+        ("item_needs", None, "item_ref", "item_id", "item"),
+        ("planned_rewards", None, "shop_ref", "shop_id", "shop"),
+        ("planned_rewards", None, "quest_ref", "quest_id", "quest"),
+        ("planned_rewards", None, "downtime_action_ref", "downtime_action_id", "downtime_action"),
+    ],
     # The "source" family depends on the child's source_type (see _family_of).
     "option_feature_create": [(None, None, "source_ref", "source_id", "source")],
 }
+
+REF_SPECS["goal_update"] = REF_SPECS["goal_create"]
 
 # New character options and feature sources use the same ref family names.
 OPTION_TYPE_FAMILY = {"classes": "class", "species": "species", "backgrounds": "background"}
@@ -649,6 +667,43 @@ def _shop_date_clash_errors(cleaned_children) -> dict:
     return errors
 
 
+_GOAL_ID_REF_PAIRS = (
+    ("item_id", "item_ref"),
+    ("shop_id", "shop_ref"),
+    ("quest_id", "quest_ref"),
+    ("downtime_action_id", "downtime_action_ref"),
+)
+
+
+def _goal_ref_entries(payload):
+    """Yield ``(path, dict)`` for each item need and planned reward of a goal child."""
+    for key in ("item_needs", "planned_rewards"):
+        rows = payload.get(key)
+        for index, entry in enumerate(rows if isinstance(rows, list) else []):
+            if isinstance(entry, dict):
+                yield f"{key}[{index}]", entry
+
+
+def _held_temp_ids(child) -> set:
+    """Temp ids of the siblings a pending goal child holds closed (not its item needs)."""
+    return {
+        temp_id
+        for temp_id, family in _collect_refs(child.payload or {}, child.kind)
+        if family != "item"
+    }
+
+
+def _goal_holders(parent, child) -> list:
+    """Pending goal children of ``parent`` that plan ``child`` as a reward."""
+    return [
+        goal
+        for goal in parent.children.filter(
+            status=ProposedChange.Status.PENDING, kind__in=GOAL_KINDS
+        )
+        if child.temp_id in _held_temp_ids(goal)
+    ]
+
+
 def _payload_name(payload, fallback) -> str:
     """Display name from a payload: ``name``, else an enchantment's ``name_pattern``."""
     payload = payload or {}
@@ -902,6 +957,13 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                     errors[f"{temp_id}.rewards[{rew_idx}]"] = (
                         f"{temp_id}: rewards[{rew_idx}]: both item_id and item_ref provided."
                     )
+        if child["kind"] in GOAL_KINDS:
+            for where, entry in _goal_ref_entries(payload):
+                for id_key, ref_key in _GOAL_ID_REF_PAIRS:
+                    if id_key in entry and ref_key in entry:
+                        errors[f"{temp_id}.{where}"] = (
+                            f"{temp_id}: {where}: both {id_key} and {ref_key} provided."
+                        )
         if child["kind"] == "rotation_create":
             payload = child["payload"]
             for shop_idx, s in enumerate(payload.get("shops") or []):
@@ -1220,13 +1282,43 @@ def approve_child(child, actor):
         child_off = kind_feature_off(child)
         if child_off is not None:
             raise ChangeNotApplicable(child_off)
+        holders = _goal_holders(parent, child)
+        if holders:
+            goal_name = _payload_name(holders[0].payload, holders[0].temp_id)
+            raise ChangeNotApplicable(
+                f"The goal {goal_name!r} plans this as a reward and keeps it closed until the "
+                "goal finishes. Approve the goal: it approves this with it."
+            )
         approved_temp_ids = {
             c.temp_id for c in parent.children.filter(status=ProposedChange.Status.APPROVED)
         }
-        waiting = waiting_names(child, parent, approved_temp_ids)
+        held = []
+        if child.kind in GOAL_KINDS:
+            wanted = _held_temp_ids(child)
+            held = [
+                c
+                for c in ordered_children(parent)
+                if c.temp_id in wanted and c.status == ProposedChange.Status.PENDING
+            ]
+            approved_temp_ids = approved_temp_ids | {c.temp_id for c in held}
+        waiting = []
+        for waiter in (*held, child):
+            if waiter is not child:
+                held_off = kind_feature_off(waiter)
+                if held_off is not None:
+                    raise ChangeNotApplicable(held_off)
+            for name in waiting_names(waiter, parent, approved_temp_ids):
+                if name not in waiting:
+                    waiting.append(name)
         if waiting:
             raise ChangeNotApplicable("Waiting for: " + ", ".join(waiting))
         ids = _temp_to_id_map(parent)
+        # Planned targets approve in the goal's transaction, so none is ever live alone.
+        for sibling in held:
+            apply_child(sibling, actor, ids)
+            family = _ref_family(sibling.kind, sibling.payload)
+            if family is not None:
+                ids[(family, sibling.temp_id)] = sibling.target_id
         apply_child(child, actor, ids)
         if not parent.children.filter(status=ProposedChange.Status.PENDING).exists():
             parent.status = ProposedChange.Status.APPROVED
@@ -1718,6 +1810,23 @@ def flat_to_children(flat: dict) -> list[dict]:
         if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
             raise ChangeInvalid("quest: temp_id must match ^\\$[a-z][a-z0-9_]{0,38}$")
         children.append({"temp_id": temp_id, "kind": "quest_create", "payload": payload})
+
+    # Goals (after quest, so a planned reward may point at any earlier child)
+    goals = flat.get("goals")
+    if goals is not None:
+        if not isinstance(goals, list):
+            raise ChangeInvalid("goals must be a list of child proposals.")
+        for idx, entry in enumerate(goals):
+            where = f"goals[{idx}]"
+            if not isinstance(entry, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(entry)
+            kind = payload.pop("kind", "goal_create")
+            if kind not in GOAL_KINDS:
+                raise ChangeInvalid(f"{where}: kind must be goal_create or goal_update.")
+            temp_id = payload.pop("temp_id", f"$goal{idx + 1}")
+            _validate_temp_id(temp_id, where)
+            children.append({"temp_id": temp_id, "kind": kind, "payload": payload})
 
     # Starting equipment entries (added last, after quest, so they don't
     # interfere with item/shop dependencies and are checked for overlap together)

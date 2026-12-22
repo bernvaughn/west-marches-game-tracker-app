@@ -87,6 +87,7 @@ def propose_bundle(
     note: str = "",
     idempotency_key: str = "",
     starting_entries: list[dict] | None = None,
+    goals: list[dict] | None = None,
 ) -> dict[str, Any]:
     """Propose items, shops, stock, rotations, actions, quests, starting equipment and
     new character options for approval in one bundle.
@@ -171,6 +172,18 @@ def propose_bundle(
     ``temp_id`` (default ``$quest``). Quest requirement and reward items accept
     ``item_ref`` (temp id of an item in this bundle) in place of ``item_id``.
     A bundle may hold at most one quest.
+
+    Each ``goals`` entry takes the ``propose_goal`` fields (or, with ``kind``
+    ``goal_update``, the ``propose_goal_update`` fields) plus an optional
+    ``temp_id`` (default ``$goal1``, ``$goal2``...). ``item_needs[*]`` accepts
+    ``item_ref`` in place of ``item_id``. Each ``planned_rewards`` entry has a
+    ``kind`` (``shop``, ``quest``, ``downtime`` or ``location``) and points at its
+    target by id or name, or by ``shop_ref``, ``quest_ref`` or ``downtime_action_ref``
+    (the temp id of a shop, the quest or the action of this bundle). Give one of
+    the id and the ref. The goal approves with the planned targets that it
+    names by ref: one approval creates them, links them and keeps them hidden
+    until the goal finishes. Approving such a target alone is refused. Undo
+    frees them.
 
     Each ``starting_entries`` entry takes a ``kind``, the fields for that kind
     and an optional ``temp_id`` (default ``$starting1``, ``$starting2`` and so on).
@@ -280,6 +293,8 @@ def propose_bundle(
     ):
         if value is not None:
             flat[key] = value
+    if goals is not None:
+        flat["goals"] = goals
     if starting_entries is not None:
         flat["starting_entries"] = starting_entries
 
@@ -293,7 +308,8 @@ def propose_bundle(
             "A bundle needs 1 or more children: provide new_tags, character_options, "
             "subclasses, feats, features, spells, item_retires, item_updates, items, "
             "enchantment_retires, enchantment_updates, enchantments, "
-            "enchanted_items, shops, stock, a rotation, an action, a quest or starting_entries."
+            "enchanted_items, shops, stock, a rotation, an action, a quest, goals or "
+            "starting_entries."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")

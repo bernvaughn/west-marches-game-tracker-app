@@ -1,0 +1,4 @@
+summary = "An agent can propose a club goal and the shop, quest or downtime action it unlocks in one bundle. One approval creates them and keeps the rewards hidden until the goal finishes."
+audience = "gm"
+stories = ["A121"]
+agent_tools = ["propose_bundle"]
