@@ -79,6 +79,8 @@ class ClassLineForm(ClubItemMixin, forms.ModelForm):
                 club=club, allow_enchanted=True, enchanted_starting_only=True
             )
         self.fields["coins_cp"].required = False
+        self.fields["coins_cp"].widget = forms.HiddenInput()
+        self.fields["choice_option"].widget = forms.HiddenInput()
 
     def clean_coins_cp(self):
         value = self.cleaned_data.get("coins_cp")
@@ -139,6 +141,8 @@ class BackgroundLineForm(ClubItemMixin, forms.ModelForm):
                 club=club, allow_enchanted=True, enchanted_starting_only=True
             )
         self.fields["coins_cp"].required = False
+        self.fields["coins_cp"].widget = forms.HiddenInput()
+        self.fields["choice_option"].widget = forms.HiddenInput()
 
     def clean_coins_cp(self):
         value = self.cleaned_data.get("coins_cp")

@@ -410,18 +410,7 @@ def _choice_groups_for_lines(source: str, lines) -> list[ChoiceGroup]:
     itself (keeps old data working). Options are ordered by lowest line id;
     the first option is the default. The option id is its lowest line id.
     """
-    # Group lines into options: key is (choice_group, choice_option) when
-    # choice_option is set, else ("standalone", line.id) so each blank-choice_option
-    # line stands alone. The slug is always the choice_group.
-    by_option: dict[tuple, list] = {}
-    for line in lines:
-        if not line.is_choice or not line.choice_group:
-            continue
-        if line.choice_option:
-            key = (line.choice_group, line.choice_option)
-        else:
-            key = ("standalone", line.id)
-        by_option.setdefault(key, []).append(line)
+    by_option = _build_option_map(lines)
 
     groups: list[ChoiceGroup] = []
     for slug, option_lines_list in _group_options_by_slug(by_option).items():
@@ -435,6 +424,24 @@ def _choice_groups_for_lines(source: str, lines) -> list[ChoiceGroup]:
             )
         )
     return groups
+
+
+def _build_option_map(lines) -> dict[tuple, list]:
+    """Build a map of (choice_group, choice_option) -> list of lines.
+
+    Lines with blank choice_option get a standalone key of ("standalone", line.id).
+    Only choice lines with a choice_group are included.
+    """
+    by_option: dict[tuple, list] = {}
+    for line in lines:
+        if not line.is_choice or not line.choice_group:
+            continue
+        if line.choice_option:
+            key = (line.choice_group, line.choice_option)
+        else:
+            key = ("standalone", line.id)
+        by_option.setdefault(key, []).append(line)
+    return by_option
 
 
 def _group_options_by_slug(
@@ -548,21 +555,14 @@ def _granted_lines(entry_lines, picks=None) -> tuple[list, int]:
     coins_from_lines = 0
 
     # Separate fixed lines (granted immediately) from choice lines (grouped into options).
-    option_map: dict[tuple, list] = {}
-    for line in entry_lines.select_related("item").order_by("id"):
+    lines = entry_lines.select_related("item").order_by("id")
+    for line in lines:
         if not line.is_choice:
             granted.append(LedgerLine(item=line.item, quantity=line.quantity, coins=0))
             coins_from_lines += line.coins_cp
-            continue
-        if not line.choice_group:
-            continue
-        if line.choice_option:
-            key = (line.choice_group, line.choice_option)
-        else:
-            key = ("standalone", line.id)
-        option_map.setdefault(key, []).append(line)
 
-    # Group options by choice_group slug using shared logic.
+    # Group choice lines into options using shared logic.
+    option_map = _build_option_map(lines)
     by_group = _group_options_by_slug(option_map)
 
     for group_slug, option_lists in by_group.items():
