@@ -6,7 +6,7 @@ from accounts.permissions import membership_in
 from character_build import adjustments, numbers, panel_numbers
 from character_build.build import load_build
 
-from . import casting, grants, picks
+from . import casting, grants, pick_service, picks
 
 _LISTS = (("cantrip", "cantrips_known", "Cantrips"), ("spell", "spells_prepared", "Prepared"))
 
@@ -121,3 +121,18 @@ def context(request, character):
         "slot_working": result.working,
         "choose_url": reverse("spells:choose", args=[slug, character.pk]) if can_choose else "",
     }
+
+
+def notice_context(request, character):
+    """Return the context of _pick_notice.html, or None when no notice shows."""
+    user = getattr(request, "user", None) if request is not None else None
+    if user is None:
+        return None
+    membership = membership_in(user, character.club_id)
+    if not pick_service.may_choose(membership, character):
+        return None
+    labels = pick_service.pending(character, build=load_build(character))
+    if not labels:
+        return None
+    url = reverse("spells:choose", args=[character.club.slug, character.pk])
+    return {"labels": labels, "url": url}
