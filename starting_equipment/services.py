@@ -45,11 +45,19 @@ class Reason:
 
 @dataclass(frozen=True)
 class ChoiceOption:
-    """One selectable line within a starting equipment choice group."""
+    """One selectable option within a starting equipment choice group.
+
+    An option bundles one or more choice lines that share the same
+    ``choice_group`` and non-blank ``choice_option`` (or that each have a
+    blank ``choice_option`` and stand alone). ``line_id`` is the option id
+    (the lowest line id of its lines).
+    """
 
     line_id: int
     item: "Item"
     quantity: int
+    lines: tuple  # each element is (item, quantity)
+    coins_cp: int
 
 
 @dataclass(frozen=True)
@@ -395,24 +403,67 @@ def _matched_entries(character: "Character", template: "StartingEquipmentTemplat
 
 
 def _choice_groups_for_lines(source: str, lines) -> list[ChoiceGroup]:
-    """Group choice lines by choice_group slug, ordered by line id."""
-    by_group: dict[str, list] = {}
+    """Group choice lines into options by choice_group and choice_option.
+
+    Lines with the same ``choice_group`` and same non-blank ``choice_option``
+    form one option. A line with a blank ``choice_option`` is an option by
+    itself (keeps old data working). Options are ordered by lowest line id;
+    the first option is the default. The option id is its lowest line id.
+    """
+    # Group lines into options: key is (choice_group, choice_option) when
+    # choice_option is set, else ("standalone", line.id) so each blank-choice_option
+    # line stands alone. The slug is always the choice_group.
+    by_option: dict[tuple, list] = {}
     for line in lines:
         if not line.is_choice or not line.choice_group:
             continue
-        by_group.setdefault(line.choice_group, []).append(line)
+        if line.choice_option:
+            key = (line.choice_group, line.choice_option)
+        else:
+            key = ("standalone", line.id)
+        by_option.setdefault(key, []).append(line)
+
     groups: list[ChoiceGroup] = []
-    for slug, group_lines in by_group.items():
+    for slug, option_lines_list in _group_options_by_slug(by_option).items():
         groups.append(
             ChoiceGroup(
                 key=f"{source}:{slug}",
                 source=source,
                 slug=slug,
                 label=f"{source.title()}: {_slug_label(slug)}",
-                options=[ChoiceOption(line.id, line.item, line.quantity) for line in group_lines],
+                options=[_make_option(group_lines) for group_lines in option_lines_list],
             )
         )
     return groups
+
+
+def _group_options_by_slug(
+    by_option: dict[tuple, list],
+) -> dict[str, list[list]]:
+    """Group option-line lists by their choice_group slug, preserving lowest-id order."""
+    result: dict[str, list[list]] = {}
+    for key, group_lines in by_option.items():
+        slug = key[0] if key[0] != "standalone" else group_lines[0].choice_group
+        result.setdefault(slug, []).append(group_lines)
+    # Sort options within each group by lowest line id.
+    for _slug, option_lists in result.items():
+        option_lists.sort(key=lambda grp: grp[0].id)
+    return result
+
+
+def _make_option(group_lines: list) -> ChoiceOption:
+    """Build a ChoiceOption from a list of lines that share choice_group + choice_option."""
+    first = group_lines[0]
+    option_id = first.id
+    total_coins = sum(line.coins_cp for line in group_lines)
+    lines = tuple((line.item, line.quantity) for line in group_lines)
+    return ChoiceOption(
+        line_id=option_id,
+        item=first.item,
+        quantity=first.quantity,
+        lines=lines,
+        coins_cp=total_coins,
+    )
 
 
 def _choice_groups_for_entries(class_entry, bg_entry) -> list[ChoiceGroup]:
@@ -468,39 +519,75 @@ def needs_choices(character: "Character", template: "StartingEquipmentTemplate |
 # ---------------------------------------------------------------------------
 
 
-def _granted_lines(entry_lines, picks=None) -> list[LedgerLine]:
-    """Return the ledger lines a claim grants from one class/background entry.
+def _granted_lines(entry_lines, picks=None) -> tuple[list, int]:
+    """Return the ledger lines a claim grants from one class/background entry,
+    plus the coins from granted lines.
 
     Every fixed line (is_choice=False) is granted. For each non-empty
     choice_group:
-    - when picks is given (slug -> line id), only the picked line is granted;
-    - otherwise only the first line by id (the seeded default) is granted.
+    - when picks is given (slug -> option id / lowest line id), every line of
+      the picked option is granted;
+    - otherwise every line of the first option (by lowest line id) is granted.
 
     Choice lines with an empty choice_group are never granted.
 
+    Lines in the same option share ``choice_group`` + ``choice_option`` (when
+    ``choice_option`` is non-blank). A line with blank ``choice_option`` stands
+    alone as its own option. The option id is the lowest line id of its lines.
+
     Args:
         entry_lines: The lines of one entry (class or background).
-        picks: Optional mapping of choice_group slug to the chosen line id.
+        picks: Optional mapping of choice_group slug to the chosen option id
+            (lowest line id).
 
     Returns:
-        List of LedgerLine to grant.
+        Tuple of (list of LedgerLine to grant, sum of coins_cp from granted lines).
     """
     picks = picks or {}
     granted = []
-    seen_groups = set()
+    coins_from_lines = 0
     for line in entry_lines.select_related("item").order_by("id"):
-        if line.is_choice:
-            if not line.choice_group:
+        if not line.is_choice:
+            granted.append(LedgerLine(item=line.item, quantity=line.quantity, coins=0))
+            coins_from_lines += line.coins_cp
+            continue
+        if not line.choice_group:
+            continue
+
+    # Group choice lines into options: key is (choice_group, choice_option) when
+    # choice_option is set, else ("standalone", line.id).
+    option_map: dict[tuple, list] = {}
+    for line in entry_lines.select_related("item").order_by("id"):
+        if not line.is_choice or not line.choice_group:
+            continue
+        if line.choice_option:
+            key = (line.choice_group, line.choice_option)
+        else:
+            key = ("standalone", line.id)
+        option_map.setdefault(key, []).append(line)
+
+    # Sort options within each group by lowest line id.
+    by_group: dict[str, list[tuple]] = {}
+    for key, group_lines in option_map.items():
+        slug = key[0] if key[0] != "standalone" else group_lines[0].choice_group
+        by_group.setdefault(slug, []).append(group_lines)
+    for slug in by_group:
+        by_group[slug].sort(key=lambda grp: grp[0].id)
+
+    for group_slug, option_lists in by_group.items():
+        option_ids = [grp[0].id for grp in option_lists]
+        if picks:
+            chosen_id = picks.get(group_slug)
+            if chosen_id not in option_ids:
                 continue
-            if picks:
-                if line.id == picks.get(line.choice_group):
-                    granted.append(LedgerLine(item=line.item, quantity=line.quantity, coins=0))
-                continue
-            if line.choice_group in seen_groups:
-                continue
-            seen_groups.add(line.choice_group)
-        granted.append(LedgerLine(item=line.item, quantity=line.quantity, coins=0))
-    return granted
+            target = next(grp for grp in option_lists if grp[0].id == chosen_id)
+        else:
+            target = option_lists[0]
+        for line in target:
+            granted.append(LedgerLine(item=line.item, quantity=line.quantity, coins=0))
+            coins_from_lines += line.coins_cp
+
+    return granted, coins_from_lines
 
 
 def apply_starting_equipment(
@@ -577,19 +664,23 @@ def apply_starting_equipment(
     if class_entry and "class" in take_gold:
         total_coins += class_entry.gold_option_cp
     elif class_entry:
-        # Add class coins
+        # Add class entry coins
         total_coins += class_entry.coins_cp
 
-        lines.extend(_granted_lines(class_entry.lines, picks=class_picks))
+        granted_lines, line_coins = _granted_lines(class_entry.lines, picks=class_picks)
+        lines.extend(granted_lines)
+        total_coins += line_coins
 
     # 2. Background equipment - only if character has background_option
     if bg_entry is not None and "background" in take_gold:
         total_coins += bg_entry.gold_option_cp
     elif bg_entry is not None:
-        # Add background coins
+        # Add background entry coins
         total_coins += bg_entry.coins_cp
 
-        lines.extend(_granted_lines(bg_entry.lines, picks=bg_picks))
+        granted_lines, line_coins = _granted_lines(bg_entry.lines, picks=bg_picks)
+        lines.extend(granted_lines)
+        total_coins += line_coins
 
     # 3. Level coins and coin bag for level > 1
     if character_level > 1:
@@ -653,7 +744,9 @@ def grant_preview(
     for entry in (class_entry, bg_entry):
         if entry is not None:
             total_coins += entry.coins_cp
-            lines.extend(_granted_lines(entry.lines))
+            granted_lines, line_coins = _granted_lines(entry.lines)
+            lines.extend(granted_lines)
+            total_coins += line_coins
     level = character.level or 1
     if level > 1:
         level_coins_entry = (

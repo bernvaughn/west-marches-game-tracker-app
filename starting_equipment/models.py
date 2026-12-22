@@ -117,7 +117,7 @@ class StartingEquipmentClassLine(models.Model):
     class Meta:
         ordering = ["class_entry", "choice_group", "id"]
         indexes = [
-            models.Index(fields=["class_entry", "is_choice", "choice_group", "id"]),
+            models.Index(fields=["class_entry", "is_choice", "choice_group"]),
         ]
 
     def __str__(self):
@@ -187,7 +187,7 @@ class StartingEquipmentBackgroundLine(models.Model):
     class Meta:
         ordering = ["background_entry", "choice_group", "id"]
         indexes = [
-            models.Index(fields=["background_entry", "is_choice", "choice_group", "id"]),
+            models.Index(fields=["background_entry", "is_choice", "choice_group"]),
         ]
 
     def __str__(self):

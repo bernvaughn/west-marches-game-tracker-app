@@ -287,6 +287,14 @@ class MagicEntitlementForm(forms.ModelForm):
         return instance
 
 
+def _option_label(option) -> str:
+    """Build a radio label showing all items and coins of a choice option."""
+    parts = ", ".join(f"{item.name} \u00d7{qty}" for item, qty in option.lines)
+    if option.coins_cp:
+        parts += f" ({option.coins_cp} cp)"
+    return parts
+
+
 class StartingChoicesForm(forms.Form):
     """One required radio field per starting equipment choice group."""
 
@@ -308,7 +316,10 @@ class StartingChoicesForm(forms.Form):
             self.fields[field_name] = forms.ChoiceField(
                 label=group.label,
                 choices=[
-                    (option.line_id, f"{option.item.name} \u00d7{option.quantity}")
+                    (
+                        option.line_id,
+                        _option_label(option),
+                    )
                     for option in group.options
                 ],
                 widget=forms.RadioSelect,

@@ -5,7 +5,7 @@ This migration adds two new fields to the line models:
 - `coins_cp`: a PositiveIntegerField for the line's coin value.
 
 Both fields have db_default values so that existing rows are not left with NULL
-values. The migration also adds indexes to improve queries on these fields.
+values.
 """
 from django.db import migrations, models
 
@@ -55,21 +55,6 @@ class Migration(migrations.Migration):
             field=models.PositiveIntegerField(
                 default=0,
                 db_default=0,
-            ),
-        ),
-        # Add indexes for query performance
-        migrations.AddIndex(
-            model_name="startingequipmentclassline",
-            index=models.Index(
-                fields=["class_entry", "is_choice", "choice_group", "id"],
-                name="class_line_idx",
-            ),
-        ),
-        migrations.AddIndex(
-            model_name="startingequipmentbackgroundline",
-            index=models.Index(
-                fields=["background_entry", "is_choice", "choice_group", "id"],
-                name="bg_line_idx",
             ),
         ),
     ]

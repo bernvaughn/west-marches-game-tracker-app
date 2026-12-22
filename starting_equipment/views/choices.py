@@ -124,8 +124,8 @@ def choices(request, club_slug, character_pk):
                     "id_for_label": subwidget.id_for_label,
                     "selected": str(subwidget.data) == str(field.value()),
                     "line_id": option.line_id,
-                    "item": option.item,
-                    "quantity": option.quantity,
+                    "lines": [(item, qty) for item, qty in option.lines],
+                    "coins_cp": option.coins_cp,
                     "html_name": field.html_name,
                 }
             )
