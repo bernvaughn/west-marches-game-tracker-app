@@ -1,0 +1,3 @@
+summary = "When you mark an item as junk, the Inventory tab updates in place without reloading the page, and you stay on the Inventory tab."
+audience = "everyone"
+stories = ["U867"]

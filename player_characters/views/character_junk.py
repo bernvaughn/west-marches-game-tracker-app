@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect
 
-from accounts.htmx import htmx_or_redirect, render_modal_or_page
+from accounts.htmx import htmx_or_redirect, hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
@@ -20,6 +20,7 @@ from ..life import (
 )
 from ..lock_ui import flash_lock
 from ..models import Character, JunkMark
+from ..sheet_tabs import sheet_return_url
 
 
 @club_member_required
@@ -30,8 +31,7 @@ def junk(request, club_slug, pk, item_pk):
     owned = item_quantities(character).get(item.pk, 0)
     if owned < 1:
         raise Http404("The character owns none of this item.")
-    sheet = redirect("characters:detail", club_slug=club_slug, pk=character.pk)
-    sheet_url = sheet.url
+    sheet_url = sheet_return_url(request, character)
     if request.method == "POST":
         form = JunkForm(request.POST, owned=owned)
         if form.is_valid():
@@ -45,8 +45,17 @@ def junk(request, club_slug, pk, item_pk):
                     return htmx_or_redirect(request, sheet_url)
                 form.add_error(None, str(exc))
             else:
-                messages.success(request, f"Saved junk marks for {character.name}.")
-                return htmx_or_redirect(request, sheet_url)
+                message = f"Saved junk marks for {character.name}."
+                if is_htmx(request):
+                    return hx_response(
+                        trigger={
+                            "appModalClose": True,
+                            "toast": {"message": message, "type": "success"},
+                            "sheetInventoryChanged": True,
+                        }
+                    )
+                messages.success(request, message)
+                return redirect(sheet_url)
     else:
         reason = sell_block_reason(character)
         if reason:
@@ -62,5 +71,5 @@ def junk(request, club_slug, pk, item_pk):
         request,
         "player_characters/characters/_junk_modal.html",
         "player_characters/characters/junk.html",
-        {"character": character, "item": item, "owned": owned, "form": form},
+        {"character": character, "item": item, "owned": owned, "form": form, "next_url": sheet_url},
     )

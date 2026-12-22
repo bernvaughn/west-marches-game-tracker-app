@@ -4,6 +4,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from django.http import HttpRequest
+from django.urls import reverse
+
+from core.redirects import safe_next_url
 
 TOP = "top"
 OVERVIEW = "overview"
@@ -60,3 +63,15 @@ def sheet_tab_list(
         }
         for tab in visible
     ]
+
+
+def sheet_return_url(request: HttpRequest, character, tab: str = "inventory") -> str:
+    """Return a safe `next` from the request, else the character sheet on `tab`."""
+    for source in (request.POST, request.GET):
+        target = safe_next_url(request, source.get("next"))
+        if target:
+            return target
+    url = reverse(
+        "characters:detail", kwargs={"club_slug": character.club.slug, "pk": character.pk}
+    )
+    return f"{url}?tab={tab}"
