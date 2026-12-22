@@ -519,6 +519,11 @@ def test_replay_replays_spinner_no_fetch():
             # Wait for initial settle
             page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
 
+            # The one button reads Skip during the reveal and Replay once it is done.
+            page.wait_for_selector(
+                '[data-wm-fanfare-replay][data-wm-fanfare-state="done"]', timeout=10000
+            )
+
             # Clear request tracking
             requests.clear()
 

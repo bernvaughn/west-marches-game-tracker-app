@@ -63,7 +63,7 @@ def test_print_dropdown_items_are_clickable(
     item_b = Item.objects.create(club=club, name="Torch", value_cp=1)
     record(funded, "award", [Line(item=item_b, quantity=1)])
 
-    url = reverse("characters:detail", args=[club.slug, funded.pk])
+    url = reverse("characters:detail", args=[club.slug, funded.pk]) + "?tab=inventory"
     print_url = reverse("characters:print_item", args=[club.slug, funded.pk, item.pk])
     session_id = _session_id(player)
 

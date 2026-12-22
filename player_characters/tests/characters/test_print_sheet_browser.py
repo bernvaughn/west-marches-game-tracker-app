@@ -94,7 +94,7 @@ def test_print_card_dropdown_opens_without_console_error(
     """
     from playwright.sync_api import expect, sync_playwright
 
-    url = reverse("characters:detail", args=[club.slug, funded.pk])
+    url = reverse("characters:detail", args=[club.slug, funded.pk]) + "?tab=inventory"
     session_id = _session_id(player)
     with sync_playwright() as pw:
         browser, page, errors = _open_sheet(pw, live_server, session_id, url)

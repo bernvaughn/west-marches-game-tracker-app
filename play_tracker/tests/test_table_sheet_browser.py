@@ -39,7 +39,19 @@ def test_wizard_table_sheet_fits_one_page(transactional_db, live_server, club, p
             page.goto(live_server.url + url)
             page.wait_for_load_state("networkidle")
             page.emulate_media(media="print")
+            parts = page.locator(".wm-ts-part").count()
             pdf = page.pdf(format=paper)
+            # The sheet prints in parts on purpose. Each part must fit one page alone.
+            part_pages = []
+            for i in range(parts):
+                page.evaluate(
+                    """(keep) => document.querySelectorAll(".wm-ts-part").forEach(
+                        (el, i) => { el.style.display = i === keep ? "" : "none"; })""",
+                    i,
+                )
+                part_pages.append(len(PAGE.findall(page.pdf(format=paper))))
         finally:
             browser.close()
-    assert len(PAGE.findall(pdf)) == 1
+    assert parts >= 1
+    assert part_pages == [1] * parts
+    assert len(PAGE.findall(pdf)) == parts

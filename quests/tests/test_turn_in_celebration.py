@@ -342,7 +342,8 @@ def test_turn_in_celebration_replay_and_sound_off(transactional_db, live_server)
             sound = page.locator(SOUND_TOGGLE)
             assert replay.count() == 1
             assert sound.count() == 1
-            assert sound.get_attribute("aria-pressed") == "false"
+            assert sound.get_attribute("role") == "switch"
+            assert sound.get_attribute("aria-checked") == "false"
 
             # Wait for the initial animation to finish: every reveal item
             # really visible (not just opacity/transform on a hidden node).

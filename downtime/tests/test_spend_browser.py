@@ -226,6 +226,10 @@ def test_balance_updates_after_spend(transactional_db, live_server, width):
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
     action = DowntimeAction.objects.get(club__slug=DEMO_CLUB_SLUG, name=BAKERY_NAME)
     session_id = _session_id(user)
+    # Demo session attendance can award extra points, so set the balance to exactly 2.
+    extra = services.balance(character) - 2
+    if extra > 0:
+        services.award(character, -extra, "Test setup: trim to 2 points", kind="remove")
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
