@@ -1,4 +1,4 @@
-"""Second sign-in step for site admins (superusers): an authenticator app code.
+"""Second sign-in step for site admins and staff accounts: an authenticator app code.
 
 `django_otp` keeps the devices and marks a session verified. This module holds the gate,
 the shared helpers and the token form. The recovery-code work extends these helpers.
@@ -26,12 +26,17 @@ RATE_PREFIX = "two_factor"
 RECOVERY_CODE_COUNT = 10
 
 
+def second_step_account(user):
+    """True for the accounts that the admin site admits: site admins and staff."""
+    return bool(user.is_superuser or user.is_staff)
+
+
 def gate_applies(user):
     """True when this user must hold an OTP-verified session."""
     return bool(
         getattr(settings, "TWO_FACTOR_REQUIRED", True)
         and user.is_authenticated
-        and user.is_superuser
+        and second_step_account(user)
         and not user.must_change_password
     )
 

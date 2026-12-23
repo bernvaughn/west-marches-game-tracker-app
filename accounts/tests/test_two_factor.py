@@ -146,3 +146,38 @@ def test_must_change_password_comes_first(admin_client, site_admin):
     site_admin.save()
     r = admin_client.get(reverse("site_clubs"))
     assert r.url == reverse("password_change")
+
+
+@pytest.fixture
+def staff_user(db):
+    from accounts.models import User
+
+    return User.objects.create_user(
+        "staff@example.com", password="pw", display_name="Staff", is_staff=True
+    )
+
+
+@ON
+@pytest.mark.story("U956")
+def test_staff_without_device_goes_to_setup(staff_user):
+    c = Client()
+    c.force_login(staff_user)
+    r = c.get(reverse("home"))
+    assert r.status_code == 302
+    assert r.url.startswith(reverse("two_factor_setup"))
+    assert "next=" in r.url
+    assert c.get(reverse("two_factor_setup")).status_code == 200
+
+
+@ON
+@pytest.mark.story("U956")
+def test_staff_with_device_must_verify(staff_user):
+    device = device_for(staff_user)
+    c = Client()
+    c.force_login(staff_user)
+    r = c.get(reverse("home"))
+    assert r.status_code == 302
+    assert r.url.startswith(reverse("two_factor_verify"))
+    c.post(reverse("two_factor_verify"), {"token": code(device)})
+    r = c.get(reverse("home"))
+    assert not (r.status_code == 302 and "two-factor" in r.url)

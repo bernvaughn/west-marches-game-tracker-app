@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from accounts.models import Membership
 from agent_access.mcp import tools_batches
+from agent_access.mcp.limits import MAX_INT
 from agent_access.models import ProposedBatch, ProposedItem
 from agent_access.tokens import create_token
 from items.models import Item
@@ -174,3 +175,36 @@ def test_get_batch_status(call, gm_connection, world):
     _, res = call(secret, "get_batch", batch_id=batch.pk)
     assert res["structuredContent"]["status"] == "confirmed"
     assert json.dumps(res)
+
+
+@pytest.mark.story("U957")
+def test_coins_above_maximum_refused(call, gm_connection, world):
+    _, secret = gm_connection
+    err, res = call(
+        secret, "propose_awards", idempotency_key="big", lines=[coin(world, MAX_INT + 1)]
+    )
+    assert err
+    assert "Line 1: coins_cp must be at most 2147483647." in json.dumps(res)
+    assert ProposedBatch.objects.count() == 0
+
+
+@pytest.mark.story("U957")
+def test_quantity_above_maximum_refused(call, gm_connection, world):
+    _, secret = gm_connection
+    line = {"character_id": world["char"].pk, "item_id": world["item"].pk, "quantity": MAX_INT + 1}
+    err, res = call(secret, "propose_awards", idempotency_key="bigq", lines=[line])
+    assert err
+    assert "Line 1: quantity must be at most 2147483647." in json.dumps(res)
+    assert ProposedBatch.objects.count() == 0
+
+
+@pytest.mark.story("U957")
+def test_amounts_at_maximum_pass(call, gm_connection, world):
+    _, secret = gm_connection
+    lines = [
+        coin(world, MAX_INT),
+        {"character_id": world["char"].pk, "item_id": world["item"].pk, "quantity": MAX_INT},
+    ]
+    err, _ = call(secret, "propose_awards", idempotency_key="max", lines=lines)
+    assert not err
+    assert ProposedBatch.objects.get().lines.count() == 2
