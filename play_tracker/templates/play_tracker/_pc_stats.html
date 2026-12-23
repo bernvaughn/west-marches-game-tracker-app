@@ -1,3 +1,4 @@
+{% load explain %}
 {% if tracker.attacks %}
 <section class="wm-sheet-box wm-sheet-full text-break" aria-labelledby="pc-attacks-title">
   <h3 id="pc-attacks-title" class="wm-sheet-box-title">Attacks</h3>
@@ -15,13 +16,13 @@
 {% endif %}
 {% with ref=tracker.reference %}
 <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-saves-title">
-  <h3 id="pc-saves-title" class="wm-sheet-box-title">Saving throws</h3>
+  <h3 id="pc-saves-title" class="wm-sheet-box-title">Saving throws {% explain "saving_throw" %}</h3>
   <ul class="list-unstyled wm-pc-stat-list mb-0">
     {% for r in ref.saves %}<li><span>{{ r.label }}{% if r.proficient %} <span class="small text-body-secondary">proficient</span>{% endif %}{% if r.advantage %} <span class="small text-body-secondary">advantage</span>{% endif %}</span> <strong>{{ r.modifier }}</strong></li>{% endfor %}
   </ul>
 </section>
 <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pc-skills-title">
-  <h3 id="pc-skills-title" class="wm-sheet-box-title">Skills</h3>
+  <h3 id="pc-skills-title" class="wm-sheet-box-title">Skills {% explain "skill" %}</h3>
   <ul class="list-unstyled wm-pc-stat-list mb-0">
     {% for r in ref.skills %}<li><span>{{ r.label }}{% if r.proficient %} <span class="small text-body-secondary">proficient</span>{% endif %}{% if r.advantage %} <span class="small text-body-secondary">advantage</span>{% endif %}</span> <strong>{{ r.modifier }}</strong></li>{% endfor %}
   </ul>

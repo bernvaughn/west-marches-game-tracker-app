@@ -1,7 +1,8 @@
-{% load character_tags character_build_tags %}
+{% load explain character_tags character_build_tags %}
 <div role="tabpanel" id="sheet-tab-abilities-panel" aria-labelledby="sheet-tab-abilities" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "abilities" and not t.active %} hidden{% endif %}{% endfor %}>
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-abilities">
     <h2 class="wm-sheet-box-title" id="sheet-abilities">Abilities</h2>
+    <p class="wm-sheet-note no-print">Big number: score {% explain "ability_score" %} &middot; small number: modifier {% explain "ability_modifier" %}</p>
     <div class="wm-sheet-ability-groups">
       {% for group in ability_groups %}
       <div role="group" aria-labelledby="sheet-abilities-{{ group.name|lower }}">

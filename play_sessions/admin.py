@@ -11,7 +11,9 @@ from .models import (
     SessionAward,
     SessionRsvpAward,
     SessionSettings,
+    SessionTable,
     SessionWrapup,
+    TableUpdate,
     WrapupXP,
 )
 
@@ -225,3 +227,29 @@ class RumourInterestAdmin(admin.ModelAdmin):
     search_fields = ["rumour__text", "membership__user__email"]
     autocomplete_fields = ["rumour", "membership"]
     readonly_fields = ["created"]
+
+
+@admin.register(SessionTable)
+class SessionTableAdmin(admin.ModelAdmin):
+    list_display = ["id", "session", "name", "gm", "gm_is_guest", "is_default"]
+    list_filter = ["session__club", "is_default", "gm_is_guest"]
+    search_fields = ["session__title", "name"]
+    list_select_related = ["session", "gm"]
+    autocomplete_fields = ["gm", "created_by"]
+
+
+@admin.register(TableUpdate)
+class TableUpdateAdmin(admin.ModelAdmin):
+    list_display = ["id", "table", "source", "status", "proposed_by", "created"]
+    list_filter = ["table__session__club", "source", "status"]
+    list_select_related = ["table", "proposed_by"]
+    ordering = ["-created"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields]
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

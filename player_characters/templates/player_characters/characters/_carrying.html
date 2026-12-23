@@ -1,5 +1,5 @@
-{% if carrying_line %}
-<p class="wm-sheet-note">{{ carrying_line }}</p>
+{% load explain %}{% if carrying_line %}
+<p class="wm-sheet-note">{{ carrying_line }} {% explain "carrying_capacity" %}</p>
 {% endif %}
 {% if unweighted_count %}
 <p class="wm-sheet-note">{{ unweighted_count }} item{{ unweighted_count|pluralize }} have no weight listed</p>
