@@ -86,3 +86,68 @@ def test_sheet_loads_a_tab_on_tap_and_every_tab_before_print(
         expect(page.locator("#sheet-tab-abilities")).to_have_attribute("aria-selected", "true")
         assert errors == []
         browser.close()
+
+
+def _edges(page):
+    return page.evaluate(
+        """() => {
+            const s = document.querySelector('[role=tablist][aria-label="Sheet sections"]');
+            return [s.hasAttribute('data-wm-more-start'), s.hasAttribute('data-wm-more-end'),
+                    getComputedStyle(s).maskImage || getComputedStyle(s).webkitMaskImage];
+        }"""
+    )
+
+
+@pytest.mark.browser
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.story("U903")
+def test_sheet_tab_strip_shows_more_tabs(live_server, login, player, club, character):
+    client = login(player)
+    url = live_server.url + reverse("characters:detail", args=[club.slug, character.pk])
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        for width, height in ((320, 568), (390, 844)):
+            page = browser.new_page(viewport={"width": width, "height": height})
+            page.context.add_cookies(
+                [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]
+            )
+            page.goto(url)
+            strip = page.get_by_role("tablist", name="Sheet sections")
+            start, end, mask = _edges(page)
+            assert (start, end) == (False, True)
+            assert mask != "none"
+            page.evaluate("(el) => { el.scrollLeft = el.scrollWidth; }", strip.element_handle())
+            page.wait_for_function(
+                "() => document.querySelector('[role=tablist]').hasAttribute('data-wm-more-start')"
+            )
+            start, end, _ = _edges(page)
+            assert (start, end) == (True, False)
+            page.close()
+
+        page = browser.new_page(viewport={"width": 320, "height": 568}, reduced_motion="reduce")
+        page.context.add_cookies(
+            [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]
+        )
+        page.goto(f"{url}?tab=journal")
+        expect(page.locator("#sheet-ledger")).to_be_visible()
+        inside = """() => {
+            const s = document.querySelector('[role=tablist][aria-label="Sheet sections"]');
+            const f = s.getBoundingClientRect();
+            return [...s.querySelectorAll('[role=tab]')].map((t) => {
+                const b = t.getBoundingClientRect();
+                return b.left >= f.left - 1 && b.right <= f.right + 1;
+            });
+        }"""
+        assert page.evaluate(inside)[4] is True
+        assert _edges(page)[1] is False
+        assert page.evaluate("window.scrollY") == 0
+        page.get_by_role("tab").first.click()
+        assert page.evaluate(inside)[0] is True
+        assert page.evaluate("window.scrollY") == 0
+
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.goto(url)
+        start, end, mask = _edges(page)
+        assert (start, end, mask) == (False, False, "none")
+        browser.close()
