@@ -1,21 +1,25 @@
-// Counts tick boxes, enforces the limit line, and enables/disables the Approve button.
+// Counts tick boxes, enforces the limit line, and enables/disables the Approve and Reject buttons.
 
 (function () {
+  function setDisabled(btns, value) {
+    for (var i = 0; i < btns.length; i++) btns[i].disabled = value;
+  }
+
   function update(form) {
     var limit = parseInt(form.getAttribute("data-wm-bulk-limit"), 10) || 50;
     var boxes = form.querySelectorAll('input[name="change_ids"]:checked');
     var count = boxes.length;
-    var btn = form.querySelector('[hx-post][hx-target="#app-modal .modal-content"]');
+    var btns = form.querySelectorAll("[data-wm-bulk-action]");
     var line = form.querySelector('[data-wm-bulk-limit-line]');
 
     if (count === 0) {
-      if (btn) btn.disabled = true;
+      setDisabled(btns, true);
       if (line) line.hidden = true;
     } else if (count > limit) {
-      if (btn) btn.disabled = true;
+      setDisabled(btns, true);
       if (line) line.hidden = false;
     } else {
-      if (btn) btn.disabled = false;
+      setDisabled(btns, false);
       if (line) line.hidden = true;
     }
   }
