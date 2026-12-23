@@ -364,3 +364,56 @@ def test_stub_urls_resolve_and_404(club, club_admin_client):
             assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 200, name
         else:
             assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 404, name
+
+
+# --- confirmed email for offers (U950) ---
+
+D10 = "has not confirmed their email yet"
+
+
+def _unconfirm(user):
+    user.email_unconfirmed_since = timezone.now()
+    user.save(update_fields=["email_unconfirmed_since"])
+
+
+@pytest.mark.story("U950")
+def test_offer_refused_for_unconfirmed_account(club, club_admin):
+    user = make_user()
+    _unconfirm(user)
+    with pytest.raises(InviteError, match=D10):
+        invites.offer_by_email(club, user.email, created_by=club_admin, is_club_admin=True)
+    assert not JoinRequest.objects.filter(club=club, user=user).exists()
+
+
+@pytest.mark.story("U950")
+def test_offer_refresh_refused_once_unconfirmed(club, club_admin):
+    user = make_user()
+    invites.offer_by_email(club, user.email, created_by=club_admin)
+    _unconfirm(user)
+    user.refresh_from_db()
+    with pytest.raises(InviteError, match=D10):
+        invites.offer_by_email(club, user.email, created_by=club_admin, is_club_admin=True)
+    assert not JoinRequest.objects.get(club=club, user=user).is_club_admin
+
+
+@pytest.mark.story("U950")
+def test_accept_refused_while_unconfirmed_even_with_stale_user(club, club_admin):
+    user = make_user()
+    offer = invites.offer_by_email(club, user.email, created_by=club_admin, is_club_admin=True)
+    stale = User.objects.get(pk=user.pk)
+    _unconfirm(user)
+    with pytest.raises(InviteError, match="Confirm your email first"):
+        invites.accept_offer(offer, stale)
+    assert not Membership.objects.filter(club=club, user=user).exists()
+    offer.refresh_from_db()
+    assert offer.status == JoinRequest.Status.PENDING
+
+
+@pytest.mark.story("U950")
+def test_confirmed_account_offer_and_accept_work(club, club_admin):
+    user = make_user()
+    offer = invites.offer_by_email(club, user.email, created_by=club_admin)
+    invites.accept_offer(offer, user)
+    assert Membership.objects.filter(club=club, user=user).exists()
+    with pytest.raises(InviteError, match="No account uses that email."):
+        invites.offer_by_email(club, "nobody@example.com", created_by=club_admin)
