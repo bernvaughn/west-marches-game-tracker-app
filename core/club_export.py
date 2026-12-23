@@ -74,6 +74,7 @@ POLICY = {
     "spells.SpellSwapOffer": Export(),
     "play_tracker.PlayCopy": Export(),
     "play_tracker.PlayCopyChange": Export(),
+    "play_tracker.RosterRow": Export(),
     "spells.Spell": Export(),
     "spells.FeatureSpell": Export(),
     "character_ac.AcChange": Export(),
