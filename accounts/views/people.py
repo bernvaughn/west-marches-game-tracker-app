@@ -1,7 +1,9 @@
+import datetime
+
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Max, OuterRef, Q, Subquery, Value
+from django.db.models import DateTimeField, IntegerField, Max, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Lower, NullIf
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -11,6 +13,7 @@ from django.views.decorators.http import require_http_methods
 
 from agent_access.revocation import revoke_for_user_in_club
 from core.sorting import sort_from_request
+from downtime.models import DowntimePointEntry
 from mail.builders import render_email
 from mail.models import OneTimeToken
 from mail.service import queue_email
@@ -42,6 +45,13 @@ PEOPLE_SORT = {
     "name": Lower(Coalesce(NullIf("user__display_name", Value("")), "user__email")),
     "joined": "created",
     "last_played": "last_played",
+}
+
+NEVER = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
+# Staff only. A member who never visited counts as the oldest, in both sort orders.
+STAFF_SORT = {
+    "last_visit": Coalesce("last_seen", Value(NEVER, output_field=DateTimeField())),
+    "points": "unspent_points",
 }
 
 
@@ -110,13 +120,31 @@ def member_list(request, club_slug):
         .annotate(last_played=Subquery(last_played))
     )
     show_email = can_see_email(request.user, request.club)
+    admin = is_club_admin(request.user, request.club)
+    staff = admin or is_game_master(request.user, request.club)
+    fields = {**PEOPLE_SORT, **STAFF_SORT} if staff else PEOPLE_SORT
+    if staff:
+        points = (
+            DowntimePointEntry.objects.filter(
+                character__owner=OuterRef("pk"),
+                character__archived_at__isnull=True,
+                character__died_on__isnull=True,
+            )
+            .order_by()
+            .values("character__owner")
+            .annotate(total=Sum("delta"))
+            .values("total")
+        )
+        members = members.annotate(
+            unspent_points=Coalesce(Subquery(points, output_field=IntegerField()), 0)
+        )
     q = request.GET.get("q", "").strip()
     if q:
         match = Q(user__display_name__icontains=q)
         if show_email:
             match |= Q(user__email__icontains=q)
         members = members.filter(match)
-    sort = sort_from_request(request, PEOPLE_SORT, "name")
+    sort = sort_from_request(request, fields, "name")
     members = members.order_by(*sort.order_by)
     if show_email:
         latest = OneTimeToken.objects.filter(
@@ -132,9 +160,7 @@ def member_list(request, club_slug):
         for m in members:
             m.sign_in = _sign_in_state(m, now)
         _set_reset_modes(request.user, members)
-    admin = is_club_admin(request.user, request.club)
-    staff = admin or is_game_master(request.user, request.club)
-    if request.GET.get("sort") in PEOPLE_SORT:
+    if request.GET.get("sort") in fields:
         members = list(members)  # a chosen column keeps its order; only add the badges
         status = activity.statuses(request.club, members)
         for m in members:
@@ -148,7 +174,8 @@ def member_list(request, club_slug):
         "show_email": show_email,
         "show_inactive": staff,
         "is_admin": admin,
-        "table_cols": 7 if show_email else 5,
+        "show_quiet": staff,
+        "table_cols": 5 + (2 if staff else 0) + (2 if show_email else 0),
         "q": q,
         "sort": sort,
     }
