@@ -14,6 +14,10 @@ PAGE_ONE_ROWS = 22
 MORE_FEATURE_CAPACITY = 40
 INVENTORY_CAPACITY = 30
 SPELL_CAPACITY = 40
+MIN_BLANK_ITEM_ROWS = 3
+# Inventory rows a printed page holds: first page with coins, first page without, later pages.
+# Measured from Chromium PDFs at the 0.4in print margin.
+INVENTORY_ROWS = {"Letter": (25, 28, 31), "A4": (27, 30, 33)}
 
 FEATURE_GROUPS = (
     ("Short rest", ("short", "short_or_long", "short_one")),
@@ -78,6 +82,18 @@ def _inventory(character, boxes):
     ]
 
 
+def _blank_item_rows(inventory, coins):
+    """Count blank rows that fill the last inventory page on Letter and A4, at least 3."""
+    used = sum(2 if len(row["name"]) > 60 or len(row["circles"]) > 20 else 1 for row in inventory)
+    free = []
+    for with_coins, first_without, later in INVENTORY_ROWS.values():
+        capacity = with_coins if coins else first_without
+        while capacity < used:
+            capacity += later
+        free.append(capacity - used)
+    return range(max(MIN_BLANK_ITEM_ROWS, min(free) - 1))
+
+
 def _spell_groups(levels, slots):
     rows_by_title = dict(levels)
     slots_by_level = {int(box.key.removeprefix("slot-")): box for box in slots}
@@ -125,6 +141,8 @@ def sheet_context(tracker, printed_on, character=None):
     slots = [b for b in boxes if b.group == "spell_slots"]
     first, more = _feature_pages(groups, PAGE_ONE_ROWS - len(slots) - bool(pact))
     items = [b for b in boxes if b.group == "items"]
+    inventory = _inventory(character, items)
+    coins = coin_summary(character).parts if character is not None else ()
     sheet = {
         "tracker": tracker,
         "header": tracker.header,
@@ -141,9 +159,9 @@ def sheet_context(tracker, printed_on, character=None):
         "feature_groups": first,
         "feature_groups_more": more,
         "items": [_row(b) for b in items],
-        "inventory": _inventory(character, items),
-        "coins": coin_summary(character).parts if character is not None else (),
-        "item_blank_lines": range(6),
+        "inventory": inventory,
+        "coins": coins,
+        "item_blank_lines": _blank_item_rows(inventory, coins),
         "death": range(3),
         "condition_lines": range(3),
         "note_lines": range(5),
