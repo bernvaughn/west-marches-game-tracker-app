@@ -7,6 +7,7 @@ from django.urls import reverse
 from accounts.models import Club
 from items.models import Item, ItemTag
 from items.rarity import Rarity
+from ledger.tests.helpers import coin_plain
 
 pytestmark = [pytest.mark.story("U97"), pytest.mark.django_db]
 
@@ -54,7 +55,7 @@ def test_details_modal_shows_item_fields(login, club, player, item):
     item.save()
 
     r = login(player).get(_details_modal(club, item), HTTP_HX_REQUEST="true")
-    html = r.content.decode()
+    html = coin_plain(r.content.decode())
 
     assert "⚔️" in html
     assert item.name in html
