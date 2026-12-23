@@ -7,7 +7,7 @@
     {% include "components/page_header.html" with title="This link no longer works" %}
     <div class="alert alert-danger wm-alert" role="alert">
       {% include "components/icon.html" with name="x-octagon-fill" %}
-      <div>This link no longer works. Ask the club admin for a new one.</div>
+      <div>This link no longer works. Ask a club admin for a new one.</div>
     </div>
   {% else %}
     <p class="wm-auth-brand wm-wordmark">{{ APP_NAME }}</p>
@@ -28,7 +28,7 @@
     {% elif state == "confirm" %}
     <div class="alert alert-info" role="status">
       <strong>Check your email.</strong>
-      We sent a link to {{ request.user.email }}. Open it to send your request to the club admins.
+      We sent a link to {{ request.user.email }}. Open it to send your request to a club admin.
     </div>
     <form method="post" action="{% url 'join_resend' token=link.token %}" class="wm-form">
       {% csrf_token %}

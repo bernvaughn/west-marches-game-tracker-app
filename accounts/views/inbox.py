@@ -115,7 +115,7 @@ def message_new(request, club_slug):
         form_class=MessageForm,
         template="accounts/inbox/message_new.html",
         url_name="accounts:message_new",
-        flash_text="Message sent to the club admins.",
+        flash_text="Message sent. A club admin will read it.",
         initial=initial,
     )
 
@@ -129,7 +129,7 @@ def stock_request_new(request, club_slug):
         form_class=StockRequestForm,
         template="accounts/inbox/stock_request_new.html",
         url_name="accounts:stock_request_new",
-        flash_text="Stock request sent to the club admins.",
+        flash_text="Stock request sent. A club admin will read it.",
     )
 
 
