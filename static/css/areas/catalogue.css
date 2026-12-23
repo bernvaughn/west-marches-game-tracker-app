@@ -333,3 +333,18 @@
   #app-modal .modal-dialog:has(.wm-where-to-buy) { width: auto; height: auto; min-height: 0; margin: var(--wm-space-3); max-width: none; }
   #app-modal .modal-dialog:has(.wm-where-to-buy) .modal-content { height: auto; border-radius: var(--wm-radius-md); }
 }
+
+@media (max-width: 575.98px) {
+  .wm-parcel-table.wm-stack-table th[scope="row"] {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 0.15rem 0;
+  }
+  .wm-parcel-table.wm-stack-table th[scope="row"] .btn {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--wm-size-touch);
+    min-height: var(--wm-size-touch);
+  }
+}
