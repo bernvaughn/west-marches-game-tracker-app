@@ -2,7 +2,7 @@
 {% load static next_todo_tags %}
 {% block title %}Quests{% endblock %}
 {% block content %}
-{% url 'quests:manage' club.slug as manage_url %}
+{% if is_admin %}{% url 'quests:manage' club.slug as manage_url %}{% endif %}
 {% url 'shops:index' club.slug as town_url %}
 {% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." back_url=town_url back_label="Back to Town" action_url=manage_url action_label="Manage quests" %}
 {% if celebration %}
