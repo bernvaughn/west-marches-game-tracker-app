@@ -1,0 +1,3 @@
+summary = "The shop has a Sell button near the top that jumps to your inventory. On a phone, the About, Switch and Leave buttons now show their names."
+audience = "everyone"
+stories = ["U929", "U930"]
