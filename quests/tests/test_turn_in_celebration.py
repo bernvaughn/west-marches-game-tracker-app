@@ -565,3 +565,19 @@ def test_cards_show_at_once_with_reduced_motion(transactional_db, live_server):
             assert page.locator("[data-wm-coins-text]").is_visible()
         finally:
             browser.close()
+
+
+@pytest.mark.story("U1021")
+def test_single_quest_heading_holds_full_name_and_title(login, player, quest, character):
+    client = login(player)
+    session = client.session
+    session["quest_celebration"] = {
+        "club": character.club.slug,
+        "quest": "A very long quest name " * 6,
+        "character": character.name,
+        "rows": [{"symbol": "💰", "label": "5 gp"}],
+    }
+    session.save()
+    body = client.get(_url("index")).content.decode()
+    assert 'id="quest-celebration-title" title="A very long quest name' in body
+    assert "Quest complete: A very long quest name" in body
