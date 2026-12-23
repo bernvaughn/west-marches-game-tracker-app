@@ -1,1 +1,4 @@
-{% if traits %}<ul class="wm-trait-pills" aria-label="{{ label|default:'Traits' }}">{% for t in traits %}<li class="wm-trait wm-trait--{{ t.color }}">{{ t.name }}</li>{% endfor %}{% if more %}<li class="wm-trait-more">+{{ more }} more</li>{% endif %}</ul>{% endif %}
+{% comment %}trait_pills: an inline list of coloured trait pills for an item.
+   Context: traits (list of objects with name and color), more (int, count of hidden traits), optional label.
+   Used from items/templatetags/trait_tags.py.
+{% endcomment %}{% if traits %}<ul class="wm-trait-pills" aria-label="{{ label|default:'Traits' }}">{% for t in traits %}<li class="wm-trait wm-trait--{{ t.color }}">{{ t.name }}</li>{% endfor %}{% if more %}<li class="wm-trait-more">+{{ more }} more</li>{% endif %}</ul>{% endif %}

@@ -1,4 +1,7 @@
-{% if approvals_total %}
+{% comment %}_approvals_dropdown: the Approvals dropdown in the top bar, with one row per kind of waiting item.
+   Context: approvals_total (int, renders nothing when 0), approvals (list of objects with url, label, count).
+   Used in: templates/base.html.
+{% endcomment %}{% if approvals_total %}
 <div class="dropdown no-print">
   <button class="btn btn-sm btn-outline-primary dropdown-toggle approvals-menu" type="button"
           data-bs-toggle="dropdown" aria-expanded="false"
