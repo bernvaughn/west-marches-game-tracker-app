@@ -1,5 +1,7 @@
 """Species movement in the play copy and on the printable table sheet."""
 
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -39,7 +41,9 @@ def test_table_sheet_prints_movement(login, club, player, genasi):
     response = login(player).get(url)
     assert response.status_code == 200
     body = response.content.decode()
-    assert "<span>Speed</span> <strong>30 ft</strong>" in body
+    assert re.search(
+        r"<span>Speed\s*(?:<span.*?</span></span>)?\s*</span> <strong>30 ft</strong>", body, re.S
+    )
     assert "<span>Swim</span> <strong>30 ft</strong>" in body
     assert "<span>Climb</span> <strong>0 ft</strong>" in body
     assert "<span>Size</span> <strong>Small</strong>" in body

@@ -63,7 +63,9 @@ def table_sheet_values(html):
     values = {
         label: value.strip()
         for label, value in re.findall(
-            r"<li><span>(AC|Passive Perception)</span> <strong>(.*?)</strong></li>", html
+            r"<li><span>(AC|Passive Perception)\s*(?:<span.*?</span></span>)?\s*</span>"
+            r" <strong>(.*?)</strong></li>",
+            html,
         )
     }
     max_hp = re.search(r'<p class="wm-ts-max">Max (\d+)</p>', html)
