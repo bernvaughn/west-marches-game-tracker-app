@@ -78,9 +78,9 @@
             {% for line in entry.lines.all %}
             <li class="mb-1">
               {% if line.is_choice %}
-              <span class="text-muted">[Choice: {{ line.choice_group }}] </span>
+              <span class="text-muted">[Choice: {{ line.choice_group }}{% if line.choice_option %}, option {{ line.choice_option }}{% endif %}] </span>
               {% endif %}
-              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
+              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% if line.coins_cp %} + {{ line.coins_cp|coins }}{% endif %}
               {% loot_preview line.item as loot_rows %}
               {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
             </li>
@@ -117,9 +117,9 @@
             {% for line in entry.lines.all %}
             <li class="mb-1">
               {% if line.is_choice %}
-              <span class="text-muted">[Choice: {{ line.choice_group }}] </span>
+              <span class="text-muted">[Choice: {{ line.choice_group }}{% if line.choice_option %}, option {{ line.choice_option }}{% endif %}] </span>
               {% endif %}
-              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}
+              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% if line.coins_cp %} + {{ line.coins_cp|coins }}{% endif %}
               {% loot_preview line.item as loot_rows %}
               {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
             </li>

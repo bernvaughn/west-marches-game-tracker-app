@@ -168,6 +168,7 @@ class Command(BaseCommand):
                             "item": new,
                             "is_choice": line.is_choice,
                             "choice_group": line.choice_group,
+                            "choice_option": line.choice_option,
                         }
                     )
                     .exclude(pk=line.pk)
