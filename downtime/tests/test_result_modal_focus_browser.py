@@ -85,12 +85,12 @@ def test_spin_again_and_sound_button(demo, live_server):
             _take_job(page)
             _wait_for(page, SETTLED)
             sound = page.locator("#app-modal [data-sound-toggle]")
-            assert sound.get_attribute("aria-label") == "Sound"
-            before = sound.get_attribute("aria-pressed")
+            assert sound.get_attribute("role") == "switch"
+            before = sound.get_attribute("aria-checked")
             assert before in ("true", "false")
             sound.click()
-            assert sound.get_attribute("aria-pressed") != before
-            assert sound.get_attribute("aria-label") == "Sound"
+            assert sound.get_attribute("aria-checked") != before
+            assert sound.text_content().strip() in ("Sound: on", "Sound: off")
             page.focus("#app-modal .wm-spin-again")
             page.keyboard.press("Enter")
             page.wait_for_timeout(300)

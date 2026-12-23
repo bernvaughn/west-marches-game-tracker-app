@@ -1,5 +1,6 @@
 """Unit tests for container_fanfare static files served with content hash."""
 
+import pytest
 from django.contrib.staticfiles.storage import staticfiles_storage
 
 
@@ -70,3 +71,39 @@ def test_container_fanfare_files_exist():
     # Should not be empty
     assert js_path.stat().st_size > 100
     assert css_path.stat().st_size > 100
+
+
+def _read(*parts):
+    from pathlib import Path
+
+    return (Path(__file__).resolve().parent.parent.parent.joinpath(*parts)).read_text()
+
+
+@pytest.mark.story("U977")
+def test_reward_feedback_loads_before_its_two_callers():
+    cases = [
+        (
+            (
+                "player_characters",
+                "templates",
+                "player_characters",
+                "characters",
+                "_fanfare_assets.html",
+            ),
+            "container_fanfare.js",
+        ),
+        (("templates", "accounts", "dashboard.html"), "downtime_wheel.js"),
+        (("downtime", "templates", "downtime", "play", "index.html"), "downtime_wheel.js"),
+        (("downtime", "templates", "downtime", "play", "result.html"), "downtime_wheel.js"),
+    ]
+    for parts, caller in cases:
+        content = _read(*parts)
+        assert "js/reward_feedback.js" in content, parts
+        assert content.index("js/reward_feedback.js") < content.index(f"js/{caller}"), parts
+
+
+@pytest.mark.story("U977")
+def test_reward_feedback_js_has_content_hash_and_is_not_bundled():
+    url = staticfiles_storage.url("js/reward_feedback.js")
+    assert "?v=" in url
+    assert "reward_feedback" not in _read("config", "static_bundles.py")

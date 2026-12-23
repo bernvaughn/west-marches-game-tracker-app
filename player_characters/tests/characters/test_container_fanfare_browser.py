@@ -374,7 +374,7 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
 
             # Verify localStorage is initially off
             # The key is written only on toggle, so it is unset (None) or "off".
-            sound_state = page.evaluate("localStorage.getItem('containerFanfareSound')")
+            sound_state = page.evaluate("localStorage.getItem('rewardSound')")
             assert sound_state != "on"
 
             # Click to enable sound
@@ -385,7 +385,7 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
             assert sound_toggle.get_attribute("aria-checked") == "true"
 
             # Verify localStorage updated
-            sound_state = page.evaluate("localStorage.getItem('containerFanfareSound')")
+            sound_state = page.evaluate("localStorage.getItem('rewardSound')")
             assert sound_state == "on"
 
             # Reload the page
@@ -409,7 +409,7 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
             assert sound_toggle.text_content().strip() == "Sound: on"
             assert sound_toggle.get_attribute("aria-checked") == "true"
 
-            sound_state = page.evaluate("localStorage.getItem('containerFanfareSound')")
+            sound_state = page.evaluate("localStorage.getItem('rewardSound')")
             assert sound_state == "on"
 
         finally:

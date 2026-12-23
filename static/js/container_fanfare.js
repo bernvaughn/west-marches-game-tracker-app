@@ -1,7 +1,7 @@
 /* Container opened screen: a calm reveal.
    - The coin wheels spin once (coin_spinner.js); items fade up in turn.
    - One button reads Skip during the reveal and Replay after. It never calls the server.
-   - Sound switch (off by default), choice kept in localStorage key "containerFanfareSound".
+   - Sound switch (off by default), choice kept in localStorage key "rewardSound".
    - Reduced motion: the final result shows at once.
    - The live region announces the full result, including the purse.
    A reward card sets data-wm-announce ("<qty> <name>"); an old row reads its text.
@@ -19,72 +19,21 @@
   var REPLAY_ATTR = "data-wm-fanfare-replay";
   var SOUND_TOGGLE_ATTR = "data-wm-fanfare-sound";
   var ARMED_CLASS = "wm-fanfare--armed";
-  var SOUND_KEY = "containerFanfareSound";
   var REDUCED_MQ = "(prefers-reduced-motion: reduce)";
   var STAGGER_MS = 150;
   var ITEM_MS = 300;
   var COIN_MS = 1500;
   var RUN_ATTR = "data-wm-fanfare-run";
   var IN_FLIGHT = new Map(); // root => {timer} for the in-flight run
-  var AUDIO_CTX = null;
   var mq = window.matchMedia && window.matchMedia(REDUCED_MQ);
   var PURSE_ATTR = "data-wm-purse-announce";
 
-  function soundOn() {
-    try { return localStorage.getItem(SOUND_KEY) === "on"; } catch (e) { return false; }
-  }
-  function setSound(on) {
-    try { localStorage.setItem(SOUND_KEY, on ? "on" : "off"); } catch (e) {}
-  }
-  function ensureAudio() {
-    if (AUDIO_CTX) return AUDIO_CTX;
-    var Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    try { AUDIO_CTX = new Ctx(); } catch (e) { return null; }
-    return AUDIO_CTX;
-  }
-  function playPop() {
-    if (!soundOn()) return;
-    var ctx = ensureAudio();
-    if (!ctx) return;
-    try {
-      if (ctx.state === "suspended") ctx.resume();
-      if (ctx.state !== "running") return;
-      var t = ctx.currentTime;
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(660, t);
-      osc.frequency.exponentialRampToValueAtTime(1320, t + 0.08);
-      gain.gain.setValueAtTime(0.12, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.15);
-    } catch (e) { /* audio blocked or unavailable */ }
-  }
-  function playSettle() {
-    if (!soundOn()) return;
-    var ctx = ensureAudio();
-    if (!ctx) return;
-    try {
-      if (ctx.state === "suspended") ctx.resume();
-      if (ctx.state !== "running") return;
-      var t = ctx.currentTime;
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(880, t);
-      osc.frequency.exponentialRampToValueAtTime(440, t + 0.12);
-      gain.gain.setValueAtTime(0.1, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.18);
-    } catch (e) { /* audio blocked or unavailable */ }
-  }
+  function fb() { return window.wmRewardFeedback; }
+  function soundOn() { return !!(fb() && fb().soundOn()); }
+  function setSound(on) { if (fb()) fb().setSound(on); }
+  function playPop() { if (fb()) fb().play("pop"); }
+  function playSettle() { if (fb()) fb().play("settle"); }
+  function vibrate() { if (fb()) fb().vibrate(); }
 
   function liveText(root, text) {
     var live = root.querySelector("[" + LIVE_ATTR + "]");
@@ -208,6 +157,7 @@
       settle(root);
       liveText(root, messageFor(root));
       playSettle();
+      vibrate();
     }, Math.max(root.querySelector("[" + COINS_ATTR + "]") ? COIN_MS : 0, items.length ? (items.length - 1) * STAGGER_MS + ITEM_MS : 0) + 100);
     IN_FLIGHT.set(root, { timer: timer });
 
@@ -240,6 +190,15 @@
     return "Sound: " + (on ? "on" : "off");
   }
 
+  function paintSound(button) {
+    var on = soundOn();
+    button.textContent = soundLabel(on);
+    button.setAttribute("aria-checked", on ? "true" : "false");
+  }
+  document.addEventListener("wm:reward-sound", function () {
+    document.querySelectorAll("[" + SOUND_TOGGLE_ATTR + "]").forEach(paintSound);
+  });
+
   function addSoundToggle(root) {
     if (root.querySelector("[" + SOUND_TOGGLE_ATTR + "]")) return;
     var button = document.createElement("button");
@@ -248,15 +207,8 @@
     button.setAttribute(SOUND_TOGGLE_ATTR, "");
     button.setAttribute("role", "switch");
     button.setAttribute("aria-label", "Sound");
-    button.setAttribute("aria-checked", soundOn() ? "true" : "false");
-    button.textContent = soundLabel(soundOn());
-    button.addEventListener("click", function () {
-      var on = !soundOn();
-      setSound(on);
-      button.textContent = soundLabel(on);
-      button.setAttribute("aria-checked", on ? "true" : "false");
-      if (on) ensureAudio(); // user gesture enables audio context
-    });
+    paintSound(button);
+    button.addEventListener("click", function () { setSound(!soundOn()); });
     controlsOf(root).append(button);
   }
 
