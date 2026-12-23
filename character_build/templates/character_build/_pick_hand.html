@@ -1,0 +1,67 @@
+{% comment %}_pick_hand: the options of one deck card as a hand of option cards.
+   Context: card, position, total, segments, legend, input_type, pick_count, hand_options (list of
+   (option, checked)), field_name, note_name, note, chips, blocks, status_text, errors, preview_key,
+   card_url. One real radio (one open slot) or checkbox (several open slots) for each card.
+{% endcomment %}
+<p class="wm-hand-source">Choice {{ position }} of {{ total }} &middot; {{ card.source_name }}</p>
+<h2 class="wm-hand-title">{{ card.feature.name }}</h2>
+{% include "components/choice_progress.html" %}
+{% if chips %}
+<ul class="list-unstyled d-flex flex-wrap gap-2 wm-hand-chips">
+  {% for chip in chips %}
+  <li>
+    {% include "components/badge.html" with status="success" text=chip.text %}
+    {% if chip.can_undo %}
+    <form method="post" action="{{ chip.clear_url }}" class="d-inline">
+      {% csrf_token %}
+      <input type="hidden" name="back" value="deck">
+      <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Undo {{ card.feature.name }} choice {{ chip.slot|add:1 }}">Undo</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+<form method="post" id="hand-form" class="wm-choices-form" data-pick-count="{{ pick_count }}"
+      hx-post="{{ request.path }}" hx-trigger="change"
+      hx-vals='{"preview": "{{ preview_key }}"}' hx-sync="this:replace"
+      hx-target="#hand-live" hx-select="#hand-live"
+      hx-swap="outerHTML" hx-select-oob="#hand-status:innerHTML" hx-disinherit="*">
+  {% csrf_token %}
+  <fieldset class="wm-option-hand">
+    <legend>{{ legend }}</legend>
+    <p class="small text-muted">Tap a card to pick it. Tap another to change your mind.</p>
+    {% for option, checked in hand_options %}
+    {% include "components/option_card.html" with type=input_type name=field_name value=option.key label=option.name line=option.plain_line rule=option.rule_label good_first=option.good_first_pick srd=option.is_srd checked=checked %}
+    {% endfor %}
+  </fieldset>
+  <div class="mt-2">
+    <label for="hand-note">Note (optional)</label>
+    <input type="text" name="{{ note_name }}" id="hand-note" class="form-control" maxlength="200" value="{{ note }}">
+  </div>
+  <div id="hand-live">
+    {% if errors %}
+    <div class="wm-field-error" role="alert" id="hand-errors">
+      {% include "components/icon.html" with name="exclamation-triangle-fill" %}
+      <div>{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% for block in blocks %}
+      {% if block.parts_form or block.preview %}
+      <div class="wm-hand-block">
+        {% if blocks|length > 1 %}<h3 class="h6">{{ block.name }}</h3>{% endif %}
+        {% if block.parts_form %}
+        <input type="hidden" name="{{ block.prefix }}-parts-for" value="{{ block.key }}">
+        {% include "character_build/_choice_parts.html" with card=block %}
+        {% endif %}
+        {% if block.preview %}{% include "character_build/_choice_preview.html" with card=block %}{% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <div id="hand-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ status_text }}</div>
+  {% include "components/save_bar_open.html" %}
+  <button type="submit" class="btn btn-primary" data-hand-submit>Confirm</button>
+  <a href="{{ card_url }}">Back</a>
+  {% include "components/save_bar_close.html" %}
+</form>
