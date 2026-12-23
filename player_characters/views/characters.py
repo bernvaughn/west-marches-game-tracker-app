@@ -36,6 +36,7 @@ from core.sorting import sort_from_request
 from downtime.models import DowntimePointEntry
 from ledger.models import LedgerLine
 from play_sessions.last_session import last_played_subquery
+from play_sessions.new_character_points import grant_new_character_points
 from player_characters.classes import prefetch_classes
 from sandbox.conf import demo_mode
 from sandbox.player_rules import existing_character, grant_starting_points
@@ -334,7 +335,7 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
 
 
 def finish_new_character(request, club, character):
-    """Grant demo points, apply starting equipment and end at the next setup step.
+    """Grant starting points, apply starting equipment and end at the next setup step.
 
     Exactly what the tail of ``CreateView.post`` used to do, so the guided
     steps and the full form finish identically. A character with no class claims
@@ -344,6 +345,7 @@ def finish_new_character(request, club, character):
         character_ac.method.switch(character, "worked", getattr(request, "membership", None))
     if demo_mode():
         grant_starting_points(character, request.user)
+    grant_new_character_points(character, request.user)
     if not character.char_class.strip() and character.class_option_id is None:
         messages.success(request, f"Created {character.name}.")
         return redirect("characters:setup", club_slug=club.slug, pk=character.pk)

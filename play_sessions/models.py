@@ -10,6 +10,7 @@ from ledger.models import AppendOnlyManager, AppendOnlyModel
 
 NEW_CLUB_AWARD_POINTS = 5
 DEFAULT_RSVP_POINTS = 1
+DEFAULT_NEW_CHARACTER_POINTS = 2
 
 
 class PlaySession(models.Model):
@@ -252,6 +253,12 @@ class SessionSettings(models.Model):
         "Points for answering an RSVP",
         default=DEFAULT_RSVP_POINTS,
         db_default=DEFAULT_RSVP_POINTS,
+        validators=[MaxValueValidator(10)],
+    )
+    new_character_points = models.PositiveSmallIntegerField(
+        "Downtime points for a new character",
+        default=DEFAULT_NEW_CHARACTER_POINTS,
+        db_default=DEFAULT_NEW_CHARACTER_POINTS,
         validators=[MaxValueValidator(10)],
     )
     default_location = models.CharField("Default session location", max_length=200, blank=True)
