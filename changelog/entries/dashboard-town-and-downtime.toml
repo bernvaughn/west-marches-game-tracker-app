@@ -1,0 +1,3 @@
+summary = "The Ready card on the dashboard now points you to the Town and tells you when you have downtime points to spend. The junk tiles show only when you have junk."
+audience = "everyone"
+stories = ["U924"]
