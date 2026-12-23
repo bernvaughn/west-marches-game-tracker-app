@@ -143,7 +143,7 @@ def test_no_redis_text_remains():
         assert "redis" not in (REPO_ROOT / name).read_text().lower()
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 def test_production_lockouts_cache_is_a_separate_file_cache():
     out = _settings_cache("lockouts")
     assert FILE_BACKEND in out
@@ -151,7 +151,7 @@ def test_production_lockouts_cache_is_a_separate_file_cache():
     assert "'MAX_ENTRIES': 100000" in out
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 def test_lockout_location_variable_wins():
     out = _settings_cache("lockouts", DJANGO_LOCKOUT_CACHE_LOCATION="/srv/x/lock")
     assert "/srv/x/lock" in out
@@ -175,7 +175,7 @@ def two_caches(tmp_path):
         yield handler
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 @pytest.mark.django_db
 def test_account_lockout_survives_a_full_default_cache(two_caches, player, client):
     url = reverse("login")
@@ -192,7 +192,7 @@ def test_account_lockout_survives_a_full_default_cache(two_caches, player, clien
     assert resp.status_code == 429
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 @pytest.mark.django_db
 def test_good_sign_in_and_new_password_clear_the_lockout_counter(two_caches, player, client):
     url = reverse("login")
@@ -213,7 +213,7 @@ def test_good_sign_in_and_new_password_clear_the_lockout_counter(two_caches, pla
     assert two_caches["lockouts"].get(key) is None
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 def test_lockout_decorator_uses_the_lockout_cache(two_caches, rf):
     view = ratelimit.rate_limit("t", 1, 60, key_func=lambda r: "u", lockout=True)(
         lambda r: HttpResponse("ok")

@@ -826,7 +826,7 @@ def test_mcp_not_affected_by_html_429_flag():
 # --- IPv6 identity ---
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 @pytest.mark.parametrize(
     ("address", "expected"),
     [
@@ -844,7 +844,7 @@ def test_ip_limit_identity(address, expected):
     assert ip_limit_identity(address) == expected
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 @override_settings(CACHES=RATELIMIT_CACHE_SETTINGS)
 def test_ipv6_64_shares_one_count_and_ipv4_do_not():
     @rate_limit(prefix="v6id", limit=2, window=60)
@@ -862,7 +862,7 @@ def test_ipv6_64_shares_one_count_and_ipv4_do_not():
             assert view(rf.get("/x", REMOTE_ADDR=ip)).status_code == 200
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 @override_settings(CACHES=RATELIMIT_CACHE_SETTINGS)
 def test_mapped_ipv4_shares_count_and_missing_address_still_counts():
     @rate_limit(prefix="mapid", limit=2, window=60)
@@ -882,7 +882,7 @@ def test_mapped_ipv4_shares_count_and_missing_address_still_counts():
         assert view(bare).status_code == 429
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 @override_settings(
     CACHES=RATELIMIT_CACHE_SETTINGS, RATELIMIT_TRUST_XFF=True, RATELIMIT_HEALTHZ_ATTEMPTS=2
 )
