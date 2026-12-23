@@ -73,7 +73,7 @@ def test_empty_sheet_lists_show_dashed_panel(login, club, player, character):
     body = _get(login(player), "detail", club.slug, character.pk)
     assert body.count("wm-empty--compact") >= 3
     assert "No description yet." in body
-    assert "No ledger entries yet." in body
+    assert "No history yet." in body
 
 
 @pytest.mark.story("U660")

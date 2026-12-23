@@ -234,7 +234,7 @@ def test_sheet_renders_unmapped_sections_in_overview(club, login, player, charac
         html = login(player).get(url).content.decode()
 
         # Ledger box exists
-        assert "Recent ledger entries" in html
+        assert "Recent history" in html
         # Our demo section appears
         assert "Hello from section" in html
         # The section has no tab entry, so it sits in Overview, before the Journal panel
@@ -248,7 +248,7 @@ def test_sheet_no_sections_no_extra_markup(club, login, player, character):
     """Sheet renders normally when no sections are registered."""
     url = u("characters:detail", club, character.pk)
     html = login(player).get(url).content.decode()
-    assert "Recent ledger entries" in html
+    assert "Recent history" in html
     assert "data-sheet-section" not in html
 
 

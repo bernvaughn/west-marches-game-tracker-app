@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load coins downtime_points accounts_tags %}
-{% block title %}{% if no_character %}Ledger{% else %}Club ledger{% endif %}{% endblock %}
+{% block title %}{% if no_character %}History{% else %}Club ledger{% endif %}{% endblock %}
 {% block content %}
 {% if no_character %}
-{% include "components/page_header.html" with title="Ledger" %}
+{% include "components/page_header.html" with title="History" %}
 {% include "components/empty_state.html" with text="You have no character in this club." %}
 {% else %}
 {% include "components/page_header.html" with title="Club ledger" %}

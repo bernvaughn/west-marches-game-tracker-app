@@ -665,6 +665,22 @@ main:focus { outline: none; }
   border-bottom: 1px solid var(--wm-border);
 }
 .wm-tabs [role="tablist"]::-webkit-scrollbar { display: none; }
+.wm-tabs [role="tablist"][data-wm-more-end] {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 24px);
+  mask-image: linear-gradient(to left, transparent, #000 24px);
+}
+.wm-tabs [role="tablist"][data-wm-more-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24px);
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+.wm-tabs [role="tablist"][data-wm-more-start][data-wm-more-end] {
+  -webkit-mask-image: linear-gradient(
+    to right, transparent, #000 24px, #000 calc(100% - 24px), transparent
+  );
+  mask-image: linear-gradient(
+    to right, transparent, #000 24px, #000 calc(100% - 24px), transparent
+  );
+}
 .wm-tabs [role="tab"] {
   display: inline-flex;
   flex: 0 0 auto;
