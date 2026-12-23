@@ -402,3 +402,154 @@ def test_escape_after_fade_in_closes_modal(transactional_db, live_server, width)
             )
         finally:
             browser.close()
+
+
+def _pin_outcome(n_items, coins=130):
+    """Pin the bakery to one outcome: coins and n_items items (the first is rare)."""
+    from downtime.models import DowntimeEntry, DowntimeEntryItem
+    from items.models import Item
+
+    action = DowntimeAction.objects.get(club__slug=DEMO_CLUB_SLUG, name=BAKERY_NAME)
+    action.entries.all().delete()
+    entry = DowntimeEntry.objects.create(action=action, label="Pinned win", coins=coins, weight=1)
+    items = list(Item.objects.filter(club__slug=DEMO_CLUB_SLUG).order_by("pk")[:n_items])
+    assert len(items) == n_items
+    for i, item in enumerate(items):
+        if i == 0:
+            Item.objects.filter(pk=item.pk).update(rarity="rare")
+        DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=1)
+    return action
+
+
+def _run_win(live_server, width, n_items, coins=130, reduced=False, skip=False, check=None):
+    from playwright.sync_api import sync_playwright
+
+    from tests.browser import session_cookie
+
+    _seed_demo()
+    _pin_outcome(n_items, coins)
+    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
+    services.award(character, 5, "Test setup")
+    session = session_cookie(user)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(
+            viewport={"width": width, "height": 800},
+            reduced_motion="reduce" if reduced else "no-preference",
+        )
+        context.add_cookies([{"name": "sessionid", "value": session, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
+            page.wait_for_load_state("networkidle")
+            page.locator("li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)).locator(
+                "button[type=submit]"
+            ).click()
+            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+            if skip:
+                page.locator("[data-wheel-skip]").click()
+            page.wait_for_selector(
+                "#app-modal [data-wheel-result]:not([data-result-url]):not([hidden])",
+                state="visible",
+                timeout=15000,
+            )
+            check(page)
+        finally:
+            browser.close()
+
+
+def _ledger_balance(character_name="Aria"):
+    from ledger import services as ledger_services
+
+    return ledger_services.coin_balance(
+        Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith=character_name)
+    )
+
+
+@pytest.mark.browser
+@pytest.mark.story("U975")
+@pytest.mark.parametrize("width", [1280, 390])
+def test_win_cards_glow_and_purse_match_ledger(transactional_db, live_server, width):
+    from playwright.sync_api import expect
+
+    seen = {}
+
+    def check(page):
+        result = page.locator("#app-modal [data-wheel-result]")
+        expect(result.locator("[data-fanfare]")).to_have_count(1)
+        expect(result.locator("li.wm-reward-card[data-wm-reveal-item]")).to_have_count(2)
+        expect(result.locator('[data-wm-rarity="glow"]')).to_have_count(1)
+        expect(result.locator(".wm-reward-card--coins")).to_have_count(1)
+        purse = result.locator("[data-purse-after-cp]")
+        expect(purse).to_have_attribute("data-wm-coins-state", "settled", timeout=8000)
+        seen["before"] = int(purse.get_attribute("data-purse-before-cp"))
+        seen["after"] = int(purse.get_attribute("data-purse-after-cp"))
+        # The result is in view and the card text has a colour that differs from its background.
+        box = result.bounding_box()
+        body = page.locator("#app-modal .modal-body").bounding_box()
+        assert box["y"] + 40 < body["y"] + body["height"]
+        colours = page.locator("#app-modal li.wm-reward-card").first.evaluate(
+            "e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]"
+        )
+        assert colours[0] != colours[1]
+
+    _run_win(live_server, width, 2, check=check)
+    assert seen["after"] == _ledger_balance()
+    assert seen["after"] - seen["before"] == 130
+
+
+@pytest.mark.browser
+@pytest.mark.story("U975")
+def test_win_skip_replay_and_reduced_motion(transactional_db, live_server):
+    from playwright.sync_api import expect
+
+    def skipped(page):
+        btn = page.locator("#app-modal [data-wm-fanfare-replay]")
+        expect(btn).to_have_text("Replay")
+        expect(page.locator("#app-modal .wm-fanfare--armed")).to_have_count(0)
+
+    _run_win(live_server, 1280, 2, skip=True, check=skipped)
+
+    def reduced(page):
+        card = page.locator("#app-modal li.wm-reward-card").first
+        assert card.evaluate("e => getComputedStyle(e).opacity") == "1"
+        expect(page.locator("#app-modal [data-purse-after-cp]")).to_have_attribute(
+            "data-wm-coins-state", "settled"
+        )
+
+    _run_win(live_server, 1280, 2, reduced=True, check=reduced)
+
+    def again(page):
+        page.locator("#app-modal .wm-spin-again").click()
+        page.wait_for_selector(
+            "#app-modal [data-wheel-result]:not([data-result-url]):not([hidden])",
+            state="visible",
+            timeout=15000,
+        )
+        expect(page.locator("#app-modal li.wm-reward-card")).to_have_count(2)
+        expect(page.locator("#app-modal [data-fanfare]")).to_have_count(1)
+
+    _run_win(live_server, 1280, 2, skip=True, check=again)
+
+
+@pytest.mark.browser
+@pytest.mark.story("U975")
+@pytest.mark.parametrize("n_items,coins", [(0, 0), (0, 130), (1, 130), (6, 130)])
+def test_win_fits_phone(transactional_db, live_server, n_items, coins):
+    from playwright.sync_api import expect
+
+    def check(page):
+        cards = page.locator("#app-modal .wm-reward-card")
+        expect(cards).to_have_count(n_items + (1 if coins else 0))
+        body = page.locator("#app-modal .modal-body").bounding_box()
+        for card in cards.all():
+            assert card.bounding_box()["width"] <= body["width"]
+        if not n_items and not coins:
+            expect(page.locator("#app-modal [data-fanfare]")).to_have_count(0)
+        nxt = page.locator("#app-modal .wm-next-job").first
+        if nxt.count():
+            top = nxt.bounding_box()["y"]
+            assert top < 800 * 2
+
+    _run_win(live_server, 390, n_items, coins=coins, skip=True, check=check)

@@ -406,3 +406,46 @@ def test_csp_violation_is_detected(live_server, _csp_guard):
 
     # Clear so the autouse fixture teardown does not fail this test.
     _csp_guard.clear()
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.story("U975")
+def test_dashboard_stats_update_after_downtime_result(live_server):
+    """After the result, the header downtime points change with no page reload."""
+    _seed_demo()
+    from accounts.dashboard_ready import affordable_downtime_actions
+    from downtime.models import DowntimeEntry
+    from player_characters.models import Character
+
+    aria = Character.objects.get(name="Aria Windrunner")
+    action = affordable_downtime_actions(Club.objects.get(slug=DEMO_CLUB_SLUG), aria)[0]
+    action.entries.all().delete()
+    DowntimeEntry.objects.create(action=action, label="Pinned win", coins=1000, weight=1)
+    session = session_cookie(User.objects.get(email=DEMO_PLAYER_EMAIL))
+    with sync_playwright() as pw:
+        browser, page = new_page(pw, live_server, session, width=390)
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/dashboard/")
+            page.wait_for_load_state("networkidle")
+            page.evaluate("window.__noReload = true")
+            coins = page.locator(".wm-dashboard-stats .wm-stat-value").first
+            coins_before = coins.inner_text()
+            stat = page.locator(".wm-dashboard-stats", has_text="Downtime Points")
+            points = stat.locator(".wm-stat-value").nth(1)
+            before = points.inner_text()
+            _open_spend_modal(page)
+            page.locator("#app-modal .modal-content form button[type=submit]").click()
+            page.wait_for_selector("#app-modal [data-wheel-result]", timeout=8000)
+            skip = page.locator("#app-modal [data-wheel-skip]")
+            if skip.is_visible():
+                skip.click()
+            page.wait_for_selector("#app-modal [data-wheel-result] .wm-reveal-card", timeout=8000)
+            assert page.evaluate("window.__noReload") is True
+            expect(
+                page.locator("#app-modal li, #app-modal .wm-reward-card--coins")
+            ).not_to_have_count(0)
+            expect(points).not_to_have_text(before)
+            expect(coins).not_to_have_text(coins_before)
+        finally:
+            browser.close()
