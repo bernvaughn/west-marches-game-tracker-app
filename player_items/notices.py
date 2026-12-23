@@ -35,7 +35,7 @@ def decision_text(subject, names, outcome, note=""):
     subject: e.g. "1 downtime point" or "2 downtime points"
     names: list of character names
     outcome: "approved" or "declined"
-    note: optional GM note appended as " GM note: <note>"
+    note: optional game master note appended as " Game master note: <note>"
     """
     if names:
         name_str = join_names(names)
@@ -43,7 +43,7 @@ def decision_text(subject, names, outcome, note=""):
     else:
         text = f"Your request for {subject} was {outcome}."
     if note:
-        text += f" GM note: {note}"
+        text += f" Game master note: {note}"
     return text
 
 

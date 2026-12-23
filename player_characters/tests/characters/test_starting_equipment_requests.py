@@ -63,7 +63,7 @@ class TestStartingEquipmentRequestsOnSheet:
         # Note
         assert "Need for quest" in content
         # Status badges
-        assert "Waiting for an admin to decide" in content
+        assert "Waiting for your game master to decide" in content
         assert "Granted" in content
         # Badge classes
         assert "wm-badge--info" in content

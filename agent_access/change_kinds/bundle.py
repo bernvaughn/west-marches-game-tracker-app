@@ -2030,6 +2030,14 @@ def _same_starting_payload(kind, raw, stored):
                 line.pop("choice_group", None)
                 if group and group.strip():
                     line["choice_group"] = group.strip()
+            option = line.get("choice_option")
+            if option is None or isinstance(option, str):
+                line.pop("choice_option", None)
+                if option and option.strip():
+                    line["choice_option"] = option.strip()
+            coins = line.get("coins_cp")
+            if coins is None or (coins == 0 and not isinstance(coins, bool)):
+                line.pop("coins_cp", None)
             if line.get("item_id") is None and "item_ref" not in line:
                 line.pop("item_id", None)
             if line.get("item_ref") is None:

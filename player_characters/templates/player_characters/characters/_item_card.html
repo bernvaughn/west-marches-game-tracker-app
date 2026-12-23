@@ -16,6 +16,12 @@
       <li class="wm-pill"><span class="wm-pill-label">Weight</span> <span class="wm-pill-value">{% if card.item.is_stacked and card.qty > 1 %}{{ card.item|weight_total:card.qty|weight_display:2 }} total{% else %}{{ card.item|item_weight_display }}{% endif %}</span></li>
     {% endif %}
   </ul>
+  {% if card.damage or card.properties or card.armor %}<div class="wm-item-card-facts">
+    {% if card.attack and card.attack.bonus is not None %}<p><strong>Attack</strong> {{ card.attack.bonus_text }} to hit, {{ card.attack.damage }}{% if card.attack.versatile_damage %} ({{ card.attack.versatile_damage }} two-handed){% endif %}</p>
+    {% elif card.damage %}<p><strong>Damage</strong> {{ card.damage }}</p>{% endif %}
+    {% if card.properties %}<p><strong>Properties</strong> {{ card.properties }}</p>{% endif %}
+    {% if card.armor %}<p><strong>AC</strong> {{ card.armor }}</p>{% endif %}
+  </div>{% endif %}
   <hr class="wm-pass-rule">
   {% if card.item.description %}<div><strong>Description</strong>{{ card.item.description|linebreaks }}</div>{% endif %}
   {% with tags=card.item.sorted_tags %}{% if tags %}<div class="wm-item-card-tags"><strong>Tags</strong> {% tag_pills tags %}</div>{% endif %}{% endwith %}

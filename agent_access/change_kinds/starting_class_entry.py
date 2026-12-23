@@ -11,6 +11,7 @@ from django.db import transaction
 
 from agent_access.mcp.limits import MAX_INT
 from items.models import Item
+from ledger.coins import format_coins
 from starting_equipment.models import (
     StartingEquipmentClassEntry,
     StartingEquipmentClassLine,
@@ -248,6 +249,8 @@ def _payload_snapshot(payload: dict, current_gold: int | None = None) -> dict:
     for line in payload.get("lines", []):
         cleaned_line = {"quantity": line["quantity"], "item_id": line.get("item_id")}
         cleaned_line["choice_group"] = line.get("choice_group", "")
+        cleaned_line["choice_option"] = line.get("choice_option", "")
+        cleaned_line["coins_cp"] = line.get("coins_cp", 0)
         lines.append(cleaned_line)
     return {
         "name": payload["class_name"],
@@ -389,9 +392,13 @@ def _line_text(club, line: dict) -> str:
     else:
         name = str(item_ref)
     text = f"{line.get('quantity', 1)}× {name}"
+    if line.get("coins_cp"):
+        text = f"{text} (+{format_coins(line['coins_cp'])})"
     group = line.get("choice_group")
     if group:
-        text = f'choice "{group}": {text}'
+        option = line.get("choice_option")
+        label = f'choice "{group}" option "{option}"' if option else f'choice "{group}"'
+        text = f"{label}: {text}"
     return text
 
 
@@ -458,6 +465,8 @@ def _unsaved_line(club, line: dict):
         quantity=line.get("quantity", 1),
         is_choice=bool(group),
         choice_group=group,
+        choice_option=line.get("choice_option", ""),
+        coins_cp=line.get("coins_cp", 0),
     )
 
 

@@ -13,8 +13,9 @@ from ledger.services import LedgerError, Line, record_many
 from map.models import Location, LocationCredit
 from map.services import add_to_credit
 from play_sessions.core import to_club_local
-from play_sessions.models import PlaySession, SessionAttendance, SessionWrapup, WrapupXP
-from play_sessions.services_attendance import save_attendance
+from play_sessions.models import PlaySession, SessionTable, SessionWrapup, WrapupXP
+from play_sessions.services_attendance import SeatTaken, save_table_attendance
+from play_sessions.tables import default_table, table_characters, table_wrapup
 from player_characters.models import Character
 
 
@@ -42,15 +43,23 @@ class WrapupData:
     map_credits: list[tuple[Location, str]] = field(default_factory=list)
 
 
-def save_wrapup(session: PlaySession, by, data: WrapupData) -> SessionWrapup:
-    """Atomic service function to save a wrap-up."""
+def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> SessionWrapup:
+    """Atomic service function to save one table's wrap-up.
+
+    With no table, the session's default (club) table is used.
+    """
     if session.cancelled:
         raise WrapupError("Cannot wrap up a cancelled session.")
 
-    # Lock session row; refuse an active wrap-up
-    session = PlaySession.objects.select_for_update().get(pk=session.pk)
-    if session.wrapups.filter(undone_at__isnull=True).exists():
-        raise WrapupExists("A wrap-up already exists for this session.")
+    table = table or default_table(session)
+    if table.session_id != session.pk:
+        raise WrapupError("That table belongs to another session.")
+
+    # Lock the table row; refuse an active wrap-up for this table
+    session = PlaySession.objects.get(pk=session.pk)
+    table = SessionTable.objects.select_for_update().get(pk=table.pk)
+    if table_wrapup(table) is not None:
+        raise WrapupExists("This table is already wrapped up.")
 
     # Validate before any write
     club = session.club
@@ -95,38 +104,41 @@ def save_wrapup(session: PlaySession, by, data: WrapupData) -> SessionWrapup:
             # Attendance: if data.played not empty, save attendance
             if data.played:
                 played_pks = {c.pk for c, p in data.played.items() if p}
-                save_attendance(session, played_pks, by, club)
+                try:
+                    save_table_attendance(table, played_pks, by)
+                except SeatTaken as exc:
+                    raise WrapupError(str(exc)) from exc
 
-            # Read back who played
-            played = set(
-                SessionAttendance.objects.filter(session=session, played=True).values_list(
-                    "character_id", flat=True
-                )
-            )
+            # Read back who played at this table
+            played = set(table_characters(table).values_list("pk", flat=True))
 
             # Any character in loot, xp, or points not in played raises WrapupError
             for character in data.loot.keys():
                 if character.pk not in played:
-                    raise WrapupError(f"{character} did not play in this session.")
+                    raise WrapupError(f"{character} did not play at this table.")
             for character in data.xp.keys():
                 if character.pk not in played:
-                    raise WrapupError(f"{character} did not play in this session.")
+                    raise WrapupError(f"{character} did not play at this table.")
             for character in data.points.keys():
                 if character.pk not in played:
-                    raise WrapupError(f"{character} did not play in this session.")
+                    raise WrapupError(f"{character} did not play at this table.")
             if data.map_credits and not played:
                 raise WrapupError("Mark who played first.")
 
             # Create the SessionWrapup
             wrapup = SessionWrapup.objects.create(
                 session=session,
+                table=table,
                 created_by=by,
             )
 
-            # Recap
+            # Recap: the table's own; the club table also keeps the session recap
             if data.recap is not None:
-                session.recap = data.recap
-                session.save(update_fields=["recap", "updated"])
+                table.recap = data.recap
+                table.save(update_fields=["recap"])
+                if table.is_default:
+                    session.recap = data.recap
+                    session.save(update_fields=["recap", "updated"])
 
             # Day and note
             day = to_club_local(club, session.starts_at).date()
@@ -180,7 +192,7 @@ def save_wrapup(session: PlaySession, by, data: WrapupData) -> SessionWrapup:
                 add_to_credit(location, kind, characters, date=day)
 
     except IntegrityError as exc:
-        raise WrapupExists("A wrap-up already exists for this session (race condition).") from exc
+        raise WrapupExists("This table is already wrapped up (race condition).") from exc
 
     return wrapup
 

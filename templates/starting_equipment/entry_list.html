@@ -1,5 +1,5 @@
 {% extends "starting_equipment/base.html" %}
-{% load loot_tags %}
+{% load coins loot_tags %}
 {% block title %}{{ page_title }} - {{ club.name }}{% endblock %}
 
 {% block body %}
@@ -32,7 +32,7 @@
       <td class="text-end">{{ entry.coins_cp }}</td>
       <td>
         {% for line in entry.lines.all %}
-        {{ line.quantity }}&times; {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% if line.is_choice %} (choice: {{ line.choice_group }}){% endif %}
+        {{ line.quantity }}&times; {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% if line.is_choice %} (choice: {{ line.choice_group }}{% if line.choice_option %}, option {{ line.choice_option }}{% endif %}){% endif %}{% if line.coins_cp %} + {{ line.coins_cp|coins }}{% endif %}
         {% loot_preview line.item as loot_rows %}
         {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
         {% if not forloop.last %}, {% endif %}
@@ -45,7 +45,7 @@
       <td class="text-end">{{ entry.coins_cp }}</td>
       <td>
         {% for line in entry.lines.all %}
-        {{ line.quantity }}&times; {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% if line.is_choice %} (choice: {{ line.choice_group }}){% endif %}
+        {{ line.quantity }}&times; {% include "items/_item_name.html" with item=line.item %}{% if line.item.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% if line.is_choice %} (choice: {{ line.choice_group }}{% if line.choice_option %}, option {{ line.choice_option }}{% endif %}){% endif %}{% if line.coins_cp %} + {{ line.coins_cp|coins }}{% endif %}
         {% loot_preview line.item as loot_rows %}
         {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
         {% if not forloop.last %}, {% endif %}

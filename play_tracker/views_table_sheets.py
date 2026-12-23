@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
-from accounts.permissions import club_member_required
+from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_queryset
 from character_build.build import preload_builds
 from play_sessions.models import AttendanceHint, PlayerRSVP, PlaySession, SessionAttendance
@@ -70,6 +70,8 @@ def table_sheets(request, club_slug):
             "characters": rows,
             "ticked": ticked,
             "session": session,
+            "can_roster": is_club_admin(request.user, request.club)
+            or is_game_master(request.user, request.club),
         },
     )
 

@@ -84,3 +84,29 @@ def table_characters(table):
 def table_link(name, table):
     url = reverse(_LINKS[name], args=[table.session.club.slug, table.session_id])
     return f"{url}?table={table.pk}"
+
+
+def table_recaps(session):
+    """Return each table's non-empty recap with its GM's name, club table first.
+
+    The club table's text is the session recap, which the older forms still write.
+    GM notes are never read.
+    """
+    recaps = []
+    for table in tables_for(session):
+        text = table.recap
+        if table.is_default:
+            text = session.recap or text
+        text = (text or "").strip()
+        if not text:
+            continue
+        recaps.append(
+            {
+                "table_id": table.pk,
+                "is_default": table.is_default,
+                "label": table.label,
+                "gm_name": table.gm.display_name if table.gm_id else "",
+                "text": text,
+            }
+        )
+    return recaps

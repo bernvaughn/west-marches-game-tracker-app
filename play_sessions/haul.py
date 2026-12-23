@@ -9,6 +9,7 @@ from ledger.coins import format_coins
 from ledger.models import LedgerEntry, LedgerLine
 
 from .models import SessionWrapup, WrapupXP
+from .tables import table_wrapup
 
 
 def _narrow(queryset, owner, character):
@@ -33,34 +34,35 @@ def _parts(row):
     return parts
 
 
-def rows(session, *, owner=None, character=None):
-    """One dict per character in the active wrap-up, by name. Fixed query count."""
-    wrapup = (
-        SessionWrapup.objects.filter(session=session, undone_at__isnull=True)
-        .prefetch_related(
-            Prefetch(
-                "ledger_entries",
-                _narrow(
-                    LedgerEntry.objects.select_related("character").prefetch_related(
-                        Prefetch("lines", LedgerLine.objects.select_related("item"))
-                    ),
-                    owner,
-                    character,
+def rows(session, *, owner=None, character=None, table=None):
+    """One dict per character in the active wrap-ups, by name. Fixed query count.
+
+    Reads every active wrap-up of the session, or only the one of `table`.
+    """
+    wrapups = SessionWrapup.objects.filter(session=session, undone_at__isnull=True)
+    if table is not None:
+        active = table_wrapup(table)
+        wrapups = wrapups.filter(pk=active.pk if active else None)
+    wrapups = wrapups.prefetch_related(
+        Prefetch(
+            "ledger_entries",
+            _narrow(
+                LedgerEntry.objects.select_related("character").prefetch_related(
+                    Prefetch("lines", LedgerLine.objects.select_related("item"))
                 ),
+                owner,
+                character,
             ),
-            Prefetch(
-                "point_entries",
-                _narrow(DowntimePointEntry.objects.select_related("character"), owner, character),
-            ),
-            Prefetch(
-                "xp_awards",
-                _narrow(WrapupXP.objects.select_related("character"), owner, character),
-            ),
-        )
-        .first()
+        ),
+        Prefetch(
+            "point_entries",
+            _narrow(DowntimePointEntry.objects.select_related("character"), owner, character),
+        ),
+        Prefetch(
+            "xp_awards",
+            _narrow(WrapupXP.objects.select_related("character"), owner, character),
+        ),
     )
-    if wrapup is None:
-        return []
     by_character = {}
 
     def row(char):
@@ -68,16 +70,17 @@ def rows(session, *, owner=None, character=None):
             char.pk, {"character": char, "coins": 0, "items": {}, "xp": 0, "points": 0}
         )
 
-    for entry in wrapup.ledger_entries.all():
-        r = row(entry.character)
-        for line in entry.lines.all():
-            r["coins"] += line.coins or 0
-            if line.item_id:
-                r["items"][line.item] = r["items"].get(line.item, 0) + line.quantity
-    for entry in wrapup.point_entries.all():
-        row(entry.character)["points"] += entry.delta
-    for award in wrapup.xp_awards.all():
-        row(award.character)["xp"] += award.amount
+    for wrapup in wrapups:
+        for entry in wrapup.ledger_entries.all():
+            r = row(entry.character)
+            for line in entry.lines.all():
+                r["coins"] += line.coins or 0
+                if line.item_id:
+                    r["items"][line.item] = r["items"].get(line.item, 0) + line.quantity
+        for entry in wrapup.point_entries.all():
+            row(entry.character)["points"] += entry.delta
+        for award in wrapup.xp_awards.all():
+            row(award.character)["xp"] += award.amount
     result = []
     for r in sorted(by_character.values(), key=lambda r: r["character"].name.lower()):
         r["items"] = list(r["items"].items())

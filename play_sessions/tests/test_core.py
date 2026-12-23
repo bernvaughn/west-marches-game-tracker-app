@@ -201,6 +201,7 @@ def test_features_content():
         "attendance",
         "report",
         "wrapup",
+        "tables",
         "recap",
         "settings",
         "rumours",

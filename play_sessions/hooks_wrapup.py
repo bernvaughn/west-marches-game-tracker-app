@@ -16,7 +16,7 @@ from newsletter.access import newsletter_available
 from newsletter.models import NewsletterIssue
 
 from . import core
-from .models import PlaySession
+from .models import PlaySession, SessionTable
 
 
 def wrapup_session(club, now):
@@ -41,6 +41,19 @@ def wrapup_session(club, now):
         .order_by("-effective_end", "-id")
         .first()
     )
+
+
+def _session_wrapped(session):
+    """True when every table with seats is Done, or any table is Done when none has seats."""
+    from . import tables
+
+    rows = list(SessionTable.objects.filter(session=session))
+    if not rows:
+        return session.wrapups.filter(undone_at__isnull=True).exists()
+    seated = [t for t in rows if tables.table_characters(t).exists()]
+    if seated:
+        return all(tables.table_state(t) == tables.DONE for t in seated)
+    return any(tables.table_state(t) == tables.DONE for t in rows)
 
 
 def wrapup_status(club, session):
@@ -106,7 +119,7 @@ def wrapup_status(club, session):
         ).exists()
     )
 
-    wrapped = session.wrapups.filter(undone_at__isnull=True).exists()
+    wrapped = _session_wrapped(session)
     wrapup_url = reverse("play_sessions:wrapup", args=[club.slug, session.pk])
 
     # Newsletter row - only when newsletter feature is available
@@ -217,17 +230,25 @@ def wrapup_status(club, session):
     }
 
 
-def wrapup_button(club, session, now):
+def wrapup_button(club, session, now, user=None):
     """Return the header button for the session page, or None.
 
     None for a cancelled session or one that has not started. Does not call
-    wrapup_status, so it costs one query.
+    wrapup_status. A user with a table in the session gets their own table.
     """
     if session.cancelled or session.starts_at > now:
         return None
-    wrapped = session.wrapups.filter(undone_at__isnull=True).exists()
+    from . import tables
+
+    mine = tables.my_table(user, session) if user is not None else None
+    if mine is not None:
+        wrapped = tables.table_state(mine) == tables.DONE
+        url = tables.table_link("wrapup", mine)
+    else:
+        wrapped = _session_wrapped(session)
+        url = reverse("play_sessions:wrapup", args=[club.slug, session.pk])
     return {
-        "url": reverse("play_sessions:wrapup", args=[club.slug, session.pk]),
+        "url": url,
         "label": "See wrap-up" if wrapped else "Wrap up this session",
         "wrapped": wrapped,
     }
