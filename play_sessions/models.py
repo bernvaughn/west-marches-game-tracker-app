@@ -316,6 +316,7 @@ class Rumour(models.Model):
     )
     created = models.DateTimeField(auto_now_add=True)
     closed = models.BooleanField(default=False, db_default=False)
+    is_starter = models.BooleanField(default=False, db_default=False)
 
     objects = ClubScopedManager()
 
