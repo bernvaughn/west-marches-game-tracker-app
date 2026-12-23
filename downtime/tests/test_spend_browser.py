@@ -444,10 +444,5 @@ def test_win_shows_cards_and_counts_purse(transactional_db, live_server, width):
                 for card in result.locator(".wm-reward-card").all():
                     box = card.bounding_box()
                     assert box["width"] <= width
-            expect(
-                page.locator("#app-modal .wm-next-job, #app-modal .wm-next-job-inline")
-            ).to_have_count(
-                page.locator("#app-modal .wm-next-job, #app-modal .wm-next-job-inline").count()
-            )
         finally:
             browser.close()
