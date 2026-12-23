@@ -220,7 +220,7 @@ def fanfare_title(quest_names: list[str]) -> str:
     """The fanfare heading for a single or a multi-quest celebration."""
     if len(quest_names) == 1:
         return f"Quest complete: {quest_names[0]}"
-    return f"Quests complete: {', '.join(quest_names)}"
+    return f"{len(quest_names)} quests complete"
 
 
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
@@ -1186,7 +1186,7 @@ def check_turn_in_all(w: Walker) -> int:
         and page.evaluate("location.pathname") == BOARD_PATH,
     )
     page.wait_for_load_state("networkidle")
-    expected_toast = f"✦ Aria Windrunner turned in 2 quests: {MAPS} (5 gp), {TORCHES} (3 gp)"
+    expected_toast = "✦ Aria Windrunner turned in 2 quests."
     toast = w.toast_text()
     w.ck(
         "'Turn in all' toast",

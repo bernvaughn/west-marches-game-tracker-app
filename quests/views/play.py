@@ -401,13 +401,15 @@ def turn_in_all(request, club_slug):
 
     if completed:
         # One toast listing every quest with its rewards.
-        parts = []
+        quest_lines = []
         for quest in completed:
             rows = _reward_rows(quest)
             labels = [row["label"] for row in rows]
             reward_summary = ", ".join(labels) if labels else "no reward"
-            parts.append(f"{quest.name} ({reward_summary})")
-        toast_message = f"✦ {character.name} turned in {len(completed)} quests: " + ", ".join(parts)
+            quest_lines.append({"name": quest.name, "gave": reward_summary})
+        # The celebration panel lists each quest and reward, so the toast stays short
+        # and never covers a reward card on a phone.
+        toast_message = f"✦ {character.name} turned in {len(completed)} quests."
         if not htmx:
             messages.success(request, toast_message, extra_tags="toast-success")
 
@@ -417,6 +419,7 @@ def turn_in_all(request, club_slug):
             request.session["quest_celebration"] = {
                 "club": request.club.slug,
                 "quests": names,
+                "quest_lines": quest_lines,
                 "quest": quests_joined,
                 "character": character.name,
                 **rewards,
