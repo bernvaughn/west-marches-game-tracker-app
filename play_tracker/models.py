@@ -114,3 +114,65 @@ class PlayCopyChange(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.play_copy_id} {self.kind} at {self.at}"
+
+
+class RosterRow(models.Model):
+    """What a GM tracks for one table row: initiative, hit points, conditions and notes.
+
+    ``table_key`` 0 is the whole session. Else it holds the pk of a session table. A row
+    belongs to a character or to a guest slot (1..4), never both. It never changes a sheet.
+    """
+
+    club_path = "session__club"
+
+    session = models.ForeignKey(
+        "play_sessions.PlaySession", on_delete=models.CASCADE, related_name="roster_rows"
+    )
+    table_key = models.PositiveIntegerField(default=0, db_default=0)
+    character = models.ForeignKey(
+        "player_characters.Character",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="roster_rows",
+    )
+    guest_slot = models.PositiveSmallIntegerField(null=True, blank=True)
+    label = models.CharField(max_length=60, blank=True)
+    initiative_roll = models.SmallIntegerField(null=True, blank=True)
+    current_hp = models.SmallIntegerField(null=True, blank=True)
+    conditions = models.JSONField(default=list, blank=True)
+    notes = models.CharField(max_length=200, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    objects = ClubScopedQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "table_key", "character"],
+                condition=models.Q(character__isnull=False),
+                name="roster_row_unique_character",
+            ),
+            models.UniqueConstraint(
+                fields=["session", "table_key", "guest_slot"],
+                condition=models.Q(guest_slot__isnull=False),
+                name="roster_row_unique_guest",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(character__isnull=False, guest_slot__isnull=True)
+                    | models.Q(character__isnull=True, guest_slot__isnull=False)
+                ),
+                name="roster_row_character_xor_guest",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Roster row {self.character_id or f'g{self.guest_slot}'} ({self.session_id})"

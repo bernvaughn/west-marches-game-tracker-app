@@ -1,13 +1,13 @@
-{% load coins downtime_points accounts_tags character_tags %}
+{% load explain coins downtime_points accounts_tags character_tags %}
 <div role="tabpanel" id="sheet-tab-overview-panel" aria-labelledby="sheet-tab-overview" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "overview" and not t.active %} hidden{% endif %}{% endfor %}>
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-combat">
     <h2 class="wm-sheet-box-title" id="sheet-combat">Combat</h2>
     <dl class="wm-sheet-stats wm-sheet-combat">
-      <div class="wm-sheet-stat"><dt>AC</dt><dd>{% if combat.ac is not None %}{{ combat.ac }}{% else %}&mdash;{% endif %}</dd></div>
-      <div class="wm-sheet-stat"><dt>Max HP</dt><dd>{% if combat.max_hp is not None %}{{ combat.max_hp }}{% else %}&mdash;{% endif %}</dd></div>
-      <div class="wm-sheet-stat"><dt>Passive Perception</dt><dd>{{ passive_perception }}</dd></div>
-      <div class="wm-sheet-stat"><dt>Initiative</dt><dd>{{ initiative }}</dd></div>
-      <div class="wm-sheet-stat wm-sheet-stat-wide"><dt>XP</dt><dd>{% if character.xp is not None %}{{ character.xp }}{% else %}&mdash;{% endif %}{% include "player_characters/characters/_xp_progress.html" %}</dd></div>
+      <div class="wm-sheet-stat"><dt>AC {% explain "ac" %}</dt><dd>{% if combat.ac is not None %}{{ combat.ac }}{% else %}&mdash;{% endif %}</dd></div>
+      <div class="wm-sheet-stat"><dt>Max HP {% explain "hp" %}</dt><dd>{% if combat.max_hp is not None %}{{ combat.max_hp }}{% else %}&mdash;{% endif %}</dd></div>
+      <div class="wm-sheet-stat"><dt>Passive Perception {% explain "passive_perception" %}</dt><dd>{{ passive_perception }}</dd></div>
+      <div class="wm-sheet-stat"><dt>Initiative {% explain "initiative" %}</dt><dd>{{ initiative }}</dd></div>
+      <div class="wm-sheet-stat wm-sheet-stat-wide"><dt>XP {% explain "xp" %}</dt><dd>{% if character.xp is not None %}{{ character.xp }}{% else %}&mdash;{% endif %}{% include "player_characters/characters/_xp_progress.html" %}</dd></div>
       {% if can_view %}{% feature_on "downtime" %}{% downtime_balance character as dt_points %}{% downtime_play_url club as dt_play_url %}
       <div class="wm-sheet-stat wm-sheet-stat-wide"><dt>Downtime points</dt><dd>{{ dt_points }}
         <div class="wm-sheet-point-actions">

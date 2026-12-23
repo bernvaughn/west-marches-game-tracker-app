@@ -1,8 +1,8 @@
-{% load static play_copy_tags %}
+{% load static play_copy_tags explain %}
 {% url 'play_tracker:act' request.club.slug copy.pk as act_url %}
 {% url 'play_tracker:undo' request.club.slug copy.pk as undo_url %}
 <section id="pc-hp" class="wm-sheet-box wm-sheet-full wm-pc-hp" aria-labelledby="pc-hp-title">
-  <h3 id="pc-hp-title" class="wm-sheet-box-title">Hit points</h3>
+  <h3 id="pc-hp-title" class="wm-sheet-box-title">Hit points {% explain "hp" %}</h3>
   <p class="wm-pc-hp-value" data-pc-hp>{{ state.hp }}{% if tracker.max_hp is not None %} of {{ tracker.max_hp }}{% endif %}</p>
   <form method="post" action="{{ act_url }}" class="wm-pc-hp-form" data-pc-act data-pc-hp-form>
     {% csrf_token %}
