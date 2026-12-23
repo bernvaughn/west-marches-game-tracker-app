@@ -1,0 +1,3 @@
+summary = "On a phone, the club ledger shows the first 10 entries. Tap \"Show all\" for the rest, and tap \"Deaths and archives\" or \"Downtime points\" to open that part."
+audience = "gm"
+stories = ["U904"]

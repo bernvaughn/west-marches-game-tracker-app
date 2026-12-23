@@ -241,6 +241,22 @@ def _magic_slots(character):
     return slots
 
 
+FLASH_SESSION_KEY = "sheet_flash_items"
+
+
+def mark_row_flash(request, character, item_pks):
+    """Remember which inventory rows to flash on the next render of the sheet."""
+    request.session[FLASH_SESSION_KEY] = {"character": character.pk, "items": list(item_pks)}
+
+
+def pop_row_flash(request, character):
+    """Return the item ids marked for this character, and forget them."""
+    data = request.session.pop(FLASH_SESSION_KEY, None)
+    if data and data.get("character") == character.pk:
+        return data.get("items", [])
+    return []
+
+
 def inventory_context(request, character, shared):
     """Return the keys of the inventory tab."""
     club = request.club
@@ -273,6 +289,7 @@ def inventory_context(request, character, shared):
         "unweighted_names": unweighted_names,
         "over_capacity": over_capacity(total_hundredths, capacity_hundredths),
         "junk": junk,
+        "flash_item_pks": pop_row_flash(request, character),
         "notes": _item_notes(character),
         "quest_needs": quest_needs,
         "shop_listed": shop_listed,
