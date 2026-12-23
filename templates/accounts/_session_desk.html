@@ -32,6 +32,10 @@
   </section>
   {% endif %}
 
+  {% if session_desk.session_day %}
+  {% include "play_sessions/_session_day_card.html" with day=session_desk.session_day %}
+  {% endif %}
+
   <section class="wm-session-desk__after">
     <h3>After the session</h3>
     {% if session_desk.wrapup %}

@@ -3,7 +3,7 @@ from django.urls import reverse
 
 from accounts.models import Membership
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1035")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1051")]
 
 
 def url(notice):

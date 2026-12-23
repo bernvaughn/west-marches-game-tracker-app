@@ -252,6 +252,7 @@ def lookup_background(club, name: str) -> Background:
 
 MAX_LINE_QUANTITY = 99
 MAX_CHOICE_GROUP = 50
+MAX_CHOICE_OPTION = 50
 
 
 def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[dict]:
@@ -261,11 +262,14 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
         club: The club.
         lines: List of line dicts. Each must have exactly one of item_id (int)
             or item_ref (str matching TEMP_ID_RE). quantity 1-99. Optional
-            choice_group (str, max 50 chars, blank means fixed).
+            choice_group (str, max 50 chars, blank means fixed), choice_option
+            (str, max 50 chars, only with a choice_group) and coins_cp (int,
+            0 to MAX_INT).
         allow_refs: Whether to allow item_ref (for bundle children).
 
     Returns:
-        Cleaned list of line dicts with keys: item_id | item_ref, quantity, choice_group.
+        Cleaned list of line dicts with keys: item_id | item_ref, quantity, and choice_group,
+        choice_option, coins_cp when set.
 
     Raises:
         ChangeInvalid: On any validation failure.
@@ -288,7 +292,8 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
         items = Item.objects.for_club(club).filter(pk__in=item_ids)
         item_map = {item.pk: item for item in items}
 
-    seen_groups: dict[str, set[tuple]] = {}  # choice_group -> set of ("id", pk) / ("ref", ref)
+    # choice_group -> set of (choice_option, ("id", pk) / ("ref", ref))
+    seen_groups: dict[str, set[tuple]] = {}
     cleaned = []
 
     for idx, line in enumerate(lines):
@@ -322,6 +327,29 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
                 f"Line {idx}: choice_group must be at most {MAX_CHOICE_GROUP} characters"
             )
 
+        # choice_option: optional string, max 50 chars, only on a choice line
+        choice_option = line.get("choice_option")
+        if choice_option is None:
+            choice_option = ""
+        if not isinstance(choice_option, str):
+            raise ChangeInvalid(f"Line {idx}: choice_option must be a string")
+        choice_option = choice_option.strip()
+        if len(choice_option) > MAX_CHOICE_OPTION:
+            raise ChangeInvalid(
+                f"Line {idx}: choice_option must be at most {MAX_CHOICE_OPTION} characters"
+            )
+        if choice_option and not choice_group:
+            raise ChangeInvalid(f"Line {idx}: choice_option needs a choice_group")
+
+        # coins_cp: optional whole number of copper, 0 or more
+        line_coins = line.get("coins_cp")
+        if line_coins is None:
+            line_coins = 0
+        if not is_int(line_coins):
+            raise ChangeInvalid(f"Line {idx}: coins_cp must be an integer")
+        if line_coins < 0 or line_coins > MAX_INT:
+            raise ChangeInvalid(f"Line {idx}: coins_cp must be between 0 and {MAX_INT}")
+
         # item_id validation (int check happens before any DB lookup)
         if has_id:
             item_id = line["item_id"]
@@ -345,11 +373,13 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
             else:
                 line_key = ("ref", line["item_ref"])
             group_items = seen_groups.setdefault(choice_group, set())
-            if line_key in group_items:
-                raise ChangeInvalid(
-                    f"Line {idx}: item appears twice in choice group '{choice_group}'"
+            dup_key = (choice_option, line_key)
+            if dup_key in group_items:
+                where = (
+                    f"option '{choice_option}' of choice group" if choice_option else "choice group"
                 )
-            group_items.add(line_key)
+                raise ChangeInvalid(f"Line {idx}: item appears twice in {where} '{choice_group}'")
+            group_items.add(dup_key)
 
         cleaned_line = {"quantity": qty}
         if has_id:
@@ -358,13 +388,25 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
             cleaned_line["item_ref"] = line["item_ref"]
         if choice_group:
             cleaned_line["choice_group"] = choice_group
+        if choice_option:
+            cleaned_line["choice_option"] = choice_option
+        if line_coins:
+            cleaned_line["coins_cp"] = line_coins
         cleaned.append(cleaned_line)
 
-    # Verify each choice group has 2+ lines (id or ref lines both count)
+    # Verify each choice group has 2+ options. A line with no option is an option itself.
     for group_name in seen_groups:
-        count = sum(1 for line in cleaned if line.get("choice_group") == group_name)
+        group_lines = [line for line in cleaned if line.get("choice_group") == group_name]
+        if len(group_lines) < 2:
+            raise ChangeInvalid(
+                f"Choice group '{group_name}' needs at least 2 lines (has {len(group_lines)})"
+            )
+        named = {line["choice_option"] for line in group_lines if line.get("choice_option")}
+        count = len(named) + sum(1 for line in group_lines if not line.get("choice_option"))
         if count < 2:
-            raise ChangeInvalid(f"Choice group '{group_name}' needs at least 2 lines (has {count})")
+            raise ChangeInvalid(
+                f"Choice group '{group_name}' needs at least 2 options (has {count})"
+            )
 
     return cleaned
 
@@ -406,7 +448,7 @@ def entry_snapshot(entry, spec: EntrySpec) -> dict:
     """Snapshot an entry (class or background) for comparison.
 
     Returns dict with: min_level, max_level, coins_cp, name (class/background name),
-    lines: sorted list of {item_id, quantity, choice_group}.
+    lines: ordered list of {item_id, quantity, choice_group, choice_option, coins_cp}.
     """
     name_obj = getattr(entry, spec.name_field)
     name = name_obj.name if name_obj else ""
@@ -418,6 +460,8 @@ def entry_snapshot(entry, spec: EntrySpec) -> dict:
                 "item_id": line.item_id,
                 "quantity": line.quantity,
                 "choice_group": line.choice_group,
+                "choice_option": line.choice_option,
+                "coins_cp": line.coins_cp,
             }
         )
 
@@ -447,14 +491,31 @@ def entries_equal(a: dict, b: dict) -> bool:
     if a.get("gold_option_cp") != b.get("gold_option_cp"):
         return False
 
-    # Compare lines as sorted lists
-    a_lines = sorted(
-        a.get("lines", []), key=lambda x: (x.get("choice_group", ""), x.get("item_id", 0))
-    )
-    b_lines = sorted(
-        b.get("lines", []), key=lambda x: (x.get("choice_group", ""), x.get("item_id", 0))
-    )
-    return a_lines == b_lines
+    # Compare lines as sorted lists. Snapshots stored before the option and
+    # line coins existed lack those keys; default them.
+    def norm(lines):
+        out = [
+            {
+                "item_id": x.get("item_id", 0),
+                "quantity": x.get("quantity"),
+                "choice_group": x.get("choice_group", ""),
+                "choice_option": x.get("choice_option", ""),
+                "coins_cp": x.get("coins_cp", 0),
+            }
+            for x in lines
+        ]
+        return sorted(
+            out,
+            key=lambda x: (
+                x["choice_group"],
+                x["choice_option"],
+                x["item_id"] or 0,
+                x["quantity"] or 0,
+                x["coins_cp"],
+            ),
+        )
+
+    return norm(a.get("lines", [])) == norm(b.get("lines", []))
 
 
 def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
@@ -503,6 +564,8 @@ def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
                 quantity=line_data["quantity"],
                 is_choice=bool(choice_group),
                 choice_group=choice_group,
+                choice_option=line_data.get("choice_option", ""),
+                coins_cp=line_data.get("coins_cp", 0),
             )
     return entry
 
@@ -670,6 +733,8 @@ def _build_block(
                 "quantity": line.quantity,
                 "choice_group": line.choice_group,
                 "is_choice": line.is_choice,
+                "choice_option": line.choice_option,
+                "coins_text": format_cp(line.coins_cp) if line.coins_cp else "",
             }
         )
     return {

@@ -3,6 +3,7 @@
 from abc import ABC
 from typing import TYPE_CHECKING
 
+from django.db.models import Exists, OuterRef
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone
@@ -14,7 +15,7 @@ from accounts.scoping import club_queryset
 from core.request_memo import memo
 from downtime import services as downtime_services
 from items.magic_types import MagicType
-from items.models import Item
+from items.models import Item, ItemTag
 from ledger.models import LedgerEntry
 from ledger.services import available_items
 from map.models import HexMap
@@ -39,6 +40,7 @@ PROVIDER_FEATURES: dict[str, str] = {
     "last_session": "sessions",
     "newsletter": "newsletter",
     "goal": "goals",
+    "session_day": "sessions",
 }
 
 
@@ -53,13 +55,18 @@ def provider_enabled(provider, club) -> bool:
     return feature_enabled(club, feature_key)
 
 
+def is_magic_consumable(item: Item) -> bool:
+    """Return True when the item's magic type is Potion or Scroll."""
+    return item.magic_type in (MagicType.POTION, MagicType.SCROLL)
+
+
 def is_consumable(item: Item) -> bool:
     """Check if item is consumable.
 
     An item is consumable when its magic type is Potion or Scroll, or when it
     has a tag named "consumable" (ignoring case). Quantity never decides.
     """
-    if item.magic_type in (MagicType.POTION, MagicType.SCROLL):
+    if is_magic_consumable(item):
         return True
     return any(tag.name.lower() == "consumable" for tag in item.tags.all())
 
@@ -181,8 +188,10 @@ class ConsumablesDashboardProvider(BaseDashboardProvider):
         if not item_ids:
             return []
 
-        # Single query to load all items
-        items = Item.objects.filter(pk__in=item_ids).prefetch_related("tags")
+        # Single query to load all items. The tag test is a subquery, so no tag rows load.
+        # It matches `is_consumable`: a tag named "consumable", ignoring case.
+        tagged = ItemTag.objects.filter(items=OuterRef("pk"), name__iexact="consumable")
+        items = Item.objects.filter(pk__in=item_ids).annotate(has_consumable_tag=Exists(tagged))
         item_map = {item.pk: item for item in items}
 
         # Build result preserving order of have
@@ -191,7 +200,7 @@ class ConsumablesDashboardProvider(BaseDashboardProvider):
             if qty <= 0:
                 continue
             item = item_map.get(item_id)
-            if item and is_consumable(item):
+            if item and (item.has_consumable_tag or is_magic_consumable(item)):
                 rows.append((item, qty))
         return rows
 
@@ -256,6 +265,30 @@ def _uncredited_tiles(club, character):
         ("get_uncredited_tiles", club.pk, character.pk),
         lambda: get_uncredited_tiles(club, character),
     )
+
+
+class SessionDayDashboardProvider(BaseDashboardProvider):
+    """Session day card for a guest GM with an open table."""
+
+    key = "session_day"
+    order = 4
+    template = "play_sessions/_session_day_dashboard.html"
+
+    def _day(self, request, club):
+        from accounts.session_desk import memo_session_day
+        from play_sessions.table_access import guest_tables
+
+        tables = list(guest_tables(request.user, club))
+        if not tables:
+            return None
+        sessions = [table.session for table in tables]
+        return memo_session_day(request.user, club, sessions, key="guest")
+
+    def get_context(self, request: HttpRequest, club, character, membership) -> dict:
+        return {"day": self._day(request, club)}
+
+    def should_show(self, request: HttpRequest, club, character, membership) -> bool:
+        return self._day(request, club) is not None
 
 
 class MapDashboardProvider(BaseDashboardProvider):

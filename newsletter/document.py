@@ -48,11 +48,11 @@ def item(key, title, detail=""):
 
 
 def apply_selection(doc, selection):
-    """Apply a selection to a document: drop keys, add a "From the GM" section.
+    """Apply a selection to a document: drop keys, add a "From the game master" section.
 
     Items whose key is in selection["dropped"] are removed from every section.
     Each entry in selection["custom"] becomes an item with key "custom:<id>"
-    in a new "From the GM" section appended at the end.
+    in a new "From the game master" section appended at the end.
     """
     dropped = set(selection.get("dropped", []))
     for sec in doc["sections"]:
@@ -63,7 +63,7 @@ def apply_selection(doc, selection):
         gm_items = [
             item(f"custom:{entry.get('id', '')}", entry.get("text", "")) for entry in custom
         ]
-        doc["sections"].append(section("gm", "From the GM", gm_items))
+        doc["sections"].append(section("gm", "From the game master", gm_items))
     return doc
 
 

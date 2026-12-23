@@ -106,7 +106,7 @@ def test_sheet_shows_slot_state_item_and_decline_note(club, login, player):
 
     assert "Magic starting items" in content
     assert "Pick an item" in content
-    assert "Waiting for an admin to decide" not in content
+    assert "Waiting for a club admin to decide" not in content
     assert "Picked" in content
     assert magic_item.name in content
     assert "Too powerful for a starting item" in content
@@ -123,7 +123,7 @@ def test_sheet_shows_requested_slot_as_waiting_on_admin(club, login, player):
     response = client.get(detail_url(club, character))
     assert response.status_code == 200
     content = response.content.decode()
-    assert "Waiting for an admin to decide" in content
+    assert "Waiting for a club admin to decide" in content
     assert "Waiting on" not in content
     assert "wm-badge--warning" in content
 
@@ -150,7 +150,7 @@ def test_sheet_legacy_request_rows_still_show(club, login, player, item):
     assert item.name in content
     assert "2" in content
     assert "Need for survival" in content
-    assert "Waiting for an admin to decide" in content
+    assert "Waiting for your game master to decide" in content
 
 
 def test_sheet_empty_state_when_no_slots(club, login, player):

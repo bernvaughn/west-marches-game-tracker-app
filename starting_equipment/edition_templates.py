@@ -96,6 +96,8 @@ def _copy_custom_entries(old, new, report: EditionTemplateReport) -> None:
                 quantity=ln.quantity,
                 is_choice=ln.is_choice,
                 choice_group=ln.choice_group,
+                choice_option=ln.choice_option,
+                coins_cp=ln.coins_cp,
             )
             for ln in lines
         )
@@ -124,6 +126,8 @@ def _copy_custom_entries(old, new, report: EditionTemplateReport) -> None:
                 quantity=ln.quantity,
                 is_choice=ln.is_choice,
                 choice_group=ln.choice_group,
+                choice_option=ln.choice_option,
+                coins_cp=ln.coins_cp,
             )
             for ln in lines
         )

@@ -5,6 +5,7 @@ from django.db import transaction
 from agent_access.mcp.limits import MAX_INT
 from character_options.models import Background
 from items.models import Item
+from ledger.coins import format_coins
 from starting_equipment.models import (
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
@@ -162,9 +163,13 @@ def _line_text(club, line: dict) -> str:
     else:
         name = str(item_ref)
     text = f"{line.get('quantity', 1)}× {name}"
+    if line.get("coins_cp"):
+        text = f"{text} (+{format_coins(line['coins_cp'])})"
     group = line.get("choice_group")
     if group:
-        text = f'choice "{group}": {text}'
+        option = line.get("choice_option")
+        label = f'choice "{group}" option "{option}"' if option else f'choice "{group}"'
+        text = f"{label}: {text}"
     return text
 
 
@@ -199,6 +204,8 @@ def _build_unsaved_entry(club, template_id, bg_name, coins_cp, lines_data, gold_
             quantity=line_data["quantity"],
             is_choice=bool(line_data.get("choice_group")),
             choice_group=line_data.get("choice_group", ""),
+            choice_option=line_data.get("choice_option", ""),
+            coins_cp=line_data.get("coins_cp", 0),
         )
         lines.append(line)
     return (entry, lines)

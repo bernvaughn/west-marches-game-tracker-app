@@ -23,6 +23,7 @@
     </tbody>
   </table></div>
   <button class="btn btn-primary no-print" type="submit">{% include "components/icon.html" with name="printer" %} Print table sheets</button>
+  {% if can_roster %}<button class="btn btn-outline-primary no-print" type="submit" formaction="{% if session %}{% url 'play_tracker:roster' club.slug session.pk %}{% else %}{% url 'play_tracker:roster_paper' club.slug %}{% endif %}">Open table roster</button>{% endif %}
 </form>
 {% else %}
 {% include "components/empty_state.html" with text="No characters." %}

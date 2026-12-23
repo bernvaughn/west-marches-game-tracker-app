@@ -11,6 +11,7 @@ from django.urls import reverse
 from core.request_memo import memo
 from play_sessions.core import to_club_local
 from play_sessions.models import PlaySession, SessionAttendance
+from play_sessions.tables import table_recaps
 
 MILESTONES = ((1, "First steps"), (5, "Regular"), (10, "Veteran"), (25, "Legend"))
 NEW_DAYS = 7
@@ -208,6 +209,7 @@ def build(club, membership, character, now):
             "local_start": to_club_local(club, session.starts_at) if session.starts_at else None,
             "detail_url": detail_url,
             "recap": session.recap,
+            "recaps": table_recaps(session),
         },
         "played_as": played_as,
         "attendance_pending": attendance_pending,

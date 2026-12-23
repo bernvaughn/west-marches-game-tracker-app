@@ -1,5 +1,5 @@
 {% comment %}_dashboard_last_session: Last session card for the player dashboard.
-   Context: provider_context.last_session {session: {title, local_start, detail_url, recap},
+   Context: provider_context.last_session {session: {title, local_start, detail_url, recap, recaps},
                          played_as, attendance_pending, tally, milestones, next_milestone, streak, streak_is_best}{% endcomment %}
 {% load accounts_tags %}
 {% load play_sessions_tags %}
@@ -25,11 +25,14 @@
     </div>
 
     <div class="last-session-recap wm-prose mb-3">
-      {% if provider_context.last_session.session.recap %}
-        {{ provider_context.last_session.session.recap|linebreaks }}
-      {% else %}
+      {% for entry in provider_context.last_session.session.recaps %}
+        {% if forloop.revcounter0 or not forloop.first or not entry.is_default %}
+          <h3 class="h6 mb-1">{{ entry.gm_name|default:entry.label }}</h3>
+        {% endif %}
+        {{ entry.text|linebreaks }}
+      {% empty %}
         {% include "components/empty_state.html" with compact=True icon="journal-text" text="No recap yet. The game master writes one after the session." %}
-      {% endif %}
+      {% endfor %}
     </div>
 
     <div class="last-session-played mb-2">

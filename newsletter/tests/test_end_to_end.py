@@ -395,7 +395,7 @@ def test_member_newsletter_keyboard_and_print(
         masthead = page.locator(".newsletter-masthead")
         expect(masthead.get_by_role("heading", level=1)).to_contain_text(nl_session.title)
         custom = page.locator("#section-gm")
-        expect(custom.get_by_role("heading", level=2)).to_have_text("From the GM")
+        expect(custom.get_by_role("heading", level=2)).to_have_text("From the game master")
         expect(custom.get_by_role("list").get_by_role("listitem")).to_have_text("Bring a lantern.")
         assert page.evaluate("document.documentElement.scrollWidth") == 360
 

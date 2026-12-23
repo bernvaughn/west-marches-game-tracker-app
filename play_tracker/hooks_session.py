@@ -11,7 +11,8 @@ def _visible(request, session):
 
 def _context(request, session):
     url = reverse("play_tracker:table_sheets", args=[request.club.slug])
-    return {"table_sheets_url": f"{url}?session={session.pk}"}
+    roster_url = reverse("play_tracker:roster", args=[request.club.slug, session.pk])
+    return {"table_sheets_url": f"{url}?session={session.pk}", "roster_url": roster_url}
 
 
 def register():

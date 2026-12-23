@@ -81,7 +81,7 @@ class TestApplySelection:
         )
         gm = [s for s in result["sections"] if s["key"] == "gm"]
         assert len(gm) == 1
-        assert gm[0]["heading"] == "From the GM"
+        assert gm[0]["heading"] == "From the game master"
         assert gm[0]["items"] == [item("custom:c1", "A custom line.")]
 
 
