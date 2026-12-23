@@ -195,6 +195,7 @@ def _check_offer(offer, user):
 
 
 def accept_offer(offer, user):
+    from play_sessions.new_character_points import grant_new_character_points
     from player_characters.models import Character
     from player_characters.xp_levels import base_xp
 
@@ -213,13 +214,14 @@ def accept_offer(offer, user):
             if locked.character_name:
                 require_room(locked.club, "characters")
                 level = locked.club.starting_level if locked.club.require_starting_level else None
-                Character.objects.create(
+                character = Character.objects.create(
                     club=locked.club,
                     owner=membership,
                     name=locked.character_name,
                     level=level,
                     xp=base_xp(level),
                 )
+                grant_new_character_points(character, user)
             _decide(locked, Status.APPROVED, user)
             offer.status = locked.status
             return membership

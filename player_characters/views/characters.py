@@ -36,6 +36,7 @@ from core.sorting import sort_from_request
 from downtime.models import DowntimePointEntry
 from ledger.models import LedgerLine
 from play_sessions.last_session import last_played_subquery
+from play_sessions.new_character_points import grant_new_character_points
 from player_characters.classes import prefetch_classes
 from sandbox.conf import demo_mode
 from sandbox.player_rules import existing_character, grant_starting_points
@@ -334,7 +335,7 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
 
 
 def finish_new_character(request, club, character):
-    """Grant demo points, apply starting equipment and end at the next setup step.
+    """Grant starting points, apply starting equipment and end at the next setup step.
 
     Exactly what the tail of ``CreateView.post`` used to do, so the guided
     steps and the full form finish identically.
@@ -343,6 +344,7 @@ def finish_new_character(request, club, character):
         character_ac.method.switch(character, "worked", getattr(request, "membership", None))
     if demo_mode():
         grant_starting_points(character, request.user)
+    grant_new_character_points(character, request.user)
     template = StartingEquipmentTemplate.objects.filter(club=club, is_active=True).first()
     if needs_choices(character, template):
         # Something to decide: send the player to pick before granting gear.

@@ -9,6 +9,7 @@ from accounts import invites
 from accounts.invites import InviteError
 from accounts.models import ClubInviteLink, JoinRequest, Membership, User
 from accounts.plan_limits import LimitReached
+from downtime.models import DowntimePointEntry
 from player_characters.models import Character
 
 pytestmark = pytest.mark.django_db
@@ -273,6 +274,15 @@ def test_accept_offer_makes_member_and_character(club, club_admin):
     assert Character.objects.filter(club=club, owner=m, name="Hero").exists()
     offer.refresh_from_db()
     assert offer.status == "approved" and offer.decided_by == user
+
+
+@pytest.mark.story("U919")
+def test_accept_offer_gives_the_character_starting_points(club, club_admin):
+    user = make_user()
+    offer = invites.offer_by_email(club, user.email, created_by=club_admin, character_name="Hero")
+    invites.accept_offer(offer, user)
+    entry = DowntimePointEntry.objects.get(character__name="Hero", character__club=club)
+    assert entry.delta == 2 and entry.created_by == user
 
 
 @pytest.mark.story("U558")
