@@ -24,6 +24,7 @@ class HexMap(models.Model):
     club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="hex_maps")
     name = models.CharField(max_length=200)
     archived = models.BooleanField(default=False)
+    is_starter = models.BooleanField(default=False, db_default=False)
 
     objects = ClubScopedManager()
 
@@ -89,6 +90,7 @@ class Location(models.Model):
     revealed_to_club = models.BooleanField(
         "Shown to the whole club", default=False, db_default=False
     )
+    is_starter = models.BooleanField(default=False, db_default=False)
 
     objects = ClubScopedManager()
 
