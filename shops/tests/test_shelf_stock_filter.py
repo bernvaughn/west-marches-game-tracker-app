@@ -104,9 +104,12 @@ def test_need_cue_when_dearer(login, view_url, club, shop, always_open, characte
     record(character, "award", [Line(coins=50)])  # 50 cp available
     stock_rows(shop, [(rope, 2)])  # 100 cp price
     c = login(character.owner.user)
-    body = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    raw = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    body = visible_text(coin_plain(raw))
     assert "Need 5 sp more" in body
-    assert 'data-afford="0"' in body
+    need = raw.split('class="wm-shop-need"')[1].split("</span>\n", 1)[0]
+    assert "wm-coin-unit" in need
+    assert 'data-afford="0"' in raw
 
 
 def test_no_cue_when_affordable(login, view_url, club, shop, always_open, rich_character, torch):

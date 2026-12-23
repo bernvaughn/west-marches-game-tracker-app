@@ -221,3 +221,11 @@ def test_htmx_finishing_gift_shows_met_bars(login, player, goal, rich, item):
     assert r.status_code == 200
     assert "This goal is finished" in html
     assert "wm-goal-bar--met" in html and 'data-goal-to="100"' in html
+
+
+@pytest.mark.story("U986")
+def test_goal_progress_coin_line_has_unit_markup(login, player, goal, rich):
+    r = hx_post(login, player, goal, rich, coins_gp="2", coins_2="0")
+    html = r.content.decode()
+    line = html.split('class="wm-goal-need-count"')[1].split("</span></span>", 1)[0]
+    assert line.count("wm-coin-unit") >= 2
