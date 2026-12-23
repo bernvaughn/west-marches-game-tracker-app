@@ -21,13 +21,15 @@ from starting_equipment.models import (
 
 
 def _line_dicts(lines) -> list[dict[str, Any]]:
-    """Serialize entry lines as {item_id, item_name, quantity, choice_group}."""
+    """Serialize entry lines with item, quantity, choice group, option and line coins."""
     return [
         {
             "item_id": line.item_id,
             "item_name": line.item.name,
             "quantity": line.quantity,
             "choice_group": line.choice_group,
+            "choice_option": line.choice_option,
+            "coins_cp": line.coins_cp,
         }
         for line in lines
     ]
@@ -82,7 +84,9 @@ def list_starting_equipment(ctx, template: str = "") -> dict[str, Any]:
       in name order.
 
     Both entry tables list `lines` as `item_id`, `item_name`, `quantity`, and
-    `choice_group` (blank for a fixed line), ordered by choice group and id.
+    `choice_group` (blank for a fixed line), `choice_option` (the kit a choice line
+    belongs to, blank when it is its own option) and `coins_cp` (coins the line
+    adds when granted), ordered by choice group and id.
 
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
