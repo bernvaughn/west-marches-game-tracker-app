@@ -224,6 +224,7 @@
     {% endif %}
     <form class="wm-form" method="post" action="{% url 'agent_access:change_edit' club.slug change.pk %}">
       {% csrf_token %}
+      <input type="hidden" name="revision" value="{{ change.revision }}">
       {% for f in fields %}
         <div class="mb-3">
           <label class="form-label" for="{{ f.input_id }}">{{ f.label }}</label>
@@ -260,6 +261,7 @@
     <p>This change has child proposals. Bundle parents cannot be edited; edit each child on its own page.</p>
     <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_approve' club.slug change.pk %}">
       {% csrf_token %}
+      <input type="hidden" name="revision" value="{{ change.revision }}">
       <button class="btn btn-outline-success wm-agent-approve" type="submit">Approve</button>
     </form>
     <form class="wm-form d-inline mt-2" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">
@@ -270,6 +272,7 @@
     <p class="text-muted">This kind cannot be edited from the review page.</p>
     <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_approve' club.slug change.pk %}">
       {% csrf_token %}
+      <input type="hidden" name="revision" value="{{ change.revision }}">
       <button class="btn btn-outline-success wm-agent-approve" type="submit">Approve</button>
     </form>
     <form class="wm-form d-inline mt-2" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">

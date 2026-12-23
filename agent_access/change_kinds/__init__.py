@@ -10,6 +10,7 @@ from .base import (
     ChangeKind,
     ChangeNotApplicable,
     ChangeNotUndoable,
+    ChangeStale,
     DiffRow,
 )
 
@@ -159,6 +160,7 @@ __all__ = [
     "ChangeInvalid",
     "ChangeKind",
     "ChangeNotApplicable",
+    "ChangeStale",
     "ChangeNotUndoable",
     "DiffRow",
     "register",

@@ -311,3 +311,52 @@ def test_active_token_shows_active_badge(gm_client, club):
 
     # Should show Active badge
     assert "Active" in html
+
+
+def _use_rows(conn):
+    return TokenAuditLog.objects.filter(connection=conn, action=TokenAuditLog.Action.USE).count()
+
+
+@pytest.mark.story("U958")
+def test_revoked_token_writes_no_use_row(gm_client, club, mcp):
+    secret = secret_of(create(gm_client, club))
+    conn = AgentConnection.objects.get()
+    assert gm_client.post(revoke_url(club, conn.pk)).status_code == 302
+    status, _ = mcp(secret, "whoami")
+    assert status == 401
+    assert _use_rows(conn) == 0
+
+
+@pytest.mark.story("U958")
+def test_inactive_user_token_writes_no_use_row(gm_client, club, mcp, game_master):
+    secret = secret_of(create(gm_client, club))
+    conn = AgentConnection.objects.get()
+    User.objects.filter(pk=game_master.pk).update(is_active=False)
+    status, _ = mcp(secret, "whoami")
+    assert status == 401
+    assert _use_rows(conn) == 0
+
+
+@pytest.mark.story("U958")
+def test_expired_token_writes_expire_row_and_no_use_row(gm_client, club, mcp):
+    from django.utils import timezone
+
+    secret = secret_of(create(gm_client, club))
+    conn = AgentConnection.objects.get()
+    AgentConnection.objects.filter(pk=conn.pk).update(
+        expires_at=timezone.now() - timedelta(minutes=1)
+    )
+    status, _ = mcp(secret, "whoami")
+    assert status == 401
+    assert _use_rows(conn) == 0
+    expire = TokenAuditLog.objects.filter(connection=conn, action=TokenAuditLog.Action.EXPIRE)
+    assert expire.count() == 1
+
+
+@pytest.mark.story("U958")
+def test_live_token_writes_one_use_row(gm_client, club, mcp):
+    secret = secret_of(create(gm_client, club))
+    conn = AgentConnection.objects.get()
+    status, _ = mcp(secret, "whoami")
+    assert status == 200
+    assert _use_rows(conn) == 1

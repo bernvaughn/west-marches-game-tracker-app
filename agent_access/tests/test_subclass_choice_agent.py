@@ -21,7 +21,7 @@ def admin_connection(club):
 def _post(client, user, view, club, change):
     client.force_login(user)
     url = reverse(f"agent_access:{view}", kwargs={"club_slug": club.slug, "pk": change.pk})
-    return client.post(url, {})
+    return client.post(url, {"revision": type(change).objects.get(pk=change.pk).revision})
 
 
 def _feature(name):

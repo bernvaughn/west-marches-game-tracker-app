@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.dashboard_providers import get_provider
+from accounts.features import set_feature
 from accounts.models import Club, Membership, User
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimePointEntry
@@ -177,7 +178,8 @@ def test_provider_attributes(club, player, character, login):
 
 @pytest.mark.django_db
 @pytest.mark.story("U173")
-def test_hidden_when_no_session_and_no_rows(club, player, character, login):
+def test_hidden_when_no_session_and_no_rows(club, player, character, login, club_features_off):
+    club_features_off(club, "shops")
     content = _dashboard_get(login, player, club).content.decode()
     root = re.search(r'<div\s+id="dashboard-card-ready"[^>]*>', content)
     assert root and re.search(r"\shidden\s*(>|\s)", root.group(0))
@@ -295,7 +297,7 @@ def test_downtime_row_pending_then_done(club, player, character, downtime_action
     result = _ready_result(club, player, character)
     row = next((row for row in result["rows"] if row["key"] == "downtime"), None)
     assert row is not None
-    assert row["label"] == "Spend points on a downtime action"
+    assert row["label"] == "Spend your downtime points"
     assert row["done"] is False
 
     # Spend the points through the real helper
@@ -876,6 +878,7 @@ def test_dashboard_partial_ready(club, player, character, login):
 
     # An empty card still returns 200 (hidden root) so htmx can swap it.
     club2 = Club.objects.create(name="Empty", slug="empty")
+    set_feature(club2, "shops", False)
     user2 = User.objects.create_user("e@example.com", password="pw", display_name="E")
     membership2 = Membership.objects.create(user=user2, club=club2)
     eria = Character.objects.create(
@@ -1468,7 +1471,10 @@ def test_ready_card_root_disinherits_swap(club, player, character, potions_on, l
 
 @pytest.mark.django_db
 @pytest.mark.story("U692")
-def test_optional_row_absent_without_potions(club, player, character, monkeypatch, login):
+def test_optional_row_absent_without_potions(
+    club, player, character, monkeypatch, login, club_features_off
+):
+    club_features_off(club, "shops")
     monkeypatch.setattr("accounts.dashboard_ready.has_healing_potions", lambda *a: False)
     assert _ready_result(club, player, character)["optional_rows"] == []
     content = _dashboard_get(login, player, club).content.decode()
@@ -1489,3 +1495,81 @@ def test_info_stats_row_worked_ac_counts_as_set(club, player, character):
     result = _ready_result(club, player, character)
     row = next((r for r in result["rows"] if r["key"] == "info_stats"), None)
     assert row is None or "AC" not in row["detail"]
+
+
+# ---------------------------------------------------------------------------
+# Town pointer row and downtime row (U924)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U924")
+def test_town_row_points_at_the_town_and_is_not_a_todo(club, player, character):
+    result = _ready_result(club, player, character)
+    (row,) = result["pointer_rows"]
+    assert row["label"] == "Visit the Town"
+    assert row["detail"].startswith("You have ")
+    assert row["url"] == reverse("shops:index", args=[club.slug])
+    assert result["total"] == 0
+    assert not any(r["key"] == "town" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U924")
+def test_town_row_absent_when_shops_off(club, player, character, club_features_off):
+    club_features_off(club, "shops")
+    assert _ready_result(club, player, character)["pointer_rows"] == []
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U924")
+def test_downtime_row_follows_the_balance(club, player, character):
+    result = _ready_result(club, player, character)
+    assert not any(r["key"] == "downtime" for r in result["rows"])
+    downtime_services.award([character], 2, note="test", by=player)
+    row = next(r for r in _ready_result(club, player, character)["rows"] if r["key"] == "downtime")
+    assert row["label"] == "Spend your downtime points"
+    assert row["detail"] == "You have 2 downtime points."
+    assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U924")
+def test_downtime_row_is_first_and_hidden_when_downtime_off(
+    club, player, character, club_features_off
+):
+    _upcoming_session(club)
+    downtime_services.award([character], 1, note="test", by=player)
+    rows = _ready_result(club, player, character)["rows"]
+    assert rows[0]["key"] == "downtime"
+    assert any(r["key"] == "rsvp" for r in rows)
+    club_features_off(club, "downtime")
+    rows = _ready_result(club, player, character)["rows"]
+    assert not any(r["key"] == "downtime" for r in rows)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U924")
+def test_dashboard_shows_town_before_downtime(club, player, character):
+    downtime_services.award([character], 1, note="test", by=player)
+    html = _dashboard_partial_html(club, player)
+    assert html.index("Visit the Town") < html.index("Spend your downtime points")
+
+
+def _dashboard_partial_html(club, player):
+    from django.test import Client
+
+    client = Client()
+    client.force_login(player)
+    resp = client.get(reverse("accounts:dashboard_partial", args=[club.slug, "ready"]))
+    assert resp.status_code == 200
+    return resp.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U924")
+def test_junk_tiles_hidden_without_junk(club, player, character, login):
+    content = login(player).get(reverse("accounts:player_dashboard", args=[club.slug]))
+    html = content.content.decode()
+    assert "Junk Items" not in html
+    assert "Junk Value" not in html

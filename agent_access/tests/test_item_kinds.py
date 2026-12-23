@@ -21,7 +21,9 @@ def call_view(client):
         client.force_login(user)
         url = reverse(f"agent_access:{view_name}", kwargs={"club_slug": club_slug, "pk": pk})
         if method == "post":
-            return client.post(url, data or {})
+            return client.post(
+                url, {"revision": ProposedChange.objects.get(pk=pk).revision, **(data or {})}
+            )
         return client.get(url)
 
     return _call

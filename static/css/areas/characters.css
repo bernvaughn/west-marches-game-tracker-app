@@ -579,6 +579,20 @@
 .wm-spell-tally { justify-content: space-between; }
 .wm-spell-tally-list { display: flex; flex-wrap: wrap; gap: var(--wm-space-1) var(--wm-space-3); }
 .wm-spell-tally-list .is-over { color: var(--wm-warning); font-weight: 600; }
+@media (max-width: 575.98px) {
+  .wm-spell-tally { flex-wrap: nowrap; }
+  .wm-spell-tally-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+  .wm-spell-tally-list li { flex: 0 0 auto; }
+  .wm-spell-tally-list strong { display: block; }
+  .wm-spell-tally > form { flex: 0 0 auto; }
+}
 
 /* Sheet tabs: the alerts, the tab bar and the active panel stack with one gap. */
 .wm-sheet-alerts:has(> *) { margin-bottom: var(--wm-space-3); }

@@ -1,0 +1,3 @@
+summary = "Approve now tells you when an agent changed a proposal after you opened it, and shows the new content first."
+audience = "admin"
+stories = ["U954"]

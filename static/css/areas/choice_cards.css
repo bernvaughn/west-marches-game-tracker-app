@@ -1,0 +1,109 @@
+/* Choice cards: the deck screen. Tokens only. */
+
+.wm-choice-progress__bar {
+  display: flex;
+  gap: var(--wm-space-1);
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wm-choice-seg {
+  flex: 1;
+  height: 0.5rem;
+  border-radius: var(--wm-radius-sm);
+  background: var(--wm-border);
+}
+
+.wm-choice-seg--done { background: var(--wm-success); }
+.wm-choice-seg--aside { background: var(--wm-coin-dot-gp); }
+.wm-choice-seg--todo { background: var(--wm-border); }
+
+.wm-choice-seg--now {
+  height: 0.875rem;
+  background: var(--wm-accent);
+  outline: 2px solid var(--wm-text);
+  outline-offset: 1px;
+}
+
+.wm-choice-progress__count {
+  margin: var(--wm-space-1) 0 0;
+  font-size: 0.875rem;
+}
+
+.wm-deck-card {
+  position: relative;
+  margin: var(--wm-space-3) var(--wm-space-2) var(--wm-space-2) 0;
+  padding: var(--wm-space-3);
+  background: var(--wm-surface-raised);
+  border: 1px solid var(--wm-coin-dot-gp);
+  border-radius: var(--wm-radius-lg);
+  box-shadow: var(--wm-shadow-1);
+  z-index: 0;
+}
+
+.wm-deck-card__back {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--wm-surface-raised);
+  border: 1px solid var(--wm-coin-dot-gp);
+  border-radius: var(--wm-radius-lg);
+}
+
+.wm-deck-card__back:nth-of-type(1) {
+  inset: 0 calc(-1 * var(--wm-space-1)) calc(-1 * var(--wm-space-1)) 0;
+}
+
+.wm-deck-card__back:nth-of-type(2) {
+  z-index: -2;
+  inset: 0 calc(-1 * var(--wm-space-2)) calc(-1 * var(--wm-space-2)) 0;
+}
+
+.wm-deck-card__source {
+  margin: 0;
+  color: var(--wm-coin-gp);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.wm-deck-card__name {
+  margin: var(--wm-space-1) 0;
+  font-family: var(--wm-font-heading);
+}
+
+.wm-deck-card__count {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.wm-choice-piles {
+  display: grid;
+  gap: var(--wm-space-2);
+  margin: var(--wm-space-3) 0;
+}
+
+.wm-choice-pile {
+  padding: var(--wm-space-2);
+  border: 2px dashed var(--wm-coin-dot-gp);
+  border-radius: var(--wm-radius-lg);
+}
+
+.wm-choice-pile__title {
+  margin: 0 0 var(--wm-space-1);
+  color: var(--wm-coin-gp);
+  font-size: 1rem;
+}
+
+.wm-choice-pile__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-1);
+}
+
+/* Wide layout */
+
+/* Motion */
+
+/* Reduced motion */
