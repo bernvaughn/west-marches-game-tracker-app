@@ -17,16 +17,24 @@ pytestmark = [
     "width,scheme",
     [(390, "light"), (390, "dark"), (1280, "light"), (1280, "dark")],
 )
-def test_locked_milestone_contrast_and_border(live_server, club, player, width, scheme):
+def test_locked_milestone_contrast_and_border(live_server, club, width, scheme):
     """Verify 4.5:1 contrast and dashed border for locked milestone chips
     at 390 px and 1280 px in light/dark mode."""
     # Seed demo data
     call_command("seed_demo", verbosity=0)
 
-    # Log in as player
+    # Get demo club
+    from accounts.models import Club
+    demo_club = Club.objects.get(slug="demo")
+
+    # Log in as demo user alice
     from tests.browser import session_cookie
 
-    session_id = session_cookie(player)
+    # Get demo user alice
+    from accounts.tests.conftest import _user
+    demo_alice = _user("alice@demo.com", "Alice Demo")
+
+    session_id = session_cookie(demo_alice)
 
     # Navigate to dashboard
     with sync_playwright() as pw:
@@ -38,7 +46,7 @@ def test_locked_milestone_contrast_and_border(live_server, club, player, width, 
         page = context.new_page()
         try:
             page.goto(
-                live_server.url + reverse("accounts:player_dashboard", args=[club.slug])
+                live_server.url + reverse("accounts:player_dashboard", args=[demo_club.slug])
             )
             page.wait_for_load_state("networkidle")
 
@@ -86,10 +94,17 @@ def test_locked_milestone_contrast_and_border(live_server, club, player, width, 
                         "dashed" not in earned_style
                     ), f"Earned badge should not have dashed border, got {earned_style}"
 
-            # Run axe accessibility check for color-contrast
+            # Run axe accessibility check for color-contrast on both milestone card and RSVP row
             from tests.axe import assert_no_axe_violations
 
+            # Check milestone card
             assert_no_axe_violations(page, ["color-contrast"])
+
+            # Check RSVP row
+            coming_up_row = page.locator("#dashboard-card-next_session .coming-up-row--next")
+            if coming_up_row.count() > 0:
+                rsvp_row = coming_up_row.first
+                assert_no_axe_violations(rsvp_row, ["color-contrast"])
 
         finally:
             browser.close()
