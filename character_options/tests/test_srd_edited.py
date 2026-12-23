@@ -208,7 +208,12 @@ class _FormReader(HTMLParser):
             self._textarea = None
         elif tag == "form" and self._in_form:
             self._in_form = False
-            if "name" in self.data and "csrfmiddlewaretoken" in self.data and len(self.data) > 3:
+            if (
+                not self.found
+                and "name" in self.data
+                and "csrfmiddlewaretoken" in self.data
+                and len(self.data) > 3
+            ):
                 self.found = self.data
 
 
