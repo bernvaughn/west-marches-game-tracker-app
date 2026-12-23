@@ -40,6 +40,7 @@ PROVIDER_FEATURES: dict[str, str] = {
     "last_session": "sessions",
     "newsletter": "newsletter",
     "goal": "goals",
+    "session_day": "sessions",
 }
 
 
@@ -264,6 +265,30 @@ def _uncredited_tiles(club, character):
         ("get_uncredited_tiles", club.pk, character.pk),
         lambda: get_uncredited_tiles(club, character),
     )
+
+
+class SessionDayDashboardProvider(BaseDashboardProvider):
+    """Session day card for a guest GM with an open table."""
+
+    key = "session_day"
+    order = 4
+    template = "play_sessions/_session_day_dashboard.html"
+
+    def _day(self, request, club):
+        from accounts.session_desk import memo_session_day
+        from play_sessions.table_access import guest_tables
+
+        tables = list(guest_tables(request.user, club))
+        if not tables:
+            return None
+        sessions = [table.session for table in tables]
+        return memo_session_day(request.user, club, sessions, key="guest")
+
+    def get_context(self, request: HttpRequest, club, character, membership) -> dict:
+        return {"day": self._day(request, club)}
+
+    def should_show(self, request: HttpRequest, club, character, membership) -> bool:
+        return self._day(request, club) is not None
 
 
 class MapDashboardProvider(BaseDashboardProvider):
