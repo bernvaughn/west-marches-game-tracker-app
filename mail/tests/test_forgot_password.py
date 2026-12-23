@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth.password_validation import password_validators_help_text_html
 from django.contrib.sessions.models import Session
 from django.test import override_settings
 from django.urls import reverse
@@ -422,6 +423,8 @@ class TestResetPasswordView:
         )
         assert response.status_code == 200
         content = response.content.decode()
+        # The rules list names the same rules; count only the error text.
+        content = content.replace(str(password_validators_help_text_html()), "")
         # Token should not be consumed
         assert peek(raw, "password_reset") is not None
         # Each error message should appear only once
@@ -854,3 +857,14 @@ class TestEmailTemplates:
         assert "Your password was changed" in subject
         assert "reset" not in text.lower()
         assert "reset" not in html.lower()
+
+
+@pytest.mark.story("U925")
+@pytest.mark.django_db
+def test_reset_page_lists_password_rules(client, test_user):
+    raw = issue("password_reset", test_user)
+    response = client.get(reverse("mail_public:reset_password", args=[raw]))
+    body = response.content.decode()
+    assert str(password_validators_help_text_html()) in body
+    assert 'aria-describedby="id_password_helptext"' in body
+    assert 'id="id_password_helptext"' in body

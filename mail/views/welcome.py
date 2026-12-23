@@ -1,7 +1,10 @@
 """Welcome email views: public set-password and club admin show-link."""
 
 from django.contrib import messages
-from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.password_validation import (
+    password_validators_help_text_html,
+    validate_password,
+)
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -58,7 +61,12 @@ def welcome_set_password(request, token):
     club = peeked.club
 
     if request.method == "GET":
-        ctx = {"valid": True, "token": token, "club": club}
+        ctx = {
+            "valid": True,
+            "password_rules": password_validators_help_text_html(),
+            "token": token,
+            "club": club,
+        }
         response = render(request, "mail/welcome_set_password.html", ctx)
         add_never_cache_headers(response)
         return response
@@ -68,7 +76,13 @@ def welcome_set_password(request, token):
     confirm = request.POST.get("confirm", "")
 
     if password != confirm:
-        ctx = {"valid": True, "token": token, "error": "Passwords do not match.", "club": club}
+        ctx = {
+            "valid": True,
+            "password_rules": password_validators_help_text_html(),
+            "token": token,
+            "error": "Passwords do not match.",
+            "club": club,
+        }
         response = render(request, "mail/welcome_set_password.html", ctx)
         add_never_cache_headers(response)
         return response
@@ -79,7 +93,13 @@ def welcome_set_password(request, token):
     except ValidationError as e:
         # Deduplicate messages while preserving order
         error = " ".join(dict.fromkeys(e.messages))
-        ctx = {"valid": True, "token": token, "error": error, "club": club}
+        ctx = {
+            "valid": True,
+            "password_rules": password_validators_help_text_html(),
+            "token": token,
+            "error": error,
+            "club": club,
+        }
         response = render(request, "mail/welcome_set_password.html", ctx)
         add_never_cache_headers(response)
         return response
