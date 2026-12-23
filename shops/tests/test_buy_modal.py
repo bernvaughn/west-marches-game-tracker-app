@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from items.models import Item
 from ledger.models import LedgerEntry
+from ledger.services import Line, coin_balance, record
 from shops.models import ShopStock
 from shops.services import sell_price
 
@@ -393,3 +394,32 @@ def test_buy_sentence_exact_for_zero_left(club, shop, always_open, character, pl
     record(character, "award", [Line(coins=5000)])
     body = login(player).get(url(club, shop, potion_stock), **HX).content.decode()
     assert text(body).count("1 Healing potion for 50 gp. You will have 0 gp left.") == 1
+
+
+@pytest.mark.story("U962")
+def test_stock_fragment_has_focus_keys_and_heading(
+    club, shop, always_open, stock, rich_character, player, login
+):
+    c = login(player)
+    base = reverse("shops:detail", args=[club.slug, shop.pk])
+    for suffix in ("?view=table", "?view=shelves"):
+        body = c.get(base + suffix, **{"HTTP_HX_REQUEST": "true"}).content.decode()
+        assert f'data-wm-focus-key="stock-{stock.pk}"' in body
+    table = c.get(base + "?view=table").content.decode()
+    assert 'id="shop-stock-heading"' in table
+
+
+@pytest.mark.story("U962")
+def test_stock_fragment_shows_need_hint_after_buy(
+    club, shop, always_open, stock, rich_character, player, login
+):
+    c = login(player)
+    price = sell_price(stock)
+    balance = coin_balance(rich_character)
+    record(rich_character, "adjustment", [Line(coins=-(balance - price))])
+    base = detail_path(club, shop)
+    assert "wm-shop-need" not in c.get(base + "?view=table").content.decode()
+    c.post(url(club, shop, stock), {"quantity": 1}, **hx_from(club, shop))
+    body = c.get(base + "?view=table").content.decode()
+    assert "wm-shop-need" in body
+    assert "Balance:" in body
