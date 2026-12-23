@@ -348,6 +348,8 @@
 .wm-item-card .wm-pill-label { font-size: 0.8em; }
 .wm-item-card .wm-pill-value { font-size: 0.95em; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
 .wm-item-card .wm-pill-label { white-space: nowrap; }
+.wm-item-card-facts { margin: 0 0 0.3em; }
+.wm-item-card-facts p { margin: 0 0 0.15em; }
 .wm-item-card-uses { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em; margin: 0 0 0.4em; }
 .wm-use-circle { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid currentColor; border-radius: 50%; background: transparent; }
 .wm-inline-number { display: inline-block; width: 5em !important; vertical-align: baseline; }

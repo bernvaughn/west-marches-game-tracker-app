@@ -76,6 +76,15 @@ def describe(item, role=None):
     return ""
 
 
+def card_text(item):
+    """Return the AC rule for a printed card: "AC 11 + Dex", "AC 16" or "+2 AC"."""
+    if item.armor_base_ac is not None:
+        return describe(item)
+    if item.ac_bonus:
+        return f"{format_modifier(item.ac_bonus)} AC"
+    return ""
+
+
 def roles_for(item):
     """Return the roles a player can give an item."""
     if item.armor_base_ac is not None:
