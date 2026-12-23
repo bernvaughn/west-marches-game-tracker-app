@@ -9,7 +9,7 @@
 
 {% if parcels %}
 <div class="table-responsive position-relative">
-  <table class="table">
+  <table class="table wm-data-table wm-stack-table wm-parcel-table">
     <thead>
       <tr><th>Name</th><th>Coins per character</th><th>Items</th><th>Updated</th></tr>
     </thead>
@@ -17,13 +17,13 @@
       {% for parcel in parcels %}
       <tr>
         <th scope="row"><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}">{{ parcel.name }}</a><br><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}" class="btn btn-sm btn-outline-secondary mt-1">Edit<span class="visually-hidden"> {{ parcel.name }}</span></a></th>
-        <td>{% if parcel.coins %}{{ parcel.coins|coins }}{% else %}—{% endif %}</td>
-        <td>
+        <td data-label="Coins per character"{% if not parcel.coins %} class="wm-stack-blank"{% endif %}>{% if parcel.coins %}{{ parcel.coins|coins }}{% else %}—{% endif %}</td>
+        <td data-label="Items"{% if not parcel.lines.all %} class="wm-stack-blank"{% endif %}>
           {% for line in parcel.lines.all %}
             <div>{{ line.quantity }} &times; {{ line.item.name }}{% if line.item.retired %} (retired){% endif %}</div>
           {% empty %}—{% endfor %}
         </td>
-        <td>{{ parcel.updated|date }}</td>
+        <td data-label="Updated">{{ parcel.updated|date }}</td>
       </tr>
       {% endfor %}
     </tbody>

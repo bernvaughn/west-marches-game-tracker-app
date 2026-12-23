@@ -15,29 +15,31 @@
       {% if show_town %}data-auto-advance="false"{% endif %}
     >
       <h2>Your starting gear</h2>
-      <div class="wm-chest" aria-hidden="true">
-        <div class="wm-chest__base"></div>
-        <div class="wm-chest__lid"></div>
+      <div data-fanfare data-container-icon="🎒">
+        <div class="wm-fanfare-stage" data-fanfare-stage aria-hidden="true"><span class="wm-fanfare-container-icon">🎒</span></div>
+        <div data-wm-reveal>
+          {% if rows %}
+          <ul class="wm-reward-grid">
+            {% for row in rows %}
+            {% with qty_text=row.qty|stringformat:"s" %}{% with announce="+"|add:qty_text|add:" "|add:row.item.name %}
+            {% include "components/reward_card.html" with item=row.item qty=row.qty coins_cp=0 announce=announce %}
+            {% endwith %}{% endwith %}
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+        {% if coins_cp > 0 %}{% include "components/reward_card.html" with coins_cp=coins_cp %}{% endif %}
+        <div class="wm-reveal-actions d-flex flex-wrap gap-2" data-wm-fanfare-controls>
+          {% if show_town %}
+          <a class="btn btn-primary" data-wm-town href="{{ town_url }}">Go to the Town</a>
+          <a class="btn btn-outline-secondary" data-wm-skip href="{{ next_url }}">Keep building</a>
+          {% else %}
+          <a class="btn btn-outline-secondary" data-wm-skip href="{{ next_url }}">Skip</a>
+          <a class="btn btn-primary" href="{{ next_url }}">{{ next_label }}</a>
+          {% endif %}
+        </div>
       </div>
-      <ul data-wm-reveal>
-        {% for row in rows %}
-        <li data-wm-reveal-item>+{{ row.qty }} {% include "items/_item_name.html" with item=row.item %}</li>
-        {% endfor %}
-      </ul>
-      {% if coins_cp > 0 %}
-      <p data-wm-coins><span data-wm-coins-display aria-hidden="true">{{ coins_cp|coins }}</span></p>
-      {% endif %}
       <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
-      <div class="wm-reveal-actions d-flex flex-wrap gap-2">
-        {% if show_town %}
-        <a class="btn btn-primary" data-wm-town href="{{ town_url }}">Go to the Town</a>
-        <a class="btn btn-outline-secondary" data-wm-skip href="{{ next_url }}">Keep building</a>
-        {% else %}
-        <a class="btn btn-outline-secondary" data-wm-skip href="{{ next_url }}">Skip</a>
-        <a class="btn btn-primary" href="{{ next_url }}">{{ next_label }}</a>
-        {% endif %}
-        <button type="button" class="btn btn-outline-secondary wm-replay" data-wm-replay hidden>Replay</button>
-      </div>
       {% if show_town %}
       <p class="mb-0 mt-2" data-wm-town-coins>You have {{ balance_cp|coins }}.</p>
       {% endif %}
@@ -46,7 +48,7 @@
 </div>
 {% endblock %}
 {% block extra_scripts %}
-<script src="{% static 'js/coin_units.js' %}" defer></script>
+{% include "player_characters/characters/_fanfare_assets.html" %}
 <script src="{% static 'js/starting_coins_animation.js' %}" defer></script>
 <script src="{% static 'js/starting_reveal.js' %}" defer></script>
 {% endblock %}

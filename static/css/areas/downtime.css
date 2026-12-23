@@ -429,3 +429,19 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
 }
 /* U1025: the body buttons are as tall as the footer ones. */
 .wm-chalk-modal :is(.wm-fanfare-replay, .wm-fanfare-sound, .wm-wheel-skip) { min-height: 44px; }
+
+@media (max-width: 575.98px) {
+  .wm-downtime-actions-table.wm-stack-table td:first-child { font-weight: 600; }
+  .wm-downtime-actions-table.wm-stack-table td.num { text-align: left; }
+  .wm-table-scroll .wm-downtime-actions-table.wm-stack-table td.wm-row-actions-cell {
+    position: static;
+    border-left: 0;
+    background-color: transparent;
+    padding-top: var(--wm-space-1);
+    text-align: left;
+  }
+  .wm-table-scroll .wm-downtime-actions-table.wm-stack-table .wm-row-actions .btn {
+    min-width: var(--wm-size-touch);
+    min-height: var(--wm-size-touch);
+  }
+}
