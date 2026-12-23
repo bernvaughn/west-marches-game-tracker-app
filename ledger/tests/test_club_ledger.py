@@ -219,13 +219,18 @@ def test_nav(login, player, game_master, club_admin, club, character):
         # Follow redirect for players (dashboard)
         return login(user).get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
 
-    # One merged "Ledger" link for every role; there is no separate "Club ledger" link.
+    # One merged link for every role; a player reads "History", staff read "Ledger".
     url = f'href="{reverse("ledger:index", args=[club.slug])}"'
     for u in (player, game_master, club_admin):
         menu = menus(u).split('id="site-menu"')[1].split("wm-menu-logout")[0]
         assert menu.count(url) == 1
         assert "Club ledger" not in menu
-        assert ">Ledger<" in re.sub(r"\s+", "", menu)
+        flat = re.sub(r"\s+", "", menu)
+        if u is player:
+            assert ">History<" in flat
+            assert ">Ledger<" not in flat
+        else:
+            assert ">Ledger<" in flat
 
 
 def test_ledger_index_shows_item_names_in_entries(

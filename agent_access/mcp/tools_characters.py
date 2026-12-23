@@ -1,4 +1,4 @@
-"""Agent tool: get a single character's sheet, balance, items and ledger history."""
+"""Agent tool: get a single character's sheet, balance, items and history."""
 
 from typing import Any
 
@@ -34,7 +34,7 @@ def get_character(
     limit: int = 20,
     offset: int = 0,
 ) -> dict[str, Any]:
-    """Get a character's sheet facts, coin balance, items held, and paged ledger history.
+    """Get a character's sheet facts, coin balance, items held, and paged history.
 
     `character_id` must belong to this club. Unknown or other-club id gives the
     same "No character" error.
@@ -51,7 +51,7 @@ def get_character(
     - `coins` (int copper), `coins_formatted` (formatted via format_coins).
     - `items` = list of `{item_id, item_name, quantity}` for items with quantity > 0,
       sorted by item name then id.
-    - `history` = paged ledger entries, newest first. Each entry has:
+    - `history` = paged history entries, newest first. Each entry has:
       `entry_id`, `date` (ISO), `kind`, `note` (blank if entry has a source_message),
       `via_agent` (bool), `reverses_entry_id` (int or null),
       `lines` = list of `{item_id, item_name, quantity, coins, coins_formatted}`.
@@ -80,7 +80,7 @@ def get_character(
       Each pick and each granted feature carries `parts`.
 
     Never returns: owner email, character `description`, `created_by`, `source_message`.
-    Ledger `note` is blanked on entries that have a `source_message` (it may refer
+    A history entry's `note` is blanked on entries that have a `source_message` (it may refer
     to a private message).
     """
     # Club-scoped lookup; missing or other-club id gives the same error

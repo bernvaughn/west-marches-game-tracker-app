@@ -1542,11 +1542,11 @@ def check_sheet_controls(w: Walker) -> None:
             False,
         )
 
-    # 8. "Full ledger" link
-    full_ledger = page.locator('a:has-text("Full ledger")').first
-    if full_ledger.count():
+    # 8. "See all history" link
+    see_all_history = page.locator('a:has-text("See all history")').first
+    if see_all_history.count():
         w.click_nav(
-            full_ledger,
+            see_all_history,
             "sheet: full ledger link",
             re.compile(r"/c/demo/ledger/character/\d+/"),
         )

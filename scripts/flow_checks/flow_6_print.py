@@ -638,7 +638,7 @@ def check_sheet(w: Walker) -> None:
     # Back to sheet
     w.nav_to("My character", SHEET_PATH_RE)
 
-    # History link (toolbar) and Full ledger link (ledger box)
+    # History link (toolbar) and See all history link (ledger box)
     ledger_re = re.compile(r"/c/demo/ledger/character/\d+/")
     w.click_nav(
         w.page.locator('.wm-sheet-toolbar a:text-is("History")').first,
@@ -646,11 +646,11 @@ def check_sheet(w: Walker) -> None:
         ledger_re,
     )
     w.nav_to("My character", SHEET_PATH_RE)
-    full_ledger = w.page.locator('a:text-is("Full ledger")').first
-    if full_ledger.count():
-        w.click_nav(full_ledger, "sheet: Full ledger link", ledger_re)
+    see_all_history = w.page.locator('a:text-is("See all history")').first
+    if see_all_history.count():
+        w.click_nav(see_all_history, "sheet: See all history link", ledger_re)
     else:
-        w.ck("sheet: Full ledger link", "present", "missing", False)
+        w.ck("sheet: See all history link", "present", "missing", False)
     w.nav_to("My character", SHEET_PATH_RE)
 
     check_achievements_card(w)
