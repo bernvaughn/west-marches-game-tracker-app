@@ -99,6 +99,18 @@ def _set_known_device(request, response, user):
     )
 
 
+def _has_pending_picker_items(user):
+    """True when the club picker shows an invitation or a waiting request for this person."""
+    if invites.pending_for_user(user).exists():
+        return True
+    return JoinRequest.objects.filter(
+        user=user,
+        source=JoinRequest.Source.LINK,
+        status=JoinRequest.Status.PENDING,
+        club__archived_at__isnull=True,
+    ).exists()
+
+
 class RateLimitedLoginView(RateLimitMixin, LoginView):
     """Login view with rate limiting.
 
@@ -121,6 +133,18 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
     ratelimit_html_429 = True
     template_name = "registration/login.html"
     authentication_form = CaseInsensitiveEmailAuthenticationForm
+
+    def get_default_redirect_url(self):
+        """Send a person with exactly one club straight to it (a safe next still wins)."""
+        user = self.request.user
+        slugs = list(
+            Membership.objects.current()
+            .filter(user=user, club__archived_at__isnull=True)
+            .values_list("club__slug", flat=True)[:2]
+        )
+        if len(slugs) == 1 and not _has_pending_picker_items(user):
+            return reverse("club_home", args=[slugs[0]])
+        return super().get_default_redirect_url()
 
     def _account_attempts(self):
         return settings.RATELIMIT_LOGIN_ACCOUNT_ATTEMPTS
