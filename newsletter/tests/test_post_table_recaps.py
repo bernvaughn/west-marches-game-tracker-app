@@ -88,3 +88,12 @@ def test_gm_notes_never_appear(client, nl_club, nl_gm, nl_session):
     issue, _ = get_or_create_draft(nl_session, "post")
     freeze(issue, nl_gm.user)
     assert "SECRET NOTE" not in _page(client, nl_gm.user, nl_club, issue)
+
+
+def test_only_non_club_table_recap_is_shown(client, nl_club, nl_gm, nl_session):
+    _second_table(nl_club, nl_session)
+    issue, _ = get_or_create_draft(nl_session, "post")
+    freeze(issue, nl_gm.user)
+    html = _page(client, nl_gm.user, nl_club, issue)
+    assert "Second table found a vault." in html
+    assert "Second GM" in html

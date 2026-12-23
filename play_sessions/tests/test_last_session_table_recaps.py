@@ -75,3 +75,14 @@ def test_default_table_recap_used_when_session_recap_blank(setup):
     table.recap = "On the table."
     table.save()
     assert [r["text"] for r in table_recaps(session)] == ["On the table."]
+
+
+def test_only_non_club_table_recap_is_shown(setup):
+    club, member, char, gm, session, now = setup
+    session.recap = ""
+    session.save()
+    SessionTable.objects.create(session=session, gm=gm, recap="Only the guest wrote.")
+    _ctx, html = _card(club, member, char, now)
+    assert "Only the guest wrote." in html
+    assert "Guest GM" in html
+    assert "No recap yet" not in html
