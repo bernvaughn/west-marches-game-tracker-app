@@ -1,6 +1,25 @@
 {% if bulk_result %}
   {% with total_approved=bulk_result.approved|length total_refused=bulk_result.refused|length %}
     {% if total_approved > 0 or total_refused > 0 %}
+      {% if bulk_result.action == "reject" %}
+        {% with done_count=total_approved|stringformat:"s" refused_count=total_refused|stringformat:"s" done_plural=total_approved|pluralize:"s" %}
+          {% if total_approved > 0 and total_refused == 0 %}
+            {% with msg=done_count|add:" proposal"|add:done_plural|add:" rejected" %}
+              {% include "components/alert.html" with level="success" title="Done" text=msg %}
+            {% endwith %}
+          {% elif total_approved == 0 %}
+            {% with msg=refused_count|add:" could not be rejected" %}
+              {% include "components/alert.html" with level="danger" title="None were rejected" text=msg %}
+            {% endwith %}
+          {% else %}
+            {% with part1=done_count|add:" proposal"|add:done_plural|add:" rejected, " %}
+              {% with msg=part1|add:refused_count|add:" could not be rejected" %}
+                {% include "components/alert.html" with level="warning" title="Partial" text=msg %}
+              {% endwith %}
+            {% endwith %}
+          {% endif %}
+        {% endwith %}
+      {% else %}
       {% if total_approved > 0 and total_refused == 0 %}
         {% with approved_count=total_approved|stringformat:"s" %}
           {% with approved_plural=total_approved|pluralize:"s" %}
@@ -27,6 +46,7 @@
             {% endwith %}
           {% endwith %}
         {% endwith %}
+      {% endif %}
       {% endif %}
 
       {% if bulk_result.approved %}
