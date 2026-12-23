@@ -53,7 +53,9 @@ def combat_box(html):
 def box_values(html):
     box = combat_box(html)
     return {
-        label: re.sub(r"<[^>]+>|\s+", " ", value).replace("&mdash;", "—").strip()
+        re.sub(
+            r"<span class=\"wm-explain-wrap.*?</span></span>", "", label, flags=re.S
+        ).strip(): re.sub(r"<[^>]+>|\s+", " ", value).replace("&mdash;", "—").strip()
         for label, value in re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", box, re.S)
     }
 

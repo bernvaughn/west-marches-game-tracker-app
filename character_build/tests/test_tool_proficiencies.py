@@ -38,7 +38,7 @@ def test_sheet_lists_granted_tools_and_their_sources(hero, login, player):
     response = client.get(url)
     assert response.status_code == 200
     soup = BeautifulSoup(response.content, "html.parser")
-    assert soup.select_one(".wm-build-skills h3:last-of-type").get_text(strip=True) == "Tools"
+    assert soup.select_one(".wm-build-skills > h3:last-of-type").get_text(strip=True) == "Tools"
     assert [
         [part.get_text(strip=True) for part in row.find_all("span")]
         for row in soup.select(".wm-build-tool-list li")

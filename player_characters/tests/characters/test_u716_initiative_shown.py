@@ -55,7 +55,9 @@ def advantage_feat(club, condition="always"):
 def box_values(html):
     box = html.split('id="sheet-combat"', 1)[1].split("</dl>", 1)[0]
     return {
-        label: re.sub(r"<[^>]+>|\s+", " ", value).replace("&mdash;", "—").strip()
+        re.sub(
+            r"<span class=\"wm-explain-wrap.*?</span></span>", "", label, flags=re.S
+        ).strip(): re.sub(r"<[^>]+>|\s+", " ", value).replace("&mdash;", "—").strip()
         for label, value in re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", box, re.S)
     }
 
