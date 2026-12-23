@@ -451,5 +451,7 @@ def test_detail_value_label_marks_the_copper_unit(club, player, character, login
     )
     body = login(player).get(reverse("pets:detail", args=[club.slug, pet.id])).content.decode()
     assert 'title="copper pieces"' in body
-    assert "Value (" in body
+    label = body.split("Value (")[1].split(")</dt>")[0]
+    assert 'class="wm-coin-unit"' in label
+    assert 'title="copper pieces"' in label
     assert '<dd class="col-sm-9">100</dd>' in body

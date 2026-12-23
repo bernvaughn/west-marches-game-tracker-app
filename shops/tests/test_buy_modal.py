@@ -436,7 +436,7 @@ def test_buy_zero_left_marks_the_gold_unit(club, shop, always_open, character, p
     potion_stock = ShopStock.objects.create(shop=shop, item=potion, quantity=2)
     record(character, "award", [Line(coins=5000)])
     raw = login(player).get(url(club, shop, potion_stock), **HX).content.decode()
-    after = raw.split("wm-buy-after")[1].split("</span> left")[0]
+    after = raw.split('wm-buy-after">')[1].split("</span> left")[0]
     assert 'class="wm-coin-unit"' in after
     assert 'title="gold pieces"' in after
-    assert after.count("0 ") >= 1
+    assert coin_plain(after) == "0 gp"

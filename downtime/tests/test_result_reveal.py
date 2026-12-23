@@ -56,3 +56,26 @@ def test_plain_spend_drops_balance_by_cost(login, club, player, character, actio
         f"{character.name} now has <strong>{2 - action.cost}</strong>" in response.content.decode()
     )
     assert services.balance(character) == 2 - action.cost
+
+
+@pytest.mark.story("U986")
+@pytest.mark.parametrize("before", [0, None])
+def test_result_purse_before_marks_the_copper_unit(before):
+    from types import SimpleNamespace
+
+    from django.template.loader import render_to_string
+
+    from ledger.tests.helpers import coin_plain
+
+    html = render_to_string(
+        "downtime/play/_result_body.html",
+        {
+            "entry": SimpleNamespace(coins=50, text="", flavour=""),
+            "coin_before": before,
+            "coin_after": 50,
+        },
+    )
+    span = html.split("<span data-purse-before>")[1].split("</span></span>")[0] + "</span></span>"
+    assert 'class="wm-coin-unit"' in span
+    assert 'title="copper pieces"' in span
+    assert coin_plain(span).replace("<span>", "").count("0 cp") == 1
