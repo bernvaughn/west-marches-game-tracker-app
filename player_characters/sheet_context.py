@@ -327,11 +327,11 @@ def journal_context(request, character, shared):
     }
 
 
-TAB_CONTEXTS = (
-    overview_context,
-    abilities_context,
-    features_context,
-    spells_context,
-    inventory_context,
-    journal_context,
-)
+TAB_CONTEXTS_BY_KEY = {
+    "overview": overview_context,
+    "abilities": abilities_context,
+    "features": features_context,
+    "spells": spells_context,
+    "inventory": inventory_context,
+    "journal": journal_context,
+}

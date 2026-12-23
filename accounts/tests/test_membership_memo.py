@@ -30,6 +30,7 @@ def _count(client, url):
     return response, seen
 
 
+@pytest.mark.sheet_lazy
 def test_sheet_sends_one_membership_query(club, player, character, login):
     client = login(player)
     url = reverse("characters:detail", args=[club.slug, character.pk])

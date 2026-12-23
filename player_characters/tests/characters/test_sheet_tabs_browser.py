@@ -49,3 +49,40 @@ def test_sheet_tabs_phone_and_desktop(live_server, login, player, club, characte
         strip = page.get_by_role("tablist", name="Sheet sections")
         assert page.evaluate("(el) => el.scrollWidth <= el.clientWidth", strip.element_handle())
         browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.story("U980")
+def test_sheet_loads_a_tab_on_tap_and_every_tab_before_print(
+    live_server, login, player, club, character
+):
+    client = login(player)
+    url = live_server.url + reverse("characters:detail", args=[club.slug, character.pk])
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        errors = []
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.context.add_cookies(
+            [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]
+        )
+        page.goto(url)
+        expect(page.locator("#sheet-ledger")).to_have_count(0)
+        page.get_by_role("tab", name="Journal").click()
+        expect(page.locator("#sheet-ledger")).to_be_visible()
+        assert page.url.endswith("?tab=journal")
+
+        page.goto(url)
+        expect(page.locator("#sheet-inventory")).to_have_count(0)
+        page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+        expect(page.locator("[data-wm-lazy-panel]")).to_have_count(0)
+        expect(page.locator("#sheet-inventory")).to_be_hidden()
+        expect(page.locator("#sheet-combat")).to_be_visible()
+
+        page.goto(f"{url}#sheet-armor-class")
+        expect(page.locator("#sheet-armor-class")).to_be_visible()
+        expect(page.locator("#sheet-tab-abilities")).to_have_attribute("aria-selected", "true")
+        assert errors == []
+        browser.close()

@@ -81,6 +81,9 @@ def _visible_sheet_sections(context, request, character):
     reads only the top scope. The cache lives in the page-level scope, so the tab
     partials of the sheet share one build.
     """
+    given = context.get("sheet_section_list")
+    if given is not None:
+        return given
     cache_key = (_visible_sheet_sections, request, character.pk)
     page_scope = context.render_context.dicts[0]
     if cache_key not in page_scope:
@@ -96,6 +99,9 @@ def sheet_tab_list(context):
     if request is None or character is None:
         return []
 
+    given = context.get("sheet_tabs")
+    if given is not None:
+        return given
     sections = _visible_sheet_sections(context, request, character)
     return sheet_tabs.sheet_tab_list(request, (section["key"] for section in sections))
 

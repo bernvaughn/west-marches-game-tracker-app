@@ -50,6 +50,7 @@ def test_actions_fit_below_the_list(transactional_db, live_server, width):
             page.goto(url)
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
+            page.locator("#sheet-inventory").wait_for()
             m = page.evaluate(MEASURE)
         finally:
             browser.close()
