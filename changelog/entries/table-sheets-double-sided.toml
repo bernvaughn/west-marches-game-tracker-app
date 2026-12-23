@@ -1,0 +1,3 @@
+summary = "The Table sheets page has a Double-sided tick box. It starts each character on a front page, so two characters never share a sheet of paper."
+audience = "gm"
+stories = ["U1041"]

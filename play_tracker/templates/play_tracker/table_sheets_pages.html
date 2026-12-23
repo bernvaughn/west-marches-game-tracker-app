@@ -10,6 +10,6 @@
     <button type="button" class="btn btn-primary wm-print-btn" data-print-sheet data-print-sheet-url="{{ request.get_full_path }}" data-csrf-token="{{ csrf_token }}">{% include "components/icon.html" with name="printer" %} Print</button>
   </div>
 </div>
-{% for sheet in sheets %}<div class="wm-ts-page">{% include "play_tracker/_table_sheet.html" %}</div>{% endfor %}
+{% for sheet in sheets %}<div class="wm-ts-page">{% include "play_tracker/_table_sheet.html" %}</div>{% if double_sided and not forloop.last and not sheet.pages|divisibleby:2 %}<div class="wm-ts-blank" aria-hidden="true"></div>{% endif %}{% endfor %}
 {% endblock %}
 {% block extra_scripts %}<script src="{% static 'js/print_sheet.js' %}" defer></script>{% endblock %}
