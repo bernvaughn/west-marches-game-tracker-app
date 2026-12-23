@@ -174,6 +174,13 @@ def check_width(server, width, spec, browser, password: str | None = None):
     ignore_static = spec.ignore_static_404
 
     ctx = browser.new_context(viewport={"width": width, "height": HEIGHTS[width]})
+    if width < 576:
+        # Below 576px each settings card starts closed; open them all on load.
+        ctx.add_init_script(
+            "window.addEventListener('load', () => document.querySelectorAll("
+            "'[data-wm-phone-fold-toggle][aria-expanded=\"false\"]')"
+            ".forEach((b) => b.click()));"
+        )
     page = ctx.new_page()
     rec = Recorder()
     rec.attach(page)

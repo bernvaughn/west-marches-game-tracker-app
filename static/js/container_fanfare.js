@@ -4,6 +4,7 @@
    - Sound switch (off by default), choice kept in localStorage key "containerFanfareSound".
    - Reduced motion: the final result shows at once.
    - The live region announces the full result, including the purse.
+   A reward card sets data-wm-announce ("<qty> <name>"); an old row reads its text.
    - CSS animations and Web Animations API only. No inline script/style (CSP).
  */
 (function () {
@@ -118,7 +119,7 @@
     var parts = [];
     if (heading && heading.textContent) parts.push(heading.textContent.trim());
     if (items.length) {
-      parts.push("You received: " + items.map(function (item) { return item.textContent.trim(); }).join(", ") + ".");
+      parts.push("You received: " + items.map(function (item) { return item.getAttribute("data-wm-announce") || item.textContent.trim(); }).join(", ") + ".");
     }
     var coinSentence = "";
     if (window.wmCoinSpinner) {
@@ -312,8 +313,10 @@
   }
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     init(evt.detail.target || document);
+    if (evt.target && evt.target !== evt.detail.target) init(evt.target);
   });
   document.body.addEventListener("htmx:afterSettle", function (evt) {
     init(evt.detail.target || document);
+    if (evt.target && evt.target !== evt.detail.target) init(evt.target);
   });
 })();

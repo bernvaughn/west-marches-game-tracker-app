@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -11,6 +12,14 @@ from shops.services import sell_price
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U33")]
 HX = {"HTTP_HX_REQUEST": "true"}
+
+
+def hx_from(club, shop):
+    return {**HX, "HTTP_HX_CURRENT_URL": "http://testserver" + detail_path(club, shop)}
+
+
+def detail_path(club, shop):
+    return reverse("shops:detail", args=[club.slug, shop.pk])
 
 
 def url(club, shop, stock):
@@ -49,24 +58,55 @@ def test_plain_get_is_full_page(club, shop, always_open, stock, rich_character, 
     assert "Buying as <strong>Aria" in body
 
 
+@pytest.mark.story("U928")
 def test_htmx_confirm_closes_modal_and_refreshes(
     club, shop, always_open, stock, rich_character, player, login
 ):
-    resp = login(player).post(url(club, shop, stock), {"quantity": 1}, **HX)
+    c = login(player)
+    resp = c.post(url(club, shop, stock), {"quantity": 1}, **hx_from(club, shop))
     assert resp.status_code == 204
-    assert resp["HX-Redirect"] == reverse("shops:detail", args=[club.slug, shop.pk])
+    assert "HX-Redirect" not in resp
+    trigger = json.loads(resp["HX-Trigger"])
+    assert "shopStockChanged" in trigger
+    assert "appModalClose" in trigger
+    assert "Bought" in trigger["toast"]["message"]
     assert purchases().count() == 1
     stock.refresh_from_db()
     assert stock.quantity == 1
+    assert "Bought" not in c.get(detail_path(club, shop)).content.decode()
 
 
-@pytest.mark.story("U33")
-def test_htmx_buy_message_shown_after_redirect(
+@pytest.mark.story("U928")
+def test_htmx_buy_without_current_url_redirects_and_flashes(
     club, shop, always_open, stock, rich_character, player, login
 ):
     c = login(player)
     resp = c.post(url(club, shop, stock), {"quantity": 1}, **HX)
+    assert resp["HX-Redirect"] == detail_path(club, shop)
     assert "Bought" in c.get(resp["HX-Redirect"]).content.decode()
+
+
+@pytest.mark.story("U928")
+def test_htmx_buy_from_other_page_redirects(
+    club, shop, always_open, stock, rich_character, player, login
+):
+    resp = login(player).post(
+        url(club, shop, stock),
+        {"quantity": 1},
+        **HX,
+        HTTP_HX_CURRENT_URL="http://testserver/c/elsewhere/",
+    )
+    assert resp["HX-Redirect"] == detail_path(club, shop)
+
+
+@pytest.mark.story("U928")
+def test_htmx_failed_buy_from_shop_page_rerenders_modal(
+    club, shop, always_open, stock, character, player, login
+):
+    resp = login(player).post(url(club, shop, stock), {"quantity": 1}, **hx_from(club, shop))
+    assert resp.status_code == 200
+    assert "cannot afford" in resp.content.decode()
+    assert "HX-Trigger" not in resp
 
 
 def test_plain_post_redirects(club, shop, always_open, stock, rich_character, player, login):
@@ -235,9 +275,13 @@ def test_buy_modal_buys_at_shown_price(
 ):
     client = login(player)
     shown = sell_price(stock)
-    resp = client.post(url(club, shop, stock), {"quantity": 1, "expected_price": shown}, **HX)
+    resp = client.post(
+        url(club, shop, stock),
+        {"quantity": 1, "expected_price": shown},
+        **hx_from(club, shop),
+    )
     assert resp.status_code == 204
-    assert resp["HX-Redirect"] == reverse("shops:detail", args=[club.slug, shop.pk])
+    assert "shopStockChanged" in json.loads(resp["HX-Trigger"])
     assert purchases().count() == 1
     stock.refresh_from_db()
     assert stock.quantity == 1

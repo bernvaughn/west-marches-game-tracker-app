@@ -524,9 +524,9 @@
   gap: var(--wm-space-3);
 }
 
-/* Help line lines up under the switch label: Bootstrap's .form-switch pads its label by 2.5rem. */
+/* Help line lines up under the switch label: Bootstrap's .form-switch pads its label by 3.5rem. */
 .wm-feature-hides {
-  padding-left: 2.5rem;
+  padding-left: 3.5rem;
   margin-top: var(--wm-space-1);
 }
 
@@ -547,7 +547,7 @@
   /* On phones the switch label sits wider (switch + label padding), so the help line needs
      more left padding to start within 1 px of the label text. */
   .wm-settings-card--secondary .form-check.form-switch ~ .wm-feature-hides {
-    padding-left: calc(2.5rem + 2rem + var(--wm-space-2));
+    padding-left: calc(3.5rem + 3rem + var(--wm-space-2));
   }
 }
 

@@ -28,7 +28,7 @@
   <tr>
     <td class="wm-date">{{ e.date|date }}</td>
     <td>{% url 'characters:detail' club.slug e.character_id as sheet_url %}{% include "components/character_chip.html" with name=e.character.name url=sheet_url %}
-      <a class="small" href="{% url 'ledger:character_history' club.slug e.character_id %}?from=ledger{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}{% if page_obj.number > 1 %}&amp;ledger_page={{ page_obj.number }}{% endif %}">History</a></td>
+      <a class="small d-inline-block py-1" href="{% url 'ledger:character_history' club.slug e.character_id %}?from=ledger{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}{% if page_obj.number > 1 %}&amp;ledger_page={{ page_obj.number }}{% endif %}">History</a></td>
     <td data-label="Player">{{ e.character.owner.user.display_name }}</td>
     <td data-label="Changes">
       <ul class="wm-ledger-lines">
@@ -42,7 +42,7 @@
     </td>
     <td data-label="Kind">{{ e.get_kind_display }} (#{{ e.id }}){% if e.reverses_id %} <span class="wm-badge wm-badge--neutral">reverses #{{ e.reverses_id }}</span>{% endif %}</td>
     <td data-label="Note">{% include "ledger/_note.html" %}</td>
-    <td data-label="Recorded by">{% if e.created_by %}{{ e.created_by.display_name|default:e.created_by.email }}{% else %}System{% endif %}{% if e.via_agent %} {% include "components/badge.html" with text="agent" %}{% endif %}</td>
+    <td data-label="Recorded by">{% if e.created_by %}{% member_email e.created_by as by_email %}{% firstof e.created_by.display_name by_email e.created_by %}{% else %}System{% endif %}{% if e.via_agent %} {% include "components/badge.html" with text="agent" %}{% endif %}</td>
     <td data-label="Source"{% if not e.shop_id and not e.agent_batch_id and not e.source_message_id and not e.reverses_id %} class="wm-stack-blank"{% endif %}>
       {% if e.shop_id %}{% feature_on "shops" %}<a href="{% url 'shops:detail' club.slug e.shop_id %}">{{ e.shop.name }}</a>{% else %}{{ e.shop.name }}{% endfeature_on %}{% endif %}
       {% if e.agent_batch_id %}{% if is_gm %}<a href="{% url 'agent_access:batch_detail' club.slug e.agent_batch_id %}">Batch #{{ e.agent_batch_id }}</a>{% else %}Batch #{{ e.agent_batch_id }}{% endif %}{% endif %}

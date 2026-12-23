@@ -1,0 +1,3 @@
+summary = "After you open a container, Done closes the result and your inventory shows the new items highlighted, with no page reload."
+audience = "everyone"
+stories = ["U974"]

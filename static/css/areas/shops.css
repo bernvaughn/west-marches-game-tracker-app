@@ -355,6 +355,14 @@
 }
 
 /* ---- Shop management (U84 S5) ---- */
+/* Manage shops: each shop is a card on a phone (U906). */
+@media (max-width: 575.98px) {
+  .wm-shop-manage-table.wm-stack-table td:first-child { font-weight: 600; }
+  .wm-shop-manage-table.wm-stack-table td.num { text-align: left; }
+  .wm-shop-manage-table.wm-stack-table td > a.wm-cell-link { justify-content: flex-start; }
+  .wm-table-scroll .wm-shop-manage-table.wm-stack-table td.wm-row-actions-cell { position: static; border-left: 0; background-color: transparent; padding-top: var(--wm-space-1); }
+  .wm-shop-manage-table.wm-stack-table .wm-row-actions .btn { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); }
+}
 .wm-street-settings-form .form-control.is-invalid { --bs-form-invalid-border-color: var(--wm-danger); background-image: none; padding-right: .75rem; }
 .wm-street-settings-form .wm-field-error { display: flex !important; }
 @media (min-width: 768px) {

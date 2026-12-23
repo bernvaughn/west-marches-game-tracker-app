@@ -460,3 +460,36 @@ def test_unlocked_character_after_claim_can_open(
     from ledger.models import LedgerEntry
 
     assert LedgerEntry.objects.filter(kind="opened", character=locked_character).count() == 1
+
+
+@pytest.mark.story("U974")
+def test_htmx_open_done_is_a_close_button_with_new_item_ids(
+    login, player, club, character, club_admin
+):
+    container, rope = fixed_container(club)
+    award(character, container, actor=club_admin)
+    r = login(player).post(open_url(club, character, container), HTTP_HX_REQUEST="true")
+    content = r.content.decode()
+    assert 'data-bs-dismiss="modal" data-wm-open-done' in content
+    assert f'data-wm-new-items="{rope.pk}"' in content
+    assert f'href="{detail_url(club, character)}"' not in content
+
+
+@pytest.mark.story("U974")
+def test_plain_open_keeps_done_link_to_sheet(login, player, club, character, club_admin):
+    container, _ = fixed_container(club)
+    award(character, container, actor=club_admin)
+    r = login(player).post(open_url(club, character, container))
+    content = r.content.decode()
+    assert f'href="{detail_url(club, character)}"' in content
+    assert "data-wm-new-items" not in content
+
+
+@pytest.mark.story("U974")
+def test_htmx_error_open_has_no_new_items(login, player, club, character, club_admin):
+    container, _ = fixed_container(club)
+    award(character, container, actor=club_admin)
+    client = login(player)
+    client.post(open_url(club, character, container), HTTP_HX_REQUEST="true")
+    r = client.post(open_url(club, character, container), HTTP_HX_REQUEST="true")
+    assert "data-wm-new-items" not in r.content.decode()

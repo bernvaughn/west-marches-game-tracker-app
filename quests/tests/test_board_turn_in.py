@@ -24,8 +24,9 @@ def test_ready_quest_shows_turn_in_button(login, player, quest, character, item,
     assert f"Turn in as {character.name}" in body
     assert 'method="post"' in body
     assert "csrfmiddlewaretoken" in body
-    # No hx-post in the notice (plain POST, works without JS)
-    assert "hx-post" not in body
+    # Plain POST still works without JS; htmx upgrades the same form in place.
+    assert f'hx-post="{url}"' in body
+    assert 'name="from" value="board"' in body
 
 
 def test_one_press_turns_in(login, player, quest, character, item, give):
@@ -122,3 +123,47 @@ def test_ready_stamp_only_for_selected_character(
     assert character.name in body
     # Other character doesn't appear as a turn-in option
     assert "Turn in as Borin" not in body
+
+
+@pytest.mark.story("U967")
+def test_board_htmx_turn_in_answers_in_place(login, player, quest, character, item, give):
+    """A board htmx post gives 204, no redirect, a toast and questCompleted."""
+    import json
+
+    c = login(player)
+    give(character, item, 2)
+    url = reverse("quests:turn_in", args=["club-a", quest.pk])
+    r = c.post(url, {"from": "board"}, HTTP_HX_REQUEST="true")
+    assert r.status_code == 204
+    assert "HX-Redirect" not in r
+    trigger = json.loads(r["HX-Trigger"])
+    assert trigger["questCompleted"] is True
+    assert trigger["toast"]["type"] == "success"
+    assert quest.name in trigger["toast"]["message"]
+    assert QuestCompletion.objects.filter(quest=quest, character=character).count() == 1
+    assert "data-fanfare" in _index(c)
+
+
+@pytest.mark.story("U967")
+def test_board_htmx_error_is_a_toast_not_a_message(login, player, quest, character, item, give):
+    """A board htmx failure answers 204 with a danger toast and queues no message."""
+    import json
+
+    c = login(player)
+    give(character, item, 1)
+    url = reverse("quests:turn_in", args=["club-a", quest.pk])
+    r = c.post(url, {"from": "board"}, HTTP_HX_REQUEST="true")
+    assert r.status_code == 204
+    assert json.loads(r["HX-Trigger"])["toast"]["type"] == "danger"
+    assert "wm-message-toast" not in _index(c)
+
+
+@pytest.mark.story("U967")
+def test_board_plain_post_still_redirects(login, player, quest, character, item, give):
+    """With JavaScript off the post redirects to the board."""
+    c = login(player)
+    give(character, item, 2)
+    url = reverse("quests:turn_in", args=["club-a", quest.pk])
+    r = c.post(url, {"from": "board"})
+    assert r.status_code == 302
+    assert r["Location"] == reverse("quests:index", args=["club-a"])
