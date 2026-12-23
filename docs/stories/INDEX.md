@@ -1173,6 +1173,7 @@ Next round: 208
 | U1022 | Emails to every member have a daily limit | [round-203-email-limits.md](round-203-email-limits.md) |
 | U1023 | Rate limits count a sender once and keep lockouts safe | [round-204-rate-limits-and-lockouts.md](round-204-rate-limits-and-lockouts.md) |
 | U1024 | What's new counts from joining and skips finished quests | [round-205-whats-new-since-joining.md](round-205-whats-new-since-joining.md) |
+| U1025 | The downtime result pop-up fits every phone and has one of each button | [round-206-downtime-popup-fit.md](round-206-downtime-popup-fit.md) |
 | U1026 | Attacks on the character sheet and the table sheet | [round-207-print-and-the-table.md](round-207-print-and-the-table.md) |
 | U1027 | Weapon and armour facts on item and loot cards | [round-207-print-and-the-table.md](round-207-print-and-the-table.md) |
 | U1028 | A printed table sheet ends without a near-empty page | [round-207-print-and-the-table.md](round-207-print-and-the-table.md) |
@@ -1403,6 +1404,7 @@ Next round: 208
 - [round-203-email-limits.md](round-203-email-limits.md): Round 203: limits on email to every member (2026-12-23)
 - [round-204-rate-limits-and-lockouts.md](round-204-rate-limits-and-lockouts.md): Round 204: rate limits and lockouts (2026-12-23)
 - [round-205-whats-new-since-joining.md](round-205-whats-new-since-joining.md): Round 205: What's new counts from the join day (2026-12-23)
+- [round-206-downtime-popup-fit.md](round-206-downtime-popup-fit.md): Round 206: the downtime pop-up fits (2026-12-23)
 - [round-207-print-and-the-table.md](round-207-print-and-the-table.md): Round 207: Print and the table (2026-12-23)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

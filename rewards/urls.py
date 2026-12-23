@@ -17,6 +17,7 @@ urlpatterns = [
         views_rewards.outside_dismiss,
         name="outside_dismiss",
     ),
+    path("notices/<int:pk>/reward/", views_rewards.reward_moment, name="reward_moment"),
     path("rewards/requests/<int:pk>/grant/", views_grant.grant, name="grant"),
     path("rewards/grants/<int:pk>/undo/", views_grant.grant_undo, name="grant_undo"),
     path("rewards/requests/<int:pk>/decline/", views_decline.decline, name="decline"),

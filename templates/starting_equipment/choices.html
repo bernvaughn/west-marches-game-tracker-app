@@ -77,8 +77,8 @@
               {% if not gf.optional %}required{% endif %}
             >
             <span class="form-check-label">
-              {% include "items/_item_name.html" with item=row.item info=True %}
-              &times;{{ row.quantity }}
+              {% for item, qty in row.lines %}{% include "items/_item_name.html" with item=item info=True %} &times;{{ qty }}{% if not forloop.last %}, {% endif %}{% endfor %}
+              {% if row.coins_cp %} ({{ row.coins_cp|coins }}){% endif %}
             </span>
           </label>
           {% endfor %}
