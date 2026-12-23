@@ -91,7 +91,7 @@ def test_spin_again_and_sound_button(demo, live_server):
             sound.click()
             assert sound.get_attribute("aria-checked") != before
             assert sound.text_content().strip() in ("Sound: on", "Sound: off")
-            page.focus("#app-modal .wm-spin-again")
+            page.focus("#app-modal .wm-watch-again")
             page.keyboard.press("Enter")
             page.wait_for_timeout(300)
             _wait_for(page, SETTLED)
@@ -128,5 +128,57 @@ def test_axe_open_popup(demo, live_server, width, scheme):
             _take_job(page)
             _wait_for(page, SETTLED)
             assert_no_axe_violations(page, ["aria-allowed-attr", "button-name"])
+        finally:
+            browser.close()
+
+
+CONTRAST_JS = """
+() => {
+  const parse = (c) => c.match(/[\\d.]+/g).map(Number);
+  const lum = ([r, g, b]) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const background = (el) => {
+    for (let n = el; n; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if (c.length < 4 || c[3] > 0.9) return c;
+    }
+    return [255, 255, 255];
+  };
+  const out = {};
+  for (const p of document.querySelectorAll('#app-modal [data-reveal-gains] p')) {
+    const text = p.textContent.trim();
+    const key = text.startsWith('Spent:') ? 'spent'
+      : text.startsWith('You earned') ? 'earned' : null;
+    if (!key) continue;
+    const a = lum(parse(getComputedStyle(p).color)), b = lum(background(p));
+    out[key] = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+  return out;
+}
+"""
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("size", [(320, 700), (390, 800), (844, 390)])
+def test_result_lines_have_contrast(demo, live_server, scheme, size):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser, page = _open(
+            pw,
+            live_server,
+            viewport={"width": size[0], "height": size[1]},
+            color_scheme=scheme,
+        )
+        try:
+            _take_job(page)
+            _wait_for(page, SETTLED)
+            page.wait_for_timeout(1500)
+            ratios = page.evaluate(CONTRAST_JS)
+            assert "spent" in ratios
+            for key, ratio in ratios.items():
+                assert ratio >= 4.5, f"{key} line contrast {ratio:.2f} in {scheme} at {size}"
         finally:
             browser.close()

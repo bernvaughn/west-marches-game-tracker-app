@@ -204,7 +204,7 @@ def test_wheel_result_visible_in_modal_body(
                     "(() => { const b = document.querySelector('#app-modal .modal-body');"
                     " return b.scrollHeight <= b.clientHeight + 1; })()"
                 )
-                again = page.locator("#app-modal .wm-spin-again").first.bounding_box()
+                again = page.locator("#app-modal .wm-watch-again").first.bounding_box()
                 assert again is not None and again["y"] + again["height"] <= height
                 page.locator("#app-modal .wm-wheel-legend-fold > summary").click()
                 assert page.locator("#app-modal .wm-wheel-legend").is_visible()

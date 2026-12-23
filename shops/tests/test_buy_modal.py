@@ -426,3 +426,17 @@ def test_stock_fragment_shows_need_hint_after_buy(
     body = c.get(base + "?view=table").content.decode()
     assert "wm-shop-need" in body
     assert "Balance:" in body
+
+
+@pytest.mark.story("U986")
+def test_buy_zero_left_marks_the_gold_unit(club, shop, always_open, character, player, login):
+    from ledger.services import Line, record
+
+    potion = Item.objects.create(club=club, name="Healing potion", value_cp=5000)
+    potion_stock = ShopStock.objects.create(shop=shop, item=potion, quantity=2)
+    record(character, "award", [Line(coins=5000)])
+    raw = login(player).get(url(club, shop, potion_stock), **HX).content.decode()
+    after = raw.split('wm-buy-after">')[1].split("</span> left")[0]
+    assert 'class="wm-coin-unit"' in after
+    assert 'title="gold pieces"' in after
+    assert coin_plain(after) == "0 gp"

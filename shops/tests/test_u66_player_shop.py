@@ -368,3 +368,16 @@ def test_stall_heading_above_banner_and_own_alert_before_banner(login, club, sel
     assert page.index("wm-page-header") < page.index("<h1") < banner
     assert page.count("<h1") == 1
     assert page.index("This is your shop.") < banner
+
+
+@pytest.mark.story("U986")
+def test_confirm_zero_left_marks_the_gold_unit(login, club, seller, buyer, item):
+    from ledger.tests.helpers import coin_plain
+
+    record(buyer, "adjustment", [Line(coins=-700)])
+    resp = login(buyer.owner.user).get(buy_url(club, seller, item) + "?quantity=3", **HX)
+    raw = resp.content.decode()
+    after = raw.split('wm-buy-after">')[1].split("</span> left")[0]
+    assert 'class="wm-coin-unit"' in after
+    assert 'title="gold pieces"' in after
+    assert coin_plain(after) == "0 gp"
