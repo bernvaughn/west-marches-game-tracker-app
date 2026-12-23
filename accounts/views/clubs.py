@@ -11,6 +11,7 @@ from ..models import Club, User
 from ..passwords import get_or_create_member
 from ..permissions import site_admin_required
 from ..plan_limits import LimitReached, require_club_room
+from ..starter_content import seed_starter_content
 
 
 @site_admin_required
@@ -72,6 +73,7 @@ def club_new(request):
                 )
                 club.owner = owner or membership.user
                 club.save(update_fields=["owner"])
+                seed_starter_content(club)
         except LimitReached as exc:
             return _limit_response(request, form, exc)
         context = {"club": club, "membership": membership}
