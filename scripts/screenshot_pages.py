@@ -577,6 +577,7 @@ EXCLUDED = {
     "play_tracker:rest": "POST only.",
     "play_tracker:start": "POST only.",
     "play_tracker:undo": "POST only.",
+    "play_tracker:roster_save": "POST only.",
     "rewards:grant_undo": "POST only.",
     "rewards:mark_nothing": "POST only.",
     "rewards:outside_dismiss": "POST only.",
@@ -985,6 +986,9 @@ def _build_pages() -> list[Page]:
         P("play-tracker-delete", "alice", _c("play_tracker:delete", "play_copy.pk")),
         P("play-tracker-table-sheets", "gm", _c("play_tracker:table_sheets")),
         P("play-tracker-table-sheets-print", "gm", _c("play_tracker:table_sheets_print")),
+        P("play-tracker-roster", "gm", _c("play_tracker:roster", "play_session.pk")),
+        P("play-tracker-roster-clear", "gm", _c("play_tracker:roster_clear", "play_session.pk")),
+        P("play-tracker-roster-paper", "gm", _c("play_tracker:roster_paper")),
         P("character-hit-points", "alice", _c("character_build:hit_points", "aria.pk")),
         P(
             "character-hit-points-history",

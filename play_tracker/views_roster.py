@@ -1,0 +1,164 @@
+"""The GM table roster page: one table, saved one field at a time."""
+
+from urllib.parse import urlencode
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from accounts.permissions import admin_or_gm_required
+from accounts.scoping import club_get_object_or_404
+from play_sessions.models import PlaySession
+
+from . import roster
+
+PAGE = "play_tracker/roster.html"
+ROW = "play_tracker/_roster_row.html"
+HP_STEP_MAX = 9999
+
+
+def _ids(request):
+    ids = [int(v) for v in request.GET.getlist("characters") if v.isdigit()]
+    return ids or None
+
+
+def _query(request, ids, sort):
+    pairs = [("characters", i) for i in ids or []]
+    if sort:
+        pairs.append(("sort", "initiative"))
+    return urlencode(pairs)
+
+
+def _rows(request, session, ids, sort=False):
+    characters = roster.roster_characters(request, session, ids)
+    rows = roster.roster_rows(request, session, characters)
+    return characters, roster.sort_by_initiative(rows) if sort else rows
+
+
+def _page_url(request, session, ids, sort, key=None):
+    url = reverse("play_tracker:roster", args=[request.club.slug, session.pk])
+    query = _query(request, ids, sort)
+    if query:
+        url = f"{url}?{query}"
+    return f"{url}#row-{key}" if key else url
+
+
+def _context(request, session, ids, sort, rows, **extra):
+    query = _query(request, ids, sort)
+    return {
+        "session": session,
+        "rows": rows,
+        "conditions": roster.CONDITIONS,
+        "query": f"?{query}" if query else "",
+        "sort": sort,
+        "sort_url": _page_url(request, session, ids, True),
+        "unsorted_url": _page_url(request, session, ids, False),
+        "back_url": reverse("play_sessions:session_detail", args=[request.club.slug, session.pk]),
+        "readonly": False,
+        **extra,
+    }
+
+
+def _is_fetch(request):
+    return bool(request.headers.get("X-Requested-With") or request.headers.get("HX-Request"))
+
+
+@admin_or_gm_required
+@require_GET
+def roster_page(request, club_slug, session_pk):
+    session = club_get_object_or_404(request, PlaySession, pk=session_pk)
+    ids = _ids(request)
+    sort = request.GET.get("sort") == "initiative"
+    _, rows = _rows(request, session, ids, sort)
+    return render(request, PAGE, _context(request, session, ids, sort, rows))
+
+
+@admin_or_gm_required
+@require_POST
+def roster_save(request, club_slug, session_pk):
+    session = club_get_object_or_404(request, PlaySession, pk=session_pk)
+    ids = _ids(request)
+    sort = request.GET.get("sort") == "initiative"
+    characters, rows = _rows(request, session, ids)
+    allowed = {c.pk for c in characters}
+    key = request.POST.get("key", "")
+    by_key = {r["key"]: r for r in rows}
+    member = getattr(request, "membership", None)
+    try:
+        op = request.POST.get("op")
+        if op in ("plus", "minus"):
+            try:
+                amount = int(request.POST.get("amount") or 1)
+            except ValueError:
+                raise ValidationError("Hit points must change by a whole number.") from None
+            if not 0 <= amount <= HP_STEP_MAX:
+                raise ValidationError("That is too many hit points at once.")
+            if key not in by_key:
+                raise ValidationError("Unknown roster row.")
+            roster.change_hp(
+                session,
+                key,
+                amount if op == "plus" else -amount,
+                by_key[key]["max_hp"],
+                member,
+                allowed,
+            )
+        else:
+            field = request.POST.get("field", "")
+            if field == "conditions":
+                value = request.POST.getlist("value")
+            else:
+                value = request.POST.get("value", "")
+            roster.save_field(session, key, field, value, member, allowed)
+    except ValidationError as exc:
+        text = " ".join(exc.messages)
+        if _is_fetch(request):
+            return HttpResponse(text, status=400)
+        messages.error(request, text)
+        return redirect(_page_url(request, session, ids, sort, key if key in by_key else None))
+    if _is_fetch(request):
+        _, fresh = _rows(request, session, ids)
+        row = next(r for r in fresh if r["key"] == key)
+        return render(request, ROW, _context(request, session, ids, sort, [row], row=row))
+    return redirect(_page_url(request, session, ids, sort, key))
+
+
+@admin_or_gm_required
+@require_http_methods(["GET", "POST"])
+def roster_clear(request, club_slug, session_pk):
+    session = club_get_object_or_404(request, PlaySession, pk=session_pk)
+    ids = _ids(request)
+    sort = request.GET.get("sort") == "initiative"
+    if request.method == "POST":
+        roster.clear(session)
+        messages.success(request, "Roster cleared.")
+        return redirect(_page_url(request, session, ids, sort))
+    _, rows = _rows(request, session, ids, sort)
+    return render(request, PAGE, _context(request, session, ids, sort, rows, confirm_clear=True))
+
+
+@admin_or_gm_required
+@require_GET
+def roster_paper(request, club_slug):
+    ids = _ids(request)
+    if ids is None:
+        characters = []
+    else:
+        characters = roster.roster_characters(request, None, ids)
+    rows = roster.roster_rows(request, None, characters)
+    return render(
+        request,
+        PAGE,
+        {
+            "session": None,
+            "rows": rows,
+            "conditions": roster.CONDITIONS,
+            "query": "",
+            "sort": False,
+            "back_url": reverse("play_tracker:table_sheets", args=[request.club.slug]),
+            "readonly": True,
+        },
+    )
