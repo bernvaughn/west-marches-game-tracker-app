@@ -20,6 +20,10 @@ def boom(request, **kwargs):
     raise ValueError("kaboom hunter2secret")
 
 
+def boom_long(request):
+    raise ValueError("x " * 95 + request.POST["password"])
+
+
 def boom_other(request, n=0):
     raise KeyError("other")
 
@@ -40,6 +44,7 @@ urlpatterns = [
     path("boom/", boom),
     path("boom/<str:token>/", boom),
     path("c/<slug:slug>/boom/", boom),
+    path("long/", boom_long),
     path("other/<int:n>/", boom_other),
     path("nf/", not_found),
     path("forbidden/", forbidden),
@@ -189,3 +194,13 @@ def test_failed_write_is_logged_and_page_is_normal(client, caplog):
     assert any(r.name == "accounts.error_reports" for r in caplog.records)
     assert rows().count() == 0
     assert mail.outbox == []
+
+
+@pytest.mark.story("U1020")
+def test_value_crossing_the_cut_leaves_no_part_in_the_report(client):
+    secret = "zq9 vw8 kk7 secret"
+    resp = client.post("/long/", {"password": secret})
+    assert resp.status_code == 500
+    row = rows().get()
+    assert "zq9" not in row.body
+    assert secret not in row.body

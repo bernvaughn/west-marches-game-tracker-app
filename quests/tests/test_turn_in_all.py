@@ -221,7 +221,7 @@ def test_fanfare_title_quests_list(login, player, character, quest_a, quest_b, i
     assert f"{character.name} turned them in." in body
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 def test_fanfare_title_one_finished_keeps_name(
     login, player, character, quest_a, quest_b, item, give
 ):
@@ -236,7 +236,7 @@ def test_fanfare_title_one_finished_keeps_name(
     assert "Quest complete: Ready Quest" in body
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 def test_celebration_without_quest_lines_still_lists_names(
     login, player, character, quest_a, quest_b, item, give
 ):
@@ -252,7 +252,7 @@ def test_celebration_without_quest_lines_still_lists_names(
     assert "<strong>Ready Quest A</strong>" in body
 
 
-@pytest.mark.story("U1020")
+@pytest.mark.story("U1021")
 def test_same_item_from_two_quests_is_one_card(
     login, player, character, quest_a, quest_b, item, reward_item, give
 ):
