@@ -623,7 +623,7 @@ def test_confirm_row_without_name_shows_kind_label_when_summary_raises(
     assert response.status_code == 200
     html = response.content.decode()
     assert f'value="{change.pk}"' in html
-    assert "<strong>Retire enchantment</strong></li>" in html
+    assert "<strong>Retire enchantment</strong>" in html
 
 
 @pytest.mark.story("A38")

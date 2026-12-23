@@ -27,10 +27,11 @@
 {% if status == "pending" and changes %}
 <form id="wm-bulk-form" method="post" action="{% url 'agent_access:change_bulk_confirm' club.slug %}" data-wm-bulk-limit="{{ bulk_limit }}">
   {% csrf_token %}
+  <input type="hidden" name="revs" value="{% for change in changes %}{{ change.pk }}:{{ change.revision }}{% if not forloop.last %},{% endif %}{% endfor %}">
   <div class="d-flex flex-wrap gap-2 mb-2">
     <button type="button" class="btn btn-sm btn-outline-secondary" data-wm-check-all data-wm-check-all-for="change_ids" hidden>Select all</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-wm-check-none data-wm-check-all-for="change_ids" hidden>Clear</button>
-    <button type="button" class="btn btn-sm btn-primary" hx-post="{% url 'agent_access:change_bulk_confirm' club.slug %}" hx-include='#wm-bulk-form input[name="change_ids"]:checked' hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-wm-bulk-action="approve" disabled>Approve selected</button>
+    <button type="button" class="btn btn-sm btn-primary" hx-post="{% url 'agent_access:change_bulk_confirm' club.slug %}" hx-include='#wm-bulk-form input[name="change_ids"]:checked, #wm-bulk-form input[name="revs"]' hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-wm-bulk-action="approve" disabled>Approve selected</button>
     <button type="button" class="btn btn-sm btn-outline-danger" hx-post="{% url 'agent_access:change_bulk_confirm' club.slug %}" hx-vals='{"action": "reject"}' hx-include='#wm-bulk-form input[name="change_ids"]:checked' hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-wm-bulk-action="reject" disabled>Reject selected</button>
   </div>
   <p class="wm-sheet-note text-danger" data-wm-bulk-limit-line role="alert" hidden>Tick at most {{ bulk_limit }} at a time.</p>
