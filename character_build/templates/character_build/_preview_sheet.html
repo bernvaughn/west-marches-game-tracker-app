@@ -1,8 +1,8 @@
-{% load ui %}{% comment %}A read-only sheet of a PreviewSheet. No links, no buttons. Context: sheet.{% endcomment %}
+{% load ui explain %}{% comment %}A read-only sheet of a PreviewSheet. No links, no buttons. Context: sheet.{% endcomment %}
 <article class="wm-sheet wm-sheet--page" id="preview-sheet" aria-label="Preview sheet">
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-summary">
     <h2 class="wm-sheet-box-title" id="pv-summary">Summary</h2>
-    <p class="mb-1">Level {{ sheet.total_level }}, proficiency bonus +{{ sheet.proficiency_bonus }}.</p>
+    <p class="mb-1">Level {{ sheet.total_level }}, proficiency bonus +{{ sheet.proficiency_bonus }}. {% explain "proficiency_bonus" %}</p>
     <ul class="list-unstyled mb-0">
       {% for row in sheet.class_levels %}
       <li>{{ row.class_name }} {{ row.level }}{% if row.subclass_name %} ({{ row.subclass_name }}){% endif %}</li>
@@ -11,10 +11,10 @@
   </section>
 
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-abilities">
-    <h2 class="wm-sheet-box-title" id="pv-abilities">Abilities</h2>
+    <h2 class="wm-sheet-box-title" id="pv-abilities">Abilities {% explain "ability_score" %}</h2>
     <div class="table-responsive">
       <table class="table table-sm mb-0">
-        <thead><tr><th scope="col">Ability</th><th scope="col">Base</th><th scope="col">Total</th><th scope="col">Modifier</th></tr></thead>
+        <thead><tr><th scope="col">Ability</th><th scope="col">Base</th><th scope="col">Total</th><th scope="col">Modifier {% explain "ability_modifier" %}</th></tr></thead>
         <tbody>
           {% for key, total in sheet.abilities.total.items %}
           <tr><th scope="row" class="text-capitalize">{{ key }}</th><td>{% for k, v in sheet.abilities.base.items %}{% if k == key %}{{ v }}{% endif %}{% endfor %}</td><td>{{ total }}</td><td>{% for k, v in sheet.abilities.modifier.items %}{% if k == key %}{% if v >= 0 %}+{% endif %}{{ v }}{% endif %}{% endfor %}</td></tr>
@@ -26,8 +26,8 @@
 
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-defence">
     <h2 class="wm-sheet-box-title" id="pv-defence">Armor class and hit points</h2>
-    <p class="mb-1"><strong>Armor class:</strong> {{ sheet.ac|or_dash }} <span class="text-muted small">Nothing worn</span></p>
-    <p class="mb-1"><strong>Maximum hit points:</strong> {{ sheet.max_hp|or_dash }} <span class="text-muted small">Fixed hit points</span></p>
+    <p class="mb-1"><strong>Armor class:</strong> {% explain "ac" %} {{ sheet.ac|or_dash }} <span class="text-muted small">Nothing worn</span></p>
+    <p class="mb-1"><strong>Maximum hit points:</strong> {% explain "hp" %} {{ sheet.max_hp|or_dash }} <span class="text-muted small">Fixed hit points</span></p>
     {% if sheet.hit_points.levels %}
     <ul class="small mb-0">
       {% for row in sheet.hit_points.levels %}
@@ -38,7 +38,7 @@
   </section>
 
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-saves">
-    <h2 class="wm-sheet-box-title" id="pv-saves">Saving throws</h2>
+    <h2 class="wm-sheet-box-title" id="pv-saves">Saving throws {% explain "saving_throw" %}</h2>
     <ul class="list-unstyled mb-0">
       {% for row in sheet.saves %}
       <li>{{ row.modifier_text }} {{ row.label }}{% if row.proficient %} {% include "components/badge.html" with text="Proficient" %}{% endif %}</li>
@@ -47,7 +47,7 @@
   </section>
 
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="pv-skills">
-    <h2 class="wm-sheet-box-title" id="pv-skills">Skills</h2>
+    <h2 class="wm-sheet-box-title" id="pv-skills">Skills {% explain "skill" %}</h2>
     <ul class="list-unstyled mb-0">
       {% for row in sheet.skills %}
       <li>{{ row.modifier_text }} {{ row.label }}{% if row.expertise %} {% include "components/badge.html" with text="Expertise" %}{% elif row.proficient %} {% include "components/badge.html" with text="Proficient" %}{% endif %}</li>
