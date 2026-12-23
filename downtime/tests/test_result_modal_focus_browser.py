@@ -1,0 +1,132 @@
+"""The downtime result pop-up keeps focus, returns it on close, and the sound button has state."""
+
+import time
+
+import pytest
+from django.core.management import call_command
+from django.test import Client
+
+from accounts.models import User
+from tests.axe import assert_no_axe_violations
+
+pytestmark = [pytest.mark.browser, pytest.mark.story("U890")]
+
+BAKERY = "Work at a bakery"
+JOB_BUTTON = f'li.wm-chalk-job:has(h3:has-text("{BAKERY}")) button[type=submit]'
+IN_MODAL = "document.getElementById('app-modal').contains(document.activeElement)"
+SETTLED = "!!document.querySelector('#app-modal [data-wheel-result]:not([data-result-url])')"
+
+
+def _wait_for(page, expression, timeout=15.0):
+    # The app CSP has no unsafe-eval, so page.wait_for_function cannot run.
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"Timed out waiting for: {expression}")
+
+
+def _open(pw, live_server, **ctx):
+    browser = pw.chromium.launch()
+    context = browser.new_context(**ctx)
+    context.add_cookies(
+        [{"name": "sessionid", "value": live_server.session_id, "url": live_server.url}]
+    )
+    page = context.new_page()
+    page.goto(f"{live_server.url}/c/demo/downtime/")
+    page.wait_for_load_state("networkidle")
+    return browser, page
+
+
+def _take_job(page):
+    page.focus(JOB_BUTTON)
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#app-modal [data-downtime-wheel]", state="attached")
+    _wait_for(page, IN_MODAL)
+
+
+@pytest.fixture
+def demo(transactional_db, live_server):
+    """Seed the demo club and keep alice's session id (the ORM is closed inside Playwright)."""
+    call_command("seed_demo", verbosity=0)
+    client = Client()
+    client.force_login(User.objects.get(email="alice@example.com"))
+    live_server.session_id = client.cookies["sessionid"].value
+
+
+def test_focus_stays_and_returns(demo, live_server):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, viewport={"width": 1280, "height": 800})
+        try:
+            _take_job(page)
+            _wait_for(page, SETTLED)
+            _wait_for(page, IN_MODAL)
+            page.keyboard.press("Escape")
+            _wait_for(page, "!document.querySelector('#app-modal').classList.contains('show')")
+            _wait_for(
+                page,
+                "document.activeElement.matches('li.wm-chalk-job button[type=submit]')"
+                " && document.activeElement.closest('li').querySelector('h3')"
+                f".textContent.includes('{BAKERY}')",
+            )
+        finally:
+            browser.close()
+
+
+def test_spin_again_and_sound_button(demo, live_server):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, viewport={"width": 1280, "height": 800})
+        try:
+            _take_job(page)
+            _wait_for(page, SETTLED)
+            sound = page.locator("#app-modal [data-sound-toggle]")
+            assert sound.get_attribute("aria-label") == "Sound"
+            before = sound.get_attribute("aria-pressed")
+            assert before in ("true", "false")
+            sound.click()
+            assert sound.get_attribute("aria-pressed") != before
+            assert sound.get_attribute("aria-label") == "Sound"
+            page.focus("#app-modal .wm-spin-again")
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(300)
+            _wait_for(page, SETTLED)
+            _wait_for(page, IN_MODAL)
+        finally:
+            browser.close()
+
+
+def test_reduced_motion_focus_inside(demo, live_server):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser, page = _open(
+            pw, live_server, viewport={"width": 1280, "height": 800}, reduced_motion="reduce"
+        )
+        try:
+            _take_job(page)
+            _wait_for(page, SETTLED)
+            _wait_for(page, IN_MODAL)
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_axe_open_popup(demo, live_server, width, scheme):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser, page = _open(
+            pw, live_server, viewport={"width": width, "height": 800}, color_scheme=scheme
+        )
+        try:
+            _take_job(page)
+            _wait_for(page, SETTLED)
+            assert_no_axe_violations(page, ["aria-allowed-attr", "button-name"])
+        finally:
+            browser.close()

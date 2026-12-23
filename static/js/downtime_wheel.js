@@ -25,7 +25,19 @@
     revealResult(result);
     var url = result.dataset.resultUrl;
     if (!url) return;
-    htmx.ajax("GET", url, { target: "[data-wheel-result]", swap: "outerHTML" });
+    var modal = document.getElementById("app-modal");
+    var inModal = !!(modal && modal.contains(result));
+    var p = htmx.ajax("GET", url, { target: "[data-wheel-result]", swap: "outerHTML" });
+    if (p && p.then) p.then(function () { refocusResult(inModal); });
+  }
+
+  function refocusResult(inModal) {
+    var a = document.activeElement;
+    if (a && a !== document.body && a.isConnected) return;
+    var modal = document.getElementById("app-modal");
+    var scope = inModal && modal ? modal : document;
+    var fresh = scope.querySelector("[data-wheel-result]");
+    if (fresh) fresh.focus({ preventScroll: true });
   }
 
   function soundOn() {
@@ -143,15 +155,20 @@
     requestAnimationFrame(frame);
   }
 
+  function paint(btn) {
+    btn.textContent = soundOn() ? "🔊" : "🔇";
+    btn.setAttribute("aria-pressed", soundOn() ? "true" : "false");
+  }
+
   function setupSound(root) {
     root.querySelectorAll("[data-sound-toggle]").forEach(function (btn) {
       if (btn.dataset.soundSetup) return;
       btn.dataset.soundSetup = "1";
-      btn.textContent = soundOn() ? "🔊" : "🔇";
+      paint(btn);
       btn.addEventListener("click", function () {
         var on = soundOn();
         setSound(!on);
-        btn.textContent = soundOn() ? "🔊" : "🔇";
+        paint(btn);
         if (!on) ensureAudio(); // user gesture: enable audio context
       });
     });
