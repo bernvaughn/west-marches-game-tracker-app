@@ -1,0 +1,37 @@
+/* Table roster: cards below 576px, a table from 576px, 44px tap targets. */
+.wm-roster .btn,
+.wm-roster summary { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.wm-roster summary { justify-content: flex-start; cursor: pointer; }
+.wm-roster .form-control { min-height: 44px; font-size: 1rem; }
+.wm-roster input[type="number"] { width: 4.5rem; flex: none; }
+.wm-roster-check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; white-space: nowrap; }
+.wm-roster-check input { width: 1.25rem; height: 1.25rem; }
+.wm-roster-inline { display: none; font-size: var(--wm-text-xs); font-weight: 400; color: var(--wm-text-muted); }
+.wm-roster-error { color: var(--wm-danger); font-size: var(--wm-text-sm); }
+/* With the script on, fields save on their own: the Save buttons go. */
+[data-wm-roster-live] .wm-roster-save { display: none; }
+
+@media (max-width: 575.98px) {
+  .wm-roster th[scope="row"] { display: block; width: 100%; border: 0; padding: 0.15rem 0; font-size: 1.1rem; }
+  .wm-roster .wm-roster-inline { display: none; }
+  .wm-roster td.wm-roster-extra { display: block; }
+  .wm-roster input[type="number"] { width: 5rem; }
+}
+@media (min-width: 576px) {
+  .wm-roster td, .wm-roster th { vertical-align: middle; }
+  .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 8rem; }
+}
+/* On a tablet speed and passive Perception move into the name cell. */
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .wm-roster th.wm-roster-extra, .wm-roster td.wm-roster-extra { display: none; }
+  .wm-roster .wm-roster-inline { display: block; }
+}
+.wm-roster.table > thead > tr > th { white-space: normal; vertical-align: bottom; }
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 6rem; }
+  .wm-roster td, .wm-roster th { padding-inline: 0.25rem; }
+}
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .wm-roster input[type="number"] { width: 3.5rem; padding-inline: 0.25rem; }
+  .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 5rem; }
+}

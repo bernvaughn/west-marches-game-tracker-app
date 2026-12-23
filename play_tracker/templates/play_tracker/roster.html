@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Table roster{% endblock %}
+{% load static %}
 {% block content %}
+<link rel="stylesheet" href="{% static 'css/areas/roster.css' %}">
 {% include "components/page_header.html" with title="Table roster" %}
 <p class="no-print d-flex gap-3 flex-wrap">
   <a href="{{ back_url }}">{% if session %}Back to session{% else %}Back to table sheets{% endif %}</a>
   {% if session %}
-    {% if sort %}<a href="{{ unsorted_url }}">Sort by name</a>{% else %}<a href="{{ sort_url }}">Sort by initiative</a>{% endif %}
+    {% if sort %}<a href="{{ unsorted_url }}">Sort by name</a>{% else %}<a href="{{ sort_url }}" data-wm-roster-sort data-unsorted-url="{{ unsorted_url }}">Sort by initiative</a>{% endif %}
     <a href="{% url 'play_tracker:roster_clear' club.slug session.pk %}{{ query }}">Clear</a>
   {% endif %}
 </p>
@@ -19,12 +21,13 @@
   <a class="btn btn-outline-secondary" href="{% url 'play_tracker:roster' club.slug session.pk %}{{ query }}">Cancel</a>
 </div>
 {% endif %}
-<div class="wm-table-scroll"><table class="table table-sm wm-data-table">
+<div class="wm-table-scroll"><table class="table table-sm wm-data-table wm-stack-table wm-roster" data-wm-roster{% if sort %} data-sort="1"{% endif %}>
   <thead><tr>
-    <th scope="col">Name</th><th scope="col">Player</th><th scope="col">Class and level</th><th scope="col">AC</th>
-    <th scope="col">Passive Perception</th><th scope="col">Max HP</th><th scope="col">Initiative bonus</th><th scope="col">Speed</th>
+    <th scope="col">Name</th><th scope="col" class="wm-roster-extra">Player</th><th scope="col">Class and level</th><th scope="col">AC</th>
+    <th scope="col" class="wm-roster-extra">Passive Perception</th><th scope="col">Max HP</th><th scope="col">Initiative bonus</th><th scope="col" class="wm-roster-extra">Speed</th>
     <th scope="col">Initiative roll</th><th scope="col">Current HP</th><th scope="col">Conditions</th><th scope="col">Notes</th>
   </tr></thead>
   <tbody>{% for row in rows %}{% include "play_tracker/_roster_row.html" %}{% endfor %}</tbody>
 </table></div>
 {% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/in_place.js' %}" defer></script><script src="{% static 'js/roster.js' %}" defer></script>{% endblock %}
