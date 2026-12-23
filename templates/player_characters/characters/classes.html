@@ -3,8 +3,7 @@
 {% block content %}
 <div class="wm-classes-page">
   {% url 'characters:detail' club.slug character.pk as sheet_url %}
-  {% include "components/back_link.html" with url=sheet_url label="Back to "|add:character.name %}
-  <h1>Classes and level history</h1>
+  {% include "components/page_header.html" with title="Classes and level history" back_url=sheet_url back_label="Back to "|add:character.name %}
 
   <section aria-labelledby="cl-classes">
     <h2 id="cl-classes">Classes</h2>

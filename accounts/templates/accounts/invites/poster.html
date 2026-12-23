@@ -13,7 +13,7 @@
   {% include "components/form_layout.html" with form=form submit_label="Save numbers" %}
 </div>
 <section class="wm-poster">
-  <h1>{{ club.name }}</h1>
+  <p class="wm-poster-title">{{ club.name }}</p>
   <p class="wm-poster-cta">Scan to ask to join</p>
   <img class="wm-poster-qr" src="{% url 'invites:link_qr' club.slug link.pk %}" alt="QR code for the invite link">
   <p class="wm-poster-url">{{ join_url }}</p>

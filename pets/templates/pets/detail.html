@@ -5,11 +5,11 @@
 
 {% block content %}
 <div class="container py-5">
+  {% url 'pets:corral' club_slug as corral_url %}{% include "components/page_header.html" with title=pet.name back_url=corral_url back_label="Back to the corral" %}
   <div class="row justify-content-center">
     <div class="col-md-8 col-lg-6">
       <div class="card wm-card">
         <div class="card-body">
-          <h1 class="h3 mb-3">{{ pet.name }}</h1>
 
           <!-- Owner info -->
           <p class="text-muted mb-2">

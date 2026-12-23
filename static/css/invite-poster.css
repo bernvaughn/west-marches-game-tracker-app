@@ -3,9 +3,11 @@
   max-width: 24cm;
   margin: 1.5rem auto;
 }
-.wm-poster h1 {
+.wm-poster-title {
+  font-weight: 500;
+  line-height: 1.2;
+  margin: 0 0 0.25rem;
   font-size: 3rem;
-  margin-bottom: 0.25rem;
 }
 .wm-poster-cta {
   font-size: 1.75rem;
@@ -53,7 +55,10 @@
     background: #fff;
     break-inside: avoid;
   }
-  .wm-poster h1 {
+  .wm-poster-title {
+  font-weight: 500;
+  line-height: 1.2;
+  margin: 0 0 0.25rem;
     font-size: 2.25rem;
   }
   .wm-poster-qr {
