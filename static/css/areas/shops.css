@@ -200,52 +200,6 @@
   .wm-street-lot::after, .wm-building { display: none; }
   .wm-street-link { padding: 0; }
   .wm-street-sign { position: static; display: inline; border: 0; background: none; }
-  .wm-favorite-wrapper { display: none; }
-}
-
-/* ---- Favourite star (U49/U77) ---- */
-.wm-favorite-wrapper {
-  display: flex;
-  justify-content: center;
-}
-.wm-favorite-form {
-  margin: 0;
-}
-.wm-favorite-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--wm-size-touch);
-  min-height: var(--wm-size-touch);
-  padding: 0;
-  font: inherit;
-  font-size: var(--wm-text-lg);
-  line-height: 1;
-  color: var(--wm-text-muted);
-  background: var(--wm-surface-raised);
-  border: 1px solid var(--wm-border);
-  border-radius: var(--wm-radius-sm);
-  cursor: pointer;
-}
-.wm-favorite-btn:hover {
-  border-color: var(--wm-accent);
-  color: var(--wm-accent);
-}
-.wm-favorite-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--wm-focus-ring);
-  border-color: var(--wm-accent);
-}
-.wm-favorite-btn.active {
-  color: var(--wm-accent);
-  background: rgba(var(--wm-accent-rgb), .12);
-  border-color: var(--wm-accent);
-  font-weight: 700;
-}
-.wm-favorite-btn[disabled] {
-  opacity: .6;
-  cursor: progress;
 }
 
 /* ---- Shop tabs (S11) ---- */
@@ -341,8 +295,6 @@
 .wm-inv-sells { display: none; }
 @media (max-width: 575.98px) {
   .wm-sell-form input[type="number"] { width: 3.5rem; }
-  .wm-dl.wm-shop-sums { grid-template-columns: minmax(7rem, max-content) 1fr; gap: var(--wm-space-2) var(--wm-space-4); }
-  .wm-dl.wm-shop-sums dd { margin-bottom: 0; }
   /* Phone: hide Base value (column 2) and the Sells-for column; the price shows under the item name instead. */
   .wm-inventory-sell :is(th, td):nth-child(2),
   .wm-inventory-sell th.wm-col-sells,
