@@ -7,7 +7,7 @@ from collections.abc import Callable
 from functools import wraps
 
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 
@@ -28,6 +28,13 @@ def get_client_ip(request: HttpRequest) -> str:
     return request.META.get("REMOTE_ADDR", "unknown")
 
 
+def lockout_cache():
+    """Return the cache for lockout counters, or the default cache without one."""
+    if "lockouts" in settings.CACHES:
+        return caches["lockouts"]
+    return cache
+
+
 def get_rate_limit_key(
     prefix: str,
     identifier: str,
@@ -37,9 +44,9 @@ def get_rate_limit_key(
     return f"ratelimit:{prefix}:{identifier}:{window}"
 
 
-def _read_window(key: str, window: int, now: float) -> tuple[float, int]:
+def _read_window(key: str, window: int, now: float, store=None) -> tuple[float, int]:
     """Return (start, count) for a live window, or (now, 0) for a fresh one."""
-    value = cache.get(key)
+    value = (cache if store is None else store).get(key)
     if isinstance(value, (tuple, list)) and len(value) == 2:
         start, count = value
         if isinstance(start, (int, float)) and isinstance(count, int) and now - start < window:
@@ -48,7 +55,7 @@ def _read_window(key: str, window: int, now: float) -> tuple[float, int]:
 
 
 def count_in_window(
-    key: str, limit: int, window: int, now: float | None = None
+    key: str, limit: int, window: int, now: float | None = None, store=None
 ) -> tuple[bool, int, int]:
     """Count one hit in a window that starts at the first hit.
 
@@ -62,19 +69,21 @@ def count_in_window(
     """
     if now is None:
         now = time.time()
-    start, count = _read_window(key, window, now)
+    start, count = _read_window(key, window, now, store)
     left = max(math.ceil(start + window - now), 1)
     if count >= limit:
         return False, 0, left
-    cache.set(key, (start, count + 1), timeout=left)
+    (cache if store is None else store).set(key, (start, count + 1), timeout=left)
     return True, limit - count - 1, left
 
 
-def peek_window(key: str, limit: int, window: int, now: float | None = None) -> tuple[bool, int]:
+def peek_window(
+    key: str, limit: int, window: int, now: float | None = None, store=None
+) -> tuple[bool, int]:
     """Return (blocked, retry_after) for a window without counting a hit."""
     if now is None:
         now = time.time()
-    start, count = _read_window(key, window, now)
+    start, count = _read_window(key, window, now, store)
     return count >= limit, max(math.ceil(start + window - now), 1)
 
 
@@ -93,13 +102,14 @@ def login_device_key(email: str, mark: str) -> str:
 def clear_login_failures(sender, user, **kwargs) -> None:
     """password_set receiver: a new password clears the failed sign-in counter."""
     if getattr(user, "email", ""):
-        cache.delete(login_account_key(user.email))
+        lockout_cache().delete(login_account_key(user.email))
 
 
 def check_rate_limit(
     key: str,
     limit: int,
     window: int,
+    store=None,
 ) -> tuple[bool, int, int]:
     """
     Check if the rate limit has been exceeded.
@@ -107,7 +117,7 @@ def check_rate_limit(
     Returns:
         tuple: (allowed, remaining, retry_after)
     """
-    return count_in_window(key, limit, window)
+    return count_in_window(key, limit, window, store=store)
 
 
 def add_rate_limit_headers(
@@ -163,6 +173,7 @@ def rate_limit(
     key_func: Callable[..., str] | None = None,
     count_methods: tuple[str, ...] | None = None,
     html_429: bool = False,
+    lockout: bool = False,
 ):
     """
     Decorator to apply rate limiting to a view.
@@ -183,6 +194,7 @@ def rate_limit(
                        Example: ("POST",) counts only POST requests.
         html_429: If True, return a styled HTML page extending base.html for 429 responses.
                   If False (default), return a bare text response.
+        lockout: If True, keep the counter in the lockout cache, not the default one.
     """
     if key_func is None:
         key_func = get_client_ip
@@ -199,7 +211,9 @@ def rate_limit(
             window_value = window() if callable(window) else window
             identifier = key_func(request, *args, **kwargs)
             cache_key = get_rate_limit_key(prefix, identifier, window_value)
-            allowed, remaining, retry_after = check_rate_limit(cache_key, limit_value, window_value)
+            allowed, remaining, retry_after = check_rate_limit(
+                cache_key, limit_value, window_value, store=lockout_cache() if lockout else None
+            )
 
             if not allowed:
                 return _build_429_response(request, limit_value, remaining, retry_after, html_429)

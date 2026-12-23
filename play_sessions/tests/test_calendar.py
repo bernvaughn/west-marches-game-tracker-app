@@ -1282,7 +1282,7 @@ def test_calendar_feed_card_uses_shared_components(client, club, game_master):
     assert "wm-card" in content
 
 
-@pytest.mark.story("U1017")
+@pytest.mark.story("U1018")
 def test_public_feed_archived_club_404_then_restored_200(club):
     token = get_or_create_token(club)
     url = reverse("play_sessions_public:feed", args=[token])

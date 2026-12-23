@@ -116,7 +116,7 @@ def _file(request):
         logger.warning("Error report skipped: the transaction needs a rollback")
         return
 
-    from .models import Club, SiteFeedback
+    from .models import Club
 
     rel, line, func = _place(exc.__traceback__)
     key = hashlib.sha256(f"{type(exc).__name__}|{rel}|{line}".encode()).hexdigest()
@@ -133,6 +133,33 @@ def _file(request):
         f"{type(exc).__name__}: {message}\nat {rel}:{line} in {func}\n{method} {path}\n"
         f"Version {version}"
     )[:BODY_MAX]
+
+    _save(key, body, path, club, version, now)
+
+
+def file_empty_mcp_response(request, *, club, method, tool):
+    """File one error report for an MCP call that got no response. Never raises."""
+    try:
+        if settings.DEMO_MODE:
+            return
+        if connection.in_atomic_block and connection.needs_rollback:
+            logger.warning("Error report skipped: the transaction needs a rollback")
+            return
+        method, tool = (method or "")[:100], (tool or "")[:100]
+        key = hashlib.sha256(f"NoMcpResponse|{method}|{tool}".encode()).hexdigest()
+        path = _clean_path(getattr(request, "path", "") or "")
+        version = str(settings.APP_VERSION)[:40]
+        body = (
+            f"MCP call got no response\nmethod {method or '-'}, tool {tool or '-'}\n"
+            f"POST {path}\nVersion {version}"
+        )[:BODY_MAX]
+        _save(key, body, path, club, version, timezone.now())
+    except Exception:
+        logger.exception("Could not file an error report")
+
+
+def _save(key, body, path, club, version, now):
+    from .models import SiteFeedback
 
     def bump(row):
         SiteFeedback.objects.filter(pk=row.pk).update(

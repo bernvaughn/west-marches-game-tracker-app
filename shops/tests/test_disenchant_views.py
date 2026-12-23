@@ -7,6 +7,7 @@ from items.tests.factories import make_enchantment, make_generated_item
 from ledger.coins import format_coins
 from ledger.models import LedgerEntry
 from ledger.services import Line, item_quantities, record
+from ledger.tests.helpers import coin_plain
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U223")]
 
@@ -44,7 +45,7 @@ def test_modal_shows_base_and_credit(club, player, login, owner, ready, plus_one
     body = resp.content.decode()
     assert "Remove enchantment" in body
     assert "Longsword" in body
-    assert format_coins(500) in body
+    assert format_coins(500) in coin_plain(body)
 
 
 def test_plain_get_redirects(club, player, login, owner, ready, plus_one_longsword):

@@ -17,6 +17,12 @@ def split_copper(cp):
 
 
 UNITS = ("pp", "gp", "sp", "cp")
+UNIT_NAMES = {
+    "pp": "platinum pieces",
+    "gp": "gold pieces",
+    "sp": "silver pieces",
+    "cp": "copper pieces",
+}
 
 
 def display_parts(cp):

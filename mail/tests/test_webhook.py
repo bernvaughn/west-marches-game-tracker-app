@@ -445,7 +445,7 @@ class TestResendWebhook:
         assert dne.reason == DoNotEmail.Reason.BOUNCE
 
 
-@pytest.mark.story("U1017")
+@pytest.mark.story("U1018")
 class TestWebhookBadInput:
     def _post(self, body, signature=None):
         from django.test import Client
