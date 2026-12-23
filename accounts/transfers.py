@@ -10,6 +10,7 @@ from config import plans
 
 from .models import Club, ClubTransfer, Membership, User
 from .plan_limits import can_own_another_club, plan_for_user, usage
+from .starter_content import seed_pending_starters
 
 transfer_offered = Signal()
 transfer_decided = Signal()
@@ -170,6 +171,7 @@ def accept(transfer, by):
                 raise TransferError(check.message, plans_link=True)
             club.owner = receiver
             club.save(update_fields=["owner"])
+            seed_pending_starters(club)
             membership, _ = Membership.objects.get_or_create(user=receiver, club=club)
             if membership.deactivated_at is not None:
                 membership.reactivate()
