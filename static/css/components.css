@@ -773,3 +773,14 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
 .wm-phone-fold-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); }
 .wm-phone-fold-toggle:focus-visible { outline: var(--wm-focus-outline); }
 @media print { .wm-phone-more { display: none; } }
+
+/* ---- Page cross-fade (U970): bars hold still, the page fades for 150 ms ---- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+.site-header { view-transition-name: wm-top-bar; position: relative; z-index: 1025; }
+::view-transition-group(wm-top-bar),
+::view-transition-old(wm-top-bar),
+::view-transition-new(wm-top-bar) { animation: none; }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 150ms; }
