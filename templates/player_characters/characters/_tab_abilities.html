@@ -1,0 +1,20 @@
+{% load character_tags character_build_tags %}
+<div role="tabpanel" id="sheet-tab-abilities-panel" aria-labelledby="sheet-tab-abilities" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "abilities" and not t.active %} hidden{% endif %}{% endfor %}>
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-abilities">
+    <h2 class="wm-sheet-box-title" id="sheet-abilities">Abilities</h2>
+    <div class="wm-sheet-ability-groups">
+      {% for group in ability_groups %}
+      <div role="group" aria-labelledby="sheet-abilities-{{ group.name|lower }}">
+        <h3 class="wm-sheet-ability-group-title" id="sheet-abilities-{{ group.name|lower }}">{{ group.name }}</h3>
+        <ul class="wm-sheet-abilities">
+          {% for a in group.abilities %}
+          <li class="wm-sheet-ability"><span class="wm-sheet-ability-abbr" title="{{ a.label }}">{{ a.abbr }}</span><span class="wm-sheet-ability-score">{{ a.score }}</span><span class="wm-sheet-ability-mod">{{ a.modifier }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% build_skills_panel character %}
+  {% sheet_sections tab="abilities" %}
+</div>
