@@ -29,11 +29,10 @@ def test_locked_milestone_contrast_and_border(live_server, club, width, scheme):
 
     # Log in as demo user alice
     from tests.browser import session_cookie
+    from accounts.models import User
 
     # Get demo user alice
-    from accounts.tests.conftest import _user
-    demo_alice = _user("alice@demo.com", "Alice Demo")
-
+    demo_alice = User.objects.get(email="alice@demo.com")
     session_id = session_cookie(demo_alice)
 
     # Navigate to dashboard
