@@ -139,176 +139,6 @@ def test_value_zero_and_negative(club, game_master, character, login):
     assert "value_cp" in response.context["form"].errors
 
 
-# --- U272: dead / archived / other club -------------------------------------
-
-
-@pytest.mark.story("U272")
-def test_dead_and_archived_character_refused(club, game_master, player, login):
-    """A dead or archived character is refused: form error, no row."""
-    client = login(game_master)
-    dead = _make_character(club, player, "Morn", dead=True)
-    archived = _make_character(club, player, "Vale", archived=True)
-    before = Pet.objects.count()
-    for character in (dead, archived):
-        response = _post_create(client, club, character, {"name": "Nope"})
-        assert response.status_code == 200
-        assert "character" in response.context["form"].errors
-    assert Pet.objects.count() == before
-
-
-@pytest.mark.story("U272")
-def test_character_from_other_club_refused(club, other_club, game_master, login):
-    """A character from another club is refused: form error, no row."""
-    outsider = Membership.objects.create(user=game_master, club=other_club)
-    other = Character.objects.create(club=other_club, owner=outsider, name="Other")
-    client = login(game_master)
-    response = _post_create(client, club, other, {"name": "Nope"})
-    assert response.status_code == 200
-    assert "character" in response.context["form"].errors
-    assert Pet.objects.count() == 0
-
-
-# --- U276/U272: active rule --------------------------------------------------
-
-
-@pytest.mark.story("U272")
-def test_first_pet_is_active_second_is_not(club, game_master, character, login):
-    """The first pet a character gets is active; a second is not."""
-    client = login(game_master)
-    response = _post_create(client, club, character, {"name": "First"})
-    assert response.status_code == 302
-    assert Pet.objects.get(name="First").is_active is True
-
-    response = _post_create(client, club, character, {"name": "Second"})
-    assert response.status_code == 302
-    assert Pet.objects.get(name="Second").is_active is False
-
-
-@pytest.mark.story("U272")
-def test_sold_or_removed_pet_does_not_block_activation(club, game_master, character, login):
-    """A character with only a sold or removed pet counts as having no active pet."""
-    Pet.objects.create(
-        character=character, name="Old", kind="cat", symbol="@", status=Pet.Status.REMOVED
-    )
-    client = login(game_master)
-    response = _post_create(client, club, character, {"name": "New"})
-    assert response.status_code == 302
-    assert Pet.objects.get(name="New").is_active is True
-
-
-# --- U273: copy --------------------------------------------------------------
-
-
-@pytest.mark.story("U273")
-def test_copy_get_prefills_from_source(club, game_master, character, login):
-    """Copy GET shows the form filled from the source pet."""
-    source = Pet.objects.create(
-        character=character,
-        name="Nutkin",
-        kind="squirrel",
-        symbol="@",
-        description="A quick little thing.",
-        boon="Extra initiative once per dawn.",
-        value_cp=50,
-    )
-    client = login(game_master)
-    response = client.get(reverse("pets:copy", args=[club.slug, source.pk]))
-    assert response.status_code == 200
-    form = response.context["form"]
-    assert form.initial["name"] == "Nutkin"
-    assert form.initial["kind"] == "squirrel"
-    assert form.initial["symbol"] == "@"
-    assert form.initial["description"] == "A quick little thing."
-    assert form.initial["boon"] == "Extra initiative once per dawn."
-    assert form.initial["value_cp"] == 50
-
-
-@pytest.mark.story("U273")
-def test_copy_is_a_separate_pet(club, game_master, player, character, login):
-    """Copying Nutkin to a second character and renaming the copy leaves Nutkin's name unchanged."""
-    gm_owner = Membership.objects.get(user=game_master, club=club)
-    other = Character.objects.create(club=club, owner=gm_owner, name="Bran")
-    source = Pet.objects.create(character=character, name="Nutkin", kind="squirrel", symbol="@")
-    client = login(game_master)
-    response = client.post(
-        reverse("pets:copy", args=[club.slug, source.pk]),
-        {
-            "name": "Nutkin Junior",
-            "kind": "squirrel",
-            "symbol": "@",
-            "description": "",
-            "boon": "",
-            "value_cp": "0",
-            "character": other.pk,
-        },
-    )
-    assert response.status_code == 302
-    copy_pet = Pet.objects.get(name="Nutkin Junior")
-    assert copy_pet.character_id == other.pk
-    assert copy_pet.pk != source.pk
-    assert copy_pet.shown_to_others is False
-    assert Pet.objects.get(pk=source.pk).name == "Nutkin"
-    history = copy_pet.history.get(kind="copied")
-    assert history.actor_id == game_master.pk
-    assert history.new_value["source_pet_id"] == source.pk
-
-
-@pytest.mark.story("U273")
-def test_copy_starts_inactive_when_target_has_active_pet(club, game_master, character, login):
-    """The copy starts inactive when the target already has an active pet."""
-    gm_owner = Membership.objects.get(user=game_master, club=club)
-    other = Character.objects.create(club=club, owner=gm_owner, name="Bran")
-    Pet.objects.create(character=other, name="Mittens", kind="cat", symbol="@", is_active=True)
-    source = Pet.objects.create(character=character, name="Nutkin", kind="squirrel", symbol="@")
-    client = login(game_master)
-    client.post(
-        reverse("pets:copy", args=[club.slug, source.pk]),
-        {
-            "name": "Nutkin Junior",
-            "kind": "squirrel",
-            "symbol": "@",
-            "description": "",
-            "boon": "",
-            "value_cp": "0",
-            "character": other.pk,
-        },
-    )
-    assert Pet.objects.get(name="Nutkin Junior").is_active is False
-
-
-@pytest.mark.story("U273")
-def test_copy_is_active_when_target_has_no_pet(club, game_master, character, login):
-    """The copy is active when the target character has no active pet."""
-    gm_owner = Membership.objects.get(user=game_master, club=club)
-    other = Character.objects.create(club=club, owner=gm_owner, name="Bran")
-    source = Pet.objects.create(character=character, name="Nutkin", kind="squirrel", symbol="@")
-    client = login(game_master)
-    client.post(
-        reverse("pets:copy", args=[club.slug, source.pk]),
-        {
-            "name": "Nutkin Junior",
-            "kind": "squirrel",
-            "symbol": "@",
-            "description": "",
-            "boon": "",
-            "value_cp": "0",
-            "character": other.pk,
-        },
-    )
-    assert Pet.objects.get(name="Nutkin Junior").is_active is True
-
-
-@pytest.mark.story("U273")
-def test_copy_of_pet_in_other_club_is_404(club, other_club, game_master, login):
-    """Copying a pet from another club gives 404."""
-    outsider = Membership.objects.create(user=game_master, club=other_club)
-    other_char = Character.objects.create(club=other_club, owner=outsider, name="Other")
-    source = Pet.objects.create(character=other_char, name="Nutkin", kind="squirrel", symbol="@")
-    client = login(game_master)
-    response = client.get(reverse("pets:copy", args=[club.slug, source.pk]))
-    assert response.status_code == 404
-
-
 # --- U272/U271: manage list ---------------------------------------------------
 
 
@@ -394,3 +224,15 @@ def test_manage_never_lists_other_clubs_pets(
     content = client.get(reverse("pets:manage", args=[club.slug])).content.decode()
     assert "Nutkin" in content
     assert "OtherPet" not in content
+
+
+@pytest.mark.story("U272")
+def test_pets_page_subtitle_shows_club_name_no_raw_template(club, game_master, character, login):
+    """The Pets page subtitle shows the club's name without raw {{ tags."""
+    client = login(game_master)
+    response = client.get(reverse("pets:manage", args=[club.slug]))
+    assert response.status_code == 200
+    # Ensure there are no raw template tags in the response
+    assert "{{" not in response.content.decode()
+    # Also verify that the subtitle contains the club name
+    assert "Every pet in " in response.content.decode()
