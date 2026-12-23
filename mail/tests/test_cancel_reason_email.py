@@ -1,4 +1,4 @@
-"""U950: the cancellation email carries the reason; editing it sends no email."""
+"""U961: the cancellation email carries the reason; editing it sends no email."""
 
 import pytest
 
@@ -12,7 +12,7 @@ from mail.tests.test_reminders import (
 )
 from play_sessions.services import cancel_session, set_cancel_reason
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U950")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U961")]
 
 
 def _setup():

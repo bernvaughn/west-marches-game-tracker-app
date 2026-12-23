@@ -1,4 +1,4 @@
-"""U950: a GM can add a reason when cancelling a session."""
+"""U961: a GM can add a reason when cancelling a session."""
 
 from datetime import UTC, timedelta
 
@@ -9,7 +9,7 @@ from django.utils import timezone
 from play_sessions.feed import build_ics
 from play_sessions.models import PlaySession
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U950")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U961")]
 
 
 @pytest.fixture
