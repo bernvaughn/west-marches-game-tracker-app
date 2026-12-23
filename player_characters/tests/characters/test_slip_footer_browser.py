@@ -8,9 +8,9 @@ from play_tracker.tests import factories
 pytestmark = [pytest.mark.browser, pytest.mark.story("U1042")]
 
 CROWD = """() => {
-  // Crowd the second slip so its pills need four rows in any font.
+  // Crowd the second slip so its pills need five rows in any font.
   const ul = document.querySelectorAll(".wm-slip-pills")[0];
-  for (let i = 0; i < 6; i++) ul.append(ul.firstElementChild.cloneNode(true));
+  for (let i = 0; i < 12; i++) ul.append(ul.firstElementChild.cloneNode(true));
 }"""
 
 MEASURE = """() => [...document.querySelectorAll('.wm-slip')].map(s => {
