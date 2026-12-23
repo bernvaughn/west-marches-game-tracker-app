@@ -71,6 +71,13 @@ a { text-underline-offset: 2px; }
 .form-check-input { border-color: var(--wm-text-muted); }
 .form-check-input:checked { background-color: var(--wm-accent); border-color: var(--wm-accent); }
 .form-check-input:focus { border-color: var(--wm-accent); box-shadow: var(--wm-focus-ring); }
+/* Controls reach 24 by 24 at every width (U887). rem, not em: a small-font parent must not shrink them.
+   min-* beats narrower width rules in area files (.wm-check-sm). Offsets replace Bootstrap's 1.5em and 2.5em. */
+.form-check-input { width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; margin-top: 0; }
+.form-check { padding-left: 2rem; }
+.form-check .form-check-input { margin-left: -2rem; }
+.form-switch { padding-left: 3.5rem; }
+.form-switch .form-check-input { width: 3rem; min-width: 3rem; margin-left: -3.5rem; }
 .form-label { font-weight: 600; font-size: var(--wm-text-sm); }
 .wm-field { margin-bottom: var(--wm-space-4); }
 .wm-field .form-text { font-size: var(--wm-text-sm); margin-top: var(--wm-space-1); }
@@ -342,9 +349,9 @@ a.wm-chip:hover { color: var(--wm-accent); }
   .site-header .btn { justify-content: flex-start; }
   .site-header .btn.approvals-menu, .site-header .logout .btn { justify-content: center; }
   .dropdown-item { display: flex; align-items: center; }
-  .form-check-input { width: 1.25rem; height: 1.25rem; position: relative; }
+  .form-check-input { position: relative; }
   .form-check-input::after { content: ""; position: absolute; top: 50%; left: 50%; width: var(--wm-size-touch); height: var(--wm-size-touch); transform: translate(-50%, -50%); }
-  :is(td, th):has(> .form-check-input) { min-width: var(--wm-size-touch); padding: calc((var(--wm-size-touch) - 1.25rem) / 2); vertical-align: middle; }
+  :is(td, th):has(> .form-check-input) { min-width: var(--wm-size-touch); padding: calc((var(--wm-size-touch) - 1.5rem) / 2); vertical-align: middle; }
   .modal-dialog-scrollable .modal-body { overflow-y: auto; }
 }
 
