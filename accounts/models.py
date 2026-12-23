@@ -506,6 +506,7 @@ class SiteFeedback(models.Model):
     class Source(models.TextChoices):
         FORM = "form", "Form"
         AGENT = "agent", "Agent"
+        ERROR = "error", "Error"
 
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="site_feedback"
@@ -531,6 +532,14 @@ class SiteFeedback(models.Model):
         null=True,
         blank=True,
         related_name="+",
+    )
+    # Fields for reports that the site files by itself after a server error.
+    error_key = models.CharField(max_length=64, blank=True, db_default="", db_index=True)
+    error_count = models.PositiveIntegerField(default=0, db_default=0)
+    last_seen = models.DateTimeField(null=True, blank=True)
+    app_version = models.CharField(max_length=40, blank=True, db_default="")
+    previous_report = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
 
     class Meta:
