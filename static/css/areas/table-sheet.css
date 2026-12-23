@@ -106,4 +106,7 @@
   .wm-ts-spell-list li { break-inside: avoid; }
   .wm-ts-part-title, .wm-ts-features h4, .wm-ts-spell-level h3 { break-after: avoid; }
   .wm-ts-inventory thead { display: table-header-group; }
+  /* Keep the last item with the first blank rows so blank rows never start a page alone. */
+  .wm-ts-inventory tbody:first-of-type tr:last-child,
+  .wm-ts-inventory tbody[aria-label] tr:nth-child(-n+2) { break-after: avoid; }
 }
