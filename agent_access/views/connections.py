@@ -24,7 +24,7 @@ def _own_connections(request):
 @game_master_required
 @never_cache
 def connection_list(request, club_slug):
-    context = {"mcp_url": request.build_absolute_uri(reverse("mcp"))}
+    context = {"mcp_url": request.build_absolute_uri(reverse("mcp_club", args=[request.club.slug]))}
     if request.method == "POST":
         form = ConnectionForm(request.POST)
         if form.is_valid():
