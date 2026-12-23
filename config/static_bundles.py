@@ -24,6 +24,7 @@ GLOBAL_CSS = (
     ("css/areas/build_skills.css", ""),
     ("css/areas/build_features.css", ""),
     ("css/areas/build_choices.css", ""),
+    ("css/areas/choice_cards.css", ""),
     ("css/areas/build_history.css", ""),
     ("css/areas/catalogue.css", ""),
     ("css/areas/agent.css", ""),

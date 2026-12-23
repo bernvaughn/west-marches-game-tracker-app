@@ -1,0 +1,32 @@
+<section id="component-choice-progress" class="wm-section">
+  <h3>choice_progress</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/choice_progress.html" with segments=segments position=3 total=9 %}{% endverbatim %}</pre>
+  {% include "components/choice_progress.html" with segments=sample_deck.segments position=3 total=9 %}
+</section>
+
+<section id="component-choice-deck-card" class="wm-section">
+  <h3>choice_deck_card</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/choice_deck_card.html" with source="Fighter" name="Fighting Style" line="Pick a way of fighting that suits you." count_text="Pick 1 of 4" heading_level=4 %}{% endverbatim %}</pre>
+  <div class="wm-card">
+    <p class="mb-0">Alice the Bold, Fighter 1</p>
+    <h4>Your choices</h4>
+    {% include "components/choice_progress.html" with segments=sample_deck.segments position=3 total=9 %}
+    {% include "components/choice_deck_card.html" with source="Fighter" name="Fighting Style" line="Pick a way of fighting that suits you." count_text="Pick 1 of 4" heading_level=4 %}
+    <div class="wm-choice-piles">
+      <div class="wm-choice-pile">
+        <h5 class="wm-choice-pile__title">Chosen (2)</h5>
+        <div class="wm-choice-pile__chips">
+          {% include "components/badge.html" with status="success" text="Weapon Mastery: Longsword" %}
+          {% include "components/badge.html" with status="success" text="Skills: Athletics" %}
+        </div>
+      </div>
+      <div class="wm-choice-pile">
+        <h5 class="wm-choice-pile__title">Decide later (1)</h5>
+        <div class="wm-choice-pile__chips">
+          {% include "components/badge.html" with status="warning" text="Second Wind" %}
+        </div>
+      </div>
+    </div>
+    {% include "components/save_bar_open.html" %}<button type="button" class="btn btn-outline-secondary">Decide later</button><a class="btn btn-primary" href="#component-choice-deck-card">Open this card</a>{% include "components/save_bar_close.html" %}
+  </div>
+</section>

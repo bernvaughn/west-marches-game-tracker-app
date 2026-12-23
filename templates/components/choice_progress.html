@@ -1,0 +1,11 @@
+{% comment %}choice_progress: one segment for each choice card, and the text "3 of 9".
+   Context: segments (list of {state, label}; state is done, now, aside or todo), position, total.
+   Each segment has hidden text, and "now" is taller, so colour never carries the meaning alone.
+   Example: {% include "components/choice_progress.html" with segments=segments position=3 total=9 %}
+{% endcomment %}
+<div class="wm-choice-progress">
+  <ol class="wm-choice-progress__bar" aria-label="Choice cards">
+    {% for s in segments %}<li class="wm-choice-seg wm-choice-seg--{{ s.state }}"><span class="visually-hidden">{{ s.label }}: {% if s.state == "done" %}Done{% elif s.state == "now" %}This card{% elif s.state == "aside" %}Decide later{% else %}Not reached{% endif %}</span></li>{% endfor %}
+  </ol>
+  <p class="wm-choice-progress__count">{{ position }} of {{ total }}</p>
+</div>

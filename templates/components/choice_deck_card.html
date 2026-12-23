@@ -1,0 +1,13 @@
+{% comment %}choice_deck_card: the card for one choice, with two card backs behind it.
+   Context: source (tag, such as "Fighter"), name, line (one plain sentence), count_text ("Pick 1 of 4"),
+   heading_level (default 2).
+   Example: {% include "components/choice_deck_card.html" with source="Fighter" name="Fighting Style" line="Pick a way of fighting." count_text="Pick 1 of 4" %}
+{% endcomment %}
+<article class="wm-deck-card">
+  <span class="wm-deck-card__back" aria-hidden="true"></span>
+  <span class="wm-deck-card__back" aria-hidden="true"></span>
+  <p class="wm-deck-card__source">{{ source }}</p>
+  <h{{ heading_level|default:2 }} class="wm-deck-card__name">{{ name }}</h{{ heading_level|default:2 }}>
+  <p>{{ line }}</p>
+  <p class="wm-deck-card__count">{{ count_text }}</p>
+</article>
