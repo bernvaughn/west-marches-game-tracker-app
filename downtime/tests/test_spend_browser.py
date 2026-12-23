@@ -423,7 +423,17 @@ def _pin_outcome(n_items, coins=130):
     return action
 
 
-def _run_win(live_server, width, n_items, coins=130, reduced=False, skip=False, check=None):
+def _run_win(
+    live_server,
+    width,
+    n_items,
+    coins=130,
+    reduced=False,
+    skip=False,
+    check=None,
+    height=800,
+    scheme="light",
+):
     from playwright.sync_api import sync_playwright
 
     from tests.browser import session_cookie
@@ -437,7 +447,8 @@ def _run_win(live_server, width, n_items, coins=130, reduced=False, skip=False, 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         context = browser.new_context(
-            viewport={"width": width, "height": 800},
+            viewport={"width": width, "height": height},
+            color_scheme=scheme,
             reduced_motion="reduce" if reduced else "no-preference",
         )
         context.add_cookies([{"name": "sessionid", "value": session, "url": live_server.url}])
@@ -507,8 +518,10 @@ def test_win_skip_replay_and_reduced_motion(transactional_db, live_server):
     from playwright.sync_api import expect
 
     def skipped(page):
-        btn = page.locator("#app-modal [data-wm-fanfare-replay]")
-        expect(btn).to_have_text("Replay")
+        expect(page.locator("#app-modal [data-wm-fanfare-replay]")).to_be_hidden()
+        expect(page.locator("#app-modal [data-wm-fanfare-sound]")).to_have_count(0)
+        expect(page.locator("#app-modal [data-sound-toggle]")).to_have_count(1)
+        expect(page.locator("#app-modal .wm-watch-again")).to_have_count(1)
         expect(page.locator("#app-modal .wm-fanfare--armed")).to_have_count(0)
 
     _run_win(live_server, 1280, 2, skip=True, check=skipped)
@@ -555,3 +568,76 @@ def test_win_fits_phone(transactional_db, live_server, n_items, coins):
             assert top < 800 * 2
 
     _run_win(live_server, 390, n_items, coins=coins, skip=True, check=check)
+
+
+COIN_CONTRAST_JS = """
+() => {
+  const parse = (c) => c.match(/[\\d.]+/g).map(Number);
+  const lum = ([r, g, b]) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const background = (el) => {
+    for (let n = el; n; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if (c.length < 4 || c[3] > 0.9) return c;
+    }
+    return [255, 255, 255];
+  };
+  return Array.from(document.querySelectorAll('#app-modal .wm-coin-unit')).map((el) => {
+    const a = lum(parse(getComputedStyle(el).color)), b = lum(background(el));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+}
+"""
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1024")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("size", [(390, 844), (320, 568), (844, 390), (667, 375)])
+def test_win_popup_buttons_fit_the_viewport(transactional_db, live_server, size, scheme):
+    width, height = size
+
+    def inside(box):
+        return (
+            box["x"] >= -0.5
+            and box["y"] >= -0.5
+            and box["x"] + box["width"] <= width + 0.5
+            and box["y"] + box["height"] <= height + 0.5
+        )
+
+    def check(page):
+        page.wait_for_selector(
+            "#app-modal [data-wm-fanfare-state=done]", state="attached", timeout=15000
+        )
+        page.wait_for_timeout(500)
+        footer = page.locator("#app-modal .modal-footer .btn:visible").all()
+        assert footer
+        for button in footer:
+            box = button.bounding_box()
+            assert inside(box), f"{button.inner_text()!r} outside {size}: {box}"
+            assert box["height"] >= 43.5, f"{button.inner_text()!r} is {box['height']}px tall"
+        close = page.locator("#app-modal .modal-header .btn-close")
+        assert inside(close.bounding_box())
+        for button in page.locator("#app-modal .modal-body .btn:visible").all():
+            box = button.bounding_box()
+            assert 0 <= box["x"] and box["x"] + box["width"] <= width + 0.5, box
+        assert (
+            page.locator(
+                "#app-modal [data-sound-toggle]:visible, #app-modal [data-wm-fanfare-sound]:visible"
+            ).count()
+            == 1
+        )
+        assert (
+            page.locator(
+                "#app-modal .wm-watch-again:visible, #app-modal [data-wm-fanfare-replay]:visible"
+            ).count()
+            == 1
+        )
+        ratios = page.evaluate(COIN_CONTRAST_JS)
+        assert ratios
+        for ratio in ratios:
+            assert ratio >= 4.5, f"coin unit contrast {ratio:.2f} in {scheme} at {size}"
+
+    _run_win(live_server, width, 2, height=height, scheme=scheme, check=check)

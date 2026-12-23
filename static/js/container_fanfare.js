@@ -118,9 +118,16 @@
     return !!(mq && mq.matches);
   }
 
+  /* A page control in the same pop-up footer (U1024): the downtime result has its own. */
+  function pageControl(root, selector) {
+    var content = root.closest(".modal-content");
+    return content ? content.querySelector(selector) : null;
+  }
+
   function setRevealButton(root, running) {
     var button = root.querySelector("[" + REPLAY_ATTR + "]");
     if (!button) return;
+    if (pageControl(root, "[data-wheel-replay]")) button.hidden = !running;
     button.textContent = running ? "Skip" : "Replay";
     button.setAttribute("data-wm-fanfare-state", running ? "running" : "done");
     button.title = running ? "Show the result now." : "Play the reveal again.";
@@ -262,6 +269,7 @@
 
   function addSoundToggle(root) {
     if (root.querySelector("[" + SOUND_TOGGLE_ATTR + "]")) return;
+    if (pageControl(root, "[data-sound-toggle]")) return;
     var button = document.createElement("button");
     button.type = "button";
     button.className = "btn btn-sm btn-outline-secondary wm-fanfare-sound";
