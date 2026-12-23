@@ -1,0 +1,20 @@
+{% autoescape off %}
+Welcome to {{ club.name }}!
+
+{{ set_up_by }} set up {{ club.name }} for you on Downtime Market.
+
+{% if welcome_link %}Set your password with this link. It works for 7 days.
+
+{{ welcome_link }}
+{% else %}Sign in as usual.
+{% endif %}
+First steps:
+{% for step in steps %}
+{{ forloop.counter }}. {{ step }}
+{% endfor %}
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}
