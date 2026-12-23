@@ -337,12 +337,16 @@ def finish_new_character(request, club, character):
     """Grant demo points, apply starting equipment and end at the next setup step.
 
     Exactly what the tail of ``CreateView.post`` used to do, so the guided
-    steps and the full form finish identically.
+    steps and the full form finish identically. A character with no class claims
+    nothing yet and goes to the set-up list, so the class pick can grant the full kit.
     """
     if character.armor_class is None:
         character_ac.method.switch(character, "worked", getattr(request, "membership", None))
     if demo_mode():
         grant_starting_points(character, request.user)
+    if not character.char_class.strip() and character.class_option_id is None:
+        messages.success(request, f"Created {character.name}.")
+        return redirect("characters:setup", club_slug=club.slug, pk=character.pk)
     template = StartingEquipmentTemplate.objects.filter(club=club, is_active=True).first()
     if needs_choices(character, template):
         # Something to decide: send the player to pick before granting gear.
