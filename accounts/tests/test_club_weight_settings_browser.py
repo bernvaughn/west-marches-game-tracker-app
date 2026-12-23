@@ -61,8 +61,8 @@ def test_weight_settings_unchecked_stays_off(transactional_db, live_server, widt
                 checkbox.click()
             assert not checkbox.is_checked()
 
-            # Click Save in the Weight tracking card.
-            page.locator('form:has(input[name="count_coin_weight"]) button[type="submit"]').click()
+            # Click the save bar Save.
+            page.locator(".wm-save-bar button.btn-primary").click()
             _wait_for_url(page, settings_url)
 
             # Reload and check the box stays unchecked.

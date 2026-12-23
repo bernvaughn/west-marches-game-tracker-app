@@ -82,6 +82,7 @@
       </div>
     {% endfor %}
   </div>
+<div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
 {% include "components/card_close.html" %}
 </div>
 
@@ -91,6 +92,7 @@
   <div class="wm-card-body">
 {% include "components/alert.html" with level="warning" title="Changing the time zone shifts sessions on the clock" text="Changing the time zone keeps the moment of every session. Sessions can shift on the clock, for example 19:00 can become 16:00. Dates elsewhere in the app do not change." %}
   {{ form }}
+<div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
 {% include "components/card_close.html" %}
 </div>
 <div class="wm-narrow-block wm-settings-card--secondary">
@@ -111,6 +113,7 @@
     <li>Options marked "Both editions" are always offered.</li>
     <li>Starting equipment has its own switch. Pick the active kit set on the <a href="{% url 'starting_equipment:templates' club.slug %}">Starting equipment templates</a> page.</li>
   </ul>
+<div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
 {% include "components/card_close.html" %}
 </div>
 
@@ -130,6 +133,7 @@
     <label class="form-check-label" for="{{ starting_level_form.require_starting_level.id_for_label }}">{{ starting_level_form.require_starting_level.label }}</label>
     <div class="form-text">{{ starting_level_form.require_starting_level.help_text }}</div>
   </div>
+<div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
 {% include "components/card_close.html" %}
 </div>
 
@@ -177,6 +181,7 @@
     <li>A player who already rolled keeps that roll when you turn rolling off. They still assign it.</li>
     <li>At least one method stays on.</li>
   </ul>
+<div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
 {% include "components/card_close.html" %}
 </div>
 
@@ -201,6 +206,7 @@
     <li>Fixed value is half the die plus 1: d6 4, d8 5, d10 6, d12 7.</li>
     <li>Levels already chosen keep their value.</li>
   </ul>
+<div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
 {% include "components/card_close.html" %}
 </div>
 
@@ -209,6 +215,7 @@
   <div class="wm-card-header"><h2 class="wm-card-title">Weight tracking</h2></div>
   <div class="wm-card-body">
   {{ weight_form }}
+<div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
 {% include "components/card_close.html" %}
 </div>
 {% if show_pets %}
@@ -225,6 +232,7 @@
   {% for error in pets_form.pet_sale_percent.errors %}
     <div class="text-danger small">{{ error }}</div>
   {% endfor %}
+<div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
 {% include "components/card_close.html" %}
 </div>
 {% endif %}
