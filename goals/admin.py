@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
 from ledger.admin import ReadOnlyAdmin
 
 from .models import ClubGoal, GoalGift, GoalGiftItem, GoalItemNeed, GoalReward
@@ -20,19 +21,35 @@ class ClubGoalAdmin(admin.ModelAdmin):
 
 @admin.register(GoalItemNeed)
 class GoalItemNeedAdmin(admin.ModelAdmin):
-    list_display = ("goal", "item", "quantity")
+    list_display = ("goal", "item", "quantity", "row_club")
+    row_club = club_column("goal__club")
+    list_filter = ("goal__club",)
+    list_select_related = ("goal__club", "item")
+    readonly_fields = ("row_club",)
 
 
 @admin.register(GoalReward)
 class GoalRewardAdmin(admin.ModelAdmin):
-    list_display = ("goal", "kind", "opened_at")
+    list_display = ("goal", "kind", "opened_at", "row_club")
+    row_club = club_column("goal__club")
+    list_filter = ("goal__club",)
+    list_select_related = ("goal__club",)
+    readonly_fields = ("row_club",)
 
 
 @admin.register(GoalGift)
 class GoalGiftAdmin(ReadOnlyAdmin):
-    list_display = ("goal", "character", "coins", "points", "created")
+    list_display = ("goal", "character", "coins", "points", "created", "row_club")
+    row_club = club_column("goal__club")
+    list_filter = ("goal__club",)
+    list_select_related = ("goal__club", "character")
+    readonly_fields = ("row_club",)
 
 
 @admin.register(GoalGiftItem)
 class GoalGiftItemAdmin(ReadOnlyAdmin):
-    list_display = ("gift", "item", "quantity")
+    list_display = ("gift", "item", "quantity", "row_club")
+    row_club = club_column("gift__goal__club")
+    list_filter = ("gift__goal__club",)
+    list_select_related = ("gift__goal__club", "item")
+    readonly_fields = ("row_club",)
