@@ -38,7 +38,7 @@
 {% include "components/empty_state.html" with text="No one is marked as played yet. Take attendance, then wrap up." icon="people" action_url=attendance_url action_label="Take attendance" %}
 {% endif %}
 
-<form method="post" class="wm-form" data-submit-once>
+<form method="post" class="wm-form" data-submit-once data-wm-draft-key="wrapup:{{ session.pk }}:{{ request.user.pk }}">
   {% csrf_token %}{% once_token %}
   {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   <fieldset {% if not form.marked %}disabled{% endif %}>
@@ -121,4 +121,5 @@
 </form>
 <script src="{% static 'js/wrapup_summary.js' %}" defer></script>
 {% endif %}
+<script src="{% static 'js/form_draft.js' %}" defer></script>
 {% endblock %}
