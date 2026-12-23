@@ -1063,8 +1063,8 @@ def section_aria_dashboard_actions(w: Walker) -> None:
     spend = page.locator('main button:has-text("Spend")').first
     if spend.count() and open_modal(w, "Spend opens before the downtime action", spend):
         with page.expect_response(lambda r: r.request.method == "POST") as info:
-            page.locator('#app-modal button[type=submit]:has-text("Take the job")').click()
-        w.ck("Take the job confirmed", "POST below 400", info.value.status, info.value.status < 400)
+            page.locator('#app-modal button[type=submit]:has-text("Start")').click()
+        w.ck("Start confirmed", "POST below 400", info.value.status, info.value.status < 400)
         # The result is revealed in the modal; "Close & Refresh" reloads the dashboard.
         refresh = page.locator('#app-modal button:has-text("Close & Refresh")')
         revealed = wait_until(lambda: refresh.count() == 1 and refresh.is_visible(), 15)

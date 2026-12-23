@@ -19,7 +19,7 @@
           <p class="wm-sheet-note" role="status">{{ reason }}</p>
         {% else %}
           <div class="adventure-controls">
-            <a href="{% url 'downtime:adventure_start' club.slug card.action.pk %}" class="btn wm-chalk-button wm-chalk-button--primary">Start Adventure</a>
+            <a href="{% url 'downtime:adventure_start' club.slug card.action.pk %}" class="btn wm-chalk-button wm-chalk-button--primary">Start adventure<span class="visually-hidden"> {{ card.action.name }}</span></a>
             {% if card.reason %}<p class="text-muted mb-0">{{ card.reason }}{% if can_request_points and card.reason == "Not enough downtime points." %} <a href="{% url 'downtime:request_new' club.slug %}?character={{ character.pk }}">Request points</a>{% endif %}</p>{% endif %}
           </div>
         {% endif %}
@@ -30,7 +30,7 @@
       <p class="wm-sheet-note" role="status">{{ reason }}</p>
       {% else %}
       <form method="post" action="{% url 'downtime:spend' club.slug card.action.pk %}" hx-post="{% url 'downtime:spend' club.slug card.action.pk %}" hx-target="#app-modal .modal-content" hx-disabled-elt="find button" hx-sync="this:drop">{% csrf_token %}
-        <button class="btn wm-chalk-button" type="submit"{% if card.reason %} disabled aria-describedby="why-{{ card.action.pk }}"{% endif %}>Take the job</button>
+        <button class="btn wm-chalk-button" type="submit"{% if card.reason %} disabled aria-describedby="why-{{ card.action.pk }}"{% endif %}>Start<span class="visually-hidden"> {{ card.action.name }}</span></button>
         {% if card.reason %}<span class="text-muted" id="why-{{ card.action.pk }}">{{ card.reason }}</span>{% if can_request_points and card.reason == "Not enough downtime points." %} <a href="{% url 'downtime:request_new' club.slug %}?character={{ character.pk }}">Request points</a>{% endif %}{% endif %}
       </form>
       {% endif %}
@@ -58,7 +58,7 @@
   {% endwith %}
   {% else %}
   <p class="wm-chalk-muted mb-0">
-    {% if has_filters %}No jobs match your filters.{% else %}No downtime actions are available right now.{% endif %}
+    {% if has_filters %}No downtime actions match your filters.{% else %}No downtime actions are available right now.{% endif %}
   </p>
   {% endif %}
 </div>

@@ -65,7 +65,7 @@ def test_downtime_spend_partial_htmx_get_returns_confirm_modal(
     assert f'hx-post="{spend_url}"' in body
     assert 'hx-target="#app-modal .modal-content"' in body
     assert "csrfmiddlewaretoken" in body
-    assert "Take the job" in body
+    assert ">Start<span" in body
     assert action.name in body
     assert "Bread" in body and "75.0%" in body
     assert "No reward" not in body

@@ -48,7 +48,7 @@ def logged_in_client(player):
 
 
 def test_play_page_dead_shows_reason(club, logged_in_client, character, action, entries):
-    """Play page shows reason instead of 'Take the job' when character is dead."""
+    """Play page shows reason instead of 'Start' when character is dead."""
 
     services.award(character, 2)
     character.died_on = timezone.localdate()
@@ -59,7 +59,7 @@ def test_play_page_dead_shows_reason(club, logged_in_client, character, action, 
     body = _get_page(logged_in_client, url)
 
     assert "Aria died on" in body
-    assert "Take the job" not in body
+    assert ">Start<span" not in body
 
 
 def test_play_page_archived_shows_reason(club, logged_in_client, character, action, entries):
@@ -74,11 +74,11 @@ def test_play_page_archived_shows_reason(club, logged_in_client, character, acti
     body = _get_page(logged_in_client, url)
 
     assert "Aria is archived" in body
-    assert "Take the job" not in body
+    assert ">Start<span" not in body
 
 
 def test_play_page_living_shows_take_job(club, logged_in_client, character, action, entries):
-    """Play page shows 'Take the job' for living character with points."""
+    """Play page shows 'Start' for living character with points."""
 
     services.award(character, 2)
     _select_character(logged_in_client, character)
@@ -86,7 +86,7 @@ def test_play_page_living_shows_take_job(club, logged_in_client, character, acti
     url = reverse("downtime:play", args=[club.slug])
     body = _get_page(logged_in_client, url)
 
-    assert "Take the job" in body
+    assert ">Start<span" in body
     assert "died on" not in body
     assert "is archived" not in body
 

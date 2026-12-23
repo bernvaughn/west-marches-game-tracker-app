@@ -391,6 +391,6 @@ def test_player_page_shows_ended_action_with_unfinished_run(
                 break
     jobs = body[start:end]
     assert adventure_action.name in jobs
-    # Check that the action is shown with adventure controls (Start Adventure or Continue)
+    # Check that the action is shown with adventure controls (Start adventure or Continue)
     # The action should have adventure controls since it's an adventure action
     assert "adventure-controls" in jobs or "Continue" in jobs

@@ -57,7 +57,7 @@ def test_play_page_shows_item_details_icon_for_rewards(
 
 
 def test_icon_outside_take_job_form(login, club, player, character, action, entries, item):
-    """Icon sits outside the 'Take the job' form - form contains no wm-item-info."""
+    """Icon sits outside the 'Start' form - form contains no wm-item-info."""
     entry = entries[0]
     DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=2)
 

@@ -295,7 +295,7 @@ def test_spin_modal_footer_has_hidden_next_job(login, club, player, character, a
     )
     link = BeautifulSoup(body, "html.parser").select_one(".modal-footer [data-wheel-next-job]")
     assert link is not None and link.has_attr("hidden")
-    assert "Take another job" in link.get_text()
+    assert "Start another action" in link.get_text()
 
 
 @pytest.mark.story("U975")

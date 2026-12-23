@@ -1,4 +1,4 @@
-"""Regression test: double-clicking "Take the job" spends once.
+"""Regression test: double-clicking "Start" spends once.
 
 The spend form (downtime/templates/downtime/play/_jobs.html) posts with HTMX
 and the response loads into #app-modal, leaving the page in place. Without
@@ -155,7 +155,7 @@ def test_spin_again_enabled_at_zero_points(transactional_db, live_server, width)
 
 @pytest.mark.browser
 def test_double_click_take_the_job_charges_once(transactional_db, live_server):
-    """A double-click on "Take the job" charges the cost once, once only."""
+    """A double-click on "Start" charges the cost once, once only."""
     _seed_demo()
 
     from playwright.sync_api import sync_playwright
@@ -187,7 +187,7 @@ def test_double_click_take_the_job_charges_once(transactional_db, live_server):
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
             page.wait_for_load_state("networkidle")
 
-            # Double-click "Take the job" on the bakery job card.
+            # Double-click "Start" on the bakery job card.
             page.locator(
                 f'li.wm-chalk-job:has(h3:has-text("{BAKERY_NAME}")) button[type=submit]'
             ).dblclick()
@@ -212,13 +212,13 @@ def test_balance_updates_after_spend(transactional_db, live_server, width):
 
     Steps:
     1. Open downtime page (balance shows 2 points)
-    2. Click "Take the job" on Work at a bakery (cost 1)
+    2. Click "Start" on Work at a bakery (cost 1)
     3. Close the result modal with the Close button
     4. Assert balance shows "1 downtime point"
-    5. Click "Take the job" again
+    5. Click "Start" again
     6. Close the result modal
     7. Assert balance shows "0 downtime points"
-    8. Assert the "Take the job" button is disabled with reason text
+    8. Assert the "Start" button is disabled with reason text
     """
     _seed_demo()
 
@@ -247,7 +247,7 @@ def test_balance_updates_after_spend(transactional_db, live_server, width):
             expect = __import__("playwright.sync_api", fromlist=["expect"]).expect
             expect(balance).to_contain_text("2 downtime point")
 
-            # First spend: click Take the job
+            # First spend: click Start
             job_button = page.locator(
                 "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
             ).locator("button[type=submit]")
@@ -265,7 +265,7 @@ def test_balance_updates_after_spend(transactional_db, live_server, width):
             # Assert balance updated to 1 point
             expect(balance).to_contain_text("1 downtime point")
 
-            # Second spend: click Take the job again
+            # Second spend: click Start again
             job_button.click()
 
             # Wait for modal to appear
