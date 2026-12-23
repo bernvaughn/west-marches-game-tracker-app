@@ -467,7 +467,6 @@ TAG_ROWS = """
     name: tr.querySelector('.wm-sheet-item-name').innerText, top: r.top, height: r.height,
     right: r.right, nameBottom: name.bottom, tops, marks, cellLeft: cell.left,
     scrollable: tags.scrollWidth > tags.clientWidth,
-    fade: getComputedStyle(tags).getPropertyValue('--wm-tag-fade'),
     pills: tags.querySelectorAll('.wm-trait').length,
     more: tags.querySelectorAll('.wm-trait-more').length,
   };
@@ -478,7 +477,7 @@ TAG_ROWS = """
 @pytest.mark.browser
 @pytest.mark.story("U869")
 @pytest.mark.parametrize("width", [390, 1280])
-def test_tag_row_scrolls_on_one_line(transactional_db, live_server, width):
+def test_tag_row_wraps_under_the_name(transactional_db, live_server, width):
     call_command("seed_demo", verbosity=0)
     character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
     club = character.club
@@ -513,15 +512,6 @@ def test_tag_row_scrolls_on_one_line(transactional_db, live_server, width):
             page.locator('[data-wm-tab-key="inventory"]').click()
             all_rows = page.evaluate(TAG_ROWS)
             rows = [r for r in all_rows if r]
-            page.evaluate(
-                "[...document.querySelectorAll('.wm-inv-tags')]"
-                ".forEach(t => { if (t.scrollWidth > t.clientWidth) t.scrollLeft = 9999; })"
-            )
-            page.wait_for_timeout(300)
-            fade_after = page.evaluate(
-                "[...document.querySelectorAll('.wm-inv-tags')]"
-                ".map(t => getComputedStyle(t).getPropertyValue('--wm-tag-fade'))"
-            )
             doc_width = page.evaluate("document.documentElement.scrollWidth")
             box = page.evaluate(
                 "(() => { const b = document.querySelector('.wm-sheet-inventory');"
@@ -536,72 +526,11 @@ def test_tag_row_scrolls_on_one_line(transactional_db, live_server, width):
     empty = by_name["Untagged Thing"]
     assert big["pills"] == 8 and big["more"] == 0
     for r in rows:
-        assert len(set(r["tops"])) <= 1, f"{r['name']}: tags wrap"
+        assert not r["scrollable"], f"{r['name']}: tags scroll sideways"
         assert r["top"] >= r["nameBottom"] - 1, f"{r['name']}: tags overlap the name"
         assert r["right"] <= r["cellLeft"] + 1, f"{r['name']}: tags run under the menu"
         for m in r["marks"]:
             assert m < r["top"], f"{r['name']}: marker below the tag row"
-    assert big["scrollable"] and float(big["fade"].rstrip("px")) > 0
-    assert not solo["scrollable"] and float(solo["fade"].rstrip("px")) == 0
     assert abs(empty["height"] - solo["height"]) <= 1
-    i = all_rows.index(big)
-    assert float(fade_after[i].rstrip("px")) == 0
     assert doc_width <= width
     assert box <= 1
-
-
-@pytest.mark.browser
-@pytest.mark.story("U869")
-def test_swiping_tags_opens_nothing(transactional_db, live_server):
-    call_command("seed_demo", verbosity=0)
-    character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
-    club = character.club
-    many, _ = Item.objects.get_or_create(club=club, name="Swipe Test Fish")
-    for i in range(10):
-        many.tags.add(ItemTag.objects.get_or_create(club=club, name=f"swipe tag {i}")[0])
-    record(character, "adjustment", [Line(item=many, quantity=1)])
-
-    client = Client()
-    client.force_login(character.owner.user)
-    session_id = client.cookies["sessionid"].value
-    url = live_server.url + reverse("characters:detail", args=["demo", character.pk])
-
-    from playwright.sync_api import sync_playwright
-
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(
-            viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True
-        )
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
-        try:
-            page.goto(url)
-            page.wait_for_load_state("networkidle")
-            page.locator('[data-wm-tab-key="inventory"]').click()
-            before_url = page.url
-            row = page.locator("tr", has_text="Swipe Test Fish").locator(".wm-inv-tags")
-            row.scroll_into_view_if_needed()
-            box = row.bounding_box()
-            cdp = context.new_cdp_session(page)
-            x, y = box["x"] + box["width"] - 20, box["y"] + box["height"] / 2
-            cdp.send(
-                "Input.dispatchTouchEvent",
-                {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]},
-            )
-            for step in range(1, 11):
-                cdp.send(
-                    "Input.dispatchTouchEvent",
-                    {"type": "touchMove", "touchPoints": [{"x": x - step * 15, "y": y}]},
-                )
-            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-            page.wait_for_timeout(300)
-            scrolled = row.evaluate("t => t.scrollLeft")
-            modal = page.locator(".modal.show").count()
-            menu = page.locator(".wm-row-menu.show").count()
-            final_url = page.url
-        finally:
-            browser.close()
-    assert scrolled > 0
-    assert modal == 0 and menu == 0
-    assert final_url == before_url
