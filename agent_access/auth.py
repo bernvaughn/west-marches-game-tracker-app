@@ -39,14 +39,6 @@ def authenticate_bearer(header):
         connection = authenticator(raw)
         if connection is None:
             continue
-        # Log token use for token connections
-        if authenticator == token_authenticator:
-            TokenAuditLog.objects.create(
-                action=TokenAuditLog.Action.USE,
-                connection=connection,
-                user=connection.user,
-                club=connection.club,
-            )
         if connection.revoked_at is not None or not connection.user.is_active:
             return None
         # Check if token is expired
@@ -59,6 +51,14 @@ def authenticate_bearer(header):
                 club=connection.club,
             )
             return None
+        # Log token use for token connections
+        if authenticator == token_authenticator:
+            TokenAuditLog.objects.create(
+                action=TokenAuditLog.Action.USE,
+                connection=connection,
+                user=connection.user,
+                club=connection.club,
+            )
         club = connection.club
         if club.is_archived or not plan_allows(club, "agent_access"):
             return None
