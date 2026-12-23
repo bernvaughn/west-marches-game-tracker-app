@@ -1173,6 +1173,7 @@ Next round: 206
 | U1022 | Emails to every member have a daily limit | [round-203-email-limits.md](round-203-email-limits.md) |
 | U1023 | Rate limits count a sender once and keep lockouts safe | [round-204-rate-limits-and-lockouts.md](round-204-rate-limits-and-lockouts.md) |
 | U1024 | The downtime result pop-up fits every phone and has one of each button | [round-205-downtime-popup-fit.md](round-205-downtime-popup-fit.md) |
+| U1024 | What's new counts from joining and skips finished quests | [round-205-whats-new-since-joining.md](round-205-whats-new-since-joining.md) |
 
 ## Files
 
@@ -1395,5 +1396,6 @@ Next round: 206
 - [round-203-email-limits.md](round-203-email-limits.md): Round 203: limits on email to every member (2026-12-23)
 - [round-204-rate-limits-and-lockouts.md](round-204-rate-limits-and-lockouts.md): Round 204: rate limits and lockouts (2026-12-23)
 - [round-205-downtime-popup-fit.md](round-205-downtime-popup-fit.md): Round 205: the downtime pop-up fits (2026-12-23)
+- [round-205-whats-new-since-joining.md](round-205-whats-new-since-joining.md): Round 205: What's new counts from the join day (2026-12-23)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

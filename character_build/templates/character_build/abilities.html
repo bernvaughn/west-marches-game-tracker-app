@@ -21,7 +21,7 @@
 {% if block_reason and not allowed %}
 {% include "components/alert.html" with level="warning" title="You cannot set scores now." text=block_reason %}
 {% elif not allowed %}
-{% include "components/alert.html" with level="info" title="Your scores are set." text="You set these scores. You can undo for 24 hours. After that, a game master can change them." %}
+{% include "components/alert.html" with level="info" title="Your scores are set." text="You set these scores. You can undo for 24 hours. After that, your game master can change them." %}
 {% else %}
 {% include "components/section_open.html" with title="Method" id="abilities-method" %}
 {% if class_hint %}<p class="mb-2" id="abilities-class-hint">{{ class_hint }}</p>{% endif %}

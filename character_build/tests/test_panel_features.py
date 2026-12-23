@@ -255,7 +255,7 @@ def test_subclass_line_says_none_when_the_picked_subclass_is_off(club, hero, fig
     CharacterChoice.objects.create(character=hero, feature=choice, slot=0, subclass=sub)
     sub.is_active = False
     sub.save()
-    assert _line(hero) == "Your club has no Fighter subclass yet. Ask your club admin to add one."
+    assert _line(hero) == "Your club has no Fighter subclass yet. Ask a club admin to add one."
 
 
 @pytest.mark.django_db

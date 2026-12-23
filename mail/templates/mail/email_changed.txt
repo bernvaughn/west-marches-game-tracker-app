@@ -6,7 +6,7 @@ New email: {{ new_email }}
 
 You can now sign in using your new email address.
 
-If you did not make this change, please contact the club administrators immediately.
+If you did not make this change, please contact a club admin right away.
 
 ---
 {% for line in footer_lines %}

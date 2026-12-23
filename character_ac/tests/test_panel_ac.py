@@ -61,7 +61,9 @@ def test_owner_past_window_asks_a_gm(club, shielded, player, game_master, login)
 
     set_method(shielded, "worked")
     CharacterAc.objects.update(at=timezone.now() - timedelta(days=2))
-    assert "Ask a game master to go back to entered by hand." in page(login(player), club, shielded)
+    assert "Ask your game master to go back to entered by hand." in page(
+        login(player), club, shielded
+    )
     assert "Go back to entered by hand" in page(login(game_master), club, shielded)
 
 
@@ -75,4 +77,4 @@ def test_blank_ac_panel_works_out_and_points_to_the_button(club, shielded, playe
     assert "No AC is entered by hand" in html
     assert "Work out my AC" in html
     assert "Go back to entered by hand" not in html
-    assert "Ask a game master to go back" not in html
+    assert "Ask your game master to go back" not in html

@@ -1573,3 +1573,11 @@ def test_junk_tiles_hidden_without_junk(club, player, character, login):
     html = content.content.decode()
     assert "Junk Items" not in html
     assert "Junk Value" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U986")
+def test_town_row_coin_amount_has_unit_markup(club, player, character):
+    (row,) = _ready_result(club, player, character)["pointer_rows"]
+    assert row["detail"].startswith("You have ")
+    assert "wm-coin-unit" in row["detail"]

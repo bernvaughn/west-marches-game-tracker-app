@@ -14,7 +14,7 @@
       <div class="wm-goal-title">
         <h1>{{ goal.name }}</h1>
         {% include "goals/_progress.html" with part="badge" %}
-        <p class="wm-goal-by">Set by {% if goal.created_by and goal.created_by.display_name %}GM {{ goal.created_by.display_name }}{% else %}a GM{% endif %}.</p>
+        <p class="wm-goal-by">Set by {% if goal.created_by and goal.created_by.display_name %}game master {{ goal.created_by.display_name }}{% else %}a game master{% endif %}.</p>
       </div>
     </div>
     {% if goal.description %}<p class="wm-goal-desc">{{ goal.description|linebreaksbr }}</p>{% endif %}

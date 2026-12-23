@@ -1,3 +1,4 @@
+{% load coins %}
 {% comment %}Wishlist dashboard card: shows wished items with savings meter and buy links{% endcomment %}
 <div
   id="dashboard-card-wishlist"
@@ -33,7 +34,7 @@
             max="{{ row.max_cp }}"
             aria-label="{{ row.text }}"
           ></progress>
-          <span class="wm-ready-meter-text">{{ row.text }}</span>
+          <span class="wm-ready-meter-text">{{ row.meter_amount }} {{ row.meter_unit|coin_unit }}</span>
           {% else %}
             <span class="text-muted small">No price yet</span>
           {% endif %}

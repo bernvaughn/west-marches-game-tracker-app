@@ -199,3 +199,14 @@ def test_job_is_registered():
     import mail.whats_new  # noqa: F401
 
     assert "send_whats_new" in dict(registered_jobs())
+
+
+@pytest.mark.story("U1024")
+def test_never_visited_member_gets_items_since_joining(town):
+    Membership.objects.filter(club=town).update(
+        last_seen=None, created=datetime(2026, 2, 1, tzinfo=UTC)
+    )
+    _played(town)
+    _new_quest(town)
+    send_whats_new(now=DUE)
+    assert _digests().count() == 2

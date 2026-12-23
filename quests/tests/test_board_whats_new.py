@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from accounts.models import Membership
 from core.whats_new import local_day
-from quests.models import Quest
+from quests.models import Quest, QuestCompletion
 from tests.test_query_budgets import measure
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U1008")]
@@ -86,3 +86,30 @@ def test_badges_add_no_query(club, player, login, quest):
     with_badges, _ = measure(client, url)
     assert "Ends in 2 days" in _board(client, club)
     assert with_badges == plain
+
+
+@pytest.mark.story("U1024")
+def test_never_visited_member_sees_new_since_joining(club, player, login, quest):
+    Membership.objects.filter(user=player, club=club).update(
+        last_seen=None, seen_before_today=None, created=timezone.now() - timedelta(days=10)
+    )
+    _set(quest, start_date=_today(club) - timedelta(days=1))
+    assert 'data-whats-new="new"' in _board(login(player), club)
+
+
+@pytest.mark.story("U1024")
+def test_completed_quest_has_no_new_but_keeps_ending(club, player, login, quest, character):
+    _set(
+        quest,
+        start_date=_today(club) - timedelta(days=1),
+        end_date=_today(club) + timedelta(days=2),
+        max_per_character=1,
+    )
+    QuestCompletion.objects.create(quest=quest, character=character, date=_today(club))
+    _visited(club, player)
+    client = login(player)
+    body = _board(client, club)
+    assert 'data-whats-new="new"' not in body
+    assert "Ends in 2 days" in body
+    _set(quest, end_date=None)
+    assert 'data-whats-new="new"' not in _board(client, club)

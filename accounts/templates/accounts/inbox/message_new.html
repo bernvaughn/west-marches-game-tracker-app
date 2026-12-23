@@ -6,7 +6,7 @@
   <script src="{% static 'js/inbox_templates.js' %}" defer></script>
 {% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Message the club admins" subtitle="Ask for a reward, a correction or a ruling." %}
+{% include "components/page_header.html" with title="Message a club admin" subtitle="Ask for a reward, a correction or a ruling." %}
 {% if is_member %}
 {% if form %}
 {% include "components/card_open.html" with title="New message" %}

@@ -708,3 +708,18 @@
 }
 
 .wm-inbox-actions .btn { white-space: nowrap; }
+
+/* Player items to review as cards on a phone (U1001): the head stays as a bar with select-all and sort links. */
+@media (max-width: 575.98px) {
+  .wm-player-review-table.wm-stack-table thead { display: block; }
+  .wm-player-review-table.wm-stack-table thead tr { display: flex; flex-wrap: wrap; gap: var(--wm-space-1); }
+  .wm-player-review-table.wm-stack-table thead th { display: block; width: auto; border: 0; padding: 0; }
+  .wm-player-review-table.wm-stack-table thead th.actions { display: none; }
+  .wm-player-review-table.wm-stack-table tbody tr { display: grid; grid-template-columns: var(--wm-size-touch) minmax(0, 1fr); align-items: center; }
+  .wm-player-review-table.wm-stack-table tbody td { grid-column: 1 / -1; }
+  .wm-player-review-table.wm-stack-table tbody td.wm-review-pick { grid-column: 1; }
+  .wm-player-review-table.wm-stack-table tbody td.wm-review-head { grid-column: 2; font-weight: 600; }
+  .wm-player-review-table.wm-stack-table td.num { text-align: left; }
+  .wm-player-review-table.wm-stack-table td.actions { text-align: left; padding-top: var(--wm-space-1); }
+  .wm-player-review-table.wm-stack-table td.actions .btn { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); display: inline-flex; align-items: center; justify-content: center; }
+}

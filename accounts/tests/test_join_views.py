@@ -72,9 +72,7 @@ def test_get_dead_link_shows_plain_message(club, club_admin, how):
             )
         response = Client().get(join_url(link.token))
     assert response.status_code == 404
-    assert (
-        "This link no longer works. Ask the club admin for a new one." in response.content.decode()
-    )
+    assert "This link no longer works. Ask a club admin for a new one." in response.content.decode()
 
 
 @pytest.mark.story("U556")

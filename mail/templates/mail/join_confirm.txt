@@ -1,5 +1,5 @@
 {% autoescape off %}
-You asked to join {{ club.name }}. Confirm your email so the club admins can see your request.
+You asked to join {{ club.name }}. Confirm your email so a club admin can see your request.
 
 {{ confirm_url }}
 

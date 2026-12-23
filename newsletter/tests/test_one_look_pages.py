@@ -42,7 +42,7 @@ def test_correct_has_back_link(client, nl_club, nl_gm, nl_session):
 def test_archive_empty_shows_dashed_panel(client, nl_club, nl_member):
     html = _html(client, nl_member.user, "newsletter:archive", club_slug=nl_club.slug)
     assert "wm-empty" in html
-    assert "A GM publishes one from a session page." in html
+    assert "A game master publishes one from a session page." in html
 
 
 @pytest.mark.story("U644")

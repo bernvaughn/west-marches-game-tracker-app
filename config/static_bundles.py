@@ -87,6 +87,7 @@ GLOBAL_JS = (
     ("pets/corral.js", ""),
     ("js/print_frame.js", ""),
     ("js/tooltips.js", ""),
+    ("js/explain.js", ""),
     ("js/toast.js", ""),
     ("js/shortcuts.js", ""),
     ("js/menu_search.js", ""),
