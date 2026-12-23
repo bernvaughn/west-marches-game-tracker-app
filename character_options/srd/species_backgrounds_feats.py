@@ -37,8 +37,10 @@ def _boon(name, description, prerequisite="Level 19+", choose_from=()):
     return SrdFeat(name, "epic_boon", description, prerequisite, effects=effects)
 
 
-def _style(name, description, effects=()):
-    return SrdFeat(name, "fighting_style", description, "Fighting Style Feature", effects=effects)
+def _style(name, description, effects=(), **kwargs):
+    return SrdFeat(
+        name, "fighting_style", description, "Fighting Style Feature", effects=effects, **kwargs
+    )
 
 
 def _dragon(name, damage):
@@ -451,6 +453,8 @@ FEATS = (
         "Add your Proficiency Bonus to Initiative rolls. After rolling Initiative, you "
         "can swap it with a willing ally's.",
         effects=({"target": "initiative", "amount": "proficiency"},),
+        plain_line="You act sooner in a fight, and you can trade turn order with an ally.",
+        rule_label="Proficiency bonus to Initiative",
     ),
     _origin(
         "Magic Initiate",
@@ -458,15 +462,21 @@ FEATS = (
         "Cast the spell once per Long Rest free. Choose a different list each time you "
         "take it.",
         repeatable=True,
+        plain_line="You learn a little magic from one class list.",
+        rule_label="Two cantrips and a spell",
     ),
     _origin(
         "Savage Attacker",
         "Once per turn when you hit with a weapon, roll its damage dice twice and use either roll.",
+        plain_line="Once each turn, you roll weapon damage twice and keep the better roll.",
+        rule_label="Roll weapon damage twice",
     ),
     _origin(
         "Skilled",
         "You gain proficiency in any combination of three skills or tools of your choice.",
         repeatable=True,
+        plain_line="You become trained in three skills or tools that you choose.",
+        rule_label="Three skills or tools",
     ),
     SrdFeat(
         "Ability Score Improvement",
@@ -485,21 +495,32 @@ FEATS = (
         "Level 4+, Strength or Dexterity 13+",
         effects=(raise_choice(1, choose_from=("strength", "dexterity"), cap=20),),
     ),
-    _style("Archery", "You gain a +2 bonus to attack rolls with Ranged weapons."),
+    _style(
+        "Archery",
+        "You gain a +2 bonus to attack rolls with Ranged weapons.",
+        plain_line="You hit more often with bows and other ranged weapons.",
+        rule_label="+2 to ranged attacks",
+    ),
     _style(
         "Defense",
         "While wearing Light, Medium or Heavy armor, you gain a +1 bonus to Armor Class.",
         effects=({"target": "ac", "amount": "fixed", "value": 1, "condition": "armor"},),
+        plain_line="You are harder to hit while you wear armor.",
+        rule_label="+1 Armor Class",
     ),
     _style(
         "Great Weapon Fighting",
         "When you roll damage with a two-handed Melee weapon that is Two-Handed or "
         "Versatile, treat a 1 or 2 on a damage die as a 3.",
+        plain_line="Your big two-handed weapons deal steadier damage.",
+        rule_label="Low damage rolls become 3",
     ),
     _style(
         "Two-Weapon Fighting",
         "When you make an extra attack with a Light weapon, add your ability modifier to "
         "its damage.",
+        plain_line="Your second weapon hits as hard as your first.",
+        rule_label="Modifier on off-hand damage",
     ),
     _boon(
         "Boon of Combat Prowess",

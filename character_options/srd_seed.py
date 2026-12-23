@@ -30,6 +30,10 @@ speed a club set is never changed, and a species with another name is left blank
 It fills an empty `sizes` list on a species with an SRD name (see `srd.sizes`) the same way. A
 list a club set is never changed.
 
+It fills the help text (`plain_line`, `rule_label`, `good_first_pick`, `recommended_pick`) on an
+unedited SRD feat, subclass, feature or feature option of the same edition. A field is filled
+only when it is blank, so a club's own text stays. These fields are not tracked by `srd_edited`.
+
 A hit die, speed or sizes fill skips an SRD class or species the club edited (`srd_edited`). The
 row goes in `kept_edited`, so a value the club cleared stays blank.
 """
@@ -77,6 +81,7 @@ class SeedReport:
     marked_first: int = 0
     filled: int = 0
     filled_effects: int = 0
+    filled_help: int = 0
     filled_hit_dice: int = 0
     filled_speeds: int = 0
     filled_sizes: int = 0
@@ -315,6 +320,55 @@ def _fill_feature_effects(existing, srd, edition, report, label):
         _fill_effects(matches, option.effects, "option", report, label, option.name)
 
 
+HELP_FIELDS = {
+    "Feat": ("plain_line", "rule_label", "good_first_pick"),
+    "Subclass": ("plain_line", "rule_label", "good_first_pick"),
+    "FeatureOption": ("plain_line", "rule_label", "good_first_pick"),
+    "OptionFeature": ("plain_line", "recommended_pick"),
+}
+
+
+def _help(srd, model_name):
+    """Return the help text fields of an SRD item, ready for the model."""
+    return {name: getattr(srd, name) for name in HELP_FIELDS[model_name]}
+
+
+def _fill_help(rows, srd, report, label):
+    """Fill blank help text on SRD rows. A club's own text is never replaced."""
+    for row in rows:
+        if getattr(row, "srd_edited", False):
+            continue
+        values = _help(srd, type(row).__name__)
+        updates = {n: v for n, v in values.items() if v and not getattr(row, n)}
+        if not updates:
+            continue
+        for name, value in updates.items():
+            setattr(row, name, value)
+        row.save(update_fields=list(updates))
+        report.filled_help += 1
+        report.lines.append(f"  {label}: filled help text for {row.name}")
+
+
+def _fill_feature_help(existing, srd, edition, report, label):
+    """Fill help text on matching SRD feature rows and on their options."""
+    rows = [
+        f
+        for f in existing
+        if f.name.lower() == srd.name.lower() and f.is_srd and f.edition == edition
+    ]
+    if not rows:
+        return
+    _fill_help(rows, srd, report, label)
+    unedited = [f for f in rows if not f.srd_edited]
+    for option in srd.options:
+        matches = [
+            o
+            for o in FeatureOption.objects.filter(feature__in=unedited)
+            if o.name.lower() == option.name.lower()
+        ]
+        _fill_help(matches, option, report, label)
+
+
 def _collect(attr):
     """Return (item, module edition) pairs for one data name."""
     items = []
@@ -371,6 +425,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             _fill_pool(existing, srd, edition, report, label)
             _fill_recharge(existing, srd, edition, report, label)
             _fill_feature_effects(existing, srd, edition, report, label)
+            _fill_feature_help(existing, srd, edition, report, label)
             continue
         problems = rules.feature_field_errors(fields)
         if not problems and srd.choice_kind == "subclass":
@@ -389,6 +444,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             is_srd=True,
             edition=edition,
             **fields,
+            **_help(srd, "OptionFeature"),
         )
         existing.append(feature)
         report.added["features"] += 1
@@ -400,6 +456,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
                 description=option.description,
                 effects=normalize(list(option.effects)),
                 sort_order=j * 10,
+                **_help(option, "FeatureOption"),
             )
             report.added["options"] += 1
 
@@ -537,11 +594,14 @@ def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, e
                 sort_order=i * 10,
                 is_srd=True,
                 edition=edition,
+                **_help(srd, "Subclass"),
             )
             report.added["subclasses"] += 1
             report.lines.append(f"  Class: {character_class.name}: added subclass {srd.name}")
         else:
             report.skipped += 1
+            if subclass.is_srd and subclass.edition == edition:
+                _fill_help([subclass], srd, report, f"Class: {character_class.name}")
             if subclass.is_srd and subclass.srd_edited:
                 report.kept_edited.append(f"Subclass: {character_class.name} / {subclass.name}")
                 report.lines.append(
@@ -575,6 +635,7 @@ def _seed_feats(club, report, editions):
                     report.kept_edited.append(f"Feat: {row.name}")
                     report.lines.append(f"  Feat: kept edited feat {row.name}")
             _fill_effects(rows, srd.effects, "feat", report, "Feat", srd.name)
+            _fill_help(rows, srd, report, "Feat")
             continue
         Feat.objects.create(
             club=club,
@@ -587,6 +648,7 @@ def _seed_feats(club, report, editions):
             effects=normalize(list(srd.effects)),
             is_srd=True,
             edition=edition,
+            **_help(srd, "Feat"),
         )
         report.added["feats"] += 1
         report.lines.append(f"  Feat: added {srd.name}")
