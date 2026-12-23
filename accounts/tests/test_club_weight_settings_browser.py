@@ -53,6 +53,9 @@ def test_weight_settings_unchecked_stays_off(transactional_db, live_server, widt
             settings_url = f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/settings/"
             page.goto(settings_url, wait_until="networkidle")
 
+            toggle = page.locator("[data-wm-phone-fold-toggle]", has_text="Weight tracking")
+            if toggle.count():
+                toggle.click()
             checkbox = page.locator('input[name="count_coin_weight"]')
             if checkbox.is_checked():
                 checkbox.click()

@@ -145,6 +145,15 @@
     }
   });
 
+  document.addEventListener(
+    "invalid",
+    (event) => {
+      const fold = event.target.closest("[data-wm-phone-fold]");
+      if (fold && fold.hasAttribute("data-wm-phone-ready")) openFold(fold);
+    },
+    true,
+  );
+
   window.addEventListener("hashchange", () => {
     const target = hashTarget();
     if (!target) return;
