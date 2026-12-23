@@ -2,7 +2,7 @@
 {% block title %}Pets · {{ club.name }}{% endblock %}
 {% block content %}
 {% url 'pets:create' club.slug as create_url %}
-{% include "components/page_header.html" with title="Pets" subtitle="Every pet in {{ club.name }}" action_url=create_url action_label="New pet" action_icon="plus-lg" %}
+{% with subtitle="Every pet in "|add:club.name %}{% include "components/page_header.html" with title="Pets" subtitle=subtitle action_url=create_url action_label="New pet" action_icon="plus-lg" %}{% endwith %}
 
 <form method="get" class="row g-2 align-items-end mb-3" action="{{ manage_url }}">
   <div class="col-auto">
