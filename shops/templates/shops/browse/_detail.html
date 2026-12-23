@@ -25,9 +25,9 @@
   {% endif %}
   <div class="wm-shop-actions">
     <div class="wm-shop-iconbar d-flex gap-2 justify-content-end">
-      {% if shop.description %}<button type="button" class="btn btn-outline-secondary wm-shop-about-toggle" aria-controls="shop-about" aria-expanded="true" aria-label="Shop description" title="Shop description" data-wm-tooltip>{% include "components/icon.html" with name="info-circle" %}</button>{% endif %}
+      {% if shop.description %}<button type="button" class="btn btn-outline-secondary wm-shop-about-toggle" aria-controls="shop-about" aria-expanded="true" aria-label="Shop description" title="Shop description" data-wm-tooltip>{% include "components/icon.html" with name="info-circle" %}<span class="wm-shop-icon-label" aria-hidden="true">About</span></button>{% endif %}
       {% shop_switcher club shop %}
-      <a class="btn btn-outline-secondary" href="{% url 'shops:index' club.slug %}" aria-label="Leave the shop" title="Leave the shop" data-wm-tooltip>{% include "components/icon.html" with name="box-arrow-left" %}</a>
+      <a class="btn btn-outline-secondary" href="{% url 'shops:index' club.slug %}" aria-label="Leave the shop" title="Leave the shop" data-wm-tooltip>{% include "components/icon.html" with name="box-arrow-left" %}<span class="wm-shop-icon-label" aria-hidden="true">Leave</span></a>
     </div>
   </div>
 </div>
@@ -41,6 +41,7 @@
   <span class="wm-shop-status" role="status">Showing table</span>
     {% endif %}
   {% endif %}
+  <a class="btn btn-outline-secondary wm-shop-sell-jump" href="#your-inventory">Sell</a>
   {% if rows|length >= 10 %}
   <div class="wm-shop-search-field">
     <label class="wm-shop-search-label" for="shop-stock-q">Search</label>
