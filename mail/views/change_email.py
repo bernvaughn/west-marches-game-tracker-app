@@ -15,7 +15,8 @@ from mail.builders_email_change import (
 )
 from mail.forms import ChangeEmailForm
 from mail.service import email_enabled, queue_email
-from mail.tokens import consume, issue, peek
+from mail.sessions import end_all_sessions
+from mail.tokens import consume, issue, peek, revoke_all
 
 CHANGE_EMAIL_SENT = "If that address is free, we sent a confirmation link to it."
 
@@ -238,7 +239,9 @@ class ConfirmEmailView(View):
             user.email = new_email.strip().lower()
             user.save(update_fields=["email"])
 
-            # Sign out other sessions (like password reset)
+            # Sign out every session, also this one.
+            revoke_all("password_reset", user)
+            end_all_sessions(user)
             logout(request)
 
         # Send "email changed" notice to OLD address

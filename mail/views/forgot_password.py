@@ -3,7 +3,6 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import redirect, render
@@ -12,6 +11,7 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.passwords import save_password_history
 from accounts.signals import EMAIL_RESET, send_password_set
+from mail.sessions import end_all_sessions
 from mail.sign_in_links import (
     NO_EMAIL_MESSAGE,
     email_unavailable,
@@ -126,23 +126,7 @@ def reset_password(request, token):
     send_password_set(user, EMAIL_RESET)
 
     # Sign out all other sessions for this user
-    _sign_out_other_sessions(user)
+    end_all_sessions(user)
 
     messages.success(request, "Your password has been reset. You can now sign in.")
     return redirect("login")
-
-
-def _sign_out_other_sessions(user):
-    """Delete all Session rows for the given user."""
-    # Decode sessions and find those belonging to this user
-    user_id_str = str(user.pk)
-    sessions_to_delete = []
-    for session in Session.objects.all():
-        try:
-            decoded = session.get_decoded()
-            if decoded.get("_auth_user_id") == user_id_str:
-                sessions_to_delete.append(session.session_key)
-        except Exception:
-            continue
-    if sessions_to_delete:
-        Session.objects.filter(session_key__in=sessions_to_delete).delete()
