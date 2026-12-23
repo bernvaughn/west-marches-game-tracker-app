@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Join {{ club.name }}{% endblock %}
+{% block title %}Join {{ join_club.name }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 <div class="wm-auth-card">
-  {% with heading="Join "|add:club.name %}{% include "components/page_header.html" with title=heading subtitle="Make an account, then ask to join." %}{% endwith %}
+  {% with heading="Join "|add:join_club.name %}{% include "components/page_header.html" with title=heading subtitle="Make an account, then ask to join." %}{% endwith %}
   <form method="post" class="wm-form">
     {% csrf_token %}
     {{ form.non_field_errors }}
