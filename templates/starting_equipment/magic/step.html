@@ -22,7 +22,7 @@
           {% include "components/badge.html" with status="success" text="Picked" %}
         {% elif slot.state == "requested" %}
           <p>Requested{% if slot.request %}: {{ slot.request.name }}{% endif %}</p>
-          {% include "components/badge.html" with status="warning" text="Waiting for an admin to decide" %}
+          {% include "components/badge.html" with status="warning" text="Waiting for a club admin to decide" %}
         {% else %}
           <p>Open</p>
           <div class="wm-toolbar">

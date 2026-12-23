@@ -554,7 +554,7 @@ class TestMagicRequestStepPage:
     def test_step_shows_waiting_on_admin_on_requested_slot(
         self, login, club, player, character_level_5, magic_template, make_slot
     ):
-        """Requested slot shows 'Waiting for an admin to decide' and no button."""
+        """Requested slot shows 'Waiting for a club admin to decide' and no button."""
         character_level_5.starting_equipment_claimed = True
         character_level_5.level = 5
         character_level_5.save()
@@ -579,7 +579,7 @@ class TestMagicRequestStepPage:
         r = client.get(magic_step_url(club, character_level_5))
         assert r.status_code == 200
         content = r.content.decode()
-        assert "Waiting for an admin to decide" in content
+        assert "Waiting for a club admin to decide" in content
         assert "Requested: Moonblade" in content
         assert "wm-badge--warning" in content
         assert "Request a new item" not in content
