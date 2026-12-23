@@ -7,6 +7,7 @@
 {% setup_progress None "origin" %}
 {% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
 {% include "components/card_open.html" %}
+{{ option_summaries|json_script:"guided-option-summaries" }}
 <form method="post" class="wm-form">
   {% csrf_token %}
   {{ form.non_field_errors }}
@@ -14,10 +15,13 @@
   <input type="hidden" name="pronouns" value="{{ pronouns }}">
   <p class="mt-2 mb-3">Creating <strong>{{ name }}</strong></p>
   {{ form.char_class.as_field_group }}
+  <div class="form-text mt-0 mb-3" id="id_char_class_summary" aria-live="polite" data-option-summary="id_char_class"></div>
   {{ form.char_class_freetext.as_field_group }}
   {% include "player_characters/characters/_other_flag.html" with field_name="char_class" %}
   {{ form.species.as_field_group }}
+  <div class="form-text mt-0 mb-3" id="id_species_summary" aria-live="polite" data-option-summary="id_species"></div>
   {{ form.background.as_field_group }}
+  <div class="form-text mt-0 mb-3" id="id_background_summary" aria-live="polite" data-option-summary="id_background"></div>
   {{ form.background_freetext.as_field_group }}
   {% include "player_characters/characters/_other_flag.html" with field_name="background" %}
   {% if has_starting_gear %}<p class="text-muted small mt-3 mb-0">Next you see your starting gear.</p>{% endif %}
@@ -31,4 +35,5 @@
   <a class="btn btn-link btn-sm" href="{% url 'character_build:preview' club.slug %}">Try a build first</a></p>
 <p class="text-muted mt-3 mb-0">You can stop at any step and come back later.</p>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>
+<script src="{% static 'js/guided_option_summary.js' %}" defer></script>{% endblock %}

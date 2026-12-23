@@ -495,3 +495,69 @@ class TestSkippedClass:
         response = post_step2(client, club)
         Character.objects.filter(name="Aria").update(starting_equipment_claimed=True)
         assert HINT not in client.get(response.url).content.decode()
+
+
+class TestOptionSummary:
+    @pytest.fixture
+    def summarized(self, club):
+        return CharacterClass.objects.create(
+            club=club,
+            name="Fighter",
+            summary="tough, good with any weapon.",
+            is_active=True,
+        )
+
+    def get_step2(self, client, club):
+        return client.get(guided_details_url(club), {"name": "Aria"})
+
+    @pytest.mark.story("U923")
+    def test_json_holds_the_club_line(self, club, login, player, summarized):
+        response = self.get_step2(login(player), club)
+        assert response.context["option_summaries"]["id_char_class"] == {
+            "Fighter": "Fighter: tough, good with any weapon."
+        }
+        assert "guided-option-summaries" in response.content.decode()
+
+    @pytest.mark.story("U923")
+    def test_empty_inactive_and_other_club_options_are_left_out(
+        self, club, other_club, login, player, summarized
+    ):
+        CharacterClass.objects.create(club=club, name="Monk", summary="", is_active=True)
+        CharacterClass.objects.create(club=club, name="Rogue", summary="sneaky", is_active=False)
+        CharacterClass.objects.create(club=club, name="Other", summary="x", is_active=True)
+        CharacterClass.objects.create(
+            club=other_club, name="Fighter", summary="other text", is_active=True
+        )
+        lines = self.get_step2(login(player), club).context["option_summaries"]["id_char_class"]
+        assert lines == {"Fighter": "Fighter: tough, good with any weapon."}
+
+    @pytest.mark.story("U923")
+    def test_selects_name_the_live_lines(self, club, login, player, summarized):
+        content = self.get_step2(login(player), club).content.decode()
+        for field in ("char_class", "species", "background"):
+            assert f'id="id_{field}_summary"' in content
+            assert f"id_{field}_helptext id_{field}_summary" in content
+        assert content.count('aria-live="polite"') >= 3
+        assert "You can pick this later." in content
+
+    @pytest.mark.story("U923")
+    def test_query_count_does_not_grow_with_options(self, club, login, player):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        client = login(player)
+        CharacterClass.objects.create(club=club, name="C0", summary="a", is_active=True)
+        self.get_step2(client, club)
+        with CaptureQueriesContext(connection) as few:
+            self.get_step2(client, club)
+        for i in range(1, 6):
+            CharacterClass.objects.create(club=club, name=f"C{i}", summary="a", is_active=True)
+        with CaptureQueriesContext(connection) as many:
+            self.get_step2(client, club)
+        assert len(many) == len(few)
+
+    @pytest.mark.story("U923")
+    def test_full_form_has_no_lines(self, club, login, player, summarized):
+        content = login(player).get(create_url(club)).content.decode()
+        assert "guided-option-summaries" not in content
+        assert "_summary" not in content

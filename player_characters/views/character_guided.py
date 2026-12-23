@@ -8,11 +8,14 @@ from django.views import View
 from accounts.mixins import ClubContextMixin, ClubScopedMixin, PermissionMixin
 from accounts.permissions import club_member_required
 from accounts.plan_limits import LimitReached, require_room
+from character_options.editions import club_edition, edition_q
+from character_options.models import Background, CharacterClass, Species
 from sandbox.conf import demo_mode
 from sandbox.player_rules import existing_character
 from starting_equipment.models import StartingEquipmentTemplate
 
 from ..character_forms import CharacterForm
+from ..models import OTHER
 from ..xp_levels import base_xp
 from .characters import finish_new_character
 
@@ -21,6 +24,30 @@ GUIDED_PLACEHOLDERS = {
     "species": "Choose a species",
     "background": "Choose a background",
 }
+
+SUMMARY_FIELDS = (
+    ("char_class", CharacterClass),
+    ("species", Species),
+    ("background", Background),
+)
+
+
+def _option_summaries(club):
+    """Plain lines per select id and option name: three queries, whatever the option count."""
+    edition = club_edition(club)
+    summaries = {}
+    for field_name, model in SUMMARY_FIELDS:
+        rows = (
+            model.objects.for_club(club)
+            .filter(is_active=True)
+            .filter(edition_q(edition))
+            .exclude(summary="")
+            .values_list("name", "summary")
+        )
+        summaries[f"id_{field_name}"] = {
+            name: f"{name}: {summary}" for name, summary in rows if name != OTHER
+        }
+    return summaries
 
 
 class GuidedCharacterForm(CharacterForm):
@@ -44,6 +71,7 @@ class GuidedCharacterForm(CharacterForm):
                 (value, label if value == "" else text) for value, text in field.widget.choices
             ]
             field.help_text = "You can pick this later."
+            field.widget.attrs["aria-describedby"] = f"id_{name}_helptext id_{name}_summary"
 
 
 def _demo_repeat(club, membership):
@@ -68,6 +96,7 @@ def _step2_context(club, form, name, pronouns, plan_notice=None):
         "name": name,
         "pronouns": pronouns,
         "plan_notice": plan_notice,
+        "option_summaries": _option_summaries(club),
     }
 
 
