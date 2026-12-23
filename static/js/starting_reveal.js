@@ -109,6 +109,10 @@
 
     function setCoinsDisplay(cp) {
       if (!coinsDisplay) return;
+      if (typeof window.wmRenderCoins === "function") {
+        window.wmRenderCoins(coinsDisplay, cp);
+        return;
+      }
       coinsDisplay.textContent =
         typeof window.wmFormatCoins === "function"
           ? window.wmFormatCoins(cp)
