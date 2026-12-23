@@ -10,7 +10,7 @@
   <ol class="wm-session-desk__list list-unstyled mb-3">
     {% for step in day.mine.steps %}
     <li class="wm-session-desk__item">
-      <a href="{{ step.url }}" class="wm-session-desk__link d-flex justify-content-between align-items-center" style="min-height:44px">
+      <a href="{{ step.url }}" class="wm-session-desk__link">
         <span>{{ step.label }}</span>
         {% if step.done %}{% include "components/badge.html" with status="success" text="Done" %}{% else %}{% include "components/badge.html" with status="neutral" text="Not done" %}{% endif %}
       </a>
@@ -18,7 +18,7 @@
     {% endfor %}
   </ol>
   {% elif day.add_table_url %}
-  <p><a href="{{ day.add_table_url }}" class="btn btn-primary d-inline-flex align-items-center" style="min-height:44px">Add my table</a></p>
+  <p><a href="{{ day.add_table_url }}" class="btn btn-primary d-inline-flex align-items-center wm-session-desk__add">Add my table</a></p>
   {% endif %}
   {% if day.others %}
   <h4 class="h6">Other tables</h4>

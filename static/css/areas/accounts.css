@@ -307,6 +307,10 @@
   margin: 0;
 }
 
+.wm-session-desk__add {
+  min-height: var(--wm-size-touch);
+}
+
 .wm-session-desk__link {
   display: flex;
   align-items: center;
