@@ -13,4 +13,5 @@ urlpatterns = [
     path("requests/", join_requests.requests, name="requests"),
     path("requests/<int:pk>/approve/", join_requests.approve, name="approve"),
     path("requests/<int:pk>/decline/", join_requests.decline, name="decline"),
+    path("requests/<int:pk>/resend/", join_requests.resend, name="resend"),
 ]
