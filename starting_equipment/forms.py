@@ -70,7 +70,7 @@ class ClassEntryForm(forms.ModelForm):
 class ClassLineForm(ClubItemMixin, forms.ModelForm):
     class Meta:
         model = StartingEquipmentClassLine
-        fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
+        fields = ["item", "quantity", "is_choice", "choice_group"]
 
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, club=club, **kwargs)
@@ -78,13 +78,6 @@ class ClassLineForm(ClubItemMixin, forms.ModelForm):
             self.fields["item"].widget = ItemPickerWidget(
                 club=club, allow_enchanted=True, enchanted_starting_only=True
             )
-        self.fields["coins_cp"].required = False
-
-    def clean_coins_cp(self):
-        value = self.cleaned_data.get("coins_cp")
-        if value is None:
-            return 0
-        return value
 
 
 ClassLineFormSet = inlineformset_factory(
@@ -130,7 +123,7 @@ class BackgroundEntryForm(forms.ModelForm):
 class BackgroundLineForm(ClubItemMixin, forms.ModelForm):
     class Meta:
         model = StartingEquipmentBackgroundLine
-        fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
+        fields = ["item", "quantity", "is_choice", "choice_group"]
 
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, club=club, **kwargs)
@@ -138,13 +131,6 @@ class BackgroundLineForm(ClubItemMixin, forms.ModelForm):
             self.fields["item"].widget = ItemPickerWidget(
                 club=club, allow_enchanted=True, enchanted_starting_only=True
             )
-        self.fields["coins_cp"].required = False
-
-    def clean_coins_cp(self):
-        value = self.cleaned_data.get("coins_cp")
-        if value is None:
-            return 0
-        return value
 
 
 BackgroundLineFormSet = inlineformset_factory(
@@ -330,13 +316,7 @@ class StartingChoicesForm(forms.Form):
             self._group_keys.append((field_name, group.key))
             self.fields[field_name] = forms.ChoiceField(
                 label=group.label,
-                choices=[
-                    (
-                        option.line_id,
-                        _option_label(option),
-                    )
-                    for option in group.options
-                ],
+                choices=[(option.line_id, _option_label(option)) for option in group.options],
                 widget=forms.RadioSelect,
                 # With a gold option the pick only matters if the kit is taken (see clean).
                 required=group.source not in self._gold_sources,

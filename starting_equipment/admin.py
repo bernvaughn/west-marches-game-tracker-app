@@ -1,7 +1,7 @@
+from django import forms
 from django.contrib import admin, messages
 from django.db import transaction
 
-from .forms import BackgroundLineForm, ClassLineForm
 from .models import (
     MagicEntitlement,
     MagicItemRequest,
@@ -17,10 +17,31 @@ from .models import (
 )
 
 
+class _LineAdminForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["coins_cp"].required = False
+
+    def clean_coins_cp(self):
+        return self.cleaned_data.get("coins_cp") or 0
+
+
+class ClassLineAdminForm(_LineAdminForm):
+    class Meta:
+        model = StartingEquipmentClassLine
+        fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
+
+
+class BackgroundLineAdminForm(_LineAdminForm):
+    class Meta:
+        model = StartingEquipmentBackgroundLine
+        fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
+
+
 class StartingEquipmentClassLineInline(admin.TabularInline):
     model = StartingEquipmentClassLine
     extra = 0
-    form = ClassLineForm
+    form = ClassLineAdminForm
     fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
     autocomplete_fields = ["item"]
     search_fields = ["item__name"]
@@ -36,7 +57,7 @@ class StartingEquipmentClassEntryInline(admin.StackedInline):
 class StartingEquipmentBackgroundLineInline(admin.TabularInline):
     model = StartingEquipmentBackgroundLine
     extra = 0
-    form = BackgroundLineForm
+    form = BackgroundLineAdminForm
     fields = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
     autocomplete_fields = ["item"]
     search_fields = ["item__name"]

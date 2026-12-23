@@ -1,12 +1,5 @@
-"""Add choice_option and coins_cp fields to StartingEquipmentClassLine and StartingEquipmentBackgroundLine.
+"""Add choice_option and coins_cp to both starting equipment line models."""
 
-This migration adds two new fields to the line models:
-- `choice_option`: a CharField for grouping lines into options.
-- `coins_cp`: a PositiveIntegerField for the line's coin value.
-
-Both fields have db_default values so that existing rows are not left with NULL
-values.
-"""
 from django.db import migrations, models
 
 
@@ -17,7 +10,6 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        # Add choice_option field to StartingEquipmentClassLine
         migrations.AddField(
             model_name="startingequipmentclassline",
             name="choice_option",
@@ -28,7 +20,6 @@ class Migration(migrations.Migration):
                 db_default="",
             ),
         ),
-        # Add coins_cp field to StartingEquipmentClassLine
         migrations.AddField(
             model_name="startingequipmentclassline",
             name="coins_cp",
@@ -37,7 +28,6 @@ class Migration(migrations.Migration):
                 db_default=0,
             ),
         ),
-        # Add choice_option field to StartingEquipmentBackgroundLine
         migrations.AddField(
             model_name="startingequipmentbackgroundline",
             name="choice_option",
@@ -48,7 +38,6 @@ class Migration(migrations.Migration):
                 db_default="",
             ),
         ),
-        # Add coins_cp field to StartingEquipmentBackgroundLine
         migrations.AddField(
             model_name="startingequipmentbackgroundline",
             name="coins_cp",
