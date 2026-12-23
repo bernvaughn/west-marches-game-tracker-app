@@ -6,7 +6,7 @@ from django.http import HttpResponse, HttpResponseNotAllowed, HttpResponseRedire
 from django.templatetags.static import static
 from django.views.decorators.csrf import csrf_exempt
 
-from accounts.ratelimit import get_client_ip, rate_limit
+from accounts.ratelimit import client_limit_key, rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ def favicon(request):
     prefix="healthz",
     limit=lambda: settings.RATELIMIT_HEALTHZ_ATTEMPTS,
     window=lambda: settings.RATELIMIT_HEALTHZ_WINDOW,
-    key_func=get_client_ip,
+    key_func=client_limit_key,
 )
 def healthz(request):
     """Health check: reports whether the default database is reachable.

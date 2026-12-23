@@ -1,6 +1,7 @@
 """Rate limiting utilities using Django's cache framework."""
 
 import hashlib
+import ipaddress
 import math
 import time
 from collections.abc import Callable
@@ -26,6 +27,28 @@ def get_client_ip(request: HttpRequest) -> str:
             # Take the first IP in the chain (client IP)
             return x_forwarded_for.split(",")[0].strip()
     return request.META.get("REMOTE_ADDR", "unknown")
+
+
+def ip_limit_identity(address: str) -> str:
+    """Return the rate limit identity of an address.
+
+    IPv4 stays whole, IPv6 becomes its /64 network, and an IPv4-mapped IPv6
+    address becomes its IPv4 address. Text that is not an address is unchanged.
+    """
+    try:
+        ip = ipaddress.ip_address(address.strip())
+    except ValueError:
+        return address
+    if ip.version == 4:
+        return str(ip)
+    if ip.ipv4_mapped is not None:
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.IPv6Network((int(ip) >> 64 << 64, 64)))
+
+
+def client_limit_key(request, *args, **kwargs) -> str:
+    """Default key function: the rate limit identity of the client IP."""
+    return ip_limit_identity(get_client_ip(request))
 
 
 def lockout_cache():
@@ -197,7 +220,7 @@ def rate_limit(
         lockout: If True, keep the counter in the lockout cache, not the default one.
     """
     if key_func is None:
-        key_func = get_client_ip
+        key_func = client_limit_key
 
     def decorator(view_func):
         @wraps(view_func)
@@ -262,7 +285,7 @@ class RateLimitMixin:
             return super().dispatch(request, *args, **kwargs)
 
         if self.ratelimit_key_func is None:
-            key_func = get_client_ip
+            key_func = client_limit_key
         else:
             key_func = self.ratelimit_key_func
 

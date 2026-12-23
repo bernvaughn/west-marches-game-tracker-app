@@ -11,7 +11,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 
-from accounts.ratelimit import check_fixed_window, get_client_ip, too_many_requests
+from accounts.ratelimit import check_fixed_window, client_limit_key, too_many_requests
 from sandbox import conf
 from sandbox.models import DemoSandbox
 
@@ -76,7 +76,9 @@ class DemoLimitsMiddleware:
 
     def _refuse(self, request):
         limit = conf.requests_per_minute()
-        allowed, _, retry_after = check_fixed_window("demo_ip", get_client_ip(request), limit, 60)
+        allowed, _, retry_after = check_fixed_window(
+            "demo_ip", client_limit_key(request), limit, 60
+        )
         if not allowed:
             return too_many_requests(request, limit, retry_after)
 

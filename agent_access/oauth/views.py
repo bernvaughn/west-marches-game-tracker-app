@@ -18,7 +18,7 @@ from oauth2_provider.views import (
 from oauth2_provider.www_authenticate import build_bearer_challenge
 
 from accounts.models import Club
-from accounts.ratelimit import RateLimitMixin, get_client_ip, rate_limit
+from accounts.ratelimit import RateLimitMixin, client_limit_key, rate_limit
 from agent_access.mcp.server import mcp_view
 from config.csp import csp_with
 
@@ -53,7 +53,7 @@ def _get_token_hash_key(request, *args, **kwargs):
 
 
 def _ip_key(request, *args, **kwargs):
-    return get_client_ip(request)
+    return client_limit_key(request)
 
 
 def _mcp_limits(view):
@@ -101,7 +101,7 @@ class RateLimitedTokenView(RateLimitMixin, TokenView):
     ratelimit_prefix = "oauth_token"
     ratelimit_limit = settings.RATELIMIT_OAUTH_TOKEN_ATTEMPTS
     ratelimit_window = settings.RATELIMIT_OAUTH_TOKEN_WINDOW
-    ratelimit_key_func = staticmethod(get_client_ip)
+    ratelimit_key_func = staticmethod(client_limit_key)
 
 
 def resource_metadata_path(club_slug=None):
@@ -226,7 +226,7 @@ def _dcr_key_registration(request, *args, **kwargs):
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         return f"user:{user.pk}"
-    return f"ip:{get_client_ip(request)}"
+    return f"ip:{client_limit_key(request)}"
 
 
 def _dcr_key_management(request, *args, client_id=None, **kwargs):
@@ -238,7 +238,7 @@ def _dcr_key_management(request, *args, client_id=None, **kwargs):
     )
     if owner_id:
         return f"user:{owner_id}"
-    return f"ip:{get_client_ip(request)}"
+    return f"ip:{client_limit_key(request)}"
 
 
 def dcr_rate_limit(key_func):

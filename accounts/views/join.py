@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from accounts.ratelimit import get_client_ip, rate_limit
+from accounts.ratelimit import client_limit_key, rate_limit
 from mail import tokens
 
 from .. import invites
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 def _client_ip_key(request, **kwargs):
     """Rate-limit key: the client IP. Route arguments (e.g. the token) are ignored."""
-    return get_client_ip(request)
+    return client_limit_key(request)
 
 
 def _no_shared_cache(response):
@@ -178,7 +178,7 @@ def _user_key(request, **kwargs):
     """Rate-limit key: the signed-in user, else the client IP."""
     if request.user.is_authenticated:
         return f"user:{request.user.pk}"
-    return get_client_ip(request)
+    return client_limit_key(request)
 
 
 @require_POST

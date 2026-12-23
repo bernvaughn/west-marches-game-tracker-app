@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.views import View
 
 from accounts.models import Membership
-from accounts.ratelimit import RateLimitMixin, get_client_ip, rate_limit
+from accounts.ratelimit import RateLimitMixin, get_client_ip, ip_limit_identity, rate_limit
 
 # --- get_client_ip tests ---
 
@@ -821,3 +821,79 @@ def test_mcp_not_affected_by_html_429_flag():
     body = r.content.decode()
     assert body == "Rate limit exceeded. Please try again later."
     assert "<html" not in body.lower()
+
+
+# --- IPv6 identity ---
+
+
+@pytest.mark.story("U1019")
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("10.0.0.1", "10.0.0.1"),
+        ("2001:db8:1:2:aaaa::1", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2:bbbb:cccc::9", "2001:db8:1:2::/64"),
+        ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
+        ("::ffff:10.0.0.1", "10.0.0.1"),
+        ("2001:DB8:1:2::1", "2001:db8:1:2::/64"),
+        ("unknown", "unknown"),
+        ("", ""),
+    ],
+)
+def test_ip_limit_identity(address, expected):
+    assert ip_limit_identity(address) == expected
+
+
+@pytest.mark.story("U1019")
+@override_settings(CACHES=RATELIMIT_CACHE_SETTINGS)
+def test_ipv6_64_shares_one_count_and_ipv4_do_not():
+    @rate_limit(prefix="v6id", limit=2, window=60)
+    def view(request):
+        return HttpResponse("ok")
+
+    cache.clear()
+    rf = RequestFactory()
+    with mock.patch("time.time", return_value=1_000_000.0):
+        assert view(rf.get("/x", REMOTE_ADDR="2001:db8:1:2::1")).status_code == 200
+        assert view(rf.get("/x", REMOTE_ADDR="2001:db8:1:2:9::7")).status_code == 200
+        assert view(rf.get("/x", REMOTE_ADDR="2001:db8:1:2:5::3")).status_code == 429
+        assert view(rf.get("/x", REMOTE_ADDR="2001:db8:1:9::1")).status_code == 200
+        for ip in ("10.0.0.1", "10.0.0.2", "10.0.0.3"):
+            assert view(rf.get("/x", REMOTE_ADDR=ip)).status_code == 200
+
+
+@pytest.mark.story("U1019")
+@override_settings(CACHES=RATELIMIT_CACHE_SETTINGS)
+def test_mapped_ipv4_shares_count_and_missing_address_still_counts():
+    @rate_limit(prefix="mapid", limit=2, window=60)
+    def view(request):
+        return HttpResponse("ok")
+
+    cache.clear()
+    rf = RequestFactory()
+    with mock.patch("time.time", return_value=1_000_000.0):
+        assert view(rf.get("/x", REMOTE_ADDR="10.0.0.1")).status_code == 200
+        assert view(rf.get("/x", REMOTE_ADDR="::ffff:10.0.0.1")).status_code == 200
+        assert view(rf.get("/x", REMOTE_ADDR="10.0.0.1")).status_code == 429
+        bare = rf.get("/x")
+        del bare.META["REMOTE_ADDR"]
+        assert view(bare).status_code == 200
+        assert view(bare).status_code == 200
+        assert view(bare).status_code == 429
+
+
+@pytest.mark.story("U1019")
+@override_settings(
+    CACHES=RATELIMIT_CACHE_SETTINGS, RATELIMIT_TRUST_XFF=True, RATELIMIT_HEALTHZ_ATTEMPTS=2
+)
+def test_healthz_counts_an_ipv6_network_once():
+    cache.clear()
+    client = Client()
+    url = reverse("healthz")
+    with mock.patch("time.time", return_value=1_000_000.0):
+        codes = [
+            client.get(url, headers={"X-Forwarded-For": f"2001:db8:7:7:{n}::1"}).status_code
+            for n in (1, 2, 3)
+        ]
+    assert codes[2] == 429
+    assert 429 not in codes[:2]
