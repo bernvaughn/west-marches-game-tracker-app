@@ -152,7 +152,10 @@ def test_give_and_remove(club, character, game_master, other_club):
     gm = Membership.objects.get(user=game_master, club=club)
     row = services.give(character, " Brave ", " Held the bridge ", gm)
     assert (row.title, row.given_by_id, row.key) == ("Brave", gm.pk, "")
-    assert PlayerNotice.objects.get().text == f"A GM gave {character.name} an achievement: Brave."
+    assert (
+        PlayerNotice.objects.get().text
+        == f"A game master gave {character.name} an achievement: Brave."
+    )
     for title, note in (("", "x"), ("x", ""), ("t" * 61, "x"), ("x", "n" * 201)):
         with pytest.raises(ValueError):
             services.give(character, title, note, gm)

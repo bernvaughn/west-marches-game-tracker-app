@@ -242,7 +242,7 @@ def test_decision_note_in_notice(login, club, game_master, player, character, po
         {"decision_note": "Well done"},
     )
     notice = PlayerNotice.objects.for_club(club).get()
-    assert "GM note: Well done" in notice.text
+    assert "Game master note: Well done" in notice.text
 
 
 def test_other_member_gets_no_notice(
