@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import AchievementState, CharacterAchievement
 
 
@@ -15,7 +17,10 @@ class CharacterAchievementAdmin(admin.ModelAdmin):
 
 @admin.register(AchievementState)
 class AchievementStateAdmin(admin.ModelAdmin):
-    list_display = ["character", "known_rules"]
+    row_club = club_column("character__club")
+    list_display = ["character", "known_rules", "row_club"]
+    list_filter = ["character__club"]
     search_fields = ["character__name"]
-    list_select_related = ["character"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["character", "character__club"]
     raw_id_fields = ["character"]

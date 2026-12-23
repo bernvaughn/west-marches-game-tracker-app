@@ -2,6 +2,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 
 from accounts.permissions import is_club_admin
+from core.admin_club import club_column
 from core.admin_safety import DeleteBlockedByHistoryMixin
 from starting_equipment.lock import (
     StartingItemsMarkError,
@@ -285,10 +286,12 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
 
 @admin.register(CharacterStatusChange)
 class CharacterStatusChangeAdmin(admin.ModelAdmin):
-    list_display = ["character", "kind", "by", "at", "date"]
-    list_filter = ["kind", "at"]
+    row_club = club_column("character__club")
+    list_display = ["character", "kind", "by", "at", "date", "row_club"]
+    list_filter = ["kind", "at", "character__club"]
     search_fields = ["character__name", "by__user__display_name"]
-    readonly_fields = ["character", "kind", "by", "at", "note", "date"]
+    list_select_related = ["character__club"]
+    readonly_fields = ["character", "kind", "by", "at", "note", "date", "row_club"]
     date_hierarchy = "at"
     ordering = ["-at"]
 
@@ -304,9 +307,11 @@ class CharacterStatusChangeAdmin(admin.ModelAdmin):
 
 @admin.register(SelectedCharacter)
 class SelectedCharacterAdmin(admin.ModelAdmin):
-    list_display = ["membership", "character"]
+    row_club = club_column("membership__club")
+    list_display = ["membership", "character", "row_club"]
     list_filter = ["membership__club"]
     search_fields = ["membership__user__email", "membership__user__display_name", "character__name"]
+    readonly_fields = ["row_club"]
     date_hierarchy = "membership__created"
     ordering = ["membership__user__display_name"]
     autocomplete_fields = ["membership", "character"]
@@ -314,21 +319,24 @@ class SelectedCharacterAdmin(admin.ModelAdmin):
 
 @admin.register(JunkMark)
 class JunkMarkAdmin(admin.ModelAdmin):
-    list_display = ["character", "item", "quantity"]
+    row_club = club_column("character__club")
+    list_display = ["character", "item", "quantity", "row_club"]
     list_filter = ["character__club"]
     search_fields = ["character__name", "item__name"]
+    readonly_fields = ["row_club"]
     ordering = ["character__name", "item__name"]
     autocomplete_fields = ["character", "item"]
 
 
 @admin.register(ItemNote)
 class ItemNoteAdmin(admin.ModelAdmin):
-    list_display = ["character", "item", "truncated_text"]
+    row_club = club_column("character__club")
+    list_display = ["character", "item", "truncated_text", "row_club"]
     list_filter = ["character__club"]
     search_fields = ["character__name", "item__name", "text"]
     ordering = ["character__name", "item__name"]
     autocomplete_fields = ["character", "item"]
-    readonly_fields = ["text"]
+    readonly_fields = ["text", "row_club"]
 
     @admin.display(description="Text")
     def truncated_text(self, obj):
@@ -340,9 +348,10 @@ class ItemNoteAdmin(admin.ModelAdmin):
 
 @admin.register(FavoriteItem)
 class FavoriteItemAdmin(admin.ModelAdmin):
-    list_display = ["character", "item", "created_at"]
+    row_club = club_column("character__club")
+    list_display = ["character", "item", "created_at", "row_club"]
     list_filter = ["character__club"]
     search_fields = ["character__name", "item__name"]
     ordering = ["character__name", "item__name"]
     autocomplete_fields = ["character", "item"]
-    readonly_fields = ["created_at"]
+    readonly_fields = ["created_at", "row_club"]
