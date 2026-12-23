@@ -56,6 +56,12 @@ def test_filled_description_prints(club, login, player, character):
 def test_printed_sheet_has_no_prompts(live_server, login, club, player, character):
     from playwright.sync_api import sync_playwright
 
+    from starting_equipment.models import StartingEquipmentTemplate
+
+    StartingEquipmentTemplate.objects.create(club=club, name="Active", is_active=True)
+    character.char_class = "Fighter"
+    character.background = ""
+    character.starting_equipment_claimed = False
     character.description = ""
     character.save()
     _make_slot(character, state="open")
@@ -72,10 +78,81 @@ def test_printed_sheet_has_no_prompts(live_server, login, club, player, characte
             page.wait_for_load_state("networkidle")
             page.emulate_media(media="print")
             text = page.inner_text("body")
-            for prompt in ("No description yet", "Pick an item", "No magic starting items"):
+            assert "Starting equipment available" in page.content()
+            for prompt in (
+                "Starting equipment available",
+                "No description yet",
+                "Pick an item",
+                "No magic starting items",
+            ):
                 assert prompt not in text
             assert "Not chosen yet" in text
             for paper in ("Letter", "A4"):
                 assert page.pdf(format=paper).startswith(b"%PDF")
         finally:
             browser.close()
+
+
+def _section_before(html, text):
+    """Return the opening tag of the last <section> that starts before `text`."""
+    return re.findall(r"<section[^>]*>", html[: html.index(text)])[-1]
+
+
+def _open_choice(club, character):
+    from character_options.models import CharacterClass, OptionFeature
+
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    character.class_option = fighter
+    character.level = 5
+    character.save()
+    OptionFeature.objects.create(
+        club=club,
+        character_class=fighter,
+        level=1,
+        name="Skill Training",
+        choice_kind="skill",
+        choice_count=1,
+        choice_from=["athletics", "history"],
+    )
+
+
+def test_starting_equipment_notice_is_hidden_in_print(club, login, player, character):
+    from starting_equipment.models import StartingEquipmentTemplate
+
+    StartingEquipmentTemplate.objects.create(club=club, name="Active", is_active=True)
+    character.char_class = "Fighter"
+    character.background = ""
+    character.starting_equipment_claimed = False
+    character.save()
+    html = _get(login, player, club, character)
+    assert "Starting equipment available" in html
+    assert "no-print" in _tag(html, 'aria-labelledby="sheet-notice-starting-equipment"')
+
+
+def test_empty_features_box_is_hidden_in_print(club, login, player, character):
+    html = _get(login, player, club, character, "features")
+    assert "no-print" in _tag(html, 'aria-labelledby="sheet-features-empty"')
+
+
+def test_feature_not_chosen_yet_prints(club, login, player, character):
+    _open_choice(club, character)
+    html = _get(login, player, club, character, "features")
+    assert "Not chosen yet" in html
+    assert "sheet-features-empty" not in html
+    assert "no-print" not in _section_before(html, "Not chosen yet")
+
+
+def test_legacy_requests_details_is_hidden_in_print(club, login, player, character, item):
+    from starting_equipment.models import StartingEquipmentRequest
+
+    StartingEquipmentRequest.objects.create(club=club, character=character, item=item)
+    html = _get(login, player, club, character, "inventory")
+    assert "no-print" in _tag(html, 'aria-labelledby="sheet-legacy-requests"')
+
+
+def test_filled_inventory_prints(club, login, player, character, item):
+    from player_characters.tests.characters.test_u90_item_cards import give
+
+    give(character, item, 1)
+    html = _get(login, player, club, character, "inventory")
+    assert "no-print" not in _tag(html, 'aria-labelledby="sheet-items"')
