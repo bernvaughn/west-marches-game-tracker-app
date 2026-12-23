@@ -51,15 +51,18 @@
 
 {% if include_quests %}
 <!-- Ready Quests Section -->
-{% if ready_quests %}
+<section class="wm-pack-quests{% if not ready_quests %} no-print{% endif %}" aria-labelledby="pack-quests-title">
+  <h2 id="pack-quests-title">Quests ready to turn in</h2>
+  {% if ready_quests %}
   <ul class="wm-board-grid">
     {% for quest in ready_quests %}
     <li>{% include "quests/_notice.html" with quest=quest character=character stamp="ready" heading="h2" large=True hide_title=False %}</li>
     {% endfor %}
   </ul>
-{% else %}
-<p class="wm-sheet-note">No quests ready to turn in.</p>
-{% endif %}
+  {% else %}
+  <p class="wm-sheet-note">No quests ready to turn in.</p>
+  {% endif %}
+</section>
 {% endif %}
 
 {% if include_map %}

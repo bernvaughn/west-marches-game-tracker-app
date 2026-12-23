@@ -589,6 +589,7 @@ EXCLUDED = {
     "accounts:invite_remove": "POST only; the confirm is a modal.",
     "accounts:home_unpin": "POST only.",
     "accounts:home_pin_move": "POST only.",
+    "accounts:dismiss_home_notice": "POST only.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
     "achievements_year:current": "Redirects to the year review page.",
     "sandbox:landing": "Demo instance only; 404 on the live site.",

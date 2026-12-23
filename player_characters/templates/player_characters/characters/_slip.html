@@ -7,8 +7,7 @@
     </div>
     {% if slip.pronouns %}<p class="wm-slip-pronouns">{{ slip.pronouns }}</p>{% endif %}
     <p class="wm-slip-player">played by <b>{{ slip.player }}</b></p>
-    {% if slip.pills_top %}<ul class="wm-slip-pills">{% for p in slip.pills_top %}<li class="wm-pill"><span class="wm-pill-label">{{ p.label }}</span> <span class="wm-pill-value">{{ p.value }}</span></li>{% endfor %}</ul>{% endif %}
-    {% if slip.pills_bottom %}<ul class="wm-slip-pills">{% for p in slip.pills_bottom %}<li class="wm-pill"><span class="wm-pill-label">{{ p.label }}</span> <span class="wm-pill-value">{{ p.value }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if slip.pills_top or slip.pills_bottom %}<ul class="wm-slip-pills">{% for p in slip.pills_top %}<li class="wm-pill"><span class="wm-pill-label">{{ p.label }}</span> <span class="wm-pill-value">{{ p.value }}</span></li>{% endfor %}{% for p in slip.pills_bottom %}<li class="wm-pill"><span class="wm-pill-label">{{ p.label }}</span> <span class="wm-pill-value">{{ p.value }}</span></li>{% endfor %}</ul>{% endif %}
     <p class="wm-slip-foot">Downtime Market</p>
   </div>
   <div class="wm-pass-divider" aria-hidden="true"></div>

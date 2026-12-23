@@ -621,3 +621,35 @@ def test_quests_section_in_grid_without_pass_rule(login, club, player, funded, i
     assert "Deliver the crates" in body
     assert '<ul class="wm-board-grid">' in body
     assert '<hr class="wm-pass-rule">' not in body
+
+
+def _ready_quest(club, item, name="Deliver the crates"):
+    from quests.models import Quest, QuestRequirement, QuestReward
+
+    quest = Quest.objects.create(
+        club=club, name=name, start_date=timezone.localdate() - timedelta(days=1)
+    )
+    QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
+    QuestReward.objects.create(quest=quest, coins=50)
+    return quest
+
+
+@pytest.mark.story("U1043")
+def test_pack_quests_section_has_heading(login, club, player, funded, item):
+    _ready_quest(club, item)
+    body = login(player).get(pack_url(club, funded)).content.decode()
+    assert '<section class="wm-pack-quests"' in body
+    assert "Quests ready to turn in</h2>" in body
+
+
+@pytest.mark.story("U1043")
+def test_pack_quests_section_hidden_in_print_when_none_ready(login, club, player, funded):
+    body = login(player).get(pack_url(club, funded)).content.decode()
+    assert 'class="wm-pack-quests no-print"' in body
+    assert "No quests ready to turn in." in body
+
+
+@pytest.mark.story("U1043")
+def test_pack_without_quests_option_has_no_section(login, club, player, funded):
+    body = login(player).get(pack_url(club, funded) + "?quests=0").content.decode()
+    assert "wm-pack-quests" not in body

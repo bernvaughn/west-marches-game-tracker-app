@@ -1,0 +1,3 @@
+summary = "Take attendance for your own table, and tap anywhere on a row to tick a character. \"Mark everyone who said yes\" ticks the yes players in one tap."
+audience = "gm"
+stories = ["U1000"]

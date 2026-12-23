@@ -13,41 +13,72 @@ from accounts.permissions import admin_or_gm_required, club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters.models import Character
 
-from .. import core
+from .. import core, tables
 from ..attendance_forms import AttendanceForm, RsvpForMemberForm
 from ..models import AttendanceHint, PlayerRSVP, PlaySession
 from ..rsvp_awards import pay_due_rsvp_points
 from ..services_attendance import (
+    SeatTaken,
+    _seated_elsewhere,
     attendance_history,
     attendance_rows,
-    save_attendance,
+    save_table_attendance,
     set_player_rsvp,
 )
+from ..table_access import table_runner_required
 
 
-@admin_or_gm_required
+def _mark_all_ids(rows):
+    """Return the pks that "Mark everyone who said yes" ticks.
+
+    For each member, tick the listed characters that are hinted or already seated
+    here. When there are none, tick all of that member's listed characters.
+    """
+    ids = set()
+    for row in rows:
+        listed = [cr for cr in row["characters"] if cr["tickable"]]
+        preferred = [cr for cr in listed if cr["checked"]]
+        ids.update(cr["character"].pk for cr in (preferred or listed))
+    return ids
+
+
+@table_runner_required
 def attendance(request, club_slug, pk):
-    """Attendance page: GM/admin ticks which of each yes member's characters played.
+    """Attendance page for one table: the GM ticks which yes characters played.
 
-    GET: renders per-member rows with active character checkboxes (none ticked at
-    first, unless an AttendanceHint pre-ticks one).
-    POST: either adds any member who is not already "yes" as attending (recorded as a yes
-    RSVP by the GM), or saves the ticked characters as SessionAttendance rows.
+    GET: one big tappable row per character. Characters seated at another table show
+    a line naming that GM and cannot be ticked.
+    POST: add a member as attending, tick everyone who said yes (no save), or save
+    the ticked characters as SessionAttendance rows at this table.
     """
     session = club_get_object_or_404(request, PlaySession, pk=pk)
     club = request.club
+    table = request.table
     session_started = session.starts_at <= timezone.now()
     attendance_confirmed = session.attendance.exists()
     hinted_pks = set(
         AttendanceHint.objects.filter(session=session).values_list("character_id", flat=True)
     )
+    can_add = core.can_manage_sessions(request.user, club)
+    guest_user_id = table.gm_id if table.gm_is_guest else None
 
+    rows = attendance_rows(session, club)
+    elsewhere = _seated_elsewhere(session, table)
+    for row in rows:
+        own = guest_user_id is not None and row["member"].user_id == guest_user_id
+        for cr in row["characters"]:
+            cr["seat"] = elsewhere.get(cr["character"].pk)
+            cr["own"] = own
+            cr["tickable"] = cr["seat"] is None and not own
+    own_pks = {cr["character"].pk for row in rows for cr in row["characters"] if cr["own"]}
+
+    posted_ids = None
     if request.method == "POST":
-        form = AttendanceForm(club, session, request.POST)
+        form = AttendanceForm(club, session, request.POST, table=table)
 
-        # Adding a member who is not already "yes" records them as a yes RSVP
-        # by the GM; their characters then appear on the page to be ticked.
         if request.POST.get("add_member"):
+            if not can_add:
+                raise PermissionDenied("Only a game master can add a member.")
             member_id = request.POST.get("add_member")
             try:
                 member = Membership.objects.for_club(club).get(pk=member_id)
@@ -65,23 +96,54 @@ def attendance(request, club_slug, pk):
                 messages.success(request, f"{member.user} added as attending.")
             else:
                 messages.error(request, "That member cannot be added as attending.")
-            return redirect("play_sessions:attendance", club_slug=club.slug, pk=session.pk)
+            return redirect(tables.table_link("attendance", table))
 
-        if form.is_valid():
-            selected_ids = set()
-            for name in form.member_field_names():
-                for char in form.cleaned_data.get(name) or []:
-                    selected_ids.add(char.pk)
-            save_attendance(session, selected_ids, request.user, club)
-            messages.success(request, "Attendance saved.")
-            return redirect("play_sessions:session_detail", club_slug=club.slug, pk=session.pk)
+        if request.POST.get("mark_all"):
+            posted_ids = _mark_all_ids(rows)
+            messages.info(request, "Everyone who said yes is ticked. Check the list, then save.")
+        else:
+            posted_ids = set()
+            for key in request.POST:
+                if key.startswith("members-"):
+                    posted_ids.update(int(v) for v in request.POST.getlist(key) if v.isdigit())
+            if form.is_valid():
+                selected_ids = set()
+                for name in form.member_field_names():
+                    for char in form.cleaned_data.get(name) or []:
+                        selected_ids.add(char.pk)
+                selected_ids -= own_pks
+                try:
+                    save_table_attendance(table, selected_ids, request.user)
+                except SeatTaken as error:
+                    messages.error(request, str(error))
+                else:
+                    messages.success(request, "Attendance saved.")
+                    return redirect(
+                        "play_sessions:session_detail", club_slug=club.slug, pk=session.pk
+                    )
+            else:
+                messages.error(
+                    request,
+                    "Some ticked characters cannot be seated at this table. Check the list.",
+                )
     else:
-        form = AttendanceForm(club, session)
+        form = AttendanceForm(club, session, table=table)
 
-    rows = attendance_rows(session, club)
+    if posted_ids is not None:
+        for row in rows:
+            for cr in row["characters"]:
+                cr["checked"] = cr["character"].pk in posted_ids and cr["tickable"]
+
+    table_list = list(tables.tables_for(session))
     context = {
         "session": session,
         "club": club,
+        "table": table,
+        "page_title": (
+            f"Take attendance: {table.label}" if len(table_list) > 1 else "Take attendance"
+        ),
+        "show_table_name": len(table_list) > 1,
+        "can_add": can_add,
         "rows": rows,
         "form": form,
         "history": attendance_history(session, club),
