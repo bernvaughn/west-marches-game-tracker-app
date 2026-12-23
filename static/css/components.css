@@ -533,6 +533,11 @@ main:focus { outline: none; }
 .wm-toast-close { background: none; border: 0; color: var(--wm-text-muted); font-size: 1.25rem; line-height: 1; padding: 0; cursor: pointer; flex: none; }
 .wm-toast-close:hover { color: var(--wm-text); }
 
+/* ---- In-place flash (changed row or block) ---- */
+@keyframes wm-flash { from { background-color: var(--wm-success-bg); } to { background-color: transparent; } }
+.wm-flash { animation: wm-flash 1.5s ease-out; }
+@media (prefers-reduced-motion: reduce) { .wm-flash { animation: none; } }
+
 /* ---- Command palette (Contract) ----
 */
 .wm-command-palette { position: fixed; inset: 0; z-index: 1200; pointer-events: none; }
