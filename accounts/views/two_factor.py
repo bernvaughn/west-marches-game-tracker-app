@@ -42,7 +42,7 @@ def _show_codes(request, codes, next_url):
 @_guard
 def setup(request):
     user = request.user
-    if not user.is_superuser:
+    if not tf.second_step_account(user):
         raise Http404
     if tf.has_confirmed_device(user):
         return redirect(
@@ -72,7 +72,7 @@ def setup(request):
 @_guard
 def verify(request):
     user = request.user
-    if not user.is_superuser:
+    if not tf.second_step_account(user):
         raise Http404
     device = tf.confirmed_totp(user)
     if device is None:
@@ -123,7 +123,7 @@ def verify(request):
 @_guard
 def new_codes(request):
     user = request.user
-    if not user.is_superuser:
+    if not tf.second_step_account(user):
         raise Http404
     device = tf.confirmed_totp(user)
     if device is None:

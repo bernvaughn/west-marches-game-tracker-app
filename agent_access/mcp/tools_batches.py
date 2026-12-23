@@ -11,7 +11,7 @@ from django.utils import timezone
 from mcp.server.mcpserver import Context
 from pydantic import BaseModel, Field
 
-from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY
+from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY, MAX_INT
 from agent_access.models import ProposedBatch, ProposedItem, ProposedLine
 from agent_access.previews import COIN_UNIT_SENTENCE
 from items.enchanting import eligible_for
@@ -38,7 +38,7 @@ class AwardLine(BaseModel):
     coins_cp: int | None = Field(
         None,
         description=(
-            "Coins in copper pieces (cp), greater than zero. "
+            f"Coins in copper pieces (cp), from 1 to {MAX_INT}. "
             + COIN_UNIT_SENTENCE
             + " One amount kind."
         ),
@@ -57,7 +57,7 @@ class AwardLine(BaseModel):
         "", description="The enchantment's choice, when it has choices. Else leave empty."
     )
     quantity: int | None = Field(
-        None, description="How many items, greater than zero. Items only. Default 1."
+        None, description=f"How many items, from 1 to {MAX_INT}. Items only. Default 1."
     )
     note: str = Field("", description="Short reason for this line, up to 1000 characters.")
     date: str | None = Field(None, description="ISO date YYYY-MM-DD. Default is the batch date.")
@@ -290,11 +290,15 @@ def propose_awards(
                 raise ToolError(f"{where}: quantity applies to items only.")
             if ln.coins_cp <= 0:
                 raise ToolError(f"{where}: coins_cp must be greater than zero.")
+            if ln.coins_cp > MAX_INT:
+                raise ToolError(f"{where}: coins_cp must be at most {MAX_INT}.")
             coins = ln.coins_cp
         else:
             quantity = 1 if ln.quantity is None else ln.quantity
             if quantity <= 0:
                 raise ToolError(f"{where}: quantity must be greater than zero.")
+            if quantity > MAX_INT:
+                raise ToolError(f"{where}: quantity must be at most {MAX_INT}.")
             if ln.base_item_id is not None:
                 base = items.get(ln.base_item_id)
                 if base is None:
