@@ -6,6 +6,7 @@ from django.urls import reverse
 from agent_access.models import ProposedBatch, ProposedItem, ProposedLine
 from items.models import Item
 from ledger.models import LedgerEntry, LedgerLine
+from ledger.tests.helpers import coin_plain
 
 pytestmark = [pytest.mark.story("A4"), pytest.mark.django_db]
 
@@ -78,7 +79,7 @@ def coin_post(prefix, cp=0, **extra):
 
 def test_batch_detail_shows_item_values(batch_with_lines, gm_client):
     """Test that catalogue item lines show their value in the lines table."""
-    html = gm_client.get(url("batch_detail", batch_with_lines)).content.decode()
+    html = coin_plain(gm_client.get(url("batch_detail", batch_with_lines)).content.decode())
 
     # Catalogue item with value (500 cp = 5 gp)
     assert "Gold Gem" in html
@@ -102,7 +103,7 @@ def test_batch_detail_shows_item_values(batch_with_lines, gm_client):
 
 def test_batch_detail_line_edit_summary_shows_values(batch_with_lines, gm_client):
     """Test that line edit summary shows item values for catalogue items."""
-    html = gm_client.get(url("batch_detail", batch_with_lines)).content.decode()
+    html = coin_plain(gm_client.get(url("batch_detail", batch_with_lines)).content.decode())
 
     # Check line edit summaries (in the details elements)
     # Line 1: Gold Gem with value
