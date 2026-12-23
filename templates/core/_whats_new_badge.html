@@ -1,0 +1,1 @@
+{% if badge %}<span class="badge whats-new-badge {% if badge.kind == 'ending' %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% else %}bg-success-subtle text-success-emphasis border border-success-subtle{% endif %}" data-whats-new="{{ badge.kind }}"><span class="visually-hidden">Status: </span>{{ badge.label }}</span>{% endif %}
