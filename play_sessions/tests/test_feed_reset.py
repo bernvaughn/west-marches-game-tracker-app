@@ -179,7 +179,7 @@ def test_send_log_lists_each_message(
     assert "Calendar link reset" in html
 
 
-# --- U1021: daily limit on the email to every member ---
+# --- U1022: daily limit on the email to every member ---
 
 NOON = 1_800_000_000 - (1_800_000_000 % 86400) + 12 * 3600
 
@@ -205,7 +205,7 @@ def pinned_cache(monkeypatch):
         yield clock
 
 
-@pytest.mark.story("U1021")
+@pytest.mark.story("U1022")
 def test_fourth_reset_in_a_day_resets_but_sends_no_email(
     client, club, club_admin, player, django_capture_on_commit_callbacks, pinned_cache
 ):
@@ -224,7 +224,7 @@ def test_fourth_reset_in_a_day_resets_but_sends_no_email(
     assert "3 of these emails a day" in _text(response)
 
 
-@pytest.mark.story("U1021")
+@pytest.mark.story("U1022")
 def test_reset_limit_is_per_club_and_starts_again_next_day(
     client, club, other_club, club_admin, django_capture_on_commit_callbacks, pinned_cache
 ):

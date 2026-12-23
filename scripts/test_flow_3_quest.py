@@ -67,8 +67,7 @@ def test_notice_have_text_mirrors_the_board_row():
 def test_fanfare_title_single_and_multi():
     assert fanfare_title(["Pelts for the Tanner"]) == "Quest complete: Pelts for the Tanner"
     assert (
-        fanfare_title(["Maps for the Cartographer", "Torches for the Watch"])
-        == "Quests complete: Maps for the Cartographer, Torches for the Watch"
+        fanfare_title(["Maps for the Cartographer", "Torches for the Watch"]) == "2 quests complete"
     )
 
 

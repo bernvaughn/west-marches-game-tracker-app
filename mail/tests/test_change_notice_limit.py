@@ -1,4 +1,4 @@
-"""U1021: a session sends at most a few start time change emails a day."""
+"""U1022: a session sends at most a few start time change emails a day."""
 
 import time
 import uuid
@@ -14,7 +14,7 @@ from mail.hooks_reminders import change_notice_skipped
 from mail.models import EmailMessage
 from mail.tests.test_reminders import _make_club_and_members, _make_session
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1021")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1022")]
 
 NOON = 1_800_000_000 - (1_800_000_000 % 86400) + 12 * 3600
 
