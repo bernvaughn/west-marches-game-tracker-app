@@ -4,7 +4,7 @@ Your account security was upgraded
 Your account security was upgraded when you signed in. Your password is the
 same - nothing changed for you and there is nothing for you to do.
 
-If you did not sign in recently, please contact your club administrators immediately.
+If you did not sign in recently, please contact a club admin right away.
 
 ---
 {% for line in footer_lines %}

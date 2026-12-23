@@ -2,7 +2,7 @@
 {% load accounts_tags coins static %}
 {% block title %}Inbox{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Inbox" subtitle="Messages from players to the club admins." %}
+{% include "components/page_header.html" with title="Inbox" subtitle="Messages from players to a club admin." %}
 <nav class="wm-filter-pills" aria-label="Filter by status">
   {% for f in filters %}<a class="btn btn-sm {% if f == status %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?status={{ f }}&kind={{ kind }}"{% if f == status %} aria-current="page"{% endif %}>{{ f|capfirst }}</a>{% endfor %}
 </nav>
