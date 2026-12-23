@@ -259,6 +259,12 @@ elif DEBUG:
 else:
     _cache_backend = "django.core.cache.backends.filebased.FileBasedCache"
     _cache_location = os.environ.get("DJANGO_CACHE_LOCATION", "/var/lib/downtime/cache")
+_lockout_location = os.environ.get("DJANGO_LOCKOUT_CACHE_LOCATION")
+if not _lockout_location:
+    if _cache_backend.endswith("filebased.FileBasedCache"):
+        _lockout_location = str(Path(_cache_location).parent / "lockouts")
+    else:
+        _lockout_location = "lockouts"
 CACHES = {
     "default": {
         "BACKEND": _cache_backend,
@@ -266,7 +272,16 @@ CACHES = {
         "OPTIONS": {
             "MAX_ENTRIES": 10000,
         },
-    }
+    },
+    # Lockout counters (login account, login device, two-factor) have their own
+    # cache, so a flood of cheap entries in "default" cannot cull them.
+    "lockouts": {
+        "BACKEND": _cache_backend,
+        "LOCATION": _lockout_location,
+        "OPTIONS": {
+            "MAX_ENTRIES": 100000,
+        },
+    },
 }
 
 # Rate limiting configuration (configurable via environment variables)

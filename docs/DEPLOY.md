@@ -66,6 +66,8 @@ The whitelist rate limit counts POSTs per club admin. Set these optional variabl
 
 Rate limit counters live in `/var/lib/downtime/cache`, so both gunicorn workers share them. The app makes the directory on first use.
 
+The sign-in lockout counters (login account, login device and two-factor) live in their own cache at `/var/lib/downtime/lockouts`. A flood of other entries cannot delete them. Set `DJANGO_LOCKOUT_CACHE_LOCATION` in `/etc/downtime.env` to move it. The app makes the directory on first use. The old counters are lost once at the deploy that adds it.
+
 Do the setup in this order on a new server:
 1. Make the release root. The next block runs as the owner's admin account.
 2. Run the first deploy (section 3, first command). It builds the first release folder and points `current` at it. It then stops with exit 3, because `/srv/app` is not a link yet. This is expected.
