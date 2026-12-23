@@ -163,8 +163,9 @@ def test_sell_junk_on_sheet_keeps_place(live_server, club, width):
                 "Sold junk to General Store"
             )
             expect(page.locator("#sheet-inventory")).not_to_contain_text("Parchment", timeout=5000)
-            expect(page.locator("#sheet-junk-value")).to_be_empty()
             assert page.evaluate("document.body.dataset.marker") == "kept"
             assert page.url == sheet
+            page.goto(sheet.replace("tab=inventory", "tab=overview"))
+            expect(page.locator("#sheet-junk-value")).to_be_empty()
         finally:
             browser.close()
