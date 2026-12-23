@@ -1,6 +1,7 @@
 """Service functions for attendance feature (P5, P6, P14, P15)."""
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from accounts import activity
@@ -16,6 +17,7 @@ from .models import (
     PlaySession,
     SessionAttendance,
 )
+from .tables import default_table
 
 ANSWER_STATUS = {
     PlayerRSVP.Answer.YES: "success",
@@ -250,58 +252,91 @@ def attendance_rows(session, club):
     return rows
 
 
-def save_attendance(session, selected_ids, by, club):
-    """Save attendance for a session.
+class SeatTaken(ValueError):
+    """Raised when a ticked character is seated at another table."""
 
-    Args:
-        session: PlaySession instance.
-        selected_ids: Set of character PKs that were checked (played=True).
-        by: User who is saving.
-        club: Club instance (for active character filtering).
 
-    Returns:
-        List of Character instances whose attendance was written or changed.
+def _seated_elsewhere(session, table):
+    """Return {character_id: table} for played rows seated at another table.
 
-    Scope: the active characters of members who answered yes (including
-    never-answered members a manager added as yes). Characters of members who
-    answered maybe/no or never answered are never written here.
-
-    First save (no SessionAttendance rows exist yet): creates rows for all
-    in-scope characters, sends signal with all written characters, writes NO
-    AttendanceChange records. Any AttendanceHint entries are removed.
-
-    Subsequent saves: updates existing rows where played changed, creates
-    AttendanceChange for each changed row (old_played=None if no row existed
-    before). Sends signal once with changed characters (may be empty list).
-    AttendanceHint entries are removed on every confirm.
+    A played row with no table counts as the default table.
     """
-    active = active_characters(club, session)
-    active_pks = {c.pk for c in active}
+    default = default_table(session)
+    rows = SessionAttendance.objects.filter(session=session, played=True).select_related(
+        "table__gm"
+    )
+    elsewhere = {}
+    for row in rows:
+        seat = row.table if row.table_id else default
+        if seat.pk != table.pk:
+            elsewhere[row.character_id] = seat
+    return elsewhere
 
-    # Filter selected_ids to only active characters
+
+def save_table_attendance(table, selected_ids, by, *, strict=True):
+    """Seat the ticked characters at a table.
+
+    Scope: characters of members who answered yes, plus characters already
+    seated at this table, minus characters seated at another table. Rows
+    outside the scope are never written. A ticked character seated at another
+    table raises SeatTaken and names that table's GM; with strict=False it is
+    skipped instead.
+
+    The first save of a table writes no AttendanceChange rows. Later saves
+    write one per changed row. Sends attendance_saved once with the changed
+    characters, and returns them.
+    """
+    session = table.session
+    active = active_characters(session.club, session)
+    active_pks = {c.pk for c in active}
     selected_ids = {pk for pk in selected_ids if pk in active_pks}
+
+    elsewhere = _seated_elsewhere(session, table)
+    taken = selected_ids & set(elsewhere)
+    if taken and strict:
+        char = next(c for c in active if c.pk == min(taken))
+        seat = elsewhere[char.pk]
+        if seat.is_default or not seat.gm_id:
+            raise SeatTaken(f"{char.name} plays at the club table. Untick them there first.")
+        raise SeatTaken(
+            f"{char.name} plays at {seat.gm}'s table. {seat.gm} must untick them first."
+        )
+    selected_ids -= set(elsewhere)
 
     yes_member_ids = set(
         PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
             "member_id", flat=True
         )
     )
-    scope = [c for c in active if c.owner_id in yes_member_ids]
+    seat_here = Q(table=table)
+    if table.is_default:
+        seat_here |= Q(table__isnull=True)
+    seated_here = set(
+        SessionAttendance.objects.filter(seat_here, session=session, played=True).values_list(
+            "character_id", flat=True
+        )
+    )
+    scope = [
+        c
+        for c in active
+        if c.pk not in elsewhere and (c.owner_id in yes_member_ids or c.pk in seated_here)
+    ]
 
-    # Check if this is the first save (no attendance rows exist yet)
-    first_save = not session.attendance.exists()
-
+    first_save = not session.attendance.filter(seat_here).exists()
+    existing_rows = {a.character_id: a for a in session.attendance.all()}
     changed_characters = []
 
     with transaction.atomic():
         for char in scope:
             new_played = char.pk in selected_ids
-            existing = session.attendance.filter(character=char).first()
+            new_table = table if new_played else None
+            existing = existing_rows.get(char.pk)
 
             if existing:
                 old_played = existing.played
                 if old_played != new_played:
                     existing.played = new_played
+                    existing.table = new_table
                     existing.confirmed_by = by
                     existing.confirmed_at = timezone.now()
                     existing.save()
@@ -314,13 +349,15 @@ def save_attendance(session, selected_ids, by, club):
                             changed_by=by,
                         )
                     changed_characters.append(char)
+                elif new_played and existing.table_id != table.pk:
+                    existing.table = table
+                    existing.save(update_fields=["table"])
             else:
-                # No row exists yet
-                old_played = None
                 SessionAttendance.objects.create(
                     session=session,
                     character=char,
                     played=new_played,
+                    table=new_table,
                     confirmed_by=by,
                     confirmed_at=timezone.now(),
                 )
@@ -336,9 +373,8 @@ def save_attendance(session, selected_ids, by, club):
 
         # Hints only pre-tick the checkbox: once attendance is confirmed they
         # are removed and never become SessionAttendance rows.
-        AttendanceHint.objects.filter(session=session).delete()
+        AttendanceHint.objects.filter(session=session, character__in=[c.pk for c in scope]).delete()
 
-    # Send signal exactly once after the atomic block
     core.attendance_saved.send(
         sender=PlaySession,
         session=session,
@@ -347,6 +383,16 @@ def save_attendance(session, selected_ids, by, club):
     )
 
     return changed_characters
+
+
+def save_attendance(session, selected_ids, by, club):
+    """Save attendance for a session at its default (club) table.
+
+    Returns the Character instances whose attendance was written or changed.
+    Characters seated at another table are left alone. See
+    save_table_attendance for the scope and the first-save rules.
+    """
+    return save_table_attendance(default_table(session), selected_ids, by, strict=False)
 
 
 def set_player_rsvp(session, member, answer, by):
