@@ -135,7 +135,7 @@ def test_mixed_bundle_lifecycle(
         assert text in html
 
     approve_url = reverse("agent_access:bundle_approve", args=[se_club.slug, parent.pk])
-    assert client.post(approve_url).status_code == 302
+    assert client.post(approve_url, {"revision": parent.revision}).status_code == 302
     parent.refresh_from_db()
     assert parent.status == ProposedChange.Status.APPROVED
     gear = Item.objects.get(name=GEAR["name"])

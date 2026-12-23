@@ -58,7 +58,14 @@ from ..services.plan_room import refused_from, require_agent_room
 from ..summary import change_summary
 from . import feature_off_message, kind_feature_off, register, tag
 from . import get as get_kind
-from .base import ChangeInvalid, ChangeKind, ChangeNotApplicable, ChangeNotUndoable, DiffRow
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotApplicable,
+    ChangeNotUndoable,
+    ChangeStale,
+    DiffRow,
+)
 from .shop_create import rotation_summary
 
 TEMP_ID_RE = re.compile(r"^\$[a-z][a-z0-9_]{0,38}$")
@@ -1265,10 +1272,11 @@ def apply(change, actor):
     return None
 
 
-def approve_child(child, actor):
+def approve_child(child, actor, expected_revision=None, expected_parent_revision=None):
     """Approve one child of a bundle (used by the bundle page). Refuses if the
-    parent or child is not pending, or if the child waits on unapproved
-    siblings. When no child stays pending, marks the parent approved."""
+    parent or child is not pending, if the child or the bundle changed since the
+    page showed them (ChangeStale; None skips a check), or if the child waits on
+    unapproved siblings. When no child stays pending, marks the parent approved."""
     with transaction.atomic():
         parent = ProposedChange.objects.select_for_update().get(pk=child.parent_id)
         child = ProposedChange.objects.select_for_update().get(pk=child.pk)
@@ -1278,6 +1286,10 @@ def approve_child(child, actor):
             raise ChangeNotApplicable(
                 f"Only pending children can be approved (current: {child.status})."
             )
+        if expected_revision is not None and expected_revision != child.revision:
+            raise ChangeStale("This bundle changed after it was shown.")
+        if expected_parent_revision is not None and expected_parent_revision != parent.revision:
+            raise ChangeStale("This bundle changed after it was shown.")
         # Feature off: the child waits; it is not approved.
         child_off = kind_feature_off(child)
         if child_off is not None:
