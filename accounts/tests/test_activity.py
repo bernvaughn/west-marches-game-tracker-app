@@ -1,6 +1,9 @@
 import datetime
+from unittest import mock
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -189,3 +192,108 @@ def test_recent_member_who_played_is_not_new(club):
     m = member(club, "keen", joined=10)
     played(club, m, session(club, 5))
     assert status(club, m) != activity.NEW
+
+
+def _at(year, month, day, hour, minute=0):
+    return datetime.datetime(year, month, day, hour, minute, tzinfo=datetime.UTC)
+
+
+def _touch_at(m, club, when):
+    with mock.patch("django.utils.timezone.now", return_value=when):
+        activity.touch(m, club)
+    m.refresh_from_db()
+
+
+@pytest.mark.story("U1005")
+def test_first_visit_of_a_new_day_keeps_the_old_visit(club):
+    m = member(club, "p")
+    old = _at(2026, 3, 1, 12)
+    Membership.objects.filter(pk=m.pk).update(last_seen=old)
+    m.refresh_from_db()
+    now = _at(2026, 3, 3, 12)
+    _touch_at(m, club, now)
+    assert (m.last_seen, m.seen_before_today) == (now, old)
+
+
+@pytest.mark.story("U1005")
+def test_later_visit_the_same_day_leaves_it_alone(club):
+    m = member(club, "p")
+    old = _at(2026, 3, 1, 12)
+    Membership.objects.filter(pk=m.pk).update(last_seen=old)
+    m.refresh_from_db()
+    _touch_at(m, club, _at(2026, 3, 3, 9))
+    later = _at(2026, 3, 3, 15)
+    _touch_at(m, club, later)
+    assert (m.last_seen, m.seen_before_today) == (later, old)
+
+
+@pytest.mark.story("U1005")
+def test_touch_with_no_last_seen_leaves_it_empty(club):
+    m = member(club, "p")
+    _touch_at(m, club, _at(2026, 3, 3, 9))
+    assert m.last_seen is not None
+    assert m.seen_before_today is None
+
+
+@pytest.mark.story("U1005")
+def test_day_edge_uses_the_club_time_zone(club):
+    club.timezone = "Pacific/Auckland"  # UTC+13 in March
+    club.save()
+    # Same UTC date, different club-local dates: copies.
+    a = member(club, "a")
+    old = _at(2026, 3, 3, 10)  # 23:00 on the 3rd, local
+    Membership.objects.filter(pk=a.pk).update(last_seen=old)
+    a.refresh_from_db()
+    _touch_at(a, club, _at(2026, 3, 3, 12))  # 01:00 on the 4th, local
+    assert a.seen_before_today == old
+    # Different UTC dates, same club-local date: does not copy.
+    b = member(club, "b")
+    Membership.objects.filter(pk=b.pk).update(last_seen=_at(2026, 3, 3, 12))
+    b.refresh_from_db()
+    _touch_at(b, club, _at(2026, 3, 4, 8))  # 21:00 on the 4th, local
+    assert b.seen_before_today is None
+
+
+@pytest.mark.story("U1005")
+def test_last_visit_before_today_runs_no_query(club, django_assert_num_queries):
+    club.timezone = "Pacific/Auckland"
+    club.save()
+    m = member(club, "p")
+    before, earlier = _at(2026, 3, 1, 12), _at(2026, 3, 3, 12)
+    now = _at(2026, 3, 3, 14)  # 03:00 on the 4th, local
+    with mock.patch("django.utils.timezone.now", return_value=now):
+        with django_assert_num_queries(0):
+            assert activity.last_visit_before_today(m, club) is None
+            m.last_seen, m.seen_before_today = earlier, before
+            # last_seen is on the 4th local, the same day as now: use seen_before_today.
+            assert activity.last_visit_before_today(m, club) == before
+            m.last_seen = _at(2026, 3, 3, 10)  # 23:00 on the 3rd, local: before today
+            assert activity.last_visit_before_today(m, club) == m.last_seen
+
+
+@pytest.mark.story("U1005")
+def test_rolling_over_a_day_adds_no_query(club, client):
+    m = member(club, "p")
+    client.force_login(m.user)
+    url = reverse("accounts:index", args=[club.slug])
+
+    def run():
+        with CaptureQueriesContext(connection) as ctx:
+            client.get(url)
+        updates = [
+            q for q in ctx.captured_queries if q["sql"].startswith('UPDATE "accounts_membership"')
+        ]
+        return len(ctx), updates
+
+    run()  # warm up the session and caches
+    Membership.objects.filter(pk=m.pk).update(last_seen=None)
+    first, updates = run()
+    assert len(updates) == 1
+    Membership.objects.filter(pk=m.pk).update(last_seen=ago(2))
+    rolled, updates = run()
+    assert rolled == first
+    assert len(updates) == 1
+    assert "seen_before_today" in updates[0]["sql"]
+    again, updates = run()
+    assert again == first - 1
+    assert updates == []
