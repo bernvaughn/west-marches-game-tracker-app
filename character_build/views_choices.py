@@ -26,7 +26,7 @@ from .forms_choices import PartsForm, PickForm
 ALREADY_MADE = (
     "That choice is already made. You can undo weapon mastery picks at any time. "
     "For other choices, you can undo your own pick for 24 hours. "
-    "After that, a game master can change it."
+    "After that, your game master can change it."
 )
 
 
