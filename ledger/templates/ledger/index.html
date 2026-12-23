@@ -28,7 +28,7 @@
   <tr>
     <td class="wm-date">{{ e.date|date }}</td>
     <td>{% url 'characters:detail' club.slug e.character_id as sheet_url %}{% include "components/character_chip.html" with name=e.character.name url=sheet_url %}
-      <a class="small" href="{% url 'ledger:character_history' club.slug e.character_id %}?from=ledger{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}{% if page_obj.number > 1 %}&amp;ledger_page={{ page_obj.number }}{% endif %}">History</a></td>
+      <a class="small d-inline-block py-1" href="{% url 'ledger:character_history' club.slug e.character_id %}?from=ledger{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}{% if page_obj.number > 1 %}&amp;ledger_page={{ page_obj.number }}{% endif %}">History</a></td>
     <td data-label="Player">{{ e.character.owner.user.display_name }}</td>
     <td data-label="Changes">
       <ul class="wm-ledger-lines">
