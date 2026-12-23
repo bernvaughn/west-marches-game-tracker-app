@@ -13,8 +13,23 @@ document.addEventListener("DOMContentLoaded", function () {
   var pendingEscape = false;
   var shownDone = false;
 
+  /* Name the pop-up after its first .modal-title. No fallback: a pop-up without a
+     title is a bug that scripts/test_modal_titles.py catches. */
+  function nameModal() {
+    var title = content.querySelector(".modal-title");
+    if (!title) {
+      modalEl.removeAttribute("aria-labelledby");
+      return;
+    }
+    if (!title.id) title.id = "app-modal-title";
+    modalEl.setAttribute("aria-labelledby", title.id);
+  }
+
   document.body.addEventListener("htmx:afterSwap", function (evt) {
-    if (evt.detail.target === content) {
+    if (evt.detail.target !== content && content.contains(evt.detail.target)) {
+      nameModal();
+    } else if (evt.detail.target === content) {
+      nameModal();
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
       if (!modalEl.contains(document.activeElement)) {
         modalEl.focus({ preventScroll: true });
@@ -39,6 +54,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   modalEl.addEventListener("hidden.bs.modal", function () {
     content.innerHTML = "";
+    modalEl.removeAttribute("aria-labelledby");
     pendingEscape = false;
     shownDone = false;
   });
