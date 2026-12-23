@@ -32,7 +32,7 @@
 </details>
 {% endif %}
 {% elif mode == "read_only" %}
-<p><span class="badge text-bg-secondary">{{ state_label }}</span></p>
+<p>{% include "components/status_badge.html" with value=state text=state_label %}</p>
 {% for c in table_characters %}{% if forloop.first %}<p class="mb-2"><strong>Who played</strong></p><div class="d-flex flex-wrap gap-2 mb-3">{% endif %}{% include "components/character_chip.html" with name=c.name %}{% if forloop.last %}</div>{% endif %}{% empty %}
 {% include "components/empty_state.html" with text="No one is seated at this table yet." compact=True %}
 {% endfor %}

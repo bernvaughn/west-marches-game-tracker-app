@@ -122,6 +122,7 @@ def wrapup(request, club_slug, pk):
         "club": club,
         "table": table,
         "mode": mode,
+        "state": state,
         "state_label": tables.STATE_LABELS[state],
         "show_table": not table.is_default,
         "table_characters": tables.table_characters(table),
