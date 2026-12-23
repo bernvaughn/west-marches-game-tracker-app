@@ -2,6 +2,8 @@
    Shows the saved 'Starting equipment' ledger entry: the items one by one,
    then the starting coins counting up, then auto-advance to the character
    sheet. Never rolls and never fetches; Replay re-plays the same DOM.
+   When the root has data-auto-advance="false" the page never advances by
+   itself: the player picks a button.
    Honours prefers-reduced-motion (everything at once, no auto-advance).
    Keyboard/screen-reader friendly: the result is announced once in an
    aria-live region. Loaded with defer; CSP script-src 'self' compatible.
@@ -33,6 +35,7 @@
     root.setAttribute(REVEALED_ATTR, "true");
 
     var sheetUrl = root.getAttribute(SHEET_URL_ATTR);
+    var autoAdvanceOff = root.getAttribute("data-auto-advance") === "false";
     var coinsCp = parseInt(root.getAttribute(COINS_ATTR), 10) || 0;
     var items = Array.from(root.querySelectorAll("[" + ITEM_ATTR + "]"));
     var live = root.querySelector("[" + LIVE_ATTR + "]");
@@ -127,7 +130,7 @@
       setCoinsHidden(false);
       announce(announcementText());
       setReplayHidden(false);
-      if (autoAdvance && !stayOnPage && !mq.matches) {
+      if (autoAdvance && !autoAdvanceOff && !stayOnPage && !mq.matches) {
         advanceTimer = setTimeout(function () {
           advanceTimer = null;
           location.assign(sheetUrl);
