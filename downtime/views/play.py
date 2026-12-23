@@ -1,7 +1,7 @@
 """Downtime play views: list live actions, spend points, show the result."""
 
 from django.contrib import messages
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
@@ -81,7 +81,22 @@ def _result_context(request, res, spin=False, full_page=False):
         and life.can_act(res.character)
         and bool(affordable_downtime_actions(request.club, res.character))
     )
+    coin_before = coin_after = None
+    if res.ledger_entry_id:
+        from ledger.models import LedgerLine
+
+        lines = LedgerLine.objects.filter(entry__character=res.character)
+        coin_after = (
+            lines.filter(entry_id__lte=res.ledger_entry_id).aggregate(t=Sum("coins"))["t"] or 0
+        )
+        gained = (
+            LedgerLine.objects.filter(entry_id=res.ledger_entry_id).aggregate(t=Sum("coins"))["t"]
+            or 0
+        )
+        coin_before = coin_after - gained
     return {
+        "coin_before": coin_before,
+        "coin_after": coin_after,
         "next_job": not spin and next_job_ready,
         "next_job_ready": next_job_ready,
         "result": res,

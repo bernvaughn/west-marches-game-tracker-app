@@ -11,6 +11,7 @@ from shops.view_mode import (
     SHELVES,
     TABLE,
     VIEWS,
+    chosen_view,
     current_view,
     remember_view,
 )
@@ -117,3 +118,48 @@ def test_stock_fragment_honours_cookie(login, player, club, shop, always_open, s
     c.cookies[COOKIE_NAME] = TABLE
     response = c.get(url("stock_fragment", club, shop.id))
     assert response.context["view_mode"] == TABLE
+
+
+# --- in-place view switch (U964) --------------------------------------------
+
+
+@pytest.mark.story("U964")
+@pytest.mark.parametrize(
+    ("query", "expected"), [("?view=table", TABLE), ("?view=x", None), ("", None)]
+)
+def test_chosen_view(query, expected):
+    assert chosen_view(RequestFactory().get("/" + query)) == expected
+
+
+@pytest.mark.story("U964")
+def test_detail_switch_attributes(login, player, club, shop, always_open, stock):
+    body = login(player).get(url("detail", club, shop.id)).content.decode()
+    page = url("detail", club, shop.id)
+    frag = url("stock_fragment", club, shop.id)
+    assert 'id="shop-view-switch"' in body
+    assert f'href="{page}?view=table"' in body
+    assert f'hx-get="{frag}?view=table"' in body
+    assert 'hx-target="#stock"' in body
+    assert f'hx-push-url="{page}?view=table"' in body
+    assert "hx-swap-oob" not in body.split('id="shop-view-switch"')[1].split(">")[0]
+    toolbar = body.split('class="wm-shop-toolbar"')[1].split(">")[0]
+    assert "hx-" not in toolbar
+
+
+@pytest.mark.story("U964")
+def test_fragment_returns_oob_switch(login, player, club, shop, always_open, stock):
+    response = login(player).get(url("stock_fragment", club, shop.id) + "?view=table")
+    body = response.content.decode()
+    assert 'hx-swap-oob="true"' in body
+    assert ">Show shelves<" in body
+    assert "Showing table" in body
+    assert response.cookies[COOKIE_NAME].value == TABLE
+
+
+@pytest.mark.story("U964")
+@pytest.mark.parametrize("query", ["", "?view=garbage"])
+def test_fragment_without_valid_view_has_no_oob_switch(
+    login, player, club, shop, always_open, stock, query
+):
+    body = login(player).get(url("stock_fragment", club, shop.id) + query).content.decode()
+    assert "hx-swap-oob" not in body

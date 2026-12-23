@@ -2,7 +2,7 @@
 {% load coins static character_build_tags %}
 {% block title %}Downtime{% endblock %}
 {% block content %}
-<script src="{% static 'js/reward_feedback.js' %}" defer></script>
+{% include "player_characters/characters/_fanfare_assets.html" %}
 <script src="{% static 'js/downtime_wheel.js' %}" defer></script>
 <script src="{% static 'js/downtime_filters.js' %}" defer></script>
 {% url 'shops:index' club.slug as town_url %}

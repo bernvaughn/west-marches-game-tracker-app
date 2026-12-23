@@ -112,8 +112,12 @@ def test_reward_feedback_loads_before_its_two_callers():
     ]
     for parts, caller in cases:
         content = _read(*parts)
-        assert "js/reward_feedback.js" in content, parts
-        assert content.index("js/reward_feedback.js") < content.index(f"js/{caller}"), parts
+        # A page may load the script itself or through the shared fanfare assets include.
+        marker = "js/reward_feedback.js"
+        if marker not in content:
+            marker = "_fanfare_assets.html"
+        assert marker in content, parts
+        assert content.index(marker) < content.index(f"js/{caller}"), parts
 
 
 @pytest.mark.story("U977")

@@ -32,6 +32,7 @@ class Quest(models.Model):
         default=0, help_text="Lower numbers stand first on the street."
     )
     held_by_goal = models.BooleanField(default=False, db_default=False)
+    created = models.DateTimeField(auto_now_add=True, null=True)
 
     objects = models.Manager.from_queryset(QuestQuerySet)()
 

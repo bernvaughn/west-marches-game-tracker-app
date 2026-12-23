@@ -351,3 +351,17 @@ def test_stock_filter_at_390px(live_server):
         finally:
             context.close()
             browser.close()
+
+
+@pytest.mark.story("U964")
+@pytest.mark.parametrize("name", ["detail", "stock_fragment"])
+def test_server_does_not_filter_on_q_or_afford(
+    login, view_url, club, shop, always_open, character, rope, torch, name
+):
+    stock_rows(shop, [(rope, 1), (torch, 1)])
+    c = login(character.owner.user)
+    sep = "&" if "?" in view_url(name, club, shop.id) else "?"
+    body = c.get(view_url(name, club, shop.id) + sep + "q=zzz&afford=1").content.decode()
+    rows = [ln for ln in body.splitlines() if "data-stock-row" in ln]
+    assert len(rows) >= 2
+    assert not any(" hidden" in ln for ln in rows)
