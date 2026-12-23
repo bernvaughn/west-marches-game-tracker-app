@@ -722,6 +722,7 @@ EXCLUDED = {
     "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # Invite links stub views (stories U555-U558)
     "invites:link_off": "POST only.",
+    "invites:link_auto": "POST only.",
     "invites:link_qr": "SVG file, not a page.",
     "invites:approve": "POST only.",
     "invites:decline": "POST only.",

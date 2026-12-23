@@ -1,5 +1,6 @@
 """Confirm the email of an account made from an invite link. Story U585."""
 
+import logging
 from datetime import timedelta
 
 from django.urls import reverse
@@ -9,6 +10,8 @@ from mail.builders import render_email
 from mail.service import queue_email
 
 from .models import User
+
+logger = logging.getLogger(__name__)
 
 PURPOSE = "join_confirm"
 TTL = timedelta(hours=24)
@@ -48,3 +51,31 @@ def confirm(raw):
     if tok is not None:
         User.objects.filter(pk=tok.user_id).update(email_unconfirmed_since=None)
     return tok
+
+
+def email_approved(request, jr):
+    """Queue the approval email. Never raises: the approval is already committed."""
+    club = jr.club
+    try:
+        subject, text, html = render_email(
+            "join_approved",
+            "join_approved",
+            {
+                "subject": f"You joined {club.name}",
+                "club": club,
+                "club_url": request.build_absolute_uri(reverse("club_home", args=[club.slug])),
+            },
+            club,
+        )
+        return queue_email(
+            kind="join_approved",
+            to=jr.user.email,
+            club=club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=jr.user,
+        )
+    except Exception:
+        logger.exception("Could not queue the join_approved email for request %s", jr.pk)
+        return None

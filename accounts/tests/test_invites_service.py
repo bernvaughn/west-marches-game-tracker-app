@@ -427,3 +427,62 @@ def test_confirmed_account_offer_and_accept_work(club, club_admin):
     assert Membership.objects.filter(club=club, user=user).exists()
     with pytest.raises(InviteError, match="No account uses that email."):
         invites.offer_by_email(club, "nobody@example.com", created_by=club_admin)
+
+
+# --- automatic approval (U926) ---
+
+
+def _auto_request(club, admin, **kw):
+    link = make_link(club, admin, auto_approve=True)
+    user = make_user()
+    invites.request_to_join(link, user)
+    return link, user
+
+
+@pytest.mark.story("U926")
+def test_auto_approve_makes_a_player(club, club_admin):
+    _, user = _auto_request(club, club_admin)
+    jr = invites.auto_approve(user, club)
+    assert jr.status == JoinRequest.Status.APPROVED
+    assert jr.decided_by is None
+    member = Membership.objects.get(club=club, user=user)
+    assert not member.is_game_master
+    assert not member.is_club_admin
+    assert invites.auto_approve(user, club) is None
+
+
+@pytest.mark.story("U926")
+def test_auto_approve_leaves_plain_off_and_expired_links_pending(club, club_admin):
+    cases = []
+    plain = make_link(club, club_admin)
+    off = make_link(club, club_admin, auto_approve=True)
+    expired = make_link(club, club_admin, auto_approve=True)
+    for i, link in enumerate((plain, off, expired)):
+        user = make_user(f"u{i}@example.com")
+        invites.request_to_join(link, user)
+        cases.append(user)
+    invites.disable_link(off)
+    expired.expires_at = timezone.now() - timedelta(days=1)
+    expired.save()
+    for user in cases:
+        assert invites.auto_approve(user, club) is None
+        assert JoinRequest.objects.get(user=user).status == JoinRequest.Status.PENDING
+        assert not Membership.objects.filter(club=club, user=user).exists()
+
+
+@pytest.mark.story("U926")
+def test_auto_approve_keeps_request_pending_when_plan_full(club, club_admin):
+    free_club(club)
+    _, user = _auto_request(club, club_admin)
+    fill_members(club, 20)
+    assert invites.auto_approve(user, club) is None
+    assert JoinRequest.objects.get(user=user).status == JoinRequest.Status.PENDING
+
+
+@pytest.mark.story("U926")
+def test_auto_approve_needs_confirmed_email(club, club_admin):
+    _, user = _auto_request(club, club_admin)
+    user.email_unconfirmed_since = timezone.now()
+    user.save()
+    assert invites.auto_approve(user, club) is None
+    assert not Membership.objects.filter(club=club, user=user).exists()
