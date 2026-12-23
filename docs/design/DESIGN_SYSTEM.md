@@ -62,6 +62,7 @@ All live in `templates/components/`. Each file starts with a `{% comment %}` blo
 - **next_todo** (`next_todo.html`): the "Next on your list" box with one action for a character. Do: show one item. Don't: list every to-do.
 - **request_character_chip** (`request_character_chip.html`): a character chip with an "Archived" badge when needed. Do: use it in request lists. Don't: use it where the character cannot be archived.
 - **trait_pills** (`trait_pills.html`): an inline list of coloured trait pills with a "+N more" tail. Do: cap the list. Don't: add a newline, because it renders inline.
+- **starter_badge** (`starter_badge.html`): a small "Starter" mark for content a new club was given. Takes no context. Do: let the caller decide who sees it. Don't: show it to players.
 - **page_header**: the one `h1`, subtitle, one primary action, secondary actions, breadcrumbs. Do: one primary action. Don't: add a second `h1`. Layout: from 576 px the title sits left and the actions sit right on one row; below 576 px the actions sit on their own row under the title. A "New X" action uses the `plus-lg` icon. Don't: put a secondary action in a `<p>` under the header.
 - **card**: raised surface with header, body, optional footer. Don't nest cards.
 - **section**: titled `h2` block with a rule. Use to group a page; don't use for one-off spacing.
