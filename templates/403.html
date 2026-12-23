@@ -8,10 +8,39 @@
 
   <div class="card wm-card">
     <div class="card-body">
-      <p>You do not have access to this page.</p>
-      <p class="mb-0">
+      <p>This page is for someone else, such as another player or a game master.</p>
+
+      <div class="d-flex flex-wrap gap-2">
         <a href="/" class="btn btn-primary">{% include "components/icon.html" with name="house" %} Back to home</a>
-      </p>
+        {% if not user.is_authenticated %}
+        <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-outline-secondary">{% include "components/icon.html" with name="door-open" %} Sign in</a>
+        {% endif %}
+        {% if user.is_authenticated and club and own_characters|length > 1 %}
+        <div class="dropdown d-inline">
+          <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch character">
+            {% include "components/icon.html" with name="person" %} Switch character
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end" role="menu">
+            {% for c in own_characters %}
+            {% if c != selected_character %}
+            <li>
+              <form action="{% url 'characters:select' club.slug %}" method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="character" value="{{ c.pk }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="dropdown-item d-flex align-items-center gap-2 flex-wrap w-100 text-start" role="menuitem">{{ c.name }}</button>
+              </form>
+            </li>
+            {% endif %}
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if user.is_authenticated %}
+      <p class="mb-0 mt-3">If you think you need this page, ask your game master.</p>
+      {% endif %}
     </div>
   </div>
 </div>

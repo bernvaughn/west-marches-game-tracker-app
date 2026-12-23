@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins downtime_points %}
+{% load coins downtime_points accounts_tags %}
 {% block title %}History of {{ character.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="History of "|add:character.name back_url=back_url back_label=back_label %}
@@ -42,7 +42,7 @@
         {% endif %}
       </ul>
     </td>
-    <td class="wm-col-optional">{% if row.created_by %}{{ row.created_by.display_name|default:row.created_by.email }}{% else %}System{% endif %}{% if row.via_agent %} {% include "components/badge.html" with text="agent" %}{% endif %}</td>
+    <td class="wm-col-optional">{% if row.created_by %}{% member_email row.created_by as by_email %}{% firstof row.created_by.display_name by_email row.created_by %}{% else %}System{% endif %}{% if row.via_agent %} {% include "components/badge.html" with text="agent" %}{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

@@ -434,6 +434,23 @@ class TestChoicesViewFlow:
         assert character_with_choices.starting_equipment_claimed is False
         assert LedgerEntry.objects.filter(character=character_with_choices).count() == 0
 
+    @pytest.mark.story("U931")
+    def test_one_missing_pick_shows_summary_with_link(
+        self, club, login, player, character_with_choices
+    ):
+        client = login(player)
+        response = client.post(choices_url(club, character_with_choices), {})
+        content = response.content.decode()
+        assert "data-error-summary" in content
+        assert "Fix these problems to confirm your starting gear." in content
+        assert 'href="#group-0"' in content
+
+    @pytest.mark.story("U931")
+    def test_get_has_no_error_summary(self, club, login, player, character_with_choices):
+        client = login(player)
+        response = client.get(choices_url(club, character_with_choices))
+        assert "data-error-summary" not in response.content.decode()
+
     def test_invalid_pick_line_from_another_group(
         self, club, login, player, character_with_choices
     ):

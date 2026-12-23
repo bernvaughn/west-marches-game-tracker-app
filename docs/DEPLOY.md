@@ -43,7 +43,7 @@ A daily timer (`downtime-cleanup.timer`) clears old rows at 04:15.
 Deploy flow:
 1. Publish a GitHub release with a tag such as `v0.1.0`.
 2. The workflow streams `deploy/deploy.sh` from that tag onto the Droplet over SSH.
-3. The script backs up the database. It builds a new release folder, migrates with the new code, runs `collectstatic` (which builds the CSS and JS bundles via `VersionedStaticFilesStorage.post_process`), and switches `current` to it. Then it restarts gunicorn and the mail worker.
+3. The script backs up the database. It builds a new release folder, migrates with the new code, runs `collectstatic` (which builds the CSS and JS bundles and `bundles/icons.svg` via `VersionedStaticFilesStorage.post_process`), and switches `current` to it. Then it restarts gunicorn and the mail worker. It also writes `bundles/area-<name>.css` for each area in `AREA_CSS`. A page links `site.css` and its own area file.
 4. The script checks that `/healthz` answers `ok`, and that `/accounts/login/` answers 200 and shows the tag in its footer.
 5. If a check fails, the script switches `current` back to the previous release by itself and exits with 1. It never restores the database.
 6. If the build or the migration fails, nothing switches and nothing restarts. The old release stays live.
@@ -65,6 +65,8 @@ The whitelist rate limit counts POSTs per club admin. Set these optional variabl
 - `RATELIMIT_WHITELIST_WINDOW` defaults to 3600 seconds.
 
 Rate limit counters live in `/var/lib/downtime/cache`, so both gunicorn workers share them. The app makes the directory on first use.
+
+The sign-in lockout counters (login account, login device and two-factor) live in their own cache at `/var/lib/downtime/lockouts`. A flood of other entries cannot delete them. Set `DJANGO_LOCKOUT_CACHE_LOCATION` in `/etc/downtime.env` to move it. The app makes the directory on first use. The old counters are lost once at the deploy that adds it.
 
 Do the setup in this order on a new server:
 1. Make the release root. The next block runs as the owner's admin account.
@@ -564,6 +566,25 @@ tail -n 50 /var/log/downtime-backup.log
 - 403 from Caddy on the live site: the peer is not a Cloudflare address. Turn the proxy on, or roll back (section 11). 525 or 526: the origin TLS certificate is wrong. A challenge page on MCP, OAuth or a calendar feed: the skip rule is missing.
 - Demo problems: see section 10. Use `journalctl -u downtime-demo` and `sudo systemctl status downtime-demo`.
 
+### Slow requests
+
+The server writes one WARNING line for each request that takes longer than the limit. A faster request writes nothing.
+
+```bash
+journalctl -u downtime | grep slow_request
+```
+
+Example: `slow_request method=GET route=join/<str:token>/ status=200 ms=1234 queries=56`
+
+- `method`: the HTTP method.
+- `route`: the URL pattern, not the real path. A token in a path never shows. `unresolved` means no pattern matched, such as a 404.
+- `status`: the HTTP status code.
+- `ms`: the time in milliseconds. A streaming response counts until the response object returns, not until the body ends.
+- `queries`: the number of database queries.
+
+The line never holds the query string, the user, the club or a header.
+
+To change the limit, set `SLOW_REQUEST_MS` in `/etc/downtime.env` (default 1000), then `sudo systemctl restart downtime`. `0` turns the log off.
 
 ## 9. Sending email
 
@@ -740,6 +761,7 @@ Then open `https://demo.downtimemarket.com`. A request that does not come from C
 ```bash
 journalctl -u downtime-demo
 ```
+The demo logs slow requests the same way: `journalctl -u downtime-demo | grep slow_request`.
 ```bash
 journalctl -u downtime-demo-maintain
 ```
@@ -831,9 +853,10 @@ Set these in the Cloudflare dashboard for `downtimemarket.com`, before you turn 
 5. **Security > WAF > Custom rules:** make a rule named `App machine clients`. Put it **first** in the order. Set the action to **Skip**. Tick all remaining custom rules, all rate limiting rules, all managed rules, and the legacy features Browser Integrity Check, Security Level and User Agent Blocking. Use this expression (edit as expression):
 
 ```text
-(http.host eq "app.downtimemarket.com" and (http.request.uri.path eq "/mcp" or starts_with(http.request.uri.path, "/oauth/") or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/sessions/feed/") or http.request.uri.path eq "/mail/webhook/resend/" or http.request.uri.path eq "/healthz"))
+(http.host eq "app.downtimemarket.com" and (http.request.uri.path eq "/mcp" or starts_with(http.request.uri.path, "/mcp/") or starts_with(http.request.uri.path, "/oauth/") or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/sessions/feed/") or http.request.uri.path eq "/mail/webhook/resend/" or http.request.uri.path eq "/healthz"))
 ```
 
+   If the rule already exists, edit its expression. Club MCP URLs (`/mcp/<club-slug>`) need the `/mcp/` clause.
 6. **Caching > Configuration:** set **Caching Level** to **Standard**. Django versions static URLs with `?v=<hash>`, and Standard keeps the query string in the cache key. Never choose "Ignore query string": it serves stale CSS and JS for a year. Set **Browser Cache TTL** to **Respect Existing Headers**.
 7. **Caching > Cache Rules:** make a rule named `No HTML cache`. Use this expression, and set the action to **Bypass cache**. Never add a "Cache Everything" rule.
 
@@ -905,7 +928,10 @@ An unauthenticated MCP call must give 401. A 403 or a challenge page means the s
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" -X POST https://app.downtimemarket.com/mcp
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://app.downtimemarket.com/mcp/<club-slug>
 ```
+
+The second call gives 401 for a real club slug and 404 for an unknown one.
 
 Open a calendar feed URL from the app. It must give 200 with `content-type: text/calendar`.
 

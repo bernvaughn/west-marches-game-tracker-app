@@ -1,0 +1,3 @@
+summary = "A new character now starts with downtime points. You set the amount, 0 to 10, in Session settings; the default is 2."
+audience = "admin"
+stories = ["U919"]

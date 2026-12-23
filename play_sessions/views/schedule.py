@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from django.conf import settings
 from django.contrib import messages
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import redirect, render
@@ -11,10 +12,18 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
+from mail.hooks_reminders import change_notice_skipped
 
-from ..forms import SessionForm
+from ..forms import CancelReasonForm, SessionForm
 from ..models import PlaySession, Rumour, RumourInterest
-from ..services import SessionAlreadyPlayed, cancel_session, create_sessions, update_session
+from ..services import (
+    SessionAlreadyPlayed,
+    SessionNotCancelled,
+    cancel_session,
+    create_sessions,
+    set_cancel_reason,
+    update_session,
+)
 
 
 def _rumour_interest(club):
@@ -114,6 +123,12 @@ def session_edit(request, club_slug, pk):
         if form.is_valid():
             update_session(session, form.cleaned_data)
             messages.success(request, "Session updated.")
+            if change_notice_skipped(session):
+                messages.warning(
+                    request,
+                    "Members were not emailed about this change. A session can send at most "
+                    f"{settings.RATELIMIT_SESSION_CHANGE_NOTICE_ATTEMPTS} change emails a day.",
+                )
             return redirect(
                 "play_sessions:session_detail",
                 club_slug=club.slug,
@@ -146,12 +161,39 @@ def session_cancel(request, club_slug, pk):
     """Cancel a single session (POST only)."""
     club = request.club
     session = club_get_object_or_404(request, PlaySession, pk=pk)
-    try:
-        cancel_session(session)
-    except SessionAlreadyPlayed:
-        messages.error(request, PLAYED_MESSAGE)
+    form = CancelReasonForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "The reason must be 300 characters or fewer.")
     else:
-        messages.success(request, "Session cancelled.")
+        try:
+            cancel_session(session, form.cleaned_data["reason"])
+        except SessionAlreadyPlayed:
+            messages.error(request, PLAYED_MESSAGE)
+        else:
+            messages.success(request, "Session cancelled.")
+    return redirect(
+        "play_sessions:session_detail",
+        club_slug=club.slug,
+        pk=session.pk,
+    )
+
+
+@require_POST
+@admin_or_gm_required
+def session_cancel_reason(request, club_slug, pk):
+    """Add or change the reason on a cancelled session (POST only). Sends no email."""
+    club = request.club
+    session = club_get_object_or_404(request, PlaySession, pk=pk)
+    form = CancelReasonForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "The reason must be 300 characters or fewer.")
+    else:
+        try:
+            set_cancel_reason(session, form.cleaned_data["reason"])
+        except SessionNotCancelled:
+            messages.error(request, "Only a cancelled session has a reason.")
+        else:
+            messages.success(request, "Reason saved.")
     return redirect(
         "play_sessions:session_detail",
         club_slug=club.slug,

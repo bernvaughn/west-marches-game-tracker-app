@@ -449,7 +449,11 @@ def test_approve_view_with_edits(club_admin, club, login, make_fake_change):
     change = make_fake_change(payload={"name": "Original", "description": "o"})
     client = login(club_admin)
     url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
-    response = client.post(url, {"field_name": "Edited", "field_description": "n"}, follow=True)
+    response = client.post(
+        url,
+        {"revision": change.revision, "field_name": "Edited", "field_description": "n"},
+        follow=True,
+    )
     assert response.status_code == 200
     change.refresh_from_db()
     assert change.status == ProposedChange.Status.APPROVED
@@ -568,7 +572,7 @@ def test_detail_shows_original_edits_approved(club_admin, club, login, make_fake
     )
     client.post(
         reverse("agent_access:change_approve", args=[club.slug, change.pk]),
-        {"field_name": "Edited", "field_description": "n"},
+        {"revision": change.revision, "field_name": "Edited", "field_description": "n"},
     )
     change.refresh_from_db()
     assert change.status == ProposedChange.Status.APPROVED

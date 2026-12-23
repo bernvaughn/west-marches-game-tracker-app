@@ -2,13 +2,17 @@
 
 from django.contrib import messages
 from django.db.models import Prefetch
-from django.http import HttpResponseBadRequest, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
+from django.utils.text import Truncator
 from django.views.decorators.http import require_POST, require_safe
 
 from accounts.features import feature_enabled
+from accounts.htmx import is_htmx, set_hx_headers
 from accounts.permissions import admin_or_gm_required, club_member_required
 from accounts.scoping import club_get_object_or_404
 from map import visibility
@@ -65,13 +69,9 @@ def _row(rumour, request, today, found, manage, my_id):
     return row
 
 
-@club_member_required
-@require_safe
-def board(request, club_slug):
+def _rows(request, qs, manage):
     club = request.club
-    manage = core.can_manage_sessions(request.user, club)
-    qs = Rumour.objects.for_club(club).select_related("location__tile__map", "quest")
-    qs = qs.prefetch_related(
+    qs = qs.select_related("location__tile__map", "quest").prefetch_related(
         Prefetch(
             "interests",
             queryset=RumourInterest.objects.filter(
@@ -79,15 +79,24 @@ def board(request, club_slug):
             ).select_related("membership__user"),
         )
     )
-    if not manage:
-        qs = qs.filter(closed=False)
     today = core.to_club_local(club, timezone.now()).date()
     found = set()
     if not manage and feature_enabled(club, "map"):
         found = visibility.found_location_ids(own_characters(request))
     membership = getattr(request, "membership", None)
     my_id = membership.pk if membership else None
-    rows = [_row(r, request, today, found, manage, my_id) for r in qs]
+    return [_row(r, request, today, found, manage, my_id) for r in qs]
+
+
+@club_member_required
+@require_safe
+def board(request, club_slug):
+    club = request.club
+    manage = core.can_manage_sessions(request.user, club)
+    qs = Rumour.objects.for_club(club)
+    if not manage:
+        qs = qs.filter(closed=False)
+    rows = _rows(request, qs, manage)
     context = {
         "club": club,
         "can_manage": manage,
@@ -162,4 +171,18 @@ def interest(request, club_slug, pk):
         RumourInterest.objects.filter(rumour=rumour, membership=membership).delete()
     else:
         return HttpResponseBadRequest("want must be 0 or 1")
+    if is_htmx(request):
+        manage = core.can_manage_sessions(request.user, request.club)
+        (row,) = _rows(request, Rumour.objects.filter(pk=rumour.pk), manage)
+        html = render_to_string(
+            "play_sessions/rumours/_rumour_row.html",
+            {"r": row, "club": request.club, "can_manage": manage, "flash": True},
+            request=request,
+        )
+        text = Truncator(rumour.text).chars(60)
+        verb = "are interested in" if want == "1" else "are no longer interested in"
+        trigger = {"toast": {"message": f'You {verb} "{text}".', "type": "success"}}
+        response = set_hx_headers(HttpResponse(html), trigger=trigger)
+        patch_vary_headers(response, ["HX-Request"])
+        return response
     return redirect(_board_url(club_slug, pk))

@@ -29,8 +29,8 @@ def test_list_start_date_is_formatted(club, club_admin, login, action):
 @pytest.mark.story("U642")
 def test_list_missing_date_is_em_dash(club, club_admin, login, action):
     html = _get(login, club_admin, "actions", club).content.decode()
-    assert '<td class="wm-date">—</td>' in html
-    assert '<td class="wm-date">-</td>' not in html
+    assert '<td class="wm-date wm-stack-blank" data-label="End">—</td>' in html
+    assert 'data-label="End">-</td>' not in html
 
 
 @pytest.mark.story("U639")

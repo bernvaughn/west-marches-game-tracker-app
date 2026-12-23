@@ -8,9 +8,10 @@
      hide_heading     - optional; true when the host card already shows the heading
      show_rsvp        - optional; true when the host card offers inline RSVP buttons
      rsvp_next        - optional; URL to redirect to after saving an RSVP
+     The RSVP form lives in _coming_up_rsvp.html so the view can swap it alone (U966).
    Each session dict: id, title, local_start (aware, club zone), zone_label,
    yes_count, my_answer (yes/maybe/no/none, None when cancelled),
-   can_rsvp (true when the member may answer), cancelled, detail_url, is_next,
+   can_rsvp (true when the member may answer), cancelled, cancel_reason, detail_url, is_next,
    when_text.
 {% endcomment %}
 {% load play_sessions_tags %}
@@ -28,53 +29,21 @@
           <span class="coming-up-when-text">{{ session.when_text }}</span>
         {% endif %}
       </span>
+      {% if not session.cancelled and show_rsvp and session.can_rsvp %}
+      {% include "play_sessions/_coming_up_rsvp.html" %}
+      {% else %}
       <span class="coming-up-yes">{{ session.yes_count }} yes</span>
       {% if not session.cancelled %}
-        {% if show_rsvp and session.can_rsvp %}
-        <form
-          method="post"
-          action="{% url 'play_sessions:rsvp_set' club.slug session.id %}"
-          class="d-flex flex-wrap gap-1"
-        >
-          {% csrf_token %}
-          <input type="hidden" name="next" value="{{ rsvp_next }}">
-          <button
-            type="submit"
-            name="answer"
-            value="yes"
-            class="btn btn-sm {% if session.my_answer == 'yes' %}btn-success{% else %}btn-outline-success{% endif %}"
-            aria-pressed="{% if session.my_answer == 'yes' %}true{% else %}false{% endif %}"
-          >
-            Yes
-          </button>
-          <button
-            type="submit"
-            name="answer"
-            value="maybe"
-            class="btn btn-sm {% if session.my_answer == 'maybe' %}btn-success{% else %}btn-outline-success{% endif %}"
-            aria-pressed="{% if session.my_answer == 'maybe' %}true{% else %}false{% endif %}"
-          >
-            Maybe
-          </button>
-          <button
-            type="submit"
-            name="answer"
-            value="no"
-            class="btn btn-sm {% if session.my_answer == 'no' %}btn-success{% else %}btn-outline-success{% endif %}"
-            aria-pressed="{% if session.my_answer == 'no' %}true{% else %}false{% endif %}"
-          >
-            No
-          </button>
-        </form>
-        {% endif %}
         {% if session.my_answer == 'none' %}
         <span class="coming-up-answer">Not answered</span>
         {% elif session.my_answer %}
         <span class="coming-up-answer">You: {{ session.my_answer|title }}</span>
         {% endif %}
       {% endif %}
+      {% endif %}
       {% if session.cancelled %}
       {% include "components/badge.html" with status="danger" text="Cancelled" %}
+      {% if session.cancel_reason %}<span class="small text-muted">{{ session.cancel_reason }}</span>{% endif %}
       {% endif %}
     </li>
     {% endfor %}

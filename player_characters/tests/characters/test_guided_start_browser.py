@@ -39,3 +39,36 @@ def test_guided_pages_layout(width, transactional_db, live_server, club, player,
                         assert locator.bounding_box()["height"] >= 44
         finally:
             browser.close()
+
+
+@pytest.mark.story("U923")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_guided_step2_plain_line(width, transactional_db, live_server, club, player, login):
+    from playwright.sync_api import expect, sync_playwright
+
+    from character_options.models import CharacterClass
+
+    CharacterClass.objects.create(
+        club=club, name="Fighter", summary="tough, good with any weapon.", is_active=True
+    )
+    path = reverse("characters:guided_details", kwargs={"club_slug": club.slug}) + "?name=Aria"
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": width, "height": 844})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(live_server.url + path)
+            select = page.locator("#id_char_class")
+            line = page.locator("#id_char_class_summary")
+            select.focus()
+            select.select_option("Fighter")
+            expect(line).to_have_text("Fighter: tough, good with any weapon.")
+            select.select_option("Other")
+            expect(line).to_have_text("")
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        finally:
+            browser.close()

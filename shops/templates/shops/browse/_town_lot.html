@@ -2,12 +2,13 @@
   {% with shop=lot.shop %}
   <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
     <a class="wm-street-link" href="{% url 'shops:detail' club.slug shop.id %}"
-       aria-label="Shop: {{ shop.name }}{% if shop.sold_out %}, sold out{% endif %}{% if shop.closing_soon_on %}, closing soon{% endif %}"
+       aria-label="Shop: {{ shop.name }}{% if shop.sold_out %}, sold out{% endif %}{% if shop.closing_soon_on %}, closing soon{% endif %}{% if lot.whats_new_badge %}, {{ lot.whats_new_badge.label }}{% endif %}"
        title="{{ shop.name }}" data-wm-tooltip>
       {% include "shops/_building.html" with key=lot.building %}
       <span class="wm-street-sign">
         {% include "shops/browse/_town_kind_sign.html" with kind_icon="shop" kind_label="Shop" sign_color=lot.place_kind.sign_color %}
         <span class="wm-street-name">{{ shop.name }}</span>
+        {% include "core/_whats_new_badge.html" with badge=lot.whats_new_badge %}
         {% if shop.symbol %}<span class="wm-street-symbol" aria-hidden="true">{{ shop.symbol }}</span>{% endif %}
         {% if shop.pk in recent_shop_ids %}
           <span class="wm-badge wm-badge--warning wm-recent-badge" aria-label="Recent">★ Recent</span>
@@ -18,7 +19,7 @@
         {% if shop.sold_out %}
           <span class="wm-sold-out-ribbon{% if shop.closing_soon_on %} wm-sold-out-ribbon--stacked{% endif %}" title="This shop has sold out">Sold out</span>
         {% endif %}
-        {% if shop.leave_notice %}
+        {% if shop.leave_notice and lot.whats_new_badge.kind != "ending" %}
           <span class="wm-leave-note{% if shop.leave_notice.closing_soon %} wm-leave-note--soon{% endif %}">
             {{ shop.leave_notice.label }}
             {% if shop.leave_notice.closing_soon %}<span class="visually-hidden"> (open until {{ shop.leave_notice.date_text }})</span>{% endif %}
@@ -85,12 +86,13 @@
   {% endif %}
   <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
     <a class="wm-street-link" href="{{ destination }}"
-       aria-label="{{ lot.place_kind.label }}: {{ lot.name }}"
+       aria-label="{{ lot.place_kind.label }}: {{ lot.name }}{% if lot.whats_new_badge %}, {{ lot.whats_new_badge.label }}{% endif %}"
        title="{{ lot.name }}" data-wm-tooltip>
       {% include "shops/_building.html" with key=lot.building %}
       <span class="wm-street-sign">
         {% include "shops/browse/_town_kind_sign.html" with kind_icon=lot.place_kind.icon kind_label=lot.place_kind.label sign_color=lot.place_kind.sign_color %}
         <span class="wm-street-name">{{ lot.name }}</span>
+        {% include "core/_whats_new_badge.html" with badge=lot.whats_new_badge %}
       </span>
     </a>
   </li>

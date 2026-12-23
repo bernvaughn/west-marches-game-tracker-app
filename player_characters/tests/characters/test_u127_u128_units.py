@@ -197,7 +197,7 @@ def test_player_consume_units(login, club, player, character, rope):
     assert '<td class="num wm-col-optional">40 ft</td>' in body
     assert '<td class="num wm-col-optional">40 ft Rope</td>' not in body
     # Old full text should not appear in sheet (but may be in ledger)
-    assert "50 ft Rope" not in body.split("Recent ledger entries")[0]
+    assert "50 ft Rope" not in body.split("Recent history")[0]
 
 
 def test_player_consume_over_cap_refused(login, club, player, character, rope):

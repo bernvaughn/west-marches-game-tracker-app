@@ -149,7 +149,7 @@ def choices(request, club_slug, character_pk):
         )
 
     error_summary = []
-    if form.is_bound and len(form.errors) >= 2:
+    if form.is_bound and form.errors:
         for index, group in enumerate(groups):
             for message in form.errors.get(f"g_{index}", []):
                 error_summary.append((f"{group.label}: {message}", f"#group-{index}"))

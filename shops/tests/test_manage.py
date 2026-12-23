@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from django.contrib.staticfiles import finders
 from django.urls import reverse
@@ -293,3 +295,53 @@ def test_create_page_has_form_without_tabs(admin_client, club):
     html = admin_client.get(u("manage_create", club)).content.decode()
     assert "wm-tab-nav" not in html
     assert "wm-save-bar" in html
+
+
+def _manage_rows(admin_client, club):
+    from bs4 import BeautifulSoup
+
+    html = admin_client.get(u("manage_list", club)).content.decode()
+    return BeautifulSoup(html, "html.parser").select_one("table.wm-data-table")
+
+
+@pytest.mark.story("U906")
+def test_manage_list_stacks_on_a_phone(admin_client, club, shop):
+    table = _manage_rows(admin_client, club)
+    assert "wm-stack-table" in table["class"]
+    assert len(table.select("thead th")) == 9
+    cells = table.select_one("tbody tr").find_all("td")
+    labels = [c.get("data-label") for c in cells]
+    assert labels == [None, "Street position", "Shopkeeper", "Sell %", "Buy %",
+                      "Symbol", "Status", "Stock", None]  # fmt: skip
+    assert cells[-1].select_one("a.btn")
+
+
+@pytest.mark.story("U906")
+def test_manage_list_hides_empty_cells_in_a_card(admin_client, club, shop, shop_b):
+    shop.keeper_name = "Marta"
+    shop.symbol = ""
+    shop.save()
+    shop_b.keeper_name = ""
+    shop_b.symbol = "S"
+    shop_b.save()
+    table = _manage_rows(admin_client, club)
+    blanks = {}
+    for row in table.select("tbody tr"):
+        name = row.find("td").get_text(strip=True)
+        blanks[name] = {
+            c["data-label"] for c in row.select("td.wm-stack-blank") if c.get("data-label")
+        }
+    assert blanks[shop.name] == {"Symbol"}
+    assert blanks[shop_b.name] == {"Shopkeeper"}
+
+
+@pytest.mark.story("U906")
+def test_manage_card_rules_are_phone_only():
+    import re
+
+    css = Path(finders.find("css/areas/shops.css")).read_text()
+    start = css.index("/* Manage shops: each shop is a card")
+    block = css[start : css.index("\n}\n", start)]
+    assert block.count("@media") == 1 and "max-width: 575.98px" in block
+    assert "var(--wm-size-touch)" in block
+    assert not re.search(r"^\.wm-shop-manage-table", css, re.M)

@@ -9,6 +9,7 @@ from django.forms import BaseInlineFormSet, inlineformset_factory
 from django.urls import reverse
 from django.utils.html import format_html
 
+from character_options.srd_edits import note_srd_edit
 from ledger.coins import CoinsField
 
 from . import armor, rarity, weapons
@@ -500,6 +501,7 @@ class ItemForm(forms.ModelForm):
             # No empty item: reset the quantity to the default.
             self.instance.leaves_behind = None
             self.instance.leaves_behind_qty = 1
+        note_srd_edit(self.instance)
         return super().save(commit=commit)
 
 

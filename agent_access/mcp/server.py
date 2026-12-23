@@ -1,4 +1,6 @@
-"""The single MCP server, mounted in one Django view at /mcp.
+"""The single MCP server, mounted in one Django view at /mcp and at /mcp/<club-slug>.
+
+On /mcp/<club-slug> only a token of that club works.
 
 Stateless JSON mode: every request is self-contained, so no session state is shared
 between threads. Tool bodies are plain sync functions that run on the request thread.
@@ -7,6 +9,7 @@ between threads. Tool bodies are plain sync functions that run on the request th
 import functools
 import inspect
 import json
+import logging
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +26,8 @@ from mcp.types import ToolAnnotations
 
 from agent_access.auth import authenticate_bearer
 from agent_access.site_tokens import audit_call, authenticate_site_token
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "AgentContext",
@@ -210,14 +215,39 @@ def _unauthorized():
     return response
 
 
-def _audit_site_calls(site_token, body):
-    """Write one call audit row per JSON-RPC message. A bad body gets one row, tool empty."""
+def _rpc_messages(body):
     try:
         payload = json.loads(body or b"")
     except ValueError:
         payload = None
     messages = payload if isinstance(payload, list) else [payload]
-    for message in messages or [None]:
+    return messages or [None]
+
+
+def _rpc_names(body):
+    """Return (method, tool, id) of the first JSON-RPC message. Tool is set for tools/call."""
+    message = _rpc_messages(body)[0]
+    if not isinstance(message, dict):
+        return "", "", None
+    method = str(message.get("method") or "")[:100]
+    params = message.get("params")
+    tool = ""
+    if method == "tools/call" and isinstance(params, dict):
+        tool = str(params.get("name") or "")[:100]
+    rpc_id = message.get("id")
+    return method, tool, rpc_id if isinstance(rpc_id, (str, int)) else None
+
+
+def _rpc_error(status, rpc_id, code, message, data=None):
+    error = {"code": code, "message": message}
+    if data is not None:
+        error["data"] = data
+    return JsonResponse({"jsonrpc": "2.0", "id": rpc_id, "error": error}, status=status)
+
+
+def _audit_site_calls(site_token, body):
+    """Write one call audit row per JSON-RPC message. A bad body gets one row, tool empty."""
+    for message in _rpc_messages(body):
         tool = ""
         if isinstance(message, dict):
             params = message.get("params")
@@ -230,7 +260,7 @@ def _audit_site_calls(site_token, body):
 
 
 @csrf_exempt
-def mcp_view(request):
+def mcp_view(request, club_slug=None):
     if request.method != "POST":
         response = HttpResponse(status=405)
         response["Allow"] = "POST"
@@ -241,6 +271,8 @@ def mcp_view(request):
         authenticate_site_token(raw.strip()) if scheme.lower() == "bearer" and raw else None
     )
     if site_token is not None:
+        if club_slug is not None:
+            return _unauthorized()
         from .site_server import SiteContext, site_server
 
         context, srv = SiteContext(token=site_token, user=site_token.created_by), site_server
@@ -249,8 +281,20 @@ def mcp_view(request):
         connection = authenticate_bearer(header)
         if connection is None:
             return _unauthorized()
+        if club_slug is not None and connection.club.slug != club_slug:
+            return _unauthorized()
         context = AgentContext(connection=connection, user=connection.user, club=connection.club)
         srv = server
+    for message in _rpc_messages(request.body):
+        if isinstance(message, dict) and message.get("method") == "subscriptions/listen":
+            _, _, rpc_id = _rpc_names(request.body)
+            return _rpc_error(
+                404,
+                rpc_id,
+                -32601,
+                "This server does not support subscriptions/listen.",
+                "subscriptions/listen",
+            )
     scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
@@ -271,6 +315,23 @@ def mcp_view(request):
         messages = async_to_sync(_run_asgi)(scope, request.body, srv)
     finally:
         _current.reset(token)
+    if not any(m["type"] == "http.response.start" for m in messages):
+        method, tool, rpc_id = _rpc_names(request.body)
+        logger.warning("MCP call got no response: method %s, tool %s", method, tool or "-")
+        from accounts.error_reports import file_empty_mcp_response
+
+        file_empty_mcp_response(
+            request,
+            club=context.club if isinstance(context, AgentContext) else None,
+            method=method,
+            tool=tool,
+        )
+        return _rpc_error(
+            500,
+            rpc_id,
+            -32603,
+            "The server sent no answer to this call. The site admins have a report of it.",
+        )
     status, headers, body = 500, [], b""
     for message in messages:
         if message["type"] == "http.response.start":

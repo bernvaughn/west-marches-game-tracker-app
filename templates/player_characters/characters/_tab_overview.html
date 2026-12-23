@@ -1,0 +1,36 @@
+{% load coins downtime_points accounts_tags character_tags %}
+<div role="tabpanel" id="sheet-tab-overview-panel" aria-labelledby="sheet-tab-overview" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "overview" and not t.active %} hidden{% endif %}{% endfor %}>
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-combat">
+    <h2 class="wm-sheet-box-title" id="sheet-combat">Combat</h2>
+    <dl class="wm-sheet-stats wm-sheet-combat">
+      <div class="wm-sheet-stat"><dt>AC</dt><dd>{% if combat.ac is not None %}{{ combat.ac }}{% else %}&mdash;{% endif %}</dd></div>
+      <div class="wm-sheet-stat"><dt>Max HP</dt><dd>{% if combat.max_hp is not None %}{{ combat.max_hp }}{% else %}&mdash;{% endif %}</dd></div>
+      <div class="wm-sheet-stat"><dt>Passive Perception</dt><dd>{{ passive_perception }}</dd></div>
+      <div class="wm-sheet-stat"><dt>Initiative</dt><dd>{{ initiative }}</dd></div>
+      <div class="wm-sheet-stat wm-sheet-stat-wide"><dt>XP</dt><dd>{% if character.xp is not None %}{{ character.xp }}{% else %}&mdash;{% endif %}{% include "player_characters/characters/_xp_progress.html" %}</dd></div>
+      {% if can_view %}{% feature_on "downtime" %}{% downtime_balance character as dt_points %}{% downtime_play_url club as dt_play_url %}
+      <div class="wm-sheet-stat wm-sheet-stat-wide"><dt>Downtime points</dt><dd>{{ dt_points }}
+        <div class="wm-sheet-point-actions">
+        {% if dt_play_url %}<a class="btn btn-sm btn-outline-secondary no-print" href="{{ dt_play_url }}" data-wm-tooltip title="Spend downtime points on a downtime action.">Spend</a>{% endif %}
+        {% if can_adjust %}<a class="btn btn-sm btn-outline-secondary no-print" href="{% url 'downtime:points_award' club.slug %}?character={{ character.pk }}" data-wm-tooltip title="Give or take downtime points for this character.">Award points</a>{% endif %}
+        {% if can_request_points %}<a class="btn btn-sm btn-outline-secondary no-print" href="{% url 'downtime:request_new' club.slug %}?character={{ character.pk }}" data-wm-tooltip title="Ask your game master for downtime points.">Request points</a>{% endif %}
+        </div>
+        {% if can_request_points %}<span class="wm-sheet-help no-print small text-muted d-block">Earned downtime during a session? Ask your game master for the points.</span>{% endif %}</dd></div>
+      {% endfeature_on %}{% endif %}
+    </dl>
+  </section>
+  <section class="wm-sheet-box wm-sheet-full wm-sheet-coins" aria-labelledby="sheet-coins">
+    <h2 class="wm-sheet-box-title" id="sheet-coins">Coins</h2>
+    <p class="wm-sheet-coins-total" id="sheet-coins-total" hx-get="{{ request.path }}?tab=overview&amp;panel=1" hx-trigger="sheetInventoryChanged from:body" hx-select="#sheet-coins-total" hx-select-oob="#sheet-junk-value" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*">{{ coins.owned|coins }}</p>
+    <div id="sheet-junk-value">{% if junk_value %}<p class="wm-sheet-note">Junk: {{ junk_value|coins }}</p>{% endif %}</div>
+    {% if show_starting_animation %}
+      {% include "player_characters/characters/_starting_coins_animation.html" with starting_coins=coins.owned %}
+    {% endif %}
+  </section>
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-description">
+    <h2 class="wm-sheet-box-title" id="sheet-description">Description</h2>
+    {% if character.description %}{{ character.description|linebreaks }}
+    {% else %}{% if can_edit %}{% url 'characters:edit' club.slug character.pk as edit_url %}{% endif %}{% include "components/empty_state.html" with compact=True text="No description yet. Add one so the table knows who this is." action_url=edit_url action_label="Edit details" action_class="btn-outline-primary" %}{% endif %}
+  </section>
+  {% sheet_sections tab="overview" %}
+</div>

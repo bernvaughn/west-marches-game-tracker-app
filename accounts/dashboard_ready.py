@@ -11,6 +11,7 @@ because the dashboard view calls ``should_show`` then ``get_context``.
 from django.db.models import Count, Prefetch, Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from accounts.dashboard_providers import BaseDashboardProvider
 from accounts.features import enabled_features
@@ -21,6 +22,7 @@ from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimePointEntry
 from ledger.models import LedgerEntry
 from ledger.services import available_items
+from ledger.templatetags.coins import coins
 from play_sessions.last_session import latest_ended_session
 from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
@@ -29,11 +31,11 @@ from player_characters.classes import class_rows
 from player_characters.junk import get_junk_summary
 from player_characters.models import ABILITIES
 from player_characters.player_shop import listed_rows
-from player_characters.sheet import xp_progress
+from player_characters.sheet import coin_summary, xp_progress
 from quests.models import Quest, QuestRequirement
 from rewards.todo import reward_rows
 from shops.services import has_healing_potions
-from spells import casting, pick_service
+from spells import casting, pick_service, swaps
 from spells import picks as spell_picks
 from starting_equipment.models import StartingEquipmentTemplate
 
@@ -159,22 +161,34 @@ def _hit_point_rows(club, character, build):
 
 
 def _spell_rows(club, character, build):
-    """A row while a casting source has fewer spells than its count."""
+    """A row while a source has fewer spells than its count, and one for an open swap offer."""
     if not casting.sources(character, build=build):
         return []
+    rows = []
     counts = spell_picks.counts_for([character])
     labels = pick_service.missing(character, counts, build=build)
-    if not labels:
-        return []
-    return [
-        {
-            "key": "spells",
-            "label": "Choose spells",
-            "detail": ", ".join(labels),
-            "url": reverse("spells:choose", args=[club.slug, character.pk]),
-            "done": False,
-        }
-    ]
+    if labels:
+        rows.append(
+            {
+                "key": "spells",
+                "label": "Choose spells",
+                "detail": ", ".join(labels),
+                "url": reverse("spells:choose", args=[club.slug, character.pk]),
+                "done": False,
+            }
+        )
+    offer = swaps.open_offers(character).first()
+    if offer is not None:
+        rows.append(
+            {
+                "key": "spell_swap",
+                "label": "Swap a spell",
+                "detail": f"{offer.source_label} level {offer.class_level}",
+                "url": reverse("spells:swap", args=[club.slug, character.pk, offer.pk]),
+                "done": False,
+            }
+        )
+    return rows
 
 
 def _character_info_rows(character):
@@ -371,6 +385,31 @@ def build_ready(request, club, character, membership, now):
         and character.owner_id == membership.pk
     )
 
+    # --- Downtime points to spend (U924) ---------------------------------
+    if "downtime" in enabled:
+        points = downtime_services.balance(character)
+        has_points = points > 0
+        downtime_done = (
+            since_date is not None
+            and not has_points
+            and _downtime_done_since(character, since_date)
+        )
+        if has_points or downtime_done:
+            rows.append(
+                {
+                    "key": "downtime",
+                    "label": "Spend your downtime points" if has_points else "Spent points",
+                    "detail": (
+                        f"You have {points} downtime point{'s' if points != 1 else ''}."
+                        if has_points
+                        else None
+                    ),
+                    "url": reverse("downtime:play", args=[club.slug]),
+                    "modal_url": None,
+                    "done": downtime_done,
+                }
+            )
+
     # --- RSVP ------------------------------------------------------------
     if session is not None and session["can_rsvp"]:
         answer = session["my_answer"]
@@ -422,30 +461,6 @@ def build_ready(request, club, character, membership, now):
                     "url": quest_url,
                     "modal_url": quest_modal,
                     "done": quests_done,
-                }
-            )
-
-    # --- Downtime points to spend ----------------------------------------
-    if "downtime" in enabled:
-        affordable = affordable_downtime_actions(club, character)
-        has_affordable = bool(affordable)
-        downtime_done = (
-            since_date is not None
-            and not has_affordable
-            and _downtime_done_since(character, since_date)
-        )
-        if has_affordable or downtime_done:
-            n = len(affordable) if has_affordable else 0
-            rows.append(
-                {
-                    "key": "downtime",
-                    "label": (
-                        "Spend points on a downtime action" if has_affordable else "Spent points"
-                    ),
-                    "detail": f"{n} you can afford" if has_affordable else None,
-                    "url": reverse("downtime:play", args=[club.slug]),
-                    "modal_url": None,
-                    "done": downtime_done,
                 }
             )
 
@@ -573,6 +588,20 @@ def build_ready(request, club, character, membership, now):
     for row in rows:
         row.setdefault("modal_url", None)
 
+    # The Town row is a pointer, never a to-do: it stays out of the counts (U924).
+    pointer_rows = []
+    if "shops" in enabled:
+        pointer_rows.append(
+            {
+                "key": "town",
+                "label": "Visit the Town",
+                "detail": format_html("You have {}.", coins(coin_summary(character).available)),
+                "url": reverse("shops:index", args=[club.slug]),
+                "modal_url": None,
+                "done": False,
+            }
+        )
+
     done_count = sum(1 for row in rows if row["done"])
     total = len(rows)
     percent = int(round(done_count / total * 100)) if total else 0
@@ -582,6 +611,7 @@ def build_ready(request, club, character, membership, now):
 
     return {
         "rows": rows,
+        "pointer_rows": pointer_rows,
         "done_count": done_count,
         "total": total,
         "percent": percent,
@@ -595,6 +625,7 @@ def build_ready(request, club, character, membership, now):
 def _empty():
     return {
         "rows": [],
+        "pointer_rows": [],
         "done_count": 0,
         "total": 0,
         "percent": 0,

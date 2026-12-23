@@ -4,10 +4,13 @@ from django.db import transaction
 from django.db.models import Count, Max, Q, Value
 
 from character_options.defaults import (
+    BACKGROUND_SUMMARIES,
+    CLASS_SUMMARIES,
     DEFAULT_BACKGROUNDS,
     DEFAULT_CLASSES,
     DEFAULT_SPECIES,
     SPECIES_EDITIONS,
+    SPECIES_SUMMARIES,
     SRD_BACKGROUNDS,
     SRD_CLASSES,
     SRD_SPECIES,
@@ -41,14 +44,14 @@ def seed_default_options(club):
     """
     created_counts = {}
 
-    for model, defaults, key, srd_names in [
-        (Species, DEFAULT_SPECIES, "species", SRD_SPECIES),
-        (CharacterClass, DEFAULT_CLASSES, "classes", SRD_CLASSES),
-        (Background, DEFAULT_BACKGROUNDS, "backgrounds", SRD_BACKGROUNDS),
+    for model, defaults, key, srd_names, summaries in [
+        (Species, DEFAULT_SPECIES, "species", SRD_SPECIES, SPECIES_SUMMARIES),
+        (CharacterClass, DEFAULT_CLASSES, "classes", SRD_CLASSES, CLASS_SUMMARIES),
+        (Background, DEFAULT_BACKGROUNDS, "backgrounds", SRD_BACKGROUNDS, BACKGROUND_SUMMARIES),
     ]:
 
-        def extra(name, model=model, srd_names=srd_names):
-            fields = {"is_srd": name in srd_names}
+        def extra(name, model=model, srd_names=srd_names, summaries=summaries):
+            fields = {"is_srd": name in srd_names, "summary": summaries.get(name, "")}
             if model is Species:
                 fields["edition"] = SPECIES_EDITIONS.get(name, "")
             return fields
@@ -329,7 +332,7 @@ def move_option(option, direction, queryset=None):
     return option
 
 
-def create_option(kind_slug, club, name, edition=""):
+def create_option(kind_slug, club, name, edition="", summary=""):
     """Create a new option with sort_order = max + 10.
 
     Args:
@@ -337,6 +340,7 @@ def create_option(kind_slug, club, name, edition=""):
         club: An accounts.Club instance.
         name: The option name (already validated).
         edition: Rules edition tag; empty means both editions.
+        summary: The plain line for a new player.
 
     Returns:
         The created option instance.
@@ -348,7 +352,11 @@ def create_option(kind_slug, club, name, edition=""):
             or 0
         )
         option = kind.model.objects.create(
-            club=club, name=name, edition=edition, sort_order=max_order + 10
+            club=club,
+            name=name,
+            edition=edition,
+            summary=summary,
+            sort_order=max_order + 10,
         )
         if kind_slug == "classes":
             ensure_subclass_choice(option)

@@ -87,13 +87,28 @@ def test_outside_setup_has_no_strip_and_old_row(club, blank, player, login):
     assert "Confirm" in html and "Cancel" in html and "Save and continue" not in html
 
 
-def test_two_errors_show_summary_one_does_not(club, in_setup, player, login):
+@pytest.mark.story("U931")
+def test_one_error_shows_summary_with_field_link(club, in_setup, player, login):
     client = login(player)
-    two = dict(ARRAY, strength="", dexterity="")
-    html = body(post(client, club, in_setup, "array", two))
-    assert "Fix these problems to save your scores." in html
-    one = dict(ARRAY, strength="")
-    assert "Fix these problems" not in body(post(client, club, in_setup, "array", one))
+    html = body(post(client, club, in_setup, "array", dict(ARRAY, strength="")))
+    assert "data-error-summary" in html
+    assert 'href="#id_strength"' in html
+    assert "data-focus-on-load" not in html
+
+
+@pytest.mark.story("U931")
+def test_preview_has_focus_heading_and_no_summary(club, in_setup, player, login):
+    client = login(player)
+    html = body(post(client, club, in_setup, "array", ARRAY))
+    assert 'id="abilities-preview-heading"' in html
+    assert 'tabindex="-1"' in html and "data-focus-on-load" in html
+    assert "data-error-summary" not in html
+
+
+@pytest.mark.story("U931")
+def test_plain_get_has_no_focus_target(club, in_setup, player, login):
+    client = login(player)
+    assert "data-focus-on-load" not in body(client.get(url(club, in_setup)))
 
 
 def test_roll_and_undo_in_setup_return_to_page(club, in_setup, player, login):

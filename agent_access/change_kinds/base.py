@@ -58,6 +58,10 @@ class ChangeNotApplicable(Exception):
     pass
 
 
+class ChangeStale(ChangeNotApplicable):
+    """Raised when a proposal changed after it was shown to the approver."""
+
+
 class ChangeNotUndoable(Exception):
     """Raised when a change cannot be undone."""
 

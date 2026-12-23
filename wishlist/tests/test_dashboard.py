@@ -480,3 +480,24 @@ def test_player_dashboard_includes_wishlist_card(client, club, character, item, 
     response = client.get(url)
     assert response.status_code == 200
     assert "Wish list" in response.content.decode()
+
+
+@pytest.mark.story("U986")
+def test_dashboard_meter_unit_has_coin_markup(player, club, character, item):
+    from django.template.loader import render_to_string
+
+    item.value_cp = 5000
+    item.save()
+    WishlistEntry.objects.create(character=character, item=item)
+    request = RequestFactory().get("/")
+    request.user = player
+    request.club = club
+    request.membership = character.owner
+    ctx = WishlistDashboardProvider().get_context(request, club, character, request.membership)
+    row = ctx["rows"][0]
+    assert row["text"] == f"{row['meter_amount']} gp"
+    html = render_to_string(
+        "wishlist/_dashboard_wishlist.html", {"provider_context": ctx, "request": request}
+    )
+    meter = html.split('class="wm-ready-meter-text"')[1].split("</span>", 1)[0]
+    assert "wm-coin-unit" in meter

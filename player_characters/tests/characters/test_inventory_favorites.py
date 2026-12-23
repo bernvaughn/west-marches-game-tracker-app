@@ -90,7 +90,7 @@ def test_owner_can_star(club, login, player, owned, item):
     c = login(player)
     r = c.post(favorite_url(club, owned, item), {"favorite": "1"})
     assert r.status_code == 302
-    assert r["Location"] == sheet_url(club, owned) + "#sheet-inventory"
+    assert r["Location"] == sheet_url(club, owned) + "?tab=inventory#sheet-inventory"
     assert FavoriteItem.objects.filter(character=owned, item=item).exists()
     assert any("Starred" in m for m in flash_messages(r))
 
@@ -115,7 +115,7 @@ def test_htmx_post_returns_204_with_hx_redirect(club, login, player, owned, item
     c = login(player)
     r = c.post(favorite_url(club, owned, item), {"favorite": "1"}, HTTP_HX_REQUEST="true")
     assert r.status_code == 204
-    assert r["HX-Redirect"] == sheet_url(club, owned) + "#sheet-inventory"
+    assert r["HX-Redirect"] == sheet_url(club, owned) + "?tab=inventory#sheet-inventory"
 
 
 def test_get_returns_405(club, login, player, owned, item):
@@ -220,7 +220,7 @@ def test_favorite_appears_above_player_written_entry(club, login, player, owned,
 def test_context_has_favorite_rows_and_other_rows(club, login, player, owned, item, third_item):
     record(owned, "award", [Line(item=third_item, quantity=1)])
     set_favorite(owned, item, True)
-    resp = login(player).get(sheet_url(club, owned))
+    resp = login(player).get(sheet_url(club, owned), {"tab": "inventory"})
     ctx = resp.context
     assert "favorite_rows" in ctx
     assert "other_rows" in ctx

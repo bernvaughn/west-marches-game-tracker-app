@@ -17,6 +17,7 @@ from player_characters.access import owns_character, require_inventory_access
 from player_characters.models import Character
 
 from . import ability_methods, ability_scores, choices, numbers, panel_numbers
+from .ability_hints import class_hint
 from .build import load_build, pending_parts
 from .forms_abilities import AssignForm, NoteForm
 
@@ -44,7 +45,7 @@ def _wants_confirm(post):
 
 
 def _error_summary(form):
-    """List the errors of a bound form for the summary box. Two or more errors only."""
+    """List the errors of a bound form for the summary box."""
     if form is None or not form.is_bound or not form.errors:
         return []
     items = [
@@ -53,7 +54,7 @@ def _error_summary(form):
         if name in form.errors
     ]
     items += [(message, "#abilities-form") for message in form.non_field_errors()]
-    return items if len(items) >= 2 else []
+    return items
 
 
 def _stored(character):
@@ -110,6 +111,7 @@ def _render(request, character, method, allowed, form=None, preview=None, status
     can_act = life.can_act(character)
     ctx = {
         "character": character,
+        "class_hint": class_hint(character),
         "club": request.club,
         "allowed": allowed,
         "tabs": [

@@ -1,6 +1,7 @@
 """Template tags for character-related functionality."""
 
 import logging
+import re
 
 from django import template
 from django.template.loader import render_to_string
@@ -10,6 +11,8 @@ from django.utils.safestring import mark_safe
 from .. import portraits, sheet_tabs
 from ..selector_context import all_characters_selector_context, character_selector_context
 from ..sheet_sections import get_sheet_sections
+
+_NAMED_SECTION = re.compile(r"<section\b[^>]*\saria-label(ledby)?=")
 
 logger = logging.getLogger(__name__)
 
@@ -74,12 +77,18 @@ def get_item(dictionary, key):
 def _visible_sheet_sections(context, request, character):
     """Share section data across tags in the page template's render scope.
 
-    Django opens a separate render scope for each template include.
+    Django opens a separate render scope for each template include, and a lookup
+    reads only the top scope. The cache lives in the page-level scope, so the tab
+    partials of the sheet share one build.
     """
+    given = context.get("sheet_section_list")
+    if given is not None:
+        return given
     cache_key = (_visible_sheet_sections, request, character.pk)
-    if cache_key not in context.render_context:
-        context.render_context[cache_key] = get_sheet_sections(request, character)
-    return context.render_context[cache_key]
+    page_scope = context.render_context.dicts[0]
+    if cache_key not in page_scope:
+        page_scope[cache_key] = get_sheet_sections(request, character)
+    return page_scope[cache_key]
 
 
 @register.simple_tag(takes_context=True)
@@ -90,6 +99,9 @@ def sheet_tab_list(context):
     if request is None or character is None:
         return []
 
+    given = context.get("sheet_tabs")
+    if given is not None:
+        return given
     sections = _visible_sheet_sections(context, request, character)
     return sheet_tabs.sheet_tab_list(request, (section["key"] for section in sections))
 
@@ -136,11 +148,15 @@ def sheet_sections(context, tab=None):
             continue
 
         # Wrap in a section with no-print and data attribute
+        # Name the wrapper only when the section inside has no name of its own.
+        label = ""
+        if not _NAMED_SECTION.search(html):
+            label = format_html(' aria-label="{}"', section["key"].replace("_", " ").title())
         wrapper = format_html(
             '<section class="wm-sheet-box wm-sheet-full no-print wm-sheet-extra" '
-            'data-sheet-section="{}" aria-label="{}">{}</section>',
+            'data-sheet-section="{}"{}>{}</section>',
             section["key"],
-            section["key"].replace("_", " ").title(),
+            label,
             mark_safe(html),
         )
         rendered.append(wrapper)

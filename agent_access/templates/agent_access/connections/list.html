@@ -16,23 +16,24 @@
 
 {% include "components/card_open.html" with title="MCP URL" %}
   <p class="wm-code-wrap m-0"><code>{{ mcp_url }}</code></p>
+  <p class="form-text mb-0">Use this URL for this club. Each club has its own URL.</p>
 {% include "components/card_close.html" %}
 
 {% include "components/card_open.html" with title="Connections" %}
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-agent-table">
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-agent-table wm-stack-table">
   <thead>
     <tr><th>Label</th><th>Kind</th><th>Prefix</th><th>Created</th><th>Expires</th><th>Last used</th><th>Status</th><th></th></tr>
   </thead>
   <tbody>
   {% for c in connections %}
     <tr>
-      <td>{{ c.label }}</td>
-      <td>{{ c.get_kind_display }}</td>
-      <td>{% if c.token_prefix %}<code>{{ c.token_prefix }}…</code>{% endif %}</td>
-      <td>{{ c.created|date:"DATETIME_FORMAT" }}</td>
-      <td>{% if c.expires_at %}{{ c.expires_at|date:"DATETIME_FORMAT" }}{% else %}never{% endif %}</td>
-      <td>{{ c.last_used_at|date:"DATETIME_FORMAT"|default:"never" }}</td>
-      <td>
+      <td class="wm-agent-head">{{ c.label }}</td>
+      <td data-label="Kind">{{ c.get_kind_display }}</td>
+      <td data-label="Prefix"{% if not c.token_prefix %} class="wm-stack-blank"{% endif %}>{% if c.token_prefix %}<code>{{ c.token_prefix }}…</code>{% endif %}</td>
+      <td data-label="Created">{{ c.created|date:"DATETIME_FORMAT" }}</td>
+      <td data-label="Expires">{% if c.expires_at %}{{ c.expires_at|date:"DATETIME_FORMAT" }}{% else %}never{% endif %}</td>
+      <td data-label="Last used">{{ c.last_used_at|date:"DATETIME_FORMAT"|default:"never" }}</td>
+      <td data-label="Status">
         {% if c.revoked_at %}
           {% include "components/badge.html" with status="neutral" text="Revoked" %} <span class="text-muted">{{ c.revoked_at|date }}</span>
         {% elif c.is_expired %}
@@ -41,7 +42,7 @@
           {% include "components/badge.html" with status="success" text="Active" %}
         {% endif %}
       </td>
-      <td class="actions">
+      <td class="actions{% if c.revoked_at %} wm-stack-blank{% endif %}">
         {% if not c.revoked_at %}
         <form method="post" action="{% url 'agent_access:connection_revoke' club.slug c.pk %}">
           {% csrf_token %}

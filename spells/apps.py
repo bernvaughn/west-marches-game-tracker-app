@@ -11,6 +11,12 @@ class SpellsConfig(AppConfig):
 
         numbers_spells.register()
 
+        from player_characters.classes import register_level_hook
+
+        from . import swaps
+
+        register_level_hook(swaps.on_level_change)
+
         from player_characters.sheet_sections import register_sheet_section
 
         from . import panel_spells

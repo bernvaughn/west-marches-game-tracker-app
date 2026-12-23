@@ -37,3 +37,60 @@ def test_abilities_setup_layout(
                 assert page.locator("button.btn-primary").bounding_box()["height"] >= 44
         finally:
             browser.close()
+
+
+def _open(pw, width, live_server, session_id, path):
+    browser = pw.chromium.launch()
+    context = browser.new_context(viewport={"width": width, "height": 844})
+    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+    page = context.new_page()
+    assert page.goto(live_server.url + path).ok
+    page.evaluate("document.fonts.ready")
+    return browser, page
+
+
+def _fill(page, values):
+    for key, value in values.items():
+        page.locator(f"#id_{key}").select_option(str(value))
+
+
+@pytest.mark.story("U931")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_preview_focuses_heading_and_error_wins(
+    width, transactional_db, live_server, club, player, character, login
+):
+    from playwright.sync_api import sync_playwright
+
+    from character_build.tests.test_abilities_page import ARRAY
+
+    for key in KEYS:
+        setattr(character, key, None)
+    character.setup_open = True
+    character.save(update_fields=[*KEYS, "setup_open"])
+    path = reverse("character_build:abilities", args=[club.slug, character.pk]) + "?method=array"
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser, page = _open(pw, width, live_server, session_id, path)
+        try:
+            assert page.evaluate("window.scrollY") == 0
+            _fill(page, ARRAY)
+            page.get_by_role("button", name="Preview").click()
+            page.wait_for_selector("#abilities-preview-heading")
+            assert page.evaluate("document.activeElement.id") == "abilities-preview-heading"
+            page.wait_for_timeout(1000)
+            assert page.evaluate(
+                """() => {
+                  const r = document.getElementById("abilities-preview-heading")
+                    .getBoundingClientRect();
+                  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                  return r.top >= -1 && r.bottom <= window.innerHeight
+                    && top.id === "abilities-preview-heading";
+                }"""
+            )
+            _fill(page, dict(ARRAY, strength=""))
+            page.get_by_role("button", name="Preview").click()
+            page.wait_for_selector("[data-error-summary]")
+            assert page.evaluate("!!document.activeElement.closest('[data-error-summary]')")
+            assert page.locator("[data-focus-on-load]").count() == 0
+        finally:
+            browser.close()

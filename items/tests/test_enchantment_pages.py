@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from items.enchanting import get_or_create_generated_item
 from items.models import Enchantment, Item, ItemTag
+from ledger.tests.helpers import coin_plain
 
 
 # --- Helpers ---
@@ -1543,7 +1544,7 @@ def test_preview_shows_name_price_count_and_choice(client, db, club, club_admin,
         _preview_data(flat_cp=10, choice_label="Kind", choices="Fire\nCold", sample_base=base.pk),
     )
     assert response.status_code == 200
-    content = response.content.decode()
+    content = coin_plain(response.content.decode())
     assert "Sword of {x} (Fire)" in content
     assert "1 gp" in content and "5 sp" in content
     assert "1 eligible base" in content

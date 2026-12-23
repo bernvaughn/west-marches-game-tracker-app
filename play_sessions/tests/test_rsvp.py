@@ -1,5 +1,6 @@
 """Tests for RSVP (P13: per player)."""
 
+import json
 import re
 from datetime import UTC, timedelta
 from unittest.mock import patch
@@ -684,7 +685,8 @@ def test_session_detail_manager_sees_active_characters(client, rsvp_setup):
     rsvp_section = content[start:end]
 
     # Player's active characters (Hero One, Hero Two) should appear
-    assert "player@test.com" in rsvp_section
+    assert "player@test.com" not in rsvp_section
+    assert "Member" in rsvp_section
     plain = re.sub(
         r'<span class="wm-portrait [^>]*aria-hidden="true">.*?</span>\s*', "", rsvp_section
     )
@@ -696,7 +698,7 @@ def test_session_detail_manager_sees_active_characters(client, rsvp_setup):
     assert "Dead Hero" not in rsvp_section
 
     # Other member with no characters should show no empty parentheses
-    assert "other@test.com" in rsvp_section
+    assert "other@test.com" not in rsvp_section
     assert "()" not in rsvp_section
 
     # GM's own membership (if they have one) should also work
@@ -938,3 +940,63 @@ def test_manager_answer_buttons_single_accessible_name(client, rsvp_setup):
         assert button.get_text(strip=True) in {"Yes", "Maybe", "No"}
         assert "aria-pressed" not in button.attrs
         assert not any("outline" in c for c in button.get("class", []))
+
+
+@pytest.mark.story("U966")
+def test_card_htmx_post_swaps_the_card_wrapper(client, rsvp_setup):
+    """An htmx answer from the dashboard card returns only the card wrapper."""
+    club, session = rsvp_setup["club"], rsvp_setup["session"]
+    client.force_login(rsvp_setup["player_user"])
+    card_id = f"coming-up-rsvp-{session.pk}"
+    response = client.post(
+        _rsvp_url(club, session),
+        {"answer": "maybe", "next": _dashboard_url(club)},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET=card_id,
+    )
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find(id=card_id) is not None
+    assert soup.find(id="rsvp-section") is None
+    maybe = soup.find("button", value="maybe")
+    assert maybe["aria-pressed"] == "true"
+    assert maybe["data-wm-focus-key"] == f"rsvp-{session.pk}-maybe"
+    assert soup.find("button", value="yes")["aria-pressed"] == "false"
+    assert "You: Maybe" in soup.get_text()
+    assert PlayerRSVP.objects.get(session=session).answer == "maybe"
+
+
+@pytest.mark.story("U966")
+@pytest.mark.parametrize("target", ["card", "section"])
+def test_htmx_answer_sends_toast_and_rsvp_changed(client, rsvp_setup, target):
+    club, session = rsvp_setup["club"], rsvp_setup["session"]
+    client.force_login(rsvp_setup["player_user"])
+    extra = {"HTTP_HX_TARGET": f"coming-up-rsvp-{session.pk}"} if target == "card" else {}
+    response = client.post(
+        _rsvp_url(club, session), {"answer": "yes"}, HTTP_HX_REQUEST="true", **extra
+    )
+    assert response.status_code == 200
+    trigger = json.loads(response["HX-Trigger"])
+    assert trigger["toast"]["message"] == "Your RSVP has been saved."
+    assert trigger["rsvpChanged"] is True
+    assert (b"rsvp-section" in response.content) == (target == "section")
+
+
+@pytest.mark.story("U966")
+def test_plain_card_post_still_redirects_to_next(client, rsvp_setup):
+    club, session = rsvp_setup["club"], rsvp_setup["session"]
+    client.force_login(rsvp_setup["player_user"])
+    next_url = _dashboard_url(club) + "#dashboard-card-next_session"
+    response = client.post(_rsvp_url(club, session), {"answer": "no", "next": next_url})
+    assert response.status_code == 302
+    assert response["Location"] == next_url
+
+
+@pytest.mark.story("U966")
+def test_dashboard_card_form_posts_in_place(client, rsvp_setup):
+    club, session = rsvp_setup["club"], rsvp_setup["session"]
+    _player_with_character(rsvp_setup["player_membership"], club)
+    client.force_login(rsvp_setup["player_user"])
+    content = client.get(_dashboard_url(club)).content.decode()
+    assert f'hx-post="{_rsvp_url(club, session)}"' in content
+    assert f'hx-target="#coming-up-rsvp-{session.pk}"' in content

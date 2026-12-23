@@ -14,6 +14,7 @@ The InboxItem dataclass is frozen and contains:
 - open_url: str - URL to open the item
 - quick_approve: bool - whether a quick approve is valid
 - quick_reject: bool - whether a quick reject is valid
+- revision: int | None - revision an approve form posts back, or None
 
 The InboxSource protocol requires:
 - key: str - identifier of the source
@@ -48,6 +49,7 @@ class InboxItem:
     open_url: str
     quick_approve: bool = True
     quick_reject: bool = True
+    revision: int | None = None
 
 
 @runtime_checkable

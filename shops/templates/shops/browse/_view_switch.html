@@ -1,0 +1,8 @@
+{% comment %}View switch link and status. Two siblings, no wrapper. With oob, htmx swaps them in place.{% endcomment %}{% url 'shops:detail' club.slug shop.id as page_url %}{% url 'shops:stock_fragment' club.slug shop.id as frag_url %}
+{% if view_mode == "shelves" %}
+<a id="shop-view-switch" class="btn btn-outline-secondary wm-shelf-view-switch" href="{{ page_url }}?view=table" hx-get="{{ frag_url }}?view=table" hx-target="#stock" hx-swap="innerHTML" hx-push-url="{{ page_url }}?view=table" role="button" data-wm-view="shelves"{% if oob %} hx-swap-oob="true"{% endif %}>Show table</a>
+<span id="shop-view-status" class="wm-shop-status" role="status"{% if oob %} hx-swap-oob="true"{% endif %}>Showing shelves</span>
+{% else %}
+<a id="shop-view-switch" class="btn btn-outline-secondary wm-shelf-view-switch" href="{{ page_url }}?view=shelves" hx-get="{{ frag_url }}?view=shelves" hx-target="#stock" hx-swap="innerHTML" hx-push-url="{{ page_url }}?view=shelves" role="button" data-wm-view="table"{% if oob %} hx-swap-oob="true"{% endif %}>Show shelves</a>
+<span id="shop-view-status" class="wm-shop-status" role="status"{% if oob %} hx-swap-oob="true"{% endif %}>Showing table</span>
+{% endif %}

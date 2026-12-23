@@ -13,14 +13,26 @@ from ..services.bulk import (
     SESSION_KEY,
     BulkLimitExceeded,
     bulk_approve,
+    bulk_reject,
     row_label,
 )
+
+
+def _posted_revisions(request) -> dict[int, int]:
+    """Read the `pk:revision` pairs the list page posted. Bad pairs are dropped."""
+    out = {}
+    for pair in request.POST.get("revs", "").split(","):
+        pk, sep, rev = pair.strip().partition(":")
+        if sep and pk.isascii() and pk.isdigit() and rev.isascii() and rev.isdigit():
+            out[int(pk)] = int(rev)
+    return out
 
 
 @club_admin_required
 @require_POST
 def change_bulk_confirm(request, club_slug):
     """Confirm which ticked changes will be bulk approved."""
+    action = "reject" if request.POST.get("action") == "reject" else "approve"
     raw_ids = request.POST.getlist("change_ids")
     seen = set()
     ids = []
@@ -37,7 +49,12 @@ def change_bulk_confirm(request, club_slug):
         return render(
             request,
             "agent_access/changes/_bulk_confirm.html",
-            {"too_many": True, "count": len(ids), "limit": BULK_APPROVE_LIMIT},
+            {
+                "too_many": True,
+                "count": len(ids),
+                "limit": BULK_APPROVE_LIMIT,
+                "action": action,
+            },
             status=200,
         )
 
@@ -59,14 +76,18 @@ def change_bulk_confirm(request, club_slug):
                 "skipped": skipped,
                 "too_many": False,
                 "limit": BULK_APPROVE_LIMIT,
+                "action": action,
             },
             status=200,
         )
 
+    posted = _posted_revisions(request)
     rows = []
     for change in eligible:
         kind_label, name = row_label(change)
-        rows.append({"kind_label": kind_label, "name": name, "pk": change.pk})
+        changed = action == "approve" and posted.get(change.pk) != change.revision
+        rows.append({"kind_label": kind_label, "name": name, "pk": change.pk, "changed": changed})
+    revs_value = ",".join(f"{r['pk']}:{posted[r['pk']]}" for r in rows if r["pk"] in posted)
 
     return render(
         request,
@@ -77,6 +98,9 @@ def change_bulk_confirm(request, club_slug):
             "skipped": skipped,
             "too_many": False,
             "limit": BULK_APPROVE_LIMIT,
+            "action": action,
+            "revs_value": revs_value,
+            "changed_count": sum(1 for r in rows if r["changed"]),
         },
         status=200,
     )
@@ -93,7 +117,7 @@ def change_bulk_approve(request, club_slug):
         return redirect("agent_access:changes", club_slug=club_slug)
 
     try:
-        result = bulk_approve(request.club, ids, request.user)
+        result = bulk_approve(request.club, ids, request.user, revisions=_posted_revisions(request))
     except BulkLimitExceeded as exc:
         messages.error(
             request,
@@ -101,6 +125,34 @@ def change_bulk_approve(request, club_slug):
                 f"You ticked {exc.count} proposals. "
                 f"Approve at most {exc.limit} at a time. "
                 "None were approved."
+            ),
+        )
+        return redirect("agent_access:changes", club_slug=club_slug)
+
+    request.session[SESSION_KEY] = result.to_session()
+    return redirect("agent_access:changes", club_slug=club_slug)
+
+
+@club_admin_required
+@require_POST
+def change_bulk_reject(request, club_slug):
+    """Reject the ticked changes in bulk with one shared reason."""
+    ids = request.POST.getlist("change_ids")
+
+    if not ids:
+        messages.info(request, "Tick at least one proposal.")
+        return redirect("agent_access:changes", club_slug=club_slug)
+
+    reason = request.POST.get("reason", "")
+    try:
+        result = bulk_reject(request.club, ids, request.user, reason=reason)
+    except BulkLimitExceeded as exc:
+        messages.error(
+            request,
+            (
+                f"You ticked {exc.count} proposals. "
+                f"Reject at most {exc.limit} at a time. "
+                "None were rejected."
             ),
         )
         return redirect("agent_access:changes", club_slug=club_slug)

@@ -5,7 +5,8 @@ import pytest
 from django import forms
 from django.template import Context, Template
 
-from ledger.coins import CoinsField, display_parts, format_coins
+from ledger.coins import UNIT_NAMES, UNITS, CoinsField, display_parts, format_coins
+from ledger.tests.helpers import coin_plain
 
 STATIC = Path(__file__).resolve().parents[2] / "static/css"
 CSS = (STATIC / "coins.css").read_text()
@@ -57,7 +58,7 @@ def test_coins_filter_spans():
         "coin coin-gp",
         "coin coin-sp",
     ]
-    assert "1,234 pp" in out
+    assert "1,234 pp" in coin_plain(out)
     assert render("{{ v|coins }}", 0).count("coin-cp") == 1
     assert render("{{ v|coins }}", -150).startswith("-<span")
     assert render("{{ v|coins }}", None) == ""
@@ -108,3 +109,59 @@ def test_coin_parts_json_filter():
     out = render("{{ v|coin_parts_json }}", 1000000)
     parts = json.loads(out)
     assert parts == [["pp", 1000]]
+
+
+@pytest.mark.story("U986")
+def test_coins_filter_marks_each_unit():
+    out = render("{{ v|coins }}", 1234 * 100 + 3 * 10 + 4)
+    assert out == (
+        '<span class="coin coin-gp">1,234 <abbr class="wm-coin-unit" title="gold pieces" '
+        'data-wm-tooltip><span aria-hidden="true">gp</span>'
+        '<span class="visually-hidden">gold pieces</span></abbr></span> '
+        '<span class="coin coin-sp">3 <abbr class="wm-coin-unit" title="silver pieces" '
+        'data-wm-tooltip><span aria-hidden="true">sp</span>'
+        '<span class="visually-hidden">silver pieces</span></abbr></span> '
+        '<span class="coin coin-cp">4 <abbr class="wm-coin-unit" title="copper pieces" '
+        'data-wm-tooltip><span aria-hidden="true">cp</span>'
+        '<span class="visually-hidden">copper pieces</span></abbr></span>'
+    )
+
+
+@pytest.mark.story("U986")
+def test_coin_unit_is_not_a_tab_stop_and_keeps_edge_cases():
+    assert "tabindex" not in render("{{ v|coins }}", 1_234_560)
+    assert render("{{ v|coins }}", -150).startswith("-<span")
+    assert render("{{ v|coins }}", None) == ""
+
+
+@pytest.mark.story("U986")
+@pytest.mark.parametrize("unit", UNITS)
+def test_coin_unit_filter(unit):
+    out = render("{{ v|coin_unit }}", unit)
+    assert f'title="{UNIT_NAMES[unit]}"' in out
+    assert f'<span aria-hidden="true">{unit}</span>' in out
+    assert f'<span class="visually-hidden">{UNIT_NAMES[unit]}</span>' in out
+
+
+@pytest.mark.story("U986")
+def test_coin_unit_filter_escapes_unknown_text():
+    assert render("{{ v|coin_unit }}", "<b>") == "&lt;b&gt;"
+
+
+@pytest.mark.story("U986")
+def test_unit_names_cover_every_unit():
+    assert set(UNIT_NAMES) == set(UNITS)
+
+
+@pytest.mark.story("U986")
+def test_plain_text_filters_unchanged():
+    assert render("{{ v|coins_text }}", 1_234_560) == "1,234 pp 5 gp 6 sp"
+    assert format_coins(-150) == "-1 gp 5 sp"
+    assert "<" not in format_coins(1_234_560)
+
+
+@pytest.mark.story("U986")
+def test_unit_css_has_dotted_underline_and_no_colour():
+    rule = re.search(r"\n\.wm-coin-unit \{([^}]*)\}", CSS).group(1)
+    assert "underline dotted" in rule
+    assert "color:" not in rule

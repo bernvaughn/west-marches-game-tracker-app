@@ -150,7 +150,9 @@ def from_params(querydict):
         for raw in getlist(key):
             fields = raw.split(":")
             if len(fields) != size:
-                raise PreviewError(f"Malformed {key} parameter.")
+                raise PreviewError(
+                    f"The {key} part of this link is broken. Start the preview again from the form."
+                )
             slot = (_integer(fields[0], "Feature ID"), _integer(fields[1], "Slot", minimum=0))
             if key == "pick":
                 if slot in picks:

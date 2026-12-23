@@ -214,7 +214,7 @@ def test_approve_admin_ok(club_admin, club, login, make_fake_change):
     change = make_fake_change()
     client = login(club_admin)
     url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
-    response = client.post(url)
+    response = client.post(url, {"revision": change.revision})
     assert response.status_code == 302
     change.refresh_from_db()
     assert change.status == "approved"
@@ -283,7 +283,7 @@ def test_double_approve_info_message(club_admin, club, login, make_fake_change):
 
     # First approve
     url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
-    client.post(url)
+    client.post(url, {"revision": change.revision})
     change.refresh_from_db()
     assert change.status == "approved"
     approve_count = TokenAuditLog.objects.filter(
@@ -312,7 +312,7 @@ def test_approve_decided_rejected(club_admin, club, login, make_fake_change):
     change = make_fake_change(status="rejected")
     client = login(club_admin)
     url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
-    response = client.post(url, follow=True)
+    response = client.post(url, {"revision": change.revision}, follow=True)
     content = response.content.decode()
     assert "already rejected" in content
     change.refresh_from_db()
@@ -343,7 +343,7 @@ def test_approve_apply_error(club_admin, club, login, make_fake_change, monkeypa
 
     client = login(club_admin)
     url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
-    response = client.post(url, follow=True)
+    response = client.post(url, {"revision": change.revision}, follow=True)
     content = response.content.decode()
     assert "Cannot apply" in content
     change.refresh_from_db()
@@ -673,7 +673,7 @@ def test_approve_shop_stock_update(club_admin, club, login, make_stock_change, s
     change = make_stock_change()
     client = login(club_admin)
     url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
-    response = client.post(url, follow=True)
+    response = client.post(url, {"revision": change.revision}, follow=True)
     assert response.status_code == 200
     content = response.content.decode()
     assert "Proposal approved" in content

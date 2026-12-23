@@ -34,7 +34,10 @@ def method(request, club_slug, pk):
     to = form.cleaned_data["to"]
     if not _allowed(request.user, character, to):
         raise PermissionDenied
-    sheet_url = reverse("characters:detail", args=[club_slug, character.pk]) + "#sheet-armor-class"
+    sheet_url = (
+        reverse("characters:detail", args=[club_slug, character.pk])
+        + "?tab=abilities#sheet-armor-class"
+    )
     action_url = reverse("character_ac:method", args=[club_slug, character.pk])
     if request.method == "POST":
         try:

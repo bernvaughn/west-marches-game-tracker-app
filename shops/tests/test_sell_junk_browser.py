@@ -105,3 +105,69 @@ def test_sell_junk_nothing_ticked_shows_error(live_server, club, width):
 
     # Nothing was sold: coins are unchanged.
     assert available_coins(character) == before_coins
+
+
+def _open(pw, live_server, session_id, width):
+    browser = pw.chromium.launch()
+    context = browser.new_context(viewport={"width": width, "height": 800})
+    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+    return browser, context.new_page()
+
+
+@pytest.mark.story("U963")
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.parametrize("width", [1280, 390])
+def test_sell_junk_on_shop_page_keeps_place(live_server, club, width):
+    user, shop, character, item = _seed(club)
+    session_id = _session_id(user)
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, session_id, width)
+        try:
+            page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
+            page.wait_for_load_state("networkidle")
+            page.evaluate("document.body.dataset.marker = 'kept'")
+            page.locator('#your-inventory a:has-text("Sell junk")').click()
+            expect(page.locator("#app-modal .modal-content")).to_be_visible(timeout=5000)
+            page.locator('#app-modal button[type="submit"]:has-text("Sell ticked items")').click()
+            expect(page.locator(".wm-toast-success .wm-toast-message").first).to_contain_text(
+                "Sold junk to General Store"
+            )
+            expect(page.locator("#your-inventory")).to_contain_text(
+                "1 spsilver pieces 5 cpcopper pieces", timeout=5000
+            )
+            expect(page.locator("#your-inventory a:has-text('Sell junk')")).to_have_count(0)
+            assert page.evaluate("document.body.dataset.marker") == "kept"
+            expect(page.locator("#app-modal")).not_to_be_visible()
+            expect(page.locator("#your-inventory-title")).to_be_focused()
+        finally:
+            browser.close()
+
+
+@pytest.mark.story("U963")
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.parametrize("width", [1280, 390])
+def test_sell_junk_on_sheet_keeps_place(live_server, club, width):
+    user, shop, character, item = _seed(club)
+    session_id = _session_id(user)
+    sheet = f"{live_server.url}/c/{club.slug}/characters/{character.pk}/?tab=inventory"
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, session_id, width)
+        try:
+            page.goto(sheet)
+            page.wait_for_load_state("networkidle")
+            page.evaluate("document.body.dataset.marker = 'kept'")
+            page.locator('#sheet-inventory a:has-text("Sell junk")').click()
+            expect(page.locator("#app-modal .modal-content")).to_be_visible(timeout=5000)
+            page.locator('#app-modal button[type="submit"]:has-text("Sell ticked items")').click()
+            expect(page.locator(".wm-toast-success .wm-toast-message").first).to_contain_text(
+                "Sold junk to General Store"
+            )
+            expect(page.locator("#sheet-inventory")).not_to_contain_text("Parchment", timeout=5000)
+            assert page.evaluate("document.body.dataset.marker") == "kept"
+            assert page.url == sheet
+            page.goto(sheet.replace("tab=inventory", "tab=overview"))
+            expect(page.locator("#sheet-junk-value")).to_be_empty()
+        finally:
+            browser.close()

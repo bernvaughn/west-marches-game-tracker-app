@@ -1,6 +1,6 @@
 <div class="wm-build-number">
   <div class="wm-build-head">
-    <h4 class="wm-sheet-subtitle mb-0">{{ w.label }}: <strong>{{ w.total_text }}</strong>{% if w.advantage %} with advantage{% endif %}</h4>
+    <{{ number_heading|default:"h4" }} class="wm-sheet-subtitle mb-0">{{ w.label }}: <strong>{{ w.total_text }}</strong>{% if w.advantage %} with advantage{% endif %}</{{ number_heading|default:"h4" }}>
     {% if w.adjust_url %}
     <button type="button" class="btn btn-sm btn-outline-secondary no-print" hx-get="{{ w.adjust_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-tooltip title="Add a plus or minus with a note" aria-label="Adjust {{ w.label }}">Adjust number</button>
     {% endif %}

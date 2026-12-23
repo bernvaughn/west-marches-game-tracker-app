@@ -26,7 +26,7 @@ from .forms_choices import PartsForm, PickForm
 ALREADY_MADE = (
     "That choice is already made. You can undo weapon mastery picks at any time. "
     "For other choices, you can undo your own pick for 24 hours. "
-    "After that, a game master can change it."
+    "After that, your game master can change it."
 )
 
 
@@ -346,7 +346,11 @@ def choose(request, club_slug, pk):
 def _move(request, character, can_pick, name):
     key = _parse_key(request.POST.get(name))
     if key is None:
-        return _refuse(request, "Bad request.", 400)
+        return _refuse(
+            request,
+            "That choice was not found. Open the choices page again and try once more.",
+            400,
+        )
     feature = club_get_object_or_404(request, OptionFeature, pk=key[0])
     state = load_build(character)
     open_slots, waiting_slots = choices.split_pending(character, build=state)

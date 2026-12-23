@@ -1,0 +1,4 @@
+summary = "When you cancel a session you can add a short reason, and players see it on the session page, in the list, in the email and in the calendar feed."
+audience = "gm"
+stories = ["U961"]
+agent_fields = ["list_sessions.cancel_reason", "get_session.cancel_reason"]

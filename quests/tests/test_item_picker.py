@@ -6,6 +6,7 @@ from django.urls import reverse
 from items.models import Item
 from items.tests.factories import make_enchantment, make_generated_item
 from items.widgets import ItemMultiPickerWidget, ItemPickerWidget
+from ledger.tests.helpers import coin_plain
 from quests.forms import RequirementForm, RewardForm
 from quests.models import Quest, QuestRequirement, QuestReward
 
@@ -199,7 +200,7 @@ def test_reward_total_shown(club_admin_client, club, quest, reward_item):
     """A reward total (sum of item value x quantity) is shown under the rewards."""
     url = _url("edit", club, quest.pk)
     response = club_admin_client.get(url)
-    html = response.content.decode()
+    html = coin_plain(response.content.decode())
 
     # Reward total: 5000 cp * 1 = 5000 cp = 50 gp
     assert "Reward total:" in html
@@ -233,7 +234,7 @@ def test_reward_total_excludes_coins_only_rewards(club_admin_client, club, rewar
     q = Quest.objects.get(name="Test Quest")
     url = _url("edit", club, q.pk)
     response = club_admin_client.get(url)
-    html = response.content.decode()
+    html = coin_plain(response.content.decode())
 
     # Reward total: 5000 cp * 2 = 10000 cp = 100 gp (coins-only reward contributes 0)
     assert "Reward total:" in html
@@ -266,7 +267,7 @@ def test_reward_total_with_stacked_item(club_admin_client, club, stacked_reward_
     q = Quest.objects.get(name="Test Quest")
     url = _url("edit", club, q.pk)
     response = club_admin_client.get(url)
-    html = response.content.decode()
+    html = coin_plain(response.content.decode())
 
     # Stacked item: 2000 cp for 20 arrows = 100 cp per arrow
     # Quantity 10 = 1000 cp = 10 gp

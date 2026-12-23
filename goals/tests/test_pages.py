@@ -106,7 +106,7 @@ def test_detail_art_follows_status(club, player, login, make_goal):
 def test_detail_set_by_hides_email(club, game_master, player, login, make_goal):
     goal = make_goal(club, coins=10, created_by=game_master)
     html = login(player).get(_detail(club, goal)).content.decode()
-    assert "Set by GM GM." in html
+    assert "Set by game master GM." in html
     assert game_master.email not in html
 
 

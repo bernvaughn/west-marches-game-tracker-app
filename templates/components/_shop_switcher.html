@@ -2,7 +2,7 @@
 <div class="dropdown no-print shop-switcher" data-wm-tooltip title="Switch shop">
   <a class="btn btn-sm btn-outline-secondary dropdown-toggle" href="#" role="button"
      data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch shop">
-    {% include "components/icon.html" with name="shop" %}
+    {% include "components/icon.html" with name="shop" %}<span class="wm-shop-icon-label" aria-hidden="true">Switch</span>
   </a>
   <ul class="dropdown-menu dropdown-menu-end">
     {% for shop in open_shops %}

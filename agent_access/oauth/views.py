@@ -17,11 +17,12 @@ from oauth2_provider.views import (
 )
 from oauth2_provider.www_authenticate import build_bearer_challenge
 
-from accounts.ratelimit import RateLimitMixin, get_client_ip, rate_limit
+from accounts.models import Club
+from accounts.ratelimit import RateLimitMixin, client_limit_key, rate_limit
 from agent_access.mcp.server import mcp_view
 from config.csp import csp_with
 
-from .forms import ConsentForm, validate_redirect_uris
+from .forms import ConsentForm, bound_club_slug, validate_redirect_uris
 from .tokens import create_connection, prepare_approval
 
 
@@ -51,6 +52,10 @@ def _get_token_hash_key(request, *args, **kwargs):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _ip_key(request, *args, **kwargs):
+    return client_limit_key(request)
+
+
 def _mcp_limits(view):
     """Apply two rate limits to the MCP endpoint.
 
@@ -71,7 +76,7 @@ def _mcp_limits(view):
         prefix="mcp",
         limit=lambda: settings.RATELIMIT_MCP_ATTEMPTS,
         window=lambda: settings.RATELIMIT_MCP_WINDOW,
-        key_func=get_client_ip,
+        key_func=_ip_key,
     )(token_limited)
 
     @wraps(view)
@@ -83,7 +88,7 @@ def _mcp_limits(view):
             prefix="mcp",
             limit=lambda: settings.RATELIMIT_MCP_ATTEMPTS,
             window=lambda: settings.RATELIMIT_MCP_WINDOW,
-            key_func=get_client_ip,
+            key_func=_ip_key,
         )(view)
         return ip_only_limited(request, *args, **kwargs)
 
@@ -96,10 +101,14 @@ class RateLimitedTokenView(RateLimitMixin, TokenView):
     ratelimit_prefix = "oauth_token"
     ratelimit_limit = settings.RATELIMIT_OAUTH_TOKEN_ATTEMPTS
     ratelimit_window = settings.RATELIMIT_OAUTH_TOKEN_WINDOW
-    ratelimit_key_func = staticmethod(get_client_ip)
+    ratelimit_key_func = staticmethod(client_limit_key)
 
 
-RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource/mcp"
+def resource_metadata_path(club_slug=None):
+    base = "/.well-known/oauth-protected-resource/mcp"
+    return f"{base}/{club_slug}" if club_slug else base
+
+
 CORS_HEADERS_BASE = {
     "Access-Control-Allow-Headers": (
         "Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id, Accept"
@@ -144,10 +153,13 @@ def cors(view):
 @csrf_exempt
 @cors
 @_mcp_limits
-def mcp_entry(request, *args, **kwargs):
-    response = mcp_view(request, *args, **kwargs)
+def mcp_entry(request, slug=None):
+    club_slug = slug
+    if club_slug is not None and not Club.objects.filter(slug=club_slug).exists():
+        return HttpResponse("Unknown club.", status=404, content_type="text/plain")
+    response = mcp_view(request, club_slug=club_slug)
     if response.status_code == 401:
-        url = request.build_absolute_uri(RESOURCE_METADATA_PATH)
+        url = request.build_absolute_uri(resource_metadata_path(club_slug))
         response["WWW-Authenticate"] = build_bearer_challenge(request, resource_metadata_url=url)
     return response
 
@@ -214,7 +226,7 @@ def _dcr_key_registration(request, *args, **kwargs):
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         return f"user:{user.pk}"
-    return f"ip:{get_client_ip(request)}"
+    return f"ip:{client_limit_key(request)}"
 
 
 def _dcr_key_management(request, *args, client_id=None, **kwargs):
@@ -226,7 +238,7 @@ def _dcr_key_management(request, *args, client_id=None, **kwargs):
     )
     if owner_id:
         return f"user:{owner_id}"
-    return f"ip:{get_client_ip(request)}"
+    return f"ip:{client_limit_key(request)}"
 
 
 def dcr_rate_limit(key_func):
@@ -302,7 +314,16 @@ class ConsentView(AuthorizationView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
+        kwargs["club_slug"] = self._bound_slug()
         return kwargs
+
+    def _bound_slug(self):
+        request = self.request
+        if request.method == "POST":
+            resources = request.POST.get("resource", "").split()
+        else:
+            resources = request.GET.getlist("resource")
+        return bound_club_slug(request, resources)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -310,6 +331,10 @@ class ConsentView(AuthorizationView):
         redirect_uri = context.get("redirect_uri") or self.request.GET.get("redirect_uri")
         if not redirect_uri and application is not None:
             redirect_uri = application.default_redirect_uri
+        slug = self._bound_slug()
+        if slug:
+            context["bound_slug"] = slug
+            context["bound_club"] = Club.objects.filter(slug=slug).first()
         context["redirect_host"] = urlsplit(redirect_uri or "").hostname or ""
         registrant = getattr(application, "user", None)
         if registrant is not None and registrant.pk != self.request.user.pk:

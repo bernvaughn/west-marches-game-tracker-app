@@ -8,6 +8,27 @@
       <h2 class="h4">{% if entry %}{{ entry.label }}{% else %}No reward{% endif %}</h2>
       {% if entry.flavour %}<p><em>{{ entry.flavour }}</em></p>{% elif not entry.coins and not items %}<p><em>{{ result.builtin_flavour }}</em></p>{% endif %}
     </div>
+    {% if entry.coins or items %}
+    <div class="wm-downtime-rewards-reveal"{% if not spin %} data-fanfare{% endif %}>
+      <div data-wm-reveal>{% if items %}<ul class="wm-reward-grid">
+        {% for ei in items %}{% include "components/reward_card.html" with item=ei.item qty=ei.quantity %}{% endfor %}
+      </ul>{% endif %}</div>
+      {% if entry.coins %}{% include "components/reward_card.html" with coins_cp=entry.coins %}{% endif %}
+      {% if entry.coins and coin_after is not None %}
+      <div class="wm-downtime-purse" data-wm-purse data-wm-purse-announce="Your purse now holds {{ coin_after|coins_text }}.">
+        <span>Purse</span>
+        <span data-purse-before>{{ coin_before|default:0|coins }}</span>
+        <span aria-hidden="true">&rarr;</span>
+        <div data-wm-coins data-purse-before-cp="{{ coin_before }}" data-purse-after-cp="{{ coin_after }}" data-wm-coin-parts='{{ coin_after|coin_parts_json }}'>
+          <strong data-wm-coins-text>{{ coin_after|coins_text }}</strong>
+          <span data-wm-coin-wheels aria-hidden="true"></span>
+        </div>
+      </div>
+      {% endif %}
+      <div class="wm-open-controls" data-wm-fanfare-controls></div>
+      <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+    </div>
+    {% endif %}
     <div class="wm-reveal-gains" data-reveal-gains>
     <p>{% if entry.coins or items %}<strong>You earned:</strong>{% if entry.coins %} {{ entry.coins|coins }}{% if items %},{% endif %}{% endif %}{% for ei in items %} {{ ei.quantity }} x {% include "items/_item_name.html" with item=ei.item info=True %}{% if not forloop.last %},{% endif %}{% endfor %}{% else %}You earned nothing this time.{% endif %}</p>
     {% if used_not_spent %}<p>Used, not spent: {{ used_not_spent|join:", " }}</p>{% endif %}
@@ -25,6 +46,6 @@
   <p>{{ result.character.name }} now has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>
 </div>
 {% if not spin %}
-{% if next_job %}<p><a class="btn btn-primary" href="{% url 'downtime:play' club.slug %}">Take another job ({{ balance }} point{{ balance|pluralize }} left)</a></p>{% endif %}
+{% if next_job %}<p><a class="btn btn-primary wm-next-job-inline" href="{% url 'downtime:play' club.slug %}">Start another action ({{ balance }} point{{ balance|pluralize }} left)</a></p>{% endif %}
 {% next_todo result.character skip="downtime" %}
 {% endif %}

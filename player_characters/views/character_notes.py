@@ -5,12 +5,11 @@ and site admins who can see the inventory may read a note as plain text, but
 never edit it.
 """
 
-from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect
 
-from accounts.htmx import htmx_or_redirect, render_modal_or_page
+from accounts.htmx import in_place_or_redirect, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
@@ -20,6 +19,7 @@ from ..access import owns_character, require_inventory_access
 from ..forms_notes import NoteForm
 from ..models import Character
 from ..notes import NoteError, item_notes, set_note
+from ..sheet_context import mark_row_flash
 
 
 @club_member_required
@@ -50,11 +50,15 @@ def note(request, club_slug, pk, item_pk):
             except NoteError as exc:
                 form.add_error(None, str(exc))
             else:
-                if result is None:
-                    messages.success(request, f"Cleared note for {item}.")
-                else:
-                    messages.success(request, f"Saved note for {item}.")
-                return htmx_or_redirect(request, sheet_url)
+                verb = "Cleared" if result is None else "Saved"
+                if is_htmx(request):
+                    mark_row_flash(request, character, [item.pk])
+                return in_place_or_redirect(
+                    request,
+                    sheet_url,
+                    message=f"{verb} note for {item}.",
+                    events=("sheetInventoryChanged",),
+                )
     else:
         form = NoteForm(initial={"text": text})
     return render_modal_or_page(

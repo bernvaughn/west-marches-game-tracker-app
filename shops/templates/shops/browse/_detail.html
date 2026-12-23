@@ -2,7 +2,7 @@
 {% include "components/page_header.html" with title=shop.name %}
 {% if not is_open %}<p class="wm-shop-closed">{% include "components/badge.html" with status="warning" text="Closed" %}</p>{% endif %}
 {% if leave_notice %}<p class="{% if leave_notice.closing_soon %}wm-shop-closing-soon{% else %}wm-shop-leave-note{% endif %}" role="status">{{ leave_notice.label }}{% if leave_notice.closing_soon %} (until {{ leave_notice.date_text }}){% endif %}</p>{% endif %}
-<section class="wm-themed wm-theme-shops wm-shops-panel" aria-label="{{ shop.name }}">
+<section class="wm-themed wm-theme-shops wm-shops-panel wm-shops-panel--shop" aria-label="{{ shop.name }}">
 <div class="wm-shop-awning wm-themed-decor" aria-hidden="true"></div>
 <p class="wm-shop-sign wm-themed-decor" aria-hidden="true">{{ shop.name }}</p>
 <div class="wm-shop-banner wm-shop-banner--{{ shop.color }}{% if greeting %} wm-shop-banner--greets{% endif %}">
@@ -25,22 +25,17 @@
   {% endif %}
   <div class="wm-shop-actions">
     <div class="wm-shop-iconbar d-flex gap-2 justify-content-end">
-      {% if shop.description %}<button type="button" class="btn btn-outline-secondary wm-shop-about-toggle" aria-controls="shop-about" aria-expanded="true" aria-label="Shop description" title="Shop description" data-wm-tooltip>{% include "components/icon.html" with name="info-circle" %}</button>{% endif %}
+      {% if shop.description %}<button type="button" class="btn btn-outline-secondary wm-shop-about-toggle" aria-controls="shop-about" aria-expanded="true" aria-label="Shop description" title="Shop description" data-wm-tooltip>{% include "components/icon.html" with name="info-circle" %}<span class="wm-shop-icon-label" aria-hidden="true">About</span></button>{% endif %}
       {% shop_switcher club shop %}
-      <a class="btn btn-outline-secondary" href="{% url 'shops:index' club.slug %}" aria-label="Leave the shop" title="Leave the shop" data-wm-tooltip>{% include "components/icon.html" with name="box-arrow-left" %}</a>
+      <a class="btn btn-outline-secondary" href="{% url 'shops:index' club.slug %}" aria-label="Leave the shop" title="Leave the shop" data-wm-tooltip>{% include "components/icon.html" with name="box-arrow-left" %}<span class="wm-shop-icon-label" aria-hidden="true">Leave</span></a>
     </div>
   </div>
 </div>
 <div class="wm-shop-toolbar">
   {% if rows %}
-    {% if view_mode == "shelves" %}
-  <a class="btn btn-outline-secondary wm-shelf-view-switch" href="{% url 'shops:detail' club.slug shop.id %}?view=table" role="button">Show table</a>
-  <span class="wm-shop-status" role="status">Showing shelves</span>
-    {% else %}
-  <a class="btn btn-outline-secondary wm-shelf-view-switch" href="{% url 'shops:detail' club.slug shop.id %}?view=shelves" role="button">Show shelves</a>
-  <span class="wm-shop-status" role="status">Showing table</span>
-    {% endif %}
+    {% include "shops/browse/_view_switch.html" %}
   {% endif %}
+  <a class="btn btn-outline-secondary wm-shop-sell-jump" href="#your-inventory">Sell</a>
   {% if rows|length >= 10 %}
   <div class="wm-shop-search-field">
     <label class="wm-shop-search-label" for="shop-stock-q">Search</label>

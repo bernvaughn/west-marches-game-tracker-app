@@ -1,0 +1,3 @@
+summary = "Game masters and club admins see each member's last visit and unspent downtime points on the People page, and can sort by either."
+audience = "gm"
+stories = ["U1014"]

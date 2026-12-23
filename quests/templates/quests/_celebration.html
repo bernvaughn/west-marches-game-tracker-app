@@ -1,0 +1,49 @@
+{% load next_todo_tags %}
+<section class="wm-quest-celebration" aria-labelledby="quest-celebration-title">
+  <div data-fanfare data-container-icon="📜">
+    {% if celebration.quests|length > 1 %}
+    <h2 id="quest-celebration-title">{{ celebration.quests|length }} quests complete</h2>
+    <p>{{ celebration.character }} turned them in.</p>
+    <ul class="wm-quest-celebration-list">
+      {% if celebration.quest_lines %}
+      {% for line in celebration.quest_lines %}
+      <li><strong>{{ line.name }}</strong>: {{ line.gave }}</li>
+      {% endfor %}
+      {% else %}
+      {% for name in celebration.quests %}
+      <li><strong>{{ name }}</strong></li>
+      {% endfor %}
+      {% endif %}
+    </ul>
+    {% else %}
+    <h2 id="quest-celebration-title" title="{{ celebration.quest }}">Quest complete: {{ celebration.quest }}</h2>
+    <p>{{ celebration.character }} turned it in.</p>
+    {% endif %}
+    <span class="wm-fanfare-container-icon">📜</span>
+    {% if celebration.rows %}
+    <div data-wm-reveal>
+      <ul>
+        {% for row in celebration.rows %}
+        <li data-wm-reveal-item><span aria-hidden="true">{{ row.symbol }}</span>{{ row.label }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    <div data-wm-reveal>
+      <ul class="wm-reward-grid">
+        {% for card in celebration.cards %}
+        {% include "components/reward_card.html" with item=card.item qty=card.qty %}
+        {% endfor %}
+        {% if celebration.points %}
+        {% include "components/reward_card.html" with name=celebration.points_name symbol="⏳" qty=celebration.points tier="plain" %}
+        {% endif %}
+      </ul>
+    </div>
+    {% if celebration.coins %}
+    {% include "components/reward_card.html" with coins_cp=celebration.coins %}
+    {% endif %}
+    {% endif %}
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+  {% next_todo character %}
+</section>

@@ -54,19 +54,19 @@ def _subtitle(html):
 
 @pytest.mark.django_db
 def test_dashboard_stats_use_grid_without_xp(club, player, character, login):
-    """Without XP there are four stats, all children of .wm-dashboard-stats, no col-md-3."""
+    """Without XP or junk there are two stats, all children of .wm-dashboard-stats, no col-md-3."""
     c = login(player)
     resp = _dashboard(c, club.slug)
     assert resp.status_code == 200
     html = resp.content.decode()
     assert "col-md-3" not in html
-    assert html.count('class="wm-dashboard-stat"') == 4
+    assert html.count('class="wm-dashboard-stat"') == 2
     assert "wm-dashboard-stats" in html
 
 
 @pytest.mark.django_db
 def test_dashboard_stats_include_xp_in_grid(club, player, character, login):
-    """With XP set, XP joins the grid as a fifth stat, none orphaned."""
+    """With XP set, XP joins the grid as a third stat, none orphaned."""
     character.xp = 1250
     character.save(update_fields=["xp"])
     c = login(player)
@@ -74,7 +74,7 @@ def test_dashboard_stats_include_xp_in_grid(club, player, character, login):
     assert resp.status_code == 200
     html = resp.content.decode()
     assert "col-md-3" not in html
-    assert html.count('class="wm-dashboard-stat"') == 5
+    assert html.count('class="wm-dashboard-stat"') == 3
     assert "1,250" in html
 
 
@@ -112,14 +112,14 @@ def test_dashboard_spend_button_is_outline(club, player, character, action, entr
 
 @pytest.mark.django_db
 def test_dashboard_spend_confirm_primary_button(club, player, character, action, entries, login):
-    """Spend confirm "Take the job" is a primary button, not wm-chalk-button."""
+    """Spend confirm "Start" is a primary button, not wm-chalk-button."""
     downtime_services.award(character, 1, note="test", by=player)
     c = login(player)
     spend_url = f"/c/{club.slug}/accounts/dashboard/partial/downtime_spend/{action.pk}/"
     resp = c.get(spend_url, HTTP_HX_REQUEST="true")
     assert resp.status_code == 200
     body = resp.content.decode()
-    assert "Take the job" in body
+    assert ">Start<span" in body
     assert "btn btn-primary" in body
     assert "wm-chalk-button" not in body
 

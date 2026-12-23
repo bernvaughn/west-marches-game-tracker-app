@@ -2,8 +2,10 @@
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
-from django.contrib.sessions.models import Session
+from django.contrib.auth.password_validation import (
+    password_validators_help_text_html,
+    validate_password,
+)
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import redirect, render
@@ -12,12 +14,13 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.passwords import save_password_history
 from accounts.signals import EMAIL_RESET, send_password_set
+from mail.sessions import end_all_sessions
 from mail.sign_in_links import (
     NO_EMAIL_MESSAGE,
-    email_unavailable,
     rate_limited_response,
     send_password_reset_link,
     send_sign_in_link,
+    site_email_off,
 )
 from mail.tokens import consume, peek
 
@@ -27,7 +30,8 @@ User = get_user_model()
 NEUTRAL_MESSAGE = (
     "If an account exists for that address, we have emailed it a link. "
     "A password reset link works for 1 hour. "
-    "A link to set a first password works for 7 days."
+    "A link to set a first password works for 7 days. "
+    "No email after a few minutes? Ask a club admin for a temporary password."
 )
 
 
@@ -44,8 +48,8 @@ def forgot_password(request):
     if limited is not None:
         return limited
 
-    # Check the typed address itself, so the answer reveals nothing about accounts
-    if email_unavailable(email):
+    # Only the site-wide switch changes the answer. A suppressed address stays neutral.
+    if site_email_off():
         return render(request, "mail/forgot_password.html", {"error": NO_EMAIL_MESSAGE})
 
     # Look up user case-insensitively
@@ -76,7 +80,11 @@ def reset_password(request, token):
         return response
 
     if request.method == "GET":
-        ctx = {"valid": True, "token": token}
+        ctx = {
+            "valid": True,
+            "password_rules": password_validators_help_text_html(),
+            "token": token,
+        }
         response = render(request, "mail/reset_password.html", ctx)
         add_never_cache_headers(response)
         return response
@@ -86,7 +94,12 @@ def reset_password(request, token):
     confirm = request.POST.get("confirm", "")
 
     if password != confirm:
-        ctx = {"valid": True, "token": token, "error": "Passwords do not match."}
+        ctx = {
+            "valid": True,
+            "password_rules": password_validators_help_text_html(),
+            "token": token,
+            "error": "Passwords do not match.",
+        }
         response = render(request, "mail/reset_password.html", ctx)
         add_never_cache_headers(response)
         return response
@@ -97,7 +110,12 @@ def reset_password(request, token):
     except ValidationError as e:
         # Deduplicate messages while preserving order
         error = " ".join(dict.fromkeys(e.messages))
-        ctx = {"valid": True, "token": token, "error": error}
+        ctx = {
+            "valid": True,
+            "password_rules": password_validators_help_text_html(),
+            "token": token,
+            "error": error,
+        }
         response = render(request, "mail/reset_password.html", ctx)
         add_never_cache_headers(response)
         return response
@@ -126,23 +144,7 @@ def reset_password(request, token):
     send_password_set(user, EMAIL_RESET)
 
     # Sign out all other sessions for this user
-    _sign_out_other_sessions(user)
+    end_all_sessions(user)
 
     messages.success(request, "Your password has been reset. You can now sign in.")
     return redirect("login")
-
-
-def _sign_out_other_sessions(user):
-    """Delete all Session rows for the given user."""
-    # Decode sessions and find those belonging to this user
-    user_id_str = str(user.pk)
-    sessions_to_delete = []
-    for session in Session.objects.all():
-        try:
-            decoded = session.get_decoded()
-            if decoded.get("_auth_user_id") == user_id_str:
-                sessions_to_delete.append(session.session_key)
-        except Exception:
-            continue
-    if sessions_to_delete:
-        Session.objects.filter(session_key__in=sessions_to_delete).delete()

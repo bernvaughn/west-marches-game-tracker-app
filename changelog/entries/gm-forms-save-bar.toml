@@ -1,0 +1,3 @@
+summary = "On a phone, Save stays at the bottom of the screen on award loot, downtime points and the item form. You no longer scroll to the end to save."
+audience = "gm"
+stories = ["U998"]

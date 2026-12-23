@@ -1,10 +1,10 @@
 {% comment %}Player notices strip on the character sheet: undismissed notices for the character's owner.{% endcomment %}
 {% if notices %}
 <div class="wm-sheet-notices no-print mb-3">
-  <h6 class="wm-sheet-box-title">
+  <h2 class="wm-sheet-box-title fw-semibold">
     {% include "components/icon.html" with name="bell" label="Notices" %}
     Notices
-  </h6>
+  </h2>
   <ul class="list-group list-group-flush small">
     {% for notice in notices %}
     <li

@@ -2,16 +2,20 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.htmx import is_htmx
+from accounts.htmx import hx_response, is_htmx, set_hx_headers
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from core.redirects import safe_next_url
 
+from ..hooks_calendar import _next_session_ctx
+from ..hooks_rsvp import _rsvp_section_context
 from ..models import PlayerRSVP, PlaySession
 from ..rsvp_awards import pay_due_rsvp_points
 from ..rsvp_forms import RsvpForm, rsvp_refusal
@@ -29,7 +33,7 @@ def rsvp_set(request, club_slug, pk):
 
     Returns:
         - HTMX: re-renders the RSVP section fragment (swap #rsvp-section outerHTML),
-          regardless of the `next` parameter
+          or the dashboard card wrapper when HX-Target is coming-up-rsvp-<pk>
         - Regular: redirects to next (if safe) or session detail
     """
     session = club_get_object_or_404(request, PlaySession, pk=pk)
@@ -42,7 +46,9 @@ def rsvp_set(request, club_slug, pk):
     # Validate form
     form = RsvpForm(request.POST, club=session.club)
     if not form.is_valid():
-        return HttpResponseBadRequest("Invalid RSVP answer.")
+        return HttpResponseBadRequest(
+            "Your RSVP did not save. Reload the page and pick your answer again."
+        )
 
     answer = form.cleaned_data["answer"]
     target_member = form.cleaned_data.get("member") or membership
@@ -65,16 +71,30 @@ def rsvp_set(request, club_slug, pk):
     next_url = safe_next_url(request, form.cleaned_data.get("next"))
 
     if is_htmx(request):
-        # Re-render the RSVP section fragment for any HTMX request,
-        # whatever `next` says. `next` only drives non-HTMX redirects.
-        from django.http import HttpResponse
-        from django.template.loader import render_to_string
-
-        from ..hooks_rsvp import _rsvp_section_context
-
-        context = _rsvp_section_context(request, session)
-        html = render_to_string("play_sessions/_rsvp_section.html", context, request=request)
-        return HttpResponse(html)
+        # `next` only drives non-HTMX redirects. The dashboard card names its
+        # own wrapper as the target; every other HTMX post gets the section.
+        trigger = {
+            "toast": {"message": "Your RSVP has been saved.", "type": "success"},
+            "rsvpChanged": True,
+        }
+        card_id = f"coming-up-rsvp-{session.pk}"
+        if request.headers.get("HX-Target") == card_id:
+            ctx = _next_session_ctx(request, session.club, membership)
+            row = next((r for r in ctx["coming_up"] if r["id"] == session.pk), None)
+            if row is None or not row.get("can_rsvp"):
+                fallback = next_url or reverse(
+                    "play_sessions:session_detail", args=[club_slug, session.pk]
+                )
+                return hx_response(redirect=fallback, trigger=trigger)
+            html = render_to_string(
+                "play_sessions/_coming_up_rsvp.html",
+                {"session": row, "club": session.club, "rsvp_next": ctx["rsvp_next"]},
+                request=request,
+            )
+        else:
+            context = _rsvp_section_context(request, session)
+            html = render_to_string("play_sessions/_rsvp_section.html", context, request=request)
+        return set_hx_headers(HttpResponse(html), trigger=trigger)
 
     # Use a toast when the redirect has an anchor so the confirmation
     # stays in view after the browser jumps to the card.

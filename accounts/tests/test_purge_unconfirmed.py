@@ -88,3 +88,17 @@ def test_job_runner_runs_it():
     _user("old@example.com", 8)
     dict(registered_jobs())["purge_unconfirmed_accounts"]()
     assert not User.objects.filter(email="old@example.com").exists()
+
+
+@pytest.mark.story("U950")
+def test_apply_deletes_old_account_after_refused_offer(club):
+    from accounts import invites
+    from accounts.invites import InviteError
+
+    admin = _user("admin@example.com")
+    old = _user("old@example.com", days=8)
+    with pytest.raises(InviteError):
+        invites.offer_by_email(club, old.email, created_by=admin)
+    _run("--apply")
+    assert not User.objects.filter(pk=old.pk).exists()
+    assert User.objects.filter(pk=admin.pk).exists()

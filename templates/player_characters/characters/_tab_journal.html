@@ -1,0 +1,19 @@
+{% load coins character_tags %}
+<div role="tabpanel" id="sheet-tab-journal-panel" aria-labelledby="sheet-tab-journal" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "journal" and not t.active %} hidden{% endif %}{% endfor %}>
+  <section class="wm-sheet-box wm-sheet-full wm-sheet-ledger-box" aria-labelledby="sheet-ledger">
+    <h2 class="wm-sheet-box-title" id="sheet-ledger">Recent history</h2>
+    {% if recent_entries %}
+    <ul class="wm-sheet-ledger">
+    {% for e in recent_entries %}
+      <li><span class="wm-sheet-date">{{ e.date|date }}</span> {{ e.get_kind_display }}:
+        {% for line in e.lines.all %}{% if line.item %}{{ line|signed_units }} {% include "items/_item_name.html" with item=line.item %}{% endif %}{% if line.coins %}{% if line.coins > 0 %}+{% endif %}{{ line.coins|coins }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+      </li>
+    {% endfor %}
+    </ul>
+    {% else %}
+    {% include "components/empty_state.html" with compact=True text="No history yet. Coin and item changes show here." %}
+    {% endif %}
+    <a class="no-print" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">See all history</a>
+  </section>
+  {% sheet_sections tab="journal" %}
+</div>

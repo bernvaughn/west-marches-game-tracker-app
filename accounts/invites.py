@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from .models import ClubInviteLink, JoinRequest, Membership, User, WhitelistEntry
 from .passwords import get_or_create_member
-from .plan_limits import require_room
+from .plan_limits import LimitReached, require_room
 
 LINK_DAYS = (1, 7, 30)
 DEFAULT_LINK_DAYS = 7
@@ -30,7 +30,7 @@ def links_enabled():
     return not settings.DEMO_MODE
 
 
-def create_link(club, *, created_by, days=DEFAULT_LINK_DAYS, label=""):
+def create_link(club, *, created_by, days=DEFAULT_LINK_DAYS, label="", auto_approve=False):
     if not links_enabled():
         raise InviteError("Invite links are off in the demo.")
     if days not in LINK_DAYS:
@@ -39,8 +39,15 @@ def create_link(club, *, created_by, days=DEFAULT_LINK_DAYS, label=""):
         club=club,
         created_by=created_by,
         label=(label or "").strip(),
+        auto_approve=bool(auto_approve),
         expires_at=timezone.now() + timedelta(days=days),
     )
+
+
+def set_auto_approve(link, on):
+    link.auto_approve = bool(on)
+    link.save(update_fields=["auto_approve"])
+    return link
 
 
 def disable_link(link):
@@ -118,6 +125,29 @@ def approve(join_request, *, by):
     return membership
 
 
+def auto_approve(user, club):
+    """Approve the person's pending link request when the link allows it.
+
+    Returns the approved JoinRequest, or None when the request stays pending.
+    """
+    jr = (
+        JoinRequest.objects.filter(club=club, user=user, source=Source.LINK, status=Status.PENDING)
+        .select_related("link", "club")
+        .first()
+    )
+    if jr is None or jr.link is None or not jr.link.auto_approve:
+        return None
+    if not jr.link.is_live() or jr.club.is_archived:
+        return None
+    if jr.is_game_master or jr.is_club_admin:
+        return None
+    try:
+        approve(jr, by=None)
+    except (LimitReached, InviteError):
+        return None
+    return jr
+
+
 def decline(join_request, *, by):
     with transaction.atomic():
         jr = JoinRequest.objects.select_for_update().get(pk=join_request.pk)
@@ -149,14 +179,15 @@ def offer_by_email(
         raise InviteError("No account uses that email.")
     if _is_member(club, user):
         raise InviteError("That person is already in this club.")
+    if user.email_unconfirmed_since is not None:
+        raise InviteError(
+            "That person has not confirmed their email yet. Ask them to open the link in the "
+            "confirmation email, then add them again."
+        )
     with transaction.atomic():
         _expire_stale_offers(club, user)
         pending = JoinRequest.objects.filter(club=club, user=user, status=Status.PENDING).first()
         if pending is not None and pending.source == Source.LINK:
-            if user.email_unconfirmed_since is not None:
-                raise InviteError(
-                    "That person asked to join and has not confirmed their email yet."
-                )
             raise InviteError("That person asked to join. Approve it on Waiting to join.")
         require_room(club, "players")
         expires_at = timezone.now() + timedelta(days=OFFER_DAYS)
@@ -194,12 +225,15 @@ def _check_offer(offer, user):
 
 
 def accept_offer(offer, user):
+    from play_sessions.new_character_points import grant_new_character_points
     from player_characters.models import Character
     from player_characters.xp_levels import base_xp
 
     expired = False
     with transaction.atomic():
         locked = JoinRequest.objects.select_for_update().select_related("club").get(pk=offer.pk)
+        if User.objects.filter(pk=user.pk, email_unconfirmed_since__isnull=False).exists():
+            raise InviteError("Confirm your email first. Open the link in the confirmation email.")
         if _check_offer(locked, user):
             membership, _ = get_or_create_member(
                 locked.club,
@@ -210,13 +244,14 @@ def accept_offer(offer, user):
             if locked.character_name:
                 require_room(locked.club, "characters")
                 level = locked.club.starting_level if locked.club.require_starting_level else None
-                Character.objects.create(
+                character = Character.objects.create(
                     club=locked.club,
                     owner=membership,
                     name=locked.character_name,
                     level=level,
                     xp=base_xp(level),
                 )
+                grant_new_character_points(character, user)
             _decide(locked, Status.APPROVED, user)
             offer.status = locked.status
             return membership

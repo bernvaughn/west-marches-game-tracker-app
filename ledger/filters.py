@@ -36,11 +36,13 @@ class LedgerFilterForm(forms.Form):
 
     downtime = forms.BooleanField(required=False, label="Downtime only")
 
-    def __init__(self, data, club):
+    def __init__(self, data, club, show_email=False):
         super().__init__(data or None)
         self.fields["character"].queryset = Character.objects.for_club(club).order_by("name", "id")
         self.fields["player"].queryset = Membership.objects.filter(club=club).select_related("user")
-        self.fields["player"].label_from_instance = lambda m: m.user.display_name or m.user.email
+        self.fields["player"].label_from_instance = lambda m: (
+            (m.user.display_name or m.user.email) if show_email else str(m.user)
+        )
         self.fields["item"].queryset = Item.objects.for_club(club).order_by("name", "id")
         self.fields["item_name"].widget.attrs["placeholder"] = "Part of a name"
         users = get_user_model().objects.filter(
@@ -48,7 +50,9 @@ class LedgerFilterForm(forms.Form):
             | Q(pk__in=LedgerEntry.objects.for_club(club).values("created_by"))
         )
         self.fields["recorded_by"].queryset = users.distinct().order_by("display_name", "id")
-        self.fields["recorded_by"].label_from_instance = lambda u: u.display_name or u.email
+        self.fields["recorded_by"].label_from_instance = lambda u: (
+            (u.display_name or u.email) if show_email else str(u)
+        )
         self.fields["recorded_by"].label = "Recorded by"
         self.fields["date_from"].label = "From"
         self.fields["date_to"].label = "To"

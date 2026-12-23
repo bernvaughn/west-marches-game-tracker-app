@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import CharacterSpell, CharacterSpellChange, FeatureSpell, Spell
+from .models import CharacterSpell, CharacterSpellChange, FeatureSpell, Spell, SpellSwapOffer
 
 
 @admin.register(Spell)
@@ -31,4 +31,13 @@ class CharacterSpellChangeAdmin(admin.ModelAdmin):
     list_filter = ["action"]
     search_fields = ["character__name", "spell_name"]
     raw_id_fields = ["character", "spell", "by"]
+    list_select_related = ["character"]
+
+
+@admin.register(SpellSwapOffer)
+class SpellSwapOfferAdmin(admin.ModelAdmin):
+    list_display = ["character", "source_label", "class_level", "pool", "state", "created_at"]
+    list_filter = ["state", "pool"]
+    search_fields = ["character__name"]
+    raw_id_fields = ["character", "closed_by"]
     list_select_related = ["character"]

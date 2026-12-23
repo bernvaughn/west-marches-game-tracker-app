@@ -40,6 +40,7 @@ def hub(request, club_slug, pk):
             "progress": progress,
             "current": progress.step.key if progress.step else None,
             "all_required_done": progress.left == 0,
+            "class_hint": setup.needs_class_for_gear(character),
         },
     )
 

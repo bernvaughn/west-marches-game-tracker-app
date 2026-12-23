@@ -6,9 +6,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.features import feature_enabled
 from accounts.htmx import hx_response, is_htmx
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404
+from core.whats_new import badge, local_day, opened_on, since_day
+from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientItems, available_items
@@ -87,6 +90,10 @@ def index(request, club_slug):
         .prefetch_related("requirements__item", "rewards__item")
         .annotate(done=Count("completions"))
     )
+    club = request.club
+    club_today = local_day(club, timezone.now())
+    membership = getattr(request, "membership", None)
+    since = since_day(membership, club)
     board, taken_down = [], []
     blocked = life.buy_block_reason(character) if character is not None else None
     lock_reason = life.inventory_lock_reason(character) if character is not None else ""
@@ -108,6 +115,9 @@ def index(request, club_slug):
             elif q.stamp == "ready" and lock_active:
                 q.lock_reason = blocked
                 q.lock_url = lock_url
+            q.whats_new_badge = badge(
+                opened_on(q, club), q.end_date, since, club_today, done=q.stamp == "done"
+            )
             # Add Find in town URL for quests
             q.find_in_town_url = (
                 reverse("shops:index", args=[request.club.slug]) + f"#town-quest-{q.pk}"
@@ -138,6 +148,8 @@ def index(request, club_slug):
     celebration = request.session.pop("quest_celebration", None)
     if celebration and celebration.get("club") != request.club.slug:
         celebration = None
+    if celebration and "rows" not in celebration:
+        celebration = _with_cards(request.club, celebration)
     return render(
         request,
         "quests/index.html",
@@ -240,13 +252,62 @@ def _reward_rows(quest):
     return rows
 
 
+def _celebration_rewards(quests, club):
+    """Reward ids and numbers for the celebration: coins (cp), [[item_id, qty]], points."""
+    coins = 0
+    items = {}
+    points = 0
+    for quest in quests:
+        for rw in quest.rewards.all():
+            coins += max(rw.coins, 0)
+            if rw.item_id and rw.quantity > 0:
+                items[rw.item_id] = items.get(rw.item_id, 0) + rw.quantity
+            points += rw.downtime_points
+    if not feature_enabled(club, "downtime"):
+        points = 0
+    return {"coins": coins, "items": [[pk, qty] for pk, qty in items.items()], "points": points}
+
+
+def _with_cards(club, celebration):
+    """Load the items of a stored celebration. Skip an item that no longer exists.
+
+    Returns None when nothing is left to show.
+    """
+    wanted = {pk: qty for pk, qty in celebration.get("items", [])}
+    found = Item.objects.in_bulk(list(wanted)) if wanted else {}
+    cards = [
+        {"item": found[pk], "qty": qty}
+        for pk, qty in wanted.items()
+        if pk in found and found[pk].club_id == club.pk
+    ]
+    points = celebration.get("points", 0)
+    coins = celebration.get("coins", 0)
+    if not (cards or points or coins):
+        return None
+    return {
+        **celebration,
+        "cards": cards,
+        "points_name": "Downtime point" if points == 1 else "Downtime points",
+    }
+
+
+def _board_answer(message, level):
+    """Answer a board turn-in in place: a toast, then the board reloads itself."""
+    return hx_response(
+        trigger={"toast": {"message": message, "type": level}, "questCompleted": True}
+    )
+
+
 @club_member_required
 @require_POST
 def turn_in(request, club_slug, pk):
     quest = club_get_object_or_404(request, Quest, pk=pk)
     detail_url = redirect("quests:detail", club_slug=request.club.slug, pk=pk)
     character = selected_character(request)
+    in_place = is_htmx(request) and request.POST.get("from") == "board"
     if character is None:
+        if in_place:
+            return _board_answer("You have no character in this club.", "danger")
         messages.error(request, "You have no character in this club.")
         return detail_url
 
@@ -258,23 +319,35 @@ def turn_in(request, club_slug, pk):
     try:
         services.turn_in(quest, character, request.user)
     except InsufficientItems:
-        messages.error(request, _missing_text(services.missing_items(quest, character)))
+        text = _missing_text(services.missing_items(quest, character))
+        if in_place:
+            return _board_answer(text, "danger")
+        messages.error(request, text)
     except services.QuestNotLive as e:
+        if in_place:
+            return _board_answer(str(e), "danger")
         messages.error(request, str(e))
         return redirect("quests:index", club_slug=request.club.slug)
     except services.QuestError as e:
+        if in_place:
+            return _board_answer(str(e), "danger")
         messages.error(request, str(e))
     else:
         # Success!
         toast_message = f"✦ {character.name} completed {quest.name}! Reward: {reward_summary}"
 
-        if rows:
+        rewards = _celebration_rewards([quest], request.club)
+        if rows or rewards["points"]:
             request.session["quest_celebration"] = {
                 "club": request.club.slug,
                 "quest": quest.name,
                 "character": character.name,
-                "rows": rows,
+                **rewards,
             }
+
+        if in_place:
+            # The board reloads itself and brings the celebration panel with it.
+            return _board_answer(toast_message, "success")
 
         if is_htmx(request):
             # HTMX request: return 204 with HX-Redirect and HX-Trigger.
@@ -303,17 +376,24 @@ def turn_in(request, club_slug, pk):
 def turn_in_all(request, club_slug):
     character = selected_character(request)
     index_url = reverse("quests:index", args=[club_slug])
+    htmx = is_htmx(request)
     if character is None:
+        if htmx:
+            return _board_answer("You have no character in this club.", "danger")
         messages.error(request, "You have no character in this club.")
         return redirect(index_url)
 
     blocked = life.buy_block_reason(character)
     if blocked:
+        if htmx:
+            return _board_answer(blocked, "danger")
         messages.error(request, blocked)
         return redirect(index_url)
 
     completed, failed = services.turn_in_all(character, request.user)
     if not completed and not failed:
+        if htmx:
+            return _board_answer("No quests are ready to turn in.", "danger")
         messages.error(request, "No quests are ready to turn in.")
         return redirect(index_url)
 
@@ -322,40 +402,39 @@ def turn_in_all(request, club_slug):
 
     if completed:
         # One toast listing every quest with its rewards.
-        parts = []
-        all_rows = []
+        quest_lines = []
         for quest in completed:
             rows = _reward_rows(quest)
-            all_rows.extend(rows)
             labels = [row["label"] for row in rows]
             reward_summary = ", ".join(labels) if labels else "no reward"
-            parts.append(f"{quest.name} ({reward_summary})")
-        toast_message = f"✦ {character.name} turned in {len(completed)} quests: " + ", ".join(parts)
-        messages.success(request, toast_message, extra_tags="toast-success")
+            quest_lines.append({"name": quest.name, "gave": reward_summary})
+        # The celebration panel lists each quest and reward, so the toast stays short
+        # and never covers a reward card on a phone.
+        toast_message = f"✦ {character.name} turned in {len(completed)} quests."
+        if not htmx:
+            messages.success(request, toast_message, extra_tags="toast-success")
 
         # Set ONE celebration for the fanfare panel.
-        request.session["quest_celebration"] = {
-            "club": request.club.slug,
-            "quests": names,
-            "quest": quests_joined,
-            "character": character.name,
-            "rows": all_rows,
-        }
+        rewards = _celebration_rewards(completed, request.club)
+        if rewards["coins"] or rewards["items"] or rewards["points"]:
+            request.session["quest_celebration"] = {
+                "club": request.club.slug,
+                "quests": names,
+                "quest_lines": quest_lines,
+                "quest": quests_joined,
+                "character": character.name,
+                **rewards,
+            }
+
+    if htmx:
+        failures = "; ".join(f"{quest.name}: {reason}" for quest, reason in failed)
+        if failed:
+            return _board_answer(f"{toast_message} Could not turn in: {failures}", "warning")
+        return _board_answer(toast_message, "success")
 
     # Name each failed quest.
     for quest, reason in failed:
         messages.error(request, f"{quest.name}: {reason}")
-
-    if is_htmx(request):
-        trigger = {
-            "questCompleted": True,
-        }
-        if completed:
-            trigger["toast"] = {
-                "message": toast_message,
-                "type": "success",
-            }
-        return hx_response(redirect=index_url, trigger=trigger)
 
     if failed:
         messages.error(

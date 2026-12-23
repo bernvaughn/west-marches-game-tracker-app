@@ -68,3 +68,14 @@ def test_reward_delta_reads_coins_items_and_no_reward():
 @pytest.mark.story("D11")
 def test_forced_roll_snippet_is_valid_python():
     compile(FORCE_CLOSE_ROLL.replace("__PK__", "1"), "<force_close_roll>", "exec")
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    from scripts.flow_checks.flow_4_downtime import parse_coins, reward_delta
+
+    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
+        assert parse_coins([text]) == 6000
+    expected = reward_delta("1 gp 5 sp, 2 x Sweet roll")
+    assert expected[0] == 150
+    assert reward_delta("1 gpgold pieces 5 spsilver pieces, 2 x Sweet roll") == expected

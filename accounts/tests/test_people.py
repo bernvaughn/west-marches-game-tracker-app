@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from accounts import passwords
 from accounts.models import JoinRequest, Membership, User, WhitelistEntry
+from downtime.models import DowntimePointEntry
 from mail.models import EmailMessage
 from player_characters.models import Character
 
@@ -140,6 +141,13 @@ def test_character_name_creates_owned_character(club, club_admin, login):
     m = Membership.objects.get(user__email="n@example.com", club=club)
     c = Character.objects.get(name="Borin")
     assert c.club == club and c.owner == m
+
+
+@pytest.mark.story("U919")
+def test_character_name_gives_starting_points(club, club_admin, login):
+    login(club_admin).post(wl(club), {"email": "n@example.com", "character_name": "Borin"})
+    entry = DowntimePointEntry.objects.get(character__name="Borin")
+    assert entry.delta == 2 and entry.created_by == club_admin
 
 
 @pytest.mark.story("U20")

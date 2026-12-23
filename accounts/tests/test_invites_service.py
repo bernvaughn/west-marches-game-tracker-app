@@ -9,6 +9,7 @@ from accounts import invites
 from accounts.invites import InviteError
 from accounts.models import ClubInviteLink, JoinRequest, Membership, User
 from accounts.plan_limits import LimitReached
+from downtime.models import DowntimePointEntry
 from player_characters.models import Character
 
 pytestmark = pytest.mark.django_db
@@ -275,6 +276,15 @@ def test_accept_offer_makes_member_and_character(club, club_admin):
     assert offer.status == "approved" and offer.decided_by == user
 
 
+@pytest.mark.story("U919")
+def test_accept_offer_gives_the_character_starting_points(club, club_admin):
+    user = make_user()
+    offer = invites.offer_by_email(club, user.email, created_by=club_admin, character_name="Hero")
+    invites.accept_offer(offer, user)
+    entry = DowntimePointEntry.objects.get(character__name="Hero", character__club=club)
+    assert entry.delta == 2 and entry.created_by == user
+
+
 @pytest.mark.story("U558")
 def test_accept_checks_player_limit(club, club_admin):
     free_club(club)
@@ -364,3 +374,115 @@ def test_stub_urls_resolve_and_404(club, club_admin_client):
             assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 200, name
         else:
             assert club_admin_client.get(reverse(name, kwargs=args)).status_code == 404, name
+
+
+# --- confirmed email for offers (U950) ---
+
+D10 = "has not confirmed their email yet"
+
+
+def _unconfirm(user):
+    user.email_unconfirmed_since = timezone.now()
+    user.save(update_fields=["email_unconfirmed_since"])
+
+
+@pytest.mark.story("U950")
+def test_offer_refused_for_unconfirmed_account(club, club_admin):
+    user = make_user()
+    _unconfirm(user)
+    with pytest.raises(InviteError, match=D10):
+        invites.offer_by_email(club, user.email, created_by=club_admin, is_club_admin=True)
+    assert not JoinRequest.objects.filter(club=club, user=user).exists()
+
+
+@pytest.mark.story("U950")
+def test_offer_refresh_refused_once_unconfirmed(club, club_admin):
+    user = make_user()
+    invites.offer_by_email(club, user.email, created_by=club_admin)
+    _unconfirm(user)
+    user.refresh_from_db()
+    with pytest.raises(InviteError, match=D10):
+        invites.offer_by_email(club, user.email, created_by=club_admin, is_club_admin=True)
+    assert not JoinRequest.objects.get(club=club, user=user).is_club_admin
+
+
+@pytest.mark.story("U950")
+def test_accept_refused_while_unconfirmed_even_with_stale_user(club, club_admin):
+    user = make_user()
+    offer = invites.offer_by_email(club, user.email, created_by=club_admin, is_club_admin=True)
+    stale = User.objects.get(pk=user.pk)
+    _unconfirm(user)
+    with pytest.raises(InviteError, match="Confirm your email first"):
+        invites.accept_offer(offer, stale)
+    assert not Membership.objects.filter(club=club, user=user).exists()
+    offer.refresh_from_db()
+    assert offer.status == JoinRequest.Status.PENDING
+
+
+@pytest.mark.story("U950")
+def test_confirmed_account_offer_and_accept_work(club, club_admin):
+    user = make_user()
+    offer = invites.offer_by_email(club, user.email, created_by=club_admin)
+    invites.accept_offer(offer, user)
+    assert Membership.objects.filter(club=club, user=user).exists()
+    with pytest.raises(InviteError, match="No account uses that email."):
+        invites.offer_by_email(club, "nobody@example.com", created_by=club_admin)
+
+
+# --- automatic approval (U926) ---
+
+
+def _auto_request(club, admin, **kw):
+    link = make_link(club, admin, auto_approve=True)
+    user = make_user()
+    invites.request_to_join(link, user)
+    return link, user
+
+
+@pytest.mark.story("U926")
+def test_auto_approve_makes_a_player(club, club_admin):
+    _, user = _auto_request(club, club_admin)
+    jr = invites.auto_approve(user, club)
+    assert jr.status == JoinRequest.Status.APPROVED
+    assert jr.decided_by is None
+    member = Membership.objects.get(club=club, user=user)
+    assert not member.is_game_master
+    assert not member.is_club_admin
+    assert invites.auto_approve(user, club) is None
+
+
+@pytest.mark.story("U926")
+def test_auto_approve_leaves_plain_off_and_expired_links_pending(club, club_admin):
+    cases = []
+    plain = make_link(club, club_admin)
+    off = make_link(club, club_admin, auto_approve=True)
+    expired = make_link(club, club_admin, auto_approve=True)
+    for i, link in enumerate((plain, off, expired)):
+        user = make_user(f"u{i}@example.com")
+        invites.request_to_join(link, user)
+        cases.append(user)
+    invites.disable_link(off)
+    expired.expires_at = timezone.now() - timedelta(days=1)
+    expired.save()
+    for user in cases:
+        assert invites.auto_approve(user, club) is None
+        assert JoinRequest.objects.get(user=user).status == JoinRequest.Status.PENDING
+        assert not Membership.objects.filter(club=club, user=user).exists()
+
+
+@pytest.mark.story("U926")
+def test_auto_approve_keeps_request_pending_when_plan_full(club, club_admin):
+    free_club(club)
+    _, user = _auto_request(club, club_admin)
+    fill_members(club, 20)
+    assert invites.auto_approve(user, club) is None
+    assert JoinRequest.objects.get(user=user).status == JoinRequest.Status.PENDING
+
+
+@pytest.mark.story("U926")
+def test_auto_approve_needs_confirmed_email(club, club_admin):
+    _, user = _auto_request(club, club_admin)
+    user.email_unconfirmed_since = timezone.now()
+    user.save()
+    assert invites.auto_approve(user, club) is None
+    assert not Membership.objects.filter(club=club, user=user).exists()

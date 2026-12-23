@@ -121,9 +121,14 @@
           group.appendChild(wheel);
         });
 
-        var label = document.createElement("span");
-        label.className = "wm-coin-unit";
-        label.textContent = unit;
+        var label;
+        if (window.wmCoinUnits) {
+          label = window.wmCoinUnits.unitElement(unit);
+        } else {
+          label = document.createElement("span");
+          label.className = "wm-coin-unit";
+          label.textContent = unit;
+        }
         group.appendChild(label);
 
         wheelsContainer.appendChild(group);

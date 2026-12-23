@@ -1,9 +1,12 @@
 {% comment %}Status changes section for ledger pages.
-   Context: status_changes (Paginator page object), club, character (optional, for history page).
+   Context: status_changes (Paginator page object), club, character (optional, for history page),
+   phone_short (optional: fold the section and limit rows on a phone; the club ledger sets it).
    Expects status_changes.object_list to be CharacterStatusChange rows.
 {% endcomment %}
+{% load accounts_tags %}
 {% if status_changes is not None %}
-{% include "components/section_open.html" with title="Deaths and archives" %}
+<section class="wm-section"{% if phone_short and not request.GET.status_page %} data-wm-phone-fold{% endif %}>
+  <h2>Deaths and archives</h2>
 {% if status_changes.object_list %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-stack-table">
   <thead><tr>
@@ -14,7 +17,7 @@
     <th class="wm-col-optional">By</th>
     <th class="wm-col-optional">When</th>
   </tr></thead>
-  <tbody>
+  <tbody{% if phone_short %} data-wm-phone-limit="10"{% endif %}>
   {% for c in status_changes.object_list %}
   <tr>
     <td class="wm-date">{{ c.date|date }}</td>
@@ -40,7 +43,7 @@
     <td data-label="Note">{{ c.note|default:"—" }}</td>
     <td class="wm-col-optional" data-label="By">
       {% if c.by %}
-        {{ c.by.user.display_name|default:c.by.user.email }}
+        {% member_email c.by.user as by_email %}{% firstof c.by.user.display_name by_email c.by.user %}
       {% else %}
         System
       {% endif %}
@@ -64,5 +67,5 @@
 {% else %}
 {% include "components/empty_state.html" with text="No deaths or archives yet." %}
 {% endif %}
-{% include "components/section_close.html" %}
+</section>
 {% endif %}

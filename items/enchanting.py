@@ -135,6 +135,36 @@ def eligible_bases(club, enchantment):
     return _apply_tag_rules_to_items(qs, enchantment).distinct()
 
 
+def stacked_kinds(club, enchantments):
+    """Map each enchantment pk to the set of ``is_stacked`` values of its eligible bases.
+
+    Runs two queries however many enchantments there are. The caller should
+    prefetch the ``require_*`` relations. Same rules as :func:`eligible_bases`.
+    """
+
+    if not enchantments:
+        return {}
+    bases = list(plain_bases(club).values_list("pk", "is_stacked"))
+    tags_by_item = {}
+    through = Item.tags.through.objects.filter(item__in=plain_bases(club))
+    for item_id, tag_id in through.values_list("item_id", "itemtag_id"):
+        tags_by_item.setdefault(item_id, set()).add(tag_id)
+    result = {}
+    for enchantment in enchantments:
+        need_all = {t.pk for t in enchantment.require_all.all()}
+        need_any = {t.pk for t in enchantment.require_any.all()}
+        need_none = {t.pk for t in enchantment.require_none.all()}
+        kinds = set()
+        for pk, is_stacked in bases:
+            if is_stacked in kinds:
+                continue
+            tags = tags_by_item.get(pk, set())
+            if need_all <= tags and (not need_any or need_any & tags) and not (need_none & tags):
+                kinds.add(is_stacked)
+        result[enchantment.pk] = kinds
+    return result
+
+
 def eligible_enchantments(base):
     """Queryset of the enchantments that may be applied to ``base``.
 

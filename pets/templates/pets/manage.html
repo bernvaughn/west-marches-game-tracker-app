@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% load accounts_tags %}
 {% block title %}Pets · {{ club.name }}{% endblock %}
 {% block content %}
 {% url 'pets:create' club.slug as create_url %}
-{% include "components/page_header.html" with title="Pets" subtitle="Every pet in {{ club.name }}" action_url=create_url action_label="New pet" action_icon="plus-lg" %}
+{% with subtitle="Every pet in "|add:club.name %}{% include "components/page_header.html" with title="Pets" subtitle=subtitle action_url=create_url action_label="New pet" action_icon="plus-lg" %}{% endwith %}
 
 <form method="get" class="row g-2 align-items-end mb-3" action="{{ manage_url }}">
   <div class="col-auto">
@@ -45,7 +46,7 @@
         {% include "components/status_badge.html" with value=pet.status text=pet.get_status_display %}
         {% if pet.is_active %}{% include "components/badge.html" with status="success" text="Active" %}{% endif %}
         <p class="mb-0"><strong>Value:</strong> {% include "components/coins.html" with value=pet.value_cp %}</p>
-        <p class="mt-2 text-break">{{ pet.character.owner.user.display_name|default:pet.character.owner.user.email }}</p>
+        <p class="mt-2 text-break">{% member_email pet.character.owner.user as m_email %}{% firstof pet.character.owner.user.display_name m_email pet.character.owner.user %}</p>
       </div>
       <div class="card-footer wm-card-footer">
         <a class="btn btn-sm btn-outline-secondary" href="{% url 'pets:copy' club.slug pet.pk %}">Copy</a>

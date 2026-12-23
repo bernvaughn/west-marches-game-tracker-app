@@ -16,7 +16,7 @@ from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
 
-from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
+from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable, ChangeStale
 from ..change_kinds import get as get_kind
 from ..change_kinds.bundle import (
     STARTING_TABLES,
@@ -31,6 +31,11 @@ from ..previews import kind_warnings, preview_for
 from ..services.changes import approve, reject, undo
 from ..services.plan_room import PlanLimitRefused, flash_limit
 from ..similar_names import find_similar_item_names
+from .revision import posted_revision
+
+STALE_MESSAGE = (
+    "This bundle changed after you opened it. Check the new content, then approve again."
+)
 
 
 def _starting_preview(child, item_ids):
@@ -190,8 +195,10 @@ def bundle_detail(request, club_slug, pk):
 def bundle_approve(request, club_slug, pk):
     parent = club_get_object_or_404(request, ProposedChange, pk=pk)
     try:
-        approve(parent, request.user)
+        approve(parent, request.user, expected_revision=posted_revision(request))
         messages.success(request, "Bundle approved.")
+    except ChangeStale:
+        messages.error(request, STALE_MESSAGE)
     except ChangeNotApplicable:
         parent.refresh_from_db()
         messages.info(request, f"This bundle is already {parent.status}.")
@@ -210,10 +217,17 @@ def bundle_child_approve(request, club_slug, pk, child_pk):
         ProposedChange.objects.for_club(parent.club), pk=child_pk, parent=parent
     )
     try:
-        approve_child(child, request.user)
+        approve_child(
+            child,
+            request.user,
+            expected_revision=posted_revision(request),
+            expected_parent_revision=posted_revision(request, "bundle_revision"),
+        )
         kind_label = get_kind(child.kind).label
         name = _child_name(child)
         messages.success(request, f"{kind_label} approved: {name}.")
+    except ChangeStale:
+        messages.error(request, STALE_MESSAGE)
     except ChangeNotApplicable as exc:
         messages.info(request, str(exc))
     except PlanLimitRefused as exc:

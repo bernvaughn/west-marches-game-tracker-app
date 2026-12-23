@@ -78,18 +78,24 @@ def _turn_in(client, quest, character, *, htmx=False):
     return client.post(_url("turn_in", quest.pk), {"character": character.pk}, **headers)
 
 
-def _assert_panel(body, quest, character, rows):
+def _assert_panel(body, quest, character, names, coins_cp=None):
+    """The panel shows one reward card per item name, plus a coins card when coins_cp is set."""
     assert "data-fanfare" in body
     assert "data-wm-reveal" in body
     assert "data-wm-live" in body
-    assert body.count("data-wm-reveal-item") == len(rows)
+    assert body.count("data-wm-reveal-item") == len(names)
     assert quest.name in body
     assert character.name in body
     assert "Quest complete:" in body
     assert "js/container_fanfare.js" in body
     assert "css/container_fanfare.css" in body
-    for row in rows:
-        assert row["label"] in body
+    assert 'id="quest-celebration"' in body
+    for name in names:
+        assert f'<span class="wm-reward-card__name">{name}</span>' in body
+    if coins_cp is None:
+        assert "data-wm-coins-cp" not in body
+    else:
+        assert f'data-wm-coins-cp="{coins_cp}"' in body
 
 
 def _assert_no_console_csp(messages):
@@ -112,13 +118,7 @@ def test_success_shows_celebration_panel(login, player, quest, character, item, 
     assert r["Location"] == _url("index")
 
     body = client.get(_url("index")).content.decode()
-    _assert_panel(
-        body,
-        quest,
-        character,
-        [{"symbol": "💰", "label": "10 gp"}, {"symbol": "", "label": "1 Healing potion"}],
-    )
-    assert "💰" in body
+    _assert_panel(body, quest, character, ["Healing potion"], coins_cp=1000)
     # The turn-in toast stays, now shown as a toast on the board.
     assert "wm-message-toast" in body
     assert f"{character.name} completed {quest.name}." in body
@@ -141,19 +141,42 @@ def test_success_htmx_shows_celebration_panel(login, player, quest, character, i
     assert trigger["questCompleted"] is True
 
     body = client.get(_url("index")).content.decode()
-    _assert_panel(
-        body,
-        quest,
-        character,
-        [{"symbol": "💰", "label": "10 gp"}, {"symbol": "", "label": "1 Healing potion"}],
-    )
+    _assert_panel(body, quest, character, ["Healing potion"], coins_cp=1000)
     assert "wm-message-toast" in body
     assert trigger["toast"]["message"] in body
 
 
+@pytest.mark.story("U967")
+def test_quest_page_htmx_post_still_redirects(login, player, quest, character, item, give):
+    give(character, item, 2)
+    r = _turn_in(login(player), quest, character, htmx=True)
+    assert r["HX-Redirect"] == _url("index")
+
+
+@pytest.mark.story("U967")
+def test_board_htmx_celebration_shows_once(login, player, quest, character, item, give):
+    give(character, item, 2)
+    client = login(player)
+    r = client.post(_url("turn_in", quest.pk), {"from": "board"}, HTTP_HX_REQUEST="true")
+    assert r.status_code == 204
+    first = client.get(_url("index")).content.decode()
+    assert 'id="quest-celebration"' in first
+    assert "data-fanfare" in first
+    second = client.get(_url("index")).content.decode()
+    assert 'id="quest-celebration"' in second
+    assert "data-fanfare" not in second
+
+
+@pytest.mark.story("U967")
+def test_board_reload_selects_board_and_celebration(login, player, quest, character, item, give):
+    body = login(player).get(_url("index")).content.decode()
+    assert 'hx-select=".wm-board"' in body
+    assert 'hx-select-oob="#quest-celebration"' in body
+
+
 @pytest.mark.story("Q6")
 def test_coin_only_reward_still_celebrates(login, player, quest, character, item, give):
-    """A coin-only reward still celebrates: one reveal row ("gp")."""
+    """A coin-only reward still celebrates: the coins card and no item cards."""
     quest.rewards.all().delete()
     QuestReward.objects.create(quest=quest, coins=500)
     give(character, item, 2)
@@ -161,7 +184,86 @@ def test_coin_only_reward_still_celebrates(login, player, quest, character, item
     _turn_in(client, quest, character)
 
     body = client.get(_url("index")).content.decode()
-    _assert_panel(body, quest, character, [{"symbol": "💰", "label": "5 gp"}])
+    _assert_panel(body, quest, character, [], coins_cp=500)
+    assert "5 gp" in body
+
+
+@pytest.mark.story("U976")
+def test_item_card_has_tier_and_quantity(login, player, quest, character, item, give, reward_item):
+    """A stacked reward shows xN and a rare item gets the glow tier."""
+    reward_item.rarity = "rare"
+    reward_item.save()
+    quest.rewards.filter(item=reward_item).update(quantity=3)
+    give(character, item, 2)
+    client = login(player)
+    _turn_in(client, quest, character)
+    body = client.get(_url("index")).content.decode()
+    assert '<span class="wm-reward-card__qty">x3</span>' in body
+    assert 'data-wm-rarity="glow"' in body
+    assert 'data-wm-announce="3 Healing potion"' in body
+
+
+@pytest.mark.story("U976")
+def test_session_holds_ids_and_numbers_only(login, player, quest, character, item, give):
+    give(character, item, 2)
+    client = login(player)
+    _turn_in(client, quest, character)
+    stored = client.session["quest_celebration"]
+    assert "rows" not in stored
+    assert stored["coins"] == 1000
+    assert stored["points"] == 0
+    assert [qty for _pk, qty in stored["items"]] == [1]
+    assert "Healing potion" not in json.dumps(stored)
+
+
+@pytest.mark.story("U976")
+def test_deleted_item_is_skipped_and_empty_panel_hidden(login, player, quest, character):
+    client = login(player)
+    session = client.session
+    session["quest_celebration"] = {
+        "club": character.club.slug,
+        "quest": quest.name,
+        "character": character.name,
+        "coins": 0,
+        "items": [[999999, 1]],
+        "points": 0,
+    }
+    session.save()
+    body = client.get(_url("index")).content.decode()
+    assert "data-fanfare" not in body
+
+
+@pytest.mark.story("U976")
+def test_downtime_points_card_only_when_downtime_on(login, player, quest, character, item, give):
+    from accounts.features import feature_enabled
+
+    QuestReward.objects.create(quest=quest, downtime_points=3)
+    give(character, item, 2)
+    client = login(player)
+    _turn_in(client, quest, character)
+    stored_points = client.session["quest_celebration"]["points"]
+    body = client.get(_url("index")).content.decode()
+    if feature_enabled(character.club, "downtime"):
+        assert stored_points == 3
+        assert 'data-wm-announce="3 Downtime points"' in body
+    else:
+        assert stored_points == 0
+        assert "Downtime points" not in body
+
+
+@pytest.mark.story("U976")
+def test_old_rows_celebration_still_renders(login, player, quest, character):
+    client = login(player)
+    session = client.session
+    session["quest_celebration"] = {
+        "club": character.club.slug,
+        "quest": "Old quest",
+        "character": character.name,
+        "rows": [{"symbol": "💰", "label": "5 gp"}],
+    }
+    session.save()
+    body = client.get(_url("index")).content.decode()
+    assert "Quest complete: Old quest" in body
     assert "5 gp" in body
 
 
@@ -224,7 +326,9 @@ def test_club_mismatch_ignored(login, player, quest, character):
         "club": "other-club",
         "quest": "Other quest",
         "character": "Someone",
-        "rows": [{"symbol": "💰", "label": "5 gp"}],
+        "coins": 500,
+        "items": [],
+        "points": 0,
     }
     client.session.save()
 
@@ -331,7 +435,7 @@ def test_turn_in_celebration_replay_and_sound_off(transactional_db, live_server)
 
             # Celebration row shows formatted coin amount (copper converted to gp).
             assert "2 gp" in panel.text_content()
-            assert "1 Healing potion" in panel.text_content()
+            assert "Healing potion" in panel.text_content()
 
             # Toast shows the same reward amount as the board.
             toast_msg = page.locator(".wm-toast-message")
@@ -350,12 +454,130 @@ def test_turn_in_celebration_replay_and_sound_off(transactional_db, live_server)
             _wait_for(page, REVEAL_VISIBLE)
 
             # Replay re-animates without posting to the server.
-            post_requests.clear()
+            requests = []
+            page.on("request", requests.append)
             replay.click()
             _wait_for(page, REVEAL_VISIBLE)
-            assert len(post_requests) == 0
+            assert requests == []
 
             _assert_no_console_csp(console_messages)
             assert not page_errors, page_errors
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U967")
+def test_board_turn_in_updates_in_place(transactional_db, live_server):
+    """Turn in from the board: the URL stays, the panel and toast show, focus moves."""
+    _seed_demo()
+    user = User.objects.get(email="bob@example.com")
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Tilda Brightwater")
+    character.starting_items_marked_done_at = timezone.now()
+    character.save(update_fields=["starting_items_marked_done_at"])
+    session_id = _session_id(user)
+    club = character.club
+    rope = Item.objects.create(club=club, name="Rope", value_cp=100)
+    today = timezone.localdate()
+    quest = Quest.objects.create(
+        club=club,
+        name="Board In Place Quest",
+        start_date=today - timedelta(days=1),
+        end_date=today + timedelta(days=1),
+    )
+    QuestRequirement.objects.create(quest=quest, item=rope, quantity=1)
+    QuestReward.objects.create(quest=quest, coins=200)
+    record(character, "award", [Line(item=rope, quantity=1)], actor=user)
+    membership = Membership.objects.get(user=user, club=club)
+    SelectedCharacter.objects.update_or_create(
+        membership=membership, defaults={"character": character}
+    )
+    index_url = live_server.url + reverse("quests:index", args=[DEMO_CLUB_SLUG])
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 390, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(index_url)
+            page.wait_for_load_state("networkidle")
+            page.evaluate("window.__noReload = true")
+            page.locator(f'button:has-text("Turn in as {character.name}")').click()
+            page.locator(FANFARE).wait_for(timeout=5000)
+            assert page.url == index_url
+            assert page.evaluate("window.__noReload === true")
+            assert "2 gp" in page.locator(FANFARE).text_content()
+            page.locator(".wm-toast-message").wait_for(state="visible", timeout=5000)
+            _wait_for(page, "document.activeElement.id === 'quest-celebration-title'")
+            page.reload()
+            page.wait_for_load_state("networkidle")
+            assert page.locator(FANFARE).count() == 0
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U976")
+def test_cards_show_at_once_with_reduced_motion(transactional_db, live_server):
+    """With reduced motion every reward card is visible as soon as the panel shows."""
+    _seed_demo()
+    user = User.objects.get(email="bob@example.com")
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Tilda Brightwater")
+    character.starting_items_marked_done_at = timezone.now()
+    character.save(update_fields=["starting_items_marked_done_at"])
+    session_id = _session_id(user)
+    club = character.club
+    rope = Item.objects.create(club=club, name="Rope", value_cp=100)
+    potion = Item.objects.create(club=club, name="Healing potion", symbol="🧪", value_cp=5000)
+    today = timezone.localdate()
+    quest = Quest.objects.create(
+        club=club,
+        name="Reduced Motion Quest",
+        start_date=today - timedelta(days=1),
+        end_date=today + timedelta(days=1),
+    )
+    QuestRequirement.objects.create(quest=quest, item=rope, quantity=1)
+    QuestReward.objects.create(quest=quest, coins=200)
+    QuestReward.objects.create(quest=quest, item=potion, quantity=2)
+    record(character, "award", [Line(item=rope, quantity=1)], actor=user)
+    membership = Membership.objects.get(user=user, club=club)
+    SelectedCharacter.objects.update_or_create(
+        membership=membership, defaults={"character": character}
+    )
+    index_url = live_server.url + reverse("quests:index", args=[DEMO_CLUB_SLUG])
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(
+            viewport={"width": 390, "height": 800}, reduced_motion="reduce"
+        )
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(index_url)
+            page.wait_for_load_state("networkidle")
+            page.locator(f'button:has-text("Turn in as {character.name}")').click()
+            page.locator(FANFARE).wait_for(timeout=5000)
+            assert page.locator(".wm-reward-card").count() == 2
+            assert page.locator(REVEAL_ITEM).count() == 1
+            assert page.evaluate(REVEAL_VISIBLE)
+            assert page.locator("[data-wm-coins-text]").is_visible()
+        finally:
+            browser.close()
+
+
+@pytest.mark.story("U1021")
+def test_single_quest_heading_holds_full_name_and_title(login, player, quest, character):
+    client = login(player)
+    session = client.session
+    session["quest_celebration"] = {
+        "club": character.club.slug,
+        "quest": "A very long quest name " * 6,
+        "character": character.name,
+        "rows": [{"symbol": "💰", "label": "5 gp"}],
+    }
+    session.save()
+    body = client.get(_url("index")).content.decode()
+    assert 'id="quest-celebration-title" title="A very long quest name' in body
+    assert "Quest complete: A very long quest name" in body

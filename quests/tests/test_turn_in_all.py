@@ -164,19 +164,16 @@ def test_toast_lists_all_rewards(login, player, character, quest_a, quest_b, ite
 
 
 def test_turn_in_all_htmx(login, player, character, quest_a, quest_b, item, give):
-    """HTMX: 204, HX-Redirect, HX-Trigger has toast and questCompleted."""
+    """HTMX: 204, no redirect, HX-Trigger has toast and questCompleted."""
     give(character, item, 2)
     c = login(player)
     r = c.post(_url("turn_in_all"), HTTP_HX_Request="true")
     assert r.status_code == 204
-    assert r["HX-Redirect"] == _url("index")
+    assert "HX-Redirect" not in r
     trigger = json.loads(r["HX-Trigger"])
-    assert "toast" in trigger
+    assert trigger["toast"]["type"] == "success"
     assert trigger["questCompleted"] is True
-    assert quest_a.name in trigger["toast"]["message"]
-    assert quest_b.name in trigger["toast"]["message"]
-    assert "10 gp" in trigger["toast"]["message"]
-    assert "5 gp" in trigger["toast"]["message"]
+    assert trigger["toast"]["message"].endswith("turned in 2 quests.")
 
 
 def test_toast_plain_post_no_escaped_semicolon(
@@ -207,8 +204,9 @@ def test_fanfare_appears_once(login, player, character, quest_a, quest_b, item, 
     c.post(_url("turn_in_all"))
     body = _body(c)
     assert body.count("data-fanfare") == 1
-    # Two coin-only rewards: 10 gp + 5 gp = 2 reveal items
-    assert body.count("data-wm-reveal-item") == 2
+    # Two coin-only rewards: no item cards, one coins card holding 10 gp + 5 gp
+    assert body.count("data-wm-reveal-item") == 0
+    assert body.count("data-wm-coins-cp=") == 1
 
 
 def test_fanfare_title_quests_list(login, player, character, quest_a, quest_b, item, give):
@@ -217,8 +215,56 @@ def test_fanfare_title_quests_list(login, player, character, quest_a, quest_b, i
     c = login(player)
     c.post(_url("turn_in_all"))
     body = _body(c)
-    assert "Quests complete: Ready Quest A, Ready Quest B" in body
+    assert "2 quests complete" in body
+    assert "<strong>Ready Quest A</strong>: " in body
+    assert "<strong>Ready Quest B</strong>: " in body
     assert f"{character.name} turned them in." in body
+
+
+@pytest.mark.story("U1021")
+def test_fanfare_title_one_finished_keeps_name(
+    login, player, character, quest_a, quest_b, item, give
+):
+    """Two ready, one finishes (shared item): heading is the single-quest form."""
+    QuestRequirement.objects.filter(quest=quest_a).update(quantity=2)
+    QuestRequirement.objects.filter(quest=quest_b).update(quantity=2)
+    give(character, item, 3)
+    c = login(player)
+    c.post(_url("turn_in_all"))
+    body = _body(c)
+    assert "quests complete" not in body
+    assert "Quest complete: Ready Quest" in body
+
+
+@pytest.mark.story("U1021")
+def test_celebration_without_quest_lines_still_lists_names(
+    login, player, character, quest_a, quest_b, item, give
+):
+    """A session set before the deploy has no quest_lines."""
+    give(character, item, 2)
+    c = login(player)
+    c.post(_url("turn_in_all"))
+    session = c.session
+    session["quest_celebration"].pop("quest_lines")
+    session.save()
+    body = _body(c)
+    assert "2 quests complete" in body
+    assert "<strong>Ready Quest A</strong>" in body
+
+
+@pytest.mark.story("U1021")
+def test_same_item_from_two_quests_is_one_card(
+    login, player, character, quest_a, quest_b, item, reward_item, give
+):
+    """The same reward item from two quests shows one card with the total."""
+    QuestReward.objects.create(quest=quest_a, item=reward_item, quantity=1)
+    QuestReward.objects.create(quest=quest_b, item=reward_item, quantity=1)
+    give(character, item, 2)
+    c = login(player)
+    c.post(_url("turn_in_all"))
+    body = _body(c)
+    assert body.count("data-wm-reveal-item") == 1
+    assert "×2" in body or "x2" in body or ">2<" in body
 
 
 # ---------------------------------------------------------------------------
@@ -341,3 +387,32 @@ def test_single_turn_in_unchanged(login, player, quest, character, item, give):
     body = r.content.decode()
     assert "Quest complete:" in body
     assert QuestCompletion.objects.filter(quest=quest, character=character).count() == 1
+
+
+@pytest.mark.story("U967")
+def test_turn_in_all_form_has_hx_post_and_plain_post_redirects(
+    login, player, character, quest_a, quest_b, item, give
+):
+    give(character, item, 2)
+    c = login(player)
+    body = c.get(_url("index")).content.decode()
+    assert f'hx-post="{_url("turn_in_all")}"' in body
+    r = c.post(_url("turn_in_all"))
+    assert r.status_code == 302
+    assert r["Location"] == _url("index")
+
+
+@pytest.mark.story("U967")
+def test_turn_in_all_htmx_partial_failure_is_a_warning(
+    login, player, character, quest_a, quest_b, item, give
+):
+    QuestRequirement.objects.filter(quest=quest_a).update(quantity=2)
+    QuestRequirement.objects.filter(quest=quest_b).update(quantity=2)
+    give(character, item, 3)
+    c = login(player)
+    r = c.post(_url("turn_in_all"), HTTP_HX_REQUEST="true")
+    assert r.status_code == 204
+    assert "HX-Redirect" not in r
+    toast = json.loads(r["HX-Trigger"])["toast"]
+    assert toast["type"] == "warning"
+    assert "Could not turn in:" in toast["message"]

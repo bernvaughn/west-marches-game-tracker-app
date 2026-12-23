@@ -67,7 +67,7 @@ def test_filter_chip_shows_active_state_and_survives_reload(transactional_db, li
 
             # The list narrows and the URL carries the filter.
             page.wait_for_url("**/c/demo/downtime/?cost=2")
-            page.wait_for_selector("text=No jobs match your filters.", state="visible")
+            page.wait_for_selector("text=No downtime actions match your filters.", state="visible")
 
             # The chip shows the accent look.
             style = _chip_style(page)
@@ -78,7 +78,7 @@ def test_filter_chip_shows_active_state_and_survives_reload(transactional_db, li
             page.reload()
             page.wait_for_load_state("networkidle")
             page.wait_for_url("**/c/demo/downtime/?cost=2")
-            page.wait_for_selector("text=No jobs match your filters.", state="visible")
+            page.wait_for_selector("text=No downtime actions match your filters.", state="visible")
             style = _chip_style(page)
             assert style is not None
             assert style["background"] == "rgb(184, 50, 46)", style

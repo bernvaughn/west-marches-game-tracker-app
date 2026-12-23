@@ -128,6 +128,7 @@ def _upcoming_sessions(club, now, membership, limit):
                 "yes_count": session.yes_count,
                 "my_answer": my_answer,
                 "cancelled": cancelled,
+                "cancel_reason": session.cancel_reason if cancelled else "",
                 "can_rsvp": not cancelled and session.starts_at > now,
                 "detail_url": reverse("play_sessions:session_detail", args=[club.slug, session.pk]),
                 "is_next": is_next,

@@ -165,3 +165,9 @@ def test_player_edition_and_score_rules(club):
     assert preview_sheet(club, rolled, scope=Scope.PLAYER).total_level == 1
     with pytest.raises(PreviewError, match="3 to 18"):
         preview_sheet(club, replace(rolled, scores={"strength": 19}), scope=Scope.PLAYER)
+
+
+@pytest.mark.story("U990")
+def test_broken_pick_says_what_to_do():
+    with pytest.raises(PreviewError, match="The pick part of this link is broken. Start the"):
+        from_params(QueryDict("class=3:1&pick=1:2"))

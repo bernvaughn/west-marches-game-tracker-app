@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load accounts_tags pets_tags %}
+{% load accounts_tags coins pets_tags %}
 
 {% block title %}{{ pet.name }} · {{ APP_NAME }}{% endblock %}
 
@@ -25,7 +25,7 @@
             <dt class="col-sm-3">Symbol</dt>
             <dd class="col-sm-9">{{ pet.symbol }}</dd>
 
-            <dt class="col-sm-3">Value (cp)</dt>
+            <dt class="col-sm-3">Value ({{ "cp"|coin_unit }})</dt>
             <dd class="col-sm-9">{{ pet.value_cp }}</dd>
 
             <dt class="col-sm-3">Boon</dt>

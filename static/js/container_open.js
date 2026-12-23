@@ -197,16 +197,60 @@
     containerOpened = true;
   });
 
+  var pendingIds = [];
+
+  function highlightNewRows(ids) {
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var first = null;
+    ids.forEach(function (id) {
+      var row = document.getElementById("inventory-row-" + id);
+      if (!row) return;
+      if (!first) first = row;
+      if (reduced) return;
+      row.classList.remove("wm-flash");
+      void row.offsetWidth;
+      row.classList.add("wm-flash");
+      var clear = function () {
+        row.classList.remove("wm-flash");
+      };
+      row.addEventListener("animationend", clear, { once: true });
+      window.setTimeout(clear, 2000);
+    });
+    if (!first) return;
+    first.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+    var target = first.querySelector("a[href], button:not([disabled]), input, select, textarea");
+    if (!target) {
+      target = document.getElementById("sheet-items");
+      if (target && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    }
+    if (target) target.focus({ preventScroll: true });
+  }
+
   var modalEl = document.getElementById(MODAL_ID);
   if (modalEl) {
+    /* modal.js clears the content on hidden, so read the ids on hide. */
+    modalEl.addEventListener("hide.bs.modal", function () {
+      if (!containerOpened) return;
+      var el = modalEl.querySelector("[data-wm-new-items]");
+      var raw = el ? el.getAttribute("data-wm-new-items") : "";
+      pendingIds = raw.split(",").filter(Boolean);
+    });
     modalEl.addEventListener("hidden.bs.modal", function () {
       if (!containerOpened) return;
       containerOpened = false;
-      htmx.ajax("GET", location.href, {
-        target: "#sheet-inventory",
-        select: "#sheet-inventory",
-        swap: "outerHTML",
-      });
+      var ids = pendingIds;
+      pendingIds = [];
+      var inv = document.getElementById("sheet-inventory");
+      if (!inv) return;
+      var onSettle = function (evt) {
+        var cur = document.getElementById("sheet-inventory");
+        var elt = evt.detail && evt.detail.elt;
+        if (!cur || !elt || !(cur === elt || cur.contains(elt))) return;
+        document.body.removeEventListener("htmx:afterSettle", onSettle);
+        highlightNewRows(ids);
+      };
+      document.body.addEventListener("htmx:afterSettle", onSettle);
+      htmx.trigger(document.body, "sheetInventoryChanged");
     });
   }
 })();

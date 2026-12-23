@@ -71,6 +71,13 @@ a { text-underline-offset: 2px; }
 .form-check-input { border-color: var(--wm-text-muted); }
 .form-check-input:checked { background-color: var(--wm-accent); border-color: var(--wm-accent); }
 .form-check-input:focus { border-color: var(--wm-accent); box-shadow: var(--wm-focus-ring); }
+/* Controls reach 24 by 24 at every width (U887). rem, not em: a small-font parent must not shrink them.
+   min-* beats narrower width rules in area files (.wm-check-sm). Offsets replace Bootstrap's 1.5em and 2.5em. */
+.form-check-input { width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; margin-top: 0; }
+.form-check { padding-left: 2rem; }
+.form-check .form-check-input { margin-left: -2rem; }
+.form-switch { padding-left: 3.5rem; }
+.form-switch .form-check-input { width: 3rem; min-width: 3rem; margin-left: -3.5rem; }
 .form-label { font-weight: 600; font-size: var(--wm-text-sm); }
 .wm-field { margin-bottom: var(--wm-space-4); }
 .wm-field .form-text { font-size: var(--wm-text-sm); margin-top: var(--wm-space-1); }
@@ -342,9 +349,9 @@ a.wm-chip:hover { color: var(--wm-accent); }
   .site-header .btn { justify-content: flex-start; }
   .site-header .btn.approvals-menu, .site-header .logout .btn { justify-content: center; }
   .dropdown-item { display: flex; align-items: center; }
-  .form-check-input { width: 1.25rem; height: 1.25rem; position: relative; }
+  .form-check-input { position: relative; }
   .form-check-input::after { content: ""; position: absolute; top: 50%; left: 50%; width: var(--wm-size-touch); height: var(--wm-size-touch); transform: translate(-50%, -50%); }
-  :is(td, th):has(> .form-check-input) { min-width: var(--wm-size-touch); padding: calc((var(--wm-size-touch) - 1.25rem) / 2); vertical-align: middle; }
+  :is(td, th):has(> .form-check-input) { min-width: var(--wm-size-touch); padding: calc((var(--wm-size-touch) - 1.5rem) / 2); vertical-align: middle; }
   .modal-dialog-scrollable .modal-body { overflow-y: auto; }
 }
 
@@ -533,6 +540,11 @@ main:focus { outline: none; }
 .wm-toast-close { background: none; border: 0; color: var(--wm-text-muted); font-size: 1.25rem; line-height: 1; padding: 0; cursor: pointer; flex: none; }
 .wm-toast-close:hover { color: var(--wm-text); }
 
+/* ---- In-place flash (changed row or block) ---- */
+@keyframes wm-flash { from { background-color: var(--wm-success-bg); } to { background-color: transparent; } }
+.wm-flash { animation: wm-flash 1.5s ease-out; }
+@media (prefers-reduced-motion: reduce) { .wm-flash { animation: none; } }
+
 /* ---- Command palette (Contract) ----
 */
 .wm-command-palette { position: fixed; inset: 0; z-index: 1200; pointer-events: none; }
@@ -565,6 +577,14 @@ main:focus { outline: none; }
 .htmx-indicator { opacity: 0; }
 .htmx-request .htmx-indicator { opacity: 1; transition: opacity 200ms ease-in; }
 .htmx-request.htmx-indicator { opacity: 1; transition: opacity 200ms ease-in; }
+/* Busy button (U971): the label keeps its width, a ring sits on top. */
+.wm-busy { position: relative; cursor: progress; -webkit-text-fill-color: transparent; }
+.wm-busy > * { visibility: hidden; }
+.wm-busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1em; height: 1em; box-sizing: border-box; border: .15em solid currentColor; border-right-color: transparent; border-radius: 50%; -webkit-text-fill-color: currentColor; animation: wm-busy-spin .7s linear infinite; }
+@keyframes wm-busy-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .wm-busy::after { animation: none; border: 0; border-radius: 0; content: "\2026"; width: auto; height: 1em; line-height: 1; text-align: center; }
+}
 .wm-command-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--wm-space-3); padding: var(--wm-space-3) var(--wm-space-4); border-top: 1px solid var(--wm-border); background: var(--wm-surface-sunken); border-radius: 0 0 var(--wm-radius-lg) var(--wm-radius-lg); }
 .wm-command-footer kbd { font-family: var(--wm-font-mono, monospace); font-size: var(--wm-text-xs); color: var(--wm-text-muted); background: var(--wm-surface); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: .125rem .375rem; }
 .wm-command-hint { order: -1; color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
@@ -645,6 +665,22 @@ main:focus { outline: none; }
   border-bottom: 1px solid var(--wm-border);
 }
 .wm-tabs [role="tablist"]::-webkit-scrollbar { display: none; }
+.wm-tabs [role="tablist"][data-wm-more-end] {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 24px);
+  mask-image: linear-gradient(to left, transparent, #000 24px);
+}
+.wm-tabs [role="tablist"][data-wm-more-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24px);
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+.wm-tabs [role="tablist"][data-wm-more-start][data-wm-more-end] {
+  -webkit-mask-image: linear-gradient(
+    to right, transparent, #000 24px, #000 calc(100% - 24px), transparent
+  );
+  mask-image: linear-gradient(
+    to right, transparent, #000 24px, #000 calc(100% - 24px), transparent
+  );
+}
 .wm-tabs [role="tab"] {
   display: inline-flex;
   flex: 0 0 auto;
@@ -688,6 +724,14 @@ main:focus { outline: none; }
     bottom: calc(var(--wm-bottom-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
   }
 }
+@media (max-width: 991.98px) {
+  .wm-save-bar > .wm-form-actions { margin-top: 0; }
+}
+@media (max-width: 575.98px) {
+  .wm-save-bar > .wm-form-actions { flex-wrap: nowrap; }
+  .wm-save-bar [data-wm-short] { font-size: 0; }
+  .wm-save-bar [data-wm-short]::before { content: attr(data-wm-short) / ""; font-size: 1rem; }
+}
 @media print {
   .wm-save-bar { position: static; }
 }
@@ -729,3 +773,129 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
 .wm-reward-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; min-height: 44px; cursor: pointer; }
 .wm-reward-summary-label { flex: 1 1 10rem; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .wm-reward-summary-reward { flex: 1 1 100%; }
+
+/* Phone fold helpers (U904). Both do nothing at 576px and wider, with JavaScript off, and in print.
+   Row limit: put data-wm-phone-limit="N" on a tbody or a list. N is 5, 10, 15 or 20. Optional
+   data-wm-phone-noun="spells" sets the word in "Show all 50 spells". Default: "rows".
+   Section fold: put data-wm-phone-fold on a section. Its first child is the head and holds a heading.
+   The rest is the body. static/js/phone_fold.js adds the buttons and only reveals. */
+@media screen and (scripting: enabled) and (max-width: 575.98px) {
+  [data-wm-phone-limit="5"]:not([data-wm-phone-open]) > :nth-child(n+6),
+  [data-wm-phone-limit="10"]:not([data-wm-phone-open]) > :nth-child(n+11),
+  [data-wm-phone-limit="15"]:not([data-wm-phone-open]) > :nth-child(n+16),
+  [data-wm-phone-limit="20"]:not([data-wm-phone-open]) > :nth-child(n+21) { display: none; }
+  [data-wm-phone-fold]:not([data-wm-phone-ready]):not(:target):not(:has(.is-invalid, .invalid-feedback, .errorlist, :target)) > :not(:first-child),
+  [data-wm-phone-fold][data-wm-phone-ready]:not([data-wm-phone-open]) > :not(:first-child) { display: none; }
+}
+.wm-phone-more {
+  display: flex; align-items: center; justify-content: center; width: 100%;
+  min-height: var(--wm-size-touch); margin-top: var(--wm-space-2);
+}
+.wm-phone-fold-toggle {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--wm-space-2);
+  width: 100%; min-height: var(--wm-size-touch); padding: 0; border: 0; border-radius: 0;
+  font: inherit; color: inherit; text-align: start; background: transparent;
+}
+.wm-phone-fold-toggle::after {
+  content: ""; flex: none; width: 0.5rem; height: 0.5rem; margin-inline-end: var(--wm-space-1);
+  border-right: 2px solid var(--wm-text-muted); border-bottom: 2px solid var(--wm-text-muted);
+  transform: rotate(45deg);
+}
+.wm-phone-fold-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); }
+.wm-phone-fold-toggle:focus-visible { outline: var(--wm-focus-outline); }
+@media print { .wm-phone-more { display: none; } }
+
+/* ---- Page cross-fade (U970): bars hold still, the page fades for 150 ms ---- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+.site-header { view-transition-name: wm-top-bar; position: relative; z-index: 1025; }
+::view-transition-group(wm-top-bar),
+::view-transition-old(wm-top-bar),
+::view-transition-new(wm-top-bar) { animation: none; }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 150ms; }
+
+/* ---- Favourite star (U49/U77) ---- */
+.wm-favorite-wrapper {
+  display: flex;
+  justify-content: center;
+}
+.wm-favorite-form {
+  margin: 0;
+}
+.wm-favorite-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--wm-size-touch);
+  min-height: var(--wm-size-touch);
+  padding: 0;
+  font: inherit;
+  font-size: var(--wm-text-lg);
+  line-height: 1;
+  color: var(--wm-text-muted);
+  background: var(--wm-surface-raised);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm);
+  cursor: pointer;
+}
+.wm-favorite-btn:hover {
+  border-color: var(--wm-accent);
+  color: var(--wm-accent);
+}
+.wm-favorite-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--wm-focus-ring);
+  border-color: var(--wm-accent);
+}
+.wm-favorite-btn.active {
+  color: var(--wm-accent);
+  background: rgba(var(--wm-accent-rgb), .12);
+  border-color: var(--wm-accent);
+  font-weight: 700;
+}
+.wm-favorite-btn[disabled] {
+  opacity: .6;
+  cursor: progress;
+}
+@media print {
+  .wm-favorite-wrapper { display: none; }
+}
+
+/* Shop summary list: also used by the dashboard potion modal. */
+@media (max-width: 575.98px) {
+  .wm-dl.wm-shop-sums { grid-template-columns: minmax(7rem, max-content) 1fr; gap: var(--wm-space-2) var(--wm-space-4); }
+  .wm-dl.wm-shop-sums dd { margin-bottom: 0; }
+}
+
+/* A field under 16px makes iOS Safari zoom the page on focus (U900). */
+@media (pointer: coarse), (max-width: 767.98px) {
+  input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file],
+    [type=hidden], [type=submit], [type=button], [type=reset], [type=image]):not(.form-control-lg),
+  select:not(.form-select-lg),
+  textarea:not(.form-control-lg),
+  .form-control:not(.form-control-lg), .form-control-sm,
+  .form-select:not(.form-select-lg), .form-select-sm,
+  .wm-menu-search .form-control,
+  .wm-command-input { font-size: max(1rem, 16px); }
+}
+
+/* Explain control (U987): a "?" button and a bubble that does not move the layout. */
+.wm-explain-wrap { position: relative; display: inline-block; }
+.wm-explain {
+  min-width: 24px; min-height: 24px; padding: 0; line-height: 1; vertical-align: middle;
+  margin-inline-start: .25rem; border-radius: 50%; font-size: var(--wm-text-sm);
+  border: 1px solid var(--wm-accent); color: var(--wm-accent); background: var(--wm-surface-raised);
+}
+.wm-explain:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
+.wm-explain[aria-expanded="true"] { background: var(--wm-accent); color: var(--wm-on-accent); }
+.wm-explain-bubble {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 1070; width: max-content;
+  max-width: min(18rem, calc(100vw - 16px)); padding: .5rem .75rem;
+  background: var(--wm-surface-raised); color: var(--wm-text); border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-md); box-shadow: var(--wm-shadow-2);
+  font-size: var(--wm-text-sm); font-weight: normal; white-space: normal; text-align: start;
+}
+.wm-explain-bubble[hidden] { display: none; }

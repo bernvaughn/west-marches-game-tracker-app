@@ -7,6 +7,7 @@ app_name = "invites"
 urlpatterns = [
     path("links/", invite_links.links, name="links"),
     path("links/<int:pk>/off/", invite_links.link_off, name="link_off"),
+    path("links/<int:pk>/auto/", invite_links.link_auto, name="link_auto"),
     path("links/<int:pk>/qr.svg", invite_links.link_qr, name="link_qr"),
     path("links/<int:pk>/poster/", invite_links.link_poster, name="link_poster"),
     path("requests/", join_requests.requests, name="requests"),

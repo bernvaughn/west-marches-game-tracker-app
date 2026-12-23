@@ -1,5 +1,6 @@
 """Confirm the email of an account made from an invite link. Story U585."""
 
+import logging
 from datetime import timedelta
 
 from django.urls import reverse
@@ -9,6 +10,9 @@ from mail.builders import render_email
 from mail.service import queue_email
 
 from .models import User
+from .ratelimit import check_rate_limit, get_rate_limit_key
+
+logger = logging.getLogger(__name__)
 
 PURPOSE = "join_confirm"
 TTL = timedelta(hours=24)
@@ -42,9 +46,69 @@ def send_confirm(request, user, link):
     )
 
 
+def send_existing_notice(request, user, link):
+    """Tell the owner of an address that someone tried to sign up with it.
+
+    Sends at most one a hour for each address. Never raises.
+    """
+    try:
+        key = get_rate_limit_key("join_existing", user.email.lower(), 3600)
+        allowed, _remaining, _retry = check_rate_limit(key, 1, 3600)
+        if not allowed:
+            return None
+        context = {
+            "subject": "Someone tried to sign up with your email",
+            "user": user,
+            "club": link.club,
+            "sign_in_url": request.build_absolute_uri(reverse("login")),
+            "reset_url": request.build_absolute_uri(reverse("mail_public:forgot_password")),
+        }
+        subject, text, html = render_email("join_existing", "join_existing", context, link.club)
+        return queue_email(
+            kind="join_existing",
+            to=user.email,
+            club=link.club,
+            user=user,
+            subject=subject,
+            text=text,
+            html=html,
+        )
+    except Exception:
+        logger.exception("Could not queue the join_existing email for user %s", user.pk)
+        return None
+
+
 def confirm(raw):
     """Use the link once. Clear the unconfirmed flag. Returns the token or None."""
     tok = tokens.consume(raw, PURPOSE)
     if tok is not None:
         User.objects.filter(pk=tok.user_id).update(email_unconfirmed_since=None)
     return tok
+
+
+def email_approved(request, jr):
+    """Queue the approval email. Never raises: the approval is already committed."""
+    club = jr.club
+    try:
+        subject, text, html = render_email(
+            "join_approved",
+            "join_approved",
+            {
+                "subject": f"You joined {club.name}",
+                "club": club,
+                "club_url": request.build_absolute_uri(reverse("club_home", args=[club.slug])),
+            },
+            club,
+        )
+        return queue_email(
+            kind="join_approved",
+            to=jr.user.email,
+            club=club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=jr.user,
+        )
+    except Exception:
+        logger.exception("Could not queue the join_approved email for request %s", jr.pk)
+        return None

@@ -93,7 +93,7 @@ def test_item_approve_one_over_refused_and_pending(plus_club, conn, admin_client
     assert not Item.objects.filter(name="Over").exists()
 
     url = reverse("agent_access:change_approve", args=[plus_club.slug, change.pk])
-    response = admin_client.post(url, follow=True)
+    response = admin_client.post(url, {"revision": change.revision}, follow=True)
     body = response.content.decode()
     assert "reached the Plus plan" in body
     assert "/plans/" in body

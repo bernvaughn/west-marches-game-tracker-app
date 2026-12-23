@@ -125,24 +125,11 @@
   overflow-wrap: anywhere;
 }
 .wm-sheet-item-tags { display: contents; }
-@property --wm-tag-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@keyframes wm-tag-fade { from { --wm-tag-fade: 1.5rem; } to { --wm-tag-fade: 0px; } }
 .wm-inv-tags {
   contain: inline-size;
-  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
   font-size: var(--wm-text-xs);
   min-height: calc(1.4em + 6px);
   margin-top: var(--wm-space-1);
-}
-.wm-inv-tags .wm-trait-pills { flex-wrap: nowrap; }
-.wm-inv-tags .wm-trait { flex: none; white-space: nowrap; max-width: none; }
-@supports (animation-timeline: scroll()) {
-  .wm-inv-tags {
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, black calc(100% - var(--wm-tag-fade)), transparent);
-    animation: wm-tag-fade linear both; animation-timeline: scroll(self inline);
-  }
-  .wm-inv-tags::-webkit-scrollbar { display: none; }
 }
 .wm-row-menu-toggle { color: var(--wm-text); line-height: 1; }
 .wm-sheet-owned-inline {
@@ -256,8 +243,7 @@
   .wm-life-note { color: black; background: transparent; }
   .wm-xp-bar { display: none; }
   .wm-xp-text { color: black; }
-  .wm-inv-tags { overflow: visible; mask-image: none; contain: none; }
-  .wm-inv-tags .wm-trait-pills { flex-wrap: wrap; }
+  .wm-inv-tags { contain: none; }
 }
 
 /* U165: hide Weight first, then Value, as the screen narrows. */
@@ -409,7 +395,8 @@
 .wm-note-pill {
   display: inline-block;
   font-size: var(--wm-text-xs);
-  padding: 1px 6px;
+  padding: 2px 6px;
+  min-height: 24px;
   border: 1px solid var(--wm-border);
   border-radius: var(--wm-radius-sm);
   color: var(--wm-text);
@@ -579,6 +566,20 @@
 .wm-spell-tally { justify-content: space-between; }
 .wm-spell-tally-list { display: flex; flex-wrap: wrap; gap: var(--wm-space-1) var(--wm-space-3); }
 .wm-spell-tally-list .is-over { color: var(--wm-warning); font-weight: 600; }
+@media (max-width: 575.98px) {
+  .wm-spell-tally { flex-wrap: nowrap; }
+  .wm-spell-tally-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+  .wm-spell-tally-list li { flex: 0 0 auto; }
+  .wm-spell-tally-list strong { display: block; }
+  .wm-spell-tally > form { flex: 0 0 auto; }
+}
 
 /* Sheet tabs: the alerts, the tab bar and the active panel stack with one gap. */
 .wm-sheet-alerts:has(> *) { margin-bottom: var(--wm-space-3); }
@@ -601,4 +602,10 @@
   .wm-sheet-combat { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wm-sheet-combat .wm-sheet-stat-wide { grid-column: span 2; }
   .wm-sheet-combat .wm-sheet-stat-wide:nth-child(5):last-child { grid-column: 1 / -1; }
+}
+
+/* Archived characters: on a phone the card's action sits left and is a 44px target (U906). */
+@media (max-width: 575.98px) {
+  .wm-archived-table td.actions { text-align: left; padding-top: var(--wm-space-1); }
+  .wm-archived-table td.actions .btn { min-height: 44px; min-width: 44px; }
 }

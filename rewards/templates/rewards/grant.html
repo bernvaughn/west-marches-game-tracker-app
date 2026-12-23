@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% load once coins %}
+{% load once coins accounts_tags %}
 
-{% block title %}Reward request from {{ asker.display_name|default:asker.email }}{% endblock %}
+{% block title %}Reward request from {% member_email asker as m_email %}{% firstof asker.display_name m_email asker %}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 
 {% block content %}
@@ -9,7 +9,7 @@
 {% include "components/page_header.html" with title="Reward request" subtitle=character.name back_url=inbox_url|add:inbox_back back_label="Back to the inbox" %}
 
 <dl class="wm-definition-list">
-  <dt>Asked by</dt><dd>{{ asker.display_name|default:asker.email }} for {{ character.name }}</dd>
+  <dt>Asked by</dt><dd>{% member_email asker as m_email %}{% firstof asker.display_name m_email asker %} for {{ character.name }}</dd>
   <dt>Session</dt><dd>{{ session_label }}</dd>
   {% if rr.source %}<dt>Where from</dt><dd>{{ rr.source }}</dd>{% endif %}
   <dt>Asked for</dt>
@@ -26,7 +26,7 @@
 {% if decided %}
   {% if active %}
   <h2 class="h5">Granted</h2>
-  <p class="mb-1">By {{ active.created_by.display_name|default:active.created_by.email }} on {{ active.created|date:"j M Y" }}.</p>
+  <p class="mb-1">By {% member_email active.created_by as m_email %}{% firstof active.created_by.display_name m_email active.created_by %} on {{ active.created|date:"j M Y" }}.</p>
   <ul>
     {% for e in active.ledger_entries.all %}{% for l in e.lines.all %}
     <li>{% if l.item %}{{ l.quantity }} × {{ l.item.name }}{% else %}{{ l.coins|coins }}{% endif %}</li>

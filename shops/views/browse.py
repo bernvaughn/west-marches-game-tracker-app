@@ -5,6 +5,7 @@ from django.db.models import prefetch_related_objects
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -19,7 +20,9 @@ from accounts.mixins import (
     PermissionMixin,
 )
 from accounts.permissions import club_member_required
-from items.enchanting import BASE_PLACEHOLDER, eligible_bases
+from core.whats_new import badge, opened_on, shop_windows, since_day
+from items.containers import containers_with_preview
+from items.enchanting import BASE_PLACEHOLDER, stacked_kinds
 from ledger.services import available_coins
 from player_characters.life import buy_block_reason, can_buy, sell_block_reason
 from player_characters.models import Character
@@ -29,14 +32,13 @@ from shops.buildings import FILLER_SHAPES
 from shops.buy_rules import buy_terms
 from shops.disenchant import removable_rows
 from shops.enchant_lines import enchant_price, live_lines, offers_enchanting
-from shops.greetings import greeting_for, record_visit
+from shops.greetings import club_today, greeting_for, record_visit
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.scenery import town_scene
 from shops.services import (
     closing_soon_on,
     is_open,
     is_sold_out,
-    leave_dates,
     leave_notice,
     leaves_street_on,
     percent_price,
@@ -48,7 +50,7 @@ from shops.services import open_shops as open_shops
 from shops.shelves import group_rows
 from shops.street_kinds import street_kind_enabled
 from shops.town import KINDS, STREET_ROW, slot_gap, town_lots, town_places
-from shops.view_mode import DEFAULT_VIEW, SHELVES, current_view, remember_view
+from shops.view_mode import DEFAULT_VIEW, SHELVES, chosen_view, current_view, remember_view
 
 MAX_RECENT_SHOPS = 10
 
@@ -194,6 +196,33 @@ def street_stalls(club):
 
 @method_decorator(club_member_required, name="dispatch")
 class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
+    def _done_quest_ids(self, character):
+        """Ids of quests the character finished and cannot repeat; one query, none without one."""
+        if character is None:
+            return set()
+        from django.db.models import Count
+
+        from quests.models import QuestCompletion
+
+        rows = (
+            QuestCompletion.objects.filter(
+                character=character, quest__max_per_character__isnull=False
+            )
+            .values("quest", "quest__max_per_character")
+            .annotate(n=Count("id"))
+        )
+        return {r["quest"] for r in rows if r["n"] >= r["quest__max_per_character"]}
+
+    def _lot_badge(self, lot, windows, since, club_day, done_quests=frozenset()):
+        if lot.shop is not None:
+            opened, ends = windows.get(lot.shop.pk, (None, None))
+            return badge(opened, ends, since, club_day)
+        if lot.place is not None and lot.kind in {"quest", "downtime"}:
+            obj = lot.place.obj
+            done = lot.kind == "quest" and obj.pk in done_quests
+            return badge(opened_on(obj, self.club), obj.end_date, since, club_day, done=done)
+        return None
+
     def get(self, request, club_slug):
         character = self.get_selected_character()
 
@@ -232,9 +261,9 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             ]
 
         shops = [place.obj for place in places if place.visible and place.kind == "shop"]
-        leave_map = leave_dates(shops, today)
+        windows = shop_windows(self.club, today, shops)
         for shop in shops:
-            leaves = leave_map.get(shop.pk)
+            leaves = windows.get(shop.pk, (None, None))[1]
             shop.closing_soon_on = closing_soon_on(leaves, today)
             shop.leave_notice = leave_notice(leaves, today)
 
@@ -281,6 +310,10 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             )
             kind_chips.append({"kind": kind, "url": _query(active_tab, toggled), "selected": on})
 
+        membership = getattr(request, "membership", None)
+        since = since_day(membership, self.club)
+        done_quests = self._done_quest_ids(character)
+        club_day = club_today(self.club)
         lots = town_lots(
             places,
             stalls,
@@ -293,6 +326,7 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 lot.is_favorite = lot.shop.pk in favorite_shop_ids
             elif lot.stall is not None:
                 lot.is_favorite = lot.stall.pk in favorite_stall_ids
+            lot.whats_new_badge = self._lot_badge(lot, windows, since, club_day, done_quests)
         scene = town_scene(self.club, timezone.now())
         subtitle = f"{scene.label}."
         if scene.bunting:
@@ -363,14 +397,16 @@ def _enchanting_rows(shop):
             "enchantment__require_all", "enchantment__require_any", "enchantment__require_none"
         )
     )
+    if not lines:
+        return []
+    kinds_by_pk = stacked_kinds(shop.club, [line.enchantment for line in lines])
     for line in lines:
         enchantment = line.enchantment
         line.result_name = enchantment.name_pattern.replace(BASE_PLACEHOLDER, "Item")
         line.price = enchant_price(line)
         line.sold_out = line.quantity == 0
         line.applies_to = _applies_to(enchantment)
-        stacked = eligible_bases(shop.club, enchantment).values_list("is_stacked", flat=True)
-        kinds = set(stacked)
+        kinds = kinds_by_pk[enchantment.pk]
         if kinds == {True}:
             line.price_unit = "per unit"
         elif kinds == {True, False}:
@@ -411,6 +447,11 @@ def _stock_context(character, shop, rows=None, view_mode=None):
     shelves = group_rows(rows, shop.ordered_departments()) if view_mode == SHELVES else None
 
     reason, link = _buy_block(character)
+
+    if not (view_mode == SHELVES and shelves):
+        with_preview = containers_with_preview([stock.item for stock in rows])
+        for stock in rows:
+            stock.has_loot_preview = stock.item.pk in with_preview
 
     if character is None or not can_buy(character):
         return {
@@ -555,6 +596,13 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         context["view_mode"] = view_mode
         response = render(request, "shops/browse/_stock.html", context)
+        if chosen_view(request) and rows:
+            switch = render_to_string(
+                "shops/browse/_view_switch.html",
+                {"club": self.club, "shop": shop, "view_mode": view_mode, "oob": True},
+                request=request,
+            )
+            response.content += switch.encode(response.charset)
         return remember_view(request, response)
 
 

@@ -1,5 +1,7 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_1_new_character.py."""
 
+import pytest
+
 from scripts.flow_checks.flow_1_new_character import (
     first_int,
     parse_coins,
@@ -45,3 +47,12 @@ def test_parse_header_line_splits_on_dots():
 
 def test_parse_header_line_empty():
     assert parse_header_line("") == [""]
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    from scripts.flow_checks.flow_1_new_character import parse_coins, short_units
+
+    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
+        assert parse_coins([text]) == 6000
+    assert short_units("2000 cpcopper pieces") == "2000 cp"

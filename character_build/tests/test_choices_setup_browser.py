@@ -46,3 +46,48 @@ def test_choices_setup_layout(
                 )
         finally:
             browser.close()
+
+
+@pytest.mark.story("U901")
+@pytest.mark.usefixtures("two_skills")
+def test_save_bar_stays_small_on_a_phone(
+    transactional_db, live_server, club, character, player, login
+):
+    from playwright.sync_api import sync_playwright
+
+    session_id = login(player).cookies["sessionid"].value
+    heights = {}
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            for width, height in [(320, 568), (844, 390), (1280, 800)]:
+                context = browser.new_context(viewport={"width": width, "height": height})
+                context.add_cookies(
+                    [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+                )
+                page = context.new_page()
+                page.goto(live_server.url + _url(club, character))
+                page.evaluate("document.fonts.ready")
+                bar = page.locator(".wm-save-bar")
+                bar.scroll_into_view_if_needed()
+                heights[width] = bar.bounding_box()["height"]
+                if width == 320:
+                    controls = [
+                        page.get_by_role("button", name="Save and continue"),
+                        page.get_by_role("link", name="Skip for now"),
+                        page.get_by_role("link", name="Finish later"),
+                    ]
+                    boxes = [c.bounding_box() for c in controls]
+                    assert all(c.is_visible() for c in controls)
+                    assert all(b["height"] >= 44 for b in boxes)
+                    assert len({round(b["y"]) for b in boxes}) == 1
+                    assert page.evaluate(
+                        "document.documentElement.scrollWidth"
+                        " <= document.documentElement.clientWidth"
+                    )
+                context.close()
+        finally:
+            browser.close()
+    assert heights[320] <= 72
+    assert heights[844] < 87
+    assert heights[1280] >= 87

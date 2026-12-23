@@ -34,6 +34,7 @@
         <span class="sessions-yes">{{ s.yes_count }} yes</span>
         {% if s.cancelled %}
         {% include "components/badge.html" with status="danger" text="Cancelled" %}
+        {% if s.cancel_reason %}<span class="small text-muted" title="{{ s.cancel_reason }}">{{ s.cancel_reason|truncatechars:60 }}</span>{% endif %}
         {% endif %}
       </div>
       {% endfor %}

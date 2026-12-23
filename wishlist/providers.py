@@ -13,6 +13,15 @@ from shops.services import open_shops, sell_price
 from .models import WishlistEntry
 
 
+def meter_parts(have_cp, price_cp):
+    """Return the meter amount and unit, like ('31 of 50', 'gp')."""
+    if price_cp >= 100:
+        return f"{have_cp / 100:g} of {price_cp / 100:g}", "gp"
+    elif price_cp >= 10:
+        return f"{have_cp / 10:g} of {price_cp / 10:g}", "sp"
+    return f"{have_cp} of {price_cp}", "cp"
+
+
 def format_meter_text(have_cp, price_cp):
     """Format meter text like '31 of 50 gp' or '5 of 10 sp' or '50 of 100 cp'.
 
@@ -20,12 +29,8 @@ def format_meter_text(have_cp, price_cp):
     - Price 10-99 cp: sp
     - Price < 10 cp: cp
     """
-    if price_cp >= 100:
-        return f"{have_cp / 100:g} of {price_cp / 100:g} gp"
-    elif price_cp >= 10:
-        return f"{have_cp / 10:g} of {price_cp / 10:g} sp"
-    else:
-        return f"{have_cp} of {price_cp} cp"
+    amount, unit = meter_parts(have_cp, price_cp)
+    return f"{amount} {unit}"
 
 
 class WishlistDashboardProvider(BaseDashboardProvider):
@@ -117,8 +122,10 @@ class WishlistDashboardProvider(BaseDashboardProvider):
             # Build meter text
             if price_cp == 0:
                 text = "No price yet"
+                meter_amount = meter_unit = ""
             else:
                 text = format_meter_text(have_cp, price_cp)
+                meter_amount, meter_unit = meter_parts(have_cp, price_cp)
 
             # Build buy URL
             buy_url = None
@@ -139,6 +146,8 @@ class WishlistDashboardProvider(BaseDashboardProvider):
                     "max_cp": max_cp,
                     "affordable": affordable,
                     "text": text,
+                    "meter_amount": meter_amount,
+                    "meter_unit": meter_unit,
                     "buy_url": buy_url,
                     "remove_url": remove_url,
                     "price_source": price_source,

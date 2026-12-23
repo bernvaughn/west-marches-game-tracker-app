@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import views_browse, views_picks
+from . import views_browse, views_picks, views_swaps
 
 app_name = "spells"
 
@@ -12,4 +12,5 @@ urlpatterns = [
     path("characters/<int:pk>/choose/", views_picks.choose, name="choose"),
     path("characters/<int:pk>/history/", views_picks.history, name="history"),
     path("characters/<int:pk>/picks/<int:pick_pk>/remove/", views_picks.remove, name="remove"),
+    path("characters/<int:pk>/swaps/<int:offer_pk>/", views_swaps.swap, name="swap"),
 ]

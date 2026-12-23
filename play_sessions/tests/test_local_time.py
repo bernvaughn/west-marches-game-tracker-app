@@ -1,6 +1,6 @@
 """Session times in the reader's own time zone (U559)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +8,7 @@ from django.template import Context, Template
 from django.template.loader import render_to_string
 from django.test.client import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Club, Membership, User
 from play_sessions.models import PlaySession
@@ -142,7 +143,7 @@ def test_dashboard_shows_club_zone():
     user = _member(club, "carol@example.com", "Carol")
     membership = Membership.objects.get(user=user, club=club)
     Character.objects.create(club=club, owner=membership, name="Aria")
-    _session(club, datetime(2027, 6, 15, 18, 0, tzinfo=UTC), title="The Game")
+    _session(club, timezone.now() + timedelta(days=7), title="The Game")
     client = Client()
     client.force_login(user)
     url = reverse("accounts:player_dashboard", kwargs={"club_slug": club.slug})
@@ -218,3 +219,59 @@ def test_no_local_time_in_clubs_zone(transactional_db, live_server, width):
             assert page.locator("text=your time").count() == 0
         finally:
             browser.close()
+
+
+def _calendar_widths(live_server, session_id, zone, width=390):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800}, timezone_id=zone)
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/demo/sessions/")
+            page.wait_for_load_state("networkidle")
+            zone_line = page.locator("text=Times are in America/New_York.").first.is_visible()
+            tagged = page.locator("time[data-club-zone]:visible")
+            n_tagged = tagged.count()
+            n_local = page.locator(".local-time:visible").count()
+            scroll = page.evaluate("document.documentElement.scrollWidth")
+            return zone_line, n_tagged, n_local, scroll
+        finally:
+            browser.close()
+
+
+@pytest.mark.story("U991")
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 1280])
+def test_calendar_zone_line_and_your_time(transactional_db, live_server, width):
+    from django.core.management import call_command
+
+    call_command("seed_demo", verbosity=0)
+    club = Club.objects.get(slug="demo")
+    club.timezone = "America/New_York"
+    club.save()
+    session_id = _demo_session_id()
+    zone_line, n_tagged, n_local, scroll = _calendar_widths(
+        live_server, session_id, "Asia/Tokyo", width
+    )
+    assert zone_line
+    assert n_tagged >= 1
+    assert n_local >= 1
+    assert scroll <= width
+
+
+@pytest.mark.story("U991")
+@pytest.mark.browser
+def test_calendar_no_sideways_scroll_in_either_zone(transactional_db, live_server):
+    from django.core.management import call_command
+
+    call_command("seed_demo", verbosity=0)
+    club = Club.objects.get(slug="demo")
+    club.timezone = "America/New_York"
+    club.save()
+    session_id = _demo_session_id()
+    for zone in ("America/New_York", "Asia/Tokyo"):
+        _, _, _, scroll = _calendar_widths(live_server, session_id, zone)
+        assert scroll <= 390, zone

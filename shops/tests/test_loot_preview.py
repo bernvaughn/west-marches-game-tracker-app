@@ -192,19 +192,57 @@ class TestPlayerShopBuyModalLootPreview:
 class TestShopStockTableLootPreview:
     """Tests for loot preview in shop stock table."""
 
+    @pytest.mark.story("U981")
     def test_stock_table_shows_preview_in_details(
         self, client, club, player, character, shop, always_open, shop_stock
     ):
-        """Stock table shows preview in collapsed details for container."""
+        """The table holds a closed pack with a load URL and a link, not the rows."""
         client.force_login(player)
         url = reverse("shops:stock_fragment", args=[club.slug, shop.pk])
         response = client.get(url + "?view=table")
         assert response.status_code == 200
         content = response.content.decode()
-        # Stock table should have the item
-        assert "Diplomat" in content
-        # Preview should be in a details element
-        assert "Parchment" in content or "Preview contents" in content
+        item = shop_stock.item
+        assert "Preview contents" in content
+        assert reverse("items:loot_preview", args=[club.slug, item.pk]) in content
+        assert reverse("items:detail", args=[club.slug, item.pk]) in content
+        assert "Parchment" not in content
+
+    @pytest.mark.story("U981")
+    def test_row_without_preview_has_no_details(
+        self, client, club, player, character, shop, always_open, item
+    ):
+        ShopStock.objects.create(shop=shop, item=item, quantity=5)
+        client.force_login(player)
+        url = reverse("shops:stock_fragment", args=[club.slug, shop.pk])
+        content = client.get(url + "?view=table").content.decode()
+        assert "wm-loot-stock-preview" not in content
+
+    @pytest.mark.story("U981")
+    def test_query_count_does_not_grow_with_packs(
+        self, client, club, player, character, shop, always_open
+    ):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        client.force_login(player)
+        url = reverse("shops:stock_fragment", args=[club.slug, shop.pk]) + "?view=table"
+
+        def add_pack(i):
+            pack = make_container(club, name=f"Pack {i}")
+            add_slot(pack, [(_get_or_create_item(club, f"Thing {i}"), 1, 1, 1)])
+            ShopStock.objects.create(shop=shop, item=pack, quantity=5)
+
+        for i in range(2):
+            add_pack(i)
+        client.get(url)
+        with CaptureQueriesContext(connection) as two:
+            client.get(url)
+        for i in range(2, 5):
+            add_pack(i)
+        with CaptureQueriesContext(connection) as five:
+            client.get(url)
+        assert len(five) == len(two)
 
 
 @pytest.mark.django_db
@@ -267,6 +305,7 @@ def test_no_open_url_or_button_on_any_shop_surface(
         resp = client.get(url, **headers)
         assert resp.status_code == 200, url
         html = resp.content.decode()
-        assert "Parchment" in html, url
+        if "stock" not in url:
+            assert "Parchment" in html, url
         assert "/open/" not in html, url
         assert ">Open<" not in html, url

@@ -130,7 +130,7 @@
                 <span class="text-muted">No change</span>
               {% endif %}
             </td>
-            <td>{{ change.changed_by.display_name|default:change.changed_by.email }}</td>
+            <td>{% member_email change.changed_by as m_email %}{% firstof change.changed_by.display_name m_email change.changed_by %}</td>
             <td>{{ item.when|session_time:club }}</td>
           </tr>
         {% endwith %}{% endfor %}

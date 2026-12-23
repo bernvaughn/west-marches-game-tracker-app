@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load club_time %}
 {% block title %}Invitation to {{ offer.club.name }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -6,10 +7,10 @@
 {% include "components/page_header.html" with title=heading %}
 {% include "components/card_open.html" with title=heading %}
 {% if state == "open" %}
-<p>{{ offer.created_by.display_name|default:offer.created_by.email }} invited you to join {{ offer.club.name }}.</p>
+<p>{{ offer.created_by }} invited you to join {{ offer.club.name }}.</p>
 <p>Roles: {% for role in roles %}{% if not forloop.first %}, {% endif %}{{ role }}{% endfor %}.</p>
 {% if offer.character_name %}<p>Character: {{ offer.character_name }}</p>{% endif %}
-<p>Answer by {{ offer.expires_at|date:"j M Y" }}.</p>
+<p>Answer by {{ offer.expires_at|club_date:offer.club|date:"j M Y" }}.</p>
 <div class="wm-form-actions">
   <form method="post" action="{% url 'offer_accept' offer.pk %}">{% csrf_token %}<button type="submit" class="btn btn-primary">Accept</button></form>
   <form method="post" action="{% url 'offer_decline' offer.pk %}">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Decline</button></form>

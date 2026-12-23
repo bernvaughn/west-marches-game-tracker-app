@@ -1,10 +1,13 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, redirect_to_login
-from django.core.cache import cache
+from django.core import signing
 from django.db.models import Count, prefetch_related_objects
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.cache import patch_cache_control, patch_vary_headers
+from django.utils.crypto import constant_time_compare, salted_hmac
 
 from player_characters.models import Character
 
@@ -16,14 +19,84 @@ from ..permissions import club_member_required, is_club_admin, is_game_master
 from ..ratelimit import (
     RateLimitMixin,
     _build_429_response,
+    client_limit_key,
     count_in_window,
-    get_client_ip,
+    lockout_cache,
     login_account_key,
+    login_device_key,
     peek_window,
 )
 from ..recent_links import recent_links
 from ..session_desk import build_session_desk
 from .pins import home_context
+
+KNOWN_DEVICE_COOKIE = "known_device"
+KNOWN_DEVICE_SALT = "accounts.known_device"
+KNOWN_DEVICE_MAX_AGE = 180 * 24 * 3600
+KNOWN_DEVICE_MAX_ACCOUNTS = 5
+
+
+def _device_mark(user):
+    """A mark bound to the user id and the password: it stops working on a password change."""
+    value = f"{user.pk}:{user.get_session_auth_hash()}"
+    return salted_hmac(KNOWN_DEVICE_SALT, value, algorithm="sha256").hexdigest()[:32]
+
+
+def _read_known_devices(request):
+    """Return the [user id, mark] pairs of a valid cookie, else an empty list."""
+    raw = request.COOKIES.get(KNOWN_DEVICE_COOKIE)
+    if not raw:
+        return []
+    try:
+        data = signing.loads(raw, salt=KNOWN_DEVICE_SALT, max_age=KNOWN_DEVICE_MAX_AGE)
+    except signing.BadSignature:
+        return []
+    if not isinstance(data, list):
+        return []
+    pairs = []
+    for item in data[:KNOWN_DEVICE_MAX_ACCOUNTS]:
+        if (
+            isinstance(item, list)
+            and len(item) == 2
+            and isinstance(item[0], int)
+            and not isinstance(item[0], bool)
+            and isinstance(item[1], str)
+        ):
+            pairs.append([item[0], item[1]])
+    return pairs
+
+
+def _known_device_mark(request, email):
+    """Return the mark when this device is known for the account of the email, else None."""
+    pairs = _read_known_devices(request)
+    if not pairs:
+        return None
+    user = (
+        get_user_model()
+        .objects.filter(pk__in=[p[0] for p in pairs], email__iexact=email, is_active=True)
+        .first()
+    )
+    if user is None:
+        return None
+    expected = _device_mark(user)
+    for user_id, mark in pairs:
+        if user_id == user.pk and constant_time_compare(mark, expected):
+            return expected
+    return None
+
+
+def _set_known_device(request, response, user):
+    pairs = [[user.pk, _device_mark(user)]]
+    pairs += [p for p in _read_known_devices(request) if p[0] != user.pk]
+    response.set_cookie(
+        KNOWN_DEVICE_COOKIE,
+        signing.dumps(pairs[:KNOWN_DEVICE_MAX_ACCOUNTS], salt=KNOWN_DEVICE_SALT, compress=True),
+        max_age=KNOWN_DEVICE_MAX_AGE,
+        path=reverse("login"),
+        secure=settings.SESSION_COOKIE_SECURE,
+        httponly=True,
+        samesite="Lax",
+    )
 
 
 class RateLimitedLoginView(RateLimitMixin, LoginView):
@@ -34,13 +107,17 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
     the per-IP limit, failed logins are counted per lower-cased email whatever
     the IP, so a guesser cannot spread attempts across IPs against one account.
     GET requests never touch either counter.
+
+    A successful sign-in sets a signed known-device cookie. While an email is
+    blocked, a device with a valid mark for that account may still try the
+    password, within its own small limit. Every other request gets the 429.
     """
 
     ratelimit_prefix = "login"
     ratelimit_limit = settings.RATELIMIT_LOGIN_ATTEMPTS
     ratelimit_window = settings.RATELIMIT_LOGIN_WINDOW
     ratelimit_count_methods = ("POST",)
-    ratelimit_key_func = staticmethod(get_client_ip)
+    ratelimit_key_func = staticmethod(client_limit_key)
     ratelimit_html_429 = True
     template_name = "registration/login.html"
     authentication_form = CaseInsensitiveEmailAuthenticationForm
@@ -51,15 +128,37 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
     def _account_window(self):
         return settings.RATELIMIT_LOGIN_ACCOUNT_WINDOW
 
+    def _device_attempts(self):
+        return settings.RATELIMIT_LOGIN_DEVICE_ATTEMPTS
+
+    def _device_window(self):
+        return settings.RATELIMIT_LOGIN_DEVICE_WINDOW
+
+    def _device_may_try(self, request, email):
+        """True when a known device may try a blocked email, counting the try."""
+        mark = _known_device_mark(request, email)
+        if not mark:
+            return False
+        allowed, _, _ = count_in_window(
+            login_device_key(email, mark),
+            self._device_attempts(),
+            self._device_window(),
+            store=lockout_cache(),
+        )
+        return allowed
+
     def post(self, request, *args, **kwargs):
         email = request.POST.get("username", "").strip().lower()
         if email:
             # Check before authentication: the reply does not depend on whether
             # the email exists, so it never reveals accounts.
             blocked, retry_after = peek_window(
-                login_account_key(email), self._account_attempts(), self._account_window()
+                login_account_key(email),
+                self._account_attempts(),
+                self._account_window(),
+                store=lockout_cache(),
             )
-            if blocked:
+            if blocked and not self._device_may_try(request, email):
                 return _build_429_response(
                     request, self._account_attempts(), 0, retry_after, html_429=True
                 )
@@ -79,7 +178,10 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
         email = self.request.POST.get("username", "").strip().lower()
         if email:
             count_in_window(
-                login_account_key(email), self._account_attempts(), self._account_window()
+                login_account_key(email),
+                self._account_attempts(),
+                self._account_window(),
+                store=lockout_cache(),
             )
         return super().form_invalid(form)
 
@@ -87,8 +189,10 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
         # A correct login clears the account's failure counter.
         email = self.request.POST.get("username", "").strip().lower()
         if email:
-            cache.delete(login_account_key(email))
-        return super().form_valid(form)
+            lockout_cache().delete(login_account_key(email))
+        response = super().form_valid(form)
+        _set_known_device(self.request, response, form.get_user())
+        return response
 
 
 rate_limited_login = RateLimitedLoginView.as_view()

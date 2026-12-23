@@ -119,6 +119,10 @@ def _option_form_view(request, club, kind, instance=None):
                     if instance.edition != edition:
                         instance.edition = edition
                         instance.save(update_fields=["edition"])
+                    summary = form.cleaned_data.get("summary", "")
+                    if instance.summary != summary:
+                        instance.summary = summary
+                        instance.save(update_fields=["summary"])
                     if kind == "classes":
                         hit_die = form.cleaned_data.get("hit_die")
                         if instance.hit_die != hit_die:
