@@ -41,43 +41,8 @@ NOT_CLUB_SCOPED = {
     "sandbox.DemoIpClaim",
 }
 
-# Models a slice still has to scope. Slices keep the comment line and delete
-# only their own entries.
-PENDING = {
-    # slice A: accounts, core, mail, sandbox, agent_access, ledger, items
-    # slice B: character_ac, character_build, achievements, spells, player_characters, character_options  # noqa: E501
-    # slice C: play_sessions, rewards, play_tracker, pets, goals, player_items
-    "goals.GoalGift",
-    "goals.GoalGiftItem",
-    "goals.GoalItemNeed",
-    "goals.GoalReward",
-    "pets.Pet",
-    "pets.PetHistory",
-    "play_sessions.AttendanceChange",
-    "play_sessions.AttendanceHint",
-    "play_sessions.PlayerRSVP",
-    "play_sessions.RumourInterest",
-    "play_sessions.SessionAttendance",
-    "play_sessions.SessionAward",
-    "play_sessions.SessionRsvpAward",
-    "play_sessions.SessionSettings",
-    "play_sessions.SessionTable",
-    "play_sessions.SessionWrapup",
-    "play_sessions.TableUpdate",
-    "play_sessions.WrapupXP",
-    "play_tracker.PlayCopy",
-    "play_tracker.PlayCopyChange",
-    "play_tracker.RosterRow",
-    "player_items.PlayerItem",
-    "player_items.PlayerItemChange",
-    "player_items.PlayerNotice",
-    "rewards.OutsideRewardsDismissal",
-    "rewards.RewardGrant",
-    "rewards.RewardMark",
-    "rewards.RewardRequestLine",
-    "rewards.SelfXP",
-    # slice D: map, shops, quests, downtime, wishlist, starting_equipment
-}
+# Models a slice still has to scope. Every slice has merged, so none are left.
+PENDING: set[str] = set()
 
 STORY = "U1052"
 

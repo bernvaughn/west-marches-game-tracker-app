@@ -2,14 +2,19 @@
 
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .history import record_history
 from .models import Pet, PetHistory
 
 
 @admin.register(Pet)
 class PetAdmin(admin.ModelAdmin):
-    list_display = ("name", "kind", "status", "is_active", "shown_to_others")
-    list_filter = ("status", "is_active", "shown_to_others")
+    list_display = ("name", "kind", "status", "is_active", "shown_to_others", "row_club")
+    row_club = club_column("character__club")
+    list_filter = ("status", "is_active", "shown_to_others", "character__club")
+    list_select_related = ("character__club",)
+    readonly_fields = ("row_club",)
     search_fields = ("name", "kind", "symbol")
     ordering = ("name", "pk")
 
@@ -53,9 +58,11 @@ class PetAdmin(admin.ModelAdmin):
 
 @admin.register(PetHistory)
 class PetHistoryAdmin(admin.ModelAdmin):
-    list_display = ("pet", "kind", "created", "actor")
-    list_filter = ("kind", "created", "actor")
-    readonly_fields = ("pet", "created", "old_value", "new_value", "actor")
+    list_display = ("pet", "kind", "created", "actor", "row_club")
+    row_club = club_column("pet__character__club")
+    list_filter = ("kind", "created", "actor", "pet__character__club")
+    list_select_related = ("pet__character__club", "actor")
+    readonly_fields = ("pet", "created", "old_value", "new_value", "actor", "row_club")
     search_fields = ("pet__name", "kind")
     ordering = ("-created", "pk")
 
