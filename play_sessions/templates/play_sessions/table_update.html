@@ -42,7 +42,6 @@
           <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>
         </div>
       </div>
-      {% if row.is_played %}
       <div class="col-12 col-md-6">
         <label class="form-label">Coins</label>
         {{ row.coins }}{{ row.coins.errors }}
@@ -60,11 +59,6 @@
       <div class="col-12">
         {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
       </div>
-      {% else %}
-      <div hidden>
-        {{ row.coins }}{{ row.xp }}{% if row.points %}{{ row.points }}{% endif %}{{ row.formset.management_form }}
-      </div>
-      {% endif %}
     </div>
   </fieldset>
   {% endfor %}

@@ -127,6 +127,14 @@ def test_gm_sees_the_update_in_the_wrapup_form(club, game_master, login, update,
     assert "Nothing reaches a character until you approve it." in body
 
 
+def test_every_row_shows_its_value_fields(club, game_master, login, update, chars):
+    body = login(game_master).get(url(club, update)).content.decode()
+    gus = chars["gus"].pk
+    assert f'name="c{gus}-xp"' in body
+    assert f'name="items_{gus}-0-item"' in body
+    assert "<div hidden>" not in body
+
+
 def test_approve_applies_the_edited_form(club, game_master, login, update, chars, item, table):
     response = login(game_master).post(url(club, update), post_data(chars, item, xp=450))
     assert response.status_code == 302
