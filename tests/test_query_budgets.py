@@ -156,3 +156,5 @@ def test_item_quantities_memo_clears_on_write(character, item):
         assert ledger.item_quantities(character) == {item.pk: 2}
     finally:
         request_memo._store.reset(token)
+
+# Add a newline at the end of the file
