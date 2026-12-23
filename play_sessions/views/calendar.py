@@ -2,6 +2,7 @@
 
 import calendar as cal_module
 
+from django.conf import settings
 from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
@@ -11,6 +12,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST, require_safe
 
 from accounts.permissions import club_admin_required, club_member_required
+from accounts.ratelimit import check_fixed_window
 
 from .. import calendar as calendar_helpers
 from .. import core
@@ -97,12 +99,24 @@ def feed_reset(request, club_slug):
     reset_token(club)
     reason = notice_unavailable_reason()
     if request.POST.get("notify_members") == "on" and not reason:
-        count = send_calendar_reset_notices(club)
-        text = ngettext(
-            "Calendar link reset. %(count)d email queued to club members.",
-            "Calendar link reset. %(count)d emails queued to club members.",
-            count,
-        ) % {"count": count}
+        allowed, _, _ = check_fixed_window(
+            "feed_notice",
+            str(club.id),
+            settings.RATELIMIT_FEED_NOTICE_ATTEMPTS,
+            settings.RATELIMIT_FEED_NOTICE_WINDOW,
+        )
+        if allowed:
+            count = send_calendar_reset_notices(club)
+            text = ngettext(
+                "Calendar link reset. %(count)d email queued to club members.",
+                "Calendar link reset. %(count)d emails queued to club members.",
+                count,
+            ) % {"count": count}
+        else:
+            text = (
+                "Calendar link reset. No email was sent: members can get at most "
+                f"{settings.RATELIMIT_FEED_NOTICE_ATTEMPTS} of these emails a day."
+            )
     else:
         text = "Calendar link reset. Nobody was notified."
         if reason:
@@ -117,15 +131,15 @@ def public_feed(request, token):
 
     Wrong or empty token: 404.
     """
-    settings = (
+    feed_settings = (
         SessionSettings.objects.filter(feed_token=token)
         .exclude(feed_token="")
         .select_related("club")
         .first()
     )
-    if settings is None:
+    if feed_settings is None:
         raise Http404("No such feed token")
-    club = settings.club
+    club = feed_settings.club
     ics = build_ics(club, timezone.now())
     return HttpResponse(
         ics,

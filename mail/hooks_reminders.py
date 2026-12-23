@@ -3,11 +3,13 @@
 Registers the admin nav entry, signal receivers, and ensures the job is registered.
 """
 
+from django.conf import settings
 from django.db.models.signals import post_save, pre_save
 
 from accounts.apps import is_admin
 from accounts.features import feature_enabled
 from accounts.navigation import register as nav_register
+from accounts.ratelimit import check_fixed_window
 
 
 def _nav_check(request):
@@ -84,9 +86,23 @@ def _send_session_notices(sender, instance, created, **kwargs):
     elif (
         not instance.cancelled and old_starts_at is not None and instance.starts_at != old_starts_at
     ):
+        allowed, _, _ = check_fixed_window(
+            "session_change_notice",
+            f"{club.id}:{instance.id}",
+            settings.RATELIMIT_SESSION_CHANGE_NOTICE_ATTEMPTS,
+            settings.RATELIMIT_SESSION_CHANGE_NOTICE_WINDOW,
+        )
+        if not allowed:
+            instance._mail_change_notice_skipped = True
+            return
         _send_change_notices(instance, old_starts_at, instance.starts_at)
 
     # No notice on un-cancel or non-time changes
+
+
+def change_notice_skipped(session) -> bool:
+    """True if the last save of this session skipped the change email (daily limit)."""
+    return getattr(session, "_mail_change_notice_skipped", False)
 
 
 def _send_cancel_notices(session):

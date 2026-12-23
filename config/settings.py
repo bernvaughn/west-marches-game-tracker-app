@@ -312,6 +312,15 @@ RATELIMIT_SHOP_BUY_ATTEMPTS = int(os.environ.get("RATELIMIT_SHOP_BUY_ATTEMPTS", 
 RATELIMIT_SHOP_BUY_WINDOW = int(os.environ.get("RATELIMIT_SHOP_BUY_WINDOW", "60"))  # seconds
 RATELIMIT_SHOP_SELL_ATTEMPTS = int(os.environ.get("RATELIMIT_SHOP_SELL_ATTEMPTS", "20"))
 RATELIMIT_SHOP_SELL_WINDOW = int(os.environ.get("RATELIMIT_SHOP_SELL_WINDOW", "60"))  # seconds
+# Emails to every member: at most this many per day (one UTC day window).
+RATELIMIT_FEED_NOTICE_ATTEMPTS = int(os.environ.get("RATELIMIT_FEED_NOTICE_ATTEMPTS", "3"))
+RATELIMIT_FEED_NOTICE_WINDOW = int(os.environ.get("RATELIMIT_FEED_NOTICE_WINDOW", "86400"))
+RATELIMIT_SESSION_CHANGE_NOTICE_ATTEMPTS = int(
+    os.environ.get("RATELIMIT_SESSION_CHANGE_NOTICE_ATTEMPTS", "3")
+)
+RATELIMIT_SESSION_CHANGE_NOTICE_WINDOW = int(
+    os.environ.get("RATELIMIT_SESSION_CHANGE_NOTICE_WINDOW", "86400")
+)
 # Trust X-Forwarded-For for rate-limit client IPs.
 # X-Forwarded-For is sent by the client and can be spoofed, so keying rate
 # limits on it lets a sender evade per-IP limits. Only enable this behind a
