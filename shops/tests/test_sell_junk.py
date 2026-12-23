@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import pytest
@@ -81,10 +82,41 @@ def test_post_sells_only_ticked(club, login, player, junked, shop, item, torch, 
         HTTP_HX_REQUEST="true",
     )
     assert r.status_code == 204
-    assert r.headers["HX-Redirect"] == reverse("shops:detail", args=[club.slug, shop.pk])
+    assert "HX-Redirect" not in r.headers
+    trigger = json.loads(r.headers["HX-Trigger"])
+    for name in ("appModalClose", "shopStockChanged", "junkChanged", "sheetInventoryChanged"):
+        assert trigger[name]
+    assert trigger["toast"]["type"] == "success"
+    assert trigger["toast"]["message"].startswith("Sold junk to")
     assert item_quantities(junked)[item.pk] == 3
     assert item_quantities(junked)[torch.pk] == 1
     assert [(x.item, x.quantity) for x in junk_rows(junked)] == [(item, 3), (torch, 1)]
+
+
+@pytest.mark.story("U963")
+def test_htmx_sale_queues_no_message_for_later(
+    club, login, player, junked, shop, torch, sell_junk_url
+):
+    c = login(player)
+    c.post(
+        sell_junk_url(club.slug, shop.pk),
+        {"item": [torch.pk], f"qty_{torch.pk}": "3"},
+        HTTP_HX_REQUEST="true",
+    )
+    page = c.get(reverse("shops:detail", args=[club.slug, shop.pk]))
+    assert "Sold junk" not in page.content.decode()
+
+
+@pytest.mark.story("U963")
+def test_plain_post_redirects_and_shows_message_once(
+    club, login, player, junked, shop, torch, sell_junk_url
+):
+    c = login(player)
+    shop_url = reverse("shops:detail", args=[club.slug, shop.pk])
+    r = c.post(sell_junk_url(club.slug, shop.pk), {"item": [torch.pk], f"qty_{torch.pk}": "3"})
+    assert r.status_code == 302
+    assert r.headers["Location"] == shop_url
+    assert c.get(shop_url).content.decode().count("Sold junk to") == 1
 
 
 def test_error_shown_and_nothing_sold(
@@ -170,10 +202,19 @@ def test_pick_shop_no_shops_shows_no_shops_message(club, login, player, characte
     assert "No shops are open right now" in body
 
 
-def test_pick_shop_single_shop_redirects(club, login, player, junked, shop):
+@pytest.mark.story("U963")
+def test_pick_shop_single_shop_shows_modal_for_htmx(club, login, player, junked, shop):
     r = login(player).get(pick_url(club), HTTP_HX_REQUEST="true")
-    assert r.status_code == 204
-    assert r.headers["HX-Redirect"] == reverse("shops:sell_junk", args=[club.slug, shop.pk])
+    assert r.status_code == 200
+    form_url = reverse("shops:sell_junk", args=[club.slug, shop.pk])
+    assert f'hx-post="{form_url}"' in r.content.decode()
+
+
+@pytest.mark.story("U963")
+def test_pick_shop_single_shop_redirects_plain(club, login, player, junked, shop):
+    r = login(player).get(pick_url(club))
+    assert r.status_code == 302
+    assert r.headers["Location"] == reverse("shops:sell_junk", args=[club.slug, shop.pk])
 
 
 def test_pick_shop_multiple_shops_shows_picker(club, login, player, junked, shop):

@@ -133,16 +133,16 @@ def test_picker_shows_sold_out_and_stocked_shops(
     assert stocked_shop.name in body
 
 
-def test_picker_redirects_to_sell_junk_when_only_sold_out_shop(
+def test_picker_opens_sell_junk_when_only_sold_out_shop(
     login, player, club, sold_out_shop, character, item
 ):
-    """With only a sold-out shop open, the picker redirects to its sell_junk URL."""
+    """With only a sold-out shop open, the picker opens its sell junk modal."""
     record(character, "award", [Line(item=item, quantity=3)])
     set_junk(character, item, 3, player)
     r = login(player).get(pick_url(club), HTTP_HX_REQUEST="true")
-    assert r.status_code == 204
+    assert r.status_code == 200
     expected = reverse("shops:sell_junk", args=[club.slug, sold_out_shop.pk])
-    assert r.headers["HX-Redirect"] == expected
+    assert f'hx-post="{expected}"' in r.content.decode()
 
 
 def test_sell_junk_returns_200_for_sold_out_shop(
