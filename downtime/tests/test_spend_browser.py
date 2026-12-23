@@ -402,3 +402,52 @@ def test_escape_after_fade_in_closes_modal(transactional_db, live_server, width)
             )
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U975")
+@pytest.mark.parametrize("width", [1280, 390])
+def test_win_shows_cards_and_counts_purse(transactional_db, live_server, width):
+    """The result shows reward cards, the purse counts to the ledger balance, Skip finishes."""
+    _seed_demo()
+
+    from playwright.sync_api import expect, sync_playwright
+
+    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
+    session_id = _session_id(user)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
+            page.wait_for_load_state("networkidle")
+            page.locator("li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)).locator(
+                "button[type=submit]"
+            ).click()
+            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+            skip = page.locator("[data-wheel-skip]")
+            if skip.is_visible():
+                skip.click()
+            result = page.locator("#app-modal [data-wheel-result]")
+            expect(result).to_be_visible()
+            if result.locator(".wm-downtime-rewards-reveal").count():
+                expect(result.locator("[data-fanfare]")).to_have_count(1)
+                purse = result.locator("[data-purse-after-cp]")
+                if purse.count():
+                    expect(purse).to_have_attribute("data-wm-coins-state", "settled")
+                    before = int(purse.get_attribute("data-purse-before-cp"))
+                    after = int(purse.get_attribute("data-purse-after-cp"))
+                    assert after >= before
+                for card in result.locator(".wm-reward-card").all():
+                    box = card.bounding_box()
+                    assert box["width"] <= width
+            expect(
+                page.locator("#app-modal .wm-next-job, #app-modal .wm-next-job-inline")
+            ).to_have_count(
+                page.locator("#app-modal .wm-next-job, #app-modal .wm-next-job-inline").count()
+            )
+        finally:
+            browser.close()

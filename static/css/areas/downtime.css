@@ -305,3 +305,20 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   .wm-wheel--landed .wm-wheel-label { transition: none !important; }
   .wm-wheel--landed .wm-wheel-disc [data-chosen-slice] { animation: none !important; }
 }
+
+/* Downtime win as reward cards (U975) */
+.wm-downtime-rewards-reveal { margin: 0.75rem 0; }
+.wm-downtime-purse {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.wm-downtime-purse [data-wm-coin-wheels] { font-size: 0.8rem; }
+@media (max-width: 575.98px) {
+  .wm-downtime-rewards-reveal .wm-reward-grid {
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  }
+  .wm-downtime-rewards-reveal .wm-reward-card__icon { font-size: 1.6rem; }
+}

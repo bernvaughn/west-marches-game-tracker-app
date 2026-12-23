@@ -20,7 +20,7 @@
     result.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
   }
 
-  function fetchResult(result) {
+  function fetchResult(result, skipped) {
     if (!result) return;
     result.hidden = false;
     result.focus({ preventScroll: true });
@@ -30,7 +30,22 @@
     var modal = document.getElementById("app-modal");
     var inModal = !!(modal && modal.contains(result));
     var p = htmx.ajax("GET", url, { target: "[data-wheel-result]", swap: "outerHTML" });
-    if (p && p.then) p.then(function () { refocusResult(inModal); });
+    if (p && p.then) {
+      p.then(function () {
+        refocusResult(inModal);
+        if (skipped === true) finishCards(inModal);
+        document.body.dispatchEvent(new CustomEvent("downtimeChanged", { bubbles: true }));
+      });
+    }
+  }
+
+  function finishCards(inModal) {
+    var modal = document.getElementById("app-modal");
+    var scope = inModal && modal ? modal : document;
+    var btn = scope.querySelector(
+      '[data-wheel-result] [data-wm-fanfare-replay][data-wm-fanfare-state="running"]'
+    );
+    if (btn) btn.click();
   }
 
   function refocusResult(inModal) {
@@ -77,7 +92,7 @@
       done = true;
       land(fig, skipped === true);
       if (skipped !== true) nearMiss(data);
-      fetchResult(result);
+      fetchResult(result, skipped === true);
       if (skipped !== true) {
         burst(data);
         playDing();

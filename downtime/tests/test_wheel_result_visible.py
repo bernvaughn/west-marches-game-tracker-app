@@ -224,3 +224,62 @@ def test_win_lands_and_next_job_in_view(transactional_db, live_server, width, mo
             assert 0 <= box["y"] and box["y"] + box["height"] <= 844
         finally:
             browser.close()
+
+
+def _context(request_factory_user, club, result, spin):
+    from django.test import RequestFactory
+
+    from downtime.views.play import _result_context
+
+    req = RequestFactory().get("/")
+    req.club = club
+    req.membership = None
+    return _result_context(req, result, spin=spin)
+
+
+@pytest.mark.story("U975")
+def test_result_context_has_balance_before_and_after(club, player, character, action, entries):
+    """Both purse balances come from the ledger at the time of the result."""
+    services.award(character, 3)
+    result = services.spend(character, action, None, FirstEntryRng())
+    ctx = _context(player, club, result, spin=False)
+    assert ctx["coin_after"] - ctx["coin_before"] == 10
+    assert ctx["coin_before"] >= 0
+
+
+@pytest.mark.story("U975")
+def test_result_context_old_result_ignores_later_awards(club, player, character, action, entries):
+    from ledger import services as ledger_services
+
+    services.award(character, 3)
+    result = services.spend(character, action, None, FirstEntryRng())
+    before = _context(player, club, result, spin=False)
+    ledger_services.record(character, "award", [ledger_services.Line(coins=500)])
+    after = _context(player, club, result, spin=False)
+    assert ledger_services.coin_balance(character) >= 510
+    assert (after["coin_before"], after["coin_after"]) == (
+        before["coin_before"],
+        before["coin_after"],
+    )
+
+
+@pytest.mark.story("U975")
+def test_result_context_no_ledger_entry_has_no_balances(club, player, character, action, entries):
+    services.award(character, 3)
+    result = services.spend(character, action, None, FirstEntryRng())
+    type(result).objects.filter(pk=result.pk).update(ledger_entry=None)
+    result.refresh_from_db()
+    ctx = _context(player, club, result, spin=False)
+    assert ctx["coin_before"] is None and ctx["coin_after"] is None
+
+
+@pytest.mark.story("U975")
+def test_data_fanfare_only_when_not_spinning(club, player, character, action, entries):
+    services.award(character, 3)
+    result = services.spend(character, action, None, FirstEntryRng())
+    for spin, expected in ((True, False), (False, True)):
+        ctx = _context(player, club, result, spin=spin)
+        ctx.update(club=club, wheel=None)
+        html = render_to_string("downtime/play/_result_body.html", ctx)
+        assert "wm-reward-card--coins" in html
+        assert ("data-fanfare" in html) is expected
