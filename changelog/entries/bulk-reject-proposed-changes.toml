@@ -1,0 +1,3 @@
+summary = "You can tick several proposed changes and reject them together, with one optional reason for all of them."
+audience = "admin"
+stories = ["A122"]
