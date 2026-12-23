@@ -4,22 +4,32 @@
   {% for hidden in line_form.hidden_fields %}{% if hidden.name != "id" %}{{ hidden }}{% endif %}{% endfor %}
   {{ line_form.non_field_errors }}
   <div class="row g-2 align-items-end">
-    <div class="col-12 col-lg-4">
+    <div class="col-12 col-lg-3">
       {% include "starting_equipment/_item_picker.html" with form=line_form club=club %}
       {{ line_form.item.errors }}
       {% if line_form.instance.item %}
         <div class="small text-muted mt-1">Value: {{ line_form.instance.item|item_value }}</div>
       {% endif %}
     </div>
-    <div class="col-4 col-lg-2">
+    <div class="col-4 col-lg-1">
       <label class="form-label small mb-1" for="{{ line_form.quantity.id_for_label }}">Quantity</label>
       {{ line_form.quantity }}
       {{ line_form.quantity.errors }}
     </div>
-    <div class="col-8 col-lg-2">
+    <div class="col-8 col-lg-1">
       <label class="form-label small mb-1" for="{{ line_form.choice_group.id_for_label }}">Choice group</label>
       {{ line_form.choice_group }}
       {{ line_form.choice_group.errors }}
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small mb-1" for="{{ line_form.choice_option.id_for_label }}">Choice option</label>
+      {{ line_form.choice_option }}
+      {{ line_form.choice_option.errors }}
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small mb-1" for="{{ line_form.coins_cp.id_for_label }}">Line coins (cp)</label>
+      {{ line_form.coins_cp }}
+      {{ line_form.coins_cp.errors }}
     </div>
     <div class="col-6 col-lg-2">
       <div class="form-check text-nowrap mb-1">
