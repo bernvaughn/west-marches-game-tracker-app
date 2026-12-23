@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Choices for {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Your choices" back_url=sheet_url back_label="Back to sheet" subtitle=character.name %}
+<div class="wm-choices">
+  <p>{% if aside_count %}{{ aside_count }} choice{{ aside_count|pluralize:"s" }} {{ aside_count|pluralize:"is,are" }} set aside.{% else %}All choices are made.{% endif %}</p>
+  <div class="wm-choice-piles">
+    <div class="wm-choice-pile">
+      <h2 class="wm-choice-pile__title">Chosen ({{ piles.chosen|length }})</h2>
+      <div class="wm-choice-pile__chips">
+        {% for text in piles.chosen %}{% include "components/badge.html" with status="success" text=text %}{% endfor %}
+      </div>
+    </div>
+    <div class="wm-choice-pile">
+      <h2 class="wm-choice-pile__title">Decide later ({{ piles.aside|length }})</h2>
+      <div class="wm-choice-pile__chips">
+        {% for a in piles.aside %}<a href="{{ a.url }}">{{ a.name }}</a>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <p><a class="btn btn-primary" href="{{ sheet_url }}">Back to sheet</a></p>
+</div>
+{% endblock %}
