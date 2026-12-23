@@ -1,0 +1,3 @@
+summary = "Coin amounts now explain their unit. Tap or point at gp, sp, cp or pp to read its full name."
+audience = "everyone"
+stories = ["U986"]

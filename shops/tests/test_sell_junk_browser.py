@@ -133,7 +133,9 @@ def test_sell_junk_on_shop_page_keeps_place(live_server, club, width):
             expect(page.locator(".wm-toast-success .wm-toast-message").first).to_contain_text(
                 "Sold junk to General Store"
             )
-            expect(page.locator("#your-inventory")).to_contain_text("1 sp 5 cp", timeout=5000)
+            expect(page.locator("#your-inventory")).to_contain_text(
+                "1 spsilver pieces 5 cpcopper pieces", timeout=5000
+            )
             expect(page.locator("#your-inventory a:has-text('Sell junk')")).to_have_count(0)
             assert page.evaluate("document.body.dataset.marker") == "kept"
             expect(page.locator("#app-modal")).not_to_be_visible()
