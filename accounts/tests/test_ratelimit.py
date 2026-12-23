@@ -662,8 +662,8 @@ def test_login_success_resets_account_count(client, player):
     for i in range(10):
         resp = _post_login(client, email, ip=f"10.0.6.{i + 1}")
         assert resp.status_code == 200, f"reset failure {i} got {resp.status_code}"
-    # The limit is active again
-    resp = _post_login(client, email, ip="10.0.6.99")
+    # The limit is active again (a client without the known-device mark is refused)
+    resp = _post_login(Client(), email, ip="10.0.6.99")
     assert resp.status_code == 429
 
 

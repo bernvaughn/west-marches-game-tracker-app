@@ -84,6 +84,12 @@ def login_account_key(email: str) -> str:
     return f"ratelimit:login_account:{digest}"
 
 
+def login_device_key(email: str, mark: str) -> str:
+    """Cache key for the tries of one known device against one account."""
+    raw = f"{email.strip().lower()}:{mark}"
+    return f"ratelimit:login_device:{hashlib.sha256(raw.encode('utf-8')).hexdigest()}"
+
+
 def clear_login_failures(sender, user, **kwargs) -> None:
     """password_set receiver: a new password clears the failed sign-in counter."""
     if getattr(user, "email", ""):
