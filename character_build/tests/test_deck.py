@@ -7,6 +7,7 @@ from character_build import choices
 from character_build.build import load_build
 from character_build.deck import build_deck
 from character_build.views_choices import _ordered
+from character_options.effects import normalize
 from character_options.models import CharacterClass, Feat, OptionFeature, Subclass
 
 
@@ -90,3 +91,36 @@ def test_long_page_still_renders(club, character, player, login, setup):
     url = reverse("character_build:choices", kwargs={"club_slug": club.slug, "pk": character.pk})
     html = login(player).get(url).content.decode()
     assert html.index("Level 2") < html.index("Level 3")
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U937")
+def test_done_card_goes_last(club, character, setup):
+    feat = Feat.objects.get(name="Alert")
+    Feat.objects.filter(pk=feat.pk).update(repeatable=True)
+    for slot in range(3):
+        choices.record_pick(character, setup["boost"], slot, feat, "", None)
+    cards = build_deck(character)
+    states = {c.feature: c.state for c in cards}
+    assert states[setup["boost"]] == "done"
+    assert states[setup["arch"]] == "open"
+    assert [c.state for c in cards] == ["open", "done"]
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U937")
+def test_parts_only_feature_makes_a_card(club, character, setup):
+    from character_build.tests.test_parts import _choice
+
+    granted = OptionFeature.objects.create(
+        club=club,
+        character_class=setup["cls"],
+        name="Granted",
+        level=1,
+        effects=normalize(_choice("skill", amount="proficient")),
+    )
+    cards = [c for c in build_deck(character) if c.feature == granted]
+    assert len(cards) == 1
+    assert cards[0].state == "open"
+    assert cards[0].slots == () and cards[0].pick_count == 0
+    assert [p.feature for p in cards[0].pending_parts] == [granted]

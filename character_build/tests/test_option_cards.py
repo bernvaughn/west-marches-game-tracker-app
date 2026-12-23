@@ -95,3 +95,15 @@ def test_mastery_label_falls_back_to_mastery_name(monkeypatch):
     (option,) = card_options(None, card)
     assert option.rule_label == "Sap"
     assert option.name == "Longsword"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U943")
+def test_option_keys_match_allowed_values(club, character, cls):
+    f = _feature(club, cls, name="Style", choice_kind="option", choice_count=1)
+    for n in ("Zeta", "Alpha", "Mid"):
+        FeatureOption.objects.create(feature=f, name=n, description="Does a thing. More.")
+    options = card_options(character, _card(character, f))
+    allowed = choices.allowed_values(character, f, slot=0)
+    assert [o.key for o in options] == [a.key for a in allowed]
+    assert {o.plain_line for o in options} == {"Does a thing."}
