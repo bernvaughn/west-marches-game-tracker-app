@@ -36,6 +36,17 @@ class OptionForm(forms.Form):
         widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Name"}),
     )
 
+    summary = forms.CharField(
+        max_length=120,
+        required=False,
+        strip=True,
+        label="Plain line",
+        help_text="One short line for a player who is new to D&D.",
+        widget=forms.TextInput(
+            attrs={"class": "form-control", "maxlength": 120, "aria-describedby": "id_summary_help"}
+        ),
+    )
+
     edition = edition_field()
 
     hit_die = forms.TypedChoiceField(
@@ -104,6 +115,7 @@ class OptionForm(forms.Form):
         if instance:
             self.fields["name"].initial = instance.name
             self.fields["edition"].initial = instance.edition
+            self.fields["summary"].initial = instance.summary
             if kind_slug == "classes":
                 self.fields["hit_die"].initial = instance.hit_die
             elif kind_slug == "species":
@@ -176,7 +188,8 @@ class OptionForm(forms.Form):
         if self.instance:
             self.instance.name = name
             self.instance.edition = edition
-            update_fields = ["name", "edition"]
+            self.instance.summary = self.cleaned_data.get("summary", "")
+            update_fields = ["name", "edition", "summary"]
             if self.kind_slug == "species":
                 self.instance.portrait_set = self.cleaned_data["portrait_set"]
                 self.instance.speed = self.cleaned_data["speed"]
@@ -187,7 +200,13 @@ class OptionForm(forms.Form):
                 self.instance.save(update_fields=update_fields)
             return self.instance
         else:
-            option = create_option(self.kind_slug, self.club, name, edition=edition)
+            option = create_option(
+                self.kind_slug,
+                self.club,
+                name,
+                edition=edition,
+                summary=self.cleaned_data.get("summary", ""),
+            )
             if self.kind_slug == "classes":
                 option.hit_die = self.cleaned_data.get("hit_die")
                 option.save(update_fields=["hit_die"])
