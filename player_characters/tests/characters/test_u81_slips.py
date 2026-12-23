@@ -35,7 +35,7 @@ def test_twelve_per_page(login, club, game_master, character):
     sheets = body.split('<section class="wm-slip-sheet">')[1:]
     assert [s.count('<article class="wm-slip wm-pass">') for s in sheets] == [12, 1]
     css = (Path(settings.BASE_DIR) / "static/css/areas/characters.css").read_text()
-    assert "repeat(2, 4in)" in css and "grid-auto-rows: 1.75in" in css
+    assert "repeat(2, 4in)" in css and "grid-auto-rows: minmax(1.75in, auto)" in css
 
 
 def test_sheet_link_passes_origin(login, club, player, character):
