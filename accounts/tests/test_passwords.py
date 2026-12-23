@@ -420,3 +420,9 @@ def test_member_list_button_names_the_action(club, club_admin, player, login):
     assert "Email a reset link to" in client.get(url).content.decode()
     _flag(player)
     assert "Set a temporary password for" in client.get(url).content.decode()
+
+
+@pytest.mark.story("U1050")
+def test_password_change_page_keeps_history_rule(player, login):
+    body = login(player).get(reverse("password_change")).content.decode()
+    assert "last 5 passwords" in body
