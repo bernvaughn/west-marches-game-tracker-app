@@ -30,7 +30,11 @@ def call_view(client):
     def _call(user, view_name, club_slug, pk, method="post"):
         client.force_login(user)
         url = reverse(f"agent_access:{view_name}", kwargs={"club_slug": club_slug, "pk": pk})
-        return client.post(url, {}) if method == "post" else client.get(url)
+        return (
+            client.post(url, {"revision": ProposedChange.objects.get(pk=pk).revision})
+            if method == "post"
+            else client.get(url)
+        )
 
     return _call
 
