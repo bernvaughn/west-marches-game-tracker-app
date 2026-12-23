@@ -56,6 +56,10 @@ def confirm_path_from_mail():
     return re.search(r"/join/confirm/[^/\s]+/", msg.payload.text).group(0)
 
 
+def press_confirm(path, client=None):
+    return (client or Client()).post(path)
+
+
 def join_page(client, link):
     return client.get(reverse("join", args=[link.token])).content.decode()
 
@@ -75,7 +79,7 @@ def test_request_hidden_until_confirmed(club, link, club_admin_client):
     page = club_admin_client.get(reverse("invites:requests", args=[club.slug]))
     assert user.display_name not in page.content.decode()
 
-    response = Client().get(confirm_path_from_mail())
+    response = press_confirm(confirm_path_from_mail())
     assert response.status_code == 200
     assert "Email confirmed" in response.content.decode()
     assert invites.pending_for_club(club).count() == 1
@@ -87,7 +91,7 @@ def test_confirm_works_once_and_does_not_sign_in(link):
     client, user = sign_up(link)
     path = confirm_path_from_mail()
     anon = Client()
-    assert "Email confirmed" in anon.get(path).content.decode()
+    assert "Email confirmed" in anon.post(path).content.decode()
     assert "_auth_user_id" not in anon.session
     assert "This link no longer works" in anon.get(path).content.decode()
 
@@ -112,12 +116,12 @@ def test_resend_replaces_link_and_is_limited(link):
     assert client.post(url).status_code == 429
     assert EmailMessage.objects.filter(kind="join_confirm").count() == 4
     assert "This link no longer works" in Client().get(old).content.decode()
-    assert "Email confirmed" in Client().get(confirm_path_from_mail()).content.decode()
+    assert "Email confirmed" in press_confirm(confirm_path_from_mail()).content.decode()
 
 
 def test_resend_after_confirm_sends_nothing(link):
     client, user = sign_up(link)
-    Client().get(confirm_path_from_mail())
+    press_confirm(confirm_path_from_mail())
     client.post(reverse("join_resend", args=[link.token]))
     assert EmailMessage.objects.filter(kind="join_confirm").count() == 1
 
@@ -160,3 +164,75 @@ def test_token_extra_holds_link(link):
     tok = OneTimeToken.objects.get(user=user, purpose="join_confirm")
     assert tok.extra["link"] == link.token
     assert tokens is not None
+
+
+def _token(user):
+    return OneTimeToken.objects.get(user=user, purpose="join_confirm")
+
+
+@pytest.mark.story("U951")
+def test_get_shows_button_and_changes_nothing(club, link):
+    client, user = sign_up(link)
+    path = confirm_path_from_mail()
+    for _ in range(2):
+        response = Client().get(path)
+        body = response.content.decode()
+        assert "Confirm my email" in body
+        assert "csrfmiddlewaretoken" in body
+        assert "Email confirmed" not in body
+        assert "no-store" in response["Cache-Control"]
+        assert "private" in response["Cache-Control"]
+    assert _token(user).used_at is None
+    user.refresh_from_db()
+    assert user.email_unconfirmed_since is not None
+    assert invites.pending_for_club(club).count() == 0
+
+
+@pytest.mark.story("U951")
+def test_post_confirms_and_uses_token(link):
+    client, user = sign_up(link)
+    anon = Client()
+    response = press_confirm(confirm_path_from_mail(), anon)
+    assert "Email confirmed" in response.content.decode()
+    assert "no-store" in response["Cache-Control"]
+    user.refresh_from_db()
+    assert user.email_unconfirmed_since is None
+    assert _token(user).used_at is not None
+    assert "_auth_user_id" not in anon.session
+
+
+@pytest.mark.story("U951")
+def test_used_link_is_dead_on_get_and_post(link):
+    client, user = sign_up(link)
+    path = confirm_path_from_mail()
+    press_confirm(path)
+    join_url = reverse("join", args=[link.token])
+    for response in (Client().get(path), press_confirm(path)):
+        body = response.content.decode()
+        assert "This link no longer works" in body
+        assert join_url in body
+
+
+@pytest.mark.story("U951")
+def test_expired_link_is_dead_on_get_and_post(link):
+    client, user = sign_up(link)
+    path = confirm_path_from_mail()
+    OneTimeToken.objects.filter(user=user).update(expires_at=timezone.now() - timedelta(minutes=1))
+    for response in (Client().get(path), press_confirm(path)):
+        assert "This link no longer works" in response.content.decode()
+    user.refresh_from_db()
+    assert user.email_unconfirmed_since is not None
+
+
+@pytest.mark.story("U951")
+def test_post_needs_csrf_token(link):
+    client, user = sign_up(link)
+    path = confirm_path_from_mail()
+    strict = Client(enforce_csrf_checks=True)
+    assert strict.post(path).status_code == 403
+    user.refresh_from_db()
+    assert user.email_unconfirmed_since is not None
+    page = strict.get(path).content.decode()
+    csrf = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page).group(1)
+    response = strict.post(path, {"csrfmiddlewaretoken": csrf})
+    assert "Email confirmed" in response.content.decode()

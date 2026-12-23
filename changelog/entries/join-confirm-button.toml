@@ -1,0 +1,3 @@
+summary = "The link in the join confirmation email now opens a page with a Confirm button. Press it to confirm your email."
+audience = "everyone"
+stories = ["U951"]
