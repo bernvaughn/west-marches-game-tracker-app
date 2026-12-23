@@ -1,0 +1,53 @@
+{% comment %}_coming_up_rsvp: one session's yes count, RSVP form and answer (U966).
+   The form swaps this whole element in place; the view renders it alone.
+   Context: session (one dict from upcoming_sessions), club, rsvp_next.
+{% endcomment %}
+<div id="coming-up-rsvp-{{ session.id }}" class="d-flex flex-wrap align-items-center gap-2">
+  <span class="coming-up-yes">{{ session.yes_count }} yes</span>
+  <form
+    method="post"
+    action="{% url 'play_sessions:rsvp_set' club.slug session.id %}"
+    class="d-flex flex-wrap gap-1"
+    hx-post="{% url 'play_sessions:rsvp_set' club.slug session.id %}"
+    hx-target="#coming-up-rsvp-{{ session.id }}"
+    hx-swap="outerHTML"
+  >
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ rsvp_next }}">
+    <button
+      type="submit"
+      name="answer"
+      value="yes"
+      class="btn btn-sm {% if session.my_answer == 'yes' %}btn-success{% else %}btn-outline-success{% endif %}"
+      aria-pressed="{% if session.my_answer == 'yes' %}true{% else %}false{% endif %}"
+      data-wm-focus-key="rsvp-{{ session.id }}-yes"
+    >
+      Yes
+    </button>
+    <button
+      type="submit"
+      name="answer"
+      value="maybe"
+      class="btn btn-sm {% if session.my_answer == 'maybe' %}btn-success{% else %}btn-outline-success{% endif %}"
+      aria-pressed="{% if session.my_answer == 'maybe' %}true{% else %}false{% endif %}"
+      data-wm-focus-key="rsvp-{{ session.id }}-maybe"
+    >
+      Maybe
+    </button>
+    <button
+      type="submit"
+      name="answer"
+      value="no"
+      class="btn btn-sm {% if session.my_answer == 'no' %}btn-success{% else %}btn-outline-success{% endif %}"
+      aria-pressed="{% if session.my_answer == 'no' %}true{% else %}false{% endif %}"
+      data-wm-focus-key="rsvp-{{ session.id }}-no"
+    >
+      No
+    </button>
+  </form>
+  {% if session.my_answer == 'none' %}
+  <span class="coming-up-answer" data-wm-flash>Not answered</span>
+  {% elif session.my_answer %}
+  <span class="coming-up-answer" data-wm-flash>You: {{ session.my_answer|title }}</span>
+  {% endif %}
+</div>

@@ -217,3 +217,22 @@ def test_new_club_attendance_default_preserves_existing_values(player):
     seed_new_club(player.club)
     settings.refresh_from_db()
     assert settings.award_points == 0
+
+
+@pytest.mark.story("U966")
+def test_htmx_card_answer_pays_points(client, player):
+    session = make_session(player.club, timezone.now() + timedelta(hours=1))
+    character = make_character(player)
+    url = reverse("play_sessions:rsvp_set", args=[player.club.slug, session.pk])
+    response = client.post(
+        url,
+        {"answer": "yes"},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET=f"coming-up-rsvp-{session.pk}",
+    )
+    assert response.status_code == 200
+    session.cancelled = True
+    session.save(update_fields=["cancelled"])
+    pay_due_rsvp_points(player.club)
+    entries = list(DowntimePointEntry.objects.all())
+    assert [entry.character_id for entry in entries] == [character.pk]
