@@ -1,0 +1,3 @@
+summary = "A member who has not visited yet sees, in badges and the what's-new email, what was added since they joined."
+audience = "everyone"
+stories = ["U1024"]

@@ -78,7 +78,7 @@ def _send_for_session(club, session, now) -> None:
             continue
         if _is_opted_out(membership, EmailPreference.Kind.DIGEST) or _is_suppressed(user.email):
             continue
-        since = local_day(club, membership.last_seen)
+        since = local_day(club, membership.last_seen or membership.created)
         if since not in found_by_day:
             found_by_day[since] = collect(club, since=since, today=today)
         found = found_by_day[since]

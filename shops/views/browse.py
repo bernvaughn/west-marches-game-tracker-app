@@ -11,7 +11,6 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 
-from accounts.activity import last_visit_before_today
 from accounts.features import feature_enabled
 from accounts.htmx import is_htmx, render_modal_or_page, set_hx_headers
 from accounts.mixins import (
@@ -21,7 +20,7 @@ from accounts.mixins import (
     PermissionMixin,
 )
 from accounts.permissions import club_member_required
-from core.whats_new import badge, local_day, opened_on, shop_windows
+from core.whats_new import badge, opened_on, shop_windows, since_day
 from items.containers import containers_with_preview
 from items.enchanting import BASE_PLACEHOLDER, eligible_bases
 from ledger.services import available_coins
@@ -197,13 +196,31 @@ def street_stalls(club):
 
 @method_decorator(club_member_required, name="dispatch")
 class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
-    def _lot_badge(self, lot, windows, since, club_day):
+    def _done_quest_ids(self, character):
+        """Ids of quests the character finished and cannot repeat; one query, none without one."""
+        if character is None:
+            return set()
+        from django.db.models import Count
+
+        from quests.models import QuestCompletion
+
+        rows = (
+            QuestCompletion.objects.filter(
+                character=character, quest__max_per_character__isnull=False
+            )
+            .values("quest", "quest__max_per_character")
+            .annotate(n=Count("id"))
+        )
+        return {r["quest"] for r in rows if r["n"] >= r["quest__max_per_character"]}
+
+    def _lot_badge(self, lot, windows, since, club_day, done_quests=frozenset()):
         if lot.shop is not None:
             opened, ends = windows.get(lot.shop.pk, (None, None))
             return badge(opened, ends, since, club_day)
         if lot.place is not None and lot.kind in {"quest", "downtime"}:
             obj = lot.place.obj
-            return badge(opened_on(obj, self.club), obj.end_date, since, club_day)
+            done = lot.kind == "quest" and obj.pk in done_quests
+            return badge(opened_on(obj, self.club), obj.end_date, since, club_day, done=done)
         return None
 
     def get(self, request, club_slug):
@@ -294,11 +311,8 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             kind_chips.append({"kind": kind, "url": _query(active_tab, toggled), "selected": on})
 
         membership = getattr(request, "membership", None)
-        since = (
-            local_day(self.club, last_visit_before_today(membership, self.club))
-            if membership is not None
-            else None
-        )
+        since = since_day(membership, self.club)
+        done_quests = self._done_quest_ids(character)
         club_day = club_today(self.club)
         lots = town_lots(
             places,
@@ -312,7 +326,7 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 lot.is_favorite = lot.shop.pk in favorite_shop_ids
             elif lot.stall is not None:
                 lot.is_favorite = lot.stall.pk in favorite_stall_ids
-            lot.whats_new_badge = self._lot_badge(lot, windows, since, club_day)
+            lot.whats_new_badge = self._lot_badge(lot, windows, since, club_day, done_quests)
         scene = town_scene(self.club, timezone.now())
         subtitle = f"{scene.label}."
         if scene.bunting:
