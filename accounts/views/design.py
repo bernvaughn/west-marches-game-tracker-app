@@ -89,6 +89,16 @@ def design_reference(request):
         "form": form,
         "characters": ["Alice the Bold", "Bram Stonefoot", "Cinder"],
         "coin_values": [5, 120, 1250, 25000],
+        "sample_traits": [
+            {"name": "Red", "color": "red"},
+            {"name": "Orange", "color": "orange"},
+            {"name": "Gold", "color": "gold"},
+            {"name": "Green", "color": "green"},
+            {"name": "Teal", "color": "teal"},
+            {"name": "Blue", "color": "blue"},
+            {"name": "Purple", "color": "purple"},
+            {"name": "Pink", "color": "pink"},
+        ],
         "banner_colors": ["parchment", "forest", "ember", "ocean", "violet", "slate"],
         "badge_statuses": ["success", "warning", "danger", "info", "neutral"],
         "status_values": [

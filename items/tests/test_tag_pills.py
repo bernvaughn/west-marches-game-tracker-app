@@ -1,11 +1,9 @@
 """Item tags as colored pills (U361)."""
 
-import re
-from pathlib import Path
-
 import pytest
 from django.template import Context, Template
 
+from accounts.design_tokens import read_tokens
 from accounts.models import Club
 from items.models import Item
 from items.tests.factories import ItemTagFactory
@@ -76,11 +74,10 @@ def _lum(hex_color):
 
 
 def test_palette_contrast():
-    css = (Path(__file__).resolve().parents[2] / "static/css/components.css").read_text()
+    tokens = read_tokens("light")
     for key in PALETTE_KEYS:
-        m = re.search(
-            r"\.wm-trait--" + key + r"\s*\{\s*background:\s*(#\w{6});\s*color:\s*(#\w{6});", css
+        hi, lo = sorted(
+            (_lum(tokens[f"--wm-trait-{key}-bg"]), _lum(tokens[f"--wm-trait-{key}-fg"])),
+            reverse=True,
         )
-        assert m, key
-        hi, lo = sorted((_lum(m.group(1)), _lum(m.group(2))), reverse=True)
         assert (hi + 0.05) / (lo + 0.05) >= 4.5, key

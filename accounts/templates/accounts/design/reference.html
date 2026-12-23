@@ -333,6 +333,130 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
     </ul>
   </div>
 </section>
+<section id="component-approvals-dropdown" class="wm-section">
+  <h3>_approvals_dropdown</h3>
+  <p>The Approvals menu in the top bar, with one row for each kind of waiting item. It shows nothing when the total is 0.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/_approvals_dropdown.html" %}  {# needs approvals_total and approvals #}{% endverbatim %}</pre>
+</section>
+
+<section id="component-confirm-modal" class="wm-section">
+  <h3>_confirm_modal</h3>
+  <p>A confirm modal with a summary and a Cancel button. It posts to <code>confirm_url</code>.</p>
+  <pre tabindex="0">{% verbatim %}{% extends "components/_confirm_modal.html" %}
+{% block title %}Delete?{% endblock %}
+{% block summary %}This cannot be undone.{% endblock %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-nav-key" class="wm-section">
+  <h3>_nav_key</h3>
+  <p>A key for the menu colours. It lists only the roles the person has.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/_nav_key.html" with audiences=audiences is_superuser=user.is_superuser %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-pager" class="wm-section">
+  <h3>_pager</h3>
+  <p>Page links with a "Showing X-Y of Z" count. It shows nothing for one page.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/_pager.html" with page_obj=page_obj page_range=page_range noun="items" %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-shop-switcher" class="wm-section">
+  <h3>_shop_switcher</h3>
+  <p>A dropdown to jump between the open shops of a club.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/_shop_switcher.html" with open_shops=open_shops current=shop club=club %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-form-error-summary" class="wm-section">
+  <h3>form_error_summary</h3>
+  <p>A box that lists every form error with a link to its field.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/form_error_summary.html" with error_summary=error_summary %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-item-picker" class="wm-section">
+  <h3>item_picker</h3>
+  <p>The shared item picker widget. A form field renders it with the club search URL.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/item_picker.html" %}  {# rendered by the picker widget #}{% endverbatim %}</pre>
+</section>
+
+<section id="component-loot-rows" class="wm-section">
+  <h3>loot_rows</h3>
+  <p>Loot preview rows for an item.</p>
+  <pre tabindex="0">{% verbatim %}{% loot_preview item as rows %}
+{% if rows %}{% include "components/loot_rows.html" with rows=rows %}{% endif %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-member-status" class="wm-section">
+  <h3>member_status</h3>
+  <p>An inline badge for a member who is new or inactive.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/member_status.html" with status="new" %}{% endverbatim %}</pre>
+  <div class="d-flex flex-wrap gap-3">{% include "components/member_status.html" with status="new" %}{% include "components/member_status.html" with status="inactive" show_inactive=True %}</div>
+</section>
+
+<section id="component-next-todo" class="wm-section">
+  <h3>next_todo</h3>
+  <p>The "Next on your list" box on a character page.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/next_todo.html" with show=True row=row character=character %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-portrait" class="wm-section">
+  <h3>portrait</h3>
+  <p>A silhouette of a character on a coloured disc. The disc is decorative, so put the name beside it.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/portrait.html" with character=character size="lg" %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-qty-stepper" class="wm-section">
+  <h3>qty_stepper</h3>
+  <p>A whole-number quantity with a minus button, the number and a plus button. Each control is 44 px or more.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/qty_stepper.html" with id="id_quantity" name="quantity" value=1 label="Quantity" %}{% endverbatim %}</pre>
+  {% include "components/qty_stepper.html" with id="design_qty" name="design_qty" value=1 label="Quantity" %}
+</section>
+
+<section id="component-request-character-chip" class="wm-section">
+  <h3>request_character_chip</h3>
+  <p>A character chip with an "Archived" badge when the character is archived.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/request_character_chip.html" with character=c %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-trait-pills" class="wm-section">
+  <h3>trait_pills</h3>
+  <p>Coloured trait pills for an item. The colours are the <code>--wm-trait-*</code> tokens.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/trait_pills.html" with traits=traits more=2 %}{% endverbatim %}</pre>
+  {% include "components/trait_pills.html" with traits=sample_traits more=2 %}
+</section>
+
+<section id="component-choice-deck-card" class="wm-section">
+  <h3>choice_deck_card</h3>
+  <p>The card for one choice, with two card backs behind it.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/choice_deck_card.html" with source="Fighter" name="Fighting Style" line="Pick a way of fighting." count_text="Pick 1 of 4" %}{% endverbatim %}</pre>
+  {% include "components/choice_deck_card.html" with source="Fighter" name="Fighting Style" line="Pick a way of fighting." count_text="Pick 1 of 4" heading_level=4 %}
+</section>
+
+<section id="component-choice-progress" class="wm-section">
+  <h3>choice_progress</h3>
+  <p>One segment for each choice card, and the text "3 of 9".</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/choice_progress.html" with segments=segments position=3 total=9 %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-option-card" class="wm-section">
+  <h3>option_card</h3>
+  <p>One option as a label around a real radio or checkbox.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/option_card.html" with name="style" value="archery" label="Archery" line="Add 2 to ranged attacks." %}{% endverbatim %}</pre>
+  <fieldset><legend class="visually-hidden">Sample style</legend>{% include "components/option_card.html" with name="design_style" value="archery" label="Archery" line="Add 2 to ranged attacks." input_id="design_opt_archery" %}</fieldset>
+</section>
+
+<section id="component-option-stack" class="wm-section">
+  <h3>option_stack</h3>
+  <p>A group of options drawn as a card with two offset edges. It opens or closes the group.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/option_stack.html" with label="Simple" count=11 noun="weapons" controls="simple-group" %}{% endverbatim %}</pre>
+  {% include "components/option_stack.html" with label="Simple" count=11 noun="weapons" controls="simple-group" %}
+</section>
+
+<section id="component-starter-badge" class="wm-section">
+  <h3>starter_badge</h3>
+  <p>A small "Starter" mark for content a new club was given. Players never see it.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/starter_badge.html" %}{% endverbatim %}</pre>
+  {% include "components/starter_badge.html" %}
+</section>
+
 <section id="downtime-chalkboard" class="wm-section">
   <h3>Chalkboard</h3>
   <p>The Downtime page is a slate board in a wooden frame. Chalk text on slate keeps at least 4.5:1 contrast. Print is plain black on white.</p>
