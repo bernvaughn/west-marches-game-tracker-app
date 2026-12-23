@@ -1,0 +1,3 @@
+summary = "Club admins can write a plain line, a rule in short and a Good first pick mark for each feat, subclass and feature option."
+audience = "admin"
+stories = ["U944"]
