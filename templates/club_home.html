@@ -4,6 +4,7 @@
 {% include "components/page_header.html" with title=club.name subtitle="Your pinned links and all tools." %}
 {% include "partials/plan_badge.html" with show_owner=True %}
 {% if session_desk %}{% include "accounts/_session_desk.html" %}{% endif %}
+{% load first_steps_tags %}{% first_steps_card %}
 {% include "accounts/_home_pins.html" %}
 {% if recent %}
 {% include "components/section_open.html" with title="Recent" icon="clock-history" id="home-recent" %}

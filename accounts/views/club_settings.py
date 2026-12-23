@@ -5,6 +5,7 @@ from django.db import transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from character_build.ability_scores import rules_for
 from items.models import ClubWeightSettings
@@ -21,12 +22,22 @@ from ..forms.club_settings import (
     RulesEditionForm,
     StartingLevelForm,
 )
+from ..models import Club
 from ..permissions import club_admin_required
 
 
 @club_admin_required
 def club_settings(request, club_slug):
     """Allow club admins to edit the club's time zone, weight, and feature settings."""
+    response = _handle(request, club_slug)
+    if request.method == "POST" and response.status_code == 302:
+        Club.objects.filter(pk=request.club.pk, settings_saved_at__isnull=True).update(
+            settings_saved_at=timezone.now()
+        )
+    return response
+
+
+def _handle(request, club_slug):
     club = request.club
     weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=club)
 
