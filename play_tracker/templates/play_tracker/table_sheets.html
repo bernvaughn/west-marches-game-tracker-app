@@ -22,7 +22,13 @@
     {% endfor %}
     </tbody>
   </table></div>
+  <div class="form-check mb-3 no-print">
+    <input class="form-check-input" type="checkbox" name="double_sided" id="ts-double-sided"{% if double_sided %} checked{% endif %}>
+    <label class="form-check-label" for="ts-double-sided">Double-sided</label>
+    <div class="form-text">Starts each character on a front page.</div>
+  </div>
   <button class="btn btn-primary no-print" type="submit">{% include "components/icon.html" with name="printer" %} Print table sheets</button>
+  {% if can_roster %}<button class="btn btn-outline-primary no-print" type="submit" formaction="{% if session %}{% url 'play_tracker:roster' club.slug session.pk %}{% else %}{% url 'play_tracker:roster_paper' club.slug %}{% endif %}">Open table roster</button>{% endif %}
 </form>
 {% else %}
 {% include "components/empty_state.html" with text="No characters." %}

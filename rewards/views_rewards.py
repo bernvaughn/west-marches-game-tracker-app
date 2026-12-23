@@ -150,7 +150,7 @@ def moment_kind(notice):
     if (
         " earned an achievement: " in text
         or _ACHIEVEMENTS_RE.search(text)
-        or (text.startswith("A GM gave ") and " an achievement: " in text)
+        or (text.startswith(("A GM gave ", "A game master gave ")) and " an achievement: " in text)
     ):
         return "achievement"
     return None

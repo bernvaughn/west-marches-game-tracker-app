@@ -1,0 +1,58 @@
+{% comment %}One roster row. Needs: row, session, query, conditions, readonly.{% endcomment %}
+<tr id="row-{{ row.key }}">
+  <th scope="row">
+    {% if row.guest %}
+      {% if readonly %}<span class="visually-hidden">Guest name</span>
+      {% else %}
+      <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
+        {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="label">
+        <input class="form-control form-control-sm" name="value" value="{{ row.name }}" maxlength="60" aria-label="Guest name, row {{ row.key }}">
+        <button class="btn btn-sm btn-outline-secondary" type="submit">Save</button>
+      </form>
+      {% endif %}
+    {% else %}{{ row.name }}{% endif %}
+  </th>
+  <td>{{ row.player }}</td>
+  <td>{% if row.class_summary %}{{ row.class_summary }}{% endif %}{% if row.level %} {{ row.level }}{% endif %}</td>
+  <td>{{ row.ac|default_if_none:"" }}</td>
+  <td>{{ row.passive_perception|default_if_none:"" }}</td>
+  <td>{{ row.max_hp|default_if_none:"" }}</td>
+  <td>{{ row.initiative_label|default_if_none:"" }}</td>
+  <td>{{ row.speed|default_if_none:"" }}</td>
+  {% if readonly %}
+  <td></td><td></td><td></td><td></td>
+  {% else %}
+  <td>
+    <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
+      {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="initiative">
+      <input class="form-control form-control-sm" type="number" name="value" value="{{ row.initiative_roll|default_if_none:'' }}" min="-99" max="99" aria-label="Initiative roll, {{ row.name|default:row.key }}">
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Save</button>
+    </form>
+  </td>
+  <td>
+    <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
+      {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}">
+      <button class="btn btn-sm btn-outline-secondary order-4" type="submit" name="field" value="current_hp">Save</button>
+      <button class="btn btn-sm btn-outline-secondary order-1" type="submit" name="op" value="minus" aria-label="Minus 1 hit point, {{ row.name|default:row.key }}">−</button>
+      <input class="form-control form-control-sm order-2" type="number" name="value" value="{{ row.current_hp|default_if_none:'' }}" min="0" aria-label="Current hit points, {{ row.name|default:row.key }}">
+      <button class="btn btn-sm btn-outline-secondary order-3" type="submit" name="op" value="plus" aria-label="Plus 1 hit point, {{ row.name|default:row.key }}">+</button>
+    </form>
+  </td>
+  <td>
+    <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}">
+      {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="conditions">
+      <details><summary>{% if row.conditions %}{{ row.conditions|length }} set{% else %}None{% endif %}</summary>
+        {% for key, label in conditions %}<label class="d-block"><input type="checkbox" name="value" value="{{ key }}"{% if key in row.conditions %} checked{% endif %}> {{ label }}</label>{% endfor %}
+        <button class="btn btn-sm btn-outline-secondary" type="submit">Save conditions</button>
+      </details>
+    </form>
+  </td>
+  <td>
+    <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
+      {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="notes">
+      <input class="form-control form-control-sm" name="value" value="{{ row.notes }}" maxlength="200" aria-label="Notes, {{ row.name|default:row.key }}">
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Save</button>
+    </form>
+  </td>
+  {% endif %}
+</tr>

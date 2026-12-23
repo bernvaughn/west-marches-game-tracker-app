@@ -1,0 +1,3 @@
+summary = "On the session page, each GM can add their own table and see every table's GM, players and state. A club with one game sees no change."
+audience = "gm"
+stories = ["U994"]

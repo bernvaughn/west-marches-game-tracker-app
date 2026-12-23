@@ -26,6 +26,7 @@ from player_items import demo as player_items_demo
 from quests import demo as quests_demo
 from rewards import demo as rewards_demo
 from shops import demo as shops_demo
+from spells import demo as spells_demo
 from spells.srd_seed import seed_srd_spells
 from starting_equipment import demo as starting_equipment_demo
 from wishlist import demo as wishlist_demo
@@ -110,6 +111,7 @@ class Command(BaseCommand):
             # These need the sessions, items, map and characters above. The wrap-up comes
             # before the goals and the newsletter: it gives Aria the pelts and the issue its loot.
             build_demo.seed(club)
+            spells_demo.seed(club)
             ac_demo.seed(club)
             sessions_demo.seed_wrapup(club)
             sessions_demo.seed_rumours(club)

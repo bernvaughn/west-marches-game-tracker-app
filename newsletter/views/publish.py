@@ -17,7 +17,7 @@ from newsletter.access import newsletter_available_decorator
 from newsletter.document import apply_selection, freeze
 from newsletter.email import send_newsletter_email
 from newsletter.models import NewsletterIssue
-from play_sessions.models import PlaySession
+from play_sessions.models import PlaySession, SessionTable
 
 
 @admin_or_gm_required
@@ -111,9 +111,30 @@ def correct(request, pk, club_slug=None):
         if "recap" in request.POST:
             recap = request.POST["recap"].strip()
             document["recap"] = recap
+            if "recaps" in document:
+                others = [r for r in document["recaps"] if not r.get("is_default")]
+                default = [r for r in document["recaps"] if r.get("is_default")]
+                if default and recap:
+                    default[0]["text"] = recap
+                elif recap:
+                    default = [
+                        {
+                            "table_id": None,
+                            "is_default": True,
+                            "label": "Club table",
+                            "gm_name": "",
+                            "text": recap,
+                        }
+                    ]
+                else:
+                    default = []
+                document["recaps"] = default + others
             if issue.kind == NewsletterIssue.Kind.POST:
                 PlaySession.objects.filter(pk=issue.session_id).update(
                     recap=recap, updated=timezone.now()
+                )
+                SessionTable.objects.filter(session_id=issue.session_id, is_default=True).update(
+                    recap=recap
                 )
 
         issue.selection = {

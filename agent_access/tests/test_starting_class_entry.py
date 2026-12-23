@@ -104,7 +104,15 @@ def test_validate_matches_existing_by_class_and_range(
         "min_level": 1,
         "max_level": 5,
         "coins_cp": 500,
-        "lines": [{"item_id": se_item_sword.pk, "quantity": 2, "choice_group": ""}],
+        "lines": [
+            {
+                "item_id": se_item_sword.pk,
+                "quantity": 2,
+                "choice_group": "",
+                "choice_option": "",
+                "coins_cp": 0,
+            }
+        ],
         "entry_id": entry.pk,
     }
 
@@ -778,7 +786,15 @@ def test_remove_validate_recomputes_display_keys(
     snap = kind.snapshot(se_club, cleaned)
     assert snap["entry_id"] == entry.pk
     assert snap["name"] == "Fighter"
-    assert snap["lines"] == [{"item_id": se_item_sword.pk, "quantity": 2, "choice_group": ""}]
+    assert snap["lines"] == [
+        {
+            "item_id": se_item_sword.pk,
+            "quantity": 2,
+            "choice_group": "",
+            "choice_option": "",
+            "coins_cp": 0,
+        }
+    ]
 
 
 def test_remove_validate_unknown_id_refused(se_club, se_active_template):

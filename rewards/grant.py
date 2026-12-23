@@ -10,7 +10,7 @@ from accounts.models import Message
 from downtime.services import DowntimeError, InsufficientPoints
 from downtime.services import award as award_points
 from ledger.services import InsufficientFunds, Line, record, record_many
-from play_sessions.models import SessionWrapup
+from play_sessions import tables
 from player_characters.models import Character
 
 from . import notices
@@ -214,7 +214,8 @@ def wrapup_hint(reward_request):
     session = reward_request.session
     if session is None:
         return {"xp": "", "points": ""}
-    wrapup = SessionWrapup.objects.filter(session=session, undone_at__isnull=True).first()
+    table = tables.seat_of(reward_request.character, session) or tables.default_table(session)
+    wrapup = tables.table_wrapup(table)
     hints = {"xp": "", "points": ""}
     if wrapup is None:
         return hints

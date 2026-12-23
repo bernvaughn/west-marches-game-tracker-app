@@ -1,0 +1,51 @@
+{% include "components/section_open.html" with title="Tables" id="section-tables" %}
+{% with ts=tables_section %}
+{% if ts.named %}
+  {% for row in ts.rows %}
+    {% include "components/card_open.html" %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+      <strong>{{ row.label }}</strong>
+      {% if row.is_mine %}{% include "components/badge.html" with status="info" text="Your table" %}{% endif %}
+      {% if row.state == "done" %}
+        {% include "components/badge.html" with status="success" text=row.state_label %}
+      {% elif row.state == "waiting" %}
+        {% include "components/badge.html" with status="warning" text=row.state_label %}
+      {% else %}
+        {% include "components/badge.html" with status="neutral" text=row.state_label %}
+      {% endif %}
+    </div>
+    <div class="text-muted">GM: {{ row.gm_name }}</div>
+    <div class="mb-2">
+      {% if row.characters %}{% for c in row.characters %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}No one seated yet{% endif %}
+    </div>
+    {% if row.links or row.remove_url %}
+    <div class="d-flex flex-wrap gap-2">
+      {% for link in row.links %}
+        <a href="{{ link.url }}" class="btn btn-outline-secondary btn-sm">{{ link.label }}</a>
+      {% endfor %}
+      {% if row.remove_url %}
+        <form method="post" action="{{ row.remove_url }}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+        </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% include "components/card_close.html" %}
+  {% endfor %}
+{% endif %}
+{% if ts.can_add %}
+  {% include "components/card_open.html" %}
+  {% if not ts.named %}<p class="mb-2">Running a game of your own today? Add your table.</p>{% endif %}
+  <form method="post" action="{{ ts.add_url }}" class="d-flex flex-wrap align-items-end gap-2">
+    {% csrf_token %}
+    <div class="flex-grow-1">
+      <label for="id_table_name" class="form-label">{{ ts.add_form.name.label }}</label>
+      <input type="text" name="name" id="id_table_name" maxlength="100" class="form-control">
+    </div>
+    <button type="submit" class="btn btn-primary">Add my table</button>
+  </form>
+  {% include "components/card_close.html" %}
+{% endif %}
+{% endwith %}
+{% include "components/section_close.html" %}

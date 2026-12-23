@@ -69,7 +69,9 @@ def test_texts(reward_request, make_reward_request, character):
     assert "5 gp, 2 x Rope and 300 XP" in changed
     assert "Nothing was given" in notices.changed_text(reward_request, [])
     assert notices.describe_given(points=1) == ["1 downtime point"]
-    assert notices.declined_text(reward_request, "Table kept it").endswith("GM note: Table kept it")
+    assert notices.declined_text(reward_request, "Table kept it").endswith(
+        "Game master note: Table kept it"
+    )
 
 
 @pytest.mark.story("U700")

@@ -23,7 +23,16 @@
     </h1>
   </div>
 
-  {% if document.recap %}
+  {% if document.recaps %}
+    {% for entry in document.recaps %}
+      <div class="newsletter-recap">
+        {% if forloop.revcounter0 or not forloop.first or not entry.is_default %}
+          <h2 class="h5">{{ entry.gm_name|default:entry.label }}</h2>
+        {% endif %}
+        {{ entry.text|linebreaksbr }}
+      </div>
+    {% endfor %}
+  {% elif document.recap %}
     <div class="newsletter-recap">
       {{ document.recap|linebreaksbr }}
     </div>

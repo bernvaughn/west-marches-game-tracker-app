@@ -1,0 +1,4 @@
+summary = "An agent can now read and propose starting kits where one choice option gives several items, and where a line adds coins."
+audience = "everyone"
+stories = ["U881"]
+agent_tools = ["list_starting_equipment", "propose_starting_class_entry", "propose_starting_background_entry"]

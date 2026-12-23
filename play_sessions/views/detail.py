@@ -48,6 +48,8 @@ def session_detail(request, club_slug, pk):
         "ends_local": ends_local,
         "zone_name": zone.key,
         "sections": sections_html,
-        "wrapup_button": (wrapup_button(club, session, timezone.now()) if can_manage else None),
+        "wrapup_button": (
+            wrapup_button(club, session, timezone.now(), user=request.user) if can_manage else None
+        ),
     }
     return render(request, "play_sessions/session_detail.html", context)

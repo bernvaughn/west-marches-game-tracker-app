@@ -49,7 +49,7 @@ class TestRequestStatus:
         assert magic_option.item.name in content
         assert "2" in content
         assert "Test note" in content
-        assert "Waiting for an admin to decide" in content
+        assert "Waiting for your game master to decide" in content
         assert "wm-badge--info" in content
         # Should not have decided_by/decided_at
         assert "—" in content

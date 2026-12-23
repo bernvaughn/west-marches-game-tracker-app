@@ -41,6 +41,9 @@ GOLD_LABELS = {"gold_option_cp": "Gold instead of the kit (cp)"}
 GOLD_HELP = {"gold_option_cp": "Leave blank to offer only the kit."}
 
 
+LINE_FIELDS = ["item", "quantity", "is_choice", "choice_group", "choice_option", "coins_cp"]
+
+
 class ClubItemMixin:
     """Mixin that scopes a form's ``item`` field to the current club."""
 
@@ -50,6 +53,25 @@ class ClubItemMixin:
         super().__init__(*args, **kwargs)
         if club is not None and "item" in self.fields:
             self.fields["item"].queryset = _item_queryset(club)
+        if "coins_cp" in self.fields:
+            # A blank line-coins value cleans to 0.
+            self.fields["coins_cp"].required = False
+            self.fields["coins_cp"].label = "Line coins (cp)"
+
+    def clean_coins_cp(self):
+        value = self.cleaned_data.get("coins_cp")
+        return 0 if value is None else value
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("choice_option", "").strip() and not (
+            cleaned.get("is_choice") and cleaned.get("choice_group", "").strip()
+        ):
+            self.add_error(
+                "choice_option",
+                "Set a choice group and tick Is choice before you set a choice option.",
+            )
+        return cleaned
 
 
 class ClassEntryForm(forms.ModelForm):
@@ -70,7 +92,7 @@ class ClassEntryForm(forms.ModelForm):
 class ClassLineForm(ClubItemMixin, forms.ModelForm):
     class Meta:
         model = StartingEquipmentClassLine
-        fields = ["item", "quantity", "is_choice", "choice_group"]
+        fields = LINE_FIELDS
 
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, club=club, **kwargs)
@@ -123,7 +145,7 @@ class BackgroundEntryForm(forms.ModelForm):
 class BackgroundLineForm(ClubItemMixin, forms.ModelForm):
     class Meta:
         model = StartingEquipmentBackgroundLine
-        fields = ["item", "quantity", "is_choice", "choice_group"]
+        fields = LINE_FIELDS
 
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, club=club, **kwargs)
