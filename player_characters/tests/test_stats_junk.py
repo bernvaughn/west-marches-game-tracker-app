@@ -15,6 +15,7 @@ from accounts.models import Membership, User
 from items.models import Item
 from ledger.coins import format_coins
 from ledger.services import Line, record
+from ledger.tests.helpers import coin_plain
 from player_characters import player_shop
 from player_characters.models import Character, JunkMark
 from player_characters.stats import request_viewer
@@ -190,12 +191,12 @@ def test_player_and_gm_see_amounts_on_page(club, player, game_master, item, logi
     _open_shop(club, owner, "Aria", [(item, 3)])
     _open_shop(club, owner, "Borin", [(item, 2)])
     _open_shop(club, owner, "Cade", [(item, 1)])
-    expected = format_coins(300).encode()
+    expected = format_coins(300)
 
     for user in (player, game_master):
         resp = login(user).get(reverse("characters:stats", args=[club.slug]))
         assert resp.status_code == 200
-        assert expected in resp.content
+        assert expected in coin_plain(resp.content.decode())
 
 
 # ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ from accounts.models import Membership
 from items.models import Item
 from ledger.models import LedgerEntry
 from ledger.services import Line, record
+from ledger.tests.helpers import coin_plain
 from player_characters.junk import JunkError, junk_rows, junk_value, junk_value_at, set_junk
 from player_characters.models import Character, JunkMark
 from shops.models import Shop, ShopStock
@@ -112,7 +113,7 @@ def test_sheet_shows_badge_coins_line_and_quest_warning(club, login, player, own
     QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
     set_junk(owned, item, 2, player)
     body = login(player).get(reverse("characters:detail", args=[club.slug, owned.pk])).content
-    body = body.decode()
+    body = coin_plain(body.decode())
     assert re.search(r"Junk: <span class=\"coin coin-gp\">2 gp", body)
     assert "&times;2" in body
     assert "Quest: Rope Run" in body
