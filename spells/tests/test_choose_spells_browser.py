@@ -10,7 +10,8 @@ from spells.tests import factories
 pytestmark = [pytest.mark.story("U873"), pytest.mark.browser]
 
 
-@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.story("U901")
+@pytest.mark.parametrize("width", [320, 390, 1280])
 def test_cards_filters_and_tally(width, transactional_db, live_server, club, player, login):
     from playwright.sync_api import expect, sync_playwright
 
@@ -53,6 +54,10 @@ def test_cards_filters_and_tally(width, transactional_db, live_server, club, pla
             page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             assert page.locator(".wm-spell-tally").is_visible()
             page.evaluate("window.scrollTo(0, 0)")
+            if width < 576:
+                tally_box = page.locator(".wm-spell-tally").bounding_box()
+                assert tally_box["height"] <= 72
+                assert page.locator("button[value=preview]").bounding_box()["height"] >= 44
             box = page.locator(".wm-spell-tally").bounding_box()
             assert box["y"] + box["height"] <= 700 + 1
             page.fill("#spell-q", "sle")

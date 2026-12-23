@@ -693,6 +693,14 @@ main:focus { outline: none; }
     bottom: calc(var(--wm-bottom-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
   }
 }
+@media (max-width: 991.98px) {
+  .wm-save-bar > .wm-form-actions { margin-top: 0; }
+}
+@media (max-width: 575.98px) {
+  .wm-save-bar > .wm-form-actions { flex-wrap: nowrap; }
+  .wm-save-bar [data-wm-short] { font-size: 0; }
+  .wm-save-bar [data-wm-short]::before { content: attr(data-wm-short) / ""; font-size: 1rem; }
+}
 @media print {
   .wm-save-bar { position: static; }
 }
