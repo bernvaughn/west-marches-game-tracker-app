@@ -3,6 +3,7 @@ from django.conf import settings
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.utils.html import format_html, format_html_join
 
+from config.icon_sprite import ICON_SPRITE, VENDOR_SPRITE
 from config.static_bundles import CSS_BUNDLE, GLOBAL_CSS, GLOBAL_JS, JS_BUNDLE
 
 register = template.Library()
@@ -37,3 +38,9 @@ def bundled_js():
         '<script src="{}" defer></script>',
         ((staticfiles_storage.url(path),) for path, _ in GLOBAL_JS),
     )
+
+
+@register.simple_tag
+def icon_sprite_url():
+    """URL of the small icon file, or of the full vendor file when no bundle is in use."""
+    return staticfiles_storage.url(ICON_SPRITE if _use_bundle(ICON_SPRITE) else VENDOR_SPRITE)

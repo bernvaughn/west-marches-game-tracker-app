@@ -46,7 +46,8 @@ class VersionedStaticFilesStorage(StaticFilesStorage):
     def post_process(self, paths, dry_run=False, **options):
         if dry_run:
             return
+        from config.icon_sprite import build_icon_sprite
         from config.static_bundles import build_bundles
 
-        for name in build_bundles(self):
+        for name in [*build_bundles(self), *build_icon_sprite(self)]:
             yield name, name, True
