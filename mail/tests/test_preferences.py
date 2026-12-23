@@ -216,8 +216,8 @@ class TestPreferencesPage:
         content = response.content.decode()
         # Welcome and password should have "Always on" badge, no checkbox
         assert content.count("Always on") == 2
-        # Should have one preference form per switchable kind (3 for member)
-        assert len(preference_forms(content)) == 3
+        # Should have one preference form per switchable kind (4 for member)
+        assert len(preference_forms(content)) == 4
 
     def test_reminder_and_notice_default_on(self, client, membership):
         """Reminder and notice default to on (show 'On' badge and 'Turn off' button)."""
@@ -357,12 +357,12 @@ class TestPreferencesPage:
         response = client.get(url)
 
         content = response.content.decode()
-        # Three preference forms for member (reminder, notice, newsletter)
+        # Four preference forms for member (reminder, notice, digest, newsletter)
         forms = preference_forms(content)
-        assert len(forms) == 3
+        assert len(forms) == 4
         # Each form has a hidden kind input
         kind_values = [f.find("input", {"name": "kind"})["value"] for f in forms]
-        assert set(kind_values) == {"reminder", "notice", "newsletter"}
+        assert set(kind_values) == {"reminder", "notice", "digest", "newsletter"}
 
     def test_post_from_rendered_form_saves_correct_kind(self, client, membership):
         """POST with the data from a rendered form saves only that kind."""
@@ -527,11 +527,9 @@ class TestUnsubscribeView:
         pref = EmailPreference.objects.get(membership=membership, kind="notice")
         assert pref.enabled is False
 
-    def test_unsubscribe_retired_digest_link_is_harmless(self, client, gm_membership):
-        """An old digest unsubscribe link shows 'no longer sent' and writes no row."""
-        EmailPreference.objects.create(membership=gm_membership, kind="digest", enabled=True)
-
-        url = unsubscribe_link(gm_membership.user, gm_membership.club, "digest")
+    def test_unsubscribe_unknown_kind_is_harmless(self, client, gm_membership):
+        """An unknown kind link shows 'no longer sent' and writes no row."""
+        url = unsubscribe_link(gm_membership.user, gm_membership.club, "gm_digest_old")
         token = url.split("/mail/unsubscribe/")[1].rstrip("/")
 
         response = client.post(reverse("mail_public:unsubscribe", kwargs={"token": token}))
@@ -539,13 +537,10 @@ class TestUnsubscribeView:
         content = response.content.decode()
         assert "No longer sent" in content
 
-        # The retired kind is not touched: no row written, existing row unchanged
-        pref = EmailPreference.objects.get(membership=gm_membership, kind="digest")
-        assert pref.enabled is True
+        assert not EmailPreference.objects.filter(membership=gm_membership).exists()
 
     def test_old_digest_row_does_not_break_preferences_page(self, client, gm_membership):
-        """An old digest preference row does not crash the 'My email' page."""
-        # Simulate a leftover digest preference from before the digest was removed
+        """A leftover digest preference row does not crash the 'My email' page."""
         EmailPreference.objects.create(membership=gm_membership, kind="digest", enabled=True)
 
         client.force_login(gm_membership.user)
