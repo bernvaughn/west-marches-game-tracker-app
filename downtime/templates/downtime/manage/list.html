@@ -5,17 +5,17 @@
 {% url 'downtime:action_new' club.slug as new_url %}
 {% include "components/page_header.html" with title="Downtime actions" action_url=new_url action_label="New action" action_icon="plus-lg" %}
 {% if rows %}
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-stack-table wm-downtime-actions-table">
   <thead><tr><th>Name</th><th class="num">Cost</th><th class="wm-date">Start</th><th class="wm-date">End</th><th>Status</th><th class="num">Entries</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>
   {% for row in rows %}
     <tr>
       <td>{{ row.action.name }}</td>
-      <td class="num">{{ row.action.cost }}</td>
-      <td class="wm-date">{{ row.action.start_date|date|or_dash }}</td>
-      <td class="wm-date">{{ row.action.end_date|date|or_dash }}</td>
-      <td>{% include "components/status_badge.html" with value=row.status text=row.status|capfirst %}</td>
-      <td class="num">{{ row.count }}</td>
+      <td class="num" data-label="Cost">{{ row.action.cost }}</td>
+      <td class="wm-date{% if not row.action.start_date %} wm-stack-blank{% endif %}" data-label="Start">{{ row.action.start_date|date|or_dash }}</td>
+      <td class="wm-date{% if not row.action.end_date %} wm-stack-blank{% endif %}" data-label="End">{{ row.action.end_date|date|or_dash }}</td>
+      <td data-label="Status">{% include "components/status_badge.html" with value=row.status text=row.status|capfirst %}</td>
+      <td class="num" data-label="Entries">{{ row.count }}</td>
       <td class="actions wm-row-actions-cell"><div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ row.action.name }}"><a class="btn btn-sm btn-outline-secondary" href="{% url 'downtime:action_edit' club.slug row.action.pk %}" data-wm-tooltip title="Edit {{ row.action.name }}" aria-label="Edit {{ row.action.name }}">{% include "components/icon.html" with name="pencil" %}</a></div></td>
     </tr>
   {% endfor %}
