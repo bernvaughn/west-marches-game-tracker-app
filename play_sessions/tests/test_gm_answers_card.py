@@ -124,7 +124,8 @@ def test_gm_answers_for_someone_by_htmx(client):
     assert response.status_code == 200
     assert b'id="rsvp-section"' in response.content
     fragment = response.content.decode()
-    assert "player@test.com" in fragment
+    assert "player@test.com" not in fragment
+    assert "Member" in fragment
 
     rsvp = PlayerRSVP.objects.get(session=session, member=player)
     assert rsvp.answer == PlayerRSVP.Answer.MAYBE

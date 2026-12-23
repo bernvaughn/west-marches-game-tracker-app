@@ -685,7 +685,8 @@ def test_session_detail_manager_sees_active_characters(client, rsvp_setup):
     rsvp_section = content[start:end]
 
     # Player's active characters (Hero One, Hero Two) should appear
-    assert "player@test.com" in rsvp_section
+    assert "player@test.com" not in rsvp_section
+    assert "Member" in rsvp_section
     plain = re.sub(
         r'<span class="wm-portrait [^>]*aria-hidden="true">.*?</span>\s*', "", rsvp_section
     )
@@ -697,7 +698,7 @@ def test_session_detail_manager_sees_active_characters(client, rsvp_setup):
     assert "Dead Hero" not in rsvp_section
 
     # Other member with no characters should show no empty parentheses
-    assert "other@test.com" in rsvp_section
+    assert "other@test.com" not in rsvp_section
     assert "()" not in rsvp_section
 
     # GM's own membership (if they have one) should also work

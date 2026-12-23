@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static once %}
+{% load static once accounts_tags %}
 {% block title %}Downtime points{% endblock %}
 {% block content %}
 {% url "downtime:play" request.club.slug as back_url %}
@@ -22,7 +22,7 @@
       <tr>
         <td><input class="form-check-input" type="checkbox" name="characters" value="{{ c.pk }}" id="award-{{ c.pk }}" aria-label="Award points to {{ c.name }}"{% if r.checked %} checked{% endif %}></td>
         <td><label for="award-{{ c.pk }}">{{ c.name }}</label></td>
-        <td>{{ c.owner.user.display_name|default:c.owner.user.email }}</td>
+        <td>{% member_email c.owner.user as m_email %}{% firstof c.owner.user.display_name m_email c.owner.user %}</td>
         <td>{{ c.level|default_if_none:"—" }}</td>
         <td class="wm-col-optional">{{ c.class_summary|default:"—" }}</td>
         <td>{{ r.balance }}</td>

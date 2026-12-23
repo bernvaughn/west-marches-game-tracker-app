@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load accounts_tags %}
 {% block title %}Character slips{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Character slips" subtitle="Tick the characters to print slips for drawing tables. 12 slips fit on a page." %}
@@ -14,7 +15,7 @@
       <tr>
         <td class="wm-slips-tick"><label class="wm-slips-tick-label"><input class="form-check-input" type="checkbox" name="characters" value="{{ c.pk }}" id="slip-{{ c.pk }}" aria-label="Print slip for {{ c.name }}"></label></td>
         <td><label for="slip-{{ c.pk }}">{{ c.name }}</label></td>
-        <td class="wm-col-optional">{{ c.owner.user.display_name|default:c.owner.user.email }}</td>
+        <td class="wm-col-optional">{% if c.owner.user_id == request.user.pk %}{% firstof c.owner.user.display_name c.owner.user.email %}{% else %}{% member_email c.owner.user as m_email %}{% firstof c.owner.user.display_name m_email c.owner.user %}{% endif %}</td>
         <td class="wm-col-optional">{{ c.level|default_if_none:"—" }}</td>
         <td>{{ c.class_summary|default:"—" }}</td>
         <td>{{ c.species|default:"—" }}</td>
