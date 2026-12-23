@@ -127,7 +127,7 @@ def _assert_wheels(page, parts=COIN_PARTS_EXPECTED):
             perGroup: groups.map(g => {
               const wheels = Array.from(g.querySelectorAll('.wm-coin-wheel'));
               return {
-                unit: g.querySelector('.wm-coin-unit').textContent,
+                unit: g.querySelector('.wm-coin-unit [aria-hidden="true"]').textContent,
                 digits: wheels.map(w => w.getAttribute('data-wm-digit')).join(''),
                 wheels: wheels.length,
               };

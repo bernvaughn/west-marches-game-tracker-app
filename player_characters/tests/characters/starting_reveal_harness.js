@@ -51,7 +51,8 @@ function El(attrs, parent) {
   this.children = [];
   this.parent = parent || null;
   this.hidden = false;
-  this.textContent = "";
+  this.ownText = "";
+  this.tag = "";
   this.listeners = new Listeners();
   var cls = {};
   this.classList = {
@@ -62,6 +63,21 @@ function El(attrs, parent) {
   };
   if (parent) parent.children.push(this);
 }
+Object.defineProperty(El.prototype, "textContent", {
+  get: function () {
+    return this.ownText + this.children.map(function (c) { return c.textContent; }).join("");
+  },
+  set: function (v) {
+    this.children.forEach(function (c) { c.parent = null; });
+    this.children = [];
+    this.ownText = String(v);
+  },
+});
+El.prototype.appendChild = function (child) {
+  child.parent = this;
+  this.children.push(child);
+  return child;
+};
 El.prototype.hasAttribute = function (n) { return n in this.attrs; };
 El.prototype.getAttribute = function (n) { return n in this.attrs ? this.attrs[n] : null; };
 El.prototype.setAttribute = function (n, v) { this.attrs[n] = String(v); };
@@ -76,6 +92,11 @@ El.prototype.all = function () {
   return out;
 };
 function attrOf(sel) { return sel.replace(/^\[|\]$/g, ""); }
+// Text without the visually hidden words, as a sighted reader sees it.
+function visibleText(e) {
+  if (e.classList.contains("visually-hidden")) return "";
+  return e.ownText + e.children.map(visibleText).join("");
+}
 El.prototype.querySelectorAll = function (sel) {
   var a = attrOf(sel);
   return this.all().filter(function (e) { return e.hasAttribute(a); });
@@ -92,6 +113,21 @@ El.prototype.click = function () {
 
 var doc = new El({});
 doc.hidden = false;
+doc.createElement = function (tag) {
+  var e = new El({});
+  e.tag = tag;
+  Object.defineProperty(e, "className", {
+    set: function (v) { String(v).split(" ").forEach(function (c) { e.classList.add(c); }); },
+    get: function () { return ""; },
+  });
+  return e;
+};
+doc.createTextNode = function (text) {
+  var e = new El({});
+  e.tag = "#text";
+  e.ownText = text;
+  return e;
+};
 var root = new El({
   "data-wm-starting-reveal": "",
   "data-sheet-url": "/sheet/",
@@ -132,7 +168,7 @@ var sandbox = {
 };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-["starting_coins_animation.js", "starting_reveal.js"].forEach(function (f) {
+["coin_units.js", "starting_coins_animation.js", "starting_reveal.js"].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(staticDir, "js", f), "utf8"), sandbox);
 });
 docListeners.fire("DOMContentLoaded", {});
@@ -145,6 +181,10 @@ function snapshot() {
     armed: root.classList.contains("wm-reveal--armed"),
     coinsHidden: coinsBlock.hidden,
     coinsText: coinsDisplay.textContent,
+    coinsVisible: visibleText(coinsDisplay),
+    coinsUnits: coinsDisplay.all().filter(function (e) { return e.tag === "abbr"; }).map(function (e) {
+      return { unit: e.children[0].textContent, title: e.attrs.title, hidden: e.children[1].textContent };
+    }),
     live: live.textContent,
     replayHidden: replay.hidden,
     navigations: navigations.slice(),
@@ -206,6 +246,13 @@ switch (scenario) {
     mqListeners.fire("change", { matches: true });
     advance(8000);
     result.end = snapshot();
+    break;
+  case "render":
+    // Render each amount the way the count-up does, and print the text.
+    result.renders = JSON.parse(process.argv[5]).map(function (cp) {
+      sandbox.wmRenderCoins(coinsDisplay, cp);
+      return coinsDisplay.textContent;
+    });
     break;
   default:
     throw new Error("unknown scenario " + scenario);

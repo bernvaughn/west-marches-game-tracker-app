@@ -150,7 +150,13 @@ def test_wheel_count_and_no_leading_zeros():
             assert groups.evaluate_all(
                 "(groups) => groups.map(group => group.dataset.wmCoinUnit)"
             ) == ["gp", "sp", "cp"]
-            assert groups.locator(".wm-coin-unit").all_text_contents() == ["gp", "sp", "cp"]
+            units = groups.locator(".wm-coin-unit")
+            assert units.locator('[aria-hidden="true"]').all_text_contents() == ["gp", "sp", "cp"]
+            assert units.evaluate_all("(els) => els.map(el => el.title)") == [
+                "gold pieces",
+                "silver pieces",
+                "copper pieces",
+            ]
 
             # Print uses the text amount instead of the wheels.
             page.emulate_media(media="print")
