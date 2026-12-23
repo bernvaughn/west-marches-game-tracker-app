@@ -133,3 +133,11 @@ def test_moment_kind_matches_notice_text(reward_request, character):
     assert moment_kind(make(notices.granted_text(reward_request))) == "award"
     assert moment_kind(make(notices.changed_text(reward_request, ["Rope"]))) == "award"
     assert moment_kind(make(notices.changed_text(reward_request, []))) is None
+
+
+def test_moment_kind_knows_several_achievements(character):
+    text = "Aria earned 2 achievements: A and B."
+    notice = PlayerNotice(
+        membership=character.owner, club=character.club, character=character, text=text
+    )
+    assert moment_kind(notice) == "achievement"
