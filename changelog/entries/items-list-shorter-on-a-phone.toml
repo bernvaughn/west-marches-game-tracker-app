@@ -1,0 +1,3 @@
+summary = "The items list is shorter on a phone. It shows the first 15 items; tap \"Show all\" below the list to see the rest of the page."
+audience = "everyone"
+stories = ["U904"]

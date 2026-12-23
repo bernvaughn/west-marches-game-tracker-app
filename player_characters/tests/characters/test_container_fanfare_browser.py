@@ -526,7 +526,7 @@ def test_open_result_phone_layout_and_skip(transactional_db, live_server):
             page.locator(REPLAY_BUTTON).wait_for(timeout=5000)
             _wait_for(page, f'document.querySelector("{LIVE_REGION}").textContent !== ""')
 
-            done = page.locator("#app-modal .modal-footer a.btn-primary")
+            done = page.locator("#app-modal .modal-footer .btn-primary")
             footer = page.locator("#app-modal .modal-footer").bounding_box()
             assert done.bounding_box()["width"] > footer["width"] * 0.8
             assert page.evaluate(

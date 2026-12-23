@@ -1,10 +1,12 @@
+from urllib.parse import urlsplit
+
 from django.conf import settings
 from django.contrib import messages
 from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.htmx import htmx_or_redirect, render_modal_or_page
+from accounts.htmx import htmx_or_redirect, in_place_or_redirect, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.ratelimit import rate_limit
 from accounts.scoping import club_get_object_or_404
@@ -101,13 +103,18 @@ def buy(request, club_slug, shop_id, stock_id):
                 note = entry.note
                 if clear_on_purchase(character, stock.item):
                     note = f"{note} Removed from {character.name}'s wishlist."
-                messages.success(request, note)
                 add_recent_shop(request, shop.pk)
                 mark_sale(request, shop, character)
-                return htmx_or_redirect(
-                    request,
-                    reverse("shops:detail", kwargs={"club_slug": club_slug, "shop_id": shop.pk}),
+                detail_url = reverse(
+                    "shops:detail", kwargs={"club_slug": club_slug, "shop_id": shop.pk}
                 )
+                came_from = urlsplit(request.headers.get("HX-Current-URL", "")).path
+                if is_htmx(request) and came_from == detail_url:
+                    return in_place_or_redirect(
+                        request, detail_url, message=note, events=("shopStockChanged",)
+                    )
+                messages.success(request, note)
+                return htmx_or_redirect(request, detail_url)
     elif "quantity" in request.GET:
         form = BuyForm(request.GET, max_quantity=stock.quantity)
     else:

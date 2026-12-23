@@ -9,7 +9,7 @@
   <h2 id="invitations-heading">Invitations</h2>
   {% for invitation in invitations %}
   {% include "components/card_open.html" with title=invitation.offer.club.name %}
-  <p>{{ invitation.offer.created_by.display_name|default:invitation.offer.created_by.email }} invited you to join {{ invitation.offer.club.name }}.</p>
+  <p>{{ invitation.offer.created_by }} invited you to join {{ invitation.offer.club.name }}.</p>
   <p>Roles: {% for role in invitation.roles %}{% if not forloop.first %}, {% endif %}{{ role }}{% endfor %}.</p>
   {% if invitation.offer.character_name %}<p>Character: {{ invitation.offer.character_name }}</p>{% endif %}
   <p>Answer by {{ invitation.offer.expires_at|club_date:invitation.offer.club|date:"j M Y" }}.</p>

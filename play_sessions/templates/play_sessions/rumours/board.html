@@ -21,16 +21,7 @@
 {% if can_manage and closed_rows %}
 <h2 class="h5">Closed rumours</h2>
 <ul class="list-group mb-4">
-  {% for r in closed_rows %}
-  <li class="list-group-item" id="rumour-{{ r.pk }}">
-    <p class="mb-1 text-muted">{{ r.text }}</p>
-    <p class="small text-muted mb-2">{{ r.count }} interested{% if r.names %}: {{ r.names|join:", " }}{% endif %}</p>
-    <form method="post" action="{% url 'play_sessions:rumour_reopen' club.slug r.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-sm btn-outline-secondary">Reopen</button>
-    </form>
-  </li>
-  {% endfor %}
+  {% for r in closed_rows %}{% include "play_sessions/rumours/_rumour_row.html" %}{% endfor %}
 </ul>
 {% endif %}
 {% endblock %}

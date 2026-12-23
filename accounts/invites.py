@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from .models import ClubInviteLink, JoinRequest, Membership, User, WhitelistEntry
 from .passwords import get_or_create_member
-from .plan_limits import require_room
+from .plan_limits import LimitReached, require_room
 
 LINK_DAYS = (1, 7, 30)
 DEFAULT_LINK_DAYS = 7
@@ -30,7 +30,7 @@ def links_enabled():
     return not settings.DEMO_MODE
 
 
-def create_link(club, *, created_by, days=DEFAULT_LINK_DAYS, label=""):
+def create_link(club, *, created_by, days=DEFAULT_LINK_DAYS, label="", auto_approve=False):
     if not links_enabled():
         raise InviteError("Invite links are off in the demo.")
     if days not in LINK_DAYS:
@@ -39,8 +39,15 @@ def create_link(club, *, created_by, days=DEFAULT_LINK_DAYS, label=""):
         club=club,
         created_by=created_by,
         label=(label or "").strip(),
+        auto_approve=bool(auto_approve),
         expires_at=timezone.now() + timedelta(days=days),
     )
+
+
+def set_auto_approve(link, on):
+    link.auto_approve = bool(on)
+    link.save(update_fields=["auto_approve"])
+    return link
 
 
 def disable_link(link):
@@ -116,6 +123,29 @@ def approve(join_request, *, by):
     join_request.status = jr.status
     join_request.decided_at, join_request.decided_by = jr.decided_at, jr.decided_by
     return membership
+
+
+def auto_approve(user, club):
+    """Approve the person's pending link request when the link allows it.
+
+    Returns the approved JoinRequest, or None when the request stays pending.
+    """
+    jr = (
+        JoinRequest.objects.filter(club=club, user=user, source=Source.LINK, status=Status.PENDING)
+        .select_related("link", "club")
+        .first()
+    )
+    if jr is None or jr.link is None or not jr.link.auto_approve:
+        return None
+    if not jr.link.is_live() or jr.club.is_archived:
+        return None
+    if jr.is_game_master or jr.is_club_admin:
+        return None
+    try:
+        approve(jr, by=None)
+    except (LimitReached, InviteError):
+        return None
+    return jr
 
 
 def decline(join_request, *, by):
