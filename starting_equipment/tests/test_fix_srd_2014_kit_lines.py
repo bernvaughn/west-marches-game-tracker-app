@@ -8,6 +8,7 @@ from django.core.management import call_command
 from accounts.club_seeding import seed_new_club
 from core.catch_up import KEYS
 from core.models import ClubCatchUp
+from items.models import Item
 from starting_equipment.management.commands.fix_srd_2014_kit_lines import (
     NEW_POUCH,
     NEW_QUIVER,
@@ -20,6 +21,7 @@ from starting_equipment.management.commands.fix_srd_2014_kit_lines import (
 from starting_equipment.models import (
     StartingEquipmentBackgroundEntry,
     StartingEquipmentClassEntry,
+    StartingEquipmentClassLine,
 )
 from starting_equipment.seeding import DEFAULT_TEMPLATE_NAME, LEGACY_TEMPLATE_NAME
 
@@ -68,13 +70,23 @@ def seeded(club):
     return club
 
 
+def _set_lines(club, entry, lines):
+    entry.lines.all().delete()
+    for item_name, qty, is_choice, group in lines:
+        StartingEquipmentClassLine.objects.create(
+            class_entry=entry,
+            item=Item.objects.get(club=club, name=item_name),
+            quantity=qty,
+            is_choice=is_choice,
+            choice_group=group,
+        )
+
+
 @pytest.fixture
 def old_club(seeded):
     """A club that holds the old seeded lines of the four entries."""
     for name, old, _new in CLASS_CASES:
-        entry = _class_entry(seeded, name)
-        for line in list(entry.lines.order_by("id"))[len(old) :]:
-            line.delete()
+        _set_lines(seeded, _class_entry(seeded, name), old)
     entry = _acolyte(seeded)
     for line in list(entry.lines.order_by("id"))[len(OLD_ACOLYTE) :]:
         line.delete()
@@ -83,8 +95,12 @@ def old_club(seeded):
 
 
 def test_new_club_2014_template_has_the_four_changes(seeded):
-    for name, old, new in CLASS_CASES:
-        assert _lines(_class_entry(seeded, name)) == old + new
+    """Warlock and Rogue kits were reshaped later (U881), so they are checked by content."""
+    ranger = _class_entry(seeded, "Ranger")
+    assert _lines(ranger) == OLD_RANGER + NEW_QUIVER
+    warlock = _lines(_class_entry(seeded, "Warlock"))
+    assert [n for n, _q, _c, g in warlock if g == "simple_weapon"] == [n for n, *_ in NEW_WARLOCK]
+    assert "Quiver" in [n for n, *_ in _lines(_class_entry(seeded, "Rogue"))]
     assert _lines(_acolyte(seeded)) == OLD_ACOLYTE + NEW_POUCH
     assert _acolyte(seeded).coins_cp == 1500
 
@@ -125,7 +141,8 @@ def test_edited_entry_is_kept_and_others_fixed(old_club):
     assert _lines(_class_entry(old_club, "Rogue")) == OLD_ROGUE + NEW_QUIVER
 
 
-def test_new_club_reports_already_done(seeded):
+def test_new_club_changes_nothing(seeded):
+    """Warlock and Rogue hold the U881 lines, so this command keeps them."""
     out = _run(seeded, "--apply")
     assert "Kits extended: 0" in out
-    assert "Kits kept (club edit): 0" in out
+    assert "Kits kept (club edit): 2" in out

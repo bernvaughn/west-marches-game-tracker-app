@@ -1,4 +1,7 @@
-{% if open_shops %}
+{% comment %}_shop_switcher: a dropdown to jump between the open shops of the club.
+   Context: open_shops (shops to list), current (the shop on screen), club.
+   Renders nothing when there are no open shops. Used from shops/templatetags/shop_tags.py.
+{% endcomment %}{% if open_shops %}
 <div class="dropdown no-print shop-switcher" data-wm-tooltip title="Switch shop">
   <a class="btn btn-sm btn-outline-secondary dropdown-toggle" href="#" role="button"
      data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch shop">

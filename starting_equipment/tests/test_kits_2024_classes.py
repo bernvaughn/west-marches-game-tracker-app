@@ -94,15 +94,23 @@ EXPECTED = {
             ("Herbalism Kit", 1),
         ],
     ),
+    # Fighter has two kits: kit B is pinned in test_fighter_has_kit_a_and_kit_b.
     "Fighter": (
-        400,
+        0,
         15500,
         [
-            ("Chain Mail", 1),
-            ("Greatsword", 1),
-            ("Flail", 1),
-            ("Javelin", 8),
-            ("Dungeoneer's Pack", 1),
+            ("Chain Mail", 1, True, "kit/a"),
+            ("Greatsword", 1, True, "kit/a"),
+            ("Flail", 1, True, "kit/a"),
+            ("Javelin", 8, True, "kit/a"),
+            ("Dungeoneer's Pack", 1, True, "kit/a"),
+            ("Studded Leather Armor", 1, True, "kit/b"),
+            ("Scimitar", 1, True, "kit/b"),
+            ("Shortsword", 1, True, "kit/b"),
+            ("Longbow", 1, True, "kit/b"),
+            ("Arrows", 20, True, "kit/b"),
+            ("Quiver", 1, True, "kit/b"),
+            ("Dungeoneer's Pack", 1, True, "kit/b"),
         ],
     ),
     "Monk": (
@@ -237,6 +245,15 @@ def test_choice_group_rules(class_name):
     assert all(n == 1 for n in line_counts.values())
 
 
+@pytest.mark.story("U881")
+def test_fighter_has_kit_a_and_kit_b_with_own_gold():
+    fighter = CLASS_EQUIPMENT_2024["Fighter"]
+    assert fighter["option_coins_cp"] == {"kit/a": 400, "kit/b": 1100}
+    assert fighter["option_b_cp"] == 15500
+    assert {i[7] for i in fighter["items"]} == {"kit/a", "kit/b"}
+    assert all(i[6] for i in fighter["items"])
+
+
 def test_bard_and_monk_groups_and_defaults():
     bard = CLASS_EQUIPMENT_2024["Bard"]["items"]
     assert [i[0] for i in bard if i[6]] == _BARD_INSTRUMENTS
@@ -245,7 +262,7 @@ def test_bard_and_monk_groups_and_defaults():
     assert [i[0] for i in monk if i[6]] == _monk_names()
     assert {i[7] for i in monk if i[6]} == {"tools_or_instrument"}
     for name, entry in CLASS_EQUIPMENT_2024.items():
-        if name not in ("Bard", "Monk"):
+        if name not in ("Bard", "Monk", "Fighter"):
             assert not any(i[6] for i in entry["items"]), name
 
 

@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.models import User
-from accounts.passwords import save_password_history
+from accounts.passwords import PasswordHistoryValidator, save_password_history
 
 
 class JoinSignUpForm(forms.Form):
@@ -33,9 +33,14 @@ class JoinSignUpForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.existing_user = None
-        self.fields[
-            "password1"
-        ].help_text = password_validation.password_validators_help_text_html()
+        validators = [
+            v
+            for v in password_validation.get_default_password_validators()
+            if not isinstance(v, PasswordHistoryValidator)
+        ]
+        self.fields["password1"].help_text = password_validation.password_validators_help_text_html(
+            validators
+        )
 
     def clean_email(self):
         email = (self.cleaned_data.get("email") or "").strip().lower()

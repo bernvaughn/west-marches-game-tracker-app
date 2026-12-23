@@ -52,8 +52,11 @@ ALL_ENTRIES = [("class", name, data) for name, data in CLASS_EQUIPMENT.items()] 
 def _groups(items):
     """Return {group: [item names in order]} for the choice lines of one entry."""
     groups = {}
-    for name, *_rest, is_choice, group in items:
-        if is_choice:
+    seen = set()
+    for name, *_rest, is_choice, field in items:
+        group, _sep, _option = field.partition("/")
+        if is_choice and ("/" not in field or field not in seen):
+            seen.add(field)
             groups.setdefault(group, []).append(name)
     return groups
 
@@ -61,12 +64,17 @@ def _groups(items):
 def _expected_grant(items):
     """Counter of item name -> quantity a claim grants: fixed lines + first of each group."""
     expected = Counter()
-    seen = set()
-    for name, _v, _s, _r, _m, qty, is_choice, group in items:
+    chosen = {}
+    for name, _v, _s, _r, _m, qty, is_choice, field in items:
         if is_choice:
-            if group in seen:
+            group = field.partition("/")[0]
+            if "/" in field:
+                if chosen.setdefault(group, field) != field:
+                    continue
+            elif group in chosen:
                 continue
-            seen.add(group)
+            else:
+                chosen[group] = field
         expected[name] += qty
     return expected
 
@@ -284,7 +292,7 @@ def _lines_as_data(entry_lines):
 
 
 def _data_as_lines(items):
-    return [(item[0], item[5], item[6], item[7]) for item in items]
+    return [(item[0], item[5], item[6], item[7].partition("/")[0]) for item in items]
 
 
 @pytest.mark.django_db
