@@ -46,6 +46,15 @@ class Progress:
     step: SetupStep | None
 
 
+def needs_class_for_gear(character: Character) -> bool:
+    """True while a class pick would still grant starting gear."""
+    if character.char_class.strip() or character.class_option_id is not None:
+        return False
+    if character.starting_equipment_claimed or character.starting_items_marked_done_at:
+        return False
+    return active_template(character.club_id) is not None
+
+
 def hub_url(character: Character) -> str:
     return _character_url("characters:setup", character)
 

@@ -854,17 +854,17 @@ def check_spend_down(w: Walker, state: dict) -> None:
     page = w.page
     w.close_any_modal()
     w.goto(DASHBOARD_PATH, "club home / dashboard")
-    row_sel = '#dashboard-card-ready a:has-text("Spend points on a downtime action")'
+    row_sel = '#dashboard-card-ready a:has-text("Spend your downtime points")'
     row = page.locator(row_sel)
     w.ck("dashboard: downtime to-do row present", "1 row", row.count(), row.count() == 1)
     if not row.count():
         return
     detail = row.first.inner_text()
     w.ck(
-        "dashboard: downtime row shows what you can afford",
-        "'you can afford'",
+        "dashboard: downtime row shows the points you have",
+        "'You have'",
         detail,
-        "you can afford" in detail,
+        "You have" in detail,
     )
     href = row.first.get_attribute("href")
     w.ck("dashboard: downtime row links to the board", PLAY_PATH, href, href == PLAY_PATH)

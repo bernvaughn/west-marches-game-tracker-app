@@ -12,6 +12,7 @@ from accounts.dashboard_ready import build_ready
 from accounts.features import FEATURE_KEYS, set_feature
 from items.magic_types import MagicType
 from items.models import Item
+from player_characters.junk import JunkMark
 
 pytestmark = pytest.mark.django_db
 
@@ -103,13 +104,13 @@ def test_dashboard_hides_downtime_card_when_downtime_off(
     client = login(player)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "Spend points on a downtime action" not in resp.content.decode()
+    assert "Spend your downtime points" not in resp.content.decode()
 
     set_feature(club, "downtime", True)
     club.refresh_from_db()
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "Spend points on a downtime action" in resp.content.decode()
+    assert "Spend your downtime points" in resp.content.decode()
 
 
 @pytest.mark.story("U229")
@@ -258,7 +259,9 @@ def test_header_hides_downtime_when_downtime_off(club, player, character, login,
 
 
 @pytest.mark.story("U229")
-def test_header_hides_junk_when_shops_off(club, player, character, login, club_features_off):
+def test_header_hides_junk_when_shops_off(
+    club, player, character, login, club_features_off, item, give
+):
     """Junk Items and Junk Value hidden when shops off; shown when on."""
     club_features_off(club, "shops")
     client = login(player)
@@ -271,6 +274,8 @@ def test_header_hides_junk_when_shops_off(club, player, character, login, club_f
 
     set_feature(club, "shops", True)
     club.refresh_from_db()
+    give(character, item, 1)
+    JunkMark.objects.create(character=character, item=item, quantity=1)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
     content = resp.content.decode()

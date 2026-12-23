@@ -60,6 +60,10 @@ def setup_next_url(club, character):
     return reverse("characters:setup_next", kwargs={"club_slug": club.slug, "pk": character.pk})
 
 
+def hub_url(club, character):
+    return reverse("characters:setup", kwargs={"club_slug": club.slug, "pk": character.pk})
+
+
 def detail_url(club, character):
     return reverse("characters:detail", kwargs={"club_slug": club.slug, "pk": character.pk})
 
@@ -380,7 +384,7 @@ class TestSetupStart:
         response = login(player).post(create_url(club), {"name": "Full"})
         character = Character.objects.get(name="Full")
         assert character.setup_open is True
-        assert response.url == setup_next_url(club, character)
+        assert response.url == hub_url(club, character)
 
     def test_full_form_by_gm_for_member_opens_setup(self, club, login, game_master, other_player):
         owner = Membership.objects.get(user=other_player, club=club)
@@ -388,7 +392,7 @@ class TestSetupStart:
         character = Character.objects.get(name="Gift")
         assert character.setup_open is True
         assert character.owner == owner
-        assert response.url == setup_next_url(club, character)
+        assert response.url == hub_url(club, character)
 
     def test_edit_completing_origin_continues_setup(self, club, login, player, character):
         character.setup_open = True
@@ -442,3 +446,52 @@ class TestSetupStart:
             assert "wm-guided-" not in page
             assert "wm-desk-meter" not in page
             assert page.count("character_form.js") == 1
+
+
+HINT = "Pick a class to get starting gear."
+
+
+@pytest.mark.story("U922")
+class TestSkippedClass:
+    def test_guided_step2_without_class_lands_on_hub(self, club, login, player, active_template):
+        client = login(player)
+        response = post_step2(client, club)
+        character = Character.objects.get(name="Aria")
+        assert response.url == hub_url(club, character)
+        content = client.get(response.url).content.decode()
+        assert content.count(HINT) == 1
+        assert "Created Aria." in content
+        assert "No class is set" not in content
+        assert "No background is set" not in content
+
+    def test_full_form_without_class_lands_on_hub(self, club, login, player, active_template):
+        client = login(player)
+        response = client.post(create_url(club), {"name": "Aria"})
+        character = Character.objects.get(name="Aria")
+        assert response.url == hub_url(club, character)
+        content = client.get(response.url).content.decode()
+        assert content.count(HINT) == 1
+        assert "No class is set" not in content
+
+    def test_no_class_claims_nothing(self, club, login, player, active_template):
+        response = post_step2(login(player), club, background="Soldier")
+        character = Character.objects.get(name="Aria")
+        assert response.url == hub_url(club, character)
+        assert character.starting_equipment_claimed is False
+
+    def test_hint_absent_with_class(self, club, login, player, active_template, fighter_class):
+        client = login(player)
+        post_step2(client, club, char_class="Fighter")
+        character = Character.objects.get(name="Aria")
+        assert HINT not in client.get(hub_url(club, character)).content.decode()
+
+    def test_hint_absent_without_template(self, club, login, player):
+        client = login(player)
+        response = post_step2(client, club)
+        assert HINT not in client.get(response.url).content.decode()
+
+    def test_hint_absent_when_claimed(self, club, login, player, active_template):
+        client = login(player)
+        response = post_step2(client, club)
+        Character.objects.filter(name="Aria").update(starting_equipment_claimed=True)
+        assert HINT not in client.get(response.url).content.decode()
