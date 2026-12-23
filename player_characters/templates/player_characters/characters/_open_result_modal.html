@@ -5,6 +5,6 @@
 {% if error %}
   <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-wm-tooltip title="Close the result and return to the character sheet.">Close</button>
 {% else %}
-  <a class="btn btn-primary flex-grow-1 flex-sm-grow-0" href="{% url 'characters:detail' club.slug character.pk %}" data-wm-tooltip title="Close the result and return to the character sheet.">Done</a>
+  <button type="button" class="btn btn-primary flex-grow-1 flex-sm-grow-0" data-bs-dismiss="modal" data-wm-open-done data-wm-new-items="{% for r in rows %}{{ r.item.pk }}{% if not forloop.last %},{% endif %}{% endfor %}" data-wm-tooltip title="Close the result and return to the character sheet.">Done</button>
 {% endif %}
 {% endblock %}
