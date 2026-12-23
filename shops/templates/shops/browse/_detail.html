@@ -2,7 +2,7 @@
 {% include "components/page_header.html" with title=shop.name %}
 {% if not is_open %}<p class="wm-shop-closed">{% include "components/badge.html" with status="warning" text="Closed" %}</p>{% endif %}
 {% if leave_notice %}<p class="{% if leave_notice.closing_soon %}wm-shop-closing-soon{% else %}wm-shop-leave-note{% endif %}" role="status">{{ leave_notice.label }}{% if leave_notice.closing_soon %} (until {{ leave_notice.date_text }}){% endif %}</p>{% endif %}
-<section class="wm-themed wm-theme-shops wm-shops-panel" aria-label="{{ shop.name }}">
+<section class="wm-themed wm-theme-shops wm-shops-panel wm-shops-panel--shop" aria-label="{{ shop.name }}">
 <div class="wm-shop-awning wm-themed-decor" aria-hidden="true"></div>
 <p class="wm-shop-sign wm-themed-decor" aria-hidden="true">{{ shop.name }}</p>
 <div class="wm-shop-banner wm-shop-banner--{{ shop.color }}{% if greeting %} wm-shop-banner--greets{% endif %}">

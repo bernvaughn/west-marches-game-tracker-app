@@ -75,7 +75,8 @@ def build_header_stats(character: "Character", club=None) -> dict:
     summary = get_junk_summary(character)
 
     show_downtime = feature_enabled(club, "downtime") if club is not None else True
-    show_junk = feature_enabled(club, "shops") if club is not None else True
+    shops_on = feature_enabled(club, "shops") if club is not None else True
+    show_junk = shops_on and summary["count"] > 0
 
     # Lock info: only when character can act (not dead/archived)
     lock_reason = ""

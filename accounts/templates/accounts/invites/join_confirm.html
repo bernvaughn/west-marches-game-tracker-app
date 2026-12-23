@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Confirm your email{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<div class="wm-auth-card">
+  {% if link_token %}{% url 'join' token=link_token as back_url %}{% endif %}
+  {% include "components/page_header.html" with title="Confirm your email" back_url=back_url back_label="Back to the join page" %}
+  <p>Press the button to confirm your email. The club admins can then see your request.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary w-100">Confirm my email</button>
+  </form>
+</div>
+{% endblock %}

@@ -140,6 +140,19 @@ def test_dashboard_view_renders_header_stats(club, player, character, item, logi
         ]
     )
 
+    record_many(
+        [
+            dict(
+                character=character,
+                kind="award",
+                lines=[Line(item=item, quantity=1)],
+                note="Test",
+                actor=player,
+            )
+        ]
+    )
+    JunkMark.objects.create(character=character, item=item, quantity=1)
+
     c = login(player)
     resp = c.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200

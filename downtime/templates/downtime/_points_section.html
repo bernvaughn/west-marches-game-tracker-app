@@ -1,4 +1,4 @@
-{% include "components/section_open.html" with title="Downtime points" id="points-section" %}
+{% load accounts_tags %}{% include "components/section_open.html" with title="Downtime points" id="points-section" %}
   <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-2 no-print">
     {% for k, v in hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <div><label class="form-label small mb-0" for="points-kind">Kind</label>
@@ -19,7 +19,7 @@
       <td data-label="Kind">{{ e.get_kind_display }}</td>
       <td data-label="Points"><span class="{% if e.delta > 0 %}wm-credit{% else %}wm-debit{% endif %}">{{ e.delta|stringformat:"+d" }}</span></td>
       <td data-label="Note">{{ e.note }}</td>
-      <td data-label="By">{% if e.created_by %}{{ e.created_by.display_name|default:e.created_by.email }}{% else %}System{% endif %}</td>
+      <td data-label="By">{% if e.created_by %}{% member_email e.created_by as by_email %}{% firstof e.created_by.display_name by_email e.created_by %}{% else %}System{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

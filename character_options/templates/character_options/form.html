@@ -17,6 +17,12 @@
     <div class="text-danger mt-1">{{ form.name.errors }}</div>
     {% endif %}
   </div>
+  <div class="mb-3">
+    <label for="{{ form.summary.id_for_label }}" class="form-label">{{ form.summary.label }}</label>
+    {{ form.summary }}
+    <div id="id_summary_help" class="form-text">{{ form.summary.help_text }}</div>
+    {% if form.summary.errors %}<div class="text-danger mt-1">{{ form.summary.errors }}</div>{% endif %}
+  </div>
   {% include "character_options/_edition_field.html" %}
   {% if kind == "classes" %}
   <div class="mb-3">

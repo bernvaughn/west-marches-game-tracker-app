@@ -1,7 +1,5 @@
 """Session pages use the shared back link and empty state (One look E1)."""
 
-from datetime import UTC
-
 import pytest
 from django.test import Client
 from django.urls import reverse
@@ -21,7 +19,7 @@ def setup():
     session = PlaySession.objects.create(
         club=club,
         title="Moon Hunt",
-        starts_at=timezone.datetime(2030, 6, 15, 18, 0, tzinfo=UTC),
+        starts_at=timezone.now() + timezone.timedelta(days=7),
     )
     client = Client()
     client.force_login(user)
