@@ -8,6 +8,8 @@
 </div>
 {% endblock %}
 {% block footer %}
+{% if next_job_ready %}<a class="btn btn-primary wm-next-job" href="{% url 'downtime:play' club.slug %}"{% if spin %} hidden data-wheel-next-job{% endif %}>Take another job ({{ balance }} point{{ balance|pluralize }} left)</a>
+{% endif %}
 {% with reason=result.character|act_block_reason %}
 {% if reason %}
 <p class="wm-sheet-note" role="status">{{ reason }}</p>

@@ -853,3 +853,15 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
   .wm-dl.wm-shop-sums { grid-template-columns: minmax(7rem, max-content) 1fr; gap: var(--wm-space-2) var(--wm-space-4); }
   .wm-dl.wm-shop-sums dd { margin-bottom: 0; }
 }
+
+/* A field under 16px makes iOS Safari zoom the page on focus (U900). */
+@media (pointer: coarse), (max-width: 767.98px) {
+  input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file],
+    [type=hidden], [type=submit], [type=button], [type=reset], [type=image]):not(.form-control-lg),
+  select:not(.form-select-lg),
+  textarea:not(.form-control-lg),
+  .form-control:not(.form-control-lg), .form-control-sm,
+  .form-select:not(.form-select-lg), .form-select-sm,
+  .wm-menu-search .form-control,
+  .wm-command-input { font-size: max(1rem, 16px); }
+}
