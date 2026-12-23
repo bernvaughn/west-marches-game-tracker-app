@@ -181,7 +181,7 @@ def _hand_options(character, current, state):
     ):
         return None
     options = option_cards.card_options(character, current, build=state)
-    return options if 1 <= len(options) <= HAND_MAX else None
+    return options or None
 
 
 def _hand_prefix(current):
@@ -237,6 +237,55 @@ def _hand_blocks(character, state, current, keys, posted, previewing):
     return blocks
 
 
+NOUNS = {
+    "mastery": "weapons",
+    "feat": "feats",
+    "skill": "skills",
+    "expertise": "skills",
+    "tool": "tools",
+    "skill_tool": "skills and tools",
+    "subclass": "subclasses",
+    "option": "options",
+}
+SHORT_NAME_MAX = 16
+SHORT_LINE_MAX = 48
+
+
+def _stack_context(kind, options, keys):
+    """Return the stacks context: groups (two or more, else empty) and the search label."""
+    short = {
+        o.key: len(o.name) <= SHORT_NAME_MAX and len(o.plain_line) <= SHORT_LINE_MAX
+        for o in options
+    }
+
+    def entry(option):
+        return option, option.key in keys, short[option.key]
+
+    groups = option_cards.group_options(kind, options)
+    noun = NOUNS.get(kind, "options")
+    return {
+        "stacks": True,
+        "groups": (
+            [
+                {
+                    "key": key,
+                    "label": label,
+                    "id": f"stack-{key}",
+                    "count": len(members),
+                    "options": [entry(o) for o in members],
+                }
+                for key, label, members in groups
+            ]
+            if len(groups) >= 2
+            else []
+        ),
+        "stack_options": [entry(o) for o in options],
+        "stack_noun": noun,
+        "search_label": f"Search {len(options)} {noun}",
+        "picked": [o.name for o in options if o.key in keys],
+    }
+
+
 def _render_hand(
     request, character, state, cards, position, options, *, posted, status, previewing, errors
 ):
@@ -290,6 +339,8 @@ def _render_hand(
             "characters:detail", kwargs={"club_slug": request.club.slug, "pk": character.pk}
         ),
     }
+    if len(options) > HAND_MAX:
+        ctx.update(_stack_context(feature.choice_kind, options, keys))
     return render(request, "character_build/choices_pick.html", ctx, status=status)
 
 
