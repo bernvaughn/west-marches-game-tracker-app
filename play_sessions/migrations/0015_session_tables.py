@@ -21,6 +21,7 @@ class Migration(migrations.Migration):
             name='SessionTable',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('session', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='tables', to='play_sessions.playsession')),
                 ('name', models.CharField(blank=True, db_default='', default='', max_length=100)),
                 ('gm_is_guest', models.BooleanField(db_default=False, default=False)),
                 ('is_default', models.BooleanField(db_default=False, default=False)),
@@ -35,6 +36,7 @@ class Migration(migrations.Migration):
             name='TableUpdate',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('table', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='updates', to='play_sessions.sessiontable')),
                 ('source', models.CharField(choices=[('agent', 'Agent'), ('guest', 'Guest GM')], db_default='agent', default='agent', max_length=10)),
                 ('idempotency_key', models.CharField(blank=True, db_default='', default='', max_length=200)),
                 ('payload', models.JSONField(db_default={}, default=dict)),
@@ -60,11 +62,6 @@ class Migration(migrations.Migration):
             model_name='sessiontable',
             name='gm',
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='session_tables', to=settings.AUTH_USER_MODEL),
-        ),
-        migrations.AddField(
-            model_name='sessiontable',
-            name='session',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='tables', to='play_sessions.playsession'),
         ),
         migrations.AddField(
             model_name='sessionattendance',
@@ -98,11 +95,6 @@ class Migration(migrations.Migration):
             model_name='tableupdate',
             name='proposed_by',
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='table_updates_proposed', to=settings.AUTH_USER_MODEL),
-        ),
-        migrations.AddField(
-            model_name='tableupdate',
-            name='table',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='updates', to='play_sessions.sessiontable'),
         ),
         migrations.AddField(
             model_name='tableupdate',
