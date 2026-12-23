@@ -86,14 +86,14 @@ def test_subclass_and_skill_cards(club, character, cls, monkeypatch):
 
 
 @pytest.mark.story("U943")
-def test_mastery_label_falls_back_to_mastery_name(monkeypatch):
+def test_mastery_card_shows_filled_mastery_label(monkeypatch):
     item = SimpleNamespace(name="Longsword", mastery="sap", pk=1)
     value = choices.AllowedValue("1", "Longsword (Sap)", item)
     feature = SimpleNamespace(choice_kind="mastery", recommended_pick="")
     monkeypatch.setattr(choices, "allowed_values", lambda *a, **k: [value])
     card = SimpleNamespace(feature=feature, open_slots=())
     (option,) = card_options(None, card)
-    assert option.rule_label == "Sap"
+    assert option.rule_label == "Sap: target has disadvantage"
     assert option.name == "Longsword"
 
 
