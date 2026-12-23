@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from items.models import Item
 from ledger.services import Line, record
+from ledger.tests.helpers import coin_plain
 from shops.models import ShopStock
 
 pytestmark = [pytest.mark.django_db]
@@ -50,7 +51,7 @@ def test_browse_modal_shows_base_value_and_buy_percent(
     c = login(player)
     r = c.get(url(club, shop, item), {"quantity": "1"}, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
-    body = r.content.decode()
+    body = coin_plain(r.content.decode())
     assert "Base value" in body
     assert "1 gp" in body  # item.value_cp == 100
     assert "Shop pays" in body
@@ -67,7 +68,7 @@ def test_confirm_modal_shows_base_value_and_buy_percent(
     c = login(player)
     r = post(c, club, shop, character, item, 1, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
-    body = r.content.decode()
+    body = coin_plain(r.content.decode())
     assert "Base value" in body
     assert "1 gp" in body
     assert "Shop pays" in body
@@ -126,7 +127,7 @@ def test_stacked_item_shows_base_value_per_unit(
     c = login(player)
     r = c.get(url(club, shop, parchment), {"quantity": "1"}, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
-    body = r.content.decode()
+    body = coin_plain(r.content.decode())
     assert "Base value per 10 sheet" in body
     assert "1 gp" in body  # value_cp == 100 per 10 sheets
 
@@ -141,7 +142,7 @@ def test_stacked_base_value_matches_price_paid(
     # floor(value_cp * units * pct / (100 * value_units)) = floor(100 * 5 * 50 / 1000) = 25 cp
     r = post(c, club, shop, character, parchment, quantity, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
-    body = r.content.decode()
+    body = coin_plain(r.content.decode())
     assert "Base value" in body
     assert "1 gp" in body  # base value per 10 sheets
     assert "50% of base value" in body
@@ -161,7 +162,7 @@ def test_100_percent_shop_shows_full_base_value(
     c = login(player)
     r = c.get(url(club, shop, item), {"quantity": "1"}, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
-    body = r.content.decode()
+    body = coin_plain(r.content.decode())
     assert "100% of base value" in body
     assert "1 gp" in body  # base value equals price paid
 

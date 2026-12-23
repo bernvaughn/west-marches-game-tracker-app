@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from items.models import Item
 from items.tests.factories import make_enchantment, make_item_tag
+from ledger.tests.helpers import coin_plain
 from shops.models import Shop, ShopEnchantment
 
 pytestmark = pytest.mark.django_db
@@ -45,7 +46,7 @@ def test_add_edit_remove_line(admin_client, club, shop, plus_one):
 def test_shop_form_shows_prices(admin_client, club, shop, enchantment_line):
     enchantment_line.quantity = None
     enchantment_line.save()
-    html = admin_client.get(u("manage_edit", club, shop.pk)).content.decode()
+    html = coin_plain(admin_client.get(u("manage_edit", club, shop.pk)).content.decode())
     assert "Enchantments" in html
     assert "{base} +1 (Uncommon)" in html
     assert "Unlimited" in html
@@ -56,12 +57,12 @@ def test_shop_form_shows_prices(admin_client, club, shop, enchantment_line):
 
 @pytest.mark.story("U219")
 def test_overrides_and_empty_state(admin_client, club, shop, plus_one):
-    html = admin_client.get(u("manage_edit", club, shop.pk)).content.decode()
+    html = coin_plain(admin_client.get(u("manage_edit", club, shop.pk)).content.decode())
     assert "No enchantment lines." in html
     ShopEnchantment.objects.create(
         shop=shop, enchantment=plus_one, sell_percent=150, buy_percent=80
     )
-    html = admin_client.get(u("manage_edit", club, shop.pk)).content.decode()
+    html = coin_plain(admin_client.get(u("manage_edit", club, shop.pk)).content.decode())
     assert "15 gp" in html
     assert "8 gp" in html
 
