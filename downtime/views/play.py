@@ -71,6 +71,27 @@ def _used_not_spent(res):
     return names
 
 
+def _spin_again(request, res, owner, balance):
+    """The paid repeat of this action as {"cost", "url"}, or None if it cannot be paid now."""
+    from player_characters.selection import selected_character
+
+    action = res.action
+    character = res.character
+    if not owner or not life.can_act(character):
+        return None
+    chosen = selected_character(request)
+    if chosen is None or chosen.pk != character.pk:
+        return None
+    if not action.is_live_on(timezone.localdate()):
+        return None
+    if not action.plain_entries().exists() or balance < action.cost:
+        return None
+    return {
+        "cost": action.cost,
+        "url": reverse("downtime:spend", args=[request.club.slug, action.pk]),
+    }
+
+
 def _result_context(request, res, spin=False, full_page=False):
     from accounts.dashboard_ready import affordable_downtime_actions
 
@@ -83,6 +104,11 @@ def _result_context(request, res, spin=False, full_page=False):
         and life.can_act(res.character)
         and bool(affordable_downtime_actions(request.club, res.character))
     )
+    balance = services.balance(res.character)
+    spin_again = _spin_again(request, res, owner, balance)
+    earn_hint = None
+    if owner and not spin_again and life.can_act(res.character):
+        earn_hint = _earn_hint(request, res.character)
     coin_before = coin_after = None
     if res.ledger_entry_id:
         from ledger.models import LedgerLine
@@ -108,7 +134,9 @@ def _result_context(request, res, spin=False, full_page=False):
         "spin": spin,
         "full_page": full_page,
         "used_not_spent": _used_not_spent(res),
-        "balance": services.balance(res.character),
+        "balance": balance,
+        "spin_again": spin_again,
+        "earn_hint": earn_hint,
         "coin_balance": ledger_services.coin_balance(res.character),
     }
 

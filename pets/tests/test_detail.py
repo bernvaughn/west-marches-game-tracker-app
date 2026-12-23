@@ -442,3 +442,16 @@ def test_copy_link_for_gms(club, game_master, player, character, login):
     response = client.get(reverse("pets:detail", args=[club.slug, pet.id]))
     assert response.status_code == 200
     assert f'href="{copy_url}"' not in response.content.decode()
+
+
+@pytest.mark.story("U986")
+def test_detail_value_label_marks_the_copper_unit(club, player, character, login):
+    pet = Pet.objects.create(
+        character=character, name="Nibbles", kind="cat", symbol="@", value_cp=100
+    )
+    body = login(player).get(reverse("pets:detail", args=[club.slug, pet.id])).content.decode()
+    assert 'title="copper pieces"' in body
+    label = body.split("Value (")[1].split(")</dt>")[0]
+    assert 'class="wm-coin-unit"' in label
+    assert 'title="copper pieces"' in label
+    assert '<dd class="col-sm-9">100</dd>' in body
