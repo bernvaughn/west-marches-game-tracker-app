@@ -482,6 +482,14 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 - Spell numbers (`spell_attack`, `spell_dc`, `cantrips_known`, `spells_prepared`) have one key for each source. `spell_slots` has keys `1` to `9` and `pact_slots` has the blank key. An effect with a blank key counts on every key. An adjustment on a per-source key may name any source key.
 - Multiclass slots: full levels add, half levels add and halve once (2024 rounds up, 2014 rounds down), third levels add and divide by 3, rounded down. Pact Magic has its own `PACT_SLOTS` table.
 
+## Decisions: spell swaps
+
+- `spells.SpellSwapOffer` is one swap a character earned by gaining a class level. It is unique on character, source key, class level and pool. `state` is `open`, `used` or `skipped`. A closed offer keeps `closed_by`, `closed_at`, `removed_name` and `added_name`.
+- `swaps.on_level_change` is the level hook. It runs in the level-up transaction and opens one offer for each class level gained. A correction opens none. It opens an offer for a pool only when the character has a pick in that list.
+- `swaps.pools` is the rule table. 2024 third casters get `any`. Pact Magic and other full casters get `cantrip` and `spell`, except Cleric and Druid (`cantrip`) and Wizard (none). Half casters get none. A 2014 class gets `spell` only with a "Spells Known" column. A feat or species source gets none.
+- `swaps.swap` locks the character and the offer, and swaps one pick for a spell of the same list. The 24 hour rule does not apply. It writes two `CharacterSpellChange` rows and closes the offer. It changes no count. An Arcane Trickster cannot swap out Mage Hand.
+- The owner, a GM or a club admin may swap or skip (`pick_service.may_choose`).
+
 ## Decisions: play tracking (Round 125)
 
 - `play_tracker.PlayCopy` is one play copy of a character's sheet. `snapshot` holds the tracker (header, reference numbers and boxes) as it was at start, with `version: 1`. `state` holds HP, temp HP, death saves and the spent count per box key. `character` is PROTECT.
