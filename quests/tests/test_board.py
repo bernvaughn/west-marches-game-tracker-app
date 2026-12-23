@@ -123,3 +123,10 @@ def test_manage_link_shown_to_admin(login, club_admin):
     url = reverse("quests:manage", args=["club-a"])
     assert f'class="btn btn-primary" href="{url}"' in _index(c)
     assert c.get(url).status_code == 200
+
+
+@pytest.mark.story("U989")
+def test_subtitle_names_a_quest(login, player, quest):
+    body = _index(login(player))
+    assert "Bring the items a quest asks for to claim its reward." in body
+    assert "on a notice" not in body

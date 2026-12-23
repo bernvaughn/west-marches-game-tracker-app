@@ -236,7 +236,7 @@ class MessagesDashboardProvider(BaseDashboardProvider):
                 "label": "Message admins",
                 "url": reverse("accounts:message_new", args=[club.slug]),
                 "icon": "pencil",
-                "subtext": "Send a message to club admins",
+                "subtext": "Send a message to a club admin",
             },
         ]
         if character is not None and life.can_act(character):

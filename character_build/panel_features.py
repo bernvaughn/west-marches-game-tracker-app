@@ -124,7 +124,7 @@ def _subclass_line(feature, state):
         return "Subclasses in your club: " + ", ".join(names) + "."
     return (
         f"Your club has no {feature.character_class.name} subclass yet. "
-        "Ask your club admin to add one."
+        "Ask a club admin to add one."
     )
 
 

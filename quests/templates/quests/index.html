@@ -4,7 +4,7 @@
 {% block content %}
 {% if is_admin %}{% url 'quests:manage' club.slug as manage_url %}{% endif %}
 {% url 'shops:index' club.slug as town_url %}
-{% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." back_url=town_url back_label="Back to Town" action_url=manage_url action_label="Manage quests" %}
+{% include "components/page_header.html" with title="Quests" subtitle="Bring the items a quest asks for to claim its reward." back_url=town_url back_label="Back to Town" action_url=manage_url action_label="Manage quests" %}
 <div id="quest-celebration">{% if celebration %}{% include "quests/_celebration.html" %}{% endif %}</div>
 {% if character %}{% include "player_characters/characters/_fanfare_assets.html" %}{% endif %}
 <div class="wm-board" hx-get="{% url 'quests:index' club.slug %}" hx-trigger="questCompleted from:body" hx-target=".wm-board" hx-swap="outerHTML" hx-select=".wm-board" hx-select-oob="#quest-celebration" hx-disinherit="hx-swap">
