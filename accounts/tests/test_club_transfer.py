@@ -199,3 +199,38 @@ def test_views(tclub, owner, receiver, login, other_player):
     login(receiver).post(reverse("transfer_accept", args=[t.pk]))
     tclub.refresh_from_db()
     assert tclub.owner == receiver
+
+
+def _unconfirm(user):
+    user.email_unconfirmed_since = timezone.now()
+    user.save(update_fields=["email_unconfirmed_since"])
+
+
+@pytest.mark.story("U1018")
+def test_offer_to_unconfirmed_refused(tclub, owner, receiver):
+    _unconfirm(receiver)
+    with pytest.raises(transfers.TransferError, match="not confirmed yet"):
+        transfers.offer(tclub, receiver.email, owner)
+    assert ClubTransfer.objects.count() == 0
+
+
+@pytest.mark.story("U1018")
+def test_accept_by_unconfirmed_refused(tclub, owner, receiver):
+    t = transfers.offer(tclub, receiver.email, owner)
+    _unconfirm(receiver)
+    with pytest.raises(transfers.TransferError, match="not confirmed yet"):
+        transfers.accept(t, receiver)
+    t.refresh_from_db()
+    tclub.refresh_from_db()
+    assert t.status == ClubTransfer.Status.PENDING
+    assert tclub.owner_id == owner.pk
+
+
+@pytest.mark.story("U1018")
+def test_offer_view_unconfirmed_message(tclub, owner, receiver, login):
+    _unconfirm(receiver)
+    r = login(owner).post(
+        reverse("accounts:club_transfer", args=["ash"]), {"email": receiver.email}
+    )
+    assert "not confirmed yet" in r.content.decode()
+    assert ClubTransfer.objects.count() == 0

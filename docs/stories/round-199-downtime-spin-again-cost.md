@@ -2,7 +2,7 @@
 
 The result pop-up offers only what the character can do next.
 
-**U1018 Spin again shows its cost, or how to earn a point.** As a player, I want the result pop-up to offer only what I can do next, so that I am not sent to a dead end. *(downtime)*
+**U1019 Spin again shows its cost, or how to earn a point.** As a player, I want the result pop-up to offer only what I can do next, so that I am not sent to a dead end. *(downtime)*
 - When the character cannot pay for the same action again, the pop-up shows no "Spin again" and shows one earn-a-point line.
 - When the character can pay, "Spin again" shows its cost and posts a new spend.
 - The free replay is "Watch again".
