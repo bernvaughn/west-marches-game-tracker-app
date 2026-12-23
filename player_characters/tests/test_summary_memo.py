@@ -63,8 +63,11 @@ def test_town_get_works_out_each_summary_once(
     spy(monkeypatch, junk_module, "_junk_summary", calls)
     spy(monkeypatch, downtime_services, "_balance", calls)
     assert town(login, player, club).status_code == 200
+    # The dashboard primes the coin, junk and downtime lookups of all owned characters
+    # in grouped queries, so those per-character functions may not run at all.
     for name, pks in calls.items():
-        assert Counter(pks)[character.pk] == 1, name
+        assert Counter(pks)[character.pk] <= 1, name
+    assert Counter(calls["_junk_summary"])[character.pk] == 1
 
 
 def test_map_card_works_out_uncredited_tiles_once(
