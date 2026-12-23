@@ -135,3 +135,13 @@ def test_sessions_topic_lists_both_tools(describe_via_mcp, world):
     assert not err
     assert "list_sessions" in json.dumps(data)
     assert "get_session" in json.dumps(data)
+
+
+def test_tools_return_cancel_reason(call, world):
+    PlaySession.objects.filter(pk=world["past"].pk).update(cancelled=True, cancel_reason="Rain")
+    data = _data(call, world["secret"], "list_sessions")
+    by_title = {s["title"]: s for s in data["sessions"]}
+    assert by_title["Old Crypt"]["cancel_reason"] == "Rain"
+    assert by_title["Far Keep"]["cancel_reason"] == ""
+    one = _data(call, world["secret"], "get_session", session_id=world["past"].pk)
+    assert one["cancel_reason"] == "Rain"
