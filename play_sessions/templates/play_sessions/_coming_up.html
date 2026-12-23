@@ -10,7 +10,7 @@
      rsvp_next        - optional; URL to redirect to after saving an RSVP
    Each session dict: id, title, local_start (aware, club zone), zone_label,
    yes_count, my_answer (yes/maybe/no/none, None when cancelled),
-   can_rsvp (true when the member may answer), cancelled, detail_url, is_next,
+   can_rsvp (true when the member may answer), cancelled, cancel_reason, detail_url, is_next,
    when_text.
 {% endcomment %}
 {% load play_sessions_tags %}
@@ -75,6 +75,7 @@
       {% endif %}
       {% if session.cancelled %}
       {% include "components/badge.html" with status="danger" text="Cancelled" %}
+      {% if session.cancel_reason %}<span class="small text-muted">{{ session.cancel_reason }}</span>{% endif %}
       {% endif %}
     </li>
     {% endfor %}

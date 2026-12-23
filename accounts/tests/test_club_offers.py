@@ -246,3 +246,26 @@ def test_home_lists_invitation_and_waiting(club, other_club, club_admin, other_u
     assert reverse("offer_decline", args=[offer.pk]) in content
     assert "Waiting for approval" in content
     assert other_club.name in content
+
+
+@pytest.mark.story("U950")
+def test_whitelist_refuses_unconfirmed_account(club, club_admin, login, other_user, mailoutbox):
+    other_user.email_unconfirmed_since = timezone.now()
+    other_user.save(update_fields=["email_unconfirmed_since"])
+    resp = login(club_admin).post(wl(club), {"email": other_user.email}, follow=True)
+    assert "has not confirmed their email yet" in resp.content.decode()
+    assert not JoinRequest.objects.filter(club=club, user=other_user).exists()
+    assert not EmailMessage.objects.filter(user=other_user).exists()
+    assert len(mailoutbox) == 0
+
+
+@pytest.mark.story("U950")
+def test_accept_view_refuses_unconfirmed_user(club, club_admin, other_user, login):
+    offer = make_offer(club, other_user, club_admin, is_club_admin=True)
+    other_user.email_unconfirmed_since = timezone.now()
+    other_user.save(update_fields=["email_unconfirmed_since"])
+    resp = login(other_user).post(reverse("offer_accept", args=[offer.pk]), follow=True)
+    assert "Confirm your email first" in resp.content.decode()
+    assert not Membership.objects.filter(user=other_user, club=club).exists()
+    offer.refresh_from_db()
+    assert offer.status == JoinRequest.Status.PENDING

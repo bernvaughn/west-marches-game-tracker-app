@@ -31,7 +31,7 @@
 
       {% if session.cancelled %}
       <dt class="col-sm-2">Status</dt>
-      <dd class="col-sm-10">{% include "components/badge.html" with status="danger" text="Cancelled" %}</dd>
+      <dd class="col-sm-10">{% include "components/badge.html" with status="danger" text="Cancelled" %}{% if session.cancel_reason %}<p class="mb-0 mt-1 small">{{ session.cancel_reason }}</p>{% endif %}</dd>
       {% endif %}
     </dl>
   </div>

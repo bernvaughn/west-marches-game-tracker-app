@@ -83,8 +83,21 @@ def can_cancel(session):
     return not session.cancelled and not has_been_played(session)
 
 
-def cancel_session(session):
-    """Mark a session as cancelled. The row stays. Idempotent.
+class SessionNotCancelled(Exception):
+    """Raised when a cancel reason is set on a session that is not cancelled."""
+
+
+def set_cancel_reason(session, reason):
+    """Add or change the reason on a cancelled session. Sends no email."""
+    if not session.cancelled:
+        raise SessionNotCancelled(session.pk)
+    session.cancel_reason = reason
+    session.save(update_fields=["cancel_reason", "updated"])
+    return session
+
+
+def cancel_session(session, reason=""):
+    """Mark a session as cancelled, with an optional reason. The row stays. Idempotent.
 
     Raises SessionAlreadyPlayed if the session has attendance or a wrap-up.
     """
@@ -93,5 +106,6 @@ def cancel_session(session):
     if has_been_played(session):
         raise SessionAlreadyPlayed(session.pk)
     session.cancelled = True
+    session.cancel_reason = reason
     session.save()
     return session

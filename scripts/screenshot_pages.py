@@ -774,6 +774,7 @@ EXCLUDED = {
     "items:enchantment_preview": "POST only; the live preview fragment.",
     # play_sessions schedule - club-scoped, need specific session/club state
     "play_sessions:session_cancel": "POST only; cancels a session.",
+    "play_sessions:session_cancel_reason": "POST only; saves the reason on a cancelled session.",
     # Play session attendance URLs require a session PK and club context
     "play_sessions:initiative_send": "Needs a saved pick; reached from the picker's Next button.",
     "play_sessions:wrapup_undo": "POST only.",

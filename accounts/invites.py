@@ -149,14 +149,15 @@ def offer_by_email(
         raise InviteError("No account uses that email.")
     if _is_member(club, user):
         raise InviteError("That person is already in this club.")
+    if user.email_unconfirmed_since is not None:
+        raise InviteError(
+            "That person has not confirmed their email yet. Ask them to open the link in the "
+            "confirmation email, then add them again."
+        )
     with transaction.atomic():
         _expire_stale_offers(club, user)
         pending = JoinRequest.objects.filter(club=club, user=user, status=Status.PENDING).first()
         if pending is not None and pending.source == Source.LINK:
-            if user.email_unconfirmed_since is not None:
-                raise InviteError(
-                    "That person asked to join and has not confirmed their email yet."
-                )
             raise InviteError("That person asked to join. Approve it on Waiting to join.")
         require_room(club, "players")
         expires_at = timezone.now() + timedelta(days=OFFER_DAYS)
@@ -200,6 +201,8 @@ def accept_offer(offer, user):
     expired = False
     with transaction.atomic():
         locked = JoinRequest.objects.select_for_update().select_related("club").get(pk=offer.pk)
+        if User.objects.filter(pk=user.pk, email_unconfirmed_since__isnull=False).exists():
+            raise InviteError("Confirm your email first. Open the link in the confirmation email.")
         if _check_offer(locked, user):
             membership, _ = get_or_create_member(
                 locked.club,
