@@ -45,3 +45,15 @@
 @media (max-width: 575.98px) {
   .wm-agent-table .actions .btn, .wm-agent-batch-head h3 a { min-height: var(--wm-size-touch); display: inline-flex; align-items: center; }
 }
+/* Agent tables as cards on a phone (U906): the summary leads, the checkbox sits beside it. */
+@media (max-width: 575.98px) {
+  .wm-agent-table.wm-stack-table tr { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .wm-agent-table.wm-stack-table td.wm-agent-head { order: -1; font-weight: 600; }
+  .wm-agent-table.wm-stack-table td.actions { text-align: left; padding-top: var(--wm-space-1); }
+  .wm-agent-table.wm-stack-table td.actions .btn { min-width: var(--wm-size-touch); }
+  .wm-agent-table--pick.wm-stack-table tr { grid-template-columns: var(--wm-size-touch) minmax(0, 1fr); }
+  .wm-agent-table--pick.wm-stack-table td { grid-column: 1 / -1; }
+  .wm-agent-table--pick.wm-stack-table td.wm-agent-pick { order: -2; grid-column: 1; }
+  .wm-agent-table--pick.wm-stack-table td.wm-agent-head { grid-column: 2; align-self: center; }
+  .wm-agent-pick-label { display: flex; align-items: center; justify-content: center; min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); margin: 0; cursor: pointer; }
+}
