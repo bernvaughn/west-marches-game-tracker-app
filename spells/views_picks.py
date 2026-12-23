@@ -16,7 +16,7 @@ from player_characters import life, setup
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
 
-from . import casting, grants, pick_service, picks, setup_checks
+from . import casting, grants, pick_service, picks, setup_checks, swaps
 from .forms_picks import LISTS, ChooseForm, RemoveForm
 from .models import CharacterSpell
 
@@ -168,6 +168,15 @@ def _render(request, character, *, form=None, preview=None, preview_problems=(),
             for p in picked
             if p.source_key not in keys
         ],
+        "swap_offers": [
+            {
+                "label": f"{o.source_label} level {o.class_level}",
+                "url": reverse("spells:swap", args=[request.club.slug, character.pk, o.pk]),
+            }
+            for o in swaps.open_offers(character)
+        ]
+        if can_choose
+        else [],
         "preview": preview,
         "preview_problems": list(preview_problems),
         "ticked": [(n, form[n].value() or []) for n in form.names] if preview and form else [],

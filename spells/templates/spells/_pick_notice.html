@@ -1,5 +1,11 @@
 <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="sheet-notice-spells" role="status">
+  {% if labels %}
   <h2 class="wm-sheet-box-title" id="sheet-notice-spells">You have spells to choose</h2>
   <p class="wm-sheet-notice-text">Your level gives you spells to pick for {{ labels|join:", " }}.</p>
   <a class="btn btn-primary no-print" href="{{ url }}">Choose spells</a>
+  {% else %}
+  <h2 class="wm-sheet-box-title" id="sheet-notice-spells">You can swap a spell</h2>
+  <p class="wm-sheet-notice-text">Your level lets you replace one spell, or skip the swap.</p>
+  {% endif %}
+  {% if swap_url %}<a class="btn {% if labels %}btn-outline-primary{% else %}btn-primary{% endif %} no-print" href="{{ swap_url }}">Swap a spell</a>{% endif %}
 </section>
