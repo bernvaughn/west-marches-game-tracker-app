@@ -1,28 +1,23 @@
-/* Starting gear reveal.
-   Shows the saved 'Starting equipment' ledger entry: the items one by one,
-   then the starting coins counting up, then auto-advance to the character
-   sheet. Never rolls and never fetches; Replay re-plays the same DOM.
-   When the root has data-auto-advance="false" the page never advances by
-   itself: the player picks a button.
-   Honours prefers-reduced-motion (everything at once, no auto-advance).
-   Keyboard/screen-reader friendly: the result is announced once in an
-   aria-live region. Loaded with defer; CSP script-src 'self' compatible.
+/* Starting gear reveal: the move-on timer and the live text.
+   container_fanfare.js plays the reveal (reward cards, coins, Skip/Replay,
+   sound). This script watches the engine button: when it reads "done" it
+   writes the live text and, after a short wait, moves to the next page.
+   It never moves on when the root has data-auto-advance="false", when the
+   player clicks the page, when the tab is hidden or with reduced motion.
+   Replay (state "running") cancels the timer and restarts the wait.
+   Loaded with defer; CSP script-src 'self' compatible.
  */
 (function () {
   var ROOT_ATTR = "data-wm-starting-reveal";
-  var SHEET_URL_ATTR = "data-sheet-url";
+  var URL_ATTR = "data-sheet-url";
   var COINS_ATTR = "data-coins";
-  var ITEM_ATTR = "data-wm-reveal-item";
+  var CARD_ATTR = "data-wm-reveal-item";
+  var ANNOUNCE_ATTR = "data-wm-announce";
   var LIVE_ATTR = "data-wm-live";
-  var COINS_BLOCK_ATTR = "data-wm-coins";
-  var COINS_DISPLAY_ATTR = "data-wm-coins-display";
-  var REVEALED_ATTR = "data-wm-revealed";
-  var REPLAY_ATTR = "data-wm-replay";
-  var ARMED_CLASS = "wm-reveal--armed";
-  var REVEALED_CLASS = "is-revealed";
+  var BUTTON_ATTR = "data-wm-fanfare-replay";
+  var STATE_ATTR = "data-wm-fanfare-state";
   var REDUCED_MQ = "(prefers-reduced-motion: reduce)";
-  var ITEM_GAP_MS = 600;
-  var AFTER_COINS_MS = 2500;
+  var AFTER_REVEAL_MS = 2500;
 
   var mq = matchMedia(REDUCED_MQ);
 
@@ -31,49 +26,19 @@
   }
 
   function setup(root) {
-    if (root.hasAttribute(REVEALED_ATTR)) return;
-    root.setAttribute(REVEALED_ATTR, "true");
-
-    var sheetUrl = root.getAttribute(SHEET_URL_ATTR);
+    var url = root.getAttribute(URL_ATTR);
     var autoAdvanceOff = root.getAttribute("data-auto-advance") === "false";
     var coinsCp = parseInt(root.getAttribute(COINS_ATTR), 10) || 0;
-    var items = Array.from(root.querySelectorAll("[" + ITEM_ATTR + "]"));
     var live = root.querySelector("[" + LIVE_ATTR + "]");
-    var coinsBlock = root.querySelector("[" + COINS_BLOCK_ATTR + "]");
-    var coinsDisplay = root.querySelector("[" + COINS_DISPLAY_ATTR + "]");
-    var replayButton = root.querySelector("[" + REPLAY_ATTR + "]");
-
-    // Step timers drive the reveal. The advance timer only navigates to the
-    // sheet. Page clicks and a hidden tab cancel the advance timer only, so
-    // the reveal itself always completes. Each play has a run id; callbacks
-    // from an older run (timers, coin count-up) do nothing.
-    var stepTimers = [];
-    var advanceTimer = null;
-    var cancelCoins = null;
-    var runId = 0;
-    var finished = false;
-    // Set when the player clicks the page or hides the tab during a run:
-    // the reveal still completes, but it does not leave the page.
+    var timer = null;
     var stayOnPage = false;
-
-    function addStep(fn, ms) {
-      stepTimers.push(setTimeout(fn, ms));
-    }
-
-    function clearSteps() {
-      stepTimers.forEach(clearTimeout);
-      stepTimers = [];
-      if (cancelCoins) {
-        cancelCoins();
-        cancelCoins = null;
-      }
-    }
+    var lastState = "";
 
     function cancelAdvance() {
       stayOnPage = true;
-      if (advanceTimer !== null) {
-        clearTimeout(advanceTimer);
-        advanceTimer = null;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
       }
     }
 
@@ -82,12 +47,18 @@
     }
 
     function announcementText() {
-      var texts = items.map(function (item) {
-        return item.textContent.trim();
-      });
+      var cards = Array.from(root.querySelectorAll("[" + CARD_ATTR + "]"));
       var parts = [];
-      if (texts.length) {
-        parts.push("You received: " + texts.join(", ") + ".");
+      if (cards.length) {
+        parts.push(
+          "You received: " +
+            cards
+              .map(function (card) {
+                return card.getAttribute(ANNOUNCE_ATTR) || card.textContent.trim();
+              })
+              .join(", ") +
+            "."
+        );
       } else {
         parts.push("No items, only coins.");
       }
@@ -97,127 +68,47 @@
       return parts.join(" ");
     }
 
-    function setItemsRevealed(on) {
-      items.forEach(function (item) {
-        item.classList.toggle(REVEALED_CLASS, on);
-      });
-    }
-
-    function setCoinsHidden(on) {
-      if (coinsBlock) coinsBlock.hidden = on;
-    }
-
-    function setCoinsDisplay(cp) {
-      if (!coinsDisplay) return;
-      if (typeof window.wmRenderCoins === "function") {
-        window.wmRenderCoins(coinsDisplay, cp);
-        return;
-      }
-      coinsDisplay.textContent =
-        typeof window.wmFormatCoins === "function"
-          ? window.wmFormatCoins(cp)
-          : cp + " cp";
-    }
-
-    function setReplayHidden(on) {
-      if (replayButton) replayButton.hidden = on;
-    }
-
-    // Show the final state: all items, final coins, announcement, Replay.
-    function finish(autoAdvance) {
-      if (finished) return;
-      finished = true;
-      clearSteps();
-      root.classList.remove(ARMED_CLASS);
-      setItemsRevealed(true);
-      setCoinsDisplay(coinsCp);
-      setCoinsHidden(false);
+    function onDone() {
       announce(announcementText());
-      setReplayHidden(false);
-      if (autoAdvance && !autoAdvanceOff && !stayOnPage && !mq.matches) {
-        advanceTimer = setTimeout(function () {
-          advanceTimer = null;
-          location.assign(sheetUrl);
-        }, AFTER_COINS_MS);
-      }
+      if (autoAdvanceOff || stayOnPage || mq.matches || timer !== null) return;
+      timer = setTimeout(function () {
+        timer = null;
+        location.assign(url);
+      }, AFTER_REVEAL_MS);
     }
 
-    function resetForRun() {
-      clearSteps();
+    function onRunning() {
       cancelAdvance();
-      runId += 1;
-      finished = false;
       stayOnPage = false;
-      root.classList.remove(ARMED_CLASS);
-      setItemsRevealed(false);
-      setCoinsHidden(true);
-      setCoinsDisplay(0);
       announce("");
-      setReplayHidden(true);
-      return runId;
     }
 
-    function playMotion() {
-      var run = resetForRun();
-      root.classList.add(ARMED_CLASS);
-      var index = 0;
-
-      function current() {
-        return run === runId && !finished;
-      }
-
-      function startCoins() {
-        setCoinsHidden(false);
-        if (
-          coinsCp === 0 ||
-          !coinsDisplay ||
-          typeof window.wmAnimateCoins !== "function"
-        ) {
-          finish(true);
-          return;
-        }
-        var cancel = window.wmAnimateCoins(root, coinsDisplay, coinsCp, function () {
-          if (current()) finish(true);
-        });
-        if (current() && typeof cancel === "function") cancelCoins = cancel;
-      }
-
-      function showNext() {
-        if (!current()) return;
-        if (index >= items.length) {
-          startCoins();
-          return;
-        }
-        items[index].classList.add(REVEALED_CLASS);
-        index += 1;
-        addStep(showNext, ITEM_GAP_MS);
-      }
-      showNext();
-    }
-
-    function playReduced() {
-      resetForRun();
-      finish(false);
-    }
-
-    function play() {
-      if (mq.matches) {
-        playReduced();
-      } else {
-        playMotion();
+    function check() {
+      var button = root.querySelector("[" + BUTTON_ATTR + "]");
+      var state = button ? button.getAttribute(STATE_ATTR) : "done";
+      if (state === lastState) return;
+      if (state === "done") {
+        lastState = state;
+        onDone();
+      } else if (state === "running") {
+        lastState = state;
+        onRunning();
       }
     }
 
-    if (replayButton) {
-      replayButton.addEventListener("click", function (event) {
-        event.stopPropagation();
-        play();
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(check).observe(root, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: [STATE_ATTR],
       });
     }
 
     // A click on the page means the player is engaged: stay on this page.
     root.addEventListener("click", function (event) {
-      if (replayButton && replayButton.contains(event.target)) return;
+      var button = root.querySelector("[" + BUTTON_ATTR + "]");
+      if (button && button.contains(event.target)) return;
       cancelAdvance();
     });
 
@@ -226,12 +117,10 @@
     });
 
     mq.addEventListener("change", function (event) {
-      if (!event.matches) return;
-      cancelAdvance();
-      finish(false);
+      if (event.matches) cancelAdvance();
     });
 
-    play();
+    check();
   }
 
   document.addEventListener("DOMContentLoaded", init);

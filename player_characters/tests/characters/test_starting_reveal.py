@@ -74,11 +74,16 @@ def test_owner_get_shows_items_and_coins(login, player, club, character, item):
     assert 'role="status"' in content
     assert 'aria-live="polite"' in content
     assert "data-wm-starting-reveal" in content
-    assert "data-wm-reveal-item" in content
-    assert "data-wm-coins-display" in content
+    assert "wm-reward-card" in content
+    assert "data-fanfare" in content
+    assert "data-wm-fanfare-controls" in content
+    assert 'data-wm-announce="+2 Sack"' in content
+    assert 'data-wm-coins-cp="1500"' in content
+    assert "wm-chest" not in content
+    assert "data-wm-replay" not in content
     assert 'href="' + detail_url(club, character) + '"' in content
     assert "data-wm-skip" in content
-    assert "data-wm-replay" in content
+    assert "js/container_fanfare.js" in content
     assert "js/starting_coins_animation.js" in content
     assert "js/starting_reveal.js" in content
 
@@ -117,9 +122,22 @@ def test_owner_get_coins_only_renders_no_item_block(login, player, club, charact
     assert response.status_code == 200
 
     content = response.content.decode()
-    assert "data-wm-coins-display" in content
-    assert "<ul data-wm-reveal>" in content
+    assert 'data-wm-coins-cp="2500"' in content
+    assert "wm-reward-grid" not in content
     assert "data-wm-reveal-item" not in content
+
+
+@pytest.mark.story("U976")
+def test_legendary_item_card_has_the_big_tier(login, player, club, character):
+    """A legendary item shows as a big reward card."""
+    gem = Item.objects.create(club=club, name="Star Gem", value_cp=50, rarity="legendary")
+    grant_starting_equipment(character, player, item_lines=[(gem, 1)], coins_cp=0)
+
+    response = login(player).get(reveal_url(club, character))
+
+    content = response.content.decode()
+    assert 'data-wm-rarity="big"' in content
+    assert 'data-wm-announce="+1 Star Gem"' in content
 
 
 # ---------------------------------------------------------------------------
