@@ -85,7 +85,7 @@ def join(request, token):
         request,
         "accounts/invites/join.html",
         {
-            "club": club,
+            "join_club": club,
             "link": link,
             "member_count": member_count,
             "dead": False,
@@ -125,7 +125,7 @@ def join_new_account(request, token):
                 return render(
                     request,
                     "accounts/invites/join_new_account.html",
-                    {"club": club, "link": link, "form": form},
+                    {"join_club": club, "link": link, "form": form},
                 )
             auth_login(request, user)
             if send_failed(send_confirm(request, user, link)):
@@ -137,7 +137,7 @@ def join_new_account(request, token):
     response = render(
         request,
         "accounts/invites/join_new_account.html",
-        {"club": club, "link": link, "form": form},
+        {"join_club": club, "link": link, "form": form},
     )
     return _no_shared_cache(response)
 

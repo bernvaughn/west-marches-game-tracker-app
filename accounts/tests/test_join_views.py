@@ -334,3 +334,58 @@ def test_new_account_form_labels_and_link_space(club, club_admin):
     assert "Password1" not in body
     assert "Password2" not in body
     assert "wm-auth-links mt-4" in body
+
+
+# --- No club menu on the join page (U934) ---
+
+CLUB_MENU_MARKERS = ["wm-bottom-bar", "club-switcher", "wm-shortcuts", "wm-has-bottom-bar"]
+
+
+def assert_no_club_menu(body):
+    for marker in CLUB_MENU_MARKERS:
+        assert marker not in body, marker
+
+
+@pytest.mark.story("U934")
+def test_waiting_person_sees_no_club_menu(club, club_admin, login):
+    link = make_link(club, club_admin)
+    joiner = User.objects.create_user("wait@example.com", password="pw", display_name="Wait")
+    client = login(joiner)
+    client.post(join_url(link.token))
+    body = client.get(join_url(link.token)).content.decode()
+    assert f"Join {club.name}" in body
+    assert "Your request is waiting for a club admin." in body
+    assert_no_club_menu(body)
+
+
+@pytest.mark.story("U934")
+def test_unconfirmed_person_sees_no_club_menu(club, club_admin, login):
+    link = make_link(club, club_admin)
+    joiner = User.objects.create_user("unconf@example.com", password="pw", display_name="Unconf")
+    User.objects.filter(pk=joiner.pk).update(email_unconfirmed_since=timezone.now())
+    client = login(User.objects.get(pk=joiner.pk))
+    body = client.get(join_url(link.token)).content.decode()
+    assert f"Join {club.name}" in body
+    assert_no_club_menu(body)
+
+
+@pytest.mark.story("U934")
+def test_member_of_another_club_sees_no_menu_of_new_club(club, club_admin, player, login):
+    other = type(club).objects.create(name="Other Table", slug="other-table")
+    Membership.objects.create(club=other, user=player)
+    link = make_link(club, club_admin)
+    body = login(player).get(join_url(link.token)).content.decode()
+    assert f"Join {club.name}" in body
+    assert_no_club_menu(body)
+
+
+@pytest.mark.story("U934")
+def test_join_pages_keep_club_name(club, club_admin, player, login):
+    link = make_link(club, club_admin)
+    body = Client().get(join_url(link.token)).content.decode()
+    assert f"Join {club.name}" in body
+    body = Client().get(new_account_url(link.token)).content.decode()
+    assert f"Join {club.name}" in body
+    body = login(player).get(join_url(link.token)).content.decode()
+    assert f"Open {club.name}" in body
+    assert reverse("club_home", args=[club.slug]) in body
