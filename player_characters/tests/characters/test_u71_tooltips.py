@@ -15,7 +15,7 @@ EXPECTED = {
     "History": HISTORY,
     "Print item cards": "Print cards for all items, nine to a page, to bring to the table.",
     "Table sheet": "Print a sheet with empty boxes to track play in pencil.",
-    "Full ledger": HISTORY,
+    "See all history": HISTORY,
 }
 SWITCH = "List your junk in your own stall on the street for other players to buy."
 

@@ -80,7 +80,7 @@ def test_index_lists_all_without_inventory(club, login, other_player, sheet):
 def test_sheet_header_and_print_button(club, login, player, sheet):
     html = login(player).get(u("characters:detail", club, sheet.pk)).content.decode()
     assert "Played by" in html and club.name in html
-    assert "Table sheet" in html and "Recent ledger entries" in html
+    assert "Table sheet" in html and "Recent history" in html
 
 
 @pytest.mark.story("U37")
@@ -94,4 +94,4 @@ def test_empty_description_one_line(club, login, player, sheet):
 @pytest.mark.story("U37")
 def test_other_player_sees_no_ledger_or_print(club, login, other_player, sheet):
     html = login(other_player).get(u("characters:detail", club, sheet.pk)).content.decode()
-    assert "Recent ledger entries" not in html and "Table sheet" not in html
+    assert "Recent history" not in html and "Table sheet" not in html

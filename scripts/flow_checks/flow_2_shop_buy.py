@@ -35,7 +35,7 @@ equals total, Parchment qty falls by the sold units, junk note updates, and
 all persist after reload. Repeat at the shop page "Sell junk" link if junk
 remains.
 History page (/c/demo/ledger/character/<id>/): check one row per buy, sell and
-junk sale with the right coin delta, and that the "Full ledger" link on the
+junk sale with the right coin delta, and that the "See all history" link on the
 sheet reaches it.
 Dashboard quick action "Sell junk" (/c/demo/, only when has_junk): open it,
 cancel, and click once. Log it.
@@ -2085,15 +2085,20 @@ def check_history(
     # so there is no separate 'junk' entry in history. This check is
     # intentionally omitted.
 
-    # Check "Full ledger" link on sheet reaches history page.
+    # Check "See all history" link on sheet reaches history page.
     w.nav_to("Character", SHEET_PATH_RE, "My character")
-    full_ledger = page.locator('a:has-text("Full ledger")')
-    w.ck("'Full ledger' link on sheet", "present", full_ledger.count(), full_ledger.count() > 0)
-    if full_ledger.count():
-        full_ledger.first.click()
+    see_all_history = page.locator('a:has-text("See all history")')
+    w.ck(
+        "'See all history' link on sheet",
+        "present",
+        see_all_history.count(),
+        see_all_history.count() > 0,
+    )
+    if see_all_history.count():
+        see_all_history.first.click()
         wait_until(lambda: HISTORY_PATH_RE.search(page.evaluate("location.pathname")), 5)
         on_history = HISTORY_PATH_RE.search(page.evaluate("location.pathname")) is not None
-        w.ck("'Full ledger' reaches history page", "on history page", on_history, on_history)
+        w.ck("'See all history' reaches history page", "on history page", on_history, on_history)
 
 
 def check_dashboard_sell_junk(w: Walker) -> None:
