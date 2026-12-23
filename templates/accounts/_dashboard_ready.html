@@ -3,7 +3,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
 <div
   id="dashboard-card-ready"
   class="wm-dashboard-section wm-ready card wm-card-raised h-100 no-print"
-  {% if not provider_context.rows and not provider_context.session and not provider_context.optional_rows %}hidden{% endif %}
+  {% if not provider_context.rows and not provider_context.pointer_rows and not provider_context.session and not provider_context.optional_rows %}hidden{% endif %}
   data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'ready' %}"
   {% if provider_context.defer_rewards %}hx-get="{% url 'accounts:dashboard_partial' club.slug 'ready' %}" hx-trigger="load" hx-swap="outerHTML" hx-disinherit="hx-swap"{% endif %}
 >
@@ -25,8 +25,21 @@ progress meter and a small celebration when every row is done.{% endcomment %}
       <span class="wm-ready-meter-text">{{ provider_context.done_count }} of {{ provider_context.total }} done</span>
     </div>
     {% endif %}
-    {% if provider_context.rows %}
+    {% if provider_context.rows or provider_context.pointer_rows %}
     <ul class="list-group list-group-flush">
+      {% for row in provider_context.pointer_rows %}
+      <li class="list-group-item wm-ready-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 min-width-0">
+          {% include "components/icon.html" with name="shop" %}
+          <div class="d-flex flex-column">
+            <a href="{{ row.url }}" class="text-decoration-none stretched-link d-flex flex-column align-items-start">
+              <span>{{ row.label }}</span>
+              {% if row.detail %}<small class="text-muted">{{ row.detail }}</small>{% endif %}
+            </a>
+          </div>
+        </div>
+      </li>
+      {% endfor %}
       {% for row in provider_context.rows %}
       <li class="list-group-item wm-ready-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
         <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 min-width-0">
