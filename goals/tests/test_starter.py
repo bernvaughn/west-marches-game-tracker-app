@@ -2,6 +2,7 @@ import pytest
 from django.urls import reverse
 
 from accounts.club_seeding import seed_new_club
+from accounts.models import Club
 from goals.models import ClubGoal
 from goals.starter import DESCRIPTION, NAME, seed_notice_board_goal
 from items.models import Item
@@ -75,3 +76,27 @@ def test_edit_clears_is_starter(seeded, game_master, login):
     assert response.status_code == 302
     goal.refresh_from_db()
     assert goal.is_starter is False
+
+
+def test_free_club_made_through_club_new_gets_the_goal(site_admin, login):
+    client = login(site_admin)
+    response = client.post(
+        reverse("site_club_new"),
+        {
+            "name": "Free Club",
+            "slug": "",
+            "admin_email": "owner@free.test",
+            "admin_display_name": "Owner",
+            "timezone": "UTC",
+            "contact_email": "",
+        },
+    )
+    assert response.status_code == 200
+    club = Club.objects.get(slug="free-club")
+    goal = ClubGoal.objects.get(club=club)
+    assert goal.name == NAME
+    assert goal.status == ClubGoal.Status.OPEN
+    assert goal.is_starter is True
+    assert goal.coins_needed == 500
+    needs = {n.item.name: n.quantity for n in goal.item_needs.select_related("item")}
+    assert needs == {"Spikes, Iron": 1, "Paper (one sheet)": 5}
