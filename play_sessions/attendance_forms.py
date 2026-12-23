@@ -7,7 +7,7 @@ from accounts.models import Membership
 from player_characters.models import Character
 
 from .models import PlayerRSVP
-from .services_attendance import attendance_rows
+from .services_attendance import _seated_elsewhere, attendance_rows
 
 
 class AttendanceForm(forms.Form):
@@ -28,7 +28,7 @@ class AttendanceForm(forms.Form):
         empty_label="Choose a member",
     )
 
-    def __init__(self, club, session, *args, **kwargs):
+    def __init__(self, club, session, *args, table=None, **kwargs):
         super().__init__(*args, **kwargs)
         yes_member_ids = set(
             PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
@@ -63,9 +63,14 @@ class AttendanceForm(forms.Form):
         self.fields["add_member"].label_from_instance = label_from_instance
 
         # One checkbox field per yes member, holding that member's active characters.
+        elsewhere = _seated_elsewhere(session, table) if table is not None else {}
         for row in attendance_rows(session, club):
             member = row["member"]
-            pks = [cr["character"].pk for cr in row["characters"]]
+            pks = [
+                cr["character"].pk
+                for cr in row["characters"]
+                if cr["character"].pk not in elsewhere
+            ]
             self.fields[f"members-{member.id}"] = forms.ModelMultipleChoiceField(
                 queryset=Character.objects.filter(pk__in=pks),
                 required=False,
