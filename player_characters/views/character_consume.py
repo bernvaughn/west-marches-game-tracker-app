@@ -1,10 +1,12 @@
+from urllib.parse import urlsplit
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect
 from django.utils.html import format_html
 
-from accounts.htmx import htmx_or_redirect, is_htmx, render_modal_or_page
+from accounts.htmx import htmx_or_redirect, in_place_or_redirect, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
@@ -16,6 +18,7 @@ from ..access import owns_character
 from ..consume import consume_lines, require_can_consume
 from ..forms_consume import PlayerConsumeForm
 from ..models import Character
+from ..sheet_context import mark_row_flash
 
 
 @club_member_required
@@ -106,6 +109,12 @@ def player_consume(request, club_slug, pk, item_pk):
                 if leftover is not None and form.cleaned_data.get("keep_leftover"):
                     kept = quantity * item.leaves_behind_qty
                     message += f" Kept {StackedPricingService.unit_label(leftover, kept)}."
+                came_from = urlsplit(request.headers.get("HX-Current-URL", "")).path
+                if is_htmx(request) and came_from == sheet_url:
+                    mark_row_flash(request, character, [item.pk])
+                    return in_place_or_redirect(
+                        request, sheet_url, message=message, events=("sheetInventoryChanged",)
+                    )
                 messages.success(request, message)
                 return htmx_or_redirect(request, sheet_url)
     else:
