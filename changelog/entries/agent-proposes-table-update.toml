@@ -1,0 +1,5 @@
+summary = "Your agent can propose one table's whole update for a session: who played, rewards and the recap. You confirm it on the site."
+audience = "gm"
+stories = ["U995"]
+agent_tools = ["propose_session_update", "get_session"]
+agent_fields = ["get_session.tables"]

@@ -8,7 +8,8 @@ from typing import Any
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from play_sessions.models import PlaySession, SessionAttendance, SessionAward
+from play_sessions.models import PlaySession, SessionAttendance, SessionAward, TableUpdate
+from play_sessions.tables import table_characters, table_state, tables_for
 
 from .paging import paginate
 from .server import ToolError, agent_tool
@@ -80,14 +81,40 @@ def get_session(ctx, session_id: int) -> dict[str, Any]:
     `character_name`, `played`) and `awards` (rows of `character_id`,
     `character_name`, `points`), both ordered by character name. An unknown
     id, or the id of another club's session, is an error. GM notes, RSVPs
-    and emails are never returned. Use `get_character` for a character,
-    and `propose_awards` to propose awards.
+    and emails are never returned. `tables` has one row per table, club table
+    first: `id`, `name`, `gm_name`, `is_default`, `state` (draft, waiting or done),
+    `recap`, `characters` (rows of `character_id`, `character_name`) and
+    `pending_update_id`. Use `get_character` for a character, `propose_awards` to
+    propose awards and `propose_session_update` to propose a table's whole update.
     """
     session = PlaySession.objects.for_club(ctx.club).filter(pk=session_id).first()
     if session is None:
         raise ToolError(f"No session with id {session_id} in this club.")
     attendance = SessionAttendance.objects.filter(session=session).select_related("character")
     awards = SessionAward.objects.filter(session=session).select_related("character")
+    pending = dict(
+        TableUpdate.objects.filter(
+            table__session=session, status=TableUpdate.Status.PENDING
+        ).values_list("table_id", "pk")
+    )
+    tables = []
+    for table in tables_for(session):
+        recap = (session.recap or table.recap) if table.is_default else table.recap
+        tables.append(
+            {
+                "id": table.pk,
+                "name": table.label,
+                "gm_name": table.gm.display_name if table.gm_id else "",
+                "is_default": table.is_default,
+                "state": table_state(table),
+                "recap": recap,
+                "characters": [
+                    {"character_id": c.pk, "character_name": c.name}
+                    for c in table_characters(table)
+                ],
+                "pending_update_id": pending.get(table.pk),
+            }
+        )
     return {
         "id": session.pk,
         "title": session.title,
@@ -106,4 +133,5 @@ def get_session(ctx, session_id: int) -> dict[str, Any]:
             {"character_id": a.character_id, "character_name": a.character.name, "points": a.points}
             for a in sorted(awards, key=lambda a: (a.character.name, a.pk))
         ],
+        "tables": tables,
     }
