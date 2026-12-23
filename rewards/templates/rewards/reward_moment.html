@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ moment.title }}{% endblock %}
+{% block content %}
+{% url "accounts:player_dashboard" club.slug as back_url %}
+{% include "components/page_header.html" with title=moment.title|add:": "|add:moment.character.name back_url=back_url back_label="Back to the dashboard" %}
+{% include "player_characters/characters/_fanfare_assets.html" %}
+{% include "components/card_open.html" %}
+{% include "rewards/_reward_moment_body.html" %}
+{% include "components/card_close.html" %}
+{% endblock %}

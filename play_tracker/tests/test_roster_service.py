@@ -15,7 +15,7 @@ from player_characters.models import Character
 
 pytestmark = pytest.mark.django_db
 
-S_SEE, S_TRACK = "U1025", "U1026"
+S_SEE, S_TRACK = "U1026", "U1027"
 
 
 @pytest.fixture
