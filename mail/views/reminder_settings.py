@@ -63,9 +63,9 @@ def reminder_settings(request, club_slug):
         settings_obj.save(update_fields=["reminder_days", "whats_new_days"])
 
         if valid_days:
-            messages.success(request, "Reminder days saved.")
+            messages.success(request, "Settings saved.")
         else:
-            messages.success(request, "Reminder days saved. No reminders will be sent.")
+            messages.success(request, "Settings saved. No reminders will be sent.")
 
         return redirect("mail:reminder_settings", club_slug=club.slug)
 

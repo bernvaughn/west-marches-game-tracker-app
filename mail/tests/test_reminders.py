@@ -737,7 +737,25 @@ def test_settings_page_post_shows_saved_message():
         follow=True,
     )
     assert response.status_code == 200
-    assert b"Reminder days saved." in response.content
+    assert b"Settings saved." in response.content
+    page = client.get(f"/c/{club.slug}/mail/reminders/").content.decode()
+    assert "max-width: 8rem" not in page
+
+
+@pytest.mark.story("U986")
+def test_settings_page_whats_new_only_change_says_settings_saved():
+    from django.test import Client
+
+    data = _make_club_and_members("27")
+    club = data["club"]
+    client = Client()
+    client.force_login(data["admin_user"])
+    response = client.post(
+        f"/c/{club.slug}/mail/reminders/",
+        {"reminder_days": ["1"], "whats_new_days": "3"},
+        follow=True,
+    )
+    assert b"Settings saved." in response.content
 
 
 def test_cancel_notice_no_email_preference_opt_out():
