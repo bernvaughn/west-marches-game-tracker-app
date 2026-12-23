@@ -27,6 +27,8 @@
           {% elif row.child.status == "pending" %}
           <form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_child_approve' club.slug parent.pk row.child.child.pk %}">
             {% csrf_token %}
+            <input type="hidden" name="revision" value="{{ row.child.child.revision }}">
+            <input type="hidden" name="bundle_revision" value="{{ parent.revision }}">
             <button class="btn btn-outline-success btn-sm" type="submit">Approve this feature</button>
           </form>
           {% endif %}
