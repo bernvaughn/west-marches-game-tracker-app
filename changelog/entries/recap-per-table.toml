@@ -1,0 +1,3 @@
+summary = "Each GM can write the recap of their own table. The session page shows every table's recap under its GM's name."
+audience = "gm"
+stories = ["U996"]
