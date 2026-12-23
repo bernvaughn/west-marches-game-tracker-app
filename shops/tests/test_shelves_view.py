@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from items.models import Item
 from items.tests.factories import make_item_tag
+from ledger.tests.helpers import coin_plain
 from shops.models import ShopStock
 from shops.tests.conftest import make_departments
 from shops.view_mode import SHELVES, TABLE
@@ -251,7 +252,7 @@ def test_stock_swap_after_purchase_preserves_view(
 
     response = client.get(fragment_url(club, shop), headers={"HX-Request": "true"})
     assert response.status_code == 200
-    body = response.content.decode()
+    body = coin_plain(response.content.decode())
     assert layout_class in body
     assert other_layout_class not in body
     assert 'class="wm-shop-balance"' in body
