@@ -3,8 +3,12 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from django.db.models import Sum
+
+from core import request_memo
 from core.request_memo import memo
 from items.services import StackedPricingService
+from ledger.models import LedgerLine
 from ledger.services import item_quantities
 from shops.selling import sale_total
 
@@ -38,7 +42,10 @@ def _junk_rows(character):
     marks = list(JunkMark.objects.filter(character=character).select_related("item"))
     if not marks:
         return ()
-    owned = item_quantities(character)
+    return _rows_from(marks, item_quantities(character))
+
+
+def _rows_from(marks, owned):
     rows = []
     for mark in marks:
         have = max(owned.get(mark.item_id, 0), 0)
@@ -47,6 +54,32 @@ def _junk_rows(character):
             rows.append(JunkRow(item=mark.item, quantity=quantity, owned=have))
     rows.sort(key=lambda r: (r.item.name, r.item.pk))
     return tuple(rows)
+
+
+def prime_junk_rows(characters):
+    """Store the junk rows of each character in the request memo with grouped queries."""
+    if not request_memo.is_active():
+        return
+    todo = [c for c in characters if c.pk and not request_memo.has(("junk_rows", c.pk))]
+    if not todo:
+        return
+    by_character = {}
+    for mark in JunkMark.objects.filter(character__in=todo).select_related("item"):
+        by_character.setdefault(mark.character_id, []).append(mark)
+    owned = {}
+    if by_character:
+        item_ids = {m.item_id for marks in by_character.values() for m in marks}
+        rows = (
+            LedgerLine.objects.filter(entry__character__in=list(by_character), item_id__in=item_ids)
+            .values("entry__character_id", "item_id")
+            .annotate(total=Sum("quantity"))
+        )
+        for r in rows:
+            owned.setdefault(r["entry__character_id"], {})[r["item_id"]] = r["total"]
+    for c in todo:
+        marks = by_character.get(c.pk)
+        value = _rows_from(marks, owned.get(c.pk, {})) if marks else ()
+        memo(("junk_rows", c.pk), lambda value=value: value)
 
 
 def _base_value(item, qty):

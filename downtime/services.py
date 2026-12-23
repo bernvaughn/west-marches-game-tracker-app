@@ -9,6 +9,7 @@ from django.db.models import Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from core import request_memo
 from core.request_memo import memo
 from downtime.adventure.awards import action_awards, choice_awards
 from downtime.adventure.gates import gate_state
@@ -69,6 +70,23 @@ def balance(character):
     if getattr(character, "pk", None) is None:
         return _balance(character)
     return memo(("balance", character.pk), lambda: _balance(character))
+
+
+def prime_balances(characters):
+    """Store the point balance of each character in the request memo with one grouped query."""
+    if not request_memo.is_active():
+        return
+    todo = [c for c in characters if c.pk and not request_memo.has(("balance", c.pk))]
+    if not todo:
+        return
+    rows = (
+        DowntimePointEntry.objects.filter(character__in=todo)
+        .values("character_id")
+        .annotate(t=Sum("delta"))
+    )
+    totals = {r["character_id"]: r["t"] for r in rows}
+    for c in todo:
+        memo(("balance", c.pk), lambda c=c: totals.get(c.pk) or 0)
 
 
 def _balance(character):
