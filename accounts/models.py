@@ -598,3 +598,34 @@ class SiteFeedbackStatusChange(models.Model):
     @property
     def changed_by_label(self):
         return _changed_by_label(self.changed_by, self.changed_by_token)
+
+
+class StarterPiece(models.Model):
+    """Tracks one piece of starter content for a new club."""
+
+    KEY_CHOICES = [
+        ("downtime", "Downtime action"),
+        ("adventure", "Mini adventure"),
+        ("quest", "Quest"),
+        ("map", "Map"),
+        ("rumour", "Rumour"),
+        ("goal", "Goal"),
+    ]
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("seeded", "Seeded"),
+        ("skipped", "Skipped"),
+    ]
+
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="starter_pieces")
+    key = models.CharField(max_length=20, choices=KEY_CHOICES)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES)
+    changed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["club", "key"], name="starter_piece_club_key"),
+        ]
+
+    def __str__(self):
+        return f"{self.club_id}:{self.key}={self.status}"
