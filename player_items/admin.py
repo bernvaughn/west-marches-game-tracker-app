@@ -20,7 +20,7 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 class PlayerItemAdmin(admin.ModelAdmin):
     """Player-written items. Editable in admin."""
 
-    list_display = ["character", "name", "quantity", "review", "created"]
+    list_display = ["character", "club", "name", "quantity", "review", "created"]
     list_filter = ["review", "club"]
     search_fields = ["name", "character__name", "club__name"]
     list_select_related = ["character", "club", "resolved_by_change"]
@@ -46,7 +46,7 @@ class PlayerItemAdmin(admin.ModelAdmin):
 class PlayerItemChangeAdmin(ReadOnlyAdmin):
     """Append-only history of player item changes. Read-only in admin."""
 
-    list_display = ["character", "kind", "old_name", "new_name", "quantity", "by", "at"]
+    list_display = ["character", "club", "kind", "old_name", "new_name", "quantity", "by", "at"]
     list_filter = ["kind", "club"]
     search_fields = ["old_name", "new_name", "character__name", "club__name"]
     list_select_related = ["character", "club", "item", "by"]
@@ -70,7 +70,7 @@ class PlayerItemChangeAdmin(ReadOnlyAdmin):
 class PlayerNoticeAdmin(ReadOnlyAdmin):
     """Player notices. Read-only in admin."""
 
-    list_display = ["membership", "kind", "character", "created", "dismissed_at"]
+    list_display = ["membership", "club", "kind", "character", "created", "dismissed_at"]
     list_filter = ["kind", "club"]
     search_fields = ["text", "membership__user__email", "character__name"]
     list_select_related = ["membership__user", "club", "character"]

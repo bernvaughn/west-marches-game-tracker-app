@@ -133,7 +133,7 @@ def test_pick_page_saves_and_redirects(club, character, player, login, setup):
     feature = setup["other"]
     url = _u("choices_pick", club, character, feature.pk)
     client = login(player)
-    assert "Save" in client.get(url).content.decode()
+    assert "Confirm" in client.get(url).content.decode()
     resp = client.post(url, {f"pick-{feature.pk}-0-value": "history"})
     assert resp.status_code == 302
     assert resp.url == _u("choices_deck", club, character)

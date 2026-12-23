@@ -1,0 +1,3 @@
+summary = "Invites > Waiting now lists people who asked to join but have not confirmed their email. You can send them the email again."
+audience = "admin"
+stories = ["U1048"]

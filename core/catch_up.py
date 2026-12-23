@@ -327,6 +327,13 @@ ENTRIES = (
         "Plain lines and rule labels on SRD fighting styles and origin feats",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_recommended_picks",
+        "seed_srd_features",
+        _d("2026-12-23"),
+        "Good first pick on the SRD Human Versatile and Epic Boon choices",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

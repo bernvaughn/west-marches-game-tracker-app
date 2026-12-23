@@ -173,6 +173,11 @@ def clear(request, club_slug, pk, feature_pk, slot):
         back = reverse(
             "character_build:choices", kwargs={"club_slug": club_slug, "pk": character.pk}
         )
+    elif request.method == "POST" and request.POST.get("back") == "deck":
+        back = reverse(
+            "character_build:choices_card",
+            kwargs={"club_slug": club_slug, "pk": character.pk, "feature_pk": feature_pk},
+        )
     if request.method == "POST":
         owner = not can_correct_pick(request.user, character)
         try:

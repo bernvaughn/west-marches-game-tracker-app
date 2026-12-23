@@ -32,7 +32,7 @@ def _asi(level, first=False):
     return SrdFeature(name, level, ASI, choice_kind="feat", choice_count=1)
 
 
-def _epic_boon():
+def _epic_boon(recommended_pick):
     return SrdFeature(
         "Epic Boon",
         19,
@@ -40,6 +40,7 @@ def _epic_boon():
         choice_kind="feat",
         choice_count=1,
         choice_from=("epic_boon",),
+        recommended_pick=recommended_pick,
     )
 
 
@@ -190,7 +191,7 @@ DRUID = SrdClass(
             "You can cast spells while in Wild Shape, except spells with costly or consumed "
             "Material components.",
         ),
-        _epic_boon(),
+        _epic_boon("Boon of Dimensional Travel"),
         _f(
             "Archdruid",
             20,
@@ -359,7 +360,7 @@ FIGHTER = SrdClass(
             17,
             "You can use Indomitable three times before a Long Rest.",
         ),
-        _epic_boon(),
+        _epic_boon("Boon of Combat Prowess"),
         _f("Three Extra Attacks", 20, "Attack four times when you take the Attack action."),
     ),
     subclasses=(
@@ -589,7 +590,7 @@ MONK = SrdClass(
             "At turn start, spend 3 Focus Points for 1 minute of Resistance to all damage "
             "except Force.",
         ),
-        _epic_boon(),
+        _epic_boon("Boon of Irresistible Offense"),
         _f(
             "Body and Mind",
             20,

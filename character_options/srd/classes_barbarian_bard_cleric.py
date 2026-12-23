@@ -56,6 +56,7 @@ def _boon(recommended):
         choice_kind="feat",
         choice_count=1,
         choice_from=("epic_boon",),
+        recommended_pick=recommended,
     )
 
 

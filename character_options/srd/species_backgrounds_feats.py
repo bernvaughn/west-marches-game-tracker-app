@@ -312,6 +312,7 @@ SPECIES = (
                 choice_kind="feat",
                 choice_count=1,
                 choice_from=("origin",),
+                recommended_pick="Skilled",
             ),
         ),
     ),
