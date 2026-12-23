@@ -813,6 +813,7 @@ EXCLUDED = {
     "items:picker_enchantment_bases": "JSON endpoint of the enchanted-item picker; not a page.",
     "items:picker_enchantment_resolve": "POST-only JSON of the enchanted picker; not a page.",
     "character_build:choice_change": "HTMX modal to change a pick; opened from the choices page.",
+    "character_build:choices_deck": "GET redirect to the first open card or the summary.",
     "character_build:choice_clear": "HTMX confirm modal to clear a pick; not a page.",
     "player_items:add": "HTMX add-item modal fragment from character sheet.",
     "player_items:edit": "HTMX edit-item modal fragment from character sheet.",
@@ -843,6 +844,18 @@ def _c(name, *args):
 
     def build(d):
         return reverse(name, args=[d.slug, *[_get(d, a) for a in args]])
+
+    return build
+
+
+def _aria_card(name):
+    """The URL of Aria's first deck card, for the page `name`."""
+
+    def build(d):
+        from character_build import deck
+
+        card = deck.build_deck(d.aria)[0]
+        return reverse(f"character_build:{name}", args=[d.slug, d.aria.pk, card.feature.pk])
 
     return build
 
@@ -971,6 +984,9 @@ def _build_pages() -> list[Page]:
         P("characters-setup-alice", "alice", _c("characters:setup", "aria.pk")),
         P("characters-setup-about-alice", "alice", _c("characters:setup_about", "aria.pk")),
         P("character-choices-alice", "alice", _c("character_build:choices", "aria.pk")),
+        P("character-choices-card-alice", "alice", _aria_card("choices_card")),
+        P("character-choices-pick-alice", "alice", _aria_card("choices_pick")),
+        P("character-choices-done-alice", "alice", _c("character_build:choices_done", "aria.pk")),
         P("character-abilities-alice", "alice", _c("character_build:abilities", "aria.pk")),
         P("characters-detail-gm", "gm", _c("characters:detail", "aria.pk")),
         P("characters-edit", "alice", _c("characters:edit", "aria.pk")),
