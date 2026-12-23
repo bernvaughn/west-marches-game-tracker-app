@@ -1,83 +1,57 @@
-"""Browser test: verify locked milestone contrast and dashed border at
-390 px and 1280 px in light/dark mode."""
+"""Dashboard: locked milestones are readable and the Next-session RSVP buttons have contrast."""
+
+from datetime import timedelta
 
 import pytest
 from django.core.management import call_command
 from django.urls import reverse
+from django.utils import timezone
 from playwright.sync_api import sync_playwright
 
+from accounts.models import User
+from play_sessions.models import PlaySession
 from tests.axe import assert_no_axe_violations
 from tests.browser import session_cookie
 
-pytestmark = [
-    pytest.mark.browser,
-    pytest.mark.story("U885"),
-    pytest.mark.django_db(transaction=True),
-]
+CHIP = "#dashboard-card-last_session .last-session-milestone"
+RSVP = "#dashboard-card-next_session .coming-up-row--next .btn-outline-success"
+STYLE = "el => { const s = getComputedStyle(el); return [s.borderTopStyle, s.opacity]; }"
 
 
-@pytest.mark.parametrize(
-    "width,scheme",
-    [(390, "light"), (390, "dark"), (1280, "light"), (1280, "dark")],
-)
-def test_locked_milestone_contrast_and_border(live_server, club, width, scheme):
-    """Verify 4.5:1 contrast and dashed border for locked milestone chips
-    at 390 px and 1280 px in light/dark mode."""
+@pytest.mark.browser
+@pytest.mark.story("U885")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_locked_milestones_and_rsvp_reach_contrast(transactional_db, live_server, width, scheme):
     call_command("seed_demo", verbosity=0)
-
-    # Get demo club
-    from accounts.models import Club
-
-    demo_club = Club.objects.get(slug="demo")
-
-    # Log in as demo user alice
-    from accounts.models import User
-
-    demo_alice = User.objects.get(email="alice@example.com")
-    session_id = session_cookie(demo_alice)
-
-    url = live_server.url + reverse("accounts:player_dashboard", args=[demo_club.slug])
+    # The seed puts the Next session a day back; a past session has no RSVP.
+    # Move it ahead so the Next row offers the RSVP buttons whatever the time of day.
+    now = timezone.now()
+    PlaySession.objects.filter(
+        club__slug="demo",
+        cancelled=False,
+        starts_at__gte=now - timedelta(days=2),
+        starts_at__lte=now,
+    ).update(starts_at=now + timedelta(hours=2), ends_at=now + timedelta(hours=5))
+    alice = User.objects.get(email="alice@example.com")
+    session = session_cookie(alice)
+    url = live_server.url + reverse("accounts:player_dashboard", args=["demo"])
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800}, color_scheme=scheme)
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        context = browser.new_context(viewport={"width": width, "height": 844}, color_scheme=scheme)
+        context.add_cookies([{"name": "sessionid", "value": session, "url": live_server.url}])
         page = context.new_page()
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
-
-            # Wait for the dashboard card to be visible
-            page.wait_for_selector("#dashboard-card-last_session", timeout=10000)
-
-            # Check if there are any locked milestones
-            locked_milestones = page.locator(
-                "#dashboard-card-last_session .last-session-milestone.locked"
-            )
-            locked_count = locked_milestones.count()
-
-            # If no locked milestones, skip the detailed checks but still run axe
-            if locked_count > 0:
-                # Check that the locked milestone element has dashed border
-                locked_milestone = locked_milestones.first
-
-                # Check dashed border on the milestone element
-                border_style = locked_milestone.evaluate(
-                    "el => window.getComputedStyle(el).borderStyle"
-                )
-                assert "dashed" in border_style, (
-                    f"Expected dashed border on milestone, got {border_style}"
-                )
-
-                # Check opacity is 1 on the milestone element
-                opacity = locked_milestone.evaluate("el => window.getComputedStyle(el).opacity")
-                assert abs(float(opacity) - 1.0) < 0.01, (
-                    f"Expected opacity 1 on milestone, got {opacity}"
-                )
-
-            # Run axe accessibility check for color-contrast on the page.
-            # Runs on the whole document, covering both milestone card and RSVP row.
+            page.wait_for_selector(f"{CHIP}.locked")
+            page.wait_for_selector(RSVP)
+            border, opacity = page.locator(f"{CHIP}.locked").first.evaluate(STYLE)
+            assert (border, opacity) == ("dashed", "1")
+            earned = page.locator(f"{CHIP}.earned")
+            if earned.count():
+                assert earned.first.evaluate(STYLE)[0] != "dashed"
             assert_no_axe_violations(page, ["color-contrast"])
-
         finally:
             browser.close()
