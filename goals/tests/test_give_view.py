@@ -177,3 +177,47 @@ def test_no_character_shows_the_reason(goal, other_player, club):
 def test_nothing_to_give_shows_the_reason(goal, character, player, club):
     ctx, html = _card(goal, player, club)
     assert "Aria has nothing this goal still needs." in html
+
+
+HX = {"HTTP_HX_REQUEST": "true"}
+
+
+def hx_post(login, user, goal, character, **data):
+    return login(user).post(url(goal), {"character": character.pk, **data}, **HX)
+
+
+@pytest.mark.story("U969")
+def test_htmx_give_answers_with_card_and_progress(login, player, goal, rich):
+    r = hx_post(login, player, goal, rich, coins_gp="2", coins_2="0")
+    html = r.content.decode()
+    assert r.status_code == 200
+    assert 'id="goal-give"' in html
+    assert 'id="goal-progress"' in html and 'hx-swap-oob="true"' in html
+    assert 'id="goal-badge"' in html
+    assert 'data-goal-from="0"' in html and 'data-goal-to="40"' in html
+    assert "Aria gave 2 gp to Rebuild the bridge." in r["HX-Trigger"]
+    assert GoalGift.objects.get().coins == 200
+
+
+@pytest.mark.story("U969")
+def test_htmx_error_returns_card_with_400(login, player, goal, rich):
+    ClubGoal.objects.filter(pk=goal.pk).update(coins_needed=5000)
+    r = hx_post(login, player, goal, rich, coins_gp="20")
+    html = r.content.decode()
+    assert r.status_code == 400
+    assert 'id="goal-give"' in html and "goal-give-error" in html
+    assert "HX-Trigger" not in r
+    assert GoalGift.objects.count() == 0
+
+
+@pytest.mark.story("U969")
+def test_htmx_finishing_gift_shows_met_bars(login, player, goal, rich, item):
+    ClubGoal.objects.filter(pk=goal.pk).update(coins_needed=100, points_needed=0)
+    from goals.models import GoalItemNeed
+
+    GoalItemNeed.objects.filter(goal=goal).delete()
+    r = hx_post(login, player, goal, rich, coins_gp="1")
+    html = r.content.decode()
+    assert r.status_code == 200
+    assert "This goal is finished" in html
+    assert "wm-goal-bar--met" in html and 'data-goal-to="100"' in html

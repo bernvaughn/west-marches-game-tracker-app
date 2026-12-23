@@ -6,7 +6,7 @@ from accounts.permissions import club_member_required, is_club_admin, is_game_ma
 from accounts.scoping import club_get_object_or_404
 
 from ..models import ClubGoal
-from ..progress import goal_helpers, goal_needs, goal_percent
+from ..progress import goal_helpers, goal_needs, goal_percent, need_rows
 from .give import give_context
 from .rewards import reward_context
 
@@ -38,11 +38,10 @@ def detail(request, club_slug, goal_id):
     needs = goal_needs(goal)
     percent = goal_percent(goal, needs)
     helpers = goal_helpers(goal)
-    rows = [{"need": n, "pct": min(100, n.given * 100 // n.needed)} for n in needs]
     is_open = goal.status == ClubGoal.Status.OPEN
     context = {
         "goal": goal,
-        "needs": rows,
+        "needs": need_rows(needs),
         "percent": percent,
         "helpers": helpers,
         "helped_title": f"Who helped ({len(helpers)})",
