@@ -1,4 +1,14 @@
-<li class="list-group-item" id="rumour-{{ r.pk }}">
+{% if r.closed %}
+<li class="list-group-item" id="rumour-{{ r.pk }}"{% if flash %} data-wm-flash{% endif %}>
+  <p class="mb-1 text-muted">{{ r.text }}</p>
+  <p class="small text-muted mb-2">{{ r.count }} interested{% if r.names %}: {{ r.names|join:", " }}{% endif %}</p>
+  <form method="post" action="{% url 'play_sessions:rumour_reopen' club.slug r.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Reopen</button>
+  </form>
+</li>
+{% else %}
+<li class="list-group-item" id="rumour-{{ r.pk }}"{% if flash %} data-wm-flash{% endif %}>
   <p class="mb-1">{{ r.text }}</p>
   {% if r.place_name %}
   <p class="small mb-1">Place:
@@ -22,15 +32,16 @@
     </form>
   </div>
   {% else %}
-  <form method="post" action="{% url 'play_sessions:rumour_interest' club.slug r.pk %}">
+  <form method="post" action="{% url 'play_sessions:rumour_interest' club.slug r.pk %}" hx-post="{% url 'play_sessions:rumour_interest' club.slug r.pk %}" hx-target="#rumour-{{ r.pk }}" hx-swap="outerHTML">
     {% csrf_token %}
     {% if r.wanted %}
     <input type="hidden" name="want" value="0">
-    <button type="submit" class="btn btn-sm btn-primary" aria-pressed="true">You want to go there – undo</button>
+    <button type="submit" data-wm-focus-key="rumour-interest-{{ r.pk }}" class="btn btn-sm btn-primary" aria-pressed="true">You want to go there – undo</button>
     {% else %}
     <input type="hidden" name="want" value="1">
-    <button type="submit" class="btn btn-sm btn-outline-primary" aria-pressed="false">I want to go there</button>
+    <button type="submit" data-wm-focus-key="rumour-interest-{{ r.pk }}" class="btn btn-sm btn-outline-primary" aria-pressed="false">I want to go there</button>
     {% endif %}
   </form>
   {% endif %}
 </li>
+{% endif %}
