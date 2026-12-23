@@ -26,7 +26,7 @@ def _page(client, club, result, query=""):
 
 def test_take_another_job_shows_with_points(login, club, player, result):
     body = _page(login(player), club, result)
-    assert "Take another job (" in body
+    assert "Start another action (" in body
     assert "points left)" in body or "point left)" in body
     assert url("play", club) in body
 
@@ -36,7 +36,7 @@ def test_no_take_another_job_without_points(login, club, player, character, acti
     res = services.spend(character, action, None)
     assert services.balance(character) < action.cost
     body = _page(login(player), club, res)
-    assert "Take another job" not in body
+    assert "Start another action" not in body
 
 
 def test_ready_for_next_session_when_nothing_left(login, club, player, character, result):
@@ -73,16 +73,16 @@ def test_fragment_shows_strip_and_spin_does_not(login, club, player, result):
     c = login(player)
     frag = c.get(url("result", club, result.pk) + "?fragment=body", HTTP_HX_REQUEST="true")
     assert b"data-next-todo" in frag.content
-    assert b"Take another job" in frag.content
+    assert b"Start another action" in frag.content
     spin = _page(c, club, result, "?spin=1")
     assert "data-next-todo" not in spin
-    assert "Take another job" not in spin
+    assert "Start another action" not in spin
 
 
 def test_gm_viewing_player_result_sees_no_strip(login, club, game_master, result):
     body = _page(login(game_master), club, result)
     assert "data-next-todo" not in body
-    assert "Take another job" not in body
+    assert "Start another action" not in body
 
 
 def test_quest_banner_keeps_text_and_shows_strip(login, club, player, character):

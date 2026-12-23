@@ -1,0 +1,115 @@
+/* Reward cards: grid, pop-in and a glow per tier. Theme variables only.
+   The engine (container_fanfare.js) arms [data-fanfare] and sets --wm-fanfare-i on each card. */
+
+.wm-reward-grid,
+[data-fanfare] [data-wm-reveal] > ul.wm-reward-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+.wm-reward-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  text-align: center;
+  background: var(--wm-surface-raised, var(--bs-body-bg));
+  border: 2px solid var(--wm-border, var(--bs-border-color));
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.wm-reward-card__icon {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.wm-reward-card__name {
+  font-weight: 600;
+}
+
+.wm-reward-card__qty {
+  color: var(--wm-text-muted, var(--bs-secondary-color));
+  font-size: 0.875rem;
+}
+
+.wm-reward-card--coins {
+  width: 100%;
+}
+
+[data-wm-rarity="glow"] {
+  border-color: var(--wm-accent, var(--bs-primary));
+  box-shadow: 0 0 0.75rem var(--wm-accent, var(--bs-primary));
+}
+
+[data-wm-rarity="big"] {
+  border-color: var(--wm-warning, var(--bs-warning));
+  box-shadow:
+    0 0 1.25rem 0.25rem var(--wm-warning, var(--bs-warning)),
+    0 0 0.5rem var(--wm-accent, var(--bs-primary));
+}
+
+@keyframes wm-reward-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes wm-reward-pulse {
+  50% {
+    filter: brightness(1.15);
+  }
+}
+
+[data-fanfare].wm-fanfare--armed .wm-reward-card[data-wm-reveal-item] {
+  transform: scale(0.6);
+  animation-name: wm-reward-pop;
+  animation-duration: 300ms;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+[data-fanfare].wm-fanfare--armed .wm-reward-card--coins {
+  opacity: 0;
+  animation: wm-reward-pop 300ms ease-out both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-fanfare].wm-fanfare--armed .wm-reward-card[data-wm-rarity="glow"],
+  [data-fanfare].wm-fanfare--armed .wm-reward-card[data-wm-rarity="big"] {
+    animation-name: wm-reward-pop, wm-reward-pulse;
+    animation-duration: 300ms, 900ms;
+    animation-timing-function: ease-out, ease-in-out;
+    animation-fill-mode: both, none;
+    animation-iteration-count: 1, 1;
+    animation-delay:
+      calc(var(--wm-fanfare-i, 0) * 150ms),
+      calc(var(--wm-fanfare-i, 0) * 150ms + 300ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-reward-card,
+  [data-fanfare].wm-fanfare--armed .wm-reward-card,
+  [data-fanfare].wm-fanfare--armed .wm-reward-card[data-wm-reveal-item] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

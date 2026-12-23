@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from accounts.views.dashboard import _compute_print_diff
 from ledger.services import Line, record
+from ledger.tests.helpers import coin_plain
 
 pytestmark = pytest.mark.django_db
 
@@ -366,7 +367,7 @@ def test_modal_shows_no_changes_after_print_then_new_entry(login, club, player, 
     # Reopen modal: only the new entry shows
     r = login(player).get(modal_url)
     assert r.status_code == 200
-    body = r.content.decode()
+    body = coin_plain(r.content.decode())
     assert "No changes since last print" not in body
     assert "Coins:" in body
     assert "10 gp" in body

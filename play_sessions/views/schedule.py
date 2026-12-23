@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from django.conf import settings
 from django.contrib import messages
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import redirect, render
@@ -11,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
+from mail.hooks_reminders import change_notice_skipped
 
 from ..forms import CancelReasonForm, SessionForm
 from ..models import PlaySession, Rumour, RumourInterest
@@ -121,6 +123,12 @@ def session_edit(request, club_slug, pk):
         if form.is_valid():
             update_session(session, form.cleaned_data)
             messages.success(request, "Session updated.")
+            if change_notice_skipped(session):
+                messages.warning(
+                    request,
+                    "Members were not emailed about this change. A session can send at most "
+                    f"{settings.RATELIMIT_SESSION_CHANGE_NOTICE_ATTEMPTS} change emails a day.",
+                )
             return redirect(
                 "play_sessions:session_detail",
                 club_slug=club.slug,

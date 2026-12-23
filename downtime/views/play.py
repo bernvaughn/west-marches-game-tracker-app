@@ -1,7 +1,7 @@
 """Downtime play views: list live actions, spend points, show the result."""
 
 from django.contrib import messages
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
@@ -20,11 +20,15 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.plan_limits import plan_allows
+from core.whats_new import badge, local_day, opened_on, since_day
 from downtime import services
+from downtime.adventure.awards import action_awards, load_entries, load_trees
+from downtime.adventure.gates import held_tag_ids
 from downtime.models import AdventureRun, DowntimeAction, DowntimeResult
 from downtime.views.adventure import ContinueAdventureView, StartAdventureView
 from downtime.wheel import wheel_payload
 from ledger import services as ledger_services
+from ledger.services import item_quantities
 from player_characters import life
 from player_characters.access import owns_character
 
@@ -40,12 +44,6 @@ def _live_q(today):
         Q(end_date__isnull=True) | Q(end_date__gte=today),
         held_by_goal=False,
     )
-
-
-def _get_awards_summary(action, character, *, holdings=None):
-    from downtime.adventure.awards import action_awards
-
-    return action_awards(action, character, holdings=holdings)
 
 
 def _used_not_spent(res):
@@ -72,6 +70,27 @@ def _used_not_spent(res):
     return names
 
 
+def _spin_again(request, res, owner, balance):
+    """The paid repeat of this action as {"cost", "url"}, or None if it cannot be paid now."""
+    from player_characters.selection import selected_character
+
+    action = res.action
+    character = res.character
+    if not owner or not life.can_act(character):
+        return None
+    chosen = selected_character(request)
+    if chosen is None or chosen.pk != character.pk:
+        return None
+    if not action.is_live_on(timezone.localdate()):
+        return None
+    if not action.plain_entries().exists() or balance < action.cost:
+        return None
+    return {
+        "cost": action.cost,
+        "url": reverse("downtime:spend", args=[request.club.slug, action.pk]),
+    }
+
+
 def _result_context(request, res, spin=False, full_page=False):
     from accounts.dashboard_ready import affordable_downtime_actions
 
@@ -79,14 +98,34 @@ def _result_context(request, res, spin=False, full_page=False):
     items = list(entry.items.select_related("item")) if entry else []
     membership = getattr(request, "membership", None)
     owner = membership is not None and res.character.owner_id == membership.pk
-    next_job = (
-        not spin
-        and owner
+    next_job_ready = (
+        owner
         and life.can_act(res.character)
         and bool(affordable_downtime_actions(request.club, res.character))
     )
+    balance = services.balance(res.character)
+    spin_again = _spin_again(request, res, owner, balance)
+    earn_hint = None
+    if owner and not spin_again and life.can_act(res.character):
+        earn_hint = _earn_hint(request, res.character)
+    coin_before = coin_after = None
+    if res.ledger_entry_id:
+        from ledger.models import LedgerLine
+
+        lines = LedgerLine.objects.filter(entry__character=res.character)
+        coin_after = (
+            lines.filter(entry_id__lte=res.ledger_entry_id).aggregate(t=Sum("coins"))["t"] or 0
+        )
+        gained = (
+            LedgerLine.objects.filter(entry_id=res.ledger_entry_id).aggregate(t=Sum("coins"))["t"]
+            or 0
+        )
+        coin_before = coin_after - gained
     return {
-        "next_job": next_job,
+        "coin_before": coin_before,
+        "coin_after": coin_after,
+        "next_job": not spin and next_job_ready,
+        "next_job_ready": next_job_ready,
         "result": res,
         "entry": entry,
         "items": items,
@@ -94,7 +133,9 @@ def _result_context(request, res, spin=False, full_page=False):
         "spin": spin,
         "full_page": full_page,
         "used_not_spent": _used_not_spent(res),
-        "balance": services.balance(res.character),
+        "balance": balance,
+        "spin_again": spin_again,
+        "earn_hint": earn_hint,
         "coin_balance": ledger_services.coin_balance(res.character),
     }
 
@@ -155,19 +196,9 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         types = [t for t in request.GET.getlist("type") if t in TYPE_CHOICES]
         avails = request.GET.getlist("availability")
 
-        # Get actions with plain entries OR adventure (root prompt)
-        plain_qs = self.get_club_queryset(DowntimeAction).with_plain_entries().prefetch_plain()
-        adventure_qs = (
-            self.get_club_queryset(DowntimeAction).filter(prompts__is_root=True).distinct()
-        )
-
-        # If the character has unfinished runs for ended actions, include those actions
-        unfinished_action_pks = set()
-        if character:
-            unfinished_runs = AdventureRun.objects.filter(
-                character=character, result_id=None
-            ).values_list("action_id", flat=True)
-            unfinished_action_pks = set(unfinished_runs)
+        # Actions with plain entries OR an adventure (root prompt), in one query.
+        qs = self.get_club_queryset(DowntimeAction).with_play_flags()
+        qs = qs.filter(Q(has_plain_entry=True) | Q(has_root_prompt=True))
 
         if avails:
             cond = Q()
@@ -175,19 +206,15 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 cond |= _live_q(today)
             if "upcoming" in avails:
                 cond |= Q(start_date__gt=today, held_by_goal=False)
-            plain_qs = plain_qs.filter(cond)
-            adventure_qs = adventure_qs.filter(cond)
+            qs = qs.filter(cond)
+        elif character:
+            # Live actions, plus actions where this character has an unfinished run.
+            unfinished = AdventureRun.objects.filter(
+                action=OuterRef("pk"), character=character, result_id=None
+            )
+            qs = qs.filter(_live_q(today) | Q(Exists(unfinished)))
         else:
-            # No availability chip: keep the current behavior (live actions only),
-            # but also include actions with unfinished runs for this character.
-            if unfinished_action_pks:
-                # Include live actions OR actions with unfinished runs
-                live_or_unfinished = _live_q(today) | Q(pk__in=unfinished_action_pks)
-                plain_qs = plain_qs.filter(live_or_unfinished)
-                adventure_qs = adventure_qs.filter(live_or_unfinished)
-            else:
-                plain_qs = plain_qs.live_on(today)
-                adventure_qs = adventure_qs.live_on(today)
+            qs = qs.live_on(today)
 
         if costs:
             cond = Q()
@@ -197,30 +224,36 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 cond |= Q(cost=2)
             if "3+" in costs:
                 cond |= Q(cost__gte=3)
-            plain_qs = plain_qs.filter(cond)
-            adventure_qs = adventure_qs.filter(cond)
+            qs = qs.filter(cond)
 
-        filtered_plain = list(plain_qs)
-
-        adventure_actions = list(adventure_qs)
-
-        # Combine, avoiding duplicates (action with both plain entries and adventure)
-        seen = set()
-        actions = []
-        for action in filtered_plain + adventure_actions:
-            if action.pk not in seen:
-                seen.add(action.pk)
-                actions.append(action)
+        # Actions with plain entries come first, then adventure-only actions.
+        listed = list(qs)
+        actions = [a for a in listed if a.has_plain_entry] + [
+            a for a in listed if not a.has_plain_entry
+        ]
 
         # Both or neither type ticked shows everything.
         if len(set(types)) == 1:
             want_adventure = types[0] == "adventure"
             actions = [a for a in actions if a.is_adventure == want_adventure]
 
+        entries_by_outcome = load_entries(actions) if actions else {}
+        tree = holdings = tag_ids = None
+        if character and any(a.is_adventure for a in actions):
+            holdings = item_quantities(character)
+            tree = load_trees(actions, entries_by_outcome)
+            tag_ids = held_tag_ids(holdings) if tree.has_tag_gate else None
+        block_reason = life.act_block_reason(character)
+
+        club = request.club
+        club_today = local_day(club, timezone.now())
+        membership = getattr(request, "membership", None)
+        since = since_day(membership, club)
         cards = []
         for action in actions:
+            is_live = action.is_live_on(today)
             is_adventure = action.is_adventure
-            has_plain = action.plain_entries().exists()
+            has_plain = action.has_plain_entry
 
             if has_plain and not is_adventure:
                 # Pure plain action - show D10 table
@@ -233,10 +266,9 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 # Adventure action - show awards summary, no D10 table
                 rewards = []
                 if character:
-                    from ledger.services import item_quantities
-
-                    holdings = item_quantities(character)
-                    awards_summary = _get_awards_summary(action, character, holdings=holdings)
+                    awards_summary = action_awards(
+                        action, character, holdings=holdings, tree=tree, held_tag_ids=tag_ids
+                    )
                 else:
                     awards_summary = None
             else:
@@ -245,7 +277,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 awards_summary = None
 
             # Determine reason for not being able to take the action
-            reason = life.act_block_reason(character)
+            reason = block_reason
             if not reason and balance is not None and balance < action.cost:
                 reason = "Not enough downtime points."
             cards.append(
@@ -256,7 +288,12 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                     "awards_summary": awards_summary,
                     "is_adventure": is_adventure,
                     "has_plain": has_plain,
-                    "is_live": action.is_live_on(today),
+                    "is_live": is_live,
+                    "whats_new_badge": (
+                        badge(opened_on(action, club), action.end_date, since, club_today)
+                        if is_live
+                        else None
+                    ),
                     "find_in_town_url": reverse("shops:index", args=[request.club.slug])
                     + f"#town-downtime-{action.pk}",
                 }

@@ -80,7 +80,7 @@ def test_queue_error_does_not_undo_approval(club, club_admin, login, monkeypatch
     def boom(**kwargs):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("accounts.views.join_requests.queue_email", boom)
+    monkeypatch.setattr("accounts.join_confirm.queue_email", boom)
     jr = _asker(club, club_admin)
     r = login(club_admin).post(_url("approve", club, jr.pk))
     assert r.status_code == 302

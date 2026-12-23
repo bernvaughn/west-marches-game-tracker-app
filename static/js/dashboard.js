@@ -1,7 +1,7 @@
 /**
  * Dashboard card auto-refresh.
  *
- * Listens for the questCompleted, junkChanged and downtimeSpent custom events
+ * Listens for the questCompleted, junkChanged, downtimeSpent and rsvpChanged custom events
  * dispatched on document.body (sent as HX-Trigger headers by the turn-in,
  * sell-junk and downtime-spend change views) and re-fetches the to-do (ready) card
  * partial, swapping its outerHTML. Cards are server-rendered on initial load,
@@ -12,6 +12,7 @@
     questCompleted: ["ready"],
     junkChanged: ["ready"],
     downtimeSpent: ["ready"],
+    rsvpChanged: ["ready"],
   };
 
   function refreshCard(key) {

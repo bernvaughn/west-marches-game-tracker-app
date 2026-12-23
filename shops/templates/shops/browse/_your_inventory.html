@@ -7,7 +7,7 @@
   <p class="wm-your-inventory-coins">{{ inventory_coins.owned|coins }}</p>
     <div class="wm-your-inventory-junk" data-slot="junk">{% if inventory_has_junk %}
     <p class="wm-sheet-note">Junk: {{ inventory_junk_value|coins }} &middot; sells here for {{ inventory_junk_value_at|coins }}</p>
-    {% if not inventory_junk_buyable %}<p class="wm-sheet-note" role="status">This shop won't buy any of your junk.</p>{% elif is_open and not inventory_sell_reason %}{% url 'shops:sell_junk' club.slug shop.id as junk_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" hx-select="unset" hx-swap="innerHTML" hx-trigger="click" data-app-modal>Sell junk</a>{% endif %}
+    {% if not inventory_junk_buyable %}<p class="wm-sheet-note" role="status">This shop won't buy any of your junk.</p>{% elif is_open and not inventory_sell_reason %}{% url 'shops:sell_junk' club.slug shop.id as junk_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" hx-select="unset" hx-swap="innerHTML" hx-trigger="click" data-app-modal data-wm-focus-key="sell-junk">Sell junk</a>{% endif %}
   {% endif %}</div>
   {% if inventory_sell_reason %}
   <p class="wm-sheet-note" role="status">{{ inventory_sell_reason }}{% lock_link inventory_character inventory_sell_reason %}</p>

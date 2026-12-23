@@ -5,7 +5,7 @@
 {% if cards %}
 <ul class="wm-card-grid">
   {% for item in cards %}
-  {% include "player_characters/stats/_card.html" with card=item.card data=item.data viewer=viewer %}
+  {% include "player_characters/stats/_card.html" with card=item.card data=item.data viewer=viewer position=forloop.counter %}
   {% endfor %}
 </ul>
 {% else %}

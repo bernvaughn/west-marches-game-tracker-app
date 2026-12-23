@@ -1,0 +1,3 @@
+summary = "When the downtime wheel stops, the winning slice glows and its full name shows large. A Skip button jumps to the result, and Take another job is always in view."
+audience = "everyone"
+stories = ["U975"]

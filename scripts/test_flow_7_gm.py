@@ -1,5 +1,7 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_7_gm.py."""
 
+import pytest
+
 from scripts.flow_checks.flow_7_gm import (
     batch_text,
     expected_for,
@@ -110,3 +112,11 @@ def test_pk_in_reads_the_request_id_from_a_reward_link():
     assert pk_in("/c/demo/rewards/requests/3/decline/") == "3"
     assert pk_in("/c/demo/accounts/messages/") == ""
     assert pk_in(None) == ""
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    from scripts.flow_checks.flow_7_gm import money
+
+    for text in ("COINS 60 gpgold pieces", "COINS 60 gp\ngold pieces", "COINS 60 gp"):
+        assert money(text) == 60

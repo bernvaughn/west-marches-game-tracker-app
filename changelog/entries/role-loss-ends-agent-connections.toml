@@ -1,0 +1,3 @@
+summary = "When you remove the game master role from a person or deactivate them, their AI agent connections to the club end at once. If they get the role back, they need to connect again."
+audience = "admin"
+stories = ["U1016"]

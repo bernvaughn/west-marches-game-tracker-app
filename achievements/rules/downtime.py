@@ -1,4 +1,4 @@
-"""Downtime rules: finished downtime jobs."""
+"""Downtime rules: finished downtime actions."""
 
 from downtime.models import DowntimeResult
 from play_sessions.core import to_club_local
@@ -32,7 +32,9 @@ for _count, _title in ((1, "Odd jobs"), (10, "Busy hands")):
         Rule(
             key=f"downtime_{_count}",
             title=_title,
-            description="Did 1 downtime job" if _count == 1 else f"Did {_count} downtime jobs",
+            description="Did 1 downtime action"
+            if _count == 1
+            else f"Did {_count} downtime actions",
             group="downtime",
             order=_count,
             earned_on=_earned_on(_count),

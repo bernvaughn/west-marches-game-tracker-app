@@ -179,7 +179,7 @@ def level_up(request, club_slug, pk):
 
     level_str = request.POST.get("level", "").strip()
     if not level_str.isdigit():
-        messages.error(request, "Invalid level.")
+        messages.error(request, "That level did not work. Open your sheet again and try once more.")
         return _redirect_back(request, club_slug, pk)
 
     posted_level = int(level_str)
@@ -189,7 +189,9 @@ def level_up(request, club_slug, pk):
 
     xp_level = level_for_xp(character.xp)
     if character.level is None or character.level >= xp_level or posted_level != xp_level:
-        messages.error(request, "Level up not available or stale request.")
+        messages.error(
+            request, "You cannot level up right now. Open your sheet again and check your XP."
+        )
         return _redirect_back(request, club_slug, pk)
 
     with transaction.atomic():
@@ -200,16 +202,22 @@ def level_up(request, club_slug, pk):
             or locked.level >= level_for_xp(locked.xp)
             or posted_level != level_for_xp(locked.xp)
         ):
-            messages.error(request, "Level up not available or stale request.")
+            messages.error(
+                request, "You cannot level up right now. Open your sheet again and check your XP."
+            )
             return _redirect_back(request, club_slug, pk)
         entries = _class_entries(request, locked, posted_level)
         if entries is None:
-            messages.error(request, "Level up not available or stale request.")
+            messages.error(
+                request, "You cannot level up right now. Open your sheet again and check your XP."
+            )
             return _redirect_back(request, club_slug, pk)
         try:
             classes.level_up(locked, to_level=posted_level, classes=entries, by=request.membership)
         except classes.ClassLevelError:
-            messages.error(request, "Level up not available or stale request.")
+            messages.error(
+                request, "You cannot level up right now. Open your sheet again and check your XP."
+            )
             return _redirect_back(request, club_slug, pk)
 
     messages.success(request, f"{locked.name} is now level {posted_level}.")

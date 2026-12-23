@@ -98,3 +98,12 @@ def test_saving_a_result_triggers_sync(club, character, django_capture_on_commit
     with django_capture_on_commit_callbacks(execute=True):
         _jobs(club, character, 1)
     assert "downtime_1" in _keys(character)
+
+
+@pytest.mark.story("U989")
+def test_downtime_rule_descriptions_say_action():
+    from achievements.rules import _RULES
+
+    texts = {r.key: r.description for r in _RULES.values()}
+    assert texts["downtime_1"] == "Did 1 downtime action"
+    assert texts["downtime_10"] == "Did 10 downtime actions"

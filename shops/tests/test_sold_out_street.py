@@ -123,8 +123,8 @@ def test_sold_out_and_closing_show_both(login, player, club):
     assert "wm-sold-out-ribbon" in body
     assert "Closing soon" in body and "Sold out" in body
     assert "wm-sold-out-ribbon--stacked" in body
-    # Leave note shows days left (leave date counts as an open day: 3 days).
-    assert "3 days left" in body
+    # The Ending badge replaces the leave note (U1007).
+    assert "Ends in 2 days" in body
     assert "GoingGone" in body
 
 

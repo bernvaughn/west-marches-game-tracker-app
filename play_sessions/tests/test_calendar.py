@@ -1280,3 +1280,52 @@ def test_calendar_feed_card_uses_shared_components(client, club, game_master):
     assert 'class="card mb-3"' not in content
     assert '<h5 class="card-title">Calendar feed</h5>' not in content
     assert "wm-card" in content
+
+
+@pytest.mark.story("U1020")
+def test_public_feed_archived_club_404_then_restored_200(club):
+    token = get_or_create_token(club)
+    url = reverse("play_sessions_public:feed", args=[token])
+    club.archived_at = timezone.now()
+    club.save()
+    assert Client().get(url).status_code == 404
+    club.archived_at = None
+    club.save()
+    assert Client().get(url).status_code == 200
+
+
+@pytest.mark.story("U991")
+@pytest.mark.usefixtures("mid_month_now")
+def test_calendar_names_club_zone_not_utc(client, club, game_master):
+    club.timezone = "America/New_York"
+    club.save()
+    _session(club, "Zone session", datetime(2027, 6, 15, 23, 0, tzinfo=UTC))
+    client.force_login(game_master)
+    url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
+    content = client.get(url).content.decode()
+    assert "Times are in America/New_York." in content
+    assert "UTC" not in content
+    assert 'data-club-zone="America/New_York"' in content
+    assert "<time" in content
+    assert (
+        "Subscribe to this club's sessions in your calendar app. "
+        "Your calendar app shows each session in your own time." in " ".join(content.split())
+    )
+
+
+@pytest.mark.story("U991")
+@pytest.mark.usefixtures("mid_month_now")
+def test_calendar_bad_zone_says_utc_fallback(client, club, game_master):
+    club.timezone = "Not/AZone"
+    club.save()
+    client.force_login(game_master)
+    url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
+    content = client.get(url).content.decode()
+    assert f"Times are in {settings.TIME_ZONE}." in content
+
+
+@pytest.mark.story("U991")
+def test_ics_has_no_your_time_text(club, game_master):
+    _session(club, "Feed", datetime(2027, 6, 15, 23, 0, tzinfo=UTC))
+    ics = build_ics(club, datetime(2027, 6, 1, tzinfo=UTC))
+    assert "your time" not in ics

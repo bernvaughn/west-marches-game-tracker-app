@@ -173,11 +173,19 @@ SHEET_JS = """() => {
 }"""
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
     total = 0
     for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", part.strip().lower())
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
         if not match:
             return None
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
@@ -212,7 +220,7 @@ def fanfare_title(quest_names: list[str]) -> str:
     """The fanfare heading for a single or a multi-quest celebration."""
     if len(quest_names) == 1:
         return f"Quest complete: {quest_names[0]}"
-    return f"Quests complete: {', '.join(quest_names)}"
+    return f"{len(quest_names)} quests complete"
 
 
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
@@ -454,7 +462,7 @@ def check_board(w: Walker) -> dict:
             and (not info["ready"] or button.is_enabled()),
         )
 
-    reward_coin = pelts.locator("dd .coin").first.inner_text().strip()
+    reward_coin = short_units(pelts.locator("dd .coin").first.inner_text()).strip()
     reward_dd = pelts.locator("dl dd").first.inner_text()
     w.ck(
         f"reward text: {PELTS}",
@@ -462,7 +470,7 @@ def check_board(w: Walker) -> dict:
         f"{reward_dd!r} ({parse_coins([reward_coin])} cp)",
         parse_coins([reward_coin]) == 1000 and "Healing potion" in reward_dd,
     )
-    maps_coin = maps.locator("dd .coin").first.inner_text().strip()
+    maps_coin = short_units(maps.locator("dd .coin").first.inner_text()).strip()
     w.ck(
         f"reward text: {MAPS}",
         "500 cp",
@@ -634,7 +642,7 @@ def check_pelts_detail(w: Walker) -> None:
         and cells[1:3] == ["3", "3"]
         and cells[3] == "OK",
     )
-    rewards = page.locator("#turn-in .wm-reward-list").inner_text().replace("\n", " ")
+    rewards = short_units(page.locator("#turn-in .wm-reward-list").inner_text()).replace("\n", " ")
     w.ck(
         "rewards list",
         "10 gp and 1 x Healing potion",
@@ -777,13 +785,15 @@ def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[
     )
     if not fan.count():
         return
-    items = page.locator("[data-wm-reveal-item]")
+    items = page.locator("[data-fanfare] .wm-reward-card")
 
     def rows_visible() -> bool:
         return items.count() > 0 and all(i.is_visible() for i in items.all())
 
     def row_labels() -> list[str]:
-        return [i.evaluate("e => e.lastChild.textContent.trim()") for i in items.all()]
+        names = page.locator("[data-fanfare] .wm-reward-card__name").all_inner_texts()
+        coins = page.locator("[data-fanfare] [data-wm-coins-text]").all_inner_texts()
+        return [n.strip() for n in names] + [c.strip().lstrip("+") for c in coins]
 
     revealed = wait_until(rows_visible, 10)
     w.ck(
@@ -947,14 +957,14 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
         table.is_visible(),
     )
     rewards = content.locator(".wm-reward-list")
-    reward_text = rewards.inner_text().replace("\n", " ").strip()
+    reward_text = short_units(rewards.inner_text()).replace("\n", " ").strip()
     w.ck(
         "modal reward rows",
         f"{pelts_reward} reward row",
         reward_text,
         pelts_reward in reward_text,
     )
-    modal_coin = content.locator(".wm-reward-item .coin").first.inner_text().strip()
+    modal_coin = short_units(content.locator(".wm-reward-item .coin").first.inner_text()).strip()
     w.ck(
         "modal coin amount equals board amount",
         pelts_reward,
@@ -997,7 +1007,7 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     toast = w.toast_text()
     w.ck(f"modal turn-in toast: {PELTS}", expected_toast, toast, toast == expected_toast)
     # Single-quest celebration on the board.
-    check_celebration(w, PELTS, [PELTS], [pelts_reward, "1 Healing potion"])
+    check_celebration(w, PELTS, [PELTS], ["Healing potion", pelts_reward])
 
     # Details: the quest page the row links to (a click on the row opens the modal).
     if quest_match:
@@ -1176,7 +1186,7 @@ def check_turn_in_all(w: Walker) -> int:
         and page.evaluate("location.pathname") == BOARD_PATH,
     )
     page.wait_for_load_state("networkidle")
-    expected_toast = f"✦ Aria Windrunner turned in 2 quests: {MAPS} (5 gp), {TORCHES} (3 gp)"
+    expected_toast = "✦ Aria Windrunner turned in 2 quests."
     toast = w.toast_text()
     w.ck(
         "'Turn in all' toast",
@@ -1184,7 +1194,7 @@ def check_turn_in_all(w: Walker) -> int:
         toast,
         expected_toast in toast,
     )
-    check_celebration(w, "turn in all", [MAPS, TORCHES], ["5 gp", "3 gp"])
+    check_celebration(w, "turn in all", [MAPS, TORCHES], ["8 gp"])
     new_problems = w.rec.since(mark)
     w.ck(
         "turn in all section clean",
@@ -1492,7 +1502,7 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
         gm_notice.count() == 1,
     )
     if gm_notice.count():
-        board_coin = gm_notice.locator("dd .coin").first.inner_text().strip()
+        board_coin = short_units(gm_notice.locator("dd .coin").first.inner_text()).strip()
         w.ck(
             "GM quest coin amount on player board",
             maps_reward,

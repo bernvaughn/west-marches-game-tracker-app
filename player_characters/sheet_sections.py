@@ -71,7 +71,7 @@ def register_sheet_section(
         _app_defaults[key] = section
 
 
-def get_sheet_sections(request, character) -> list[dict]:
+def get_sheet_sections(request, character, keep: Callable[[str], bool] | None = None) -> list[dict]:
     """Return visible sections with their rendered context.
 
     Sections are sorted by ``(order, key)``. Sections whose ``visible_fn``
@@ -79,6 +79,9 @@ def get_sheet_sections(request, character) -> list[dict]:
     callbacks raise an exception are skipped (the exception is logged).
     Sections whose ``feature`` is off for the club are also skipped.
     A broken plugin must not break the sheet.
+
+    ``keep`` is an optional ``(key) -> bool``. A section it rejects is skipped
+    before any of its callbacks run.
 
     Returns:
         List of dicts with keys ``key``, ``template``, ``context``.
@@ -88,6 +91,9 @@ def get_sheet_sections(request, character) -> list[dict]:
     club = getattr(request, "club", None)
     result = []
     for section in sorted(_sections.values(), key=lambda s: (s.order, s.key)):
+        if keep is not None and not keep(section.key):
+            continue
+
         # Check feature toggle
         if section.feature is not None:
             if not feature_enabled(club, section.feature):

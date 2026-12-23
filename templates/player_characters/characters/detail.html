@@ -38,7 +38,7 @@
       {% if character.is_dead %}
         {% can_undo_death_tag request.user character as can_undo %}
         {% if can_undo %}
-        <li><form method="post" action="{% url 'characters:death_undo' club.slug character.pk %}" class="d-inline">{% csrf_token %}<button class="dropdown-item" type="submit" data-wm-tooltip title="Undo the death mark. Only the player who marked it can do this within 24 hours; GMs and admins can always undo." aria-label="Undo death">{% include "components/icon.html" with name="arrow-counterclockwise" label="Undo death" %} Undo</button></form></li>
+        <li><form method="post" action="{% url 'characters:death_undo' club.slug character.pk %}" class="d-inline">{% csrf_token %}<button class="dropdown-item" type="submit" data-wm-tooltip title="Undo the death mark. Only the player who marked it can do this within 24 hours; Game masters and club admins can always undo." aria-label="Undo death">{% include "components/icon.html" with name="arrow-counterclockwise" label="Undo death" %} Undo</button></form></li>
         {% endif %}
       {% else %}
         {% can_mark_dead_tag request.user character as can_mark %}
@@ -116,16 +116,12 @@
   </div>
   {% sheet_tab_list as sheet_tabs %}
   {% include "components/tabs.html" with tabs=sheet_tabs label="Sheet sections" prefix="sheet-tab" %}
-  {% include "player_characters/characters/_tab_overview.html" %}
-  {% include "player_characters/characters/_tab_abilities.html" %}
-  {% include "player_characters/characters/_tab_features.html" %}
-  {% for t in sheet_tabs %}{% if t.key == "spells" %}
-  {% include "player_characters/characters/_tab_spells.html" %}
-  {% endif %}{% endfor %}
-  {% include "player_characters/characters/_tab_inventory.html" %}
-  {% include "player_characters/characters/_tab_journal.html" %}
+  {% for t in sheet_tabs %}{% if t.active %}{% include "player_characters/characters/_tab_"|add:t.key|add:".html" %}{% else %}{% include "player_characters/characters/_tab_placeholder.html" %}{% endif %}{% endfor %}
   {% else %}
   <p class="wm-sheet-note">Only the owner, game masters and club admins see this sheet.</p>
   {% endif %}
 </article>
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'js/sheet_panels.js' %}" defer></script>
 {% endblock %}

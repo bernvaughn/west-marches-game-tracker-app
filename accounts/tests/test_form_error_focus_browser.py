@@ -51,7 +51,7 @@ def test_join_form_focuses_first_error(transactional_db, live_server, club, club
                 page = context.new_page()
                 page.goto(url)
                 assert page.get_attribute("#id_display_name", "autocomplete") == "nickname"
-                page.fill("#id_email", player.email)
+                page.fill("#id_email", "ann@b")
                 page.fill("#id_display_name", "Ann")
                 page.fill("#id_password1", "one-Strong-pass-1")
                 page.fill("#id_password2", "other-Strong-pass-2")

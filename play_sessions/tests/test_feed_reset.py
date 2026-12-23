@@ -177,3 +177,74 @@ def test_send_log_lists_each_message(
     assert "player@example.com" in html
     assert "admin@example.com" in html
     assert "Calendar link reset" in html
+
+
+# --- U1022: daily limit on the email to every member ---
+
+NOON = 1_800_000_000 - (1_800_000_000 % 86400) + 12 * 3600
+
+
+@pytest.fixture
+def pinned_cache(monkeypatch):
+    import time
+    import uuid
+
+    from django.core.cache import cache
+    from django.test import override_settings
+
+    caches = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": uuid.uuid4().hex,
+        }
+    }
+    clock = {"now": float(NOON)}
+    monkeypatch.setattr(time, "time", lambda: clock["now"])
+    with override_settings(CACHES=caches):
+        cache.clear()
+        yield clock
+
+
+@pytest.mark.story("U1022")
+def test_fourth_reset_in_a_day_resets_but_sends_no_email(
+    client, club, club_admin, player, django_capture_on_commit_callbacks, pinned_cache
+):
+    client.force_login(club_admin)
+    for _ in range(3):
+        _reset(client, club, django_capture_on_commit_callbacks, notify_members="on")
+    sent = _notices().count()
+    assert sent > 0
+    token = get_or_create_token(club)
+
+    response = _reset(client, club, django_capture_on_commit_callbacks, notify_members="on")
+
+    assert get_or_create_token(club) != token
+    assert _notices().count() == sent
+    assert "No email was sent" in _text(response)
+    assert "3 of these emails a day" in _text(response)
+
+
+@pytest.mark.story("U1022")
+def test_reset_limit_is_per_club_and_starts_again_next_day(
+    client, club, other_club, club_admin, django_capture_on_commit_callbacks, pinned_cache
+):
+    other_admin = User.objects.create_user("oa@example.com", password="pw", display_name="OA")
+    Membership.objects.create(user=other_admin, club=other_club, is_club_admin=True)
+    Membership.objects.create(
+        user=User.objects.create_user("om@example.com", password="pw", display_name="OM"),
+        club=other_club,
+    )
+    client.force_login(club_admin)
+    for _ in range(4):
+        _reset(client, club, django_capture_on_commit_callbacks, notify_members="on")
+    before = _notices().count()
+
+    client.force_login(other_admin)
+    other = _reset(client, other_club, django_capture_on_commit_callbacks, notify_members="on")
+    assert "No email was sent" not in _text(other)
+    assert _notices().count() > before
+
+    pinned_cache["now"] += 86400
+    client.force_login(club_admin)
+    again = _reset(client, club, django_capture_on_commit_callbacks, notify_members="on")
+    assert "No email was sent" not in _text(again)

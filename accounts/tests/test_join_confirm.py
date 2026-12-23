@@ -48,7 +48,9 @@ def sign_up(link, email="newbie@example.com"):
         },
     )
     assert response.status_code == 302
-    return client, User.objects.get(email=email)
+    user = User.objects.get(email=email)
+    client.force_login(user)
+    return client, user
 
 
 def confirm_path_from_mail():
@@ -146,8 +148,8 @@ def test_existing_account_has_no_confirm_step(club, link, login):
 @override_settings(MAIL_ENABLED=False)
 def test_email_off_shows_failure_text(link):
     client, user = sign_up(link)
-    body = join_page(client, link)
-    assert "We could not send the email" in body
+    response = client.post(reverse("join_resend", args=[link.token]), follow=True)
+    assert "We could not send the email" in response.content.decode()
 
 
 def test_offer_and_approve_refuse_unconfirmed(club, link, club_admin):
@@ -236,3 +238,56 @@ def test_post_needs_csrf_token(link):
     csrf = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page).group(1)
     response = strict.post(path, {"csrfmiddlewaretoken": csrf})
     assert "Email confirmed" in response.content.decode()
+
+
+@pytest.fixture
+def auto_link(club, club_admin):
+    return invites.create_link(club, created_by=club_admin, auto_approve=True)
+
+
+@pytest.mark.story("U926")
+def test_confirm_on_auto_link_makes_a_player(club, auto_link):
+    client, user = sign_up(auto_link)
+    path = confirm_path_from_mail()
+    assert client.get(path).status_code == 200
+    assert not club.memberships.filter(user=user).exists()
+    response = press_confirm(path)
+    assert "You joined" in response.content.decode()
+    assert club.memberships.filter(user=user, is_game_master=False, is_club_admin=False).exists()
+    assert EmailMessage.objects.filter(kind="join_approved", user=user).count() == 1
+
+
+@pytest.mark.story("U926")
+def test_signed_in_confirmed_person_joins_auto_link(club, auto_link, login):
+    user = User.objects.create_user("old2@example.com", password="Abcd1234!", display_name="Old")
+    response = login(user).post(reverse("join", args=[auto_link.token]))
+    assert response.status_code == 302
+    assert response.url == reverse("club_home", args=[club.slug])
+    assert club.memberships.filter(user=user).exists()
+    assert EmailMessage.objects.filter(kind="join_approved", user=user).count() == 1
+
+
+@pytest.mark.story("U926")
+def test_plan_full_keeps_request_pending(club, club_admin, auto_link, login):
+    from accounts.tests.test_invites_service import fill_members, free_club
+
+    free_club(club)
+    fill_members(club, 20)
+    user = User.objects.create_user("late@example.com", password="Abcd1234!", display_name="Late")
+    response = login(user).post(reverse("join", args=[auto_link.token]))
+    assert response.url == reverse("join", args=[auto_link.token])
+    assert invites.pending_for_club(club).count() == 1
+    assert not club.memberships.filter(user=user).exists()
+
+
+@pytest.mark.story("U959")
+def test_new_person_confirms_signs_in_and_sees_waiting_state(club, link):
+    client, user = sign_up(link, "walk@example.com")
+    client.logout()
+    path = confirm_path_from_mail()
+    press_confirm(path)
+    response = client.post(reverse("login"), {"username": user.email, "password": "Abcd1234!"})
+    assert response.status_code == 302
+    body = join_page(client, link)
+    assert "Check your email" not in body
+    assert "Send it again" not in body

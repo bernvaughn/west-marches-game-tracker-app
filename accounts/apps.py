@@ -38,6 +38,8 @@ class AccountsConfig(AppConfig):
     name = "accounts"
 
     def ready(self):
+        from django.core.signals import got_request_exception
+
         from wishlist.providers import WishlistDashboardProvider
 
         from . import approvals, navigation, review_inbox
@@ -53,10 +55,12 @@ class AccountsConfig(AppConfig):
             register_provider,
         )
         from .dashboard_ready import ReadyDashboardProvider
+        from .error_reports import file_error_report
         from .inbox_source import SOURCE as message_inbox_source
         from .ratelimit import clear_login_failures
         from .signals import password_set
 
+        got_request_exception.connect(file_error_report, dispatch_uid="accounts.error_reports")
         password_set.connect(clear_login_failures, dispatch_uid="accounts.clear_login_failures")
         approvals.register(open_messages)
         review_inbox.register(message_inbox_source)

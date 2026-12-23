@@ -7,7 +7,7 @@
 {% include "components/page_header.html" with title=heading %}
 {% include "components/card_open.html" with title=heading %}
 {% if state == "open" %}
-<p>{{ offer.created_by.display_name|default:offer.created_by.email }} invited you to join {{ offer.club.name }}.</p>
+<p>{{ offer.created_by }} invited you to join {{ offer.club.name }}.</p>
 <p>Roles: {% for role in roles %}{% if not forloop.first %}, {% endif %}{{ role }}{% endfor %}.</p>
 {% if offer.character_name %}<p>Character: {{ offer.character_name }}</p>{% endif %}
 <p>Answer by {{ offer.expires_at|club_date:offer.club|date:"j M Y" }}.</p>

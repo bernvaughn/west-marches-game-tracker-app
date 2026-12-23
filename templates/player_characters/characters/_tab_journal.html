@@ -1,7 +1,7 @@
 {% load coins character_tags %}
 <div role="tabpanel" id="sheet-tab-journal-panel" aria-labelledby="sheet-tab-journal" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "journal" and not t.active %} hidden{% endif %}{% endfor %}>
   <section class="wm-sheet-box wm-sheet-full wm-sheet-ledger-box" aria-labelledby="sheet-ledger">
-    <h2 class="wm-sheet-box-title" id="sheet-ledger">Recent ledger entries</h2>
+    <h2 class="wm-sheet-box-title" id="sheet-ledger">Recent history</h2>
     {% if recent_entries %}
     <ul class="wm-sheet-ledger">
     {% for e in recent_entries %}
@@ -11,9 +11,9 @@
     {% endfor %}
     </ul>
     {% else %}
-    {% include "components/empty_state.html" with compact=True text="No ledger entries yet. Coin and item changes show here." %}
+    {% include "components/empty_state.html" with compact=True text="No history yet. Coin and item changes show here." %}
     {% endif %}
-    <a class="no-print" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">Full ledger</a>
+    <a class="no-print" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">See all history</a>
   </section>
   {% sheet_sections tab="journal" %}
 </div>

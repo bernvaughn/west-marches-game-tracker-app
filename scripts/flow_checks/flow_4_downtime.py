@@ -131,11 +131,19 @@ SHEET_DT_JS = """() => {
 }"""
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if unreadable."""
     total = 0
     for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", part.strip().lower())
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
         if not match:
             return None
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
@@ -350,13 +358,13 @@ class Walker:
     # -- spending --------------------------------------------------------
 
     def spend_bakery(self) -> dict:
-        """Click 'Take the job' on the Bakery card; return captured info."""
+        """Click 'Start' on the Bakery card; return captured info."""
         card = self.card_named(BAKERY)
         form = card.locator("form").first
         spend_url = form.get_attribute("action") if form.count() else None
         button = card.locator("form button[type=submit]").first
         self.ck(
-            f"'Take the job' button: {BAKERY}",
+            f"'Start' button: {BAKERY}",
             "enabled",
             button.is_enabled(),
             button.is_enabled(),
@@ -449,13 +457,13 @@ def check_baseline(w: Walker) -> dict:
 
     # Downtime play page via header shortcut.
     w.nav_to("Downtime", re.compile(r"/c/demo/downtime/"))
-    page.wait_for_selector("h2:text-is('Jobs on the board')", state="visible", timeout=5000)
-    heading = page.locator("h2:text-is('Jobs on the board')").first.inner_text().strip()
+    page.wait_for_selector("h2:text-is('Downtime actions')", state="visible", timeout=5000)
+    heading = page.locator("h2:text-is('Downtime actions')").first.inner_text().strip()
     w.ck(
         "baseline: downtime page heading",
-        "Jobs on the board",
+        "Downtime actions",
         heading,
-        heading == "Jobs on the board",
+        heading == "Downtime actions",
     )
     balance = w.page_balance()
     w.ck(
@@ -541,9 +549,9 @@ def check_filters(w: Walker) -> None:
     muted_text = muted.inner_text().strip() if muted.count() else ""
     w.ck(
         "filters: no matching jobs empty state",
-        "'No jobs match your filters.'",
+        "'No downtime actions match your filters.'",
         muted_text,
-        "No jobs match your filters." in muted_text,
+        "No downtime actions match your filters." in muted_text,
     )
     # Clear filters: uncheck everything.
     for name, value, _label in chips:
@@ -634,9 +642,9 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
 
     # Replay: Spin again -> same slice, same result, balance unchanged.
     chosen_before = result.get("chosen")
-    again = page.locator(".wm-spin-again")
+    again = page.locator(".wm-watch-again")
     w.ck(
-        "replay: Spin again button present",
+        "replay: Watch again button present",
         "button present",
         again.count() == 1,
         again.count() == 1,
@@ -876,7 +884,7 @@ def check_spend_down(w: Walker, state: dict) -> None:
     for remaining in range(state["after_spend1_balance"] - 1, -1, -1):
         outcome = w.spend_bakery()
         check_balances(w, "spend down", outcome["result"], remaining)
-        count = modal.get_by_role("link", name=re.compile("Take another job")).count()
+        count = modal.get_by_role("link", name=re.compile("Start another action")).count()
         w.ck(
             "spend down: take another job link",
             int(remaining > 0),
@@ -1072,6 +1080,7 @@ def normalize(text: str) -> str:
 
 def reward_delta(reward: str) -> tuple[int, dict[str, int]]:
     """Read the Bakery table's coin and item quantities."""
+    reward = short_units(reward)
     parts = reward.split(", ")
     coins = re.findall(r"\b\d+ (?:cp|sp|gp|pp)\b", parts[0]) if " x " not in parts[0] else []
     items = {}
@@ -1158,9 +1167,9 @@ def check_spin(w: Walker, stage: str, *, require_close: bool = False) -> bool:
 
 def check_next_steps(w: Walker, stage: str, balance: int) -> None:
     page = w.page
-    take = page.get_by_role("link", name=re.compile(r"^Take another job"))
+    take = page.get_by_role("link", name=re.compile(r"^Start another action"))
     unit = "point" if balance == 1 else "points"
-    expected = f"Take another job ({balance} {unit} left)"
+    expected = f"Start another action ({balance} {unit} left)"
     actual = take.inner_text().strip() if take.count() else None
     w.ck(f"{stage}: take another job text", expected, actual, actual == expected)
     todo = page.locator("[data-next-todo]")
@@ -1183,7 +1192,7 @@ def check_next_steps(w: Walker, stage: str, balance: int) -> None:
         )
     if take.count():
         url = page.url
-        w.click_nav(take, f"{stage}: Take another job opens the board", PLAY_PATH)
+        w.click_nav(take, f"{stage}: Start another action opens the board", PLAY_PATH)
         if stage == "full result page":
             w.goto(url.removeprefix(w.base_url), f"{stage}: return for next to-do")
     if stage == "full result page" and link.count():
@@ -1233,7 +1242,7 @@ def check_rsvp(w: Walker) -> None:
         w.goto(PLAY_PATH, f"RSVP {answer}: open the board")
         w.page.reload(wait_until="networkidle")
         balance = dt_points(w.page_balance())
-        enabled = w.card_named(BAKERY).get_by_role("button", name="Take the job").is_enabled()
+        enabled = w.card_named(BAKERY).get_by_role("button", name=f"Start {BAKERY}").is_enabled()
         w.ck(
             f"RSVP {answer}: balance holds and Bakery is enabled",
             (1, True),

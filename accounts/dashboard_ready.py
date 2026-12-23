@@ -11,6 +11,7 @@ because the dashboard view calls ``should_show`` then ``get_context``.
 from django.db.models import Count, Prefetch, Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from accounts.dashboard_providers import BaseDashboardProvider
 from accounts.features import enabled_features
@@ -19,9 +20,9 @@ from character_build import hit_points
 from character_build.build import choice_slots, load_build
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimePointEntry
-from ledger.coins import format_coins
 from ledger.models import LedgerEntry
 from ledger.services import available_items
+from ledger.templatetags.coins import coins
 from play_sessions.last_session import latest_ended_session
 from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
@@ -594,7 +595,7 @@ def build_ready(request, club, character, membership, now):
             {
                 "key": "town",
                 "label": "Visit the Town",
-                "detail": f"You have {format_coins(coin_summary(character).available)}.",
+                "detail": format_html("You have {}.", coins(coin_summary(character).available)),
                 "url": reverse("shops:index", args=[club.slug]),
                 "modal_url": None,
                 "done": False,

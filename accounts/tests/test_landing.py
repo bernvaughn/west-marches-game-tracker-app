@@ -133,3 +133,11 @@ def test_landing_phone_files_are_small_webp():
         assert data[:4] == b"RIFF"
         assert data[8:12] == b"WEBP"
         assert len(data) < MAX_BYTES
+
+
+@pytest.mark.story("U989")
+def test_tour_calls_a_quest_a_quest(client):
+    body = client.get("/").content.decode()
+    assert "Quests: pick a quest" in body
+    assert "Quest board" not in body
+    assert "quest notices" not in body

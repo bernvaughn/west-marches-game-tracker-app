@@ -30,10 +30,16 @@ class JoinSignUpForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.existing_user = None
+        self.fields[
+            "password1"
+        ].help_text = password_validation.password_validators_help_text_html()
+
     def clean_email(self):
         email = (self.cleaned_data.get("email") or "").strip().lower()
-        if User.objects.filter(email__iexact=email).exists():
-            raise ValidationError("You already have an account. Sign in instead.")
+        self.existing_user = User.objects.filter(email__iexact=email).first()
         return email
 
     def clean(self):
@@ -58,9 +64,11 @@ class JoinSignUpForm(forms.Form):
     def save(self):
         """Create the user and record the password in history.
 
-        Returns the new user, or None when an email race loses and the error
-        is already on the form.
+        Returns the new user, or None when the address already has an account.
+        No error is added, so the reply is the same for any address.
         """
+        if self.existing_user is not None:
+            return None
         try:
             with transaction.atomic():
                 user = User.objects.create_user(
@@ -71,6 +79,8 @@ class JoinSignUpForm(forms.Form):
                 )
                 save_password_history(user, self.cleaned_data["password1"])
         except IntegrityError:
-            self.add_error("email", "You already have an account. Sign in instead.")
+            self.existing_user = User.objects.filter(
+                email__iexact=self.cleaned_data["email"]
+            ).first()
             return None
         return user

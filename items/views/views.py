@@ -196,14 +196,20 @@ def _loot_rows(request, item):
     return loot_preview(item, can_see_gm_details(request.user, request.club))
 
 
+def _viewable_item_or_404(view, request, pk):
+    """Return ``(item, is_admin)`` for an item the member may see, else raise 404."""
+    qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
+    item = view.get_club_object_or_404(Item, pk=pk, queryset=qs)
+    is_admin = view.is_club_admin(request.user, request.club)
+    if item.retired and not is_admin and not _membership_holds_item(request.membership, item):
+        raise Http404
+    return item, is_admin
+
+
 @method_decorator(club_member_required, name="dispatch")
 class DetailView(ClubScopedMixin, PermissionMixin, View):
     def get(self, request, club_slug, pk):
-        qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
-        item = self.get_club_object_or_404(Item, pk=pk, queryset=qs)
-        is_admin = self.is_club_admin(request.user, request.club)
-        if item.retired and not is_admin and not _membership_holds_item(request.membership, item):
-            raise Http404
+        item, is_admin = _viewable_item_or_404(self, request, pk)
         return render(
             request,
             "items/detail.html",
@@ -214,17 +220,25 @@ class DetailView(ClubScopedMixin, PermissionMixin, View):
 @method_decorator(club_member_required, name="dispatch")
 class DetailsModalView(ClubScopedMixin, PermissionMixin, View):
     def get(self, request, club_slug, pk):
-        qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
-        item = self.get_club_object_or_404(Item, pk=pk, queryset=qs)
-        is_admin = self.is_club_admin(request.user, request.club)
-        if item.retired and not is_admin and not _membership_holds_item(request.membership, item):
-            raise Http404
+        item, is_admin = _viewable_item_or_404(self, request, pk)
         return render_modal_or_page(
             request,
             "items/_details_modal.html",
             "items/detail.html",
             {"item": item, "is_admin": is_admin, "loot_rows": _loot_rows(request, item)},
         )
+
+
+@method_decorator(club_member_required, name="dispatch")
+class LootPreviewView(ClubScopedMixin, PermissionMixin, View):
+    """The rows of a container's contents, loaded when a person opens the preview."""
+
+    def get(self, request, club_slug, pk):
+        item, _is_admin = _viewable_item_or_404(self, request, pk)
+        rows = _loot_rows(request, item)
+        if rows is None:
+            raise Http404
+        return render(request, "components/loot_rows.html", {"rows": rows})
 
 
 def _form_view(request, instance):

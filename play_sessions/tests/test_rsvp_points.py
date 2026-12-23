@@ -217,3 +217,48 @@ def test_new_club_attendance_default_preserves_existing_values(player):
     seed_new_club(player.club)
     settings.refresh_from_db()
     assert settings.award_points == 0
+
+
+@pytest.mark.story("U966")
+def test_htmx_card_answer_pays_points(client, player):
+    session = make_session(player.club, timezone.now() + timedelta(hours=1))
+    character = make_character(player)
+    url = reverse("play_sessions:rsvp_set", args=[player.club.slug, session.pk])
+    response = client.post(
+        url,
+        {"answer": "yes"},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET=f"coming-up-rsvp-{session.pk}",
+    )
+    assert response.status_code == 200
+    session.cancelled = True
+    session.save(update_fields=["cancelled"])
+    pay_due_rsvp_points(player.club)
+    entries = list(DowntimePointEntry.objects.all())
+    assert [entry.character_id for entry in entries] == [character.pk]
+
+
+@pytest.mark.story("U990")
+def test_rsvp_for_bad_answer_says_what_to_do(client, player):
+    now = timezone.now()
+    session = make_session(player.club, now + timedelta(hours=1))
+    gm = User.objects.create_user(email="rsvp-msg-gm@example.com")
+    Membership.objects.create(club=player.club, user=gm, is_game_master=True)
+    client.force_login(gm)
+    url = reverse("play_sessions:rsvp_for", args=[player.club.slug, session.pk])
+    response = client.post(url, {"member": player.pk, "answer": "bogus"}, follow=True)
+    assert "The RSVP did not save. Pick a player and an answer, then try again." in (
+        response.content.decode()
+    )
+
+
+@pytest.mark.story("U990")
+def test_rsvp_set_bad_answer_says_what_to_do(client, player):
+    session = make_session(player.club, timezone.now() + timedelta(hours=1))
+    client.force_login(player.user)
+    url = reverse("play_sessions:rsvp_set", args=[player.club.slug, session.pk])
+    response = client.post(url, {"answer": "bogus"})
+    assert response.status_code == 400
+    assert response.content.decode() == (
+        "Your RSVP did not save. Reload the page and pick your answer again."
+    )

@@ -10,7 +10,7 @@ from django.contrib.auth import login
 from django.db import transaction
 from django.utils import timezone
 
-from accounts.ratelimit import get_client_ip
+from accounts.ratelimit import client_limit_key
 from sandbox import conf
 from sandbox.models import DemoIpClaim, DemoSandbox
 
@@ -50,7 +50,7 @@ def claim_sandbox(request):
     if current is not None and not current.is_expired(now):
         return ClaimResult(EXISTING, current)
 
-    ip = hash_ip(get_client_ip(request))
+    ip = hash_ip(client_limit_key(request))
     with transaction.atomic():
         recent = list(
             DemoIpClaim.objects.filter(ip_hash=ip, created_at__gte=now - WINDOW)

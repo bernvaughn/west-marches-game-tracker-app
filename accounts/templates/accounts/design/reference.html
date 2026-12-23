@@ -275,6 +275,25 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <p class="text-muted">The palette is always present in the DOM but hidden with <code>x-show</code>. It indexes <code>.wm-menu-link</code> elements from the side menu.</p>
 </section>
 
+<section id="component-reward-card" class="wm-section">
+  <h3>Reward card</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/reward_card.html" with item=item qty=3 %}
+{% include "components/reward_card.html" with coins_cp=1525 %}{% endverbatim %}</pre>
+  <div data-fanfare>
+    <div data-wm-reveal>
+      <ul class="wm-reward-grid">
+        {% include "components/reward_card.html" with name="Rope" symbol="🪢" qty=3 tier="plain" %}
+        {% include "components/reward_card.html" with name="Potion of healing" symbol="🧪" qty=1 tier="glow" %}
+        {% include "components/reward_card.html" with name="Vorpal sword" symbol="🗡️" qty=1 tier="big" %}
+      </ul>
+    </div>
+    {% include "components/reward_card.html" with coins_cp=1525 %}
+    <div data-wm-fanfare-controls></div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+  {% include "player_characters/characters/_fanfare_assets.html" %}
+</section>
+
 <section id="component-icon" class="wm-section">
   <h3>icon</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/icon.html" with name="plus-lg" label="Add" %}{% endverbatim %}</pre>
@@ -310,10 +329,10 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <p>The Downtime page is a slate board in a wooden frame. Chalk text on slate keeps at least 4.5:1 contrast. Print is plain black on white.</p>
   <link rel="stylesheet" href="{% static 'css/areas/downtime.css' %}">
   <div class="wm-chalkboard">
-    <div class="wm-chalk-header"><span class="wm-chalk-hourglass" aria-hidden="true">{% include "components/icon.html" with name="hourglass-split" %}</span><h2>Jobs on the board</h2><p class="wm-chalk-balance">Alice has <strong>3</strong> downtime points.</p></div>
+    <div class="wm-chalk-header"><span class="wm-chalk-hourglass" aria-hidden="true">{% include "components/icon.html" with name="hourglass-split" %}</span><h2>Downtime actions</h2><p class="wm-chalk-balance">Alice has <strong>3</strong> downtime points.</p></div>
     <ul class="wm-chalk-list">
-      <li class="wm-chalk-job"><h3>Work at a bakery</h3><p>Knead dough before dawn.</p><p>Cost: <strong>1</strong> point</p><h4>Possible rewards</h4><ul class="wm-downtime-rewards"><li>Fresh bread <span class="text-muted">(75.0%)</span></li><li>Nothing <span class="text-muted">(25.0%)</span></li></ul><button class="btn wm-chalk-button" type="button">Take the job</button></li>
-      <li class="wm-chalk-job"><h3>Guard the caravan</h3><p>Walk beside the wagons.</p><p>Cost: <strong>2</strong> points</p><h4>Possible rewards</h4><ul class="wm-downtime-rewards"><li>Wages <span class="text-muted">(100.0%)</span></li></ul><button class="btn wm-chalk-button" type="button" disabled>Take the job</button> <span class="text-muted">Not enough points.</span></li>
+      <li class="wm-chalk-job"><h3>Work at a bakery</h3><p>Knead dough before dawn.</p><p>Cost: <strong>1</strong> point</p><h4>Possible rewards</h4><ul class="wm-downtime-rewards"><li>Fresh bread <span class="text-muted">(75.0%)</span></li><li>Nothing <span class="text-muted">(25.0%)</span></li></ul><button class="btn wm-chalk-button" type="button">Start<span class="visually-hidden"> Work at a bakery</span></button></li>
+      <li class="wm-chalk-job"><h3>Guard the caravan</h3><p>Walk beside the wagons.</p><p>Cost: <strong>2</strong> points</p><h4>Possible rewards</h4><ul class="wm-downtime-rewards"><li>Wages <span class="text-muted">(100.0%)</span></li></ul><button class="btn wm-chalk-button" type="button" disabled>Start<span class="visually-hidden"> Guard the caravan</span></button> <span class="text-muted">Not enough points.</span></li>
     </ul>
   </div>
 </section>

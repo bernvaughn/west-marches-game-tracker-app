@@ -7,6 +7,7 @@ from django.utils import timezone
 from accounts.models import Membership
 from items.models import Item
 from ledger.services import Line, record
+from ledger.tests.helpers import coin_plain
 from player_characters.life import mark_dead
 from shops.models import Rotation, Shop, ShopStock
 from tests.html_utils import strip_tokens, visible_text
@@ -76,7 +77,7 @@ def test_fragment_shows_balance(login, view_url, club, shop, always_open, charac
     record(character, "award", [Line(coins=1000)])
     c = login(character.owner.user)
     stock_rows(shop, [(rope, 2)])
-    body = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    body = coin_plain(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
     assert "Balance" in body
     assert "10 gp" in body
 
@@ -103,9 +104,12 @@ def test_need_cue_when_dearer(login, view_url, club, shop, always_open, characte
     record(character, "award", [Line(coins=50)])  # 50 cp available
     stock_rows(shop, [(rope, 2)])  # 100 cp price
     c = login(character.owner.user)
-    body = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    raw = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    body = visible_text(coin_plain(raw))
     assert "Need 5 sp more" in body
-    assert 'data-afford="0"' in body
+    need = raw.split('class="wm-shop-need"')[1].split("</span>\n", 1)[0]
+    assert "wm-coin-unit" in need
+    assert 'data-afford="0"' in raw
 
 
 def test_no_cue_when_affordable(login, view_url, club, shop, always_open, rich_character, torch):
@@ -205,7 +209,9 @@ def test_after_purchase_balance_and_cue(login, view_url, club, shop, always_open
     c = login(character.owner.user)
 
     # Before buying: balance 1 gp 5 sp, affordable (need 0)
-    body = visible_text(c.get(view_url("stock_fragment", club, shop.id)))
+    body = visible_text(
+        coin_plain(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
+    )
     assert "1 gp 5 sp" in body
     assert "Need" not in body
 
@@ -215,7 +221,9 @@ def test_after_purchase_balance_and_cue(login, view_url, club, shop, always_open
     c.post(buy_url, {"quantity": 1, "expected_price": 100})
 
     # After buying: balance 5 sp, rope still in stock (1 left) but now unaffordable
-    body = visible_text(c.get(view_url("stock_fragment", club, shop.id)))
+    body = visible_text(
+        coin_plain(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
+    )
     assert "5 sp" in body
     assert "Need 5 sp more" in body
 
@@ -346,3 +354,17 @@ def test_stock_filter_at_390px(live_server):
         finally:
             context.close()
             browser.close()
+
+
+@pytest.mark.story("U964")
+@pytest.mark.parametrize("name", ["detail", "stock_fragment"])
+def test_server_does_not_filter_on_q_or_afford(
+    login, view_url, club, shop, always_open, character, rope, torch, name
+):
+    stock_rows(shop, [(rope, 1), (torch, 1)])
+    c = login(character.owner.user)
+    sep = "&" if "?" in view_url(name, club, shop.id) else "?"
+    body = c.get(view_url(name, club, shop.id) + sep + "q=zzz&afford=1").content.decode()
+    rows = [ln for ln in body.splitlines() if "data-stock-row" in ln]
+    assert len(rows) >= 2
+    assert not any(" hidden" in ln for ln in rows)

@@ -45,6 +45,14 @@ DEMO_PASSWORD = "demo-password"
 # Real bugs already filed. A problem line containing the text is reported as known,
 # not as a new failure. Bug 01a22132-b68f-7be7-8f45-c9d0263d6323: the sheet per-item
 # "Print card" dropdown toggle has both data-bs-toggle="dropdown" and data-wm-tooltip.
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def split_known(problems: list[str]) -> tuple[list[str], list[str]]:
     """Split problem lines into (new, known) using KNOWN_BUGS.
 
@@ -365,7 +373,7 @@ class Walker:
         """Get the coins display text from the sheet."""
         coins_el = self.page.locator(".wm-sheet-coins-total").first
         if coins_el.count():
-            return coins_el.inner_text().strip()
+            return short_units(coins_el.inner_text()).strip()
         return ""
 
     def toast_text(self) -> str:
@@ -638,7 +646,7 @@ def check_sheet(w: Walker) -> None:
     # Back to sheet
     w.nav_to("My character", SHEET_PATH_RE)
 
-    # History link (toolbar) and Full ledger link (ledger box)
+    # History link (toolbar) and See all history link (ledger box)
     ledger_re = re.compile(r"/c/demo/ledger/character/\d+/")
     w.click_nav(
         w.page.locator('.wm-sheet-toolbar a:text-is("History")').first,
@@ -646,11 +654,11 @@ def check_sheet(w: Walker) -> None:
         ledger_re,
     )
     w.nav_to("My character", SHEET_PATH_RE)
-    full_ledger = w.page.locator('a:text-is("Full ledger")').first
-    if full_ledger.count():
-        w.click_nav(full_ledger, "sheet: Full ledger link", ledger_re)
+    see_all_history = w.page.locator('a:text-is("See all history")').first
+    if see_all_history.count():
+        w.click_nav(see_all_history, "sheet: See all history link", ledger_re)
     else:
-        w.ck("sheet: Full ledger link", "present", "missing", False)
+        w.ck("sheet: See all history link", "present", "missing", False)
     w.nav_to("My character", SHEET_PATH_RE)
 
     check_achievements_card(w)

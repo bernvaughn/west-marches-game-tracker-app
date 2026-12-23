@@ -34,6 +34,7 @@ python_files = ["test_*.py"]
 markers = [
     "story(id): user story id",
     "browser: needs Chromium; run with -m browser",
+    "sheet_lazy: keep the sheet's lazy tab panels empty on a bare GET",
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
 ]
 addopts = "--strict-markers -m \"not browser and not slow\" -n auto"

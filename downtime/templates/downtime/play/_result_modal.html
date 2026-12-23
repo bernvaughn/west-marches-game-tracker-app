@@ -8,18 +8,28 @@
 </div>
 {% endblock %}
 {% block footer %}
+{% if next_job_ready %}<a class="btn btn-primary wm-next-job" href="{% url 'downtime:play' club.slug %}"{% if spin %} hidden data-wheel-next-job{% endif %}>Start another action ({{ balance }} point{{ balance|pluralize }} left)</a>
+{% endif %}
 {% with reason=result.character|act_block_reason %}
 {% if reason %}
 <p class="wm-sheet-note" role="status">{{ reason }}</p>
 {% else %}
-<button type="button" class="btn wm-chalk-button wm-spin-again"
+{% if spin_again %}
+<form method="post" action="{{ spin_again.url }}" hx-post="{{ spin_again.url }}"
+  hx-target="#app-modal .modal-content" hx-disabled-elt="find button" hx-sync="this:drop">
+  {% csrf_token %}
+  <button type="submit" class="btn wm-chalk-button wm-spin-again">Spin again ({{ spin_again.cost }} point{{ spin_again.cost|pluralize }})</button>
+</form>
+{% else %}
+<p class="wm-sheet-note" role="status">{% if earn_hint %}{% include "downtime/play/_earn_hint.html" %}{% else %}Not enough downtime points.{% endif %}</p>
+{% endif %}
+<button type="button" class="btn wm-chalk-button wm-watch-again"
   hx-get="{% url 'downtime:replay' request.club.slug result.pk %}"
-  hx-target="#app-modal .modal-content"
-  aria-label="Spin again">Spin again</button>
+  hx-target="#app-modal .modal-content">Watch again</button>
 {% endif %}
 {% endwith %}
-<button type="button" class="btn wm-chalk-button wm-sound-toggle" data-sound-toggle
-  aria-pressed="false" aria-label="Sound" title="Sound">🔇</button>
+<button type="button" class="btn wm-chalk-button" data-sound-toggle role="switch"
+  aria-checked="false">Sound: off</button>
 <a class="btn wm-chalk-button" href="{% url 'downtime:play' request.club.slug %}">Back to Downtime</a>
 <button type="button" class="btn wm-chalk-button" data-bs-dismiss="modal">Close</button>
 {% endblock %}

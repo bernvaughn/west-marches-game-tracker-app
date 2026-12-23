@@ -29,7 +29,7 @@ from starting_equipment.services import (
     would_grant,
 )
 
-pytestmark = pytest.mark.story("U562")
+pytestmark = [pytest.mark.story("U562"), pytest.mark.sheet_lazy]
 
 GEAR_SQL = re.compile(r'(FROM|JOIN) "starting_equipment_')
 

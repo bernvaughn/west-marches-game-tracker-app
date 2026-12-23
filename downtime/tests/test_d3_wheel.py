@@ -243,3 +243,90 @@ def test_base_html_includes_downtime_css(rf):
     request = rf.get("/")
     html = render_to_string("base.html", {}, request=request)
     assert "css/areas/downtime.css" in html
+
+
+class _FirstRng:
+    def random(self):
+        return 0.0
+
+
+def _first_entry_result(character, action, weights):
+    for i, w in enumerate(weights):
+        DowntimeEntry.objects.create(
+            action=action, label=f"A long winning label number {i}", weight=w, order=i
+        )
+    services.award(character, 3)
+    return services.spend(character, action, None, _FirstRng())
+
+
+@pytest.mark.story("U975")
+@pytest.mark.parametrize(("weights", "rare"), [((1, 9), True), ((10, 89), False)])
+def test_rare_win_flag_edge(character, action, weights, rare):
+    # 1 of 10 is exactly 10.0 percent; 10 of 99 is 10.1 percent.
+    p = wheel_payload(_first_entry_result(character, action, weights))
+    assert p["rare_win"] is rare
+
+
+@pytest.mark.story("U975")
+@pytest.mark.parametrize(("weights", "rare"), [((1, 9), True), ((1, 1), False)])
+def test_spin_modal_win_label_skip_and_rare_flag(
+    login, club, player, character, action, weights, rare
+):
+    result = _first_entry_result(character, action, weights)
+    body = (
+        login(player).get(url("replay", club, result.pk), HTTP_HX_REQUEST="true").content.decode()
+    )
+    soup = BeautifulSoup(body, "html.parser")
+    fig = soup.select_one("[data-downtime-wheel]")
+    assert fig.has_attr("data-wm-rare-win") is rare
+    win = soup.select_one("[data-wheel-win][role=status]")
+    assert win.get_text(strip=True) == result.entry.label
+    assert len(result.entry.label) > 18
+    assert soup.select_one("[data-wheel-skip]") is not None
+    assert soup.select_one("text[data-chosen-label]") is not None
+
+
+@pytest.mark.story("U975")
+def test_spin_modal_footer_has_hidden_next_job(login, club, player, character, action, entries):
+    services.award(character, 3)
+    result = services.spend(character, action, None)
+    body = (
+        login(player).get(url("replay", club, result.pk), HTTP_HX_REQUEST="true").content.decode()
+    )
+    link = BeautifulSoup(body, "html.parser").select_one(".modal-footer [data-wheel-next-job]")
+    assert link is not None and link.has_attr("hidden")
+    assert "Start another action" in link.get_text()
+
+
+@pytest.mark.story("U975")
+def test_spin_modal_footer_has_no_next_job_without_points(
+    login, club, player, character, action, entries
+):
+    services.award(character, 1)
+    result = services.spend(character, action, None)
+    body = (
+        login(player).get(url("replay", club, result.pk), HTTP_HX_REQUEST="true").content.decode()
+    )
+    assert "data-wheel-next-job" not in body
+
+
+@pytest.mark.story("U975")
+def test_script_reads_only_the_rare_flag():
+    js = (Path(settings.BASE_DIR) / "static/js/downtime_wheel.js").read_text()
+    assert "data-wm-rare-win" in js
+    assert "data-wheel-skip" in js
+    assert "percent" not in js
+
+
+@pytest.mark.story("U975")
+def test_secret_win_line_holds_no_real_label(login, club, player, character, action):
+    DowntimeEntry.objects.create(
+        action=action, label="Secret pelt of the long winter", weight=1, order=0, shown=False
+    )
+    DowntimeEntry.objects.create(action=action, label="Bread", weight=1, order=1)
+    services.award(character, 3)
+    result = services.spend(character, action, None, _FirstRng())
+    body = (
+        login(player).get(url("replay", club, result.pk), HTTP_HX_REQUEST="true").content.decode()
+    )
+    assert "Secret pelt" not in body

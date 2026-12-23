@@ -1,0 +1,3 @@
+summary = "Turning in a quest on the board now updates the board in place. The reward celebration plays where you are."
+audience = "everyone"
+stories = ["U967"]

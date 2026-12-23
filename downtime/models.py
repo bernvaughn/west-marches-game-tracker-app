@@ -1,6 +1,6 @@
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Prefetch, Q
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
@@ -59,12 +59,23 @@ class DowntimeActionQuerySet(ClubScopedQuerySet):
     def with_plain_entries(self):
         return self.filter(entries__isnull=False, entries__outcome__isnull=True).distinct()
 
+    def with_play_flags(self):
+        """Annotate `has_root_prompt` and `has_plain_entry` without a join."""
+        return self.annotate(
+            has_root_prompt=Exists(
+                AdventurePrompt.objects.filter(action=OuterRef("pk"), is_root=True)
+            ),
+            has_plain_entry=Exists(
+                DowntimeEntry.objects.filter(action=OuterRef("pk"), outcome__isnull=True)
+            ),
+        )
+
     def prefetch_plain(self):
         return self.prefetch_related(
             Prefetch(
                 "entries",
                 queryset=DowntimeEntry.objects.filter(outcome__isnull=True).prefetch_related(
-                    "items__item"
+                    Prefetch("items", DowntimeEntryItem.objects.select_related("item"))
                 ),
                 to_attr="plain_entry_rows",
             )
@@ -87,6 +98,7 @@ class DowntimeAction(models.Model):
         default=0, help_text="Lower numbers stand first on the street."
     )
     held_by_goal = models.BooleanField(default=False, db_default=False)
+    created = models.DateTimeField(auto_now_add=True, null=True)
 
     objects = models.Manager.from_queryset(DowntimeActionQuerySet)()
 
@@ -128,6 +140,8 @@ class DowntimeAction(models.Model):
 
     @property
     def is_adventure(self):
+        if hasattr(self, "has_root_prompt"):
+            return self.has_root_prompt
         return self.prompts.filter(is_root=True).exists()
 
 

@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth.password_validation import password_validators_help_text_html
 from django.contrib.sessions.models import Session
 from django.test import override_settings
 from django.urls import reverse
@@ -108,7 +109,8 @@ class TestForgotPasswordView:
 
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Ask a club admin for a new temporary password" in content
+        assert "we have emailed it a link" in content
+        assert "Ask a club admin for a temporary password" in content
 
         # No email should be queued
         messages = EmailMessage.objects.filter(kind="password_reset", to_address="test@example.com")
@@ -121,7 +123,8 @@ class TestForgotPasswordView:
 
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Ask a club admin for a new temporary password" in content
+        assert "we have emailed it a link" in content
+        assert "Ask a club admin for a temporary password" in content
 
         # No email should be queued
         messages = EmailMessage.objects.filter(
@@ -422,6 +425,8 @@ class TestResetPasswordView:
         )
         assert response.status_code == 200
         content = response.content.decode()
+        # The rules list names the same rules; count only the error text.
+        content = content.replace(str(password_validators_help_text_html()), "")
         # Token should not be consumed
         assert peek(raw, "password_reset") is not None
         # Each error message should appear only once
@@ -854,3 +859,38 @@ class TestEmailTemplates:
         assert "Your password was changed" in subject
         assert "reset" not in text.lower()
         assert "reset" not in html.lower()
+
+
+@pytest.mark.story("U925")
+@pytest.mark.django_db
+def test_reset_page_lists_password_rules(client, test_user):
+    raw = issue("password_reset", test_user)
+    response = client.get(reverse("mail_public:reset_password", args=[raw]))
+    body = response.content.decode()
+    assert str(password_validators_help_text_html()) in body
+    assert 'aria-describedby="id_password_helptext"' in body
+    assert 'id="id_password_helptext"' in body
+
+
+@pytest.mark.story("U959")
+@pytest.mark.django_db
+@pytest.mark.parametrize("address", ["test@example.com", "x@nowhere.invalid"])
+def test_suppressed_address_gets_neutral_reply(client, test_user, settings_email_on, address):
+    from mail.views.forgot_password import NEUTRAL_MESSAGE
+
+    DoNotEmail.objects.get_or_create(address="test@example.com", defaults={"reason": "manual"})
+    response = client.post(reverse("mail_public:forgot_password"), {"email": address})
+    body = response.content.decode()
+    assert "No email after a few minutes? Ask a club admin for a temporary password." in body
+    assert NEUTRAL_MESSAGE.split(" A password")[0] in body
+    assert "Email is not available" not in body
+    assert not EmailMessage.objects.exists()
+
+
+@pytest.mark.story("U959")
+@pytest.mark.django_db
+def test_site_email_off_keeps_no_email_reply(client, test_user, settings):
+    settings.MAIL_ENABLED = False
+    response = client.post(reverse("mail_public:forgot_password"), {"email": "test@example.com"})
+    assert "Email is not available" in response.content.decode()
+    assert not EmailMessage.objects.exists()

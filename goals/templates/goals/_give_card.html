@@ -1,14 +1,16 @@
-{% if give and give.open %}
-  <section class="card goal-give" aria-labelledby="goal-give-title">
+{% if give and give.open or give.finished_now or give.error %}
+  <section class="card goal-give" id="goal-give" aria-labelledby="goal-give-title">
     <div class="card-body">
-      <h2 class="h5 goal-give-title" id="goal-give-title">
+      <h2 class="h5 goal-give-title" id="goal-give-title" tabindex="-1">
         Give{% if give.character %} from {{ give.character.name }}{% endif %}
       </h2>
+      {% if give.error %}<p class="goal-give-error" role="alert">{{ give.error }}</p>{% endif %}
       {% if give.off_reason %}
         <p class="goal-give-off mb-0">{{ give.off_reason }}</p>
       {% else %}
         {% if give.summary %}<p class="goal-give-summary">{{ give.summary }}</p>{% endif %}
-        <form method="post" action="{{ give.action }}" class="goal-give-form">
+        <form method="post" action="{{ give.action }}" class="goal-give-form"
+              hx-post="{{ give.action }}" hx-target="#goal-give" hx-swap="outerHTML" data-swap-on-400>
           {% csrf_token %}
           {{ give.form.character }}
           {% for field in give.form.visible_fields %}

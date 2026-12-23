@@ -85,13 +85,18 @@ def feedback_list(request):
     kind = request.GET.get("kind", "all")
     if kind not in dict(SiteFeedback.Kind.choices):
         kind = "all"
+    source = request.GET.get("source", "all")
+    if source not in SiteFeedback.Source.values:
+        source = "all"
     qs = SiteFeedback.objects.select_related(
-        "user", "club", "status_changed_by", "status_changed_by_token"
+        "user", "club", "status_changed_by", "status_changed_by_token", "previous_report"
     )
     if status != "all":
         qs = qs.filter(status=status)
     if kind != "all":
         qs = qs.filter(kind=kind)
+    if source != "all":
+        qs = qs.filter(source=source)
     return render(
         request,
         "accounts/feedback/list.html",
@@ -99,6 +104,8 @@ def feedback_list(request):
             "feedback_list": qs,
             "status": status,
             "kind": kind,
+            "source": source,
+            "source_choices": SiteFeedback.Source.choices,
             "status_choices": SiteFeedback.Status.choices,
             "kind_choices": SiteFeedback.Kind.choices,
         },

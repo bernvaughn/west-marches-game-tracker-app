@@ -95,6 +95,7 @@ class TestRequestItemForSlotService:
 
         assert before == after
 
+    @pytest.mark.story("U990")
     def test_second_request_on_same_slot_refused(
         self, club, player, character_level_5, magic_template, make_slot
     ):
@@ -107,8 +108,11 @@ class TestRequestItemForSlotService:
         actor = character_level_5.owner.user
         request_item_for_slot(slots, "First Item", "First description.", actor)
 
-        with pytest.raises(RequestPending):
+        with pytest.raises(RequestPending) as excinfo:
             request_item_for_slot(slots, "Second Item", "Second description.", actor)
+        assert str(excinfo.value) == (
+            "You already asked for an item for this slot. Wait for a club admin to answer it."
+        )
 
     def test_non_open_slot_refused(
         self, club, player, character_level_5, magic_template, make_slot, make_magic_item

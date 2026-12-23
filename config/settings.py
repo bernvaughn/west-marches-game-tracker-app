@@ -116,6 +116,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "config.middleware.SlowRequestLogMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "config.middleware.SecurityHeadersMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
@@ -259,6 +260,12 @@ elif DEBUG:
 else:
     _cache_backend = "django.core.cache.backends.filebased.FileBasedCache"
     _cache_location = os.environ.get("DJANGO_CACHE_LOCATION", "/var/lib/downtime/cache")
+_lockout_location = os.environ.get("DJANGO_LOCKOUT_CACHE_LOCATION")
+if not _lockout_location:
+    if _cache_backend.endswith("filebased.FileBasedCache"):
+        _lockout_location = str(Path(_cache_location).parent / "lockouts")
+    else:
+        _lockout_location = "lockouts"
 CACHES = {
     "default": {
         "BACKEND": _cache_backend,
@@ -266,7 +273,16 @@ CACHES = {
         "OPTIONS": {
             "MAX_ENTRIES": 10000,
         },
-    }
+    },
+    # Lockout counters (login account, login device, two-factor) have their own
+    # cache, so a flood of cheap entries in "default" cannot cull them.
+    "lockouts": {
+        "BACKEND": _cache_backend,
+        "LOCATION": _lockout_location,
+        "OPTIONS": {
+            "MAX_ENTRIES": 100000,
+        },
+    },
 }
 
 # Rate limiting configuration (configurable via environment variables)
@@ -278,6 +294,9 @@ RATELIMIT_LOGIN_ACCOUNT_ATTEMPTS = int(os.environ.get("RATELIMIT_LOGIN_ACCOUNT_A
 RATELIMIT_LOGIN_ACCOUNT_WINDOW = int(
     os.environ.get("RATELIMIT_LOGIN_ACCOUNT_WINDOW", "900")
 )  # seconds
+# A device that signed in before may still try while the email is blocked.
+RATELIMIT_LOGIN_DEVICE_ATTEMPTS = int(os.environ.get("RATELIMIT_LOGIN_DEVICE_ATTEMPTS", "5"))
+RATELIMIT_LOGIN_DEVICE_WINDOW = int(os.environ.get("RATELIMIT_LOGIN_DEVICE_WINDOW", "900"))  # s
 RATELIMIT_PASSWORD_ATTEMPTS = int(os.environ.get("RATELIMIT_PASSWORD_ATTEMPTS", "3"))
 RATELIMIT_PASSWORD_WINDOW = int(os.environ.get("RATELIMIT_PASSWORD_WINDOW", "3600"))  # seconds
 RATELIMIT_WHITELIST_ATTEMPTS = int(os.environ.get("RATELIMIT_WHITELIST_ATTEMPTS", "30"))
@@ -309,6 +328,15 @@ RATELIMIT_SHOP_BUY_ATTEMPTS = int(os.environ.get("RATELIMIT_SHOP_BUY_ATTEMPTS", 
 RATELIMIT_SHOP_BUY_WINDOW = int(os.environ.get("RATELIMIT_SHOP_BUY_WINDOW", "60"))  # seconds
 RATELIMIT_SHOP_SELL_ATTEMPTS = int(os.environ.get("RATELIMIT_SHOP_SELL_ATTEMPTS", "20"))
 RATELIMIT_SHOP_SELL_WINDOW = int(os.environ.get("RATELIMIT_SHOP_SELL_WINDOW", "60"))  # seconds
+# Emails to every member: at most this many per day (one UTC day window).
+RATELIMIT_FEED_NOTICE_ATTEMPTS = int(os.environ.get("RATELIMIT_FEED_NOTICE_ATTEMPTS", "3"))
+RATELIMIT_FEED_NOTICE_WINDOW = int(os.environ.get("RATELIMIT_FEED_NOTICE_WINDOW", "86400"))
+RATELIMIT_SESSION_CHANGE_NOTICE_ATTEMPTS = int(
+    os.environ.get("RATELIMIT_SESSION_CHANGE_NOTICE_ATTEMPTS", "3")
+)
+RATELIMIT_SESSION_CHANGE_NOTICE_WINDOW = int(
+    os.environ.get("RATELIMIT_SESSION_CHANGE_NOTICE_WINDOW", "86400")
+)
 # Trust X-Forwarded-For for rate-limit client IPs.
 # X-Forwarded-For is sent by the client and can be spoofed, so keying rate
 # limits on it lets a sender evade per-IP limits. Only enable this behind a
@@ -440,6 +468,9 @@ if DEMO_MODE:
     DATABASES["default"]["OPTIONS"]["init_command"] += (
         f" PRAGMA max_page_count={DEMO_MAX_DB_MB * 256};"
     )
+
+# Log each request slower than this many milliseconds. 0 turns the log off.
+SLOW_REQUEST_MS = int(os.environ.get("SLOW_REQUEST_MS", "1000"))
 
 # Warnings and errors from every module reach the console, so the server log shows them.
 # The club transfer log also keeps its INFO lines. It does not propagate, so no line prints twice.

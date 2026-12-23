@@ -34,7 +34,7 @@ class TestStartingEquipmentRequestsOnSheet:
         req2 = create_request(character, item, status="approved", note="Approved by GM")
 
         client = login(player)
-        response = client.get(detail_url(club, character))
+        response = client.get(detail_url(club, character), {"tab": "inventory"})
 
         assert response.status_code == 200
         assert "starting_requests" in response.context
@@ -51,7 +51,7 @@ class TestStartingEquipmentRequestsOnSheet:
         create_request(character, item, quantity=1, note="", status="approved")
 
         client = login(player)
-        response = client.get(detail_url(club, character))
+        response = client.get(detail_url(club, character), {"tab": "inventory"})
 
         assert response.status_code == 200
         content = response.content.decode()
@@ -72,7 +72,7 @@ class TestStartingEquipmentRequestsOnSheet:
     def test_empty_state_shows_when_no_requests(self, club, login, player, character):
         """Legacy requests details block is absent when the character has no requests."""
         client = login(player)
-        response = client.get(detail_url(club, character))
+        response = client.get(detail_url(club, character), {"tab": "inventory"})
 
         assert response.status_code == 200
         content = response.content.decode()
@@ -87,7 +87,7 @@ class TestStartingEquipmentRequestsOnSheet:
 
         for user in [player, game_master, club_admin, site_admin]:
             client = login(user)
-            response = client.get(detail_url(club, character))
+            response = client.get(detail_url(club, character), {"tab": "inventory"})
             assert response.status_code == 200, f"Failed for {user}"
             content = response.content.decode()
             assert "Magic starting items" in content
@@ -98,7 +98,7 @@ class TestStartingEquipmentRequestsOnSheet:
         create_request(character, item, status="pending")
 
         client = login(other_player)
-        response = client.get(detail_url(club, character))
+        response = client.get(detail_url(club, character), {"tab": "inventory"})
 
         assert response.status_code == 200
         content = response.content.decode()
@@ -110,7 +110,7 @@ class TestStartingEquipmentRequestsOnSheet:
         create_request(character, item, status="declined", note="Not allowed")
 
         client = login(player)
-        response = client.get(detail_url(club, character))
+        response = client.get(detail_url(club, character), {"tab": "inventory"})
 
         assert response.status_code == 200
         content = response.content.decode()
@@ -129,7 +129,7 @@ class TestStartingEquipmentRequestsOnSheet:
         )
 
         client = login(player)
-        response = client.get(detail_url(club, character))
+        response = client.get(detail_url(club, character), {"tab": "inventory"})
 
         assert response.status_code == 200
         content = response.content.decode()
@@ -144,7 +144,7 @@ class TestStartingEquipmentRequestsOnSheet:
         req3 = create_request(character, item, note="Third")
 
         client = login(player)
-        response = client.get(detail_url(club, character))
+        response = client.get(detail_url(club, character), {"tab": "inventory"})
 
         assert response.status_code == 200
         requests = list(response.context["starting_requests"])

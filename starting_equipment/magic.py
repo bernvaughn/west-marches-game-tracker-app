@@ -99,6 +99,9 @@ class ItemNotPickable(MagicStartingError):
     """Raised when an item cannot be picked for a slot (wrong rarity, retired, flagged, etc.)."""
 
 
+PENDING_MESSAGE = "You already asked for an item for this slot. Wait for a club admin to answer it."
+
+
 class RequestPending(MagicStartingError):
     """Raised when a slot already has a pending request."""
 
@@ -329,7 +332,7 @@ def request_item_for_slot(
 
             # One pending request per slot
             if locked_slot.requests.filter(status=MagicItemRequest.Status.PENDING).exists():
-                raise RequestPending("A pending request already exists for this slot.")
+                raise RequestPending(PENDING_MESSAGE)
 
             if locked_slot.state != MagicStartingSlot.State.OPEN:
                 raise SlotNotOpen("Slot is not open.")
@@ -367,7 +370,7 @@ def request_item_for_slot(
 
         return request_obj
     except IntegrityError:
-        raise RequestPending("A pending request already exists for this slot.") from None
+        raise RequestPending(PENDING_MESSAGE) from None
 
 
 def _enchanted_item_for_slot(slot: MagicStartingSlot, base, enchantment, choice) -> Item:

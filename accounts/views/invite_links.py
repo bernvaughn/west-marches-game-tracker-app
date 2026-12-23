@@ -34,6 +34,14 @@ class InviteLinkForm(forms.Form):
         initial=invites.DEFAULT_LINK_DAYS,
         widget=forms.Select,
     )
+    auto_approve = forms.BooleanField(
+        required=False,
+        label="Approve people who join with this link automatically",
+        help_text=(
+            "They become a player as soon as they confirm their email. "
+            "If your plan is full, you approve them yourself."
+        ),
+    )
 
 
 def _state(link):
@@ -60,6 +68,7 @@ def links(request, club_slug):
                     created_by=request.user,
                     days=form.cleaned_data["days"],
                     label=form.cleaned_data["label"],
+                    auto_approve=form.cleaned_data["auto_approve"],
                 )
             except invites.InviteError as exc:
                 form.add_error(None, str(exc))
@@ -86,6 +95,21 @@ def link_off(request, club_slug, pk):
     link = club_get_object_or_404(request, ClubInviteLink, pk=pk)
     invites.disable_link(link)
     messages.success(request, "Invite link switched off.")
+    return htmx_or_redirect(request, reverse("invites:links", args=[request.club.slug]))
+
+
+@club_admin_required
+@require_POST
+def link_auto(request, club_slug, pk):
+    link = club_get_object_or_404(request, ClubInviteLink, pk=pk)
+    on = request.POST.get("on") == "1"
+    invites.set_auto_approve(link, on)
+    messages.success(
+        request,
+        "This link now approves people automatically."
+        if on
+        else "An admin approves people who use this link.",
+    )
     return htmx_or_redirect(request, reverse("invites:links", args=[request.club.slug]))
 
 

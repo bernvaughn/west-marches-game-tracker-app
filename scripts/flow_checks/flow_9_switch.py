@@ -81,11 +81,19 @@ HEADER_JS = """() => {
 STAT_LABELS = ("Coins (available)", "Downtime Points", "Junk Items", "Junk Value")
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if unreadable."""
     total = 0
     for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", part.strip().lower())
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
         if not match:
             return None
         total += (
@@ -972,7 +980,11 @@ def coin_total(w: Walker) -> int | None:
         ".filter(d => d.querySelector('.wm-stat-label')?.textContent.includes('Coins'))"
         ".map(d => d.querySelector('.wm-stat-value').textContent.trim())"
     )
-    return parse_coins(re.findall(r"[\d,]+\s*(?:pp|gp|sp|cp)", texts[0])) if texts else None
+    return (
+        parse_coins(re.findall(r"[\d,]+\s*(?:pp|gp|sp|cp)", short_units(texts[0])))
+        if texts
+        else None
+    )
 
 
 def stat(w: Walker, label: str) -> int | None:
@@ -1051,8 +1063,8 @@ def section_aria_dashboard_actions(w: Walker) -> None:
     spend = page.locator('main button:has-text("Spend")').first
     if spend.count() and open_modal(w, "Spend opens before the downtime action", spend):
         with page.expect_response(lambda r: r.request.method == "POST") as info:
-            page.locator('#app-modal button[type=submit]:has-text("Take the job")').click()
-        w.ck("Take the job confirmed", "POST below 400", info.value.status, info.value.status < 400)
+            page.locator('#app-modal button[type=submit]:has-text("Start")').click()
+        w.ck("Start confirmed", "POST below 400", info.value.status, info.value.status < 400)
         # The result is revealed in the modal; "Close & Refresh" reloads the dashboard.
         refresh = page.locator('#app-modal button:has-text("Close & Refresh")')
         revealed = wait_until(lambda: refresh.count() == 1 and refresh.is_visible(), 15)

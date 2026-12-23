@@ -110,7 +110,9 @@ def rsvp_for(request, club_slug, pk):
         pay_due_rsvp_points(club)
         messages.success(request, f"RSVP set to {form.cleaned_data['answer']} for {member.user}.")
     else:
-        messages.error(request, "Invalid RSVP data.")
+        messages.error(
+            request, "The RSVP did not save. Pick a player and an answer, then try again."
+        )
 
     return redirect("play_sessions:session_detail", club_slug=club.slug, pk=session.pk)
 

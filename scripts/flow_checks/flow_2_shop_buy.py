@@ -35,7 +35,7 @@ equals total, Parchment qty falls by the sold units, junk note updates, and
 all persist after reload. Repeat at the shop page "Sell junk" link if junk
 remains.
 History page (/c/demo/ledger/character/<id>/): check one row per buy, sell and
-junk sale with the right coin delta, and that the "Full ledger" link on the
+junk sale with the right coin delta, and that the "See all history" link on the
 sheet reaches it.
 Dashboard quick action "Sell junk" (/c/demo/, only when has_junk): open it,
 cancel, and click once. Log it.
@@ -87,11 +87,19 @@ SHEET_JS = """() => {
 }"""
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
     total = 0
     for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", part.strip().lower())
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
         if not match:
             return None
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
@@ -107,7 +115,7 @@ def parse_coins_text(text: str) -> int | None:
     """Total copper from a single coin text like "49 gp 9 sp"; None if unreadable."""
     total = 0
     found = False
-    for match in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", text.strip().lower()):
+    for match in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(text).strip().lower()):
         found = True
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
     return total if found else None
@@ -146,12 +154,13 @@ def parse_junk_total_text(text: str) -> int | None:
 
 def parse_history_coin_delta(text: str) -> int | None:
     """Parse signed coin delta from history lines like '+5 sp', '-1 gp', or '+37 gp 5 sp'."""
+    text = short_units(text)
     match = re.search(r"([+-])[\d,]+\s*(?:pp|gp|sp|cp)", text)
     if not match:
         return None
     sign = 1 if match.group(1) == "+" else -1
     total = 0
-    for m in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", text.strip().lower()):
+    for m in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(text).strip().lower()):
         total += int(m.group(1).replace(",", "")) * CP_PER[m.group(2)]
     return sign * total if total else None
 
@@ -955,29 +964,22 @@ def check_buy_modal(
         ) as info:
             submit.click()
         status = info.value.status if info.value else None
-        # Wait for the redirect to complete (HX-Redirect followed by full navigation).
-        # The HX-Redirect triggers a full navigation; wait for network idle and DOM ready,
-        # then safely read the pathname (the context may be destroyed during redirect).
-        page.wait_for_load_state("networkidle", timeout=15000)
-        page.wait_for_load_state("domcontentloaded", timeout=5000)
-        # Use wait_until to safely read the pathname after the navigation context is stable.
+        # The buy answers in place: the page stays on the shop and shows a toast.
         path = wait_until(lambda: page.evaluate("location.pathname"), 10)
         w.ck(
-            "buy submit redirects to shop detail",
+            "buy submit stays on shop detail",
             f"2xx/3xx at {SHOP_DETAIL_RE.pattern}",
             f"{status} {path}",
             status is not None and 200 <= status < 400 and SHOP_DETAIL_RE.search(path),
         )
-        # Success message on the detail page.
-        alert_shown = wait_until(lambda: page.locator(".wm-alert.alert-success").count() > 0, 10)
-        alert_text = (
-            page.locator(".wm-alert.alert-success").first.inner_text() if alert_shown else ""
-        )
+        toast = page.locator(".wm-toast .wm-toast-message")
+        toast_shown = wait_until(lambda: toast.count() > 0, 10)
+        toast_text = toast.first.inner_text() if toast_shown else ""
         w.ck(
             "buy success message",
-            f"alert confirms {item_name}",
-            alert_text,
-            alert_shown and (item_name in alert_text or "Bought" in alert_text),
+            f"toast confirms {item_name}",
+            toast_text,
+            toast_shown and (item_name in toast_text or "Bought" in toast_text),
         )
         bought = True
     return {"bought": bought, "path": page.evaluate("location.pathname")}
@@ -2092,15 +2094,20 @@ def check_history(
     # so there is no separate 'junk' entry in history. This check is
     # intentionally omitted.
 
-    # Check "Full ledger" link on sheet reaches history page.
+    # Check "See all history" link on sheet reaches history page.
     w.nav_to("Character", SHEET_PATH_RE, "My character")
-    full_ledger = page.locator('a:has-text("Full ledger")')
-    w.ck("'Full ledger' link on sheet", "present", full_ledger.count(), full_ledger.count() > 0)
-    if full_ledger.count():
-        full_ledger.first.click()
+    see_all_history = page.locator('a:has-text("See all history")')
+    w.ck(
+        "'See all history' link on sheet",
+        "present",
+        see_all_history.count(),
+        see_all_history.count() > 0,
+    )
+    if see_all_history.count():
+        see_all_history.first.click()
         wait_until(lambda: HISTORY_PATH_RE.search(page.evaluate("location.pathname")), 5)
         on_history = HISTORY_PATH_RE.search(page.evaluate("location.pathname")) is not None
-        w.ck("'Full ledger' reaches history page", "on history page", on_history, on_history)
+        w.ck("'See all history' reaches history page", "on history page", on_history, on_history)
 
 
 def check_dashboard_sell_junk(w: Walker) -> None:

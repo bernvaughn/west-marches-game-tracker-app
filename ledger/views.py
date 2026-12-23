@@ -4,7 +4,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from accounts.apps import is_gm_or_admin
-from accounts.permissions import club_member_required
+from accounts.permissions import can_see_email, club_member_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimeResult
 from player_characters.access import require_inventory_access
@@ -69,7 +69,9 @@ def index(request, club_slug):
         if character is None:
             return render(request, "ledger/index.html", {"no_character": True})
         return redirect("ledger:character_history", club_slug=request.club.slug, pk=character.pk)
-    form = LedgerFilterForm(request.GET, request.club)
+    form = LedgerFilterForm(
+        request.GET, request.club, show_email=can_see_email(request.user, request.club)
+    )
     qs = (
         form.filter(club_queryset(request, LedgerEntry))
         .select_related(

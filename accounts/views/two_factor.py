@@ -18,6 +18,7 @@ _limited = rate_limit(
     key_func=lambda r: str(r.user.pk),
     count_methods=("POST",),
     html_429=True,
+    lockout=True,
 )
 
 

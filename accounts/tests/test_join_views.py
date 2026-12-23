@@ -1,5 +1,6 @@
 """Join a club from an invite link (story U556)."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -10,6 +11,7 @@ from django.utils import timezone
 
 from accounts import invites
 from accounts.models import ClubInviteLink, JoinRequest, Membership, User
+from mail.models import EmailMessage
 
 pytestmark = pytest.mark.django_db
 
@@ -70,9 +72,7 @@ def test_get_dead_link_shows_plain_message(club, club_admin, how):
             )
         response = Client().get(join_url(link.token))
     assert response.status_code == 404
-    assert (
-        "This link no longer works. Ask the club admin for a new one." in response.content.decode()
-    )
+    assert "This link no longer works. Ask a club admin for a new one." in response.content.decode()
 
 
 @pytest.mark.story("U556")
@@ -147,49 +147,132 @@ def test_email_offer_pending_shows_home_page_text(club, club_admin, login):
 # --- Sign up through the link ---
 
 
-@pytest.mark.story("U556")
+def sign_up_post(client, token, email, password="Abcd1234!"):
+    return client.post(
+        new_account_url(token),
+        {
+            "email": email,
+            "display_name": "Newbie",
+            "password1": password,
+            "password2": password,
+        },
+    )
+
+
+@pytest.mark.story("U959")
 def test_sign_up_valid_post(club, club_admin):
     link = make_link(club, club_admin)
     client = Client()
-    response = client.post(
-        new_account_url(link.token),
-        {
-            "email": "newbie@example.com",
-            "display_name": "Newbie",
-            "password1": "Abcd1234!",
-            "password2": "Abcd1234!",
-        },
-    )
+    response = sign_up_post(client, link.token, "newbie@example.com")
     assert response.status_code == 302
-    assert response.url == join_url(link.token)
+    assert response.url == reverse("join_check_email", args=[link.token])
     user = User.objects.get(email="newbie@example.com")
-    assert "_auth_user_id" in client.session
+    assert "_auth_user_id" not in client.session
     requests = JoinRequest.objects.filter(club=club, user=user)
     assert requests.count() == 1
     assert requests.first().source == JoinRequest.Source.LINK
     assert not Membership.objects.filter(club=club, user=user).exists()
     assert user.email_unconfirmed_since is not None
+    assert EmailMessage.objects.filter(kind="join_confirm", to_address=user.email).count() == 1
 
 
-@pytest.mark.story("U556")
+@pytest.mark.story("U959")
 def test_sign_up_existing_email(club, club_admin):
     link = make_link(club, club_admin)
-    User.objects.create_user("taken@example.com", password="pw")
+    owner = User.objects.create_user("taken@example.com", password="pw")
+    old_hash = owner.password
     before = User.objects.count()
-    response = Client().post(
-        new_account_url(link.token),
-        {
-            "email": "TAKEN@EXAMPLE.COM",
-            "display_name": "Taken",
-            "password1": "Abcd1234!",
-            "password2": "Abcd1234!",
-        },
-    )
-    assert response.status_code == 200
+    client = Client()
+    response = sign_up_post(client, link.token, "TAKEN@EXAMPLE.COM")
+    assert response.status_code == 302
+    assert response.url == reverse("join_check_email", args=[link.token])
+    assert "_auth_user_id" not in client.session
     assert User.objects.count() == before
     assert JoinRequest.objects.count() == 0
-    assert "You already have an account. Sign in instead." in response.content.decode()
-    assert reverse("login") + "?next=" in response.content.decode()
+    owner.refresh_from_db()
+    assert owner.password == old_hash
+    assert not EmailMessage.objects.filter(kind="join_confirm").exists()
+    notice = EmailMessage.objects.get(kind="join_existing")
+    assert notice.to_address == "taken@example.com"
+    text = notice.payload.text
+    assert "You already have an account" in text
+    assert reverse("login") in text
+    assert reverse("mail_public:forgot_password") in text
+
+
+@pytest.mark.story("U959")
+def test_check_email_page_is_the_same_for_both_cases(club, club_admin):
+    link = make_link(club, club_admin)
+    User.objects.create_user("taken@example.com", password="pw")
+    pages = []
+    for email in ("fresh@example.com", "taken@example.com"):
+        client = Client()
+        response = sign_up_post(client, link.token, email)
+        page = client.get(response.url)
+        assert page.status_code == 200
+        pages.append(
+            re.sub(r"[A-Za-z0-9]{64}", "TOKEN", page.content.decode().replace(email, "ADDRESS"))
+        )
+    assert "We sent an email to ADDRESS. Open it to go on." in pages[0]
+    assert pages[0] == pages[1]
+
+
+@pytest.mark.story("U959")
+def test_sign_up_race_gives_the_same_redirect(club, club_admin, monkeypatch):
+    link = make_link(club, club_admin)
+    User.objects.create_user("race@example.com", password="pw")
+    from django.db import IntegrityError
+
+    monkeypatch.setattr(
+        "accounts.forms.join.JoinSignUpForm.clean_email",
+        lambda self: setattr(self, "existing_user", None) or "race@example.com",
+    )
+
+    def boom(*args, **kwargs):
+        raise IntegrityError("duplicate")
+
+    monkeypatch.setattr(User.objects, "create_user", boom)
+    response = sign_up_post(Client(), link.token, "race@example.com")
+    assert response.status_code == 302
+    assert response.url == reverse("join_check_email", args=[link.token])
+    assert JoinRequest.objects.count() == 0
+    assert EmailMessage.objects.filter(kind="join_existing").count() == 1
+
+
+@pytest.mark.story("U959")
+@override_settings(CACHES=JOIN_CACHE_SETTINGS)
+def test_second_sign_up_for_taken_address_sends_one_notice_an_hour(club, club_admin, monkeypatch):
+    monkeypatch.setattr("accounts.ratelimit.time.time", lambda: 1_700_000_000.0)
+    link = make_link(club, club_admin)
+    User.objects.create_user("taken@example.com", password="pw")
+    for _ in range(2):
+        sign_up_post(Client(), link.token, "taken@example.com")
+    assert EmailMessage.objects.filter(kind="join_existing").count() == 1
+
+
+@pytest.mark.story("U959")
+def test_check_email_without_session_goes_to_join(club, club_admin):
+    link = make_link(club, club_admin)
+    response = Client().get(reverse("join_check_email", args=[link.token]))
+    assert response.status_code == 302
+    assert response.url == join_url(link.token)
+
+
+@pytest.mark.story("U959")
+def test_weak_password_errors_look_the_same_for_both_cases(club, club_admin):
+    link = make_link(club, club_admin)
+    User.objects.create_user("taken@example.com", password="pw")
+    bodies = []
+    for email in ("fresh@example.com", "taken@example.com"):
+        response = sign_up_post(Client(), link.token, email, password="Password1")
+        assert response.status_code == 200
+        body = response.content.decode()
+        assert "Password must contain at least one special character." in body
+        assert "already have an account" not in body.lower().replace(
+            "already have an account? sign in", ""
+        )
+        bodies.append(body.replace(email, "ADDRESS"))
+    assert len(bodies[0]) == len(bodies[1])
 
 
 @pytest.mark.story("U556")
@@ -389,3 +472,15 @@ def test_join_pages_keep_club_name(club, club_admin, player, login):
     body = login(player).get(join_url(link.token)).content.decode()
     assert f"Open {club.name}" in body
     assert reverse("club_home", args=[club.slug]) in body
+
+
+@pytest.mark.story("U925")
+def test_new_account_page_lists_password_rules_first(club, club_admin):
+    from django.contrib.auth.password_validation import password_validators_help_text_html
+
+    link = make_link(club, club_admin)
+    response = Client().get(new_account_url(link.token))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert str(password_validators_help_text_html()) in body
+    assert 'aria-describedby="id_password1_helptext"' in body

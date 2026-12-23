@@ -285,3 +285,11 @@ def test_table_sheet_class_line_reads_text_before_level():
 def test_table_sheet_class_line_skips_player_and_handles_missing():
     assert table_sheet_class_line("Played by Sam. Rogue, Level 2. Printed 4 May 2026.") == "Rogue"
     assert table_sheet_class_line("") == ""
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    from scripts.flow_checks.flow_6_print import short_units
+
+    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
+        assert short_units(text) == "60 gp"

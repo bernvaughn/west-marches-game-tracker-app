@@ -30,7 +30,7 @@ def marks(request, club_slug, pk):
             return htmx_or_redirect(request, sheet_url)
         if is_htmx(request):
             return render(request, TEMPLATE, {"character": character, "form": form}, status=400)
-        messages.error(request, "Invalid form data.")
+        messages.error(request, "That did not save. Check the form and try again.")
         return redirect(sheet_url)
     if is_htmx(request):
         form = ProficiencyMarksForm(character=character)

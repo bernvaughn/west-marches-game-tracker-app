@@ -64,7 +64,8 @@ def test_modal_result_has_live_region_and_hooks(login, player, club, character, 
     assert 'aria-hidden="true"' in content
     assert "data-wm-reveal" in content
     assert "data-wm-reveal-item" in content
-    assert f"+1 {rope.name}" in content
+    assert rope.name in content
+    assert "wm-reward-card" in content
     assert_no_raw_template_syntax(content)
 
 

@@ -111,3 +111,31 @@ def test_other_settings_links_follow_features(club_admin, login, club):
         set_feature(club, key, False)
     body = c.get(_url(club)).content.decode()
     assert "Other settings" not in body
+
+
+@pytest.mark.story("U1002")
+def test_each_folded_section_ends_with_one_save(club_admin, login, club):
+    from bs4 import BeautifulSoup
+
+    set_feature(club, "pets", True)
+    body = login(club_admin).get(_url(club)).content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+    form = soup.select_one("#club-settings-form")
+    folds = soup.select("[data-wm-phone-fold]")
+    assert len(folds) == 8
+    for fold in folds:
+        buttons = fold.select("button[data-wm-section-save]")
+        assert len(buttons) == 1
+        button = buttons[0]
+        assert form in button.parents
+        assert button["type"] == "submit"
+        assert not button.has_attr("name")
+        assert button.get_text(strip=True) == "Save"
+        assert (
+            fold.select_one(".wm-card-body")
+            .find_all(recursive=False)[-1]
+            .find("button", attrs={"data-wm-section-save": True})
+        )
+    assert len(soup.select("button[data-wm-section-save]")) == 8
+    assert body.count("btn-primary") == 1
+    assert len(form.select(".wm-save-bar")) == 1

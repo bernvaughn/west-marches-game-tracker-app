@@ -12,6 +12,7 @@
       data-wm-starting-reveal
       data-sheet-url="{{ next_url }}"
       data-coins="{{ coins_cp }}"
+      {% if show_town %}data-auto-advance="false"{% endif %}
     >
       <h2>Your starting gear</h2>
       <div class="wm-chest" aria-hidden="true">
@@ -27,16 +28,25 @@
       <p data-wm-coins><span data-wm-coins-display aria-hidden="true">{{ coins_cp|coins }}</span></p>
       {% endif %}
       <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
-      <div class="wm-reveal-actions">
+      <div class="wm-reveal-actions d-flex flex-wrap gap-2">
+        {% if show_town %}
+        <a class="btn btn-primary" data-wm-town href="{{ town_url }}">Go to the Town</a>
+        <a class="btn btn-outline-secondary" data-wm-skip href="{{ next_url }}">Keep building</a>
+        {% else %}
         <a class="btn btn-outline-secondary" data-wm-skip href="{{ next_url }}">Skip</a>
         <a class="btn btn-primary" href="{{ next_url }}">{{ next_label }}</a>
+        {% endif %}
         <button type="button" class="btn btn-outline-secondary wm-replay" data-wm-replay hidden>Replay</button>
       </div>
+      {% if show_town %}
+      <p class="mb-0 mt-2" data-wm-town-coins>You have {{ balance_cp|coins }}.</p>
+      {% endif %}
     </div>
   </div>
 </div>
 {% endblock %}
 {% block extra_scripts %}
+<script src="{% static 'js/coin_units.js' %}" defer></script>
 <script src="{% static 'js/starting_coins_animation.js' %}" defer></script>
 <script src="{% static 'js/starting_reveal.js' %}" defer></script>
 {% endblock %}

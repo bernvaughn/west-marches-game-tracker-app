@@ -36,7 +36,9 @@ def _signature_matches(key: bytes, signed_payload: bytes, header: str) -> bool:
     expected = base64.b64encode(hmac.new(key, signed_payload, hashlib.sha256).digest()).decode()
     for entry in header.split():
         version, _, signature = entry.partition(",")
-        if version == "v1" and hmac.compare_digest(expected, signature):
+        if version == "v1" and hmac.compare_digest(
+            expected.encode(), signature.encode("utf-8", "replace")
+        ):
             return True
     return False
 
@@ -84,7 +86,9 @@ def resend_webhook(request):
     # Parse JSON body
     try:
         payload = json.loads(request.body)
-    except json.JSONDecodeError:
+    except ValueError:
+        return HttpResponse(status=400)
+    if not isinstance(payload, dict):
         return HttpResponse(status=400)
 
     # Resend nests the email id under "data": {"type": ..., "data": {"email_id": ...}}

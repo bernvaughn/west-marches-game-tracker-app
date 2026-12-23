@@ -96,4 +96,6 @@ def test_nothing_pending_no_count(club, character, player, login, setup):
     sheet = _sheet(login(player), club, character)
     assert "choice waiting" not in sheet and "choices waiting" not in sheet
     assert "to make" not in sheet
-    assert "waiting" not in _downtime(login(player), club).split("Jobs on the board")[1][:600]
+    assert (
+        "waiting" not in _downtime(login(player), club).split("<h2>Downtime actions</h2>")[1][:600]
+    )

@@ -237,7 +237,7 @@ def test_bulk_award_bad_coins_returns_400(login, game_master, club, character):
         },
     )
     assert r.status_code == 400
-    assert "Invalid coins amount" in r.content.decode()
+    assert "are not whole numbers" in r.content.decode()
     assert not entries(character).exists()
 
 
@@ -260,7 +260,7 @@ def test_bulk_award_bad_quantity_returns_400(login, game_master, club, character
         },
     )
     assert r.status_code == 400
-    assert "Invalid quantity" in r.content.decode()
+    assert "is not a whole number" in r.content.decode()
     assert not entries(character).exists()
 
 

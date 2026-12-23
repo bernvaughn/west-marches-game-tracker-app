@@ -100,3 +100,21 @@ def goal_helpers(goal) -> list[Helper]:
         )
         for g in gifts
     ]
+
+
+def need_key(need) -> tuple:
+    """A stable key for a need across two reads of the same goal."""
+    return (need.kind, need.item.pk if need.item else None)
+
+
+def need_rows(needs, before=None) -> list[dict]:
+    """Rows for the needs list: the need, its percent and the percent it had before."""
+    before = before or {}
+    return [
+        {
+            "need": n,
+            "pct": min(100, n.given * 100 // n.needed),
+            "from_pct": before.get(need_key(n)),
+        }
+        for n in needs
+    ]

@@ -23,6 +23,7 @@
       <span>{% if link.state == "live" %}{% include "components/status_badge.html" with value="live" text="Live" %}{% elif link.state == "expired" %}{% include "components/status_badge.html" with value="expired" text="Expired" %}{% else %}{% include "components/status_badge.html" with value="off" text="Off" %}{% endif %}</span>
     </div>
     <div class="text-muted small mb-2">Expires {{ link.expires_at|club_date:club|date }}</div>
+    <div class="text-muted small mb-2">{% if link.auto_approve %}Approves automatically{% else %}An admin approves{% endif %}</div>
     {% if link.state == "live" %}
     <textarea class="form-control form-control-sm font-monospace w-100 mb-2 min-width-0" id="invite-link-{{ link.pk }}" readonly data-select-on-focus aria-label="Invite link{% if link.label %} {{ link.label }}{% endif %}" rows="2">{{ link.join_url }}</textarea>
     <div class="d-flex flex-wrap gap-2 align-items-start">
@@ -31,6 +32,9 @@
         <img src="{% url 'invites:link_qr' club.slug link.pk %}" loading="lazy" width="200" height="200" alt="QR code for the invite link{% if link.label %} {{ link.label }}{% endif %}">
       </details>
       <a class="btn btn-sm btn-outline-secondary" href="{% url 'invites:link_poster' club.slug link.pk %}">Print poster</a>
+      <form method="post" action="{% url 'invites:link_auto' club.slug link.pk %}">
+        {% csrf_token %}<input type="hidden" name="on" value="{% if link.auto_approve %}0{% else %}1{% endif %}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% if link.auto_approve %}Let an admin approve{% else %}Approve automatically{% endif %}</button>
+      </form>
       <form method="post" action="{% url 'invites:link_off' club.slug link.pk %}" hx-post="{% url 'invites:link_off' club.slug link.pk %}" hx-confirm="Switch off this link? People who open it will see that it no longer works.">
         {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Switch off</button>
       </form>

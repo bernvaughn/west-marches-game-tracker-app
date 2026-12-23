@@ -158,3 +158,11 @@ def test_defer_errors(club, other_club, character, player, game_master, login, s
     character.archived_at = timezone.now()
     character.save()
     assert login(player).post(_url(club, character), {"defer": f"{skills.pk}-1"}).status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U990")
+def test_bad_defer_says_what_to_do(club, character, player, login, setup):
+    resp = login(player).post(_url(club, character), {"defer": "abc"})
+    assert resp.status_code == 400
+    assert "That choice was not found." in resp.content.decode()
