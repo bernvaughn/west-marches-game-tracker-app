@@ -1,5 +1,7 @@
 """Post-issue content builder (real implementation)."""
 
+from play_sessions.tables import table_recaps
+
 from .core import to_club_local
 from .document import apply_selection, empty_document, item, section
 
@@ -39,6 +41,7 @@ def build(issue):
 
     # Set recap to the session's recap
     doc["recap"] = session.recap
+    doc["recaps"] = table_recaps(session)
 
     # Build death items
     death_items = []
