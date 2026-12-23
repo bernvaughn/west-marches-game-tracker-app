@@ -304,6 +304,7 @@ def test_fanfare_replay_does_not_post(transactional_db, live_server):
             # The reveal ends and the one button reads Replay
             replay_btn = page.locator(REPLAY_BUTTON)
             replay_btn.wait_for(timeout=5000)
+            _wait_for(page, "!!document.querySelector('[data-fanfare].wm-fanfare--opened')")
             _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
 
             # Count every request (any method) from here on
