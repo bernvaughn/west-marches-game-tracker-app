@@ -186,3 +186,12 @@ def test_links_in(gm, login, player, club, session, character):
     plain = gm.get(_url("table_sheets", club)).content.decode()
     assert _url("roster_paper", club) in plain
     assert "Open table roster" not in login(player).get(_url("table_sheets", club)).content.decode()
+
+
+@pytest.mark.story(S_TRACK)
+def test_hp_save_is_first_submit_so_enter_saves(gm, club, session, character):
+    body = gm.get(_url("roster", club, session.pk) + f"?characters={character.pk}").content.decode()
+    row = body.split(f'id="row-c{character.pk}"')[1].split("</tr>")[0]
+    hp_form = row.split('name="op" value="minus"')[0].rsplit("<form", 1)[1]
+    assert 'name="field" value="current_hp"' in hp_form
+    assert 'value="current_hp">Save' in hp_form
