@@ -94,6 +94,7 @@ def _open_sheet(live_server, width, shot=None):
             page.goto(url)
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
+            page.locator("#sheet-inventory").wait_for()
             if shot:
                 page.locator(".wm-sheet-inventory").screenshot(path=shot)
             rows = page.evaluate(MEASURE)
@@ -230,6 +231,7 @@ def test_many_tags_never_cover_the_name(transactional_db, live_server, width):
             page.goto(url)
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
+            page.locator("#sheet-inventory").wait_for()
             rows = page.evaluate(MEASURE_TAGS)
         finally:
             browser.close()
@@ -298,6 +300,7 @@ def test_menu_works_by_keyboard(transactional_db, live_server):
             page.goto(url)
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
+            page.locator("#sheet-inventory").wait_for()
             toggle = page.locator(".wm-sheet-inventory .wm-row-menu-toggle").first
             toggle.focus()
             page.keyboard.press("Enter")
@@ -407,6 +410,7 @@ def test_openable_and_junk_pills_do_not_overlap(transactional_db, live_server, w
             page.wait_for_load_state("networkidle")
             # The inventory tab shows the item rows.
             page.locator('[data-wm-tab-key="inventory"]').click()
+            page.locator("#sheet-inventory").wait_for()
             rows = page.evaluate(MEASURE_OPEN)
             scroll_width = page.evaluate("document.documentElement.scrollWidth")
         finally:
@@ -510,6 +514,7 @@ def test_tag_row_wraps_under_the_name(transactional_db, live_server, width):
             page.goto(url)
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
+            page.locator("#sheet-inventory").wait_for()
             all_rows = page.evaluate(TAG_ROWS)
             rows = [r for r in all_rows if r]
             doc_width = page.evaluate("document.documentElement.scrollWidth")

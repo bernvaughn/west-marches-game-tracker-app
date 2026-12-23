@@ -293,7 +293,10 @@ def test_plain_post_redirects_with_message(login, player, club, character, item)
 @pytest.mark.story("U965")
 def test_sheet_has_coin_total_oob_and_focus_keys(login, player, club, character, item):
     award(character, item, quantity=1)
-    page = login(player).get(sheet_path(club, character)).content.decode()
-    assert 'id="sheet-coins-total"' in page
-    assert "#sheet-junk-value,#sheet-coins-total" in page
-    assert f'data-wm-focus-key="inventory-actions-{item.pk}"' in page
+    client = login(player)
+    overview = client.get(sheet_path(club, character), {"tab": "overview"}).content.decode()
+    assert 'id="sheet-coins-total"' in overview
+    assert 'hx-trigger="sheetInventoryChanged from:body"' in overview
+    assert 'hx-select-oob="#sheet-junk-value"' in overview
+    inventory = client.get(sheet_path(club, character), {"tab": "inventory"}).content.decode()
+    assert f'data-wm-focus-key="inventory-actions-{item.pk}"' in inventory

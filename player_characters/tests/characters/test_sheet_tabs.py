@@ -6,9 +6,12 @@ import pytest
 from django.urls import reverse
 
 from player_characters import sheet_sections
-from player_characters.templatetags import character_tags
+from player_characters.views import characters as characters_view
 
 PANELS = ("overview", "abilities", "features", "inventory", "journal")
+
+
+pytestmark = pytest.mark.sheet_lazy
 
 
 @pytest.fixture
@@ -93,7 +96,6 @@ def test_caster_gets_a_spells_tab(owner_client, url, caster):
 @pytest.mark.django_db
 @pytest.mark.story("U822")
 def test_cards_sit_in_their_tab(owner_client, url):
-    html = owner_client.get(url).content.decode()
     homes = {
         "overview": ['id="sheet-combat"', 'id="sheet-coins"', 'id="sheet-description"'],
         "abilities": ['id="sheet-abilities"'],
@@ -102,10 +104,13 @@ def test_cards_sit_in_their_tab(owner_client, url):
         "journal": ['id="sheet-ledger"'],
     }
     for key, markers in homes.items():
-        body = _panel(html, key)[1]
+        body = owner_client.get(url, {"tab": key, "panel": "1"}).content.decode()
         for marker in markers:
-            assert marker in body, (key, marker)
-            assert html.count(marker) == 1
+            assert body.count(marker) == 1, (key, marker)
+            for other in homes:
+                if other != key:
+                    page = owner_client.get(url, {"tab": other, "panel": "1"}).content.decode()
+                    assert marker not in page, (key, other, marker)
 
 
 @pytest.mark.django_db
@@ -122,7 +127,7 @@ def test_toolbar_stays_above_tabs_on_every_tab(login, game_master, url, key):
 @pytest.mark.story("U822")
 def test_sections_are_loaded_once(owner_client, url):
     with patch.object(
-        character_tags, "get_sheet_sections", wraps=character_tags.get_sheet_sections
+        characters_view, "get_sheet_sections", wraps=characters_view.get_sheet_sections
     ) as get_sections:
         assert owner_client.get(url).status_code == 200
     assert get_sections.call_count == 1
