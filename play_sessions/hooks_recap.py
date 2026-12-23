@@ -9,21 +9,22 @@ from accounts.dashboard_providers import BaseDashboardProvider, register_provide
 from accounts.permissions import can_see_gm_details
 
 from . import core, haul, last_session, table_access, tables
+from .models import SessionTable
 
 
 def _recap_rows(session):
+    """Return each non-empty table recap. Reads only; it never creates the club table."""
+    saved = list(SessionTable.objects.filter(session=session).select_related("gm"))
+    default = next((t for t in saved if t.is_default), None)
     rows = []
-    for table in tables.tables_for(session):
-        text = (session.recap or table.recap) if table.is_default else table.recap
-        if not text.strip():
+    club_text = session.recap or (default.recap if default else "")
+    if club_text.strip():
+        rows.append({"heading": "Club table", "text": club_text, "is_default": True})
+    for table in saved:
+        if table.is_default or not table.recap.strip():
             continue
-        if table.is_default:
-            heading = "Club table"
-        elif table.gm_id and table.gm.display_name:
-            heading = table.gm.display_name
-        else:
-            heading = table.label
-        rows.append({"heading": heading, "text": text, "is_default": table.is_default})
+        name = table.gm.display_name if table.gm_id else ""
+        rows.append({"heading": name or table.label, "text": table.recap, "is_default": False})
     return rows
 
 

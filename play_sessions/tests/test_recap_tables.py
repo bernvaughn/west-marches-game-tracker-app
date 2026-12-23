@@ -164,3 +164,10 @@ def test_gm_form_labels_gm_notes_in_caps(client, world):
     body = client.get(_edit_url(world)).content.decode()
     assert ">GM notes<" in body
     assert "Gm notes" not in body
+
+
+def test_viewing_session_page_creates_no_table(client, world):
+    SessionTable.objects.filter(session=world["session"]).delete()
+    client.force_login(world["guest"])
+    assert client.get(_detail_url(world)).status_code == 200
+    assert not SessionTable.objects.filter(session=world["session"]).exists()

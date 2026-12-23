@@ -24,7 +24,7 @@ def recap_edit(request, club_slug, pk):
     detail_url = reverse("play_sessions:session_detail", kwargs={"club_slug": club_slug, "pk": pk})
 
     if request.method == "POST":
-        form = recap_forms.RecapForm(request.POST, table=table, show_notes=show_notes)
+        form = recap_forms.TableRecapForm(request.POST, table=table, show_notes=show_notes)
         if form.is_valid():
             recap = form.cleaned_data["recap"]
             with transaction.atomic():
@@ -46,7 +46,7 @@ def recap_edit(request, club_slug, pk):
         initial = {"recap": text}
         if show_notes:
             initial["gm_notes"] = session.gm_notes
-        form = recap_forms.RecapForm(initial=initial, table=table, show_notes=show_notes)
+        form = recap_forms.TableRecapForm(initial=initial, table=table, show_notes=show_notes)
 
     context = {
         "session": session,
