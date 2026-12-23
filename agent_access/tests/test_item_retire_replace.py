@@ -16,7 +16,8 @@ def call_view(client):
     def _call(user, view_name, club_slug, pk):
         client.force_login(user)
         return client.post(
-            reverse(f"agent_access:{view_name}", kwargs={"club_slug": club_slug, "pk": pk})
+            reverse(f"agent_access:{view_name}", kwargs={"club_slug": club_slug, "pk": pk}),
+            {"revision": ProposedChange.objects.get(pk=pk).revision},
         )
 
     return _call
