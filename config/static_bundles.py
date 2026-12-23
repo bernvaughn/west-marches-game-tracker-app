@@ -61,6 +61,7 @@ GLOBAL_JS = (
     ("js/qty_stepper.js", ""),
     ("js/tabs.js", ""),
     ("js/in_place.js", ""),
+    ("js/phone_fold.js", ""),
 )
 
 
