@@ -8,6 +8,7 @@ from accounts.models import Membership
 from items.models import Item
 from ledger.models import LedgerEntry
 from ledger.services import Line, available_coins, item_quantities, record
+from ledger.tests.helpers import coin_plain
 from player_characters.junk import junk_rows, set_junk
 from player_characters.models import Character
 from quests.models import Quest, QuestRequirement
@@ -182,7 +183,7 @@ def test_total_follows_ticks_and_quantities(
         body = c.get(
             sell_junk_url(club.slug, shop.pk), {"recalc": "1", **params}, HTTP_HX_REQUEST="true"
         )
-        body = body.content.decode()
+        body = coin_plain(body.content.decode())
         return body[body.index('id="junk-total"') :].split("</p>")[0]
 
     assert "0 cp" in total({f"qty_{item.pk}": "3", f"qty_{torch.pk}": "4"})

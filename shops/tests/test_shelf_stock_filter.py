@@ -7,6 +7,7 @@ from django.utils import timezone
 from accounts.models import Membership
 from items.models import Item
 from ledger.services import Line, record
+from ledger.tests.helpers import coin_plain
 from player_characters.life import mark_dead
 from shops.models import Rotation, Shop, ShopStock
 from tests.html_utils import strip_tokens, visible_text
@@ -76,7 +77,7 @@ def test_fragment_shows_balance(login, view_url, club, shop, always_open, charac
     record(character, "award", [Line(coins=1000)])
     c = login(character.owner.user)
     stock_rows(shop, [(rope, 2)])
-    body = c.get(view_url("stock_fragment", club, shop.id)).content.decode()
+    body = coin_plain(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
     assert "Balance" in body
     assert "10 gp" in body
 
@@ -205,7 +206,9 @@ def test_after_purchase_balance_and_cue(login, view_url, club, shop, always_open
     c = login(character.owner.user)
 
     # Before buying: balance 1 gp 5 sp, affordable (need 0)
-    body = visible_text(c.get(view_url("stock_fragment", club, shop.id)))
+    body = visible_text(
+        coin_plain(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
+    )
     assert "1 gp 5 sp" in body
     assert "Need" not in body
 
@@ -215,7 +218,9 @@ def test_after_purchase_balance_and_cue(login, view_url, club, shop, always_open
     c.post(buy_url, {"quantity": 1, "expected_price": 100})
 
     # After buying: balance 5 sp, rope still in stock (1 left) but now unaffordable
-    body = visible_text(c.get(view_url("stock_fragment", club, shop.id)))
+    body = visible_text(
+        coin_plain(c.get(view_url("stock_fragment", club, shop.id)).content.decode())
+    )
     assert "5 sp" in body
     assert "Need 5 sp more" in body
 

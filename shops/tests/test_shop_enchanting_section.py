@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from items.tests.factories import ItemTagFactory, make_enchantment
+from ledger.tests.helpers import coin_plain
 from shops.enchant_lines import enchant_price
 from shops.models import ShopEnchantment
 
@@ -29,7 +30,7 @@ def _detail(c, club, shop):
 
 @pytest.mark.story("U218")
 def test_live_line_shows_in_section(login, player, club, shop, always_open, enchantment_line):
-    body = _detail(login(player), club, shop)
+    body = coin_plain(_detail(login(player), club, shop))
     assert "Enchanting" in body
     assert "Item +1" in body
     assert "Any non-magic item" in body
@@ -48,7 +49,7 @@ def test_sell_percent_override_rounds_up(
     enchantment_line.sell_percent = 150
     enchantment_line.save()
     assert enchant_price(enchantment_line) == 500
-    body = login(player).get(url("enchanting_fragment", club, shop.id)).content.decode()
+    body = coin_plain(login(player).get(url("enchanting_fragment", club, shop.id)).content.decode())
     assert "5 gp" in body
 
 
