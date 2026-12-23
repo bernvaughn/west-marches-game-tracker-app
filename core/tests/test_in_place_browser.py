@@ -67,6 +67,27 @@ def test_focus_falls_back_to_heading(viewport, transactional_db, live_server):
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_unkeyed_focus_forgets_old_key(viewport, transactional_db, live_server):
+    from playwright.sync_api import sync_playwright
+
+    body = '<div id="block"><button type="button" id="new" data-wm-focus-key="a">Buy</button></div>'
+    with sync_playwright() as pw:
+        browser, page = _open(pw, viewport, live_server, body)
+        page.focus("#old")
+        page.evaluate(
+            """() => { const b = document.createElement("button"); b.id = "plain";
+            document.getElementById("other").appendChild(b);
+            const blk = document.getElementById("block");
+            blk.setAttribute("hx-trigger", "go"); window.htmx.process(blk); }"""
+        )
+        page.focus("#plain")
+        page.evaluate("() => window.htmx.trigger(document.getElementById('block'), 'go')")
+        page.wait_for_function("() => document.getElementById('new') !== null")
+        assert page.evaluate("() => document.activeElement.id") == "plain"
+        browser.close()
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
 def test_other_block_swap_leaves_focus(viewport, transactional_db, live_server):
     from playwright.sync_api import sync_playwright
 

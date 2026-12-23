@@ -1,0 +1,3 @@
+summary = "After you buy in a shop, keyboard focus goes back to the item you bought, or to the stock list if it sold out."
+audience = "everyone"
+stories = ["U962"]
