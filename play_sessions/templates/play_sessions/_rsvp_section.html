@@ -1,5 +1,5 @@
 {% comment %}RSVP section for session detail page. Root element has id="rsvp-section".{% endcomment %}
-{% load character_tags %}
+{% load character_tags accounts_tags %}
 <div id="rsvp-section">
   {% if cancelled %}
   <div class="alert alert-warning mb-3" role="alert">
@@ -30,7 +30,7 @@
       <ul class="list-unstyled mb-0 mt-1">
         {% for member in members %}
         <li class="d-flex align-items-center gap-2">
-          {{ member.user.display_name|default:member.user.email }}
+          {% member_email member.user as m_email %}{% firstof member.user.display_name m_email member.user %}
           {% include "components/member_status.html" with status=member.status show_inactive=True %}
           {% with active_chars=member.active_characters %}
           {% if active_chars %}
@@ -64,7 +64,7 @@
       <select name="member" id="id_member" class="form-select" required>
         <option value="">-- Select member --</option>
         {% for member in members %}
-        <option value="{{ member.pk }}">{{ member.user.display_name|default:member.user.email }}{% if member.status == "new" %} (new){% elif member.status == "inactive" %} (inactive){% endif %}</option>
+        <option value="{{ member.pk }}">{% member_email member.user as m_email %}{% firstof member.user.display_name m_email member.user %}{% if member.active_characters %} — {% for c in member.active_characters %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}{% if member.status == "new" %} (new){% elif member.status == "inactive" %} (inactive){% endif %}</option>
         {% endfor %}
       </select>
     </div>
