@@ -68,6 +68,7 @@ def _fixture_html(
         script_tags = f"""
     <link rel="stylesheet" href="{COIN_SPINNER_CSS}">
     <link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+    <script src="/static/js/coin_units.js" defer></script>
     <script src="{COIN_SPINNER_JS}" defer></script>
     <script src="{CONTAINER_FANFARE_JS}" defer></script>
 """
@@ -613,6 +614,7 @@ def test_htmx_swap_builds_and_settles():
 <head><meta charset="utf-8"><title>htmx swap test</title>
 <link rel="stylesheet" href="{COIN_SPINNER_CSS}">
 <link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+<script src="/static/js/coin_units.js" defer></script>
 <script src="{COIN_SPINNER_JS}" defer></script>
 <script src="{CONTAINER_FANFARE_JS}" defer></script>
 <script src="{HTMX_JS}" defer></script>
@@ -664,6 +666,7 @@ def test_modal_waits_for_shown():
 <head><meta charset="utf-8"><title>Modal test</title>
 <link rel="stylesheet" href="{COIN_SPINNER_CSS}">
 <link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+<script src="/static/js/coin_units.js" defer></script>
 <script src="{COIN_SPINNER_JS}" defer></script>
 <script src="{CONTAINER_FANFARE_JS}" defer></script>
 </head>
@@ -726,6 +729,7 @@ def test_full_page_no_modal_starts_at_once():
 <head><meta charset="utf-8"><title>Full page test</title>
 <link rel="stylesheet" href="{COIN_SPINNER_CSS}">
 <link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+<script src="/static/js/coin_units.js" defer></script>
 <script src="{COIN_SPINNER_JS}" defer></script>
 <script src="{CONTAINER_FANFARE_JS}" defer></script>
 </head>
