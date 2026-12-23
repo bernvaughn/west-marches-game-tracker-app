@@ -114,6 +114,16 @@ def test_change_guest(club, session, game_master, player, other_player, login):
     assert (table.gm, table.gm_is_guest) == (other_player, True)
 
 
+def test_save_guest_with_the_same_guest_keeps_them(club, session, game_master, player, login):
+    table = _guest_table(session, player)
+    response = login(game_master).post(
+        _guest_url(club, session, table), {"guest": str(player.pk)}, follow=True
+    )
+    assert "Pick a player" not in response.content.decode()
+    table.refresh_from_db()
+    assert (table.gm, table.gm_is_guest) == (player, True)
+
+
 def test_remove_guest_hands_the_table_over(club, session, game_master, player, login):
     table = _guest_table(session, player)
     login(game_master).post(_guest_url(club, session, table), {"guest": ""})

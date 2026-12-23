@@ -73,8 +73,9 @@ class GuestForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.candidates = list(guest_candidates(session))
         people = list(self.candidates)
-        if current is not None and current.pk not in {u.pk for u in people}:
+        if current is not None:
             people.insert(0, current)
+            self.candidates.append(current)
         self.fields["guest"].choices = [("", "No guest, I take it over")] + [
             (str(u.pk), _label(u)) for u in people
         ]
