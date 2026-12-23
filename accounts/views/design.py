@@ -14,6 +14,18 @@ from ledger.coins import CoinsField
 from ..design_tokens import token_groups
 from ..permissions import site_admin_required
 
+_DECK_SAMPLE = [
+    ("done", "Fighting Style"),
+    ("done", "Weapon Mastery"),
+    ("now", "Skills"),
+    ("aside", "Second Wind"),
+    ("todo", "Feat"),
+    ("todo", "Tool"),
+    ("todo", "Language"),
+    ("todo", "Subclass"),
+    ("todo", "Spells"),
+]
+
 
 class DemoForm(forms.Form):
     name = forms.CharField(help_text="Shown on the character sheet.")
@@ -113,6 +125,7 @@ def design_reference(request):
         "sample_sort": sort_from_request(
             request, {"name": "name", "level": "level", "coins": "coins"}, "name"
         ),
+        "sample_deck": {"segments": [{"state": s, "label": n} for s, n in _DECK_SAMPLE]},
         "sprite_icons": [
             "plus-lg",
             "inbox",
