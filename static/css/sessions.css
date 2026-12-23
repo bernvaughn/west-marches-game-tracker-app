@@ -220,7 +220,7 @@
 
 .last-session-milestone-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; border-radius: .25rem; background: currentColor; color: var(--wm-surface); font-size: var(--wm-text-xxs); }
 .last-session-milestone.earned .last-session-milestone-badge { background: var(--wm-accent); color: var(--wm-on-accent); }
-.last-session-milestone.locked .last-session-milestone-badge { background: var(--wm-border); color: var(--wm-text-muted); }
+.last-session-milestone.locked .last-session-milestone-badge { background: var(--wm-surface); color: var(--wm-text-muted); }
 .last-session-new-badge { font-size: var(--wm-text-xxs); font-weight: 700; padding: .125rem .375rem; border-radius: .25rem; background: var(--wm-warning); color: var(--wm-on-accent); text-transform: uppercase; letter-spacing: .025em; }
 .last-session-next-milestone { font-size: var(--wm-text-xs); }
 @media print { .last-session { display: none !important; } }
@@ -325,6 +325,7 @@
   .wm-campaign-table .coming-up-list > li .coming-up-row { rotate: none; }
 }
 
+#dashboard-card-next_session .coming-up-row--next .btn-outline-success { --bs-btn-bg: var(--wm-surface); }
 /* Improved Initiative picker: tall tap targets on a phone. */
 @media (max-width: 575.98px) {
   .wm-initiative-label { min-height: var(--wm-size-touch); }
