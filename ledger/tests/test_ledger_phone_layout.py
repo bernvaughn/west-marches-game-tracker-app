@@ -53,3 +53,58 @@ def test_stack_rule_never_breaks_words():
     css = (CSS / "components.css").read_text()
     assert ".wm-stack-table td" in css
     assert "anywhere" not in css.split(".wm-stack-table td {", 1)[1].split("}", 1)[0]
+
+
+def _soup(client, url):
+    return BeautifulSoup(client.get(url).content.decode(), "html.parser")
+
+
+@pytest.fixture
+def full_ledger(character, game_master, item):
+    record(character, "award", [Line(item=item, quantity=1)], note="loot")
+    CharacterStatusChange.objects.create(character=character, kind="died", note="Fell")
+    DowntimePointEntry.objects.create(
+        character=character, delta=3, note="Attended", kind="award", created_by=game_master
+    )
+
+
+@pytest.mark.story("U904")
+def test_club_ledger_limits_rows_and_folds_lower_sections(club, game_master, login, full_ledger):
+    soup = _soup(login(game_master), reverse("ledger:index", args=[club.slug]))
+    bodies = soup.select("table.wm-data-table tbody")
+    assert len(bodies) == 3
+    assert all(b.get("data-wm-phone-limit") == "10" for b in bodies)
+    for section in (
+        soup.select_one("#points-section"),
+        soup.find("h2", string="Deaths and archives").parent,
+    ):
+        assert section.has_attr("data-wm-phone-fold")
+        assert section.find(recursive=False).name == "h2"
+    assert len(soup.select_one("#points-section").find_all(recursive=False)) == 2
+
+
+@pytest.mark.story("U904")
+@pytest.mark.parametrize("query", ["status_page=1", "points_kind=award", "points_page=1"])
+def test_folds_stay_open_after_a_reload_link(club, game_master, login, full_ledger, query):
+    soup = _soup(login(game_master), reverse("ledger:index", args=[club.slug]) + "?" + query)
+    status = soup.find("h2", string="Deaths and archives").parent
+    points = soup.select_one("#points-section")
+    if query.startswith("status"):
+        assert not status.has_attr("data-wm-phone-fold")
+    else:
+        assert not points.has_attr("data-wm-phone-fold")
+
+
+@pytest.mark.story("U904")
+def test_history_page_is_not_shortened(club, character, game_master, login, full_ledger):
+    r = login(game_master).get(reverse("ledger:character_history", args=[club.slug, character.pk]))
+    html = r.content.decode()
+    assert "data-wm-phone-limit" not in html
+    assert "data-wm-phone-fold" not in html
+
+
+@pytest.mark.story("U904")
+def test_club_ledger_keeps_its_controls(club, game_master, login, full_ledger):
+    html = login(game_master).get(reverse("ledger:index", args=[club.slug])).content.decode()
+    assert 'id="points-kind"' in html
+    assert reverse("ledger:index", args=[club.slug]) in html
