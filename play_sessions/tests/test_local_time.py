@@ -1,6 +1,6 @@
 """Session times in the reader's own time zone (U559)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +8,7 @@ from django.template import Context, Template
 from django.template.loader import render_to_string
 from django.test.client import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Club, Membership, User
 from play_sessions.models import PlaySession
@@ -142,7 +143,7 @@ def test_dashboard_shows_club_zone():
     user = _member(club, "carol@example.com", "Carol")
     membership = Membership.objects.get(user=user, club=club)
     Character.objects.create(club=club, owner=membership, name="Aria")
-    _session(club, datetime(2027, 6, 15, 18, 0, tzinfo=UTC), title="The Game")
+    _session(club, timezone.now() + timedelta(days=7), title="The Game")
     client = Client()
     client.force_login(user)
     url = reverse("accounts:player_dashboard", kwargs={"club_slug": club.slug})
