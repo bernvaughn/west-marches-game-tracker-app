@@ -207,8 +207,9 @@ def test_fanfare_appears_once(login, player, character, quest_a, quest_b, item, 
     c.post(_url("turn_in_all"))
     body = _body(c)
     assert body.count("data-fanfare") == 1
-    # Two coin-only rewards: 10 gp + 5 gp = 2 reveal items
-    assert body.count("data-wm-reveal-item") == 2
+    # Two coin-only rewards: no item cards, one coins card holding 10 gp + 5 gp
+    assert body.count("data-wm-reveal-item") == 0
+    assert body.count("data-wm-coins-cp=") == 1
 
 
 def test_fanfare_title_quests_list(login, player, character, quest_a, quest_b, item, give):
