@@ -1,0 +1,288 @@
+from datetime import timedelta
+from unittest import mock
+
+import pytest
+from django.core.exceptions import PermissionDenied
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts import review_inbox
+from accounts.models import Membership
+from accounts.review_inbox import InboxDecisionError
+from ledger.models import LedgerEntry
+from play_sessions.hooks_table_updates import SOURCE
+from play_sessions.models import (
+    PlayerRSVP,
+    PlaySession,
+    SessionTable,
+    SessionWrapup,
+    TableUpdate,
+)
+from play_sessions.table_updates import approve_update
+from play_sessions.tables import DRAFT, table_state
+from play_sessions.wrapup import WrapupData, WrapupError
+from player_characters.models import Character
+from player_items.models import PlayerNotice
+
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.story("U1003"),
+    pytest.mark.story("U995"),
+]
+
+Status = TableUpdate.Status
+
+
+@pytest.fixture
+def session(club):
+    return PlaySession.objects.create(
+        club=club, title="Night", starts_at=timezone.now() + timedelta(days=1)
+    )
+
+
+@pytest.fixture
+def guest(club):
+    from django.contrib.auth import get_user_model
+
+    user = get_user_model().objects.create_user("guest@example.com", "pw", display_name="Guest")
+    Membership.objects.create(user=user, club=club)
+    return user
+
+
+@pytest.fixture
+def chars(club, session, player, guest):
+    mine = Membership.objects.get(user=player, club=club)
+    theirs = Membership.objects.get(user=guest, club=club)
+    for member in (mine, theirs):
+        PlayerRSVP.objects.create(session=session, member=member, answer="yes")
+    return {
+        "aria": Character.objects.create(club=club, owner=mine, name="Aria"),
+        "gus": Character.objects.create(club=club, owner=theirs, name="Gus"),
+    }
+
+
+@pytest.fixture
+def table(session, guest):
+    return SessionTable.objects.create(session=session, gm=guest, gm_is_guest=True, name="Cellar")
+
+
+@pytest.fixture
+def update(table, guest, chars, item):
+    return TableUpdate.objects.create(
+        table=table,
+        source=TableUpdate.Source.GUEST,
+        proposed_by=guest,
+        payload={
+            "played": [chars["aria"].pk],
+            "characters": [
+                {
+                    "character_id": chars["aria"].pk,
+                    "xp": 300,
+                    "items": [{"item_id": item.pk, "quantity": 1}],
+                }
+            ],
+            "recap": "They won.",
+        },
+    )
+
+
+def url(club, update):
+    return reverse(
+        "play_sessions:table_update", args=[club.slug, update.table.session_id, update.pk]
+    )
+
+
+def post_data(chars, item, xp=450, **extra):
+    aria = chars["aria"].pk
+    data = {
+        f"c{aria}-played": "on",
+        f"c{aria}-xp": str(xp),
+        f"items_{aria}-TOTAL_FORMS": "1",
+        f"items_{aria}-INITIAL_FORMS": "0",
+        f"items_{aria}-MIN_NUM_FORMS": "0",
+        f"items_{aria}-MAX_NUM_FORMS": "20",
+        f"items_{aria}-0-item": str(item.pk),
+        f"items_{aria}-0-quantity": "2",
+        f"items_{chars['gus'].pk}-TOTAL_FORMS": "0",
+        f"items_{chars['gus'].pk}-INITIAL_FORMS": "0",
+        "recap": "They won big.",
+        "action": "approve",
+    }
+    data.update(extra)
+    return data
+
+
+def nothing_applied(table):
+    assert not SessionWrapup.objects.filter(table=table).exists()
+    assert not LedgerEntry.objects.exists()
+
+
+def test_gm_sees_the_update_in_the_wrapup_form(club, game_master, login, update, item):
+    response = login(game_master).get(url(club, update))
+    body = response.content.decode()
+    assert response.status_code == 200
+    assert 'value="300"' in body
+    assert item.name in body
+    assert "They won." in body
+    assert "Nothing reaches a character until you approve it." in body
+
+
+def test_approve_applies_the_edited_form(club, game_master, login, update, chars, item, table):
+    response = login(game_master).post(url(club, update), post_data(chars, item, xp=450))
+    assert response.status_code == 302
+    update.refresh_from_db()
+    wrapup = SessionWrapup.objects.get(table=table)
+    assert update.status == Status.APPLIED
+    assert update.decided_by == game_master
+    assert update.decided_at is not None
+    assert update.wrapup == wrapup
+    chars["aria"].refresh_from_db()
+    assert chars["aria"].xp == 450
+    assert LedgerEntry.objects.filter(character=chars["aria"]).exists()
+
+
+def test_approve_with_reward_for_the_guests_own_character(
+    club, game_master, login, update, chars, item
+):
+    gus = chars["gus"].pk
+    data = post_data(
+        chars,
+        item,
+        **{
+            f"c{gus}-played": "on",
+            f"c{gus}-xp": "100",
+            f"items_{gus}-TOTAL_FORMS": "0",
+        },
+    )
+    login(game_master).post(url(club, update), data)
+    update.refresh_from_db()
+    assert update.status == Status.APPLIED
+    chars["gus"].refresh_from_db()
+    assert chars["gus"].xp == 100
+
+
+def test_approve_agent_update_with_no_attendance(club, game_master, login, update, chars, item):
+    update.source = TableUpdate.Source.AGENT
+    update.proposed_by = None
+    update.save()
+    response = login(game_master).post(url(club, update), post_data(chars, item))
+    assert response.status_code == 302
+    update.refresh_from_db()
+    assert update.status == Status.APPLIED
+
+
+def test_failed_save_leaves_the_update_pending(
+    club, game_master, login, update, chars, item, table
+):
+    with mock.patch("play_sessions.table_updates.save_wrapup", side_effect=WrapupError("Nope.")):
+        response = login(game_master).post(url(club, update), post_data(chars, item))
+    assert response.status_code == 200
+    assert "Nope." in response.content.decode()
+    update.refresh_from_db()
+    assert update.status == Status.PENDING
+    nothing_applied(table)
+
+
+def test_send_back_needs_a_note(club, game_master, login, update, table):
+    response = login(game_master).post(url(club, update), {"action": "send_back", "note": "  "})
+    assert response.status_code == 200
+    assert "Write a note that says what to fix." in response.content.decode()
+    update.refresh_from_db()
+    assert update.status == Status.PENDING
+
+
+def test_send_back_returns_the_table_to_draft(club, game_master, login, update, table):
+    response = login(game_master).post(
+        url(club, update), {"action": "send_back", "note": "Fix the XP."}
+    )
+    assert response.status_code == 302
+    update.refresh_from_db()
+    assert update.status == Status.RETURNED
+    assert update.note == "Fix the XP."
+    assert table_state(table) == DRAFT
+    nothing_applied(table)
+
+
+def test_reject_applies_nothing(club, game_master, login, update, table):
+    response = login(game_master).post(url(club, update), {"action": "reject"})
+    assert response.status_code == 302
+    update.refresh_from_db()
+    assert update.status == Status.REJECTED
+    nothing_applied(table)
+
+
+@pytest.mark.parametrize("action", ["approve", "send_back", "reject"])
+def test_the_guest_cannot_decide_their_own_update(club, guest, login, update, action, table):
+    client = login(guest)
+    assert client.get(url(club, update)).status_code == 403
+    response = client.post(url(club, update), {"action": action, "note": "x"})
+    assert response.status_code == 403
+    update.refresh_from_db()
+    assert update.status == Status.PENDING
+    with pytest.raises(PermissionDenied):
+        approve_update(update, guest, WrapupData())
+
+
+def test_a_plain_player_gets_403(club, player, login, update):
+    assert login(player).get(url(club, update)).status_code == 403
+
+
+def test_other_club_gets_404(other_club, update, login):
+    from django.contrib.auth import get_user_model
+
+    gm = get_user_model().objects.create_user("x@example.com", "pw", display_name="X")
+    Membership.objects.create(user=gm, club=other_club, is_game_master=True)
+    response = login(gm).get(url(other_club, update))
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(("action", "word"), [("send_back", "sent back"), ("reject", "rejected")])
+def test_proposer_gets_a_notice_with_the_note(
+    club, game_master, login, update, guest, action, word
+):
+    login(game_master).post(url(club, update), {"action": action, "note": "Check loot."})
+    notice = PlayerNotice.objects.get(membership__user=guest)
+    assert f"was {word}." in notice.text
+    assert "Check loot." in notice.text
+
+
+def test_approve_notifies_the_proposer(club, game_master, login, update, chars, item, guest):
+    login(game_master).post(url(club, update), post_data(chars, item))
+    notice = PlayerNotice.objects.get(membership__user=guest)
+    assert "was approved." in notice.text
+
+
+def test_a_second_decision_changes_nothing(club, game_master, login, update):
+    client = login(game_master)
+    client.post(url(club, update), {"action": "reject", "note": "No."})
+    client.post(url(club, update), {"action": "send_back", "note": "Later."})
+    update.refresh_from_db()
+    assert update.status == Status.REJECTED
+    assert update.note == "No."
+    assert PlayerNotice.objects.count() == 1
+    assert "Rejected" in client.get(url(club, update)).content.decode()
+
+
+def test_inbox_lists_and_rejects(club, game_master, guest, update, rf):
+    request = rf.get("/")
+    request.club = club
+    request.user = game_master
+    items = SOURCE.items(request)
+    assert [i.item_key for i in items] == [str(update.pk)]
+    assert items[0].open_url == url(club, update)
+    assert "Aria" in SOURCE.preview(request, str(update.pk))
+    with pytest.raises(InboxDecisionError):
+        SOURCE.decide(request, str(update.pk), "approve", "")
+    assert SOURCE.decide(request, str(update.pk), "reject", "why") == "Update rejected."
+    update.refresh_from_db()
+    assert update.status == Status.REJECTED
+    assert update.note == "why"
+    request.user = guest
+    assert SOURCE.items(request) == []
+
+
+def test_source_is_registered():
+    from accounts.review_inbox import _sources
+
+    assert _sources["table_updates"] is SOURCE
+    assert review_inbox.register(SOURCE) is SOURCE

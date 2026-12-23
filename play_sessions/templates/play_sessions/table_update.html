@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load once %}
+{% block title %}Review a table update - {{ club.name }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Review a table update" back_url=back_url back_label="Back to "|add:session.title %}
+
+<p>{{ proposer }} sent this update for {{ table.label }} ({{ update.get_source_display }}), {{ update.created|timesince }} ago.</p>
+
+{% if not pending %}
+<div class="alert alert-info" role="status">
+  <strong>{{ update.get_status_display }}</strong>{% if update.decided_by %} by {{ update.decided_by.display_name }}{% endif %}{% if update.decided_at %} on {{ update.decided_at|date:"DATETIME_FORMAT" }}{% endif %}.
+  {% if update.note %}<br>Note: {{ update.note }}{% endif %}
+</div>
+<p><a class="btn btn-outline-secondary" href="{{ wrapup_url }}">Open the table's wrap-up</a></p>
+{% else %}
+<p>Nothing reaches a character until you approve it.</p>
+
+<form method="post" class="wm-form" data-submit-once>
+  {% csrf_token %}{% once_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="{{ form.xp_all.id_for_label }}">{{ form.xp_all.label }}</label>
+      {{ form.xp_all }}{{ form.xp_all.errors }}
+    </div>
+    {% if form.points_all %}
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="{{ form.points_all.id_for_label }}">{{ form.points_all.label }}</label>
+      {{ form.points_all }}{{ form.points_all.errors }}
+    </div>
+    {% endif %}
+  </div>
+
+  {% for row in form.rows %}
+  <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}">
+    <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span></legend>
+    <div class="row g-2">
+      <div class="col-12">
+        <div class="form-check">
+          {{ row.played }}
+          <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>
+        </div>
+      </div>
+      {% if row.is_played %}
+      <div class="col-12 col-md-6">
+        <label class="form-label">Coins</label>
+        {{ row.coins }}{{ row.coins.errors }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ row.xp.id_for_label }}">XP</label>
+        {{ row.xp }}{{ row.xp.errors }}
+      </div>
+      {% if row.points %}
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ row.points.id_for_label }}">Points</label>
+        {{ row.points }}{{ row.points.errors }}
+      </div>
+      {% endif %}
+      <div class="col-12">
+        {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
+      </div>
+      {% else %}
+      <div hidden>
+        {{ row.coins }}{{ row.xp }}{% if row.points %}{{ row.points }}{% endif %}{{ row.formset.management_form }}
+      </div>
+      {% endif %}
+    </div>
+  </fieldset>
+  {% endfor %}
+
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.recap.id_for_label }}">Recap</label>
+    {{ form.recap }}{{ form.recap.errors }}
+  </div>
+
+  {% if form.locations %}
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-8">
+      <fieldset>
+        <legend class="form-label fs-6">{{ form.locations.label }}</legend>
+        {{ form.locations }}{{ form.locations.errors }}
+      </fieldset>
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="{{ form.credit_kind.id_for_label }}">{{ form.credit_kind.label }}</label>
+      {{ form.credit_kind }}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="mb-3">
+    <label class="form-label" for="{{ note_form.note.id_for_label }}">{{ note_form.note.label }}</label>
+    {{ note_form.note }}{{ note_form.note.errors }}
+    <div class="form-text">{{ note_form.note.help_text }}</div>
+  </div>
+
+  <div class="alert alert-info" aria-live="polite">{{ give_text }}</div>
+
+  {% include "components/save_bar_open.html" %}
+    <button class="btn btn-primary" type="submit" name="action" value="approve">Approve and apply</button>
+    <button class="btn btn-outline-secondary" type="submit" name="action" value="send_back">Send back</button>
+    <button class="btn btn-outline-danger" type="submit" name="action" value="reject">Reject</button>
+  {% include "components/save_bar_close.html" %}
+</form>
+{% endif %}
+{% endblock %}
