@@ -33,13 +33,7 @@
 </div>
 <div class="wm-shop-toolbar">
   {% if rows %}
-    {% if view_mode == "shelves" %}
-  <a class="btn btn-outline-secondary wm-shelf-view-switch" href="{% url 'shops:detail' club.slug shop.id %}?view=table" role="button">Show table</a>
-  <span class="wm-shop-status" role="status">Showing shelves</span>
-    {% else %}
-  <a class="btn btn-outline-secondary wm-shelf-view-switch" href="{% url 'shops:detail' club.slug shop.id %}?view=shelves" role="button">Show shelves</a>
-  <span class="wm-shop-status" role="status">Showing table</span>
-    {% endif %}
+    {% include "shops/browse/_view_switch.html" %}
   {% endif %}
   <a class="btn btn-outline-secondary wm-shop-sell-jump" href="#your-inventory">Sell</a>
   {% if rows|length >= 10 %}

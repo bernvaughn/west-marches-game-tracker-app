@@ -5,6 +5,7 @@ from django.db.models import prefetch_related_objects
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -49,7 +50,7 @@ from shops.services import open_shops as open_shops
 from shops.shelves import group_rows
 from shops.street_kinds import street_kind_enabled
 from shops.town import KINDS, STREET_ROW, slot_gap, town_lots, town_places
-from shops.view_mode import DEFAULT_VIEW, SHELVES, current_view, remember_view
+from shops.view_mode import DEFAULT_VIEW, SHELVES, chosen_view, current_view, remember_view
 
 MAX_RECENT_SHOPS = 10
 
@@ -561,6 +562,13 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         context["view_mode"] = view_mode
         response = render(request, "shops/browse/_stock.html", context)
+        if chosen_view(request) and rows:
+            switch = render_to_string(
+                "shops/browse/_view_switch.html",
+                {"club": self.club, "shop": shop, "view_mode": view_mode, "oob": True},
+                request=request,
+            )
+            response.content += switch.encode(response.charset)
         return remember_view(request, response)
 
 
