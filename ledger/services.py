@@ -7,6 +7,7 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
+from core import request_memo
 from core.request_memo import memo
 from core.services import BaseService, ClubScopedService
 
@@ -224,6 +225,23 @@ def coin_balance(character):
     if getattr(character, "pk", None) is None:
         return _service.coin_balance(character)
     return memo(("coin_balance", character.pk), lambda: _service.coin_balance(character))
+
+
+def prime_coin_balances(characters):
+    """Store the coin total of each character in the request memo with one grouped query."""
+    if not request_memo.is_active():
+        return
+    todo = [c for c in characters if c.pk and not request_memo.has(("coin_balance", c.pk))]
+    if not todo:
+        return
+    rows = (
+        LedgerLine.objects.filter(entry__character__in=todo)
+        .values("entry__character_id")
+        .annotate(t=Sum("coins"))
+    )
+    totals = {r["entry__character_id"]: r["t"] for r in rows}
+    for c in todo:
+        memo(("coin_balance", c.pk), lambda c=c: totals.get(c.pk) or 0)
 
 
 def item_quantities(character):
