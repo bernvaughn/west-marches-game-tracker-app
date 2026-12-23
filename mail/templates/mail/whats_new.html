@@ -1,0 +1,25 @@
+{% extends "mail/base.html" %}
+
+{% block heading %}
+<h1 class="wm-email-heading" style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;line-height:1.3;color:#2b2622;margin:0 0 16px 0;">
+  What's new in {{ club.name }}
+</h1>
+{% endblock %}
+
+{% block content %}
+{% if new %}
+<h2 style="font-size:18px;margin:16px 0 8px 0;color:#2b2622;">New</h2>
+<ul style="margin:0 0 16px 0;padding-left:20px;">
+{% for e in new %}  <li style="margin:0 0 4px 0;"><strong>{{ e.name }}</strong>: {{ e.line }}</li>
+{% endfor %}</ul>
+{% if new_more %}<p style="margin:0 0 16px 0;">and {{ new_more }} more</p>{% endif %}
+{% endif %}
+{% if ending %}
+<h2 style="font-size:18px;margin:16px 0 8px 0;color:#2b2622;">Ending soon</h2>
+<ul style="margin:0 0 16px 0;padding-left:20px;">
+{% for e in ending %}  <li style="margin:0 0 4px 0;"><strong>{{ e.name }}</strong>: {{ e.line }}</li>
+{% endfor %}</ul>
+{% if ending_more %}<p style="margin:0 0 16px 0;">and {{ ending_more }} more</p>{% endif %}
+{% endif %}
+{% include "mail/email/_button.html" with href=town_url label="Open the Town" %}
+{% endblock %}

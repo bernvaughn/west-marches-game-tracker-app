@@ -93,6 +93,7 @@ def unsubscribe_extra(kind: str):
         "cancel": "session cancellation notices",
         "change": "session change notices",
         "newsletter": "newsletter emails",
+        "digest": "what's-new emails",
         "reward_request": "session and reward notices",
     }
     display = kind_names.get(kind, kind)
