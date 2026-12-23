@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+{% block title %}{{ card.feature.name }} · Choices for {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Your choices" back_url=card_url back_label="Back to the card" subtitle=card.feature.name %}
+<div class="wm-choices">
+  {% include "components/form_error_summary.html" %}
+  {% if block_reason %}
+  {% include "components/alert.html" with level="warning" title="You cannot make choices now" text=block_reason %}
+  {% elif not levels and not waiting %}
+  <p>Every pick on this card is made. <a href="{{ long_url }}">See all choices</a></p>
+  {% endif %}
+  {% if levels or waiting %}
+  <form method="post" class="wm-choices-form">
+  {% csrf_token %}
+  <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">Save</button>
+  {% for group in levels %}
+  <div class="wm-choices-grid">
+    {% for card in group.cards %}{% include "character_build/_choice_card.html" %}{% endfor %}
+  </div>
+  {% endfor %}
+  {% for card in waiting %}
+  <details class="wm-choices-waiting-row" open>
+    <summary>{{ card.summary }}</summary>
+    {% include "character_build/_choice_card.html" %}
+  </details>
+  {% endfor %}
+  {% if has_inputs %}
+  {% include "components/save_bar_open.html" %}
+  <button type="submit" class="btn btn-primary">Save</button>
+  <a href="{{ card_url }}">Back to the card</a>
+  {% include "components/save_bar_close.html" %}
+  {% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
