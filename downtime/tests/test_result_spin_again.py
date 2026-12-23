@@ -1,4 +1,4 @@
-"""U1017: the result pop-up offers a paid "Spin again" only when the character can pay."""
+"""U1018: the result pop-up offers a paid "Spin again" only when the character can pay."""
 
 import pytest
 from django.urls import reverse
@@ -7,7 +7,7 @@ from downtime import services
 from downtime.models import DowntimePointEntry, DowntimeResult
 from ledger.models import LedgerEntry
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1017")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1018")]
 
 
 def url(name, club, *args):
