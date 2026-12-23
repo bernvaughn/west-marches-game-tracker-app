@@ -82,7 +82,7 @@ def test_old_shop_is_not_new(club, visited):
 
 @pytest.mark.parametrize(
     "days,label",
-    [(0, "Ends today"), (1, "Ends tomorrow"), (6, "Ends in 6 days")],
+    [(0, "Ends today"), (1, "Ends tomorrow"), (7, "Ends in 7 days")],
 )
 def test_ending_labels(club, visited, days, label):
     make_shop(club, "Closing Shop", -30, days)
@@ -98,8 +98,8 @@ def test_ending_labels(club, visited, days, label):
         assert f', {label}"' in lot
 
 
-def test_seven_days_gives_no_ending_badge(club, visited):
-    make_shop(club, "Far Shop", -30, 7)
+def test_eight_days_gives_no_ending_badge(club, visited):
+    make_shop(club, "Far Shop", -30, 8)
     body = visited.get(town(club)).content.decode()
     lot = lot_html(body, "Far Shop")
     assert badge_texts(lot) == []
@@ -189,3 +189,14 @@ def test_badged_lots_fit_their_street_row(club, player, live_server):
                 context.close()
         finally:
             browser.close()
+
+
+@pytest.mark.story("U1024")
+def test_never_visited_member_sees_new_since_joining(club, player, login):
+    Membership.objects.filter(user=player, club=club).update(last_seen=None)
+    Membership.objects.filter(user=player, club=club).update(
+        created=timezone.now() - timedelta(days=10)
+    )
+    make_shop(club, "Fresh Shop", -1)
+    lot = lot_html(login(player).get(town(club)).content.decode(), "Fresh Shop")
+    assert badge_texts(lot) == ["new"]

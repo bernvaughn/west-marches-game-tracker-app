@@ -7,7 +7,7 @@ from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils.formats import date_format
 
-ENDING_DAYS = 6
+ENDING_DAYS = 7
 
 
 @dataclass(frozen=True)
@@ -61,14 +61,26 @@ def _is_new(opened, since):
     return opened is not None and since is not None and opened > since
 
 
-def badge(opened, ends, since, today):
-    """The badge for one thing, or None. Ending wins over New. `since` is a club-local date."""
+def since_day(membership, club):
+    """Club-local day that New counts from: the last visit, else the join day. None: no member."""
+    if membership is None:
+        return None
+    from accounts.activity import last_visit_before_today
+
+    return local_day(club, last_visit_before_today(membership, club) or membership.created)
+
+
+def badge(opened, ends, since, today, done=False):
+    """The badge for one thing, or None. Ending wins over New. `since` is a club-local date.
+
+    `done` is a thing the character finished and cannot repeat: it never shows New.
+    """
     if isinstance(since, datetime):
         raise TypeError("since must be a club-local date; convert it with local_day()")
     label = _ending_label(ends, today)
     if label:
         return Badge("ending", label)
-    if _is_new(opened, since):
+    if not done and _is_new(opened, since):
         return Badge("new", "New")
     return None
 

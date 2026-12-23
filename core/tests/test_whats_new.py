@@ -6,7 +6,7 @@ import pytest
 from django.template.loader import render_to_string
 
 from accounts.features import set_feature
-from core.whats_new import Badge, badge, collect, local_day, opened_on, shop_windows
+from core.whats_new import Badge, badge, collect, local_day, opened_on, shop_windows, since_day
 from downtime.models import DowntimeAction
 from quests.models import Quest
 from shops.models import Rotation, Shop
@@ -26,8 +26,8 @@ def d(day):
         (d(9), None, d(8), ("new", "New")),
         (d(8), None, d(8), None),
         (d(9), None, None, None),
-        (d(1), d(16), d(8), ("ending", "Ends in 6 days")),
-        (d(1), d(17), d(8), None),
+        (d(1), d(17), d(8), ("ending", "Ends in 7 days")),
+        (d(1), d(18), d(8), None),
         (d(1), d(11), d(8), ("ending", "Ends tomorrow")),
         (d(1), d(10), d(8), ("ending", "Ends today")),
         (d(9), d(12), d(8), ("ending", "Ends in 2 days")),
@@ -139,3 +139,23 @@ def test_partial_renders_text_and_hidden_prefix():
     assert "Status:" in html
     assert "Ends today" in html
     assert render_to_string("core/_whats_new_badge.html", {"badge": None}).strip() == ""
+
+
+@pytest.mark.story("U1024")
+def test_done_thing_has_no_new_but_keeps_ending():
+    assert badge(d(9), None, d(8), TODAY, done=True) is None
+    assert badge(d(9), d(12), d(8), TODAY, done=True).label == "Ends in 2 days"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1024")
+def test_since_day_falls_back_to_join_day(club, player):
+    from accounts.models import Membership
+
+    membership = Membership.objects.get(user=player, club=club)
+    Membership.objects.filter(pk=membership.pk).update(
+        created=datetime(2026, 3, 2, 12, tzinfo=UTC), last_seen=None, seen_before_today=None
+    )
+    membership.refresh_from_db()
+    assert since_day(membership, club) == d(2)
+    assert since_day(None, club) is None
