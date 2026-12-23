@@ -1087,7 +1087,7 @@ def describe_index(ctx) -> dict[str, Any]:
         for name, spec in TOPICS.items()
         if _topic_off(ctx, name) is None
     ]
-    if ctx.guest_table_ids is not None:
+    if getattr(ctx, "guest_table_ids", None) is not None:
         out["topics"] = [t for t in out["topics"] if t["tools"]]
     out["how_to"] = INDEX_HOW_TO
     return out

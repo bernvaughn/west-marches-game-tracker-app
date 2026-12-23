@@ -78,7 +78,7 @@ def tool_refusal(ctx, name: str, arguments: dict | None = None) -> str | None:
         message = feature_off_message(ctx.club, feature)
         if message is not None:
             return message
-    if ctx.guest_table_ids is None:
+    if getattr(ctx, "guest_table_ids", None) is None:
         return None
     if name not in GUEST_TOOLS:
         return (
