@@ -11,6 +11,7 @@
   <span class="sessions-month">{{ month_name }} {{ year }}</span>
   <a class="sessions-nav-link" href="?month={{ grid.next_month }}" aria-label="Next month">&rsaquo;</a>
 </div>
+<p class="text-muted small mb-2">Times are in {{ zone_name }}.</p>
 {% include "play_sessions/_coming_up.html" with coming_up=coming_up first_month=first_month club=club membership=membership can_manage_sessions=False %}
 {% if show_month_link %}
 <p class="coming-up-show-month">
@@ -24,7 +25,7 @@
 </div>
 {% include "components/card_open.html" with title="Calendar feed" %}
   <p class="text-muted small">
-    Subscribe to this club's sessions in your calendar app. Times are UTC.
+    Subscribe to this club's sessions in your calendar app. Your calendar app shows each session in your own time.
   </p>
   <textarea class="form-control form-control-sm font-monospace text-break mb-2" rows="3" readonly aria-label="Calendar feed link" data-select-on-focus>{{ feed_url }}</textarea>
   <a href="{{ webcal_url }}" class="btn btn-sm btn-outline-secondary">
