@@ -9,7 +9,9 @@ from ledger.coins import CoinsField
 from ledger.parcels import parcel_prefill
 from ledger.services import Line
 from map.models import Location, LocationCredit
+from play_sessions.models import SessionAttendance
 from play_sessions.services_attendance import attendance_rows
+from play_sessions.tables import default_table
 from play_sessions.wrapup import WrapupData
 from player_characters.forms import BaseItemLineFormSet, ItemLineForm
 
@@ -83,8 +85,10 @@ class WrapupForm(forms.Form):
     xp_all = forms.IntegerField(min_value=0, required=False, label="XP for everyone who played")
     recap = forms.CharField(widget=forms.Textarea(attrs={"rows": 5}), required=False)
 
-    def __init__(self, data=None, *, session, club, parcel=None):
-        super().__init__(data, initial={"recap": session.recap})
+    def __init__(self, data=None, *, session, club, parcel=None, table=None):
+        self.table = table or default_table(session)
+        recap = self.table.recap or (session.recap if self.table.is_default else "")
+        super().__init__(data, initial={"recap": recap})
         self.session = session
         self.club = club
         self.formsets = {}
@@ -125,9 +129,16 @@ class WrapupForm(forms.Form):
 
         self.characters = {}
         self.marked = False
+        self.items = items
+        self.factory = factory
+        self.line_initial = line_initial
+        self.prefill = prefill
+        elsewhere = self._seated_elsewhere()
         for group in attendance_rows(session, club):
             for entry in group["characters"]:
                 char = entry["character"]
+                if char.pk in elsewhere:
+                    continue
                 self.marked = self.marked or bool(entry["checked"])
                 pk = char.pk
                 self.characters[pk] = char
@@ -151,6 +162,60 @@ class WrapupForm(forms.Form):
                     form_kwargs={"items": items, "club": club, "allow_enchanted": True},
                 )
                 self.rows.append(WrapupRow(char, group["player_name"], self))
+
+    def _seated_elsewhere(self):
+        """Pks of characters who played at another table of this session."""
+        rows = SessionAttendance.objects.filter(session=self.session, played=True)
+        if self.table.is_default:
+            rows = rows.exclude(table__isnull=True).exclude(table=self.table)
+        else:
+            rows = rows.exclude(table=self.table)
+        return set(rows.values_list("character_id", flat=True))
+
+    def initial_from_payload(self, payload):
+        """Fill an unbound form from a table update payload."""
+        played = set(payload.get("played", []))
+        for pk in self.characters:
+            if pk in played:
+                self.fields[f"c{pk}-played"].initial = True
+        recap = payload.get("recap")
+        if recap is not None:
+            self.initial["recap"] = recap
+        for entry in payload.get("characters", []):
+            pk = entry.get("character_id")
+            if pk not in self.characters:
+                continue
+            if entry.get("xp"):
+                self.fields[f"c{pk}-xp"].initial = entry["xp"]
+            if entry.get("points") and self.points_on:
+                self.fields[f"c{pk}-points"].initial = entry["points"]
+            if entry.get("coins_cp"):
+                self.fields[f"c{pk}-coins"].initial = entry["coins_cp"]
+            wanted = {
+                line["item_id"]: line["quantity"]
+                for line in entry.get("items", [])
+                if line.get("item_id") is not None
+            }
+            found = {i.pk: i for i in self.items.filter(pk__in=wanted)}
+            initial = [
+                {"item": found[item_pk], "quantity": qty}
+                for item_pk, qty in wanted.items()
+                if item_pk in found
+            ]
+            if initial:
+                self.formsets[pk] = self.factory(
+                    None,
+                    prefix=f"items_{pk}",
+                    initial=initial,
+                    form_kwargs={
+                        "items": self.items,
+                        "club": self.club,
+                        "allow_enchanted": True,
+                    },
+                )
+        self.marked = self.marked or bool(played & set(self.characters))
+        self._bound_fields_cache = {}
+        self.rows = [WrapupRow(row.character, row.player_name, self) for row in self.rows]
 
     def clean(self):
         cleaned = super().clean()
