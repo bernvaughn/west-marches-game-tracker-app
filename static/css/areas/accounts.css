@@ -646,9 +646,10 @@
   }
 }
 
-/* Review inbox: row actions, full-width list, no key hint on touch screens. */
+/* Review inbox: row actions, full-width list, no key hints or shortcut letters on touch screens. */
 @media (hover: none) and (pointer: coarse) {
-  .wm-key-hint {
+  .wm-key-hint,
+  .wm-shortcut-key {
     display: none;
   }
 }

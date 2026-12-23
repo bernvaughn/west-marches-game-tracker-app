@@ -138,6 +138,8 @@ FEATURES_BY_KEY: dict[str, Feature] = {f.key: f for f in FEATURES}
 
 
 TOWN_URL_NAME = "shops:index"
+# URL namespaces gated only by the owner plan (no club switch): namespace -> plan key.
+PLAN_GATED_NAMESPACES = {"agent_access": "agent_access"}
 TOWN_FEATURES = ("shops", "quests", "downtime", "map", "graveyard", "goals")
 
 
@@ -273,6 +275,12 @@ def town_enabled(club) -> bool:
 def url_enabled(club, url_name: str) -> bool:
     if url_name == TOWN_URL_NAME:
         return town_enabled(club)
+    plan_key = PLAN_GATED_NAMESPACES.get(url_name.partition(":")[0]) if ":" in url_name else None
+    if plan_key is not None and club is not None:
+        from . import plan_limits
+
+        if not plan_limits.plan_allows(club, plan_key):
+            return False
     key = feature_for_url_name(url_name)
     return key is None or feature_enabled(club, key)
 
