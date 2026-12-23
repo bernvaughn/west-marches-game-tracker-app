@@ -138,10 +138,12 @@
   </div>
   {% endif %}{% endfor %}
 
+{% include "components/save_bar_open.html" %}
   <div class="wm-form-actions">
     <button class="btn btn-primary" type="submit" data-wm-tooltip title="Award the coins and items to every ticked character.">Award Loot</button>
     <a class="btn btn-outline-secondary" href="{% url 'characters:index' club_slug=club.slug %}">Cancel</a>
   </div>
+{% include "components/save_bar_close.html" %}
 </form>
 <script src="{% static 'js/check_all.js' %}" defer></script>
 <script src="{% static 'js/bulk_award.js' %}" defer></script>
