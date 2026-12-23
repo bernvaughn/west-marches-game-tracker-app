@@ -90,11 +90,11 @@ def test_bad_runners_are_refused(club, session, game_master, club_admin, player,
 def test_candidates_leave_out_gms_admins_and_players_with_a_table(
     club, session, game_master, club_admin, player, other_player
 ):
-    assert list(guest_candidates(session)) == sorted(
+    assert guest_candidates(session) == sorted(
         [player, other_player], key=lambda u: (u.display_name, u.pk)
     )
     _guest_table(session, player)
-    assert list(guest_candidates(session)) == [other_player]
+    assert guest_candidates(session) == [other_player]
 
 
 def test_add_form_shows_who_runs_it(club, session, game_master, player, login):
