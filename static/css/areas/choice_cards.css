@@ -53,12 +53,12 @@
 }
 
 .wm-deck-card__back:nth-of-type(1) {
-  inset: var(--wm-space-1) calc(-1 * var(--wm-space-1)) calc(-1 * var(--wm-space-1)) var(--wm-space-1);
+  inset: 0 calc(-1 * var(--wm-space-1)) calc(-1 * var(--wm-space-1)) 0;
 }
 
 .wm-deck-card__back:nth-of-type(2) {
   z-index: -2;
-  inset: var(--wm-space-2) calc(-1 * var(--wm-space-2)) calc(-1 * var(--wm-space-2)) var(--wm-space-2);
+  inset: 0 calc(-1 * var(--wm-space-2)) calc(-1 * var(--wm-space-2)) 0;
 }
 
 .wm-deck-card__source {

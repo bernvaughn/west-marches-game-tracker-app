@@ -7,7 +7,7 @@
 <section id="component-choice-deck-card" class="wm-section">
   <h3>choice_deck_card</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/choice_deck_card.html" with source="Fighter" name="Fighting Style" line="Pick a way of fighting that suits you." count_text="Pick 1 of 4" heading_level=4 %}{% endverbatim %}</pre>
-  <div class="wm-card">
+  <div class="wm-card"><div class="wm-card-body">
     <p class="mb-0">Alice the Bold, Fighter 1</p>
     <h4>Your choices</h4>
     {% include "components/choice_progress.html" with segments=sample_deck.segments position=3 total=9 %}
@@ -28,5 +28,5 @@
       </div>
     </div>
     {% include "components/save_bar_open.html" %}<button type="button" class="btn btn-outline-secondary">Decide later</button><a class="btn btn-primary" href="#component-choice-deck-card">Open this card</a>{% include "components/save_bar_close.html" %}
-  </div>
+  </div></div>
 </section>
