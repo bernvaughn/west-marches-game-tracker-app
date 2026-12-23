@@ -53,7 +53,7 @@ def _page(login, player, club, copy):
 
 
 def _ac_cell(html):
-    match = re.search(r"<dt>AC</dt><dd>(\d+)</dd>", html)
+    match = re.search(r"<dt>AC\s*(?:<span.*?</span></span>)?\s*</dt><dd>(\d+)</dd>", html)
     assert match is not None
     return match.group(1)
 
