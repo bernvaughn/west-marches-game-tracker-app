@@ -312,8 +312,10 @@
   }
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     init(evt.detail.target || document);
+    if (evt.target && evt.target !== evt.detail.target) init(evt.target);
   });
   document.body.addEventListener("htmx:afterSettle", function (evt) {
     init(evt.detail.target || document);
+    if (evt.target && evt.target !== evt.detail.target) init(evt.target);
   });
 })();
