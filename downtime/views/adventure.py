@@ -218,7 +218,9 @@ class ContinueAdventureView(ClubContextMixin, CharacterContextMixin, View):
         try:
             choice_id = int(request.POST["choice_id"])
         except (KeyError, ValueError):
-            messages.error(request, "Invalid choice ID.")
+            messages.error(
+                request, "That choice did not go through. Pick one of the choices again."
+            )
             return HttpResponseRedirect(
                 reverse("downtime:adventure_continue", args=[request.club.slug, pk])
             )

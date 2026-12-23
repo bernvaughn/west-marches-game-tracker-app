@@ -383,8 +383,8 @@ def magic_request(request, club_slug, character_pk, slot_pk):
             description = form.cleaned_data["description"]
             try:
                 request_item_for_slot(slot, name, description, request.user)
-            except RequestPending:
-                flash.error(request, "A pending request already exists for this slot.")
+            except RequestPending as exc:
+                flash.error(request, str(exc))
                 if is_htmx(request):
                     return hx_response(refresh=True)
                 return redirect(

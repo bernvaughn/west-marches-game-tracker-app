@@ -46,7 +46,9 @@ def rsvp_set(request, club_slug, pk):
     # Validate form
     form = RsvpForm(request.POST, club=session.club)
     if not form.is_valid():
-        return HttpResponseBadRequest("Invalid RSVP answer.")
+        return HttpResponseBadRequest(
+            "Your RSVP did not save. Reload the page and pick your answer again."
+        )
 
     answer = form.cleaned_data["answer"]
     target_member = form.cleaned_data.get("member") or membership
