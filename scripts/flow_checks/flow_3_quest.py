@@ -777,13 +777,15 @@ def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[
     )
     if not fan.count():
         return
-    items = page.locator("[data-wm-reveal-item]")
+    items = page.locator("[data-fanfare] .wm-reward-card")
 
     def rows_visible() -> bool:
         return items.count() > 0 and all(i.is_visible() for i in items.all())
 
     def row_labels() -> list[str]:
-        return [i.evaluate("e => e.lastChild.textContent.trim()") for i in items.all()]
+        names = page.locator("[data-fanfare] .wm-reward-card__name").all_inner_texts()
+        coins = page.locator("[data-fanfare] [data-wm-coins-text]").all_inner_texts()
+        return [n.strip() for n in names] + [c.strip().lstrip("+") for c in coins]
 
     revealed = wait_until(rows_visible, 10)
     w.ck(
@@ -997,7 +999,7 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     toast = w.toast_text()
     w.ck(f"modal turn-in toast: {PELTS}", expected_toast, toast, toast == expected_toast)
     # Single-quest celebration on the board.
-    check_celebration(w, PELTS, [PELTS], [pelts_reward, "1 Healing potion"])
+    check_celebration(w, PELTS, [PELTS], ["Healing potion", pelts_reward])
 
     # Details: the quest page the row links to (a click on the row opens the modal).
     if quest_match:
@@ -1184,7 +1186,7 @@ def check_turn_in_all(w: Walker) -> int:
         toast,
         expected_toast in toast,
     )
-    check_celebration(w, "turn in all", [MAPS, TORCHES], ["5 gp", "3 gp"])
+    check_celebration(w, "turn in all", [MAPS, TORCHES], ["8 gp"])
     new_problems = w.rec.since(mark)
     w.ck(
         "turn in all section clean",

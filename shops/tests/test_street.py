@@ -125,9 +125,11 @@ def test_empty_building_and_position_save_defaults(login, club_admin, club, shop
     assert (shop.building, shop.street_position) == ("general_store", 0)
 
 
-def test_base_links_shops_css_after_agent_css(login, player, club):
+def test_shops_page_links_shops_css_and_not_agent_css(login, player, club):
     body = login(player).get(street_url(club)).content.decode()
-    assert body.index("css/areas/agent.css") < body.index("css/areas/shops.css")
+    assert "areas/shops.css" in body or "bundles/area-shops.css" in body
+    assert "areas/agent.css" not in body
+    assert "bundles/area-agent.css" not in body
 
 
 def test_seed_demo_twice():

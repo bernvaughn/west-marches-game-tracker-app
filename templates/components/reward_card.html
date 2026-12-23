@@ -1,7 +1,8 @@
 {% comment %}reward_card: one reward in a reveal grid. Two variants in one file.
    Item card (an <li> for <ul class="wm-reward-grid"> inside [data-wm-reveal] inside [data-fanfare]):
      item (optional Item), qty (default 1; "x3" shows above 1),
-     name, symbol, tier (optional overrides: plain, glow or big; default from item.rarity).
+     name, symbol, tier (optional overrides: plain, glow or big; default from item.rarity),
+     announce (optional text for the live region; default "qty name").
    Coins card (put it outside the list, as a sibling of [data-wm-reveal]):
      coins_cp (copper). The coin spinner animates and announces it.
    Example: {% include "components/reward_card.html" with item=item qty=3 %}
@@ -9,7 +10,7 @@
 {% load coins %}{% if coins_cp %}<div class="wm-reward-card wm-reward-card--coins" data-wm-rarity="plain" data-wm-coins data-wm-coins-cp="{{ coins_cp }}" data-wm-coin-parts='{{ coins_cp|coin_parts_json }}' data-wm-coins-announce="You received {{ coins_cp|coins_text }}.">
   <p data-wm-coins-text>+{{ coins_cp|coins_text }}</p>
   <div data-wm-coin-wheels aria-hidden="true"></div>
-</div>{% else %}{% with item_name=item.name item_symbol=item.symbol item_tier=item.rarity|reward_tier %}{% with qty=qty|default:1 tier=tier|default:item_tier name=name|default:item_name symbol=symbol|default:item_symbol|default:"🎁" %}<li class="wm-reward-card" data-wm-reveal-item data-wm-rarity="{{ tier }}" data-wm-announce="{{ qty }} {{ name }}">
+</div>{% else %}{% with item_name=item.name item_symbol=item.symbol item_tier=item.rarity|reward_tier %}{% with qty=qty|default:1 tier=tier|default:item_tier name=name|default:item_name symbol=symbol|default:item_symbol|default:"🎁" %}<li class="wm-reward-card" data-wm-reveal-item data-wm-rarity="{{ tier }}" data-wm-announce="{% if announce %}{{ announce }}{% else %}{{ qty }} {{ name }}{% endif %}">
   <span class="wm-reward-card__icon" aria-hidden="true">{{ symbol }}</span>
   <span class="wm-reward-card__name">{{ name }}</span>
   {% if qty > 1 %}<span class="wm-reward-card__qty">x{{ qty }}</span>{% endif %}

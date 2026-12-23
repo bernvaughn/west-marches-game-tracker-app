@@ -121,3 +121,24 @@ def test_print_css_hides_bar_and_keeps_text():
     block = css[start : end + 2]
     assert ".wm-xp-bar { display: none; }" in block
     assert ".wm-xp-text { color: black; }" in block
+
+
+@pytest.mark.story("U976")
+def test_level_up_shows_level_card(club, login, player, character):
+    _set(character, level=5, xp=6500)
+    content = login(player).get(detail_url(club, character) + "?leveled=5").content.decode()
+    assert '<span class="wm-reward-card__name">Level 5</span>' in content
+    assert 'data-wm-rarity="glow"' in content
+    assert 'data-wm-announce="Level 5"' in content
+    assert content.count("wm-reward-card__icon") == 1
+
+
+@pytest.mark.story("U976")
+def test_level_up_card_absent_for_wrong_level_or_other_player(
+    club, login, player, other_player, character
+):
+    _set(character, level=5, xp=6500)
+    content = login(player).get(detail_url(club, character) + "?leveled=4").content.decode()
+    assert "wm-reward-card" not in content
+    other = login(other_player).get(detail_url(club, character) + "?leveled=5").content.decode()
+    assert "wm-reward-card" not in other
