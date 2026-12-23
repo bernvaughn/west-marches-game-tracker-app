@@ -4,11 +4,14 @@ from dataclasses import dataclass
 
 from django import forms
 from django.contrib import messages
+from django.http import HttpResponse
 from django.shortcuts import redirect
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views import View
 
 from accounts.features import feature_enabled
+from accounts.htmx import is_htmx, set_hx_headers
 from accounts.mixins import CharacterContextMixin, ClubContextMixin
 from accounts.scoping import club_get_object_or_404
 from downtime import services as downtime
@@ -20,7 +23,7 @@ from player_characters.selection import selected_character
 from ..giving import GiveError, goal_closed_reason
 from ..giving import give as give_to_goal
 from ..models import ClubGoal
-from ..progress import goal_needs
+from ..progress import goal_helpers, goal_needs, goal_percent, need_key, need_rows
 from ..rewards import reward_name
 
 
@@ -101,6 +104,8 @@ class GiveCard:
     off_reason: str = ""
     points_note: str = ""
     action: str = ""
+    error: str = ""
+    finished_now: bool = False
 
 
 def _summary(character, rows):
@@ -119,6 +124,25 @@ def _join(parts):
     if len(parts) <= 1:
         return "".join(parts)
     return f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def _pct(need):
+    return min(100, need.given * 100 // need.needed)
+
+
+def _progress_context(goal, before=None):
+    """Keys that `_progress.html` reads, the same as the goal page builds."""
+    needs = goal_needs(goal)
+    helpers = goal_helpers(goal)
+    percent = goal_percent(goal, needs)
+    return {
+        "goal": goal,
+        "needs": need_rows(needs, before),
+        "helpers": helpers,
+        "helped_title": f"Who helped ({len(helpers)})",
+        "badge_text": f"{percent}% built",
+        "is_open": goal.status == ClubGoal.Status.OPEN,
+    }
 
 
 def give_context(request, goal) -> dict:
@@ -153,28 +177,63 @@ class GiveView(ClubContextMixin, CharacterContextMixin, View):
 
     def post(self, request, club_slug, goal_id):
         goal = club_get_object_or_404(request, ClubGoal, pk=goal_id)
+        htmx = is_htmx(request)
+        before = {need_key(n): _pct(n) for n in goal_needs(goal)} if htmx else None
         back = redirect("goals:detail", club_slug=club_slug, goal_id=goal.pk)
+
+        def fail(text, form=None):
+            if not htmx:
+                messages.error(request, text)
+                return back
+            return self.error_card(request, goal, text, form)
+
         character = self.get_selected_character()
         if character is None:
-            messages.error(request, "Choose a character before you give.")
-            return back
+            return fail("Choose a character before you give.")
         if request.POST.get("character") != str(character.pk):
-            messages.error(
-                request, "Your selected character changed. Check the form and give again."
-            )
-            return back
+            return fail("Your selected character changed. Check the form and give again.")
         form = GiveForm(request.POST, goal=goal, character=character)
         if not form.is_valid():
-            first = next(iter(form.errors.values()))[0]
-            messages.error(request, first)
-            return back
+            return fail(next(iter(form.errors.values()))[0], form)
         try:
             result = give_to_goal(goal, character, by=request.user, **form.amounts())
         except GiveError as exc:
-            messages.error(request, str(exc))
+            return fail(str(exc))
+        text = self.success_text(goal, character, result)
+        if not htmx:
+            messages.success(request, text)
             return back
-        messages.success(request, self.success_text(goal, character, result))
-        return back
+        return self.success_card(request, goal, text, before)
+
+    @staticmethod
+    def error_card(request, goal, text, form=None):
+        goal.refresh_from_db()
+        card = give_context(request, goal)["give"]
+        card.error = text
+        if form is not None and card.form is not None:
+            card.form = form
+        if not card.form and not card.off_reason:
+            card.off_reason = "Nothing was given."
+        html = render_to_string("goals/_give_card.html", {"give": card}, request=request)
+        return HttpResponse(html, status=400)
+
+    @staticmethod
+    def success_card(request, goal, text, before):
+        goal.refresh_from_db()
+        context = give_context(request, goal)
+        if goal.status != ClubGoal.Status.OPEN:
+            context["give"] = GiveCard(
+                open=False, finished_now=True, off_reason=goal_closed_reason(goal)
+            )
+        context.update(_progress_context(goal, before), oob=True)
+        html = render_to_string("goals/_give_card.html", context, request=request)
+        for part in ("body", "badge"):
+            html += render_to_string(
+                "goals/_progress.html", {**context, "part": part}, request=request
+            )
+        return set_hx_headers(
+            HttpResponse(html), trigger={"toast": {"message": text, "type": "success"}}
+        )
 
     @staticmethod
     def success_text(goal, character, result):

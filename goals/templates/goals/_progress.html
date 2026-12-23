@@ -1,0 +1,35 @@
+{% load coins %}{% if part == "badge" %}<span id="goal-badge"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if is_open %}{% include "components/status_badge.html" with value="open" text=badge_text %}
+        {% else %}{% include "components/status_badge.html" with value=goal.status text=goal.get_status_display %}{% endif %}
+</span>{% else %}<div id="goal-progress"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% include "components/card_open.html" with title="What it needs" %}
+    {% if needs %}
+    <ul class="wm-goal-needs">
+      {% for row in needs %}{% with need=row.need %}
+      <li class="wm-goal-need" data-goal-need>
+        <div class="wm-goal-need-line">
+          <span class="wm-goal-need-label">{{ need.label }}{% if need.met %} <span class="wm-goal-need-met">{% include "components/icon.html" with name="check-circle-fill" label="Met" %}</span>{% endif %}</span>
+          <span class="wm-goal-need-count">{% if need.kind == "coins" %}{{ need.given|coins_text }} of {{ need.needed|coins_text }}{% else %}{{ need.given }} of {{ need.needed }}{% endif %}</span>
+        </div>
+        <div class="wm-goal-track" data-goal-bar{% if row.from_pct is not None %} data-goal-from="{{ row.from_pct }}"{% endif %} data-goal-to="{{ row.pct }}">
+          <progress class="wm-goal-bar{% if need.met %} wm-goal-bar--met{% endif %}" max="100" value="{{ row.pct }}" aria-label="{{ need.label }}: {{ row.pct }}%">{{ row.pct }}%</progress>
+        </div>
+      </li>
+      {% endwith %}{% endfor %}
+    </ul>
+    {% else %}{% include "components/empty_state.html" with text="This goal needs nothing." compact=True %}{% endif %}
+    {% include "components/card_close.html" %}
+
+    {% include "components/card_open.html" with title=helped_title %}
+    {% if helpers %}
+    <ul class="wm-goal-helpers">
+      {% for h in helpers %}
+      <li>
+        <strong>{{ h.character.name }}</strong>
+        <span class="wm-goal-helper-gave">{% if h.coins %}{{ h.coins|coins_text }}{% endif %}{% for item, qty in h.items %}{% if h.coins or not forloop.first %}, {% endif %}{{ qty }} {{ item.name }}{% endfor %}{% if h.points %}{% if h.coins or h.items %}, {% endif %}{{ h.points }} downtime point{{ h.points|pluralize }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}{% include "components/empty_state.html" with text="Nobody has given yet. Give from the card on this page." compact=True %}{% endif %}
+    {% include "components/card_close.html" %}
+</div>{% endif %}
