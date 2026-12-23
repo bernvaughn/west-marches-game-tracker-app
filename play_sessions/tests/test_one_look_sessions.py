@@ -51,16 +51,12 @@ def test_back_links_use_shared_component(setup):
 
 
 @pytest.mark.story("U660")
-def test_attendance_empty_row_is_dashed_panel(setup):
+def test_attendance_empty_state_is_a_panel(setup):
     client, club, session = setup
     html = _get(client, "attendance", club.slug, session.pk)
-    assert 'class="wm-data-empty"' in html
-    assert 'colspan="5"' in html
+    assert 'class="wm-empty"' in html
+    assert "No attending members." in html
     assert "alert-info" not in html
-    session.starts_at = timezone.now() - timezone.timedelta(hours=1)
-    session.save()
-    html = _get(client, "attendance", club.slug, session.pk)
-    assert 'colspan="6"' in html
 
 
 @pytest.mark.story("U660")
