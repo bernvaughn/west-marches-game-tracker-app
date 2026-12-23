@@ -1,0 +1,22 @@
+{% load next_todo_tags %}
+<section class="wm-quest-celebration" aria-labelledby="quest-celebration-title">
+  <div data-fanfare data-container-icon="📜">
+    {% if celebration.quests %}
+    <h2 id="quest-celebration-title">Quests complete: {{ celebration.quests|join:", " }}</h2>
+    <p>{{ celebration.character }} turned them in.</p>
+    {% else %}
+    <h2 id="quest-celebration-title">Quest complete: {{ celebration.quest }}</h2>
+    <p>{{ celebration.character }} turned it in.</p>
+    {% endif %}
+    <span class="wm-fanfare-container-icon">📜</span>
+    <div data-wm-reveal>
+      <ul>
+        {% for row in celebration.rows %}
+        <li data-wm-reveal-item><span aria-hidden="true">{{ row.symbol }}</span>{{ row.label }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+  {% next_todo character %}
+</section>

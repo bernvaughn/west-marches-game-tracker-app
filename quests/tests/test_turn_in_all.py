@@ -164,14 +164,14 @@ def test_toast_lists_all_rewards(login, player, character, quest_a, quest_b, ite
 
 
 def test_turn_in_all_htmx(login, player, character, quest_a, quest_b, item, give):
-    """HTMX: 204, HX-Redirect, HX-Trigger has toast and questCompleted."""
+    """HTMX: 204, no redirect, HX-Trigger has toast and questCompleted."""
     give(character, item, 2)
     c = login(player)
     r = c.post(_url("turn_in_all"), HTTP_HX_Request="true")
     assert r.status_code == 204
-    assert r["HX-Redirect"] == _url("index")
+    assert "HX-Redirect" not in r
     trigger = json.loads(r["HX-Trigger"])
-    assert "toast" in trigger
+    assert trigger["toast"]["type"] == "success"
     assert trigger["questCompleted"] is True
     assert quest_a.name in trigger["toast"]["message"]
     assert quest_b.name in trigger["toast"]["message"]
@@ -341,3 +341,32 @@ def test_single_turn_in_unchanged(login, player, quest, character, item, give):
     body = r.content.decode()
     assert "Quest complete:" in body
     assert QuestCompletion.objects.filter(quest=quest, character=character).count() == 1
+
+
+@pytest.mark.story("U967")
+def test_turn_in_all_form_has_hx_post_and_plain_post_redirects(
+    login, player, character, quest_a, quest_b, item, give
+):
+    give(character, item, 2)
+    c = login(player)
+    body = c.get(_url("index")).content.decode()
+    assert f'hx-post="{_url("turn_in_all")}"' in body
+    r = c.post(_url("turn_in_all"))
+    assert r.status_code == 302
+    assert r["Location"] == _url("index")
+
+
+@pytest.mark.story("U967")
+def test_turn_in_all_htmx_partial_failure_is_a_warning(
+    login, player, character, quest_a, quest_b, item, give
+):
+    QuestRequirement.objects.filter(quest=quest_a).update(quantity=2)
+    QuestRequirement.objects.filter(quest=quest_b).update(quantity=2)
+    give(character, item, 3)
+    c = login(player)
+    r = c.post(_url("turn_in_all"), HTTP_HX_REQUEST="true")
+    assert r.status_code == 204
+    assert "HX-Redirect" not in r
+    toast = json.loads(r["HX-Trigger"])["toast"]
+    assert toast["type"] == "warning"
+    assert "Could not turn in:" in toast["message"]
