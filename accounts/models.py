@@ -96,7 +96,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     objects = UserManager()
 
     def __str__(self):
-        return self.display_name or self.email
+        return self.display_name or "Member"
 
 
 class Club(models.Model):
