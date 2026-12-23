@@ -101,3 +101,16 @@ def test_club_pick_is_kept(seeded):
         club=seeded, name="Versatile", recommended_pick="Lucky"
     ).exists()
     assert _boon(seeded, "Fighter").recommended_pick == ""
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U945")
+def test_human_versatile_card_marks_only_skilled(seeded, character):
+    row = OptionFeature.objects.get(club=seeded, name="Versatile", is_srd=True, edition="2024")
+    character.species_option = row.species
+    character.level = 1
+    character.save()
+    card = next(c for c in build_deck(character) if c.feature == row)
+    options = option_cards.card_options(character, card)
+    assert {o.name for o in options if o.good_first_pick} == {"Skilled"}
+    assert len(options) > 1
