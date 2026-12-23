@@ -1,3 +1,3 @@
 summary = "A calendar link reset and each session's start time changes email members at most 3 times a day. Past that, the change is saved and the page tells you no email went out."
 audience = "gm"
-stories = ["U1019"]
+stories = ["U1020"]

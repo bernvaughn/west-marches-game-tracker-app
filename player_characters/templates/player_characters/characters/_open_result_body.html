@@ -35,7 +35,7 @@
     </div>
     {% if coins_cp %}{% include "components/reward_card.html" with coins_cp=coins_cp %}{% endif %}
     {% if coins_cp and purse_cp is not None %}
-    <p class="wm-open-purse" data-wm-purse data-wm-purse-announce="Your purse now holds {{ purse_cp|coins_text }}.">Purse <span>{{ purse_before_cp|coins_text|default:"0 cp" }}</span> <span aria-hidden="true">→</span><span class="visually-hidden"> now </span> <strong class="wm-open-purse__after">{{ purse_cp|coins_text }}</strong> <span class="wm-open-purse__mark" aria-hidden="true">▲</span></p>
+    <p class="wm-open-purse" data-wm-purse data-wm-purse-announce="Your purse now holds {{ purse_cp|coins_text }}.">Purse <span>{{ purse_before_cp|default:0|coins }}</span> <span aria-hidden="true">→</span><span class="visually-hidden"> now </span> <strong class="wm-open-purse__after">{{ purse_cp|coins }}</strong> <span class="wm-open-purse__mark" aria-hidden="true">▲</span></p>
     {% endif %}
     <div class="wm-open-controls" data-wm-fanfare-controls></div>
     <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
