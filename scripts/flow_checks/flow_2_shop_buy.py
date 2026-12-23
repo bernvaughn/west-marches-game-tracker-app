@@ -955,29 +955,22 @@ def check_buy_modal(
         ) as info:
             submit.click()
         status = info.value.status if info.value else None
-        # Wait for the redirect to complete (HX-Redirect followed by full navigation).
-        # The HX-Redirect triggers a full navigation; wait for network idle and DOM ready,
-        # then safely read the pathname (the context may be destroyed during redirect).
-        page.wait_for_load_state("networkidle", timeout=15000)
-        page.wait_for_load_state("domcontentloaded", timeout=5000)
-        # Use wait_until to safely read the pathname after the navigation context is stable.
+        # The buy answers in place: the page stays on the shop and shows a toast.
         path = wait_until(lambda: page.evaluate("location.pathname"), 10)
         w.ck(
-            "buy submit redirects to shop detail",
+            "buy submit stays on shop detail",
             f"2xx/3xx at {SHOP_DETAIL_RE.pattern}",
             f"{status} {path}",
             status is not None and 200 <= status < 400 and SHOP_DETAIL_RE.search(path),
         )
-        # Success message on the detail page.
-        alert_shown = wait_until(lambda: page.locator(".wm-alert.alert-success").count() > 0, 10)
-        alert_text = (
-            page.locator(".wm-alert.alert-success").first.inner_text() if alert_shown else ""
-        )
+        toast = page.locator(".wm-toast .wm-toast-message")
+        toast_shown = wait_until(lambda: toast.count() > 0, 10)
+        toast_text = toast.first.inner_text() if toast_shown else ""
         w.ck(
             "buy success message",
-            f"alert confirms {item_name}",
-            alert_text,
-            alert_shown and (item_name in alert_text or "Bought" in alert_text),
+            f"toast confirms {item_name}",
+            toast_text,
+            toast_shown and (item_name in toast_text or "Bought" in toast_text),
         )
         bought = True
     return {"bought": bought, "path": page.evaluate("location.pathname")}
