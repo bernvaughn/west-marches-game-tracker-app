@@ -71,6 +71,7 @@ POLICY = {
     "character_build.AbilityScoreChange": Export(),
     "spells.CharacterSpell": Export(),
     "spells.CharacterSpellChange": Export(),
+    "spells.SpellSwapOffer": Export(),
     "play_tracker.PlayCopy": Export(),
     "play_tracker.PlayCopyChange": Export(),
     "spells.Spell": Export(),

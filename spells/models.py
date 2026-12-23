@@ -282,3 +282,52 @@ class CharacterSpellChange(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.character} {self.action} {self.spell_name} at {self.at}"
+
+
+class SpellSwapOffer(models.Model):
+    """One spell swap a character earned by gaining a class level."""
+
+    club_path = "character__club"
+
+    POOLS = [("cantrip", "Cantrip"), ("spell", "Spell"), ("any", "Cantrip or spell")]
+    STATES = [("open", "Open"), ("used", "Used"), ("skipped", "Skipped")]
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.CASCADE, related_name="spell_swap_offers"
+    )
+    source_key = models.CharField(max_length=30)
+    source_label = models.CharField(max_length=60)
+    class_level = models.PositiveSmallIntegerField()
+    pool = models.CharField(max_length=7, choices=POOLS)
+    state = models.CharField(max_length=7, choices=STATES, default="open", db_default="open")
+    created_at = models.DateTimeField(default=timezone.now)
+    closed_by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
+    removed_name = models.CharField(max_length=60, blank=True, default="", db_default="")
+    added_name = models.CharField(max_length=60, blank=True, default="", db_default="")
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            UniqueConstraint(
+                "character",
+                "source_key",
+                "class_level",
+                "pool",
+                name="spells_swapoffer_unique_offer",
+            ),
+        ]
+        indexes = [models.Index(fields=["character", "state"], name="spells_swapoffer_char_state")]
+
+    def __str__(self):
+        return (
+            f"{self.character}: {self.source_label} {self.class_level} {self.pool} ({self.state})"
+        )
