@@ -30,6 +30,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD 5.1 (2014) option set, used only under 2014 rules | 2026-12-15 (U372) | `seed_srd_features --all --apply` | `srd_2014` |
 | Level-table uses and pool keys on SRD class pools | 2026-12-20 (U795) | `seed_srd_features --all --apply` | `srd_class_pools` |
 | One use back on a short rest for SRD 2024 Rage, Channel Divinity and Wild Shape | 2026-12-20 (U797) | `seed_srd_features --all --apply` | `srd_short_one_recharge` |
+| Plain lines and rule labels on SRD fighting styles and origin feats | 2026-12-23 (U943) | `seed_srd_features --all --apply` | `srd_help_text` |
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | Advantage on initiative for SRD Feral Instinct (2014, 2024) and Remarkable Athlete (2024) | 2026-12-18 (U715) | `seed_srd_features --all --apply` | `srd_initiative_advantage` |

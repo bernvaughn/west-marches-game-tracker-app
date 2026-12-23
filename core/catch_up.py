@@ -320,6 +320,13 @@ ENTRIES = (
         "One use back on a short rest for SRD 2024 Rage, Channel Divinity and Wild Shape",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_help_text",
+        "seed_srd_features",
+        _d("2026-12-23"),
+        "Plain lines and rule labels on SRD fighting styles and origin feats",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)
