@@ -1,0 +1,3 @@
+summary = "At a session with several tables, the roster shows your table only, and Clear clears only your table."
+audience = "gm"
+stories = ["U1061"]

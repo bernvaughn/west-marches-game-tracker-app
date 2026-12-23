@@ -195,3 +195,105 @@ def test_hp_save_is_first_submit_so_enter_saves(gm, club, session, character):
     hp_form = row.split('name="op" value="minus"')[0].rsplit("<form", 1)[1]
     assert 'name="field" value="current_hp"' in hp_form
     assert 'value="current_hp">Save' in hp_form
+
+
+U1061 = "U1061"
+
+
+@pytest.fixture
+def two_tables(club, session, game_master, player, other_player):
+    from play_sessions.models import SessionAttendance, SessionTable
+    from play_sessions.tables import default_table
+
+    default_table(session)
+    gm_b = _gm_of(club)
+    ta = SessionTable.objects.create(session=session, gm=game_master)
+    tb = SessionTable.objects.create(session=session, gm=gm_b)
+    chars = []
+    for user, name, table in [(player, "Aria", ta), (other_player, "Borin", tb)]:
+        owner = Membership.objects.get(user=user, club=club)
+        c = Character.objects.create(club=club, owner=owner, name=name)
+        SessionAttendance.objects.create(session=session, character=c, played=True, table=table)
+        chars.append(c)
+    return ta, tb, chars[0], chars[1], gm_b
+
+
+def _tsave(client, club, session, table, **data):
+    url = _url("roster_save", club, session.pk) + f"?table={table.pk}"
+    return client.post(url, data)
+
+
+@pytest.mark.story(U1061)
+def test_each_gm_sees_and_clears_only_their_table(club, session, two_tables, login, game_master):
+    ta, tb, aria, borin, gm_b = two_tables
+    a, b = login(game_master), login(gm_b)
+    assert (
+        _tsave(a, club, session, ta, key=f"c{aria.pk}", field="notes", value="A note").status_code
+        == 302
+    )
+    assert (
+        _tsave(b, club, session, tb, key=f"c{borin.pk}", field="notes", value="B note").status_code
+        == 302
+    )
+    page_a = a.get(_url("roster", club, session.pk)).content.decode()
+    assert "Aria" in page_a and "Borin" not in page_a
+    assert "A note" in page_a and "B note" not in page_a
+    page_b = b.get(_url("roster", club, session.pk)).content.decode()
+    assert "Borin" in page_b and "Aria" not in page_b
+    confirm = a.get(_url("roster_clear", club, session.pk)).content.decode()
+    assert f"for {ta.label}?" in confirm.replace("&#x27;", "'")
+    a.post(_url("roster_clear", club, session.pk) + f"?table={ta.pk}")
+    assert RosterRow.objects.get(table_key=ta.pk).notes == ""
+    assert RosterRow.objects.get(table_key=tb.pk).notes == "B note"
+
+
+@pytest.mark.story(U1061)
+def test_other_table_is_read_only(club, session, two_tables, login, game_master):
+    ta, tb, aria, borin, gm_b = two_tables
+    a, b = login(game_master), login(gm_b)
+    _tsave(a, club, session, ta, key=f"c{aria.pk}", field="notes", value="A note")
+    page = b.get(_url("roster", club, session.pk) + f"?table={ta.pk}").content.decode()
+    assert "A note" in page and "<form" not in page.split("<tbody>")[1]
+    assert "You are reading" in page
+    assert (
+        _tsave(b, club, session, ta, key=f"c{aria.pk}", field="notes", value="X").status_code == 403
+    )
+    clear = _url("roster_clear", club, session.pk) + f"?table={ta.pk}"
+    assert b.post(clear).status_code == 403
+    assert b.get(clear).status_code == 403
+    assert RosterRow.objects.get(table_key=ta.pk).notes == "A note"
+
+
+@pytest.mark.story(U1061)
+def test_default_only_session_and_no_table_gm(gm, club, session, character):
+    from play_sessions.models import SessionAttendance
+    from play_sessions.tables import default_table
+
+    default_table(session)
+    SessionAttendance.objects.create(session=session, character=character, played=True)
+    key = f"c{character.pk}"
+    assert _save(gm, club, session, key=key, field="notes", value="Hi").status_code == 302
+    assert RosterRow.objects.get(session=session).table_key == 0
+    page = gm.get(_url("roster", club, session.pk)).content.decode()
+    assert "Hi" in page and "table=" not in page and "Table:" not in page
+    gm.post(_url("roster_clear", club, session.pk))
+    assert RosterRow.objects.get(session=session).notes == ""
+
+
+@pytest.mark.story(U1061)
+def test_gm_without_table_sees_whole_session(club, session, two_tables, login):
+    from accounts.models import User
+
+    free = User.objects.create_user("free2@example.com", password="pw", display_name="Free")
+    Membership.objects.create(user=free, club=club, is_game_master=True)
+    page = login(free).get(_url("roster", club, session.pk)).content.decode()
+    assert "Aria" in page and "Borin" in page and "Table:" in page
+
+
+@pytest.mark.story(U1061)
+def test_table_of_another_session_is_404(club, session, two_tables, gm):
+    from play_sessions.models import SessionTable
+
+    other = PlaySession.objects.create(club=club, title="Other", starts_at=timezone.now())
+    foreign = SessionTable.objects.create(session=other)
+    assert gm.get(_url("roster", club, session.pk) + f"?table={foreign.pk}").status_code == 404
