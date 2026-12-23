@@ -202,6 +202,7 @@ def test_features_content():
         "report",
         "wrapup",
         "tables",
+        "table_updates",
         "recap",
         "settings",
         "rumours",
