@@ -30,7 +30,7 @@ _MEASURE = """() => ({
       return {id: el.id || el.name, w: r.width, h: r.height, sw: !!el.closest('.form-switch')};
     }),
   history: [...document.querySelectorAll('td > a.small')]
-    .filter(a => a.textContent.trim() === 'History')
+    .filter(a => a.textContent.trim() === 'History' && a.offsetParent !== null)
     .map(a => a.getBoundingClientRect().height),
   scrollWidth: document.documentElement.scrollWidth,
   innerWidth: window.innerWidth,
