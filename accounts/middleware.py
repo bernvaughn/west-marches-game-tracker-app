@@ -74,7 +74,7 @@ class ClubMiddleware:
                     status=410,
                 )
         if membership is not None:
-            activity.touch(membership)
+            activity.touch(membership, club)
         memo(("membership", request.user.pk, club.pk), lambda: membership)
         return None
 
