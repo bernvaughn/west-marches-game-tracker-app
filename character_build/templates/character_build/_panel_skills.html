@@ -1,13 +1,13 @@
-<section class="wm-sheet-box wm-sheet-full wm-build-skills" aria-labelledby="sheet-skills">
+{% load explain %}<section class="wm-sheet-box wm-sheet-full wm-build-skills" aria-labelledby="sheet-skills">
   <div class="wm-build-head">
     <h2 class="wm-sheet-box-title" id="sheet-skills">Skills and saves</h2>
     {% if can_edit_marks %}
     <button type="button" class="btn btn-sm btn-outline-secondary no-print" hx-get="{% url 'character_build:marks' club.slug character.pk %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-tooltip title="Mark proficiencies the app does not track" aria-label="Edit proficiencies">Edit proficiencies</button>
     {% endif %}
   </div>
-  <p class="wm-build-bonus"><strong>Proficiency bonus {{ bonus_text }}</strong></p>
+  <p class="wm-build-bonus"><strong>Proficiency bonus {{ bonus_text }}</strong> {% explain "proficiency_bonus" %}</p>
   {% if level_blank %}<p class="wm-sheet-note">Level not set. Showing level 1.</p>{% endif %}
-  <h3 class="wm-sheet-subtitle">Saving throws</h3>
+  <div class="d-flex align-items-center gap-1"><h3 class="wm-sheet-subtitle">Saving throws</h3>{% explain "saving_throw" %}</div>
   <ul class="wm-build-rows wm-build-saves">
     {% for row in save_rows %}
     <li class="wm-build-row">
@@ -18,7 +18,7 @@
     </li>
     {% endfor %}
   </ul>
-  <h3 class="wm-sheet-subtitle">Skills</h3>
+  <div class="d-flex align-items-center gap-1"><h3 class="wm-sheet-subtitle">Skills</h3>{% explain "skill" %}</div>
   <ul class="wm-build-rows wm-build-skill-list">
     {% for row in skill_rows %}
     <li class="wm-build-row">

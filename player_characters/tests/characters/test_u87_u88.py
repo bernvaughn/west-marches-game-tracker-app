@@ -73,7 +73,7 @@ def test_max_hp_in_combat_box(club, login, player, funded):
     funded.max_hp = 42
     funded.save()
     html = c.get(u("characters:detail", club, funded.pk)).content.decode()
-    assert re.search(r"<dt>Max HP</dt><dd>42</dd>", html)
+    assert re.search(r"<dt>Max HP .*?</dt><dd>42</dd>", html, re.DOTALL)
 
 
 @pytest.mark.story("U87")
