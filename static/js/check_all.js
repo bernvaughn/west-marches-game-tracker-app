@@ -9,7 +9,12 @@ document.querySelectorAll("[data-wm-check-all], [data-wm-check-none]").forEach(f
   el.addEventListener("click", function () {
     var on = el.type === "checkbox" ? el.checked : el.hasAttribute("data-wm-check-all");
     el.form.querySelectorAll('input[name="' + name + '"]').forEach(function (box) {
-      box.checked = on;
+      // Rows that a closed phone row limit hides stay unticked by "Select all".
+      var hidden =
+        on &&
+        box.closest("[data-wm-phone-limit]:not([data-wm-phone-open])") &&
+        box.getClientRects().length === 0;
+      if (!hidden) box.checked = on;
     });
   });
 });

@@ -93,7 +93,7 @@
 {% endif %}
 <div class="wm-themed wm-theme-catalogue wm-ledger"><div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-items-table">
   <thead><tr>{% if is_admin %}<th><span class="visually-hidden">Select</span></th>{% endif %}<th>Name</th><th class="wm-col-optional">Rarity</th><th class="wm-col-optional">Magic type</th><th class="num">Value</th><th class="num wm-col-optional"{% if weight_sort == 'asc' %} aria-sort="ascending"{% elif weight_sort == 'desc' %} aria-sort="descending"{% endif %}><a href="{% if weight_sort == 'asc' %}{{ weight_desc_url }}{% elif weight_sort == 'desc' %}{{ weight_off_url }}{% else %}{{ weight_asc_url }}{% endif %}" class="wm-sort-link"{% if weight_sort == 'asc' %} aria-label="Weight, sorted ascending. Sort descending"{% elif weight_sort == 'desc' %} aria-label="Weight, sorted descending. Clear sort"{% else %} aria-label="Sort by weight"{% endif %}>{% if weight_sort == 'asc' %}{% include "components/icon.html" with name="sort-up" %}{% elif weight_sort == 'desc' %}{% include "components/icon.html" with name="sort-down" %}{% else %}{% include "components/icon.html" with name="arrow-down-up" %}{% endif %} Weight</a></th>{% if show_counts %}<th class="num wm-col-optional">Characters</th><th class="num wm-col-optional">Held</th>{% endif %}{% feature_on "shops" %}<th class="actions"><span class="visually-hidden">Where to buy</span></th>{% endfeature_on %}</tr></thead>
-  <tbody>
+  <tbody data-wm-phone-limit="15" data-wm-phone-noun="items">
   {% for i in items %}
     <tr>
       {% if is_admin %}<td><input class="form-check-input" type="checkbox" name="items" value="{{ i.pk }}" aria-label="Select {{ i.name }}"></td>{% endif %}
