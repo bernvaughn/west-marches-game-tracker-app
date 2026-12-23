@@ -414,22 +414,29 @@ def test_confirm_email_post_sends_notice_to_old_address(player, login, club, set
     assert "new@test.com" in msg.payload.text
 
 
-def test_confirm_email_post_signs_out_other_sessions(player, login, club, settings, rf):
-    """After confirmation, user is logged out (session cleared)."""
+@pytest.mark.story("U953")
+def test_confirm_email_post_signs_out_every_session(player, login, club, settings, another_user):
+    """After confirmation, every session of the person ends. Other people stay signed in."""
     settings.MAIL_ENABLED = True
-    from mail.tokens import issue
+    from django.contrib.sessions.models import Session
+
+    from mail.tokens import issue, peek
 
     extra = {"new_email": "new@test.com", "old_email": "player@test.com"}
     raw = issue("email_change", player.user, club=club, extra=extra)
+    reset = issue("password_reset", player.user)
+    client_a = login(player.user)
+    client_b = login(player.user)
+    client_other = login(another_user)
+    keys = [c.session.session_key for c in (client_a, client_b, client_other)]
 
-    url = reverse("mail_public:confirm_email", args=[raw])
-    client = login(player.user)
-    r = client.post(url, follow=True)
+    r = client_a.post(reverse("mail_public:confirm_email", args=[raw]))
     assert r.status_code == 200
 
-    # User should be logged out - next request should not have user
-    # Actually the logout happens in the view, so the response should not have the user
-    # Let's verify by checking the user email changed
+    assert not Session.objects.filter(session_key=keys[0]).exists()
+    assert not Session.objects.filter(session_key=keys[1]).exists()
+    assert Session.objects.filter(session_key=keys[2]).exists()
+    assert peek(reset, "password_reset") is None
 
 
 def test_confirm_email_whitelist_entries_unchanged(player, login, club, settings):
