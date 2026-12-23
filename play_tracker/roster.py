@@ -1,0 +1,250 @@
+"""The GM table roster: the rows, the sort and the saving rules. Never changes a sheet."""
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from accounts.permissions import can_see_email
+from character_build.build import preload_builds
+from player_characters.models import Character
+from player_characters.sheet import combat_numbers, initiative_label
+from player_characters.views.character_slips import slip_queryset
+
+from .models import RosterRow
+from .views_table_sheets import session_character_ids
+
+CONDITIONS = [
+    ("blinded", "Blinded"),
+    ("charmed", "Charmed"),
+    ("deafened", "Deafened"),
+    ("exhaustion", "Exhaustion"),
+    ("frightened", "Frightened"),
+    ("grappled", "Grappled"),
+    ("incapacitated", "Incapacitated"),
+    ("invisible", "Invisible"),
+    ("paralyzed", "Paralyzed"),
+    ("petrified", "Petrified"),
+    ("poisoned", "Poisoned"),
+    ("prone", "Prone"),
+    ("restrained", "Restrained"),
+    ("stunned", "Stunned"),
+    ("unconscious", "Unconscious"),
+]
+GUEST_ROWS = 4
+INITIATIVE_RANGE = (-99, 99)
+HP_MAX = 9999
+NOTES_MAX = 200
+LABEL_MAX = 60
+_CONDITION_KEYS = {key for key, _ in CONDITIONS}
+
+
+def roster_characters(request, session, ids=None):
+    """The characters on the roster, in name order, from the viewer's slip queryset."""
+    qs = slip_queryset(request)
+    if ids is not None:
+        return list(qs.filter(pk__in=ids))
+    return list(qs.filter(pk__in=session_character_ids(session) | _saved_ids(session, 0)))
+
+
+def _saved_ids(session, table_key):
+    return set(
+        RosterRow.objects.filter(
+            session=session, table_key=table_key, character__isnull=False
+        ).values_list("character_id", flat=True)
+    )
+
+
+def _player_name(character, request):
+    owner = character.owner.user
+    show_email = can_see_email(request.user, getattr(request, "club", None))
+    if show_email or owner.pk == request.user.pk:
+        return owner.display_name or owner.email
+    return str(owner)
+
+
+def _blank_values(saved):
+    return {
+        "initiative_roll": saved.initiative_roll if saved else None,
+        "current_hp": saved.current_hp if saved else None,
+        "conditions": list(saved.conditions) if saved else [],
+        "notes": saved.notes if saved else "",
+    }
+
+
+def roster_rows(request, session, characters, table_key=0):
+    """One row per character, then the guest rows. Each row has a ``key``."""
+    characters = list(characters)
+    preload_builds(characters)
+    saved = {
+        r.character_id or f"g{r.guest_slot}": r
+        for r in RosterRow.objects.filter(session=session, table_key=table_key)
+    }
+    rows = []
+    for c in characters:
+        combat = combat_numbers(c)
+        species = c.species_option
+        row = {
+            "key": f"c{c.pk}",
+            "guest": False,
+            "character": c,
+            "name": c.name,
+            "player": _player_name(c, request),
+            "class_summary": c.class_summary,
+            "level": c.level,
+            "ac": combat["ac"],
+            "passive_perception": combat["passive_perception"],
+            "max_hp": combat["max_hp"],
+            "initiative_bonus": combat["initiative"],
+            "initiative_label": initiative_label(combat, short=True),
+            "speed": species.speed if species is not None else None,
+        }
+        row.update(_blank_values(saved.get(c.pk)))
+        rows.append(row)
+    for n in range(1, GUEST_ROWS + 1):
+        row = {
+            "key": f"g{n}",
+            "guest": True,
+            "character": None,
+            "name": "",
+            "player": "",
+            "class_summary": "",
+            "level": None,
+            "ac": None,
+            "passive_perception": None,
+            "max_hp": None,
+            "initiative_bonus": None,
+            "initiative_label": None,
+            "speed": None,
+        }
+        row.update(_blank_values(saved.get(f"g{n}")))
+        guest = saved.get(f"g{n}")
+        row["name"] = guest.label if guest else ""
+        rows.append(row)
+    return rows
+
+
+def sort_by_initiative(rows):
+    """Roll high first, ties by bonus then name. No roll follows in name order. Guests last."""
+
+    def key(row):
+        name = (row["name"] or "").casefold()
+        if row["guest"] and row["initiative_roll"] is None:
+            return (2, 0, 0, name, row["key"])
+        if row["initiative_roll"] is None:
+            return (1, 0, 0, name, row["key"])
+        bonus = row["initiative_bonus"]
+        return (
+            0,
+            -row["initiative_roll"],
+            -(bonus if bonus is not None else -999),
+            name,
+            row["key"],
+        )
+
+    return sorted(rows, key=key)
+
+
+def _parse_key(key, allowed_ids):
+    """Return (character_id, guest_slot) for a row key, or raise ValidationError."""
+    try:
+        kind, number = key[:1], int(key[1:])
+    except (TypeError, ValueError):
+        raise ValidationError("Unknown roster row.") from None
+    if kind == "c":
+        if allowed_ids is None or number not in allowed_ids:
+            raise ValidationError("That character is not on this roster.")
+        return number, None
+    if kind == "g" and 1 <= number <= GUEST_ROWS:
+        return None, number
+    raise ValidationError("Unknown roster row.")
+
+
+def _lookup(session, table_key, character_id, guest_slot):
+    return {
+        "session": session,
+        "table_key": table_key,
+        "character_id": character_id,
+        "guest_slot": guest_slot,
+    }
+
+
+def _locked_row(session, table_key, character_id, guest_slot, member):
+    """Get or create the row, locked for the update."""
+    where = _lookup(session, table_key, character_id, guest_slot)
+    if character_id is not None:
+        char = Character.objects.filter(pk=character_id, club_id=session.club_id).exists()
+        if not char:
+            raise ValidationError("That character is not on this roster.")
+    RosterRow.objects.get_or_create(**where, defaults={"updated_by": member})
+    return RosterRow.objects.select_for_update().get(**where)
+
+
+def _int_or_none(raw, low, high, what):
+    text = str(raw if raw is not None else "").strip()
+    if text == "":
+        return None
+    try:
+        value = int(text)
+    except ValueError:
+        raise ValidationError(f"{what} must be a whole number.") from None
+    if not low <= value <= high:
+        raise ValidationError(f"{what} must be from {low} to {high}.")
+    return value
+
+
+def _clean(field, raw, guest):
+    if field == "initiative":
+        return "initiative_roll", _int_or_none(raw, *INITIATIVE_RANGE, "Initiative")
+    if field == "current_hp":
+        return "current_hp", _int_or_none(raw, 0, HP_MAX, "Hit points")
+    if field == "conditions":
+        values = [raw] if isinstance(raw, str) else list(raw or [])
+        bad = [v for v in values if v not in _CONDITION_KEYS]
+        if bad:
+            raise ValidationError("Unknown condition.")
+        return "conditions", [k for k, _ in CONDITIONS if k in values]
+    if field in ("notes", "label"):
+        if field == "label" and not guest:
+            raise ValidationError("Only a guest row has a label.")
+        text = str(raw or "").replace("\r", " ").replace("\n", " ").strip()
+        limit = NOTES_MAX if field == "notes" else LABEL_MAX
+        if len(text) > limit or "\x00" in text:
+            raise ValidationError(f"Keep it to {limit} characters.")
+        return field, text
+    raise ValidationError("Unknown roster field.")
+
+
+def save_field(session, key, field, raw, member, allowed_ids, table_key=0):
+    """Save one field of one row. Raises ValidationError on bad input."""
+    character_id, guest_slot = _parse_key(key, allowed_ids)
+    column, value = _clean(field, raw, guest_slot is not None)
+    with transaction.atomic():
+        row = _locked_row(session, table_key, character_id, guest_slot, member)
+        setattr(row, column, value)
+        row.updated_by = member
+        row.save(update_fields=[column, "updated_by", "updated_at"])
+    return value
+
+
+def change_hp(session, key, delta, max_hp, member, allowed_ids, table_key=0):
+    """Add ``delta`` to the hit points, never below 0. Returns the new value."""
+    character_id, guest_slot = _parse_key(key, allowed_ids)
+    try:
+        delta = int(delta)
+    except (TypeError, ValueError):
+        raise ValidationError("Hit points must change by a whole number.") from None
+    with transaction.atomic():
+        row = _locked_row(session, table_key, character_id, guest_slot, member)
+        start = row.current_hp
+        if start is None:
+            start = 0 if guest_slot is not None else (max_hp or 0)
+        row.current_hp = min(max(start + delta, 0), HP_MAX)
+        row.updated_by = member
+        row.save(update_fields=["current_hp", "updated_by", "updated_at"])
+    return row.current_hp
+
+
+def clear(session, table_key=0):
+    """Blank the tracked values of one session and table. Keeps the rows."""
+    return RosterRow.objects.filter(session=session, table_key=table_key).update(
+        initiative_roll=None, current_hp=None, conditions=[], notes="", label=""
+    )

@@ -1,5 +1,6 @@
+{% load explain %}
 <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-armor-class">
-  <h2 class="wm-sheet-box-title" id="sheet-armor-class">Armor class</h2>
+  <h2 class="wm-sheet-box-title" id="sheet-armor-class">Armor class {% explain "ac" %}</h2>
   {% if worked %}
   <p class="mb-1"><strong>AC {{ total }}</strong></p>
   <ul class="wm-build-rows">

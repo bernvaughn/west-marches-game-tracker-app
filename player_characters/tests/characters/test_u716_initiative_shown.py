@@ -55,14 +55,19 @@ def advantage_feat(club, condition="always"):
 def box_values(html):
     box = html.split('id="sheet-combat"', 1)[1].split("</dl>", 1)[0]
     return {
-        label: re.sub(r"<[^>]+>|\s+", " ", value).replace("&mdash;", "—").strip()
+        re.sub(
+            r"<span class=\"wm-explain-wrap.*?</span></span>", "", label, flags=re.S
+        ).strip(): re.sub(r"<[^>]+>|\s+", " ", value).replace("&mdash;", "—").strip()
         for label, value in re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", box, re.S)
     }
 
 
 def table_sheet_initiative(html):
     """The Initiative number on the table sheet."""
-    match = re.search(r"<li><span>Initiative</span> <strong>(.*?)</strong></li>", html)
+    match = re.search(
+        r"<li><span>Initiative\s*(?:<span.*?</span></span>)?\s*</span> <strong>(.*?)</strong></li>",
+        html,
+    )
     return {"Initiative": match.group(1).strip()}
 
 
