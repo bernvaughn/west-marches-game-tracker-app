@@ -65,9 +65,12 @@ ITEM_COIN_RANGES: dict[str, dict] = {}
 #   is_choice=True line with the same choice_group slug (<=50 chars, unique per entry).
 # - The DEFAULT option (the "X") is the FIRST line of its group. A claim grants every
 #   fixed line plus the first line of each group. The default is never also a fixed line.
-# - One option = one line (item + quantity). Compound options are simplified:
-#   "light crossbow + 20 bolts" keeps the crossbow in the group and the ammo stays a
-#   fixed line; "leather armor + longbow + 20 arrows" (Fighter) is just Leather Armor.
+# - An option holds one or more lines. The group field of a line may read "group/option",
+#   for example "armor/leather". Lines with the same group and option form one option, and a
+#   claim grants every line of the chosen option. A plain "armor" is a one-line option.
+#   The first line of the group starts the default option.
+# - "A martial weapon and a shield, or two martial weapons" is two one-line groups:
+#   a martial weapon, then a shield or a second martial weapon.
 # - "any martial/simple weapon" is a short curated list of named catalogue items.
 # - Pack choices list the real packs by name; Entertainer's Pack enters the catalogue here.
 # - An item may sit in two groups of one entry (Rogue Shortsword), but never in a group
@@ -119,7 +122,6 @@ CLASS_EQUIPMENT = {
     "Cleric": {
         "coins_cp": 500,  # 5d4 × 10 gp
         "items": [
-            ("Crossbow Bolts", 100, "🏹", "trivial", "", 20, False, ""),
             ("Shield", 1000, "🛡️", "standard", "", 1, False, ""),
             ("Amulet (Holy Symbol)", 500, "✝️", "standard", "", 1, False, ""),
             # melee_weapon: Mace OR warhammer
@@ -129,8 +131,9 @@ CLASS_EQUIPMENT = {
             ("Scale Mail", 5000, "🛡️", "standard", "", 1, True, "armor"),
             ("Leather Armor", 1000, "🧥", "standard", "", 1, True, "armor"),
             ("Chain Mail", 7500, "🛡️", "standard", "", 1, True, "armor"),
-            # ranged: Light crossbow + 20 bolts OR any simple weapon (bolts stay fixed)
-            ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged"),
+            # ranged: Light crossbow + 20 bolts OR any simple weapon
+            ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged/crossbow"),
+            ("Crossbow Bolts", 100, "🏹", "trivial", "", 20, True, "ranged/crossbow"),
             ("Shortbow", 2500, "🏹", "fine", "", 1, True, "ranged"),
             ("Handaxe", 500, "🪓", "standard", "", 1, True, "ranged"),
             ("Javelin", 50, "🏹", "standard", "", 1, True, "ranged"),
@@ -160,19 +163,24 @@ CLASS_EQUIPMENT = {
     "Fighter": {
         "coins_cp": 500,  # 5d4 × 10 gp
         "items": [
-            ("Shield", 1000, "🛡️", "standard", "", 1, False, ""),
-            ("Crossbow Bolts", 100, "🏹", "trivial", "", 20, False, ""),
-            # armor: Chain mail OR leather armor + longbow + 20 arrows.
-            # Simplified to one line per option: the alternative is Leather Armor only.
+            # armor: Chain mail OR leather armor + longbow + 20 arrows
             ("Chain Mail", 7500, "🛡️", "standard", "", 1, True, "armor"),
-            ("Leather Armor", 1000, "🧥", "standard", "", 1, True, "armor"),
-            # weapons: Martial weapon + shield OR two martial weapons (shield stays fixed)
+            ("Leather Armor", 1000, "🧥", "standard", "", 1, True, "armor/leather"),
+            ("Longbow", 5000, "🏹", "fine", "", 1, True, "armor/leather"),
+            ("Arrows", 100, "🏹", "trivial", "", 20, True, "armor/leather"),
+            # weapons + shield_or_weapon: a martial weapon and a shield, or two martial weapons
             ("Longsword", 1500, "🗡️", "fine", "", 1, True, "weapons"),
             ("Battleaxe", 1000, "🪓", "standard", "", 1, True, "weapons"),
             ("Warhammer", 1500, "⚔️", "standard", "", 1, True, "weapons"),
             ("Greatsword", 5000, "🗡️", "fine", "", 1, True, "weapons"),
-            # ranged: Light crossbow + 20 bolts OR two handaxes (bolts stay fixed)
-            ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged"),
+            ("Shield", 1000, "🛡️", "standard", "", 1, True, "shield_or_weapon"),
+            ("Longsword", 1500, "🗡️", "fine", "", 1, True, "shield_or_weapon"),
+            ("Battleaxe", 1000, "🪓", "standard", "", 1, True, "shield_or_weapon"),
+            ("Warhammer", 1500, "⚔️", "standard", "", 1, True, "shield_or_weapon"),
+            ("Greatsword", 5000, "🗡️", "fine", "", 1, True, "shield_or_weapon"),
+            # ranged: Light crossbow + 20 bolts OR two handaxes
+            ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged/crossbow"),
+            ("Crossbow Bolts", 100, "🏹", "trivial", "", 20, True, "ranged/crossbow"),
             ("Handaxe", 500, "🪓", "standard", "", 2, True, "ranged"),
             # pack: Dungeoneer's pack OR explorer's pack
             ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, True, "pack"),
@@ -196,14 +204,18 @@ CLASS_EQUIPMENT = {
     "Paladin": {
         "coins_cp": 1500,  # 5d4 × 10 gp
         "items": [
-            ("Shield", 1000, "🛡️", "standard", "", 1, False, ""),
             ("Chain Mail", 7500, "🛡️", "standard", "", 1, False, ""),
             ("Amulet (Holy Symbol)", 500, "✝️", "standard", "", 1, False, ""),
-            # weapons: Martial weapon + shield OR two martial weapons (shield stays fixed)
+            # weapons + shield_or_weapon: a martial weapon and a shield, or two martial weapons
             ("Longsword", 1500, "🗡️", "fine", "", 1, True, "weapons"),
             ("Battleaxe", 1000, "🪓", "standard", "", 1, True, "weapons"),
             ("Warhammer", 1500, "⚔️", "standard", "", 1, True, "weapons"),
             ("Greatsword", 5000, "🗡️", "fine", "", 1, True, "weapons"),
+            ("Shield", 1000, "🛡️", "standard", "", 1, True, "shield_or_weapon"),
+            ("Longsword", 1500, "🗡️", "fine", "", 1, True, "shield_or_weapon"),
+            ("Battleaxe", 1000, "🪓", "standard", "", 1, True, "shield_or_weapon"),
+            ("Warhammer", 1500, "⚔️", "standard", "", 1, True, "shield_or_weapon"),
+            ("Greatsword", 5000, "🗡️", "fine", "", 1, True, "shield_or_weapon"),
             # ranged: Five javelins OR any simple melee weapon
             ("Javelin", 50, "🏹", "standard", "", 5, True, "ranged"),
             ("Spear", 100, "🏹", "standard", "", 1, True, "ranged"),
@@ -235,30 +247,30 @@ CLASS_EQUIPMENT = {
     "Rogue": {
         "coins_cp": 400,  # 4d4 × 10 gp
         "items": [
-            ("Arrows", 100, "🏹", "trivial", "", 20, False, ""),
             ("Leather Armor", 1000, "🧥", "standard", "", 1, False, ""),
             ("Dagger", 200, "🗡️", "standard", "", 2, False, ""),
             ("Thieves' Tools", 2500, "🔧", "standard", "", 1, False, ""),
             # weapon: Rapier OR shortsword
             ("Rapier", 2500, "🗡️", "fine", "", 1, True, "weapon"),
             ("Shortsword", 1000, "🗡️", "fine", "", 1, True, "weapon"),
-            # ranged: Shortbow + 20 arrows OR shortsword (arrows stay fixed)
-            ("Shortbow", 2500, "🏹", "fine", "", 1, True, "ranged"),
+            # ranged: Shortbow + quiver of 20 arrows OR shortsword
+            ("Shortbow", 2500, "🏹", "fine", "", 1, True, "ranged/shortbow"),
+            ("Quiver", 100, "🏹", "trivial", "", 1, True, "ranged/shortbow"),
+            ("Arrows", 100, "🏹", "trivial", "", 20, True, "ranged/shortbow"),
             ("Shortsword", 1000, "🗡️", "fine", "", 1, True, "ranged"),
             # pack: Burglar's pack OR dungeoneer's pack OR explorer's pack
             ("Burglar's Pack", 1600, "🎒", "standard", "", 1, True, "pack"),
             ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, True, "pack"),
             ("Explorer's Pack", 1000, "🎒", "standard", "", 1, True, "pack"),
-            ("Quiver", 100, "🏹", "trivial", "", 1, False, ""),
         ],
     },
     "Sorcerer": {
         "coins_cp": 300,  # 3d4 × 10 gp
         "items": [
-            ("Crossbow Bolts", 100, "🏹", "trivial", "", 20, False, ""),
             ("Dagger", 200, "🗡️", "standard", "", 2, False, ""),
-            # ranged: Light crossbow + 20 bolts OR any simple weapon (bolts stay fixed)
-            ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged"),
+            # ranged: Light crossbow + 20 bolts OR any simple weapon
+            ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged/crossbow"),
+            ("Crossbow Bolts", 100, "🏹", "trivial", "", 20, True, "ranged/crossbow"),
             ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "ranged"),
             ("Spear", 100, "🏹", "standard", "", 1, True, "ranged"),
             ("Handaxe", 500, "🪓", "standard", "", 1, True, "ranged"),
@@ -277,11 +289,11 @@ CLASS_EQUIPMENT = {
     "Warlock": {
         "coins_cp": 1000,  # 4d4 × 10 gp
         "items": [
-            ("Crossbow Bolts", 100, "🏹", "trivial", "", 20, False, ""),
             ("Leather Armor", 1000, "🧥", "standard", "", 1, False, ""),
             ("Dagger", 200, "🗡️", "standard", "", 2, False, ""),
-            # ranged: Light crossbow + 20 bolts OR any simple weapon (bolts stay fixed)
-            ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged"),
+            # ranged: Light crossbow + 20 bolts OR any simple weapon
+            ("Light Crossbow", 2500, "🏹", "standard", "", 1, True, "ranged/crossbow"),
+            ("Crossbow Bolts", 100, "🏹", "trivial", "", 20, True, "ranged/crossbow"),
             ("Quarterstaff", 20, "🪄", "standard", "", 1, True, "ranged"),
             ("Spear", 100, "🏹", "standard", "", 1, True, "ranged"),
             ("Handaxe", 500, "🪓", "standard", "", 1, True, "ranged"),
@@ -579,29 +591,60 @@ def _get_item(club: Club, name: str) -> Item:
         ) from err
 
 
-def _sync_lines(line_model, entry_field: str, entry, items: list[tuple]) -> None:
-    """Make the lines of `entry` match `items` exactly, in order.
+def _split_group(choice_group: str) -> tuple[str, str]:
+    """Split a seed group field "group/option" into (group, option)."""
+    group, _sep, option = choice_group.partition("/")
+    return group, option
 
-    The claim grants the first line (by id) of each choice group, so line order
-    matters. If the existing lines have the same (item, is_choice, choice_group)
-    sequence in id order, only changed quantities are saved in place. Otherwise
-    all lines of the entry are deleted and recreated in data order. This removes
-    stale lines, such as an old fixed line that is now a choice default, or a
+
+def kit_line_tuples(data: dict) -> list[tuple]:
+    """The lines of a kit as (item name, qty, is_choice, group, option, coins_cp), in order.
+
+    ``data["option_coins_cp"]`` maps "group/option" to coins that sit on the first line
+    of that option.
+    """
+    option_coins = data.get("option_coins_cp", {})
+    seen: set[str] = set()
+    rows = []
+    for name, _value, _symbol, _rarity, _magic, qty, is_choice, field in data["items"]:
+        group, option = _split_group(field)
+        coins = option_coins.get(field, 0) if field not in seen else 0
+        seen.add(field)
+        rows.append((name, qty, is_choice, group, option, coins))
+    return rows
+
+
+def _desired_lines(club, data: dict) -> list[tuple]:
+    """Like ``kit_line_tuples`` with the item name replaced by the club's item id."""
+    return [(_get_item(club, row[0]).pk, *row[1:]) for row in kit_line_tuples(data)]
+
+
+def _sync_lines(line_model, entry_field: str, entry, data: dict) -> None:
+    """Make the lines of `entry` match the kit `data` exactly, in order.
+
+    The claim grants the first option (lowest line id) of each choice group, so line
+    order matters. If the existing lines have the same (item, is_choice, choice_group,
+    choice_option, coins_cp) sequence in id order, only changed quantities are saved in
+    place. Otherwise all lines of the entry are deleted and recreated in data order. This
+    removes stale lines, such as an old fixed line that is now a choice default, or a
     renamed item.
 
     Callers only reach this for a new template or a forced run.
     """
-    club = entry.template.club
-    desired = [
-        (_get_item(club, name).pk, is_choice, choice_group, qty)
-        for name, _value, _symbol, _rarity, _magic, qty, is_choice, choice_group in items
-    ]
+    desired = _desired_lines(entry.template.club, data)
     existing = list(line_model.objects.filter(**{entry_field: entry}).order_by("id"))
 
-    if [(ln.item_id, ln.is_choice, ln.choice_group) for ln in existing] == [d[:3] for d in desired]:
-        for line, (_item_id, _is_choice, _group, qty) in zip(existing, desired, strict=True):
-            if line.quantity != qty:
-                line.quantity = qty
+    def shape(row):
+        return (row[0], *row[2:])
+
+    existing_shape = [
+        (ln.item_id, ln.is_choice, ln.choice_group, ln.choice_option, ln.coins_cp)
+        for ln in existing
+    ]
+    if existing_shape == [shape(d) for d in desired]:
+        for line, d in zip(existing, desired, strict=True):
+            if line.quantity != d[1]:
+                line.quantity = d[1]
                 line.save(update_fields=["quantity"])
         return
 
@@ -612,9 +655,11 @@ def _sync_lines(line_model, entry_field: str, entry, items: list[tuple]) -> None
             item_id=item_id,
             quantity=qty,
             is_choice=is_choice,
-            choice_group=choice_group,
+            choice_group=group,
+            choice_option=option,
+            coins_cp=coins,
         )
-        for item_id, is_choice, choice_group, qty in desired
+        for item_id, qty, is_choice, group, option, coins in desired
     )
 
 
@@ -655,7 +700,7 @@ def _create_class_entries(
             updated_count += 1
 
         if created or force:
-            _sync_lines(StartingEquipmentClassLine, "class_entry", entry, class_data["items"])
+            _sync_lines(StartingEquipmentClassLine, "class_entry", entry, class_data)
 
     return created_count, updated_count
 
@@ -690,9 +735,7 @@ def _create_background_entries(
             updated_count += 1
 
         if created or force:
-            _sync_lines(
-                StartingEquipmentBackgroundLine, "background_entry", entry, bg_data["items"]
-            )
+            _sync_lines(StartingEquipmentBackgroundLine, "background_entry", entry, bg_data)
 
     return created_count, updated_count
 
