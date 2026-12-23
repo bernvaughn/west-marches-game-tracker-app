@@ -6,7 +6,7 @@ from accounts.dashboard_providers import BaseDashboardProvider, register_provide
 from core.request_memo import memo
 
 from .models import ClubGoal
-from .progress import goal_helpers, goal_needs, goal_percent
+from .progress import goal_helpers, goal_needs_many, goal_percent
 
 
 def nearest_open_goal(club):
@@ -17,9 +17,11 @@ def nearest_open_goal(club):
 
     def compute():
         goals = ClubGoal.objects.for_club(club).filter(status=ClubGoal.Status.OPEN)
+        ordered = list(goals.order_by("-created", "-id"))
+        all_needs = goal_needs_many(ordered)
         rows = []
-        for goal in goals.order_by("-created", "-id"):
-            needs = goal_needs(goal)
+        for goal in ordered:
+            needs = all_needs[goal.pk]
             rows.append((goal, needs, goal_percent(goal, needs)))
         return max(rows, key=lambda row: row[2]) if rows else None
 
