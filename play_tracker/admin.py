@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import PlayCopy, PlayCopyChange
+from .models import PlayCopy, PlayCopyChange, RosterRow
 
 
 @admin.register(PlayCopy)
@@ -26,3 +26,10 @@ class PlayCopyChangeAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(RosterRow)
+class RosterRowAdmin(admin.ModelAdmin):
+    list_display = ["session", "table_key", "character", "guest_slot", "label", "updated_at"]
+    raw_id_fields = ["session", "character", "updated_by"]
+    list_select_related = ["session", "character"]
