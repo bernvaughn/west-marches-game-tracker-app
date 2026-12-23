@@ -1,5 +1,6 @@
 """Tests for the small icon file."""
 
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -94,3 +95,47 @@ def test_dry_run_writes_no_icon_file(tmp_path, settings):
     settings.DEBUG = False
     call_command("collectstatic", "--noinput", "--dry-run", verbosity=0)
     assert not (tmp_path / ICON_SPRITE).exists()
+
+
+class TestDepartmentsWidgetSprite:
+    """Guard tests for the departments widget (story U983)."""
+
+    @pytest.mark.story("U983")
+    def test_widget_links_built_sprite_when_built(self, built):
+        from shops.forms.manage import DepartmentsWidget
+
+        html = DepartmentsWidget().render("departments", [])
+        assert "bundles/icons.svg?v=" in html
+        assert "vendor/" not in html
+
+    @pytest.mark.story("U983")
+    def test_widget_links_vendor_sprite_in_debug(self, built, settings):
+        from shops.forms.manage import DepartmentsWidget
+
+        settings.DEBUG = True
+        html = DepartmentsWidget().render("departments", [])
+        assert "bootstrap-icons.svg" in html
+        assert "bundles/icons.svg" not in html
+
+    @pytest.mark.story("U983")
+    def test_small_file_holds_shop_departments_js_icon_names(self, built):
+        path = Path(django_settings.BASE_DIR) / "static/js/shop_departments.js"
+        names = re.findall(r'icon\("([a-z0-9-]+)"\)', path.read_text(encoding="utf-8"))
+        assert len(names) >= 3, f"Expected at least 3 icon() calls, found {names}"
+        held = set(vendor_symbols((built / ICON_SPRITE).read_text(encoding="utf-8")))
+        missing = {name for name in [*names, "plus-lg"]} - held
+        assert not missing, f"Missing from the small sprite: {sorted(missing)}"
+
+    @pytest.mark.story("U983")
+    def test_no_template_names_the_vendor_sprite(self):
+        base = Path(django_settings.BASE_DIR)
+        bad = []
+        for pattern in ("templates/**/*.html", "*/templates/**/*.html"):
+            for path in sorted(base.glob(pattern)):
+                if "vendor/bootstrap-icons" in path.read_text(encoding="utf-8"):
+                    bad.append(str(path.relative_to(base)))
+        assert not bad, (
+            "Templates still name the vendor sprite: "
+            + ", ".join(bad)
+            + ". Use {% icon_sprite_url %} from static_bundles instead."
+        )

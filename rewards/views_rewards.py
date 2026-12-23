@@ -1,15 +1,20 @@
+import re
+from datetime import timedelta
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
+from accounts.htmx import is_htmx
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters.access import owns_character
 from player_characters.life import can_act
 from player_characters.models import Character
+from player_items.models import PlayerNotice
 
 from . import marks, states
 from .models import OutsideRewardsDismissal, RewardRequest
@@ -125,3 +130,111 @@ def outside_dismiss(request, club_slug, pk):
     marks.dismiss_outside(character, request.user)
     messages.success(request, "Got it. We will not ask again.")
     return redirect(_rewards_url(request, character.pk))
+
+
+NOTICE_WINDOW = timedelta(seconds=60)
+_ACHIEVEMENTS_RE = re.compile(r" earned \d+ achievements: ")
+
+
+def moment_kind(notice):
+    """Return "award", "achievement" or None from the notice text."""
+    if notice.character_id is None:
+        return None
+    text = notice.text
+    if (
+        text.startswith("Your request for rewards from ")
+        and " was granted" in text
+        and "Nothing was given." not in text
+    ):
+        return "award"
+    if (
+        " earned an achievement: " in text
+        or _ACHIEVEMENTS_RE.search(text)
+        or (text.startswith("A GM gave ") and " an achievement: " in text)
+    ):
+        return "achievement"
+    return None
+
+
+def _window(notice):
+    return notice.created - NOTICE_WINDOW, notice.created
+
+
+def _award_cards(notice):
+    from .models import RewardRequest
+
+    low, high = _window(notice)
+    reward_request = (
+        RewardRequest.objects.filter(
+            club=notice.club,
+            character=notice.character,
+            message__sender=notice.membership,
+            decided_at__gte=low,
+            decided_at__lte=high,
+        )
+        .order_by("-decided_at")
+        .first()
+    )
+    if reward_request is None:
+        return [], 0
+    grant = reward_request.grants.filter(undone_at__isnull=True).first()
+    cards, coins = [], 0
+    if grant is not None:
+        for entry in grant.ledger_entries.all():
+            for line in entry.lines.select_related("item"):
+                if line.item_id and line.quantity > 0:
+                    cards.append({"item": line.item, "qty": line.quantity})
+                if line.coins > 0:
+                    coins += line.coins
+        if grant.xp:
+            cards.append({"name": "XP", "symbol": "⭐", "qty": grant.xp, "tier": "plain"})
+        points = sum(e.delta for e in grant.point_entries.all() if e.delta > 0)
+        if points:
+            cards.append(
+                {"name": "Downtime points", "symbol": "⏳", "qty": points, "tier": "plain"}
+            )
+    elif reward_request.wrapup_id:
+        for line in reward_request.lines.select_related("item"):
+            if line.item_id:
+                cards.append({"item": line.item, "qty": line.quantity})
+        coins = reward_request.coins
+    return cards, coins
+
+
+def _achievement_cards(notice):
+    from achievements.models import CharacterAchievement
+
+    low, high = _window(notice)
+    rows = CharacterAchievement.objects.filter(
+        character=notice.character, backfilled=False, created__gte=low, created__lte=high
+    ).order_by("id")
+    return [
+        {"name": row.display_title, "symbol": "🏆", "tier": "glow", "qty": 1} for row in rows
+    ], 0
+
+
+def _moment(notice, kind):
+    cards, coins = _award_cards(notice) if kind == "award" else _achievement_cards(notice)
+    if not cards and not coins:
+        cards = [{"name": notice.text, "symbol": "🎁", "tier": "plain", "qty": 1}]
+    title = "Your reward" if kind == "award" else "Your achievement"
+    return {
+        "title": title,
+        "character": notice.character,
+        "cards": cards,
+        "coins": coins,
+        "icon": "🎁" if kind == "award" else "🏆",
+    }
+
+
+@club_member_required
+@require_GET
+def reward_moment(request, club_slug, pk):
+    notice = club_get_object_or_404(request, PlayerNotice, pk=pk)
+    if notice.membership.user_id != request.user.id:
+        raise Http404
+    kind = moment_kind(notice)
+    if kind is None:
+        raise Http404
+    template = "rewards/_reward_moment.html" if is_htmx(request) else "rewards/reward_moment.html"
+    return render(request, template, {"moment": _moment(notice, kind), "club": request.club})
