@@ -7,11 +7,14 @@ from config.icon_sprite import ICON_SPRITE, VENDOR_SPRITE
 from config.static_bundles import (
     AREA_BY_NAMESPACE,
     AREA_CSS,
+    AREA_JS,
     CSS_BUNDLE,
-    GLOBAL_JS,
+    JS_AREAS,
     JS_BUNDLE,
     SHARED_CSS,
+    SHARED_JS,
     area_css_bundle,
+    area_js_bundle,
 )
 
 register = template.Library()
@@ -52,16 +55,32 @@ def bundled_css(context):
     return format_html_join("\n  ", "{}", ((link,) for link in links))
 
 
-@register.simple_tag
-def bundled_js():
-    """Link the combined JS file, or each global JS file when no bundle is in use."""
+def _js_areas(context):
+    """Script areas for the page: its view name first, then its namespace."""
+    match = getattr(context.get("request"), "resolver_match", None)
+    if not match:
+        return ()
+    return JS_AREAS.get(match.view_name) or JS_AREAS.get(match.namespace) or ()
+
+
+@register.simple_tag(takes_context=True)
+def bundled_js(context):
+    """Link the shared script file and the files of the page's script areas.
+
+    With no bundle in use, link each source file of the same set.
+    """
+    areas = _js_areas(context)
     if _use_bundle(JS_BUNDLE):
-        return format_html('<script src="{}" defer></script>', staticfiles_storage.url(JS_BUNDLE))
-    return format_html_join(
-        "\n  ",
-        '<script src="{}" defer></script>',
-        ((staticfiles_storage.url(path),) for path, _ in GLOBAL_JS),
-    )
+        hrefs = [staticfiles_storage.url(JS_BUNDLE)]
+        hrefs += [
+            staticfiles_storage.url(area_js_bundle(a))
+            for a in areas
+            if staticfiles_storage.exists(area_js_bundle(a))
+        ]
+    else:
+        parts = SHARED_JS + tuple(item for a in areas for item in AREA_JS[a])
+        hrefs = [staticfiles_storage.url(path) for path, _ in parts]
+    return format_html_join("\n  ", '<script src="{}" defer></script>', ((h,) for h in hrefs))
 
 
 @register.simple_tag
