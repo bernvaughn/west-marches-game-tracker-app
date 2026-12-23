@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Check your email{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'join' link.token as join_url %}
+<div class="wm-auth-card">
+  {% include "components/page_header.html" with title="Check your email" %}
+  <p>We sent an email to {{ address }}. Open it to go on.</p>
+  <div class="wm-form-actions"><a class="btn btn-primary w-100" href="{% url 'login' %}?next={{ join_url|urlencode }}">Sign in</a></div>
+  <p class="wm-auth-links mt-4"><a href="{% url 'join' link.token %}">Back to the join page</a></p>
+</div>
+{% endblock %}

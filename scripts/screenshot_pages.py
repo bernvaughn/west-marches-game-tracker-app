@@ -727,6 +727,7 @@ EXCLUDED = {
     "invites:approve": "POST only.",
     "invites:decline": "POST only.",
     "join_confirm": "Needs a live one-time token from an email; capture it by hand.",
+    "join_check_email": "Needs the sign-up session; capture it by hand after a sign-up.",
     "join_resend": "POST only.",
     "offer_accept": "Email offer page (story U558): GET shows Accept/Decline for the invited user.",
     "offer_decline": "POST only (story U558).",

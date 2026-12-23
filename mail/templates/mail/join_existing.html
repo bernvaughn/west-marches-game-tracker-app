@@ -1,0 +1,11 @@
+{% extends "mail/base.html" %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">Someone tried to sign up with this address at <strong>{{ club.name }}</strong>. You already have an account. Sign in, or reset your password.</p>
+
+{% include "mail/email/_button.html" with href=sign_in_url label="Sign in" %}
+
+<p style="margin:16px 0 0 0;">Forgot your password? <a href="{{ reset_url }}">Reset your password</a>.</p>
+
+<p style="margin:16px 0 0 0;font-size:13px;color:#6b625a;">If this was not you, you can ignore this email.</p>
+{% endblock %}
