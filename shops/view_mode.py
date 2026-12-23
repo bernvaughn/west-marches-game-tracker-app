@@ -32,13 +32,19 @@ def current_view(request):
     return DEFAULT_VIEW
 
 
+def chosen_view(request):
+    """Return the valid ``?view=`` value of ``request``, or ``None``."""
+    view = request.GET.get("view")
+    return view if view in VIEWS else None
+
+
 def remember_view(request, response):
     """Set the view cookie when ``request`` carries a valid ``?view=``.
 
     Returns ``response``. No cookie is set otherwise.
     """
-    view = request.GET.get("view")
-    if view in VIEWS:
+    view = chosen_view(request)
+    if view:
         response.set_cookie(
             COOKIE_NAME,
             view,
