@@ -3,7 +3,7 @@
 from django.shortcuts import render
 from django.urls import reverse
 
-from accounts.ratelimit import check_rate_limit, get_client_ip, get_rate_limit_key
+from accounts.ratelimit import check_rate_limit, client_limit_key, get_rate_limit_key
 from mail.builders import render_email
 from mail.service import email_enabled, queue_email
 from mail.suppression import is_suppressed
@@ -95,7 +95,7 @@ def rate_limited_response(request, address, template, extra_ctx=None):
 
     Returns a 429 response, or None when the request may go on.
     """
-    visitor_key = get_rate_limit_key("forgot_password_visitor", get_client_ip(request), 3600)
+    visitor_key = get_rate_limit_key("forgot_password_visitor", client_limit_key(request), 3600)
     allowed, _remaining, retry_after = check_rate_limit(visitor_key, 10, 3600)
     if allowed:
         address_key = get_rate_limit_key("forgot_password_address", address, 3600)

@@ -195,17 +195,16 @@ def test_token_bucket_enforced_separately():
         call_count["n"] += 1
         return f"10.0.0.{call_count['n']}"
 
-    with mock.patch("agent_access.oauth.views.get_client_ip", mock_get_client_ip):
-        with mock.patch("accounts.ratelimit.get_client_ip", mock_get_client_ip):
-            # First 3 requests should succeed (401 due to bad token, but not rate limited)
-            for i in range(3):
-                response = _post_mcp(client, token)
-                assert response.status_code == 401, f"Request {i}: {response.status_code}"
-
-            # 4th request with same token should hit token limit (429)
+    with mock.patch("accounts.ratelimit.get_client_ip", mock_get_client_ip):
+        # First 3 requests should succeed (401 due to bad token, but not rate limited)
+        for i in range(3):
             response = _post_mcp(client, token)
-            assert response.status_code == 429, response.content
-            assert "Retry-After" in response
+            assert response.status_code == 401, f"Request {i}: {response.status_code}"
+
+        # 4th request with same token should hit token limit (429)
+        response = _post_mcp(client, token)
+        assert response.status_code == 429, response.content
+        assert "Retry-After" in response
 
 
 def test_valid_client_under_limit_gets_headers(gm_connection):
