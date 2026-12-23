@@ -13,7 +13,7 @@ from django.db import transaction
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
 from ..models import ProposedChange
-from ..services.changes import approve
+from ..services.changes import approve, reject
 from ..summary import change_summary
 
 logger = logging.getLogger(__name__)
@@ -52,14 +52,20 @@ class RefusedRow:
 
 @dataclass(frozen=True)
 class BulkResult:
-    """Outcome of a bulk approve attempt."""
+    """Outcome of a bulk approve or bulk reject attempt.
+
+    `approved` holds the rows the action succeeded on, whatever the action.
+    `action` is "approve" or "reject".
+    """
 
     approved: list[ApprovedRow]
     refused: list[RefusedRow]
+    action: str = "approve"
 
     def to_session(self) -> dict:
         """Serialize to plain JSON values for storage in the session."""
         return {
+            "action": self.action,
             "approved": [
                 {"pk": row.pk, "kind_label": row.kind_label, "name": row.name}
                 for row in self.approved
@@ -95,7 +101,10 @@ class BulkResult:
             ]
         except (TypeError, KeyError, ValueError, AttributeError):
             return None
-        return cls(approved=approved, refused=refused)
+        action = data.get("action")
+        return cls(
+            approved=approved, refused=refused, action=action if action == "reject" else "approve"
+        )
 
 
 def _enchantment_name(change, payload) -> str:
@@ -249,3 +258,63 @@ def bulk_approve(club, ids, actor) -> BulkResult:
             )
 
     return BulkResult(approved=approved, refused=refused)
+
+
+def bulk_reject(club, ids, actor, reason="") -> BulkResult:
+    """Reject multiple pending proposals in bulk with one shared reason.
+
+    Each id is processed via services.changes.reject. Refusals (not in this
+    club, child of a bundle, not pending, non-integer) are recorded and do not
+    stop the others. More than BULK_APPROVE_LIMIT distinct ids raises
+    BulkLimitExceeded and rejects none.
+    """
+    seen = set()
+    norm_ids = []
+    refused: list[RefusedRow] = []
+    for raw_id in ids:
+        try:
+            pk = int(raw_id)
+        except (TypeError, ValueError):
+            refused.append(
+                RefusedRow(
+                    pk=None,
+                    kind_label="Proposal",
+                    name=f"#{raw_id}",
+                    reason="Not a valid proposal id",
+                )
+            )
+            continue
+        if pk not in seen:
+            seen.add(pk)
+            norm_ids.append(pk)
+
+    if len(norm_ids) > BULK_APPROVE_LIMIT:
+        raise BulkLimitExceeded(BULK_APPROVE_LIMIT, len(norm_ids))
+
+    found_map = {c.pk: c for c in ProposedChange.objects.for_club(club).filter(pk__in=norm_ids)}
+    done: list[ApprovedRow] = []
+
+    for pk in norm_ids:
+        change = found_map.get(pk)
+        if change is None:
+            refused.append(
+                RefusedRow(pk=pk, kind_label="Proposal", name=f"#{pk}", reason="Not in this club")
+            )
+            continue
+        kind_label, name = row_label(change)
+        if change.parent_id:
+            reason_text = "Not a top-level proposal"
+        elif change.status != ProposedChange.Status.PENDING:
+            reason_text = f"Already {change.status}"
+        else:
+            try:
+                reject(change, actor, reason=reason)
+            except ChangeNotApplicable:
+                change.refresh_from_db()
+                reason_text = f"Already {change.status}"
+            else:
+                done.append(ApprovedRow(pk=pk, kind_label=kind_label, name=name))
+                continue
+        refused.append(RefusedRow(pk=pk, kind_label=kind_label, name=name, reason=reason_text))
+
+    return BulkResult(approved=done, refused=refused, action="reject")

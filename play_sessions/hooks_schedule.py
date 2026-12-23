@@ -18,6 +18,7 @@ def _manage_context(request, session):
     return {
         "edit_url": reverse("play_sessions:session_edit", args=[club.slug, session.pk]),
         "cancel_url": reverse("play_sessions:session_cancel", args=[club.slug, session.pk]),
+        "reason_url": reverse("play_sessions:session_cancel_reason", args=[club.slug, session.pk]),
         "can_cancel": can_cancel(session),
         "played": has_been_played(session),
     }

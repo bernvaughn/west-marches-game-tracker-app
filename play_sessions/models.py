@@ -28,6 +28,7 @@ class PlaySession(models.Model):
     recap = models.TextField(blank=True)
     gm_notes = models.TextField("GM notes", blank=True)
     cancelled = models.BooleanField(default=False)
+    cancel_reason = models.CharField(max_length=300, blank=True, default="", db_default="")
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
 

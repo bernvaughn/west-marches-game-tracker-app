@@ -1,0 +1,3 @@
+summary = "When your character gains a level in a casting class, you can swap one spell for another, if your class allows it. You can also skip the swap."
+audience = "everyone"
+stories = ["U883"]

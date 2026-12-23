@@ -40,3 +40,23 @@ class ChooseForm(forms.Form):
 
 class RemoveForm(forms.Form):
     note = forms.CharField(max_length=rules.NOTE_MAX, required=False)
+
+
+def _label(spell, list_name):
+    return f"{'Cantrip' if list_name == 'cantrip' else f'Level {spell.level}'}: {spell.name}"
+
+
+class SwapForm(forms.Form):
+    """Choose one pick to give up and one spell to take."""
+
+    old = forms.ChoiceField(label="Spell to swap out", widget=forms.RadioSelect)
+    new = forms.ChoiceField(label="Spell to swap in", widget=forms.RadioSelect)
+
+    def __init__(self, data=None, *, old_picks, new_spells):
+        """``old_picks`` is a list of picks. ``new_spells`` maps a list name to spells."""
+        super().__init__(data)
+        self.use_required_attribute = False
+        self.fields["old"].choices = [(str(p.pk), _label(p.spell, p.list)) for p in old_picks]
+        self.fields["new"].choices = [
+            (str(s.pk), _label(s, name)) for name, spells in new_spells.items() for s in spells
+        ]

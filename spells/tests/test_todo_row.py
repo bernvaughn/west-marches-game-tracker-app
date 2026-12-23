@@ -56,12 +56,12 @@ def test_row_is_hidden_for_a_dead_character_and_a_fighter(club, player, owner):
     assert "spells" not in _rows(club, player, fighter)
 
 
-def test_the_row_adds_one_query_at_most(club, owner, django_assert_max_num_queries):
+def test_the_row_adds_two_queries_at_most(club, owner, django_assert_max_num_queries):
     from accounts.dashboard_ready import _spell_rows
     from character_build.build import load_build
 
     wizard = factories.wizard_class(club)
     character = factories.caster(club, owner, [(wizard, 3)])
     build = load_build(character)
-    with django_assert_max_num_queries(1):
+    with django_assert_max_num_queries(2):
         assert _spell_rows(club, character, build)

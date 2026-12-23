@@ -569,6 +569,7 @@ EXCLUDED = {
     "spell_admin:grant_add": "POST only.",
     "spell_admin:grant_remove": "POST only.",
     "spells:remove": "POST only.",
+    "spells:swap": "Needs a spell swap offer; part 3 adds the screenshot.",
     "play_tracker:act": "POST only.",
     "play_tracker:notes": "POST only.",
     "play_tracker:rename": "POST only.",
@@ -688,6 +689,7 @@ EXCLUDED = {
     "agent_access:change_undo": "POST only.",
     "agent_access:change_edit": "POST only.",
     "agent_access:change_bulk_approve": "POST only.",
+    "agent_access:change_bulk_reject": "POST only.",
     "agent_access:change_bulk_confirm": "POST only.",
     "agent_access:change_send_to_site_admins": "POST only; forwards proposal to site admins.",
     "agent_access:bundle_approve": "POST only.",
@@ -771,6 +773,7 @@ EXCLUDED = {
     "items:enchantment_preview": "POST only; the live preview fragment.",
     # play_sessions schedule - club-scoped, need specific session/club state
     "play_sessions:session_cancel": "POST only; cancels a session.",
+    "play_sessions:session_cancel_reason": "POST only; saves the reason on a cancelled session.",
     # Play session attendance URLs require a session PK and club context
     "play_sessions:initiative_send": "Needs a saved pick; reached from the picker's Next button.",
     "play_sessions:wrapup_undo": "POST only.",

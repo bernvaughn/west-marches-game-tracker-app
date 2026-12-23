@@ -32,7 +32,8 @@ def list_sessions(
     is false. The result has `sessions`, `total`, `has_more`, `offset` and
     `limit`. Only this club's sessions are returned. Each row has `id`,
     `title`, `starts_at`, `ends_at` (ISO strings or null), `location`,
-    `cancelled` and `played_count` (characters who played). GM notes are
+    `cancelled`, `cancel_reason` (empty if none) and `played_count`
+    (characters who played). GM notes are
     never returned. Use `get_session` for who played and the awards.
     """
     status = (status or "all").strip().lower()
@@ -61,6 +62,7 @@ def list_sessions(
                 "ends_at": _iso(s.ends_at),
                 "location": s.location,
                 "cancelled": s.cancelled,
+                "cancel_reason": s.cancel_reason,
                 "played_count": s.played_count,
             }
             for s in rows
@@ -74,7 +76,7 @@ def get_session(ctx, session_id: int) -> dict[str, Any]:
     """Read one play session of this club, with who played and the awards.
 
     Returns `id`, `title`, `starts_at`, `ends_at`, `location`, `notes`,
-    `recap`, `cancelled`, `attendance` (rows of `character_id`,
+    `recap`, `cancelled`, `cancel_reason`, `attendance` (rows of `character_id`,
     `character_name`, `played`) and `awards` (rows of `character_id`,
     `character_name`, `points`), both ordered by character name. An unknown
     id, or the id of another club's session, is an error. GM notes, RSVPs
@@ -95,6 +97,7 @@ def get_session(ctx, session_id: int) -> dict[str, Any]:
         "notes": session.notes,
         "recap": session.recap,
         "cancelled": session.cancelled,
+        "cancel_reason": session.cancel_reason,
         "attendance": [
             {"character_id": a.character_id, "character_name": a.character.name, "played": a.played}
             for a in sorted(attendance, key=lambda a: (a.character.name, a.pk))

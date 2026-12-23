@@ -1,4 +1,4 @@
-"""in_place_or_redirect answers htmx in place and falls back to a redirect (U884)."""
+"""in_place_or_redirect answers htmx in place and falls back to a redirect (U962)."""
 
 import json
 
@@ -9,7 +9,7 @@ from django.test import RequestFactory
 
 from accounts.htmx import in_place_or_redirect
 
-pytestmark = pytest.mark.story("U884")
+pytestmark = pytest.mark.story("U962")
 
 
 def _request(htmx):

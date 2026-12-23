@@ -1,8 +1,8 @@
-"""Browser tests for in_place.js: focus return by key and the flash class (U884)."""
+"""Browser tests for in_place.js: focus return by key and the flash class (U962)."""
 
 import pytest
 
-pytestmark = [pytest.mark.browser, pytest.mark.story("U884")]
+pytestmark = [pytest.mark.browser, pytest.mark.story("U962")]
 
 PROBE = "/__in_place_probe/"
 VIEWPORTS = [{"width": 1280, "height": 800}, {"width": 390, "height": 844}]

@@ -7,6 +7,19 @@ from . import core
 from .services import default_location
 
 
+class CancelReasonForm(forms.Form):
+    """Optional plain-text reason shown to players when a session is cancelled."""
+
+    reason = forms.CharField(
+        max_length=300,
+        required=False,
+        strip=True,
+        label="Reason",
+        help_text="Optional. Players see this.",
+        widget=forms.Textarea(attrs={"rows": 2, "maxlength": 300}),
+    )
+
+
 class SessionForm(forms.Form):
     """Form for creating or editing a play session.
 
