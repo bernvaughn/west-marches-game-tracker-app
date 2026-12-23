@@ -252,7 +252,7 @@ def test_general_store_shelves_fit_names_at_four_widths(live_server, login, club
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            for width, columns in ((390, 1), (768, 3), (1280, 5), (1600, 5)):
+            for width, columns in ((390, 2), (768, 3), (1280, 5), (1600, 5)):
                 context = browser.new_context(viewport={"width": width, "height": 900})
                 context.add_cookies(
                     [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]

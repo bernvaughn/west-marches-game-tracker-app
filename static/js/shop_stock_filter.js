@@ -34,10 +34,13 @@
       deptRows.forEach(function (row) {
         if (!row.hasAttribute("hidden")) deptAnyVisible = true;
       });
+      var chip = stock.querySelector('[data-department-chip="' + dept.dataset.department + '"]');
       if (deptAnyVisible) {
         dept.removeAttribute("hidden");
+        if (chip) chip.removeAttribute("hidden");
       } else {
         dept.setAttribute("hidden", "");
+        if (chip) chip.setAttribute("hidden", "");
       }
     });
     var noMatch = stock.querySelector(".wm-shop-no-matches");
