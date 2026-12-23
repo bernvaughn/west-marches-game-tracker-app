@@ -632,6 +632,7 @@ EXCLUDED = {
     "screenshot deferred to review.",
     "starting_equipment:magic_pick": "New magic item pick modal; screenshot deferred to review.",
     "mcp": "A JSON-RPC endpoint, not a page.",
+    "mcp_club": "A JSON-RPC endpoint, not a page.",
     "oauth2_provider:oauth-server-metadata": "A JSON metadata document.",
     "oauth2_provider:oauth-resource-metadata": "A JSON metadata document.",
     "oauth2_provider:oauth-resource-metadata-path": "A JSON metadata document.",

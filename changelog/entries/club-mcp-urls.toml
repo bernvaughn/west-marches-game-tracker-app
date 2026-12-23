@@ -1,0 +1,3 @@
+summary = "Each club now has its own MCP URL, so you can connect Claude to more than one club. Find it on the club's Agent connections page."
+audience = "gm"
+stories = ["A123"]

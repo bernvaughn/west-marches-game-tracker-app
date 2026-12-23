@@ -92,9 +92,11 @@ Additional demo data:
 
 1. Run `npx @modelcontextprotocol/inspector`.
 2. Set the transport to **Streamable HTTP** and the connection type to **Via Proxy**.
-3. Set the URL to `http://localhost:8000/mcp`.
+3. Set the URL to `http://localhost:8000/mcp/demo`.
 4. Add the header `Authorization: Bearer wm_demo_local_token_change_me`.
 5. Connect and call the `whoami` tool.
+
+Each club has its own URL, `/mcp/<club-slug>`. It is shown on the club's Agent connections page. Sign-in from that URL is set to that club, and only a token of that club works on it. Plain `/mcp` still works for any club. A client that reuses one client id for two club URLs keeps only the newest club connection. Site feedback tokens belong to no club and stay on `/mcp`.
 
 The demo token is for local use only and must never exist on a hosted site. OAuth sign-in also works: pick **OAuth** in the Inspector, add no header, then sign in and approve a club where you are a game master.
 

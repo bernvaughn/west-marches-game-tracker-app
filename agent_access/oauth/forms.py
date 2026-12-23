@@ -1,3 +1,4 @@
+import re
 from urllib.parse import urlparse
 
 from django import forms
@@ -74,15 +75,48 @@ def validate_redirect_uris(redirect_uris):
     return errors
 
 
+CONFLICT = "!conflict"
+_MCP_PATH = re.compile(r"^/mcp/([-a-zA-Z0-9_]+)/?$")
+
+
+def bound_club_slug(request, resources):
+    """Return the club slug that the resource URIs name, CONFLICT, or None.
+
+    A resource counts only when its host is this site and its path is /mcp/<slug>.
+    """
+    slugs = set()
+    for resource in resources:
+        parts = urlparse(resource)
+        if parts.netloc != request.get_host():
+            continue
+        match = _MCP_PATH.match(parts.path)
+        if match:
+            slugs.add(match.group(1))
+    if len(slugs) > 1:
+        return CONFLICT
+    return slugs.pop() if slugs else None
+
+
 class ConsentForm(AllowForm):
     club = forms.ModelChoiceField(queryset=Club.objects.none(), required=False, empty_label=None)
 
-    def __init__(self, *args, user=None, **kwargs):
+    def __init__(self, *args, user=None, club_slug=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["club"].queryset = game_master_clubs(user)
+        self.bound_slug = club_slug
+        clubs = game_master_clubs(user)
+        if club_slug is not None:
+            clubs = clubs.filter(slug=club_slug)
+        self.fields["club"].queryset = clubs
 
     def clean(self):
         data = super().clean()
+        if self.bound_slug is not None:
+            club = self.fields["club"].queryset.first()
+            if data.get("allow") and club is None:
+                self.add_error(None, "You are not a game master of this club.")
+            data["club"] = club
+            self.errors.pop("club", None)
+            return data
         if data.get("allow") and not data.get("club") and "club" not in self.errors:
             self.add_error("club", "Pick a club you are a game master of.")
         return data

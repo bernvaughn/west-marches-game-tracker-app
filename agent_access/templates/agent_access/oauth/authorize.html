@@ -15,18 +15,27 @@
     {% csrf_token %}
     {% for field in form.hidden_fields %}{{ field }}{% endfor %}
     {% if form.club.field.queryset.exists %}
+    {% if form.bound_slug %}
+    <p>Club: <strong>{{ form.club.field.queryset.first.name }}</strong></p>
+    <input type="hidden" name="club" value="{{ form.club.field.queryset.first.pk }}">
+    {% else %}
     <div class="mb-3">
       <label class="form-label" for="id_club">Club</label>
       <select class="form-select" name="club" id="id_club" required>
         {% for c in form.club.field.queryset %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
       </select>
     </div>
+    {% endif %}
     <div class="wm-form-actions">
       <button class="btn btn-primary" type="submit" name="allow" value="true">Approve</button>
       <button class="btn btn-outline-danger" type="submit">Deny</button>
     </div>
     {% else %}
+    {% if form.bound_slug %}
+    {% include "components/alert.html" with level="warning" text="You are not a game master of the club at this URL, so you cannot connect an agent to it." %}
+    {% else %}
     {% include "components/alert.html" with level="warning" text="You are not a game master in any club, so you cannot connect an agent." %}
+    {% endif %}
     <div class="wm-form-actions"><button class="btn btn-outline-danger" type="submit">Deny</button></div>
     {% endif %}
   </form>
