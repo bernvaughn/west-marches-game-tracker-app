@@ -1,0 +1,3 @@
+summary = "A new club's time zone is now picked on purpose, from your device by default. Club admins get one check on the home page when their device is on a different zone."
+audience = "admin"
+stories = ["U1045"]
