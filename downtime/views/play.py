@@ -10,6 +10,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.http import require_POST
 
+from accounts.activity import last_visit_before_today
 from accounts.features import feature_enabled
 from accounts.htmx import htmx_or_redirect, is_htmx, render_modal_or_page, set_hx_headers
 from accounts.mixins import (
@@ -20,6 +21,7 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.plan_limits import plan_allows
+from core.whats_new import badge, local_day, opened_on
 from downtime import services
 from downtime.adventure.awards import action_awards, load_entries, load_trees
 from downtime.adventure.gates import held_tag_ids
@@ -216,8 +218,15 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             tag_ids = held_tag_ids(holdings) if tree.has_tag_gate else None
         block_reason = life.act_block_reason(character)
 
+        club = request.club
+        club_today = local_day(club, timezone.now())
+        membership = getattr(request, "membership", None)
+        since_day = (
+            local_day(club, last_visit_before_today(membership, club)) if membership else None
+        )
         cards = []
         for action in actions:
+            is_live = action.is_live_on(today)
             is_adventure = action.is_adventure
             has_plain = action.has_plain_entry
 
@@ -254,7 +263,12 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                     "awards_summary": awards_summary,
                     "is_adventure": is_adventure,
                     "has_plain": has_plain,
-                    "is_live": action.is_live_on(today),
+                    "is_live": is_live,
+                    "whats_new_badge": (
+                        badge(opened_on(action, club), action.end_date, since_day, club_today)
+                        if is_live
+                        else None
+                    ),
                     "find_in_town_url": reverse("shops:index", args=[request.club.slug])
                     + f"#town-downtime-{action.pk}",
                 }
