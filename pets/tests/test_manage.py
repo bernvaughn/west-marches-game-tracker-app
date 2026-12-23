@@ -394,3 +394,28 @@ def test_manage_never_lists_other_clubs_pets(
     content = client.get(reverse("pets:manage", args=[club.slug])).content.decode()
     assert "Nutkin" in content
     assert "OtherPet" not in content
+
+
+@pytest.mark.story("U272")
+def test_pets_page_subtitle_shows_club_name_no_raw_template(club, game_master, character, login):
+    """The Pets page subtitle shows the club's name without raw {{ tags."""
+    client = login(game_master)
+    response = client.get(reverse("pets:manage", args=[club.slug]))
+    assert response.status_code == 200
+    # Ensure there are no raw template tags in the response
+    assert "{{" not in response.content.decode()
+    # Also verify that the subtitle contains the club name
+    assert "Every pet in " in response.content.decode()
+    # Test with a club name containing special characters that need escaping
+    club.name = 'Tom\'s <b>"Inn" & Co'
+    club.save()
+    response = client.get(reverse("pets:manage", args=[club.slug]))
+    content = response.content.decode()
+    assert "{{" not in content
+    # The club name should appear escaped in the subtitle
+    # The escaped version: Tom&#x27;s &lt;b&gt;&quot;Inn&quot; &amp; Co
+    escaped = "Tom&#x27;s &lt;b&gt;&quot;Inn&quot; &amp; Co"
+    assert escaped in content
+    # The raw HTML tags should not appear in the output
+    assert "<b>" not in content
+    assert '"Inn"' not in content
