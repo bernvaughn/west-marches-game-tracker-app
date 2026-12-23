@@ -1,13 +1,22 @@
 """One checked shape for a table's update, from an agent or a guest GM.
 
-Nothing here writes to the database.
+The check and the payload conversion write nothing. The decide helpers at the end
+apply, return or reject a pending update.
 """
 
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.utils import timezone
+
 from accounts.features import feature_enabled
+from accounts.permissions import membership_in
 from items.models import Item
 from ledger.services import Line
-from play_sessions.wrapup import WrapupData
+from play_sessions.models import TableUpdate
+from play_sessions.table_access import can_finalize_table
+from play_sessions.wrapup import WrapupData, save_wrapup
 from player_characters.models import Character
+from player_items.notices import notify_decision
 
 AMOUNT_FIELDS = ("xp", "points", "coins_cp")
 NOT_IN_CLUB = "Character {id} is not a character of this club."
@@ -179,3 +188,90 @@ def payload_to_wrapup_data(payload, table):
         if "points" in line:
             data.points[character] = line["points"]
     return data
+
+
+class UpdateDecided(Exception):
+    """The update is not pending any more."""
+
+
+class NoteRequired(Exception):
+    """Send back needs a note."""
+
+
+NOTE_REQUIRED = "Write a note that says what to fix."
+ALREADY_DECIDED = "Someone already decided this update."
+OUTCOME_WORDS = {
+    TableUpdate.Status.APPLIED: "approved",
+    TableUpdate.Status.RETURNED: "sent back",
+    TableUpdate.Status.REJECTED: "rejected",
+}
+
+
+def _lock_pending(update, by):
+    """Lock the update row. Refuse when it is decided or `by` may not decide it."""
+    locked = (
+        TableUpdate.objects.select_for_update()
+        .select_related("table__session__club", "proposed_by")
+        .get(pk=update.pk)
+    )
+    if not can_finalize_table(by, locked.table):
+        raise PermissionDenied
+    if locked.status != TableUpdate.Status.PENDING:
+        raise UpdateDecided(ALREADY_DECIDED)
+    return locked
+
+
+def _decide(locked, by, status, note="", wrapup=None):
+    locked.status = status
+    locked.note = note
+    locked.decided_by = by
+    locked.decided_at = timezone.now()
+    locked.wrapup = wrapup
+    locked.save(update_fields=["status", "note", "decided_by", "decided_at", "wrapup"])
+    _notify(locked, by)
+
+
+def _notify(update, by):
+    """Tell the proposer how it went. Nobody to tell when they decided it themselves."""
+    proposer = update.proposed_by
+    if proposer is None or proposer.pk == by.pk:
+        return
+    club = update.table.session.club
+    membership = membership_in(proposer, club.pk)
+    if membership is None:
+        return
+    table = update.table
+    text = (
+        f"Your update for {table.label} at {table.session.title} "
+        f"was {OUTCOME_WORDS[update.status]}."
+    )
+    if update.note:
+        text += f" Game master note: {update.note}"
+    notify_decision(membership, None, text)
+
+
+def approve_update(update, by, data):
+    """Save the (edited) wrap-up for the table and mark the update applied."""
+    with transaction.atomic():
+        locked = _lock_pending(update, by)
+        table = locked.table
+        wrapup = save_wrapup(table.session, by, data, table=table)
+        _decide(locked, by, TableUpdate.Status.APPLIED, wrapup=wrapup)
+    return wrapup
+
+
+def send_back_update(update, by, note):
+    """Return the update with a required note. The table is a draft again."""
+    note = (note or "").strip()
+    if not note:
+        raise NoteRequired(NOTE_REQUIRED)
+    with transaction.atomic():
+        _decide(_lock_pending(update, by), by, TableUpdate.Status.RETURNED, note=note)
+
+
+def reject_update(update, by, note=""):
+    """Reject the update. The note is optional."""
+    with transaction.atomic():
+        _decide(
+            _lock_pending(update, by), by, TableUpdate.Status.REJECTED, note=(note or "").strip()
+        )
