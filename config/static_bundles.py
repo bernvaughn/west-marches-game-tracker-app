@@ -41,6 +41,46 @@ GLOBAL_CSS = (
 )
 
 
+# Styles that only some areas need. An area file loads after the shared file.
+AREA_CSS = {
+    "shops": (
+        ("css/areas/shops.css", ""),
+        ("css/areas/town_scene.css", ""),
+        ("css/areas/memorial.css", ""),
+    ),
+    "agent": (("css/areas/agent.css", ""),),
+    "character_build": (
+        ("css/areas/build_choices.css", ""),
+        ("css/areas/build_history.css", ""),
+    ),
+    "play_tracker": (("css/areas/play-copy.css", ""),),
+}
+
+# URL namespace to the area whose styles that page needs.
+AREA_BY_NAMESPACE = {
+    "shops": "shops",
+    "agent_access": "agent",
+    "oauth2_provider": "agent",
+    "character_build": "character_build",
+    "play_tracker": "play_tracker",
+}
+
+# The memorial style is in the shared file too: the where-to-buy modal includes it inline.
+SHARED_AND_AREA = frozenset({"css/areas/memorial.css"})
+
+_AREA_ONLY = {
+    path for parts in AREA_CSS.values() for path, _ in parts if path not in SHARED_AND_AREA
+}
+
+# The shared file: every global style that is not only for one area, in cascade order.
+SHARED_CSS = tuple(item for item in GLOBAL_CSS if item[0] not in _AREA_ONLY)
+
+
+def area_css_bundle(area):
+    """Name of the combined style file for one area."""
+    return f"bundles/area-{area}.css"
+
+
 # Global JS files in the order they appear in base.html (excluding vendor bootstrap and htmx)
 GLOBAL_JS = (
     ("js/modal.js", ""),
@@ -97,15 +137,24 @@ def _write(storage, name, text):
         raise RuntimeError(f"Bundle saved as {saved}, expected {name}")
 
 
-def build_bundles(storage):
-    """Join the global CSS and JS parts into two files. Return the names written."""
+def _css_text(storage, parts):
     css = []
-    for path, media in GLOBAL_CSS:
+    for path, media in parts:
         text = _rewrite_urls(_read(storage, path), path)
         if media == "print":
             text = f"@media print {{\n{text}\n}}"
         css.append(f"/* {path} */\n{text}\n")
-    js = [f"/* {path} */\n{_read(storage, path)}\n;\n" for path, _ in GLOBAL_JS]
-    _write(storage, CSS_BUNDLE, "".join(css))
-    _write(storage, JS_BUNDLE, "".join(js))
-    return [CSS_BUNDLE, JS_BUNDLE]
+    return "".join(css)
+
+
+def build_bundles(storage):
+    """Join the CSS and JS parts into bundle files. Return the names written."""
+    written = {CSS_BUNDLE: _css_text(storage, SHARED_CSS)}
+    for area, parts in AREA_CSS.items():
+        written[area_css_bundle(area)] = _css_text(storage, parts)
+    written[JS_BUNDLE] = "".join(
+        f"/* {path} */\n{_read(storage, path)}\n;\n" for path, _ in GLOBAL_JS
+    )
+    for name, text in written.items():
+        _write(storage, name, text)
+    return list(written)
