@@ -1,0 +1,14 @@
+{% autoescape off %}
+Someone tried to sign up with this address at {{ club.name }}. You already have an account. Sign in, or reset your password.
+
+Sign in: {{ sign_in_url }}
+
+Reset your password: {{ reset_url }}
+
+If this was not you, you can ignore this email.
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}

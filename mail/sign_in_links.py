@@ -80,9 +80,14 @@ def send_password_reset_link(request, user) -> bool:
     return True
 
 
+def site_email_off() -> bool:
+    """True when email is off for the site or in demo mode."""
+    return not email_enabled() or demo_mode()
+
+
 def email_unavailable(address) -> bool:
     """True when email is off, in demo mode, or the address is suppressed."""
-    return not email_enabled() or demo_mode() or bool(address and is_suppressed(address))
+    return site_email_off() or bool(address and is_suppressed(address))
 
 
 def rate_limited_response(request, address, template, extra_ctx=None):

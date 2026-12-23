@@ -142,6 +142,7 @@
         <a href="{{ level_coins_url }}" class="btn btn-sm btn-outline-primary">Manage</a>
       </div>
       <div class="card-body">
+        <div class="wm-table-scroll">
         <table class="table table-sm mb-0">
           <thead>
             <tr>
@@ -162,6 +163,7 @@
             {% endfor %}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   </div>
@@ -183,6 +185,7 @@
       </div>
       <div class="card-body">
         {% if magic_entitlements %}
+        <div class="wm-table-scroll">
         <table class="table table-sm mb-0">
           <thead>
             <tr>
@@ -201,6 +204,7 @@
             {% endfor %}
           </tbody>
         </table>
+        </div>
         {% else %}
         {% include "components/empty_state.html" with compact=True text="No magic item slots yet. Use Manage to give characters magic items by level." %}
         {% endif %}

@@ -7,6 +7,7 @@
 <section class="card mb-3" id="downtime-result">
   <div class="card-body">
     {% if wheel %}
+    <script src="{% static 'js/reward_feedback.js' %}" defer></script>
     <script src="{% static 'js/downtime_wheel.js' %}" defer></script>
     {% include "downtime/play/_wheel.html" with json_id="downtime-wheel-data-page" %}
     {% endif %}

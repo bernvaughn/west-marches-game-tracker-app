@@ -17,10 +17,10 @@ from accounts.signals import EMAIL_RESET, send_password_set
 from mail.sessions import end_all_sessions
 from mail.sign_in_links import (
     NO_EMAIL_MESSAGE,
-    email_unavailable,
     rate_limited_response,
     send_password_reset_link,
     send_sign_in_link,
+    site_email_off,
 )
 from mail.tokens import consume, peek
 
@@ -30,7 +30,8 @@ User = get_user_model()
 NEUTRAL_MESSAGE = (
     "If an account exists for that address, we have emailed it a link. "
     "A password reset link works for 1 hour. "
-    "A link to set a first password works for 7 days."
+    "A link to set a first password works for 7 days. "
+    "No email after a few minutes? Ask a club admin for a temporary password."
 )
 
 
@@ -47,8 +48,8 @@ def forgot_password(request):
     if limited is not None:
         return limited
 
-    # Check the typed address itself, so the answer reveals nothing about accounts
-    if email_unavailable(email):
+    # Only the site-wide switch changes the answer. A suppressed address stays neutral.
+    if site_email_off():
         return render(request, "mail/forgot_password.html", {"error": NO_EMAIL_MESSAGE})
 
     # Look up user case-insensitively
