@@ -1,6 +1,7 @@
 """Template tags for character-related functionality."""
 
 import logging
+import re
 
 from django import template
 from django.template.loader import render_to_string
@@ -10,6 +11,8 @@ from django.utils.safestring import mark_safe
 from .. import portraits, sheet_tabs
 from ..selector_context import all_characters_selector_context, character_selector_context
 from ..sheet_sections import get_sheet_sections
+
+_NAMED_SECTION = re.compile(r"<section\b[^>]*\saria-label(ledby)?=")
 
 logger = logging.getLogger(__name__)
 
@@ -139,11 +142,15 @@ def sheet_sections(context, tab=None):
             continue
 
         # Wrap in a section with no-print and data attribute
+        # Name the wrapper only when the section inside has no name of its own.
+        label = ""
+        if not _NAMED_SECTION.search(html):
+            label = format_html(' aria-label="{}"', section["key"].replace("_", " ").title())
         wrapper = format_html(
             '<section class="wm-sheet-box wm-sheet-full no-print wm-sheet-extra" '
-            'data-sheet-section="{}" aria-label="{}">{}</section>',
+            'data-sheet-section="{}"{}>{}</section>',
             section["key"],
-            section["key"].replace("_", " ").title(),
+            label,
             mark_safe(html),
         )
         rendered.append(wrapper)
