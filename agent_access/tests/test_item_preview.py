@@ -10,6 +10,7 @@ from agent_access.models import ProposedChange
 from agent_access.services.changes import approve, propose
 from items.models import Item
 from items.tests.factories import make_enchantment, make_generated_item
+from ledger.tests.helpers import coin_plain
 from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
@@ -88,7 +89,7 @@ def test_item_create_preview_unset_weight_and_value(club_admin, club, login, gm_
     )
     client = login(club_admin)
     response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
-    content = response.content.decode()
+    content = coin_plain(response.content.decode())
     assert "New Item" in content
     assert "not listed" in content
     assert "0 cp" in content
@@ -319,7 +320,7 @@ def test_item_retire_shows_real_item_with_retire_note(club_admin, club, login, g
     change = _propose_item_retire(club_admin, club, gm_connection)
     client = login(club_admin)
     response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
-    content = response.content.decode()
+    content = coin_plain(response.content.decode())
 
     assert "Grandfather Clock" in content
     assert "Will be retired" in content
@@ -335,7 +336,7 @@ def test_item_retire_approved_shows_real_item(club_admin, club, login, gm_connec
 
     client = login(club_admin)
     response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
-    content = response.content.decode()
+    content = coin_plain(response.content.decode())
 
     assert "Grandfather Clock" in content
     assert "300 gp" in content
@@ -359,7 +360,7 @@ def test_item_retire_pending_retired_namesake_shows_active(club_admin, club, log
     change = _propose_item_retire(club_admin, club, gm_connection)
     client = login(club_admin)
     response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
-    content = response.content.decode()
+    content = coin_plain(response.content.decode())
 
     assert "Grandfather Clock" in content
     assert "Will be retired" in content
@@ -417,7 +418,9 @@ def test_item_modal_unchanged(club_admin, club, login, gm_connection):
     from django.template.loader import render_to_string
 
     item = _make_item(club)
-    html = render_to_string("items/_details_body.html", {"item": item, "loot_rows": None})
+    html = coin_plain(
+        render_to_string("items/_details_body.html", {"item": item, "loot_rows": None})
+    )
     assert "changed" not in html.lower()
     assert "Grandfather Clock" not in html  # shared body has no name row
     assert "300 gp" in html
