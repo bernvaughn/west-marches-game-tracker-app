@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import (
     FavoriteShop,
     Rotation,
@@ -76,32 +78,38 @@ class TownFixtureAdmin(admin.ModelAdmin):
 
 @admin.register(ShopDepartment)
 class ShopDepartmentAdmin(admin.ModelAdmin):
-    list_display = ["shop", "tag", "position"]
+    row_club = club_column("shop__club")
+    list_display = ["shop", "tag", "position", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["shop__club", "shop", "tag"]
     list_filter = ["shop__club"]
     search_fields = ["shop__name", "tag__name"]
     ordering = ["shop", "position"]
     autocomplete_fields = ["shop", "tag"]
-    list_select_related = ["shop", "tag"]
 
 
 @admin.register(ShopBuyEntry)
 class ShopBuyEntryAdmin(admin.ModelAdmin):
-    list_display = ["shop", "item", "buy_percent"]
+    row_club = club_column("shop__club")
+    list_display = ["shop", "item", "buy_percent", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["shop__club", "shop", "item"]
     list_filter = ["shop__club"]
     search_fields = ["shop__name", "item__name"]
     ordering = ["shop", "item"]
     autocomplete_fields = ["shop", "item"]
-    list_select_related = ["shop", "item"]
 
 
 @admin.register(ShopStock)
 class ShopStockAdmin(admin.ModelAdmin):
-    list_display = ["shop", "item", "bundle_units", "quantity"]
+    row_club = club_column("shop__club")
+    list_display = ["shop", "item", "bundle_units", "quantity", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["shop__club", "shop", "item"]
     list_filter = ["shop__club"]
     search_fields = ["shop__name", "item__name"]
     ordering = ["shop", "item"]
     autocomplete_fields = ["shop", "item"]
-    list_select_related = ["shop", "item"]
 
 
 @admin.register(Rotation)
@@ -117,14 +125,15 @@ class RotationAdmin(admin.ModelAdmin):
 
 @admin.register(FavoriteShop)
 class FavoriteShopAdmin(admin.ModelAdmin):
-    list_display = ["character", "content_object", "created_at"]
+    row_club = club_column("character__club")
+    list_display = ["character", "content_object", "created_at", "row_club"]
     list_filter = ["character__club"]
     search_fields = ["character__name"]
     date_hierarchy = "created_at"
     ordering = ["-created_at"]
     autocomplete_fields = ["character"]
-    readonly_fields = ["created_at"]
-    list_select_related = ["character"]
+    readonly_fields = ["created_at", "row_club"]
+    list_select_related = ["character", "character__club"]
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
@@ -133,20 +142,23 @@ class FavoriteShopAdmin(admin.ModelAdmin):
 
 @admin.register(ShopBuyTagEntry)
 class ShopBuyTagEntryAdmin(admin.ModelAdmin):
-    list_display = ["shop", "tag", "buy_percent"]
+    row_club = club_column("shop__club")
+    list_display = ["shop", "tag", "buy_percent", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["shop__club", "shop", "tag"]
     list_filter = ["shop__club"]
     search_fields = ["shop__name", "tag__name"]
     ordering = ["shop", "tag"]
     autocomplete_fields = ["shop", "tag"]
-    list_select_related = ["shop", "tag"]
 
 
 @admin.register(ShopVisit)
 class ShopVisitAdmin(admin.ModelAdmin):
-    list_display = ["character", "shop", "first_seen", "last_seen"]
+    row_club = club_column("shop__club")
+    list_display = ["character", "shop", "first_seen", "last_seen", "row_club"]
     list_filter = ["shop__club"]
     search_fields = ["character__name", "shop__name"]
     autocomplete_fields = ["character", "shop"]
-    readonly_fields = ["first_seen"]
-    list_select_related = ["character", "shop"]
+    readonly_fields = ["first_seen", "row_club"]
+    list_select_related = ["character", "shop", "shop__club"]
     ordering = ["-last_seen"]

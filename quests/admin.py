@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import Quest, QuestCompletion, QuestRequirement, QuestReward
 
 
@@ -31,31 +33,36 @@ class QuestAdmin(admin.ModelAdmin):
 
 @admin.register(QuestRequirement)
 class QuestRequirementAdmin(admin.ModelAdmin):
-    list_display = ["quest", "item", "quantity"]
+    row_club = club_column("quest__club")
+    list_display = ["quest", "item", "quantity", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["quest__club", "quest", "item"]
     list_filter = ["quest__club"]
     search_fields = ["quest__name", "item__name"]
     ordering = ["quest", "item"]
     autocomplete_fields = ["quest", "item"]
-    list_select_related = ["quest", "item"]
 
 
 @admin.register(QuestReward)
 class QuestRewardAdmin(admin.ModelAdmin):
-    list_display = ["quest", "item", "quantity", "coins", "downtime_points"]
+    row_club = club_column("quest__club")
+    list_display = ["quest", "item", "quantity", "coins", "downtime_points", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["quest__club", "quest", "item"]
     list_filter = ["quest__club"]
     search_fields = ["quest__name", "item__name"]
     ordering = ["quest"]
     autocomplete_fields = ["quest", "item"]
-    list_select_related = ["quest", "item"]
 
 
 @admin.register(QuestCompletion)
 class QuestCompletionAdmin(admin.ModelAdmin):
-    list_display = ["character", "quest", "date", "created"]
+    row_club = club_column("quest__club")
+    list_display = ["character", "quest", "date", "created", "row_club"]
     list_filter = ["quest__club"]
     search_fields = ["character__name", "quest__name"]
     date_hierarchy = "date"
     ordering = ["-date"]
     autocomplete_fields = ["quest", "character"]
-    readonly_fields = ["created"]
-    list_select_related = ["character", "quest"]
+    readonly_fields = ["created", "row_club"]
+    list_select_related = ["character", "quest", "quest__club"]
