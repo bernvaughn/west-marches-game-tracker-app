@@ -570,6 +570,14 @@ main:focus { outline: none; }
 .htmx-indicator { opacity: 0; }
 .htmx-request .htmx-indicator { opacity: 1; transition: opacity 200ms ease-in; }
 .htmx-request.htmx-indicator { opacity: 1; transition: opacity 200ms ease-in; }
+/* Busy button (U971): the label keeps its width, a ring sits on top. */
+.wm-busy { position: relative; cursor: progress; -webkit-text-fill-color: transparent; }
+.wm-busy > * { visibility: hidden; }
+.wm-busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1em; height: 1em; box-sizing: border-box; border: .15em solid currentColor; border-right-color: transparent; border-radius: 50%; -webkit-text-fill-color: currentColor; animation: wm-busy-spin .7s linear infinite; }
+@keyframes wm-busy-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .wm-busy::after { animation: none; border: 0; border-radius: 0; content: "\2026"; width: auto; height: 1em; line-height: 1; text-align: center; }
+}
 .wm-command-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--wm-space-3); padding: var(--wm-space-3) var(--wm-space-4); border-top: 1px solid var(--wm-border); background: var(--wm-surface-sunken); border-radius: 0 0 var(--wm-radius-lg) var(--wm-radius-lg); }
 .wm-command-footer kbd { font-family: var(--wm-font-mono, monospace); font-size: var(--wm-text-xs); color: var(--wm-text-muted); background: var(--wm-surface); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: .125rem .375rem; }
 .wm-command-hint { order: -1; color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
