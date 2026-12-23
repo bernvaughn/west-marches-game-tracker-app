@@ -1,4 +1,6 @@
-"""The single MCP server, mounted in one Django view at /mcp.
+"""The single MCP server, mounted in one Django view at /mcp and at /mcp/<club-slug>.
+
+On /mcp/<club-slug> only a token of that club works.
 
 Stateless JSON mode: every request is self-contained, so no session state is shared
 between threads. Tool bodies are plain sync functions that run on the request thread.
@@ -230,7 +232,7 @@ def _audit_site_calls(site_token, body):
 
 
 @csrf_exempt
-def mcp_view(request):
+def mcp_view(request, club_slug=None):
     if request.method != "POST":
         response = HttpResponse(status=405)
         response["Allow"] = "POST"
@@ -241,6 +243,8 @@ def mcp_view(request):
         authenticate_site_token(raw.strip()) if scheme.lower() == "bearer" and raw else None
     )
     if site_token is not None:
+        if club_slug is not None:
+            return _unauthorized()
         from .site_server import SiteContext, site_server
 
         context, srv = SiteContext(token=site_token, user=site_token.created_by), site_server
@@ -248,6 +252,8 @@ def mcp_view(request):
     else:
         connection = authenticate_bearer(header)
         if connection is None:
+            return _unauthorized()
+        if club_slug is not None and connection.club.slug != club_slug:
             return _unauthorized()
         context = AgentContext(connection=connection, user=connection.user, club=connection.club)
         srv = server
