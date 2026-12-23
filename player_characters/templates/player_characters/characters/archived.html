@@ -3,7 +3,7 @@
 {% block content %}
 {% include "components/page_header.html" with title="Archived characters" subtitle="Characters archived in this club" %}
 <div class="wm-table-scroll">
-  <table class="table table-sm table-striped wm-data-table">
+  <table class="table table-sm table-striped wm-data-table wm-stack-table wm-archived-table">
     <thead>
       <tr>
         <th>Name</th>
@@ -25,13 +25,13 @@
             {% if row.detail_url %}<a href="{{ row.detail_url }}">{{ c.name }}</a>{% else %}<span>{{ c.name }}</span>{% endif %}
           </span>
         </td>
-        <td>{{ c.class_summary|default:"—" }}</td>
-        <td>{% if c.level %}Level {{ c.level }}{% else %}&mdash;{% endif %}</td>
-        <td>{{ c.archived_at|date }}</td>
-        <td>
+        <td data-label="Class"{% if not c.class_summary %} class="wm-stack-blank"{% endif %}>{{ c.class_summary|default:"—" }}</td>
+        <td{% if not c.level %} class="wm-stack-blank"{% endif %}>{% if c.level %}Level {{ c.level }}{% else %}&mdash;{% endif %}</td>
+        <td data-label="Archived">{{ c.archived_at|date }}</td>
+        <td{% if not c.is_dead %} class="wm-stack-blank"{% endif %}>
           {% if c.is_dead %}Died {{ c.died_on|date }}{% else %}&mdash;{% endif %}
         </td>
-        {% if sees_all %}<td>{{ c.owner.user.display_name }}</td>{% endif %}
+        {% if sees_all %}<td data-label="Owner">{{ c.owner.user.display_name }}</td>{% endif %}
         <td class="actions">
           <form method="post" action="{% url 'characters:unarchive' club.slug c.pk %}">
             {% csrf_token %}

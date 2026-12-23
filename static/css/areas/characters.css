@@ -602,3 +602,9 @@
   .wm-sheet-combat .wm-sheet-stat-wide { grid-column: span 2; }
   .wm-sheet-combat .wm-sheet-stat-wide:nth-child(5):last-child { grid-column: 1 / -1; }
 }
+
+/* Archived characters: on a phone the card's action sits left and is a 44px target (U906). */
+@media (max-width: 575.98px) {
+  .wm-archived-table td.actions { text-align: left; padding-top: var(--wm-space-1); }
+  .wm-archived-table td.actions .btn { min-height: 44px; min-width: 44px; }
+}
