@@ -1,5 +1,7 @@
 """Shared helpers for the table sheet pages: the print stamp and the template context."""
 
+from math import ceil
+
 from django.utils import timezone
 
 from player_characters.models import Character
@@ -8,6 +10,10 @@ from player_characters.sheet import coin_summary, inventory_rows
 from .tracker import spell_levels
 
 PAGE_ONE_ROWS = 22
+# Rows that fit on one flowing page at Letter, the shorter paper.
+MORE_FEATURE_CAPACITY = 40
+INVENTORY_CAPACITY = 30
+SPELL_CAPACITY = 40
 
 FEATURE_GROUPS = (
     ("Short rest", ("short", "short_or_long", "short_one")),
@@ -35,15 +41,19 @@ def _row(box):
     return {"label": box.label, "detail": detail, "count": box.count, "circles": range(box.count)}
 
 
+def _row_cost(row):
+    # Allow for wrapped names, detail and a separate line of circles.
+    text_length = len(row["label"]) + len(row["detail"])
+    return 1 + (text_length - 1) // 22 + (row["count"] + 9) // 10
+
+
 def _feature_pages(groups, budget):
     first, more = [], []
     for label, rows in groups:
         budget -= 1  # Group heading.
         split = 0
         for row in rows:
-            # Allow for wrapped names, detail and a separate line of circles.
-            text_length = len(row["label"]) + len(row["detail"])
-            cost = 1 + (text_length - 1) // 22 + (row["count"] + 9) // 10
+            cost = _row_cost(row)
             if cost > budget:
                 budget = 0
                 break
@@ -83,6 +93,24 @@ def _spell_groups(levels, slots):
     ]
 
 
+def _flow_pages(cost, capacity):
+    return max(1, ceil(cost / capacity))
+
+
+def page_count(sheet):
+    """Estimate the printed pages of one sheet: the character page plus the flowing parts."""
+    pages = 1
+    if sheet["feature_groups_more"]:
+        cost = sum(1 + sum(_row_cost(r) for r in rows) for _, rows in sheet["feature_groups_more"])
+        pages += _flow_pages(cost, MORE_FEATURE_CAPACITY)
+    cost = len(sheet["inventory"]) + len(sheet["item_blank_lines"]) + (4 if sheet["coins"] else 0)
+    pages += _flow_pages(cost, INVENTORY_CAPACITY)
+    if sheet["is_caster"]:
+        cost = sum(2 + len(g["rows"]) for g in sheet["spell_groups"]) + bool(sheet["pact"]) * 2
+        pages += _flow_pages(cost, SPELL_CAPACITY)
+    return pages
+
+
 def sheet_context(tracker, printed_on, character=None):
     """Return the ``sheet`` the ``_table_sheet.html`` partial renders."""
     boxes = tracker.boxes
@@ -97,7 +125,7 @@ def sheet_context(tracker, printed_on, character=None):
     slots = [b for b in boxes if b.group == "spell_slots"]
     first, more = _feature_pages(groups, PAGE_ONE_ROWS - len(slots) - bool(pact))
     items = [b for b in boxes if b.group == "items"]
-    return {
+    sheet = {
         "tracker": tracker,
         "header": tracker.header,
         "reference": tracker.reference,
@@ -120,3 +148,5 @@ def sheet_context(tracker, printed_on, character=None):
         "condition_lines": range(3),
         "note_lines": range(5),
     }
+    sheet["pages"] = page_count(sheet)
+    return sheet
