@@ -1,0 +1,3 @@
+summary = "The character sheet and the printed table sheet now list each weapon's to-hit, damage and properties. The table sheet also shows your proficiency bonus."
+audience = "everyone"
+stories = ["U1037"]
