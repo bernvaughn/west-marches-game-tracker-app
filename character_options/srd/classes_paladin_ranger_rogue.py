@@ -47,7 +47,7 @@ def _asi(level, name="Ability Score Improvement"):
     )
 
 
-def _boon():
+def _boon(recommended_pick):
     return F(
         "Epic Boon",
         19,
@@ -55,6 +55,7 @@ def _boon():
         choice_kind="feat",
         choice_count=1,
         choice_from=("epic_boon",),
+        recommended_pick=recommended_pick,
     )
 
 
@@ -208,7 +209,7 @@ PALADIN = SrdClass(
             18,
             "Your Aura of Protection is now a 30-foot Emanation.",
         ),
-        _boon(),
+        _boon("Boon of Truesight"),
     ),
     subclasses=(
         SrdSubclass(
@@ -392,7 +393,7 @@ RANGER = SrdClass(
             18,
             "You gain Blindsight with a range of 30 feet.",
         ),
-        _boon(),
+        _boon("Boon of Dimensional Travel"),
         F(
             "Foe Slayer",
             20,
@@ -601,7 +602,7 @@ ROGUE = SrdClass(
             18,
             "No attack roll has Advantage against you unless you are Incapacitated.",
         ),
-        _boon(),
+        _boon("Boon of the Night Spirit"),
         F(
             "Stroke of Luck",
             20,
