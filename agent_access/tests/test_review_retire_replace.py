@@ -69,7 +69,10 @@ def test_undo_message_says_how_many_were_skipped(
     record(character, "award", [Line(item=torch, quantity=3)])
     change = _propose(call, gm_connection[1], replace_with={"name": "Lantern"})
     client.force_login(club_admin)
-    client.post(reverse("agent_access:change_approve", args=[club.slug, change.pk]))
+    client.post(
+        reverse("agent_access:change_approve", args=[club.slug, change.pk]),
+        {"revision": change.revision},
+    )
     record(character, "sale", [Line(item=lantern, quantity=-1)])
     resp = client.post(reverse("agent_access:change_undo", args=[club.slug, change.pk]))
     texts = [str(m) for m in get_messages(resp.wsgi_request)]

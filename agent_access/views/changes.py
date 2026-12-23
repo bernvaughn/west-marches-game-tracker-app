@@ -15,7 +15,7 @@ from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
 from items.where_used import item_usage
 
-from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
+from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable, ChangeStale
 from ..change_kinds import get as get_kind
 from ..change_kinds.item import _weight_lb, validate_weight_lb
 from ..field_help import field_help, field_label
@@ -32,6 +32,7 @@ from ..services.site_feedback import (
 )
 from ..similar_names import find_similar_item_names
 from ..summary import change_summary  # noqa: F401
+from .revision import posted_revision
 
 FILTERS = ["pending", "approved", "rejected", "reversed"]
 
@@ -507,10 +508,19 @@ def change_edit(request, club_slug, pk):
     return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
 
 
+STALE_MESSAGE = (
+    "This proposal changed after you opened it. Check the new content, then approve again."
+)
+
+
 @club_admin_required
 @require_POST
 def change_approve(request, club_slug, pk):
     change = club_get_object_or_404(request, ProposedChange, pk=pk)
+    expected = posted_revision(request)
+    if change.status == ProposedChange.Status.PENDING and expected != change.revision:
+        messages.error(request, STALE_MESSAGE)
+        return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
     try:
         try:
             kind = get_kind(change.kind)
@@ -532,8 +542,10 @@ def change_approve(request, club_slug, pk):
                         posted=request.POST,
                     ),
                 )
-        approve(change, request.user, edited_raw=edited_raw)
+        approve(change, request.user, edited_raw=edited_raw, expected_revision=expected)
         messages.success(request, "Proposal approved.")
+    except ChangeStale:
+        messages.error(request, STALE_MESSAGE)
     except ChangeNotApplicable:
         change.refresh_from_db()
         messages.info(request, f"This proposal is already {change.status}.")
