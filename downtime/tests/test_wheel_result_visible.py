@@ -176,3 +176,51 @@ def test_wheel_result_visible_in_modal_body(transactional_db, live_server, width
             assert "downtime point" in result_text
         finally:
             browser.close()
+
+
+@pytest.mark.story("U975")
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("mode", ["spin", "skip", "reduced"])
+def test_win_lands_and_next_job_in_view(transactional_db, live_server, width, mode):
+    """After the stop the slice is highlighted, the label shows, and the next job is in view."""
+    from django.core.management import call_command
+    from django.test import Client
+    from playwright.sync_api import sync_playwright
+
+    from accounts.models import User
+
+    call_command("seed_demo", verbosity=0)
+    client = Client()
+    client.force_login(User.objects.get(email="alice@example.com"))
+    session_id = client.cookies["sessionid"].value
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(
+            viewport={"width": width, "height": 844},
+            reduced_motion="reduce" if mode == "reduced" else "no-preference",
+        )
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/demo/downtime/")
+            page.wait_for_load_state("networkidle")
+            page.locator(
+                'li.wm-chalk-job:has(h3:has-text("Work at a bakery")) button[type=submit]'
+            ).click()
+            fig = "#app-modal [data-downtime-wheel]"
+            page.wait_for_selector(fig, state="attached", timeout=10000)
+            if mode == "skip":
+                page.locator("#app-modal [data-wheel-skip]").click(timeout=3000)
+            page.wait_for_selector(f"{fig}.wm-wheel--landed", state="attached", timeout=15000)
+            win = page.locator("#app-modal [data-wheel-win]")
+            assert win.is_visible()
+            assert win.inner_text().strip()
+            link = page.locator("#app-modal .modal-footer .wm-next-job")
+            assert link.count() == 1
+            box = link.bounding_box()
+            assert box is not None
+            assert 0 <= box["y"] and box["y"] + box["height"] <= 844
+        finally:
+            browser.close()

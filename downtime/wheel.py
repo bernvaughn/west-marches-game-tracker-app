@@ -19,6 +19,7 @@ RADIUS = 100
 SHORT_MAX = 12
 LABEL_RADIUS = 62
 NEUTRAL = "var(--wm-neutral)"
+RARE_PERCENT = 10
 CLOSE_FRACTION = 0.15
 EDGE_MARGIN = 0.02
 SECRET_NEIGHBOUR = "something better"
@@ -136,6 +137,7 @@ def wheel_payload(result):
         "has_roll": landing is not None,
         "close": _close(entries, slices, chosen, landing),
         "label_size": label_font_size(n),
+        "rare_win": s["percent"] <= RARE_PERCENT,
     }
 
 

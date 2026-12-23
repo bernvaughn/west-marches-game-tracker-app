@@ -260,3 +260,48 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
 @media (prefers-reduced-motion: reduce) {
   .wm-reveal-card, .wm-reveal-gains { animation: none; }
 }
+
+/* The downtime win lands (U975) */
+.wm-wheel--landed .wm-wheel-disc path,
+.wm-wheel--landed .wm-wheel-label { opacity: .4; transition: opacity 300ms; }
+.wm-wheel--landed .wm-wheel-disc [data-chosen-slice],
+.wm-wheel--landed .wm-wheel-disc [data-chosen-label] { opacity: 1; }
+.wm-wheel--landed .wm-wheel-disc [data-chosen-slice] {
+  stroke: var(--wm-chalk-accent, var(--wm-accent));
+  stroke-width: 3;
+  animation: wm-win-glow 900ms ease-out;
+}
+[data-wm-rare-win].wm-wheel--landed .wm-wheel-disc [data-chosen-slice] {
+  animation: wm-win-glow-rare 1200ms ease-in-out 2;
+}
+.wm-wheel--instant .wm-wheel-disc path,
+.wm-wheel--instant .wm-wheel-label,
+.wm-wheel--instant.wm-wheel--landed .wm-wheel-disc [data-chosen-slice],
+[data-wm-rare-win].wm-wheel--instant.wm-wheel--landed .wm-wheel-disc [data-chosen-slice] { transition: none; animation: none; }
+@keyframes wm-win-glow {
+  from { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 6px var(--wm-chalk-accent, var(--wm-accent))); }
+  to { filter: drop-shadow(0 0 2px var(--wm-chalk-accent, var(--wm-accent))); }
+}
+@keyframes wm-win-glow-rare {
+  from { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 14px var(--wm-chalk-accent, var(--wm-accent))); }
+  to { filter: drop-shadow(0 0 4px var(--wm-chalk-accent, var(--wm-accent))); }
+}
+.wm-wheel-win {
+  text-align: center; font-weight: 700; font-size: 1.5rem; margin: .5rem 0 0;
+  overflow-wrap: anywhere;
+}
+.wm-wheel-win:empty { display: none; }
+.wm-chalk-modal .wm-wheel-win { color: var(--wm-chalk); }
+.wm-wheel-skip { display: block; margin: .5rem auto 0; }
+.wm-wheel-skip[hidden], [data-wheel-next-job][hidden] { display: none; }
+#app-modal .wm-next-job-inline { display: none; }
+@media (max-width: 575.98px) {
+  .modal-footer .wm-next-job { order: -1; flex: 1 0 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-wheel--landed .wm-wheel-disc path,
+  .wm-wheel--landed .wm-wheel-label { transition: none !important; }
+  .wm-wheel--landed .wm-wheel-disc [data-chosen-slice] { animation: none !important; }
+}

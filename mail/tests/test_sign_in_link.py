@@ -175,9 +175,18 @@ def test_email_off_shows_ask_admin(client, new_user, settings):
     assert not EmailMessage.objects.exists()
 
 
-def test_suppressed_address_shows_ask_admin(client, new_user):
+def test_suppressed_address_stays_neutral(client, new_user):
     DoNotEmail.objects.create(address=new_user.email, reason="manual")
     raw = issue("welcome", new_user)
-    assert NO_EMAIL_MESSAGE in _forgot(client, new_user.email).content.decode()
-    assert NO_EMAIL_MESSAGE in _new_link(client, raw).content.decode()
+    assert NO_EMAIL_MESSAGE not in _forgot(client, new_user.email).content.decode()
+    assert NO_EMAIL_MESSAGE not in _new_link(client, raw).content.decode()
     assert not EmailMessage.objects.exists()
+
+
+@pytest.mark.story("U959")
+def test_new_link_for_suppressed_owner_is_neutral_and_sends_nothing(client, new_user):
+    DoNotEmail.objects.create(address=new_user.email, reason="manual")
+    token = issue("welcome", new_user)
+    response = _new_link(client, token)
+    assert "we have emailed a new sign-in link" in response.content.decode()
+    assert not _mails("welcome").exists()

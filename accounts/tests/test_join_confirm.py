@@ -48,7 +48,9 @@ def sign_up(link, email="newbie@example.com"):
         },
     )
     assert response.status_code == 302
-    return client, User.objects.get(email=email)
+    user = User.objects.get(email=email)
+    client.force_login(user)
+    return client, user
 
 
 def confirm_path_from_mail():
@@ -146,8 +148,8 @@ def test_existing_account_has_no_confirm_step(club, link, login):
 @override_settings(MAIL_ENABLED=False)
 def test_email_off_shows_failure_text(link):
     client, user = sign_up(link)
-    body = join_page(client, link)
-    assert "We could not send the email" in body
+    response = client.post(reverse("join_resend", args=[link.token]), follow=True)
+    assert "We could not send the email" in response.content.decode()
 
 
 def test_offer_and_approve_refuse_unconfirmed(club, link, club_admin):
@@ -276,3 +278,16 @@ def test_plan_full_keeps_request_pending(club, club_admin, auto_link, login):
     assert response.url == reverse("join", args=[auto_link.token])
     assert invites.pending_for_club(club).count() == 1
     assert not club.memberships.filter(user=user).exists()
+
+
+@pytest.mark.story("U959")
+def test_new_person_confirms_signs_in_and_sees_waiting_state(club, link):
+    client, user = sign_up(link, "walk@example.com")
+    client.logout()
+    path = confirm_path_from_mail()
+    press_confirm(path)
+    response = client.post(reverse("login"), {"username": user.email, "password": "Abcd1234!"})
+    assert response.status_code == 302
+    body = join_page(client, link)
+    assert "Check your email" not in body
+    assert "Send it again" not in body
