@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if dead %}This link no longer works{% else %}Join {{ club.name }}{% endif %}{% endblock %}
+{% block title %}{% if dead %}This link no longer works{% else %}Join {{ join_club.name }}{% endif %}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 <div class="wm-auth-card">
@@ -12,7 +12,7 @@
   {% else %}
     <p class="wm-auth-brand wm-wordmark">{{ APP_NAME }}</p>
     <p class="wm-auth-tagline">{{ APP_TAGLINE }}</p>
-    {% with heading="Join "|add:club.name %}{% include "components/page_header.html" with title=heading subtitle="Ask to join this club." %}{% endwith %}
+    {% with heading="Join "|add:join_club.name %}{% include "components/page_header.html" with title=heading subtitle="Ask to join this club." %}{% endwith %}
     <p>{{ APP_NAME }} keeps your club's characters, shops and quests in one place.</p>
     <p>{{ member_count }} people play in this club.</p>
     {% if state == "signed_out" %}
@@ -24,7 +24,7 @@
     <p class="text-muted small">A club admin approves requests. You get an email.</p>
     {% elif state == "member" %}
     <div class="alert alert-info" role="status">You are already in this club.</div>
-    <p><a href="{% url 'club_home' club.slug %}">Open {{ club.name }}</a></p>
+    <p><a href="{% url 'club_home' join_club.slug %}">Open {{ join_club.name }}</a></p>
     {% elif state == "confirm" %}
     <div class="alert alert-info" role="status">
       <strong>Check your email.</strong>

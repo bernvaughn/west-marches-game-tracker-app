@@ -522,7 +522,10 @@ def test_bulk_approve_view_stores_result_and_redirects(
 ):
     """POST stores result in session and redirects to list."""
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
-    data = {"change_ids": [str(pending_shop_create.pk)]}
+    data = {
+        "change_ids": [str(pending_shop_create.pk)],
+        "revs": f"{pending_shop_create.pk}:{pending_shop_create.revision}",
+    }
     response = club_admin.post(url, data)
 
     assert response.status_code == 302
@@ -540,7 +543,10 @@ def test_bulk_approve_view_follow_redirect_shows_result(
 ):
     """Follow redirect and see count, refusal reason and approved link in HTML."""
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
-    data = {"change_ids": [str(pending_shop_create.pk)]}
+    data = {
+        "change_ids": [str(pending_shop_create.pk)],
+        "revs": f"{pending_shop_create.pk}:{pending_shop_create.revision}",
+    }
 
     # POST to approve
     response = club_admin.post(url, data)
@@ -563,7 +569,10 @@ def test_bulk_approve_view_second_get_no_result(
 ):
     """A second GET of the list does not show the result again (session popped)."""
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
-    data = {"change_ids": [str(pending_shop_create.pk)]}
+    data = {
+        "change_ids": [str(pending_shop_create.pk)],
+        "revs": f"{pending_shop_create.pk}:{pending_shop_create.revision}",
+    }
 
     # First POST, then GET shows result
     club_admin.post(url, data)
@@ -605,7 +614,10 @@ def test_bulk_result_html_escapes_agent_written_name(club, club_admin, gm_connec
 
     # POST to bulk approve, then GET the list
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
-    data = {"change_ids": [str(malicious_change.pk)]}
+    data = {
+        "change_ids": [str(malicious_change.pk)],
+        "revs": f"{malicious_change.pk}:{malicious_change.revision}",
+    }
     club_admin.post(url, data)
 
     list_url = reverse("agent_access:changes", args=[club.slug])

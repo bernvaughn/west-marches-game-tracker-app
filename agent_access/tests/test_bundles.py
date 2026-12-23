@@ -33,7 +33,14 @@ def call_view(client):
             kwargs["child_pk"] = child_pk
         url = reverse(f"agent_access:{view_name}", kwargs=kwargs)
         if method == "post":
-            return client.post(url, data or {})
+            return client.post(
+                url,
+                {
+                    "revision": ProposedChange.objects.get(pk=child_pk or pk).revision,
+                    "bundle_revision": ProposedChange.objects.get(pk=pk).revision,
+                    **(data or {}),
+                },
+            )
         return client.get(url)
 
     return _call

@@ -40,6 +40,8 @@
   {% else %}
     <form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_child_approve' club.slug parent.pk card.child.pk %}">
       {% csrf_token %}
+      <input type="hidden" name="revision" value="{{ card.child.revision }}">
+      <input type="hidden" name="bundle_revision" value="{{ parent.revision }}">
       <button class="btn btn-outline-success" type="submit">Approve this {{ card.kind_label|lower }}</button>
     </form>
   {% endif %}
@@ -59,6 +61,7 @@
 <p>Approve all applies each dependency before the changes that use it.</p>
 <form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_approve' club.slug parent.pk %}">
   {% csrf_token %}
+  <input type="hidden" name="revision" value="{{ parent.revision }}">
   <button class="btn btn-outline-success wm-agent-approve" type="submit">Approve all</button>
 </form>
 <form class="wm-form mt-2" method="post" action="{% url 'agent_access:bundle_reject' club.slug parent.pk %}">

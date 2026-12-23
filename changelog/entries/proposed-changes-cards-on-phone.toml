@@ -1,0 +1,3 @@
+summary = "On a phone, each proposed change shows as a card. You tick, review and approve changes with no sideways scroll."
+audience = "admin"
+stories = ["U906"]

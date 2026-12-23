@@ -47,7 +47,8 @@ def test_demo_visitor_gets_one_character_with_points(client):
     assert "The demo allows one character" in page.content.decode()
 
 
-def test_demo_off_allows_a_second_character_and_gives_no_points(client, player, club):
+@pytest.mark.story("U919")
+def test_demo_off_allows_a_second_character_and_gives_the_club_points(client, player, club):
     client.force_login(player)
     url = reverse("characters:create", args=[club.slug])
     before = Character.objects.filter(club=club).count()
@@ -55,4 +56,4 @@ def test_demo_off_allows_a_second_character_and_gives_no_points(client, player, 
     response = client.post(url, {"name": "Another"})
     assert response.status_code == 302
     assert Character.objects.filter(club=club).count() == before + 1
-    assert balance(Character.objects.get(club=club, name="Another")) == 0
+    assert balance(Character.objects.get(club=club, name="Another")) == 2

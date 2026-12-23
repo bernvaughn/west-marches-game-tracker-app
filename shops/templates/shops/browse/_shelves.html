@@ -2,8 +2,17 @@
 {% if buy_block_reason %}
 <span class="wm-sheet-note" role="status" id="wm-shop-buy-block">{{ buy_block_reason }}{{ buy_block_link|safe }}</span>
 {% endif %}
+{% if shelves.sections|length > 1 %}
+<nav class="wm-shelf-chips-nav" aria-label="Departments">
+  <ul class="wm-shelf-chips" role="list">
+    {% for section in shelves.sections %}
+    <li data-department-chip="{{ section.key }}"><a class="wm-shelf-chip" href="#shelf-{{ section.key }}">{% if section.tag_name %}{{ section.tag_name|capfirst }}{% else %}General{% endif %}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
 {% for section in shelves.sections %}
-<section class="wm-shelf-department" data-department="{{ section.key }}"{% if section.tag_name %} aria-labelledby="wm-shelf-heading-{{ section.key }}"{% endif %}>
+<section class="wm-shelf-department" id="shelf-{{ section.key }}" data-department="{{ section.key }}"{% if section.tag_name %} aria-labelledby="wm-shelf-heading-{{ section.key }}"{% endif %}>
   {% if section.tag_name %}<h2 id="wm-shelf-heading-{{ section.key }}">{{ section.tag_name|capfirst }}</h2>{% endif %}
   <ul class="wm-shelf" role="list">
     {% for stock in section.rows %}

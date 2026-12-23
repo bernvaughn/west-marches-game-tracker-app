@@ -5,6 +5,7 @@
   {% include "components/page_header.html" with title=title back_url=sheet_url back_label="Back to sheet" only %}
   <div class="wm-card">
     <div class="wm-card-body">
+      {% if class_hint %}<p class="wm-setup-hint">Pick a class to get starting gear.</p>{% endif %}
       <ol class="wm-setup-steps">
         {% for step in steps %}
           <li{% if step.key == current %} aria-current="step"{% endif %}>

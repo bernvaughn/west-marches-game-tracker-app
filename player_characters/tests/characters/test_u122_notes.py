@@ -1,3 +1,6 @@
+import json
+import re
+
 import pytest
 from django.contrib.messages import get_messages
 from django.db import IntegrityError
@@ -43,11 +46,28 @@ def test_owner_can_get_and_post(club, login, player, owned, item):
     assert note.text == "A handy rope."
 
 
-def test_htmx_post_redirects(club, login, player, owned, item):
+@pytest.mark.story("U965")
+def test_htmx_post_answers_in_place(club, login, player, owned, item):
     c = login(player)
     r = c.post(note_url(club, owned, item), {"text": "Htmx note."}, HTTP_HX_REQUEST="true")
     assert r.status_code == 204
-    assert r["HX-Redirect"] == sheet_url(club, owned)
+    assert "HX-Redirect" not in r
+    trigger = json.loads(r["HX-Trigger"])
+    assert trigger["sheetInventoryChanged"] is True
+    assert trigger["toast"]["message"] == f"Saved note for {item}."
+    page = c.get(sheet_url(club, owned) + "?tab=inventory").content.decode()
+    assert re.search(rf'id="inventory-row-{item.pk}"\s+data-wm-flash', page)
+    again = c.get(sheet_url(club, owned) + "?tab=inventory").content.decode()
+    assert "data-wm-flash" not in again
+
+
+@pytest.mark.story("U965")
+def test_plain_post_redirects_with_message(club, login, player, owned, item):
+    c = login(player)
+    r = c.post(note_url(club, owned, item), {"text": "Plain note."})
+    assert r.status_code == 302
+    assert r.url == sheet_url(club, owned)
+    assert flash_messages(r) == [f"Saved note for {item}."]
 
 
 @pytest.mark.parametrize("who", ["game_master", "club_admin", "site_admin", "other_player"])

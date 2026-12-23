@@ -107,3 +107,19 @@ def test_notice_heading_is_closed(login, player, quest, character, item, give):
     give(character, item, 2)
     body = _index(c)
     assert body.count("<h2") == body.count("</h2>")
+
+
+@pytest.mark.story("U932")
+@pytest.mark.parametrize("who", ["player", "game_master"])
+def test_manage_link_hidden_from_non_admin(login, request, who):
+    body = _index(login(request.getfixturevalue(who)))
+    assert reverse("quests:manage", args=["club-a"]) not in body
+    assert "Manage quests" not in body
+
+
+@pytest.mark.story("U932")
+def test_manage_link_shown_to_admin(login, club_admin):
+    c = login(club_admin)
+    url = reverse("quests:manage", args=["club-a"])
+    assert f'class="btn btn-primary" href="{url}"' in _index(c)
+    assert c.get(url).status_code == 200

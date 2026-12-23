@@ -1,5 +1,6 @@
 {% load setup_tags %}
-<div class="mt-3" role="region" aria-label="Preview of your ability scores">
+<div class="mt-3" role="region" aria-labelledby="abilities-preview-heading">
+  <h3 id="abilities-preview-heading" class="h5" tabindex="-1" data-focus-on-load>Preview</h3>
   {% if preview.hand_warning %}<div class="alert alert-warning" role="alert">{{ preview.hand_warning }}</div>{% endif %}
   {% for row in preview.rows %}
   <div class="row g-2 mb-2">

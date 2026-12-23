@@ -57,6 +57,14 @@ class Species(CharacterOption):
     sizes = models.JSONField(default=list, blank=True, db_default=[])
     speeds = models.JSONField(default=dict, blank=True, db_default={})
     portrait_set = models.CharField(max_length=32, blank=True, default="", db_default="")
+    summary = models.CharField(
+        "Plain line",
+        max_length=120,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="One short line for a player who is new to D&D.",
+    )
 
     class Meta(CharacterOption.Meta):
         verbose_name_plural = "Species"
@@ -75,6 +83,14 @@ class CharacterClass(CharacterOption):
     is_srd = models.BooleanField(default=False, db_default=False)
     srd_edited = models.BooleanField(default=False, db_default=False)
     hit_die = models.PositiveSmallIntegerField(null=True, blank=True, choices=HIT_DICE)
+    summary = models.CharField(
+        "Plain line",
+        max_length=120,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="One short line for a player who is new to D&D.",
+    )
 
     class Meta(CharacterOption.Meta):
         pass
@@ -85,6 +101,14 @@ class Background(CharacterOption):
 
     is_srd = models.BooleanField(default=False, db_default=False)
     srd_edited = models.BooleanField(default=False, db_default=False)
+    summary = models.CharField(
+        "Plain line",
+        max_length=120,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="One short line for a player who is new to D&D.",
+    )
 
     class Meta(CharacterOption.Meta):
         pass

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load invites_tags %}
+{% load invites_tags club_time %}
 {% block title %}Invites{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -22,7 +22,7 @@
       <strong>{{ link.label|default:"No label" }}</strong>
       <span>{% if link.state == "live" %}{% include "components/status_badge.html" with value="live" text="Live" %}{% elif link.state == "expired" %}{% include "components/status_badge.html" with value="expired" text="Expired" %}{% else %}{% include "components/status_badge.html" with value="off" text="Off" %}{% endif %}</span>
     </div>
-    <div class="text-muted small mb-2">Expires {{ link.expires_at|date }}</div>
+    <div class="text-muted small mb-2">Expires {{ link.expires_at|club_date:club|date }}</div>
     {% if link.state == "live" %}
     <textarea class="form-control form-control-sm font-monospace w-100 mb-2 min-width-0" id="invite-link-{{ link.pk }}" readonly data-select-on-focus aria-label="Invite link{% if link.label %} {{ link.label }}{% endif %}" rows="2">{{ link.join_url }}</textarea>
     <div class="d-flex flex-wrap gap-2 align-items-start">
