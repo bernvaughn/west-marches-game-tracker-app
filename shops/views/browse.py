@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 
+from accounts.activity import last_visit_before_today
 from accounts.features import feature_enabled
 from accounts.htmx import is_htmx, render_modal_or_page, set_hx_headers
 from accounts.mixins import (
@@ -20,6 +21,7 @@ from accounts.mixins import (
     PermissionMixin,
 )
 from accounts.permissions import club_member_required
+from core.whats_new import badge, local_day, opened_on, shop_windows
 from items.containers import containers_with_preview
 from items.enchanting import BASE_PLACEHOLDER, eligible_bases
 from ledger.services import available_coins
@@ -31,14 +33,13 @@ from shops.buildings import FILLER_SHAPES
 from shops.buy_rules import buy_terms
 from shops.disenchant import removable_rows
 from shops.enchant_lines import enchant_price, live_lines, offers_enchanting
-from shops.greetings import greeting_for, record_visit
+from shops.greetings import club_today, greeting_for, record_visit
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.scenery import town_scene
 from shops.services import (
     closing_soon_on,
     is_open,
     is_sold_out,
-    leave_dates,
     leave_notice,
     leaves_street_on,
     percent_price,
@@ -196,6 +197,15 @@ def street_stalls(club):
 
 @method_decorator(club_member_required, name="dispatch")
 class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
+    def _lot_badge(self, lot, windows, since, club_day):
+        if lot.shop is not None:
+            opened, ends = windows.get(lot.shop.pk, (None, None))
+            return badge(opened, ends, since, club_day)
+        if lot.place is not None and lot.kind in {"quest", "downtime"}:
+            obj = lot.place.obj
+            return badge(opened_on(obj, self.club), obj.end_date, since, club_day)
+        return None
+
     def get(self, request, club_slug):
         character = self.get_selected_character()
 
@@ -234,9 +244,9 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             ]
 
         shops = [place.obj for place in places if place.visible and place.kind == "shop"]
-        leave_map = leave_dates(shops, today)
+        windows = shop_windows(self.club, today, shops)
         for shop in shops:
-            leaves = leave_map.get(shop.pk)
+            leaves = windows.get(shop.pk, (None, None))[1]
             shop.closing_soon_on = closing_soon_on(leaves, today)
             shop.leave_notice = leave_notice(leaves, today)
 
@@ -283,6 +293,13 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             )
             kind_chips.append({"kind": kind, "url": _query(active_tab, toggled), "selected": on})
 
+        membership = getattr(request, "membership", None)
+        since = (
+            local_day(self.club, last_visit_before_today(membership, self.club))
+            if membership is not None
+            else None
+        )
+        club_day = club_today(self.club)
         lots = town_lots(
             places,
             stalls,
@@ -295,6 +312,7 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 lot.is_favorite = lot.shop.pk in favorite_shop_ids
             elif lot.stall is not None:
                 lot.is_favorite = lot.stall.pk in favorite_stall_ids
+            lot.whats_new_badge = self._lot_badge(lot, windows, since, club_day)
         scene = town_scene(self.club, timezone.now())
         subtitle = f"{scene.label}."
         if scene.bunting:
