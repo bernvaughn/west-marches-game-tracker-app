@@ -15,6 +15,7 @@
   padding: 1rem;
 }
 .wm-ts-part + .wm-ts-part, .wm-ts-page + .wm-ts-page { margin-top: 1rem; }
+.wm-ts-blank { display: none; }
 .wm-ts-name, .wm-ts-part-title { font-size: 1.5rem; margin: 0; }
 .wm-ts-part-title { margin-bottom: 0.65rem; }
 .wm-ts-line { margin: 0 0 0.65rem; }
@@ -99,9 +100,15 @@
   .wm-table-sheet, .wm-table-sheet * { color: #000 !important; background: #fff !important; }
   .wm-ts-part { border: 0; margin: 0 !important; padding: 0; }
   .wm-ts-page + .wm-ts-page { margin: 0; }
-  .wm-ts-part + .wm-ts-part, .wm-ts-page + .wm-ts-page { break-before: page; }
+  .wm-ts-part + .wm-ts-part, .wm-ts-page + .wm-ts-page, .wm-ts-blank + .wm-ts-page {
+    break-before: page;
+  }
+  .wm-ts-blank { display: block; height: 1px; break-before: page; }
   .wm-ts-block, .wm-ts-inventory tr, .wm-ts-features .wm-ts-row,
   .wm-ts-spell-list li, .wm-ts-attack-list li { break-inside: avoid; }
   .wm-ts-part-title, .wm-ts-features h4, .wm-ts-spell-level h3 { break-after: avoid; }
   .wm-ts-inventory thead { display: table-header-group; }
+  /* Keep the last item with the first blank rows so blank rows never start a page alone. */
+  .wm-ts-inventory tbody:first-of-type tr:last-child,
+  .wm-ts-inventory tbody[aria-label] tr:nth-child(-n+2) { break-after: avoid; }
 }

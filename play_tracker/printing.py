@@ -1,5 +1,7 @@
 """Shared helpers for the table sheet pages: the print stamp and the template context."""
 
+from math import ceil
+
 from django.utils import timezone
 
 from character_build import build as build_module
@@ -10,6 +12,14 @@ from player_characters.sheet import coin_summary, inventory_rows
 from .tracker import spell_levels
 
 PAGE_ONE_ROWS = 22
+# Rows that fit on one flowing page at Letter, the shorter paper.
+MORE_FEATURE_CAPACITY = 40
+INVENTORY_CAPACITY = 30
+SPELL_CAPACITY = 40
+MIN_BLANK_ITEM_ROWS = 3
+# Inventory rows a printed page holds: first page with coins, first page without, later pages.
+# Measured from Chromium PDFs at the 0.4in print margin.
+INVENTORY_ROWS = {"Letter": (25, 28, 31), "A4": (27, 30, 33)}
 
 FEATURE_GROUPS = (
     ("Short rest", ("short", "short_or_long", "short_one")),
@@ -37,15 +47,19 @@ def _row(box):
     return {"label": box.label, "detail": detail, "count": box.count, "circles": range(box.count)}
 
 
+def _row_cost(row):
+    # Allow for wrapped names, detail and a separate line of circles.
+    text_length = len(row["label"]) + len(row["detail"])
+    return 1 + (text_length - 1) // 22 + (row["count"] + 9) // 10
+
+
 def _feature_pages(groups, budget):
     first, more = [], []
     for label, rows in groups:
         budget -= 1  # Group heading.
         split = 0
         for row in rows:
-            # Allow for wrapped names, detail and a separate line of circles.
-            text_length = len(row["label"]) + len(row["detail"])
-            cost = 1 + (text_length - 1) // 22 + (row["count"] + 9) // 10
+            cost = _row_cost(row)
             if cost > budget:
                 budget = 0
                 break
@@ -84,6 +98,18 @@ def _inventory(character, boxes):
     ]
 
 
+def _blank_item_rows(inventory, coins):
+    """Count blank rows that fill the last inventory page on Letter and A4, at least 3."""
+    used = sum(2 if len(row["name"]) > 60 or len(row["circles"]) > 20 else 1 for row in inventory)
+    free = []
+    for with_coins, first_without, later in INVENTORY_ROWS.values():
+        capacity = with_coins if coins else first_without
+        while capacity < used:
+            capacity += later
+        free.append(capacity - used)
+    return range(max(MIN_BLANK_ITEM_ROWS, min(free) - 1))
+
+
 def _spell_groups(levels, slots):
     rows_by_title = dict(levels)
     slots_by_level = {int(box.key.removeprefix("slot-")): box for box in slots}
@@ -97,6 +123,24 @@ def _spell_groups(levels, slots):
         }
         for level, title in sorted(titles.items())
     ]
+
+
+def _flow_pages(cost, capacity):
+    return max(1, ceil(cost / capacity))
+
+
+def page_count(sheet):
+    """Estimate the printed pages of one sheet: the character page plus the flowing parts."""
+    pages = 1
+    if sheet["feature_groups_more"]:
+        cost = sum(1 + sum(_row_cost(r) for r in rows) for _, rows in sheet["feature_groups_more"])
+        pages += _flow_pages(cost, MORE_FEATURE_CAPACITY)
+    cost = len(sheet["inventory"]) + len(sheet["item_blank_lines"]) + (4 if sheet["coins"] else 0)
+    pages += _flow_pages(cost, INVENTORY_CAPACITY)
+    if sheet["is_caster"]:
+        cost = sum(2 + len(g["rows"]) for g in sheet["spell_groups"]) + bool(sheet["pact"]) * 2
+        pages += _flow_pages(cost, SPELL_CAPACITY)
+    return pages
 
 
 def sheet_context(tracker, printed_on, character=None):
@@ -116,7 +160,9 @@ def sheet_context(tracker, printed_on, character=None):
     first, more = _feature_pages(groups, budget)
     level = tracker.header.get("level")
     items = [b for b in boxes if b.group == "items"]
-    return {
+    inventory = _inventory(character, items)
+    coins = coin_summary(character).parts if character is not None else ()
+    sheet = {
         "tracker": tracker,
         "header": tracker.header,
         "reference": tracker.reference,
@@ -134,10 +180,12 @@ def sheet_context(tracker, printed_on, character=None):
         "feature_groups": first,
         "feature_groups_more": more,
         "items": [_row(b) for b in items],
-        "inventory": _inventory(character, items),
-        "coins": coin_summary(character).parts if character is not None else (),
-        "item_blank_lines": range(6),
+        "inventory": inventory,
+        "coins": coins,
+        "item_blank_lines": _blank_item_rows(inventory, coins),
         "death": range(3),
         "condition_lines": range(3),
         "note_lines": range(5),
     }
+    sheet["pages"] = page_count(sheet)
+    return sheet

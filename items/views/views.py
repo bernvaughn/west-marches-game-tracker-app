@@ -22,6 +22,7 @@ from accounts.permissions import (
 )
 from accounts.plan_limits import LimitReached, require_room
 from accounts.scoping import club_get_object_or_404
+from character_options.editions import club_edition
 from core.redirects import safe_next_url
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
 from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
@@ -828,7 +829,7 @@ class LootCardsPrintView(ClubScopedMixin, PermissionMixin, View):
             if qty > 0:
                 pairs.append((item, qty))
         over = too_many(pairs, copies)
-        cards = [] if over else build_cards(pairs, copies)
+        cards = [] if over else build_cards(pairs, copies, edition=club_edition(request.club))
         sheets = [] if over else chunk(cards)
         empty_cells = range((-len(cards)) % CARDS_PER_SHEET) if not over else range(0)
         return render(

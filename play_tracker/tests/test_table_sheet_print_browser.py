@@ -122,3 +122,47 @@ def test_armed_caster_page_one_pdf(live_server, login, club, player, character):
                 parts.evaluate_all("nodes => nodes.forEach(node => node.hidden = false)")
         finally:
             browser.close()
+
+
+@pytest.mark.story("U1039")
+@pytest.mark.parametrize("kind", ["demo", "crowded"])
+def test_inventory_last_page_has_an_item(
+    transactional_db, live_server, login, club, player, character, kind
+):
+    from django.core.management import call_command
+    from playwright.sync_api import sync_playwright
+
+    from player_characters.models import Character
+
+    if kind == "demo":
+        call_command("seed_demo", verbosity=0)
+        hero = Character.objects.get(name="Borin Stonefist")
+        user, club_slug = hero.owner.user, hero.club.slug
+    else:
+        for i in range(22):
+            factories.potion(club, character, name=f"Potion {i:02d}")
+        hero, user, club_slug = character, player, club.slug
+    url = live_server.url + reverse("play_tracker:table_sheet", args=[club_slug, hero.pk])
+    session_id = login(user).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.context.add_cookies([{"name": "sessionid", "value": session_id, "url": url}])
+            page.route("**/todo-badges/**", lambda route: route.abort())
+            assert page.goto(url).status == 200
+            page.wait_for_load_state("networkidle")
+            page.emulate_media(media="print")
+            page.evaluate("document.fonts.ready")
+            page.locator(".wm-ts-part").evaluate_all(
+                "nodes => nodes.forEach(n => n.hidden = !n.matches('.wm-ts-part--inventory'))"
+            )
+            assert page.locator('tbody[aria-label="New items"] tr').count() >= 3
+            for paper in ("Letter", "A4"):
+                with_blank = _pages(page, paper)
+                page.locator('tbody[aria-label="New items"]').evaluate("n => n.hidden = true")
+                without_blank = _pages(page, paper)
+                page.locator('tbody[aria-label="New items"]').evaluate("n => n.hidden = false")
+                assert with_blank == without_blank, paper
+        finally:
+            browser.close()

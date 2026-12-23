@@ -8,18 +8,52 @@ from django.utils import timezone
 from accounts.dashboard_providers import BaseDashboardProvider, register_provider
 from accounts.permissions import can_see_gm_details
 
-from . import core, haul, last_session
+from . import core, haul, last_session, table_access, tables
+from .models import SessionTable
+
+
+def _recap_rows(session):
+    """Return each non-empty table recap. Reads only; it never creates the club table."""
+    saved = list(SessionTable.objects.filter(session=session).select_related("gm"))
+    default = next((t for t in saved if t.is_default), None)
+    rows = []
+    club_text = session.recap or (default.recap if default else "")
+    if club_text.strip():
+        rows.append({"heading": "Club table", "text": club_text, "is_default": True})
+    for table in saved:
+        if table.is_default or not table.recap.strip():
+            continue
+        name = table.gm.display_name if table.gm_id else ""
+        rows.append({"heading": name or table.label, "text": table.recap, "is_default": False})
+    return rows
+
+
+def _guest_table(request, session):
+    own = tables.my_table(request.user, session)
+    if own is not None and table_access.can_run_table(request.user, own):
+        return own
+    return None
 
 
 def _context_fn(request, session):
     club = request.club
     manager = core.can_manage_sessions(request.user, club)
+    rows = _recap_rows(session)
+    edit_url = reverse(
+        "play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk}
+    )
+    edit_label = "Edit recap and notes"
+    own = None if manager else _guest_table(request, session)
+    if own is not None:
+        edit_url = tables.table_link("recap", own)
+        edit_label = "Edit recap"
     context = {
-        "recap": session.recap,
-        "can_edit_recap": manager,
-        "recap_edit_url": reverse(
-            "play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk}
-        ),
+        "recap": bool(rows),
+        "recap_rows": rows,
+        "show_headings": bool(rows) and not (len(rows) == 1 and rows[0]["is_default"]),
+        "can_edit_recap": manager or own is not None,
+        "recap_edit_url": edit_url,
+        "recap_edit_label": edit_label,
     }
     if manager:
         context["gm_notes"] = session.gm_notes
@@ -27,10 +61,9 @@ def _context_fn(request, session):
 
 
 def _visible_fn(request, session):
-    manager = core.can_manage_sessions(request.user, request.club)
-    if manager:
+    if core.can_manage_sessions(request.user, request.club):
         return True
-    return bool(session.recap.strip())
+    return bool(_recap_rows(session)) or _guest_table(request, session) is not None
 
 
 def _haul_context(request, session):

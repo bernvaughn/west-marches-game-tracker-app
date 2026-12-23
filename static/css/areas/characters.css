@@ -322,7 +322,7 @@
 @media (min-width: 48rem) { .wm-sheet-ability-groups { grid-template-columns: repeat(2, 1fr); } }
 
 /* Character slips: 2 x 6 per portrait page. Inch sizes are physical paper sizes. Frame is .wm-pass in components.css. */
-.wm-slip-sheet { display: grid; grid-template-columns: repeat(2, 4in); grid-auto-rows: 1.75in; width: 8in; margin-bottom: var(--wm-space-4); }
+.wm-slip-sheet { display: grid; grid-template-columns: repeat(2, 4in); grid-auto-rows: minmax(1.75in, auto); width: 8in; margin-bottom: var(--wm-space-4); }
 .wm-slip { display: grid; grid-template-columns: 1fr auto auto; overflow: hidden; padding: 0.1in 0.12in; font-size: 8pt; line-height: 1.2; }
 .wm-slip-main { display: flex; flex-direction: column; min-width: 0; padding-right: 0.1in; }
 .wm-slip-kicker { margin: 0; font-size: 7pt; font-variant: small-caps; letter-spacing: 0.08em; text-align: center; }
@@ -348,6 +348,8 @@
 .wm-item-card .wm-pill-label { font-size: 0.8em; }
 .wm-item-card .wm-pill-value { font-size: 0.95em; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
 .wm-item-card .wm-pill-label { white-space: nowrap; }
+.wm-item-card-facts { margin: 0 0 0.3em; }
+.wm-item-card-facts p { margin: 0 0 0.15em; }
 .wm-item-card-uses { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em; margin: 0 0 0.4em; }
 .wm-use-circle { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid currentColor; border-radius: 50%; background: transparent; }
 .wm-inline-number { display: inline-block; width: 5em !important; vertical-align: baseline; }

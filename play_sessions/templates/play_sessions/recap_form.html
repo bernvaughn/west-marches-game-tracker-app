@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% load accounts_tags %}
 
-{% block title %}Recap and GM notes - {{ club.name }}{% endblock %}
+{% block title %}{% if show_notes %}Recap and GM notes{% else %}Recap{% endif %} - {{ club.name }}{% endblock %}
 {% block content %}
-{% with back="Back to "|add:session.title %}
-{% include "components/page_header.html" with title="Recap and GM notes" back_url=cancel_url back_label=back %}
+{% with back="Back to "|add:session.title page_title=show_notes|yesno:"Recap and GM notes,Recap" %}
+{% include "components/page_header.html" with title=page_title back_url=cancel_url back_label=back %}
 
+{% if show_table %}<p class="text-body-secondary">Table: {{ table.label }}</p>{% endif %}
 {% include "components/form_layout.html" with form=form submit_label="Save" cancel_url=cancel_url %}
 {% endwith %}
 {% endblock %}

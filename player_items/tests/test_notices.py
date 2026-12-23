@@ -192,7 +192,10 @@ def test_decision_text_three_names(club, player):
 
 def test_decision_text_with_note(club, player):
     text = decision_text("1 downtime point", ["Borin"], "approved", note="Well played")
-    assert text == "Your request for 1 downtime point for Borin was approved. GM note: Well played"
+    assert (
+        text
+        == "Your request for 1 downtime point for Borin was approved. Game master note: Well played"
+    )
 
 
 def test_decision_text_no_names(club, player):

@@ -52,6 +52,7 @@ class AccountsConfig(AppConfig):
             MyMessagesDashboardProvider,
             NoticesDashboardProvider,
             PlayerShopDashboardProvider,
+            SessionDayDashboardProvider,
             register_provider,
         )
         from .dashboard_ready import ReadyDashboardProvider
@@ -124,6 +125,7 @@ class AccountsConfig(AppConfig):
         register_provider(ReadyDashboardProvider())
         register_provider(NoticesDashboardProvider())
         register_provider(MapDashboardProvider())
+        register_provider(SessionDayDashboardProvider())
         register_provider(MessagesDashboardProvider())
         register_provider(MyMessagesDashboardProvider())
         register_provider(PlayerShopDashboardProvider())

@@ -2,7 +2,7 @@
 <div role="tabpanel" id="sheet-tab-features-panel" aria-labelledby="sheet-tab-features" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "features" and not t.active %} hidden{% endif %}{% endfor %}>
   {% build_features_panel character as features_html %}
   {% if features_html %}{{ features_html|safe }}{% else %}
-  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-features-empty">
+  <section class="wm-sheet-box wm-sheet-full no-print" aria-labelledby="sheet-features-empty">
     <h2 class="wm-sheet-box-title" id="sheet-features-empty">Features</h2>
     {% include "components/empty_state.html" with compact=True text="No features yet. Class, species and background features show here." %}
   </section>

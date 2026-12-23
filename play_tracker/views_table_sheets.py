@@ -17,6 +17,7 @@ from . import printing
 from .forms_table_sheets import TableSheetsForm
 from .tracker import tracker_for
 
+SESSION_KEY = "table_sheets_double_sided"
 PICKER = "play_tracker/table_sheets.html"
 
 
@@ -67,6 +68,7 @@ def table_sheets(request, club_slug):
         PICKER,
         {
             "form": TableSheetsForm(queryset=qs),
+            "double_sided": bool(request.session.get(SESSION_KEY, False)),
             "characters": rows,
             "ticked": ticked,
             "session": session,
@@ -88,12 +90,20 @@ def table_sheets_print(request, club_slug):
         return render(
             request,
             PICKER,
-            {"form": form, "characters": qs, "ticked": set(), "session": session},
+            {
+                "form": form,
+                "characters": qs,
+                "ticked": set(),
+                "session": session,
+                "double_sided": form["double_sided"].value() in ("on", "true", "True", True),
+            },
         )
     chosen = sorted(form.cleaned_data["characters"], key=lambda c: c.name.lower())
     if request.method == "POST":
         printing.mark_printed(*chosen)
         return HttpResponse(status=204)
+    double_sided = form.cleaned_data["double_sided"]
+    request.session[SESSION_KEY] = double_sided
     preload_builds(chosen)
     today = timezone.localdate()
     sheets = [printing.sheet_context(tracker_for(c), today, character=c) for c in chosen]
@@ -107,5 +117,10 @@ def table_sheets_print(request, club_slug):
     return render(
         request,
         "play_tracker/table_sheets_pages.html",
-        {"sheets": sheets, "back_url": back_url, "back_label": back_label},
+        {
+            "sheets": sheets,
+            "double_sided": double_sided,
+            "back_url": back_url,
+            "back_label": back_label,
+        },
     )

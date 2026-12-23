@@ -24,7 +24,7 @@ def component_name(path):
         if stem.endswith(suffix):
             stem = stem[: -len(suffix)]
             break
-    return stem.replace("_", "-")
+    return stem.lstrip("_").replace("_", "-")
 
 
 # ---- Guard-rail tests for U84 UI rules ----
@@ -75,6 +75,10 @@ TEMPLATE_SKIP_EXTENDS = {
     "quests/templates/quests/_",
     "accounts/templates/accounts/_",
     "ledger/templates/ledger/widgets/",
+    "agent_access/changes/preview/",
+    "pets/templates/pets/corral_card.html",
+    "player_characters/templates/player_characters/widgets/",
+    "player_characters/templates/player_characters/stats/cards/",
 }
 
 
@@ -130,7 +134,7 @@ def test_no_django_admin_header(client, login, site_admin):
     # Check pages that still exist after removing built-in password reset URLs.
     for url_name in ("password_change_done", "login"):
         url = reverse(url_name)
-        resp = client.get(url)
+        resp = login(site_admin).get(url)
         assert resp.status_code in (200, 302), f"{url_name} failed"
         html = resp.content.decode()
         assert "Django administration" not in html, f"{url_name} shows Django admin header"
@@ -156,6 +160,7 @@ def test_every_page_has_exactly_one_h1(client, login, site_admin, demo):
             "tile_modal",
             "agenda_add_modal",
             "menu_open",
+            "xp_adjust_modal",
         ):
             continue
         if "-modal" in page_def.name:
@@ -175,6 +180,8 @@ def test_every_page_has_exactly_one_h1(client, login, site_admin, demo):
             resp = client.get(page_def.url(demo))
 
         if resp.status_code != 200:
+            continue
+        if not resp["Content-Type"].startswith("text/html"):
             continue
 
         soup = BeautifulSoup(resp.content, "html.parser")
@@ -442,7 +449,10 @@ def test_character_switch_submits_on_change_with_noscript_fallback():
     html = (
         ROOT / "player_characters/templates/player_characters/characters/_selector.html"
     ).read_text()
-    assert "onchange=" in html and "<noscript>" in html
+    assert "characters:select" in html
+    assert "data-character-pk" in html
+    assert "<noscript>" in html
+    assert "form.character-selector" in (ROOT / "static/js/tooltips.js").read_text()
 
 
 def test_bootstrap_bridge_and_link_order():

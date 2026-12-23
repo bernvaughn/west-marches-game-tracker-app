@@ -232,7 +232,7 @@ def _magic_slots(character):
     for slot in slots:
         slot.state_label = {
             MagicStartingSlot.State.OPEN: "Pick an item",
-            MagicStartingSlot.State.REQUESTED: "Waiting for an admin to decide",
+            MagicStartingSlot.State.REQUESTED: "Waiting for a club admin to decide",
             MagicStartingSlot.State.PICKED: "Picked",
         }[slot.state]
         slot.decline_note = (

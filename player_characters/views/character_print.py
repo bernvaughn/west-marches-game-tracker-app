@@ -5,6 +5,8 @@ from django.utils import timezone
 from accounts.htmx import is_htmx
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404, club_queryset
+from character_build.attacks import attack_rows
+from character_options.editions import club_edition
 from map.hexgrid import DEFAULT_RADIUS
 from map.models import HexMap
 from map.render import build_cells
@@ -51,6 +53,14 @@ def character_maps(request, character):
     return maps
 
 
+def _card_kwargs(character):
+    """Return the edition and attack rows that make a character's cards show their numbers."""
+    return {
+        "edition": character.rules_edition or club_edition(character.club),
+        "attacks": {row.item_id: row for row in attack_rows(character)},
+    }
+
+
 @club_member_required
 def print_items(request, club_slug, pk):
     character = club_get_object_or_404(request, Character, pk=pk)
@@ -68,7 +78,7 @@ def print_items(request, club_slug, pk):
     pairs = [(r.item, r.owned) for r in inv_rows]
     is_stacked = any(r.item.is_stacked for r in inv_rows)
     over = too_many(pairs, copies)
-    sheets = [] if over else chunk(build_cards(pairs, copies))
+    sheets = [] if over else chunk(build_cards(pairs, copies, **_card_kwargs(character)))
     return render(
         request,
         "player_characters/characters/print.html",
@@ -122,7 +132,7 @@ def print_item(request, club_slug, pk, item_pk):
         copies = "type"
     pairs = [(row.item, row.owned)]
     over = too_many(pairs, copies)
-    cards = [] if over else build_cards(pairs, copies)
+    cards = [] if over else build_cards(pairs, copies, **_card_kwargs(character))
     if layout == "full":
         sheets = []
     else:
@@ -163,7 +173,7 @@ def print_session_pack(request, club_slug, pk):
     # Item cards data
     pairs = [(r.item, r.owned) for r in inv_rows]
     over = too_many(pairs, "type")
-    item_sheets = [] if over else chunk(build_cards(pairs, "type"))
+    item_sheets = [] if over else chunk(build_cards(pairs, "type", **_card_kwargs(character)))
 
     # Ready quests data (using quests.services)
     ready_quests = []

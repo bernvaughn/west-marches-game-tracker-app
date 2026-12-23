@@ -69,7 +69,7 @@ def give(character, title, note, by, earned_on=None):
         earned_on=earned_on or club_today(character.club),
     )
     notify_decision(
-        character.owner, character, f"A GM gave {character.name} an achievement: {title}."
+        character.owner, character, f"A game master gave {character.name} an achievement: {title}."
     )
     return row
 
