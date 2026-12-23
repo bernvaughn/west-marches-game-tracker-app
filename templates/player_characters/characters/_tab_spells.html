@@ -1,4 +1,4 @@
 {% load character_tags %}
-<div role="tabpanel" id="sheet-tab-spells-panel" aria-labelledby="sheet-tab-spells" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% if not t.active %} hidden{% endif %}>
+<div role="tabpanel" id="sheet-tab-spells-panel" aria-labelledby="sheet-tab-spells" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "spells" and not t.active %} hidden{% endif %}{% endfor %}>
   {% sheet_sections tab="spells" %}
 </div>

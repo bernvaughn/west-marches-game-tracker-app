@@ -55,7 +55,6 @@
 /* Replay and sound controls in the result modal footer. */
 .wm-spin-again { position: relative; }
 .wm-spin-again:disabled { opacity: .6; cursor: not-allowed; filter: grayscale(.6); }
-.wm-sound-toggle { width: 2.6rem; height: 2.6rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.25rem; line-height: 1; padding: 0; }
 
 /* Downtime chalkboard (D6) */
 .wm-chalkboard {

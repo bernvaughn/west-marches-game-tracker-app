@@ -45,6 +45,27 @@ def tab_for_section(key: str) -> str:
     return SECTION_TABS.get(key, OVERVIEW)
 
 
+def requested_tab(request: HttpRequest) -> str:
+    """Return the `tab` query value when it names a tab, else the Overview key."""
+    key = request.GET.get("tab")
+    return key if key in {tab.key for tab in TABS} else OVERVIEW
+
+
+def section_needed(key: str, open_tab: str, *, panel: bool = False) -> bool:
+    """Tell whether a section must be built to render `open_tab`.
+
+    A full page also builds the top notices and the sections of a tab that shows
+    only when filled (Spells), so that the tab strip knows what to show. A panel
+    reply has no strip and builds only the open tab.
+    """
+    tab = tab_for_section(key)
+    if tab == open_tab:
+        return True
+    if panel:
+        return False
+    return tab == TOP or any(t.key == tab and not t.always for t in TABS)
+
+
 def sheet_tab_list(
     request: HttpRequest, section_keys: Iterable[str]
 ) -> list[dict[str, str | bool]]:

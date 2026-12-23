@@ -613,6 +613,7 @@ EXCLUDED = {
     "items:bulk_untag": "POST only.",
     "items:bulk_retire": "POST only; the confirm opens from the items list.",
     "items:sheet_export_csv": "CSV download; no HTML page to screenshot.",
+    "items:loot_preview": "A fragment that the shop table loads when a pack opens; it has no page.",
     "accounts:donate": "Redirect to external URL; not a page to screenshot.",
     "donate": "Redirect to external URL; not a page to screenshot.",
     "starting_equipment:template_delete": "htmx confirm fragment opened as a modal.",

@@ -11,6 +11,7 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce, Lower
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -48,7 +49,7 @@ from starting_equipment.services import (
     needs_choices,
 )
 
-from .. import setup, sheet_context
+from .. import setup, sheet_context, sheet_tabs
 from ..access import can_edit_character
 from ..character_forms import CharacterForm, HandoverForm
 from ..classes import edit_snapshot, record_edit
@@ -56,6 +57,7 @@ from ..models import Character
 from ..sheet import (
     edit_current_values,
 )
+from ..sheet_sections import get_sheet_sections
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -397,11 +399,36 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             is_gm=self.is_game_master(request.user, self.club),
             template=template,
         )
-        if can_view:
-            shared = dict(ctx)
-            for tab_context in sheet_context.TAB_CONTEXTS:
-                ctx.update(tab_context(request, character, shared))
+        panel_only = request.GET.get("panel") == "1"
+        if not can_view:
+            if panel_only:
+                raise PermissionDenied
+            return render(request, "player_characters/characters/detail.html", ctx)
+
+        open_tab = sheet_tabs.requested_tab(request)
+        tabs = self._tab_list(request, character, open_tab, panel_only)
+        active = next(tab["key"] for tab in tabs["tabs"] if tab["active"])
+        if active != open_tab:
+            # The asked tab is hidden (Spells without spells): build the one that shows.
+            tabs = self._tab_list(request, character, active, panel_only)
+        if panel_only and request.GET.get("tab") != active:
+            raise Http404("No such sheet tab.")
+        shared = dict(ctx)
+        ctx.update(sheet_context.TAB_CONTEXTS_BY_KEY[active](request, character, shared))
+        ctx.update(sheet_section_list=tabs["sections"], sheet_tabs=tabs["tabs"], open_tab=active)
+        if panel_only:
+            return render(request, f"player_characters/characters/_tab_{active}.html", ctx)
         return render(request, "player_characters/characters/detail.html", ctx)
+
+    @staticmethod
+    def _tab_list(request, character, open_tab, panel):
+        sections = get_sheet_sections(
+            request,
+            character,
+            keep=lambda key: sheet_tabs.section_needed(key, open_tab, panel=panel),
+        )
+        tabs = sheet_tabs.sheet_tab_list(request, (section["key"] for section in sections))
+        return {"sections": sections, "tabs": tabs}
 
 
 def _edit_setup_key(character, origin_was_done):

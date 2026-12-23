@@ -11,9 +11,7 @@
   var RARE_PARTICLE_MS = 1400;
   var RARE_SPREAD = 110;
   var NEAR_MISS_MS = 500;
-  var SOUND_KEY = "downtimeSound";
   var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var AUDIO_CTX = null;
 
   function revealResult(result) {
     if (!result) return;
@@ -44,39 +42,11 @@
     if (fresh) fresh.focus({ preventScroll: true });
   }
 
-  function soundOn() {
-    try { return localStorage.getItem(SOUND_KEY) === "on"; } catch (e) { return false; }
-  }
-  function setSound(on) {
-    try { localStorage.setItem(SOUND_KEY, on ? "on" : "off"); } catch (e) {}
-  }
-  function ensureAudio() {
-    if (AUDIO_CTX) return AUDIO_CTX;
-    var Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    try { AUDIO_CTX = new Ctx(); } catch (e) { return null; }
-    return AUDIO_CTX;
-  }
-  function playDing() {
-    if (!soundOn()) return;
-    var ctx = ensureAudio();
-    if (!ctx) return;
-    try {
-      if (ctx.state === "suspended") ctx.resume();
-      if (ctx.state !== "running") return;
-      var t = ctx.currentTime;
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(880, t);
-      gain.gain.setValueAtTime(0.15, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.2);
-    } catch (e) { /* audio blocked or unavailable */ }
-  }
+  function fb() { return window.wmRewardFeedback; }
+  function soundOn() { return !!(fb() && fb().soundOn()); }
+  function setSound(on) { if (fb()) fb().setSound(on); }
+  function playDing() { if (fb()) fb().play("ding"); }
+  function vibrate() { if (fb()) fb().vibrate(); }
 
   function land(fig, instant) {
     var disc = fig.querySelector(".wm-wheel-disc");
@@ -111,6 +81,7 @@
       if (skipped !== true) {
         burst(data);
         playDing();
+        vibrate();
       }
     }
     if (skipBtn) {
@@ -196,21 +167,22 @@
   }
 
   function paint(btn) {
-    btn.textContent = soundOn() ? "🔊" : "🔇";
-    btn.setAttribute("aria-pressed", soundOn() ? "true" : "false");
+    var on = soundOn();
+    btn.setAttribute("role", "switch");
+    btn.removeAttribute("aria-pressed");
+    btn.textContent = "Sound: " + (on ? "on" : "off");
+    btn.setAttribute("aria-checked", on ? "true" : "false");
   }
+  document.addEventListener("wm:reward-sound", function () {
+    document.querySelectorAll("[data-sound-toggle]").forEach(paint);
+  });
 
   function setupSound(root) {
     root.querySelectorAll("[data-sound-toggle]").forEach(function (btn) {
       if (btn.dataset.soundSetup) return;
       btn.dataset.soundSetup = "1";
       paint(btn);
-      btn.addEventListener("click", function () {
-        var on = soundOn();
-        setSound(!on);
-        paint(btn);
-        if (!on) ensureAudio(); // user gesture: enable audio context
-      });
+      btn.addEventListener("click", function () { setSound(!soundOn()); });
     });
   }
 
