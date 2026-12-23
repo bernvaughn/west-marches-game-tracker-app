@@ -57,7 +57,7 @@ def test_result_modal_shows_container_icon_with_symbol(club):
         {"container": container, "rows": [{"item": sword, "qty": 1}], "error": None},
     )
     assert 'data-fanfare data-container-icon="🎁"' in html
-    assert '<span class="wm-fanfare-container-icon" aria-hidden="true">🎁</span>' in html
+    assert '<span class="wm-fanfare-container-icon">🎁</span>' in html
 
 
 def test_result_modal_shows_default_container_icon_when_none(club):
@@ -73,7 +73,7 @@ def test_result_modal_shows_default_container_icon_when_none(club):
         {"container": container, "rows": [{"item": sword, "qty": 1}], "error": None},
     )
     assert 'data-fanfare data-container-icon="📦"' in html
-    assert '<span class="wm-fanfare-container-icon" aria-hidden="true">📦</span>' in html
+    assert '<span class="wm-fanfare-container-icon">📦</span>' in html
 
 
 def test_result_modal_shows_all_rolled_items_with_icons_names_quantities(club):
@@ -97,11 +97,11 @@ def test_result_modal_shows_all_rolled_items_with_icons_names_quantities(club):
     # Check container icon
     assert 'data-container-icon="📦"' in html
     # Check first item: qty 2, icon ⚔️, name Sword
-    assert "+2" in html
+    assert "x2" in html
     assert "⚔️" in html
     assert "Sword" in html
     # Check second item: qty 1, icon 🛡️, name Shield
-    assert "+1" in html
+    assert "wm-reward-card" in html
     assert "🛡️" in html
     assert "Shield" in html
     # Check items are in a row (list items)
@@ -142,7 +142,7 @@ def test_no_js_markup_complete(club):
     # Should have reveal area with items
     assert "data-wm-reveal" in html
     assert "data-wm-reveal-item" in html
-    assert "+1" in html
+    assert "wm-reward-card" in html
     assert "Sword" in html
     # Should have live region
     assert 'role="status"' in html
@@ -190,7 +190,7 @@ def test_data_wm_reveal_nested_inside_data_fanfare(club):
     import re
 
     assert len(re.findall(r"data-wm-reveal(?:\s|>|$)", html)) == 1
-    assert html.count("data-fanfare") == 1
+    assert html.count("data-fanfare ") == 1
     # Verify structure: data-fanfare > data-wm-reveal + data-wm-live
     assert len(re.findall(r"data-wm-reveal(?:\s|>|$)", fanfare_block)) == 1
     assert len(re.findall(r"data-wm-fanfare-controls", fanfare_block)) == 1
@@ -264,7 +264,7 @@ def test_modal_via_view_shows_container_icon(login, player, club, character, clu
     assert r.status_code == 200
     content = r.content.decode()
     assert 'data-fanfare data-container-icon="🎁"' in content
-    assert '<span class="wm-fanfare-container-icon" aria-hidden="true">🎁</span>' in content
+    assert '<span class="wm-fanfare-container-icon">🎁</span>' in content
     assert "⚔️" in content
     assert "Sword" in content
 
@@ -282,7 +282,7 @@ def test_full_page_via_view_shows_container_icon(login, player, club, character,
     assert r.status_code == 200
     content = r.content.decode()
     assert 'data-fanfare data-container-icon="🎁"' in content
-    assert '<span class="wm-fanfare-container-icon" aria-hidden="true">🎁</span>' in content
+    assert '<span class="wm-fanfare-container-icon">🎁</span>' in content
     assert "⚔️" in content
     assert "Sword" in content
 
@@ -361,9 +361,9 @@ def test_multiple_items_all_shown_in_order(login, player, club, character, club_
     content = r.content.decode()
     # Check all three items appear in order
     assert content.index("🅰️") < content.index("🅱️") < content.index("🅲")
-    assert "+3" in content
-    assert "+2" in content
-    assert "+1" in content
+    assert "x3" in content
+    assert "x2" in content
+    assert content.count("wm-reward-card") >= 3
 
 
 def test_result_modal_shows_container_name(login, player, club, character, club_admin):
@@ -472,7 +472,7 @@ def test_items_only_unchanged(club):
     )
     assert "\u2694\ufe0f" in html
     assert "Sword" in html
-    assert "+1" in html
+    assert "wm-reward-card" in html
     assert "data-wm-coins" not in html
 
 
@@ -601,3 +601,38 @@ def test_items_only_open_has_no_purse_line(login, player, club, character, club_
     content = r.content.decode()
     assert "data-wm-purse" not in content
     assert "data-wm-fanfare-controls" in content
+
+
+@pytest.mark.story("U974")
+def test_result_body_has_stage_cards_tiers_and_coins_card(club):
+    """The stage holds the symbol; cards carry tiers; the coins card keeps spinner data."""
+    container = make_container(club, "Hoard", coins_min_cp=150, coins_max_cp=150)
+    container.symbol = "🧰"
+    container.save()
+    plain = Item.objects.create(club=club, name="Rope", symbol="🪢", value_cp=1)
+    rare = Item.objects.create(club=club, name="Ring", symbol="💍", value_cp=1, rarity="rare")
+    legend = Item.objects.create(
+        club=club, name="Crown", symbol="👑", value_cp=1, rarity="legendary"
+    )
+    rows = [{"item": plain, "qty": 2}, {"item": rare, "qty": 1}, {"item": legend, "qty": 1}]
+    html = render_to_string(
+        "player_characters/characters/_open_result_body.html",
+        {
+            "container": container,
+            "rows": rows,
+            "error": None,
+            "coins_cp": 150,
+            "purse_cp": 500,
+            "purse_before_cp": 350,
+        },
+    )
+    assert "data-fanfare-stage" in html
+    assert "🧰" in html
+    assert html.count("data-wm-reveal-item") == 3
+    assert 'data-wm-rarity="plain"' in html
+    assert 'data-wm-rarity="glow"' in html
+    assert 'data-wm-rarity="big"' in html
+    assert "x2" in html
+    assert "wm-reward-card--coins" in html
+    assert "data-wm-coin-parts" in html
+    assert "data-wm-purse" in html

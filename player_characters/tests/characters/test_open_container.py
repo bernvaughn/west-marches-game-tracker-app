@@ -114,7 +114,8 @@ def test_owner_htmx_open_shows_result(login, player, club, character, club_admin
     content = r.content.decode()
     assert "data-wm-reveal" in content
     assert "data-wm-reveal-item" in content
-    assert f"+1 {rope.name}" in content
+    assert rope.name in content
+    assert "wm-reward-card" in content
     assert_no_raw_template_syntax(content)
     assert LedgerEntry.objects.filter(kind="opened").count() == 1
     assert ContainerOpening.objects.count() == 1
