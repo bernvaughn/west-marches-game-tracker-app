@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from django.core.exceptions import ValidationError
 
 from .coin_range import coin_candidates, format_coin_range, roll_coins, validate_coin_range
-from .models import ContainerSlotOption, Item
+from .models import ContainerSlot, ContainerSlotOption, Item
 
 MAX_DEPTH = 3
 
@@ -202,6 +202,25 @@ def coin_preview_row(item) -> PreviewRow | None:
         coins_max_cp=item.coins_max_cp,
         coins_round_cp=item.coins_round_cp,
     )
+
+
+def containers_with_preview(items) -> set[int]:
+    """Return the pks of ``items`` for which ``loot_preview`` gives a row.
+
+    A container has a row when it has a coin range or at least one slot. This
+    runs one query for all containers, and none when there is no container.
+    """
+
+    containers = [item for item in items if item.is_container]
+    with_rows = {item.pk for item in containers if coin_preview_row(item) is not None}
+    rest = [item.pk for item in containers if item.pk not in with_rows]
+    if rest:
+        with_rows.update(
+            ContainerSlot.objects.filter(container_id__in=rest)
+            .values_list("container_id", flat=True)
+            .distinct()
+        )
+    return with_rows
 
 
 def loot_preview(container, viewer_can_see_unknown) -> list[PreviewRow]:
