@@ -118,7 +118,7 @@
     return !!(mq && mq.matches);
   }
 
-  /* A page control in the same pop-up footer (U1024): the downtime result has its own. */
+  /* A page control in the same pop-up footer (U1025): the downtime result has its own. */
   function pageControl(root, selector) {
     var content = root.closest(".modal-content");
     return content ? content.querySelector(selector) : null;

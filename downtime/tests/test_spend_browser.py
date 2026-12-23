@@ -593,7 +593,7 @@ COIN_CONTRAST_JS = """
 
 
 @pytest.mark.browser
-@pytest.mark.story("U1024")
+@pytest.mark.story("U1025")
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("size", [(390, 844), (320, 568), (844, 390), (667, 375)])
 def test_win_popup_buttons_fit_the_viewport(transactional_db, live_server, size, scheme):

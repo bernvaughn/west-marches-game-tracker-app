@@ -421,11 +421,11 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   }
 }
 
-/* U1024: the board is always dark, so its coin units use the dark-theme colours (4.5:1 or more). */
+/* U1025: the board is always dark, so its coin units use the dark-theme colours (4.5:1 or more). */
 .wm-chalk-modal {
   --wm-coin-gp: var(--wm-board-coin-gp);
   --wm-coin-sp: var(--wm-board-coin-sp);
   --wm-coin-cp: var(--wm-board-coin-cp);
 }
-/* U1024: the body buttons are as tall as the footer ones. */
+/* U1025: the body buttons are as tall as the footer ones. */
 .wm-chalk-modal :is(.wm-fanfare-replay, .wm-fanfare-sound, .wm-wheel-skip) { min-height: 44px; }

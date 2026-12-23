@@ -169,7 +169,7 @@
   font-family: "IM Fell English SC"; font-style: normal; font-weight: 400; font-display: swap;
   src: url("../fonts/im-fell-english-sc-latin-400-normal.woff2") format("woff2");
 }
-/* U1024: coin units on the always-dark board, 4.5:1 or more in both themes. */
+/* U1025: coin units on the always-dark board, 4.5:1 or more in both themes. */
 :root { --wm-board-coin-gp: #e3b53e; --wm-board-coin-sp: #bfc3ca; --wm-board-coin-cp: #dc9662; }
 :root { --wm-font-wordmark: "IM Fell English SC", var(--wm-font-heading); }
 .wm-wordmark { font-family: var(--wm-font-wordmark); font-weight: 400; letter-spacing: .02em; }
