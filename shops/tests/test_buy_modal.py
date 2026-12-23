@@ -8,6 +8,7 @@ from django.urls import reverse
 from items.models import Item
 from ledger.models import LedgerEntry
 from ledger.services import Line, coin_balance, record
+from ledger.tests.helpers import coin_plain
 from shops.models import ShopStock
 from shops.services import sell_price
 
@@ -158,7 +159,7 @@ def test_stock_buy_link_and_trigger(club, shop, always_open, stock, rich_charact
 
 @pytest.mark.story("U33")
 def test_buy_modal_shows_base_value(club, shop, always_open, stock, rich_character, player, login):
-    body = login(player).get(url(club, shop, stock), **HX).content.decode()
+    body = coin_plain(login(player).get(url(club, shop, stock), **HX).content.decode())
     assert "Usual value" in body
     assert "1 gp" in body  # item.value_cp == 100 cp
 
@@ -237,7 +238,7 @@ def test_buy_modal_unlimited_stock(
 def test_buy_modal_zero_value_item(club, shop, always_open, rich_character, player, login):
     freebie = Item.objects.create(club=club, name="Freebie", value_cp=0)
     free_stock = ShopStock.objects.create(shop=shop, item=freebie, quantity=2)
-    body = login(player).get(url(club, shop, free_stock), **HX).content.decode()
+    body = coin_plain(login(player).get(url(club, shop, free_stock), **HX).content.decode())
     assert "Usual value" in body
     assert "0 cp" in body  # format_coins(0)
     assert "Compared with usual value</dt><dd>0 gp</dd>" in body
@@ -319,7 +320,7 @@ def summary(html):
 
 @pytest.mark.story("U686")
 def test_buy_sentence_one_unit(club, shop, always_open, stock, rich_character, player, login):
-    body = login(player).get(url(club, shop, stock), **HX).content.decode()
+    body = coin_plain(login(player).get(url(club, shop, stock), **HX).content.decode())
     assert summary(body).startswith("1 Rope for 1 gp. You will have 9 gp left.")
 
 
@@ -327,7 +328,9 @@ def test_buy_sentence_one_unit(club, shop, always_open, stock, rich_character, p
 def test_buy_sentence_follows_quantity(
     club, shop, always_open, stock, rich_character, player, login
 ):
-    body = login(player).get(url(club, shop, stock) + "?quantity=2", **HX).content.decode()
+    body = coin_plain(
+        login(player).get(url(club, shop, stock) + "?quantity=2", **HX).content.decode()
+    )
     assert summary(body).startswith("2 × Rope for 2 gp. You will have 8 gp left.")
 
 
@@ -336,7 +339,7 @@ def test_buy_short_shows_need_and_junk(club, shop, always_open, stock, character
     from ledger.services import Line, record
 
     record(character, "award", [Line(coins=50)])
-    body = login(player).get(url(club, shop, stock), **HX).content.decode()
+    body = coin_plain(login(player).get(url(club, shop, stock), **HX).content.decode())
     sentence = summary(body)
     assert "1 Rope for 1 gp." in sentence
     assert "You will have" not in sentence
@@ -392,7 +395,7 @@ def test_buy_sentence_exact_for_zero_left(club, shop, always_open, character, pl
     potion = Item.objects.create(club=club, name="Healing potion", value_cp=5000)
     potion_stock = ShopStock.objects.create(shop=shop, item=potion, quantity=2)
     record(character, "award", [Line(coins=5000)])
-    body = login(player).get(url(club, shop, potion_stock), **HX).content.decode()
+    body = coin_plain(login(player).get(url(club, shop, potion_stock), **HX).content.decode())
     assert text(body).count("1 Healing potion for 50 gp. You will have 0 gp left.") == 1
 
 

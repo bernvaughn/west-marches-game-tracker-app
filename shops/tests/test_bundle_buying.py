@@ -6,6 +6,7 @@ from django.urls import reverse
 from items.tests.factories import make_arrows, make_rope
 from ledger.models import LedgerEntry
 from ledger.services import InsufficientFunds, Line, item_quantities, record
+from ledger.tests.helpers import coin_plain
 from shops.buying import buy as buy_service
 from shops.models import ShopStock
 from shops.services import AlreadySold, ShopClosed
@@ -288,7 +289,7 @@ def test_buy_modal_shows_price_per_bundle(shop, always_open, arrows, rich_charac
     client = login(player)
     resp = client.get(url(shop.club, shop, stock), HTTP_HX_REQUEST="true")
     assert resp.status_code == 200
-    html = resp.content.decode()
+    html = coin_plain(resp.content.decode())
     assert "Price each" in html
     # Price is 50 cp = 5 sp, displayed as '5 sp' by coins filter
     assert "5 sp" in html
