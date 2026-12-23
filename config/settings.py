@@ -116,6 +116,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "config.middleware.SlowRequestLogMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "config.middleware.SecurityHeadersMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
@@ -467,6 +468,9 @@ if DEMO_MODE:
     DATABASES["default"]["OPTIONS"]["init_command"] += (
         f" PRAGMA max_page_count={DEMO_MAX_DB_MB * 256};"
     )
+
+# Log each request slower than this many milliseconds. 0 turns the log off.
+SLOW_REQUEST_MS = int(os.environ.get("SLOW_REQUEST_MS", "1000"))
 
 # Warnings and errors from every module reach the console, so the server log shows them.
 # The club transfer log also keeps its INFO lines. It does not propagate, so no line prints twice.

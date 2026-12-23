@@ -1,11 +1,55 @@
 """Security headers middleware for additional protection."""
 
+import logging
+import time
 from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
+from django.db import connection
 from django.http import HttpResponse
 from django.shortcuts import resolve_url
 from django.utils.http import url_has_allowed_host_and_scheme
+
+slow_logger = logging.getLogger("wm.slow_request")
+_clock = time.perf_counter  # tests patch this
+
+
+class SlowRequestLogMiddleware:
+    """Log one WARNING line for each request slower than SETTINGS.SLOW_REQUEST_MS.
+
+    The line holds the method, URL pattern, status, milliseconds and query count.
+    It never holds the raw path, query string, user, club, header or SQL.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        limit = settings.SLOW_REQUEST_MS
+        if limit <= 0:
+            return self.get_response(request)
+        counter = [0]
+
+        def count(execute, sql, params, many, context):
+            counter[0] += 1
+            return execute(sql, params, many, context)
+
+        start = _clock()
+        with connection.execute_wrapper(count):
+            response = self.get_response(request)
+        ms = round((_clock() - start) * 1000)
+        if ms > limit:
+            match = getattr(request, "resolver_match", None)
+            route = (match.route if match else "") or "unresolved"
+            slow_logger.warning(
+                "slow_request method=%s route=%s status=%s ms=%d queries=%d",
+                request.method,
+                route,
+                response.status_code,
+                ms,
+                counter[0],
+            )
+        return response
 
 
 class SecurityHeadersMiddleware:

@@ -566,6 +566,25 @@ tail -n 50 /var/log/downtime-backup.log
 - 403 from Caddy on the live site: the peer is not a Cloudflare address. Turn the proxy on, or roll back (section 11). 525 or 526: the origin TLS certificate is wrong. A challenge page on MCP, OAuth or a calendar feed: the skip rule is missing.
 - Demo problems: see section 10. Use `journalctl -u downtime-demo` and `sudo systemctl status downtime-demo`.
 
+### Slow requests
+
+The server writes one WARNING line for each request that takes longer than the limit. A faster request writes nothing.
+
+```bash
+journalctl -u downtime | grep slow_request
+```
+
+Example: `slow_request method=GET route=join/<str:token>/ status=200 ms=1234 queries=56`
+
+- `method`: the HTTP method.
+- `route`: the URL pattern, not the real path. A token in a path never shows. `unresolved` means no pattern matched, such as a 404.
+- `status`: the HTTP status code.
+- `ms`: the time in milliseconds. A streaming response counts until the response object returns, not until the body ends.
+- `queries`: the number of database queries.
+
+The line never holds the query string, the user, the club or a header.
+
+To change the limit, set `SLOW_REQUEST_MS` in `/etc/downtime.env` (default 1000), then `sudo systemctl restart downtime`. `0` turns the log off.
 
 ## 9. Sending email
 
@@ -742,6 +761,7 @@ Then open `https://demo.downtimemarket.com`. A request that does not come from C
 ```bash
 journalctl -u downtime-demo
 ```
+The demo logs slow requests the same way: `journalctl -u downtime-demo | grep slow_request`.
 ```bash
 journalctl -u downtime-demo-maintain
 ```
