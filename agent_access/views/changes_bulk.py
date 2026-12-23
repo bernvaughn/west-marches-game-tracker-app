@@ -22,6 +22,7 @@ from ..services.bulk import (
 @require_POST
 def change_bulk_confirm(request, club_slug):
     """Confirm which ticked changes will be bulk approved."""
+    action = "reject" if request.POST.get("action") == "reject" else "approve"
     raw_ids = request.POST.getlist("change_ids")
     seen = set()
     ids = []
@@ -38,7 +39,12 @@ def change_bulk_confirm(request, club_slug):
         return render(
             request,
             "agent_access/changes/_bulk_confirm.html",
-            {"too_many": True, "count": len(ids), "limit": BULK_APPROVE_LIMIT},
+            {
+                "too_many": True,
+                "count": len(ids),
+                "limit": BULK_APPROVE_LIMIT,
+                "action": action,
+            },
             status=200,
         )
 
@@ -60,6 +66,7 @@ def change_bulk_confirm(request, club_slug):
                 "skipped": skipped,
                 "too_many": False,
                 "limit": BULK_APPROVE_LIMIT,
+                "action": action,
             },
             status=200,
         )
@@ -78,6 +85,7 @@ def change_bulk_confirm(request, club_slug):
             "skipped": skipped,
             "too_many": False,
             "limit": BULK_APPROVE_LIMIT,
+            "action": action,
         },
         status=200,
     )
