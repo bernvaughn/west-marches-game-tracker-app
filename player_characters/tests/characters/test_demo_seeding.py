@@ -269,7 +269,7 @@ class TestDemoSeedStartingEquipment:
 
     def test_create_character_with_custom_class_reaches_reveal(self, login):
         """User-created character with custom class but valid background
-        goes to the reveal page (no choice groups)."""
+        goes to the set-up list and claims no gear yet."""
         club = self._run_demo_seed()
 
         # Create a player membership in the demo club
@@ -301,9 +301,9 @@ class TestDemoSeedStartingEquipment:
         # The 2014 Soldier kit has no choice groups, so the claim goes to the reveal page.
         assert response.url == reveal_url(club, character)
 
-    def test_create_character_with_no_class_reaches_reveal(self, login):
+    def test_create_character_with_no_class_reaches_setup_list(self, login):
         """User-created character with no class but valid background
-        goes to the reveal page (no choice groups)."""
+        goes to the set-up list and claims no gear yet."""
         club = self._run_demo_seed()
 
         # Create a player membership in the demo club
@@ -328,8 +328,10 @@ class TestDemoSeedStartingEquipment:
         assert character.class_option is None
         assert character.char_class == ""
 
-        # The 2014 Soldier kit has no choice groups, so the claim goes to the reveal page.
-        assert response.url == reveal_url(club, character)
+        assert response.url == reverse(
+            "characters:setup", kwargs={"club_slug": club.slug, "pk": character.pk}
+        )
+        assert character.starting_equipment_claimed is False
 
 
 class TestDemoSeedIdempotency:

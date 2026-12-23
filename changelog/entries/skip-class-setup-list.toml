@@ -1,0 +1,3 @@
+summary = "When you make a character without a class, you now go to the set-up list. It tells you to pick a class to get starting gear."
+audience = "everyone"
+stories = ["U922"]
