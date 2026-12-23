@@ -156,11 +156,11 @@ def match_and_link(club, kind_slug, key, option, by):
 def _notice(club, character, kind_slug, old, new, outcome):
     label = KINDS[kind_slug].singular.lower()
     if outcome == "kept":
-        text = f"An admin kept your custom {label} “{old}” as it is."
+        text = f"A club admin kept your custom {label} “{old}” as it is."
     elif old == new:
-        text = f"An admin linked your {label} “{new}” to the club option."
+        text = f"A club admin linked your {label} “{new}” to the club option."
     else:
-        text = f"An admin linked your {label} “{old}” to the club option “{new}”."
+        text = f"A club admin linked your {label} “{old}” to the club option “{new}”."
     PlayerNotice.objects.create(
         membership=character.owner,
         club=club,

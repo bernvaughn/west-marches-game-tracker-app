@@ -79,7 +79,7 @@
 
     {% if not msg.granted_entries.exists and not msg.granted_visits.exists and not msg.granted_credits.exists and not msg.granted_found_marks.exists %}
       <div class="text-muted fst-italic">
-        This message was marked as {{ msg.get_status_display|lower }} by an admin without additional grants.
+        This message was marked as {{ msg.get_status_display|lower }} by a club admin without additional grants.
       </div>
     {% endif %}
   {% include "components/section_close.html" %}

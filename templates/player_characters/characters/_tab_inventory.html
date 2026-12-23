@@ -92,7 +92,7 @@
         <td>{{ slot.rarity|title }}</td>
         <td>
           {% if slot.state == "open" %}{% include "components/badge.html" with text="Pick an item" status="info" %}
-          {% elif slot.state == "requested" %}{% include "components/badge.html" with text="Waiting for an admin to decide" status="warning" %}
+          {% elif slot.state == "requested" %}{% include "components/badge.html" with text="Waiting for a club admin to decide" status="warning" %}
           {% elif slot.state == "picked" %}{% include "components/badge.html" with text="Picked" status="success" %}
           {% else %}{% include "components/badge.html" with text=slot.state|title status="neutral" %}{% endif %}
         </td>
@@ -121,7 +121,7 @@
         <td>{% if req.note %}{{ req.note }}{% else %}<span class="wm-sheet-note">—</span>{% endif %}</td>
         <td>
           {% if req.status == "pending" %}
-            {% include "components/badge.html" with text="Waiting for an admin to decide" status="info" %}
+            {% include "components/badge.html" with text="Waiting for your game master to decide" status="info" %}
           {% elif req.status == "approved" %}
             {% include "components/badge.html" with text="Granted" status="success" %}
           {% elif req.status == "declined" %}
