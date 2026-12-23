@@ -17,6 +17,7 @@ from .models import (
     SiteFeedback,
     SiteFeedbackStatusChange,
     SiteSettings,
+    StarterPiece,
     User,
     WhitelistEntry,
 )
@@ -197,3 +198,14 @@ class SiteFeedbackStatusChangeAdmin(ReadOnlyAdmin):
     search_fields = ["note", "feedback__body"]
     ordering = ["-created"]
     list_select_related = ["feedback", "feedback__club", "changed_by", "changed_by_token"]
+
+
+@admin.register(StarterPiece)
+class StarterPieceAdmin(ReadOnlyAdmin):
+    """Which starter pieces a club got and their state (read-only)."""
+
+    list_display = ["club", "key", "status", "changed_at"]
+    list_filter = ["status", "key", "club"]
+    search_fields = ["club__name"]
+    list_select_related = ["club"]
+    ordering = ["club", "key"]
