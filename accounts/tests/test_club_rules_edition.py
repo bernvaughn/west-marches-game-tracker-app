@@ -55,7 +55,10 @@ def test_switch_writes_only_rules_edition(club, club_admin, login):
     c = login(club_admin)
     c.post(_url(club), {"form": "rules_edition", "rules_edition": "2014"})
     c.post(_url(club), {"form": "rules_edition", "rules_edition": "2024"})
-    assert Club.objects.values().get(pk=club.pk) == before
+    after = Club.objects.values().get(pk=club.pk)
+    assert after.pop("settings_saved_at") is not None
+    before.pop("settings_saved_at")
+    assert after == before
     for obj, expected in ((species, False), (feat, True), (on, True), (off, False)):
         obj.refresh_from_db()
         assert obj.is_active is expected
