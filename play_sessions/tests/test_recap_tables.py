@@ -157,3 +157,10 @@ def test_guest_session_page_has_edit_link_and_no_notes(client, world):
     assert "Edit recap" in page
     assert f"?table={own.pk}" in page
     assert "Secret notes." not in page
+
+
+def test_gm_form_labels_gm_notes_in_caps(client, world):
+    client.force_login(world["admin"])
+    body = client.get(_edit_url(world)).content.decode()
+    assert ">GM notes<" in body
+    assert "Gm notes" not in body

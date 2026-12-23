@@ -9,6 +9,7 @@ class RecapForm(forms.Form):
     table = forms.IntegerField(required=False, widget=forms.HiddenInput)
     recap = forms.CharField(required=False, label="Recap", widget=forms.Textarea(attrs={"rows": 8}))
     gm_notes = forms.CharField(
+        label="GM notes",
         required=False,
         widget=forms.Textarea(attrs={"rows": 6}),
         help_text="Only game masters and club admins can see this",
