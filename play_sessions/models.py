@@ -139,6 +139,13 @@ class SessionAttendance(models.Model):
         related_name="confirmed_attendance",
     )
     confirmed_at = models.DateTimeField(null=True, blank=True)
+    table = models.ForeignKey(
+        "SessionTable",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="seats",
+    )
 
     objects = ClubScopedManager()
 
@@ -387,13 +394,26 @@ class SessionWrapup(models.Model):
         related_name="+",
     )
 
+    table = models.ForeignKey(
+        "SessionTable",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="wrapups",
+    )
+
     class Meta:
         ordering = ["-created", "-pk"]
         constraints = [
             models.UniqueConstraint(
+                fields=["table"],
+                condition=Q(undone_at__isnull=True, table__isnull=False),
+                name="one_active_wrapup_per_table",
+            ),
+            models.UniqueConstraint(
                 fields=["session"],
-                condition=Q(undone_at__isnull=True),
-                name="one_active_wrapup_per_session",
+                condition=Q(undone_at__isnull=True, table__isnull=True),
+                name="one_active_untabled_wrapup_per_session",
             ),
         ]
 
@@ -432,3 +452,140 @@ class WrapupXP(models.Model):
 
     def __str__(self):
         return f"{self.character} gets {self.amount} XP from {self.wrapup}"
+
+
+class SessionTable(models.Model):
+    """One game at a session, run by one GM."""
+
+    club_path = "session__club"
+
+    session = models.ForeignKey(PlaySession, on_delete=models.CASCADE, related_name="tables")
+    name = models.CharField(max_length=100, blank=True, default="", db_default="")
+    gm = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="session_tables",
+    )
+    gm_is_guest = models.BooleanField(default=False, db_default=False)
+    is_default = models.BooleanField(default=False, db_default=False)
+    recap = models.TextField(blank=True, default="", db_default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="session_tables_created",
+    )
+    created = models.DateTimeField(auto_now_add=True, db_default=models.functions.Now())
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-is_default", "created", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session"],
+                condition=Q(is_default=True),
+                name="one_default_table_per_session",
+            ),
+            models.UniqueConstraint(
+                fields=["session", "gm"],
+                condition=Q(gm__isnull=False),
+                name="one_table_per_gm_per_session",
+            ),
+        ]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self):
+        if self.name:
+            return self.name
+        if self.is_default:
+            return "Club table"
+        if self.gm_id:
+            return f"{self.gm.display_name}'s table"
+        return "Table"
+
+
+class TableUpdate(models.Model):
+    """A table update proposed by an agent or a guest GM, held for a GM to apply."""
+
+    class Source(models.TextChoices):
+        AGENT = "agent", "Agent"
+        GUEST = "guest", "Guest GM"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPLIED = "applied", "Applied"
+        RETURNED = "returned", "Returned"
+        REJECTED = "rejected", "Rejected"
+
+    club_path = "table__session__club"
+
+    table = models.ForeignKey(SessionTable, on_delete=models.CASCADE, related_name="updates")
+    source = models.CharField(
+        max_length=10, choices=Source.choices, default=Source.AGENT, db_default=Source.AGENT
+    )
+    proposed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="table_updates_proposed",
+    )
+    connection = models.ForeignKey(
+        "agent_access.AgentConnection",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="table_updates",
+    )
+    idempotency_key = models.CharField(max_length=200, blank=True, default="", db_default="")
+    payload = models.JSONField(default=dict, db_default={})
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_default=Status.PENDING,
+    )
+    note = models.TextField(blank=True, default="", db_default="")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="table_updates_decided",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    wrapup = models.ForeignKey(
+        SessionWrapup,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="table_updates",
+    )
+    created = models.DateTimeField(auto_now_add=True, db_default=models.functions.Now())
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-created", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "idempotency_key"],
+                condition=~Q(idempotency_key=""),
+                name="unique_table_update_idempotency",
+            ),
+            models.UniqueConstraint(
+                fields=["table"],
+                condition=Q(status="pending"),
+                name="one_pending_update_per_table",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Update for {self.table} ({self.status})"

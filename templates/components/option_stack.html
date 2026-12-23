@@ -1,0 +1,10 @@
+{% comment %}option_stack: a group of options drawn as a card with two offset edges. It opens or closes the group.
+   Context: label ("Simple"), count (11), noun ("weapons"), expanded (true when open), controls (id of the group it shows).
+   Usage: a button with aria-expanded, not a link.
+   Example: {% include "components/option_stack.html" with label="Simple" count=11 noun="weapons" controls="simple-group" %}
+{% endcomment %}
+<button type="button" class="wm-option-stack" aria-expanded="{% if expanded %}true{% else %}false{% endif %}"{% if controls %} aria-controls="{{ controls }}"{% endif %}>
+  <span class="wm-option-stack__edge" aria-hidden="true"></span>
+  <span class="wm-option-stack__edge" aria-hidden="true"></span>
+  {{ label }}, {{ count }} {{ noun }}
+</button>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static ui %}
+{% load static ui explain %}
 {% block title %}Design system - {{ APP_NAME }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -86,6 +86,13 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <h3>stat</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/stat.html" with label="Level" value=5 %}{% endverbatim %}</pre>
   <div class="d-flex flex-wrap gap-3">{% include "components/stat.html" with label="Level" value=5 %}{% include "components/stat.html" with label="Quests" value=12 %}</div>
+</section>
+
+<section id="component-explain" class="wm-section">
+  <h3>explain</h3>
+  <pre tabindex="0">{% verbatim %}{% load explain %}AC 15 {% explain "ac" %}{% endverbatim %}</pre>
+  <p class="wm-muted-line">A "?" button beside a stat. It opens one plain sentence. Escape or a press elsewhere closes it.</p>
+  <div data-testid="explain-sample" class="d-flex flex-wrap gap-3"><span>AC 15 {% explain "ac" %}</span><span>Passive Perception 12 {% explain "passive_perception" %}</span></div>
 </section>
 
 <section id="component-definition-list" class="wm-section">
@@ -192,6 +199,8 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
 </section>
 
 {% include "accounts/design/_choice_cards_deck.html" %}
+{% include "accounts/design/_choice_cards_hand.html" %}
+{% include "accounts/design/_choice_cards_stack.html" %}
 
 <section id="component-sort-header" class="wm-section">
   <h3>sort_header</h3>

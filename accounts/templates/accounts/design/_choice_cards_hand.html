@@ -1,0 +1,44 @@
+<section id="component-option-card" class="wm-section">
+  <h3>option_card</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/option_card.html" with name="style" value="defense" label="Defense" line="You are harder to hit while you wear armor." rule="+1 Armor Class" checked=True %}{% endverbatim %}</pre>
+  <p class="text-muted">Screen 2: a hand. Each card is a label around a real radio or checkbox, not an <code>aria-pressed</code> button.</p>
+  <div class="wm-card"><div class="wm-card-body">
+    <p class="mb-0">Choice 3 of 9 · Fighter</p>
+    <h4>Fighting Style</h4>
+    {% include "components/choice_progress.html" with segments=sample_deck.segments position=3 total=9 %}
+    <form action="#">
+      <fieldset class="wm-option-hand">
+        <legend>Pick 1</legend>
+        <p class="mb-0">Tap a card to pick it. Tap another to change your mind.</p>
+        {% include "components/option_card.html" with name="hand_style" value="archery" label="Archery" line="You shoot better with ranged weapons." rule="+2 to ranged attacks" %}
+        {% include "components/option_card.html" with name="hand_style" value="defense" label="Defense" line="You are harder to hit while you wear armor." rule="+1 Armor Class" good_first=True srd=True checked=True %}
+        {% include "components/option_card.html" with name="hand_style" value="gwf" label="Great Weapon Fighting" line="You roll low damage dice again with two-handed weapons." rule="Reroll 1s and 2s" srd=True %}
+        {% include "components/option_card.html" with name="hand_style" value="twf" label="Two-Weapon Fighting" line="You add your ability bonus to your second attack." rule="Bonus to off-hand damage" %}
+      </fieldset>
+      {% include "components/save_bar_open.html" %}<a class="btn btn-outline-secondary" href="#component-option-card">Back</a><button type="button" class="btn btn-primary">Confirm</button>{% include "components/save_bar_close.html" %}
+      {% include "components/save_bar_open.html" %}<a class="btn btn-outline-secondary" href="#component-option-card">Back</a><button type="button" class="btn btn-secondary" disabled>Pick a card</button>{% include "components/save_bar_close.html" %}
+    </form>
+    <h5 class="mt-4">On a computer</h5>
+    <p class="text-muted">At 992px and wider, the deck and piles sit on the left. The hand sits on the right.</p>
+    <div class="wm-choice-layout">
+      <div>
+        {% include "components/choice_deck_card.html" with source="Fighter" name="Fighting Style" line="Pick a way of fighting that suits you." count_text="Pick 1 of 4" heading_level=5 %}
+        <div class="wm-choice-piles">
+          <div class="wm-choice-pile">
+            <h5 class="wm-choice-pile__title">Chosen (2)</h5>
+            <div class="wm-choice-pile__chips">
+              {% include "components/badge.html" with status="success" text="Skills: Athletics" %}
+            </div>
+          </div>
+        </div>
+      </div>
+      <form action="#">
+        <fieldset class="wm-option-hand">
+          <legend>Pick 1</legend>
+          {% include "components/option_card.html" with name="wide_style" value="archery" label="Archery" line="You shoot better with ranged weapons." rule="+2 to ranged attacks" %}
+          {% include "components/option_card.html" with name="wide_style" value="defense" label="Defense" line="You are harder to hit while you wear armor." rule="+1 Armor Class" good_first=True srd=True checked=True %}
+        </fieldset>
+      </form>
+    </div>
+  </div></div>
+</section>

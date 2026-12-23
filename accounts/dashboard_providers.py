@@ -138,11 +138,15 @@ class NoticesDashboardProvider(BaseDashboardProvider):
     template = "accounts/_dashboard_notices.html"
 
     def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        notices = (
+        from rewards.views_rewards import moment_kind
+
+        notices = list(
             PlayerNotice.objects.for_club(club)
             .filter(membership=membership, dismissed_at__isnull=True)
             .select_related("character")
         )
+        for notice in notices:
+            notice.moment_kind = moment_kind(notice)
         return {"notices": notices, "club": club}
 
     def should_show(self, request: HttpRequest, club, character, membership) -> bool:

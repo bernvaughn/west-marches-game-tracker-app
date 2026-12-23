@@ -1,7 +1,7 @@
-<section class="wm-sheet-box wm-sheet-full wm-sheet-numbers" aria-labelledby="sheet-numbers">
+{% load explain %}<section class="wm-sheet-box wm-sheet-full wm-sheet-numbers" aria-labelledby="sheet-numbers">
   <h2 class="wm-sheet-box-title" id="sheet-numbers">Numbers</h2>
   {% for group in groups %}
-  <h3 class="wm-sheet-subtitle">{{ group.title }}{% if group.link %} <a class="small fw-normal no-print" href="{{ group.link.url }}">{{ group.link.label }}</a>{% endif %}</h3>
+  <h3 class="wm-sheet-subtitle">{{ group.title }}{% if group.explain %} {% explain group.explain %}{% endif %}{% if group.link %} <a class="small fw-normal no-print" href="{{ group.link.url }}">{{ group.link.label }}</a>{% endif %}</h3>
   {% for w in group.numbers %}{% include "character_build/_number_working.html" %}{% endfor %}
   {% endfor %}
   <details>

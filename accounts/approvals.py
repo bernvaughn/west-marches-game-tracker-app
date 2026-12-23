@@ -6,6 +6,7 @@ A provider is a callable `provider(request)` returning `(label, count, url)` or 
 from typing import NamedTuple
 
 from accounts.features import feature_enabled
+from core.request_memo import memo
 
 
 class Approval(NamedTuple):
@@ -33,6 +34,15 @@ def pending_approvals(request):
     if getattr(request, "club", None) is None or user is None or not user.is_authenticated:
         return []
     club = request.club
+    return list(
+        memo(
+            ("pending_approvals", club.pk, user.pk),
+            lambda: tuple(_compute_approvals(request, club)),
+        )
+    )
+
+
+def _compute_approvals(request, club):
     items = []
     for provider in list(_providers):
         feature = _provider_features.get(provider)

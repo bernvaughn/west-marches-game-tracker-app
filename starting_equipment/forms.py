@@ -10,6 +10,7 @@ from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
 from character_options.models import Background, CharacterClass
 from items.models import Item
 from items.widgets import ItemPickerWidget
+from ledger.coins import format_coins
 from starting_equipment.models import (
     MagicEntitlement,
     StartingEquipmentBackgroundEntry,
@@ -287,6 +288,14 @@ class MagicEntitlementForm(forms.ModelForm):
         return instance
 
 
+def _option_label(option) -> str:
+    """Build a radio label showing all items and coins of a choice option."""
+    parts = ", ".join(f"{item.name} \u00d7{qty}" for item, qty in option.lines)
+    if option.coins_cp:
+        parts += f" ({format_coins(option.coins_cp)})"
+    return parts
+
+
 class StartingChoicesForm(forms.Form):
     """One required radio field per starting equipment choice group."""
 
@@ -307,10 +316,7 @@ class StartingChoicesForm(forms.Form):
             self._group_keys.append((field_name, group.key))
             self.fields[field_name] = forms.ChoiceField(
                 label=group.label,
-                choices=[
-                    (option.line_id, f"{option.item.name} \u00d7{option.quantity}")
-                    for option in group.options
-                ],
+                choices=[(option.line_id, _option_label(option)) for option in group.options],
                 widget=forms.RadioSelect,
                 # With a gold option the pick only matters if the kit is taken (see clean).
                 required=group.source not in self._gold_sources,

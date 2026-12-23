@@ -609,3 +609,8 @@
   .wm-archived-table td.actions { text-align: left; padding-top: var(--wm-space-1); }
   .wm-archived-table td.actions .btn { min-height: 44px; min-width: 44px; }
 }
+/* Explain controls (U987): keep the 24px button from growing the stat boxes. */
+.wm-sheet-combat dt .wm-explain-wrap,
+.wm-sheet-note .wm-explain-wrap { vertical-align: middle; }
+.wm-sheet-combat dt .wm-explain,
+.wm-sheet-note .wm-explain { margin-block: -0.5rem; margin-inline-start: 0.125rem; }
