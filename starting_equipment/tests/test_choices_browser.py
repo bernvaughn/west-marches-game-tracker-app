@@ -53,3 +53,40 @@ def test_gear_pages_layout(
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
+
+
+@pytest.mark.story("U931")
+def test_one_missing_pick_moves_to_summary(
+    transactional_db, live_server, player, login, character_with_choices
+):
+    from playwright.sync_api import sync_playwright
+
+    character = Character.objects.get(pk=character_with_choices.pk)
+    session_id = login(player).cookies["sessionid"].value
+    path = choices_url(character.club, character)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(live_server.url + path)
+            page.evaluate("document.fonts.ready")
+            assert page.evaluate("window.scrollY") == 0
+            page.evaluate(
+                "() => { const f = document.querySelector('form.wm-character-form');"
+                " f.noValidate = true; f.requestSubmit(); }"
+            )
+            page.wait_for_selector("[data-error-summary]")
+            page.wait_for_timeout(1000)
+            assert page.evaluate("!!document.activeElement.closest('[data-error-summary]')")
+            assert page.evaluate(
+                """() => {
+                  const r = document.querySelector("[data-error-summary]").getBoundingClientRect();
+                  return r.top >= 0 && r.top < window.innerHeight;
+                }"""
+            )
+        finally:
+            browser.close()
