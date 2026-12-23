@@ -20,6 +20,7 @@ from ledger.models import LedgerEntry, LedgerLine
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character, CharacterAddedClass
 from player_characters.selection import selected_character
+from player_characters.selector_context import all_characters_selector_context
 from player_characters.sheet import xp_progress
 
 # =============================================================================
@@ -40,6 +41,20 @@ def _with_classes(character):
             queryset=CharacterAddedClass.objects.select_related("character_class"),
         ),
     )
+    return character
+
+
+def _prepare_character(request, club, character):
+    """Load what every card reads, in grouped queries.
+
+    ``selected_character`` is club scoped, so ``club`` is the character's own club.
+    Setting it spares ``_load_build`` a club lookup. The selector context primes
+    the coin, downtime and junk lookups of all owned characters in one pass, and
+    the top bar and the header share it.
+    """
+    character = _with_classes(character)
+    character.club = club
+    all_characters_selector_context(request)
     return character
 
 
@@ -179,7 +194,7 @@ def player_dashboard(request, club_slug):
             },
         )
 
-    character = _with_classes(character)
+    character = _prepare_character(request, club, character)
     ctx = _get_dashboard_context(request, club, character, membership)
     return render(request, "accounts/dashboard.html", ctx)
 
@@ -198,7 +213,7 @@ def dashboard_partial(request, club_slug, provider_key):
 
     if character is None:
         raise Http404("No character selected.")
-    character = _with_classes(character)
+    character = _prepare_character(request, club, character)
 
     provider = get_provider(provider_key)
     if provider is None:
