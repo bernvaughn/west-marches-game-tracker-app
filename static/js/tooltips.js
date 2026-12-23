@@ -1,5 +1,6 @@
 // Shared tooltips (U59). Add data-wm-tooltip and a title to any element; U60 can reuse it.
 // Bootstrap shows the tooltip on hover and keyboard focus. Re-run after htmx swaps.
+// Coin units (U986) get a tooltip on first use: hover shows it, a tap pins it, a second tap hides it.
 // Character preview tooltips (S3): fetch preview on shown.bs.tooltip for [data-wm-preview-url].
 (function () {
   function init(root) {
@@ -8,6 +9,7 @@
     if (root.matches && root.matches('[data-wm-tooltip]')) els.push(root);
     els.forEach(function (el) {
       if (el.matches('[data-bs-toggle="dropdown"]')) return;
+      if (el.matches('.wm-coin-unit')) return;
       window.bootstrap.Tooltip.getOrCreateInstance(el, { trigger: 'hover focus' });
     });
     // Character preview tooltips
@@ -126,9 +128,50 @@
     }
   }
 
+  // Coin unit tooltips (U986). One listener on document; the tooltip is made on first use.
+  var pinned = null;
+  function coinTip(el) {
+    return window.bootstrap.Tooltip.getOrCreateInstance(el, { trigger: 'manual' });
+  }
+  function unitOf(e) {
+    return e.target && e.target.closest ? e.target.closest('.wm-coin-unit') : null;
+  }
+  document.addEventListener('pointerover', function (e) {
+    var unit = unitOf(e);
+    if (!unit || e.pointerType !== 'mouse' || !window.bootstrap) return;
+    coinTip(unit).show();
+  });
+  document.addEventListener('pointerout', function (e) {
+    var unit = unitOf(e);
+    if (!unit || e.pointerType !== 'mouse' || unit === pinned || !window.bootstrap) return;
+    if (e.relatedTarget && unit.contains(e.relatedTarget)) return;
+    coinTip(unit).hide();
+  });
+  document.addEventListener('click', function (e) {
+    if (!window.bootstrap) return;
+    var unit = unitOf(e);
+    var old = pinned;
+    if (old) coinTip(old).hide();
+    if (unit && unit !== old) {
+      coinTip(unit).show();
+      pinned = unit;
+    } else {
+      pinned = null;
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && pinned && window.bootstrap) {
+      coinTip(pinned).hide();
+      pinned = null;
+    }
+  });
+
   document.addEventListener('DOMContentLoaded', function () { init(document); });
   document.addEventListener('htmx:load', function (e) { init(e.detail.elt); });
-  document.addEventListener('htmx:beforeSwap', function (e) { dispose(e.detail.target); });
+  document.addEventListener('htmx:beforeSwap', function (e) {
+    if (pinned && e.detail.target && e.detail.target.contains(pinned)) pinned = null;
+    dispose(e.detail.target);
+  });
   document.addEventListener('show.bs.dropdown', function (e) {
     var target = e.target && e.target.closest('[data-wm-tooltip]');
     var t = window.bootstrap && window.bootstrap.Tooltip.getInstance(target);

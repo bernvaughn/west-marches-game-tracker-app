@@ -15,10 +15,14 @@
 .coin-sp { color: var(--wm-coin-sp); }
 .coin-gp { color: var(--wm-coin-gp); }
 .coin-pp { color: var(--wm-coin-pp); background: var(--wm-coin-pp-bg); padding: 0 .25em; border-radius: .2em; }
+/* U986: each unit shows its full name on hover or tap. No colour, so coin contrast is unchanged. */
+.wm-coin-unit { text-decoration: underline dotted; text-underline-offset: .15em; cursor: help; }
+a .wm-coin-unit, button .wm-coin-unit, .btn .wm-coin-unit { cursor: inherit; }
 @media print {
   .coin { color: #000 !important; background: none !important; padding: 0; }
   .coin::before { display: none; }
 }
+@media print { .wm-coin-unit { text-decoration: none; } }
 
 /* Coin input widget (U84 S1): four cells, one row on wide screens, a 2 x 2 grid below 576 px.
    All four labels are plain text with a dot; platinum has no dark pill here (the display pill is unchanged). */
