@@ -36,7 +36,7 @@ def test_page_is_chalkboard_with_cost_rewards_and_button(
     for e in entries:
         assert e.label in body
     assert "75.0%" in body and "25.0%" in body
-    assert "Take the job" in body
+    assert f'>Start<span class="visually-hidden"> {action.name}</span>' in body
     assert reverse("downtime:spend", args=[club.slug, action.pk]) in body
 
 
@@ -111,7 +111,7 @@ def test_filters_render_above_the_chalkboard(login, club, player, character, act
     form_end = body.index("</form>", form_start)
     board = body.index('class="wm-chalkboard"')
     assert form_end < board
-    assert body.index("Jobs on the board") > board
+    assert body.index("Downtime actions") > board
     assert body.index("Type</span>") < board
 
 
@@ -123,7 +123,7 @@ def test_reward_filter_is_gone_and_old_param_is_ignored(
     body = play(login, player, club)
     assert "Reward type" not in body and 'name="reward"' not in body
     old = play(login, player, club, reward="coins")
-    assert action.name in old and "No jobs match your filters." not in old
+    assert action.name in old and "No downtime actions match your filters." not in old
 
 
 @pytest.mark.story("U393")
@@ -143,7 +143,7 @@ def test_type_filter(login, club, player, character):
 def test_type_filter_empty_message(login, club, player, character, action, entries):
     services.award(character, 2)
     body = play(login, player, club, type="adventure")
-    assert "No jobs match your filters." in body
+    assert "No downtime actions match your filters." in body
 
 
 def test_availability_filters(login, club, player, character, action, entries):
@@ -212,3 +212,15 @@ def test_chalkboard_coin_text_meets_contrast():
     assert contrast_ratio(t[m.group(1)], t["--wm-slate"]) >= 4.5
     # .coin-pp keeps its own pill: its text must pass on its own background.
     assert contrast_ratio(t["--wm-coin-pp"], t["--wm-coin-pp-bg"]) >= 4.5
+
+
+@pytest.mark.story("U989")
+def test_start_button_names_its_action_and_page_says_no_job(
+    login, club, player, character, action, entries
+):
+    services.award(character, 2)
+    body = play(login, player, club)
+    assert f'Start<span class="visually-hidden"> {action.name}</span></button>' in body
+    assert "<h2>Downtime actions</h2>" in body
+    visible = re.sub(r"<[^>]+>", " ", body)
+    assert "Take the job" not in visible and "Jobs on the board" not in visible

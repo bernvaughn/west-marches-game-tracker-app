@@ -129,7 +129,7 @@ def test_wheel_result_visible_in_modal_body(
             page.goto(f"{live_server.url}/c/demo/downtime/")
             page.wait_for_load_state("networkidle")
 
-            # Click "Take the job" on "Work at a bakery"
+            # Click "Start" on "Work at a bakery"
             page.locator(
                 'li.wm-chalk-job:has(h3:has-text("Work at a bakery")) button[type=submit]'
             ).click()

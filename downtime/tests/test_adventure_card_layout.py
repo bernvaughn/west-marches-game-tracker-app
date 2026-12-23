@@ -91,18 +91,18 @@ def card_of(html, name):
 def test_adventure_card_has_one_start_button(client_in, club, character, adventure, plain):
     html = play_html(client_in, club)
     card = card_of(html, "Deep Dungeon")
-    assert card.count("Start Adventure") == 1
-    assert "Take the job" not in card
+    assert card.count(">Start adventure<span") == 1
+    assert ">Start<span" not in card
     assert 'name="play"' not in card and "icon-play" not in card
     assert "Find in town" in card
-    assert "Take the job" in card_of(html, "Plain Chore")
+    assert ">Start<span" in card_of(html, "Plain Chore")
 
 
 def test_adventure_card_no_character(client, club, member, adventure):
     client.force_login(member.user)
     card = card_of(play_html(client, club), "Deep Dungeon")
     assert "You have no character." in card
-    assert "Start Adventure" not in card
+    assert ">Start adventure<span" not in card
 
 
 def test_rewards_closed_on_card_and_confirm(client_in, club, character, adventure):
@@ -132,7 +132,7 @@ def test_confirm_page_order_and_markup(client_in, club, character, adventure):
         html.index("<h2>Confirm point cost</h2>"),
         html.index("You are about to spend"),
         html.index("Possible rewards"),
-        html.index(">Start Adventure</button>"),
+        html.index(">Start adventure<span"),
         html.index(">Cancel</a>"),
     ]
     assert order == sorted(order)

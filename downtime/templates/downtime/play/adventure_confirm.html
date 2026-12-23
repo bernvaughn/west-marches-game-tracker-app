@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load coins static %}
-{% block title %}Start Adventure{{ block.super }}{% endblock %}
+{% block title %}Start adventure{{ block.super }}{% endblock %}
 {% block content %}
 {% url 'downtime:play' club.slug as play_url %}
-{% include "components/page_header.html" with title="Start Adventure" subtitle=action.name back_url=play_url back_label="Back to Downtime" %}
+{% include "components/page_header.html" with title="Start adventure" subtitle=action.name back_url=play_url back_label="Back to Downtime" %}
 <div class="wm-chalkboard">
   <div class="wm-chalk-header">
     <h2>Confirm point cost</h2>
@@ -12,7 +12,7 @@
   {% include "downtime/play/_card_awards.html" with awards=awards_summary action_name=action.name %}
   <form method="post" class="wm-adventure-confirm-actions">
     {% csrf_token %}
-    <button type="submit" class="btn wm-chalk-button wm-chalk-button--primary">Start Adventure</button>
+    <button type="submit" class="btn wm-chalk-button wm-chalk-button--primary">Start adventure<span class="visually-hidden"> {{ action.name }}</span></button>
     <a href="{% url 'downtime:play' club.slug %}" class="btn wm-chalk-button">Cancel</a>
   </form>
 </div>

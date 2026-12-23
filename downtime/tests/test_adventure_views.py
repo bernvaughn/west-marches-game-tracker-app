@@ -349,8 +349,8 @@ class TestPlayViewNoCharacter:
         assert "Strength Test Adventure" in content
         # No awards summary (since no character)
         assert "Ancient Sword" not in content
-        # No Start Adventure text link
-        assert "Start Adventure" not in content
+        # No Start adventure text link
+        assert "Start adventure" not in content
         # Find in town link is present
         assert "Find in town" in content or "search" in content
         # Card notice for no character
@@ -370,9 +370,9 @@ class TestPlayViewNoCharacter:
         assert "Strength Test Adventure" in content
         # No awards summary
         assert "Ancient Sword" not in content
-        # No Start Adventure text link
-        assert "Start Adventure" not in content
-        # No Start Adventure icon link (play icon)
+        # No Start adventure text link
+        assert "Start adventure" not in content
+        # No Start adventure icon link (play icon)
         # Find in town link is present
         assert "Find in town" in content or "search" in content
         # Card notice for no character
@@ -391,8 +391,8 @@ class TestPlayViewNoCharacter:
         assert "Strength Test Adventure" in content
         # Awards summary shows (character has Strength 14 >= gate_min 10)
         assert "Ancient Sword" in content
-        # Start Adventure text link is present
-        assert "Start Adventure" in content
+        # Start adventure text link is present
+        assert "Start adventure" in content
         # Find in town link is present
         assert "Find in town" in content or "search" in content
 
@@ -410,8 +410,8 @@ class TestPlayViewNoCharacter:
         assert "Strength Test Adventure" in content
         # Awards summary shows
         assert "Ancient Sword" in content
-        # Start Adventure text link is present
-        assert "Start Adventure" in content
+        # Start adventure text link is present
+        assert "Start adventure" in content
         # Find in town link is present
         assert "Find in town" in content or "search" in content
 

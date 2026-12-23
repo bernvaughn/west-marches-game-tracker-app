@@ -112,14 +112,14 @@ def test_dashboard_spend_button_is_outline(club, player, character, action, entr
 
 @pytest.mark.django_db
 def test_dashboard_spend_confirm_primary_button(club, player, character, action, entries, login):
-    """Spend confirm "Take the job" is a primary button, not wm-chalk-button."""
+    """Spend confirm "Start" is a primary button, not wm-chalk-button."""
     downtime_services.award(character, 1, note="test", by=player)
     c = login(player)
     spend_url = f"/c/{club.slug}/accounts/dashboard/partial/downtime_spend/{action.pk}/"
     resp = c.get(spend_url, HTTP_HX_REQUEST="true")
     assert resp.status_code == 200
     body = resp.content.decode()
-    assert "Take the job" in body
+    assert ">Start<span" in body
     assert "btn btn-primary" in body
     assert "wm-chalk-button" not in body
 
