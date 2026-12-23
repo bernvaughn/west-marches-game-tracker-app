@@ -12,7 +12,7 @@
 <form id="review-form" method="post" action="{% url 'player_items:merge_form' club.slug %}" hx-post="{% url 'player_items:merge_form' club.slug %}" hx-target="#app-modal .modal-content">
   {% csrf_token %}
   <div class="wm-table-scroll">
-  <table class="table table-sm table-striped wm-data-table">
+  <table class="table table-sm table-striped wm-data-table wm-stack-table wm-player-review-table">
     <thead>
       <tr>
         <th class="wm-col-w-40px"><label class="d-inline-flex align-items-center justify-content-center p-2 wm-check-tap"><input type="checkbox" id="select-all" class="form-check-input wm-check-sm" aria-label="Select all groups"></label></th>
@@ -27,12 +27,12 @@
     <tbody>
     {% for g in groups %}
       <tr>
-        <td><label class="d-inline-flex align-items-center justify-content-center p-2 wm-check-tap"><input type="checkbox" name="name_keys" value="{{ g.name_key }}" class="form-check-input wm-check-sm group-checkbox" data-name="{{ g.display_name }}" aria-label="Select {{ g.display_name }}"></label></td>
-        <td>{{ g.display_name }}</td>
-        <td class="num">{{ g.total_quantity }}</td>
-        <td class="num">{{ g.holder_count }}</td>
-        <td>{{ g.first_date|date }}</td>
-        <td>{{ g.last_date|date }}</td>
+        <td class="wm-review-pick"><label class="d-inline-flex align-items-center justify-content-center p-2 wm-check-tap"><input type="checkbox" name="name_keys" value="{{ g.name_key }}" class="form-check-input wm-check-sm group-checkbox" data-name="{{ g.display_name }}" aria-label="Select {{ g.display_name }}"></label></td>
+        <td class="wm-review-head">{{ g.display_name }}</td>
+        <td class="num" data-label="Total qty">{{ g.total_quantity }}</td>
+        <td class="num" data-label="Holders">{{ g.holder_count }}</td>
+        <td data-label="First added">{{ g.first_date|date }}</td>
+        <td data-label="Last added">{{ g.last_date|date }}</td>
         <td class="actions">
           <a
             href="{% url 'player_items:leave_as_is_confirm' club.slug %}?name_key={{ g.name_key }}"
