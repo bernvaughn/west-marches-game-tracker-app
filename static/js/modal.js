@@ -13,8 +13,23 @@ document.addEventListener("DOMContentLoaded", function () {
   var pendingEscape = false;
   var shownDone = false;
 
+  /* Name the pop-up after its first .modal-title. No fallback: a pop-up without a
+     title is a bug that scripts/test_modal_titles.py catches. */
+  function nameModal() {
+    var title = content.querySelector(".modal-title");
+    if (!title) {
+      modalEl.removeAttribute("aria-labelledby");
+      return;
+    }
+    if (!title.id) title.id = "app-modal-title";
+    modalEl.setAttribute("aria-labelledby", title.id);
+  }
+
   document.body.addEventListener("htmx:afterSwap", function (evt) {
-    if (evt.detail.target === content) {
+    if (evt.detail.target !== content && content.contains(evt.detail.target)) {
+      nameModal();
+    } else if (evt.detail.target === content) {
+      nameModal();
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
       if (!modalEl.contains(document.activeElement)) {
         modalEl.focus({ preventScroll: true });
@@ -39,6 +54,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   modalEl.addEventListener("hidden.bs.modal", function () {
     content.innerHTML = "";
+    modalEl.removeAttribute("aria-labelledby");
     pendingEscape = false;
     shownDone = false;
   });
@@ -60,3 +76,60 @@ document.addEventListener("click", function (evt) {
   if (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey) return;
   evt.preventDefault();
 }, true);
+
+/* Focus return (A7). Remember the control outside the pop-up that opened it.
+   When the pop-up hides and focus fell to body, put focus back there. */
+(function () {
+  var trigger = null;
+  var triggerAction = null;
+  function lost(modalEl) {
+    var a = document.activeElement;
+    return !a || a === document.body || modalEl.contains(a);
+  }
+  function focusable(el) {
+    if (!el) return null;
+    if (el.tagName === "FORM") el = el.querySelector("button[type=submit]:not([disabled])");
+    return el && el.isConnected && !el.disabled ? el : null;
+  }
+  document.addEventListener("htmx:beforeRequest", function (evt) {
+    var modalEl = document.getElementById("app-modal");
+    var target = evt.detail && evt.detail.target;
+    var elt = evt.detail && evt.detail.elt;
+    if (!modalEl || !target || !elt) return;
+    if (!target.matches || !target.matches("#app-modal .modal-content")) return;
+    if (modalEl.contains(elt)) return;
+    trigger = elt;
+    triggerAction = elt.getAttribute("action");
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    var modalEl = document.getElementById("app-modal");
+    if (!modalEl) return;
+    modalEl.addEventListener("hidden.bs.modal", function () {
+      var t = trigger;
+      var action = triggerAction;
+      trigger = null;
+      triggerAction = null;
+      if (!t) return;
+      setTimeout(function () {
+        if (!lost(modalEl)) return;
+        // A refresh can replace the trigger: find the same form again by its action.
+        if (!t.isConnected && action) {
+          t = Array.from(document.querySelectorAll("form")).find(function (f) {
+            return f.getAttribute("action") === action;
+          }) || t;
+        }
+        var el = focusable(t);
+        if (!el && t.isConnected) {
+          var card = t.closest("li, article");
+          el = card && card.querySelector("h1, h2, h3, h4, h5, h6");
+        }
+        if (!el) el = document.querySelector("main");
+        if (!el) return;
+        if (!/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !el.hasAttribute("tabindex")) {
+          el.tabIndex = -1;
+        }
+        el.focus({ preventScroll: false });
+      }, 0);
+    });
+  });
+})();

@@ -56,6 +56,7 @@
     <h2>Jobs on the board</h2>
     {% if character %}<p id="downtime-balance" class="wm-chalk-balance wm-downtime-balance">{{ character.name }} has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>{% endif %}
   </div>
+  {% if earn_hint %}<p id="downtime-earn" class="text-muted">{% if earn_hint.session %}Earn {{ earn_hint.points }} downtime point{{ earn_hint.points|pluralize }}: answer the RSVP for <a href="{% url 'play_sessions:session_detail' club.slug earn_hint.session.pk %}">{{ earn_hint.session.title }}</a>.{% else %}Earn {{ earn_hint.points }} downtime point{{ earn_hint.points|pluralize }} when you answer the RSVP for the next session. No session is open for answers now.{% endif %}</p>{% endif %}
   {% if character %}{% build_choices_count character %}{% endif %}
   <div id="downtime-balance-trigger"
        hx-get="{% url 'downtime:play' club.slug %}"

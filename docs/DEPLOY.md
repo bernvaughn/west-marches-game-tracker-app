@@ -831,9 +831,10 @@ Set these in the Cloudflare dashboard for `downtimemarket.com`, before you turn 
 5. **Security > WAF > Custom rules:** make a rule named `App machine clients`. Put it **first** in the order. Set the action to **Skip**. Tick all remaining custom rules, all rate limiting rules, all managed rules, and the legacy features Browser Integrity Check, Security Level and User Agent Blocking. Use this expression (edit as expression):
 
 ```text
-(http.host eq "app.downtimemarket.com" and (http.request.uri.path eq "/mcp" or starts_with(http.request.uri.path, "/oauth/") or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/sessions/feed/") or http.request.uri.path eq "/mail/webhook/resend/" or http.request.uri.path eq "/healthz"))
+(http.host eq "app.downtimemarket.com" and (http.request.uri.path eq "/mcp" or starts_with(http.request.uri.path, "/mcp/") or starts_with(http.request.uri.path, "/oauth/") or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/sessions/feed/") or http.request.uri.path eq "/mail/webhook/resend/" or http.request.uri.path eq "/healthz"))
 ```
 
+   If the rule already exists, edit its expression. Club MCP URLs (`/mcp/<club-slug>`) need the `/mcp/` clause.
 6. **Caching > Configuration:** set **Caching Level** to **Standard**. Django versions static URLs with `?v=<hash>`, and Standard keeps the query string in the cache key. Never choose "Ignore query string": it serves stale CSS and JS for a year. Set **Browser Cache TTL** to **Respect Existing Headers**.
 7. **Caching > Cache Rules:** make a rule named `No HTML cache`. Use this expression, and set the action to **Bypass cache**. Never add a "Cache Everything" rule.
 
@@ -905,7 +906,10 @@ An unauthenticated MCP call must give 401. A 403 or a challenge page means the s
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" -X POST https://app.downtimemarket.com/mcp
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://app.downtimemarket.com/mcp/<club-slug>
 ```
+
+The second call gives 401 for a real club slug and 404 for an unknown one.
 
 Open a calendar feed URL from the app. It must give 200 with `content-type: text/calendar`.
 

@@ -407,7 +407,7 @@ def test_admin_review_page_approve_succeeds_with_usage(
     # Club admin approves
     client = login(club_admin)
     url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
-    response = client.post(url, follow=True)
+    response = client.post(url, {"revision": change.revision}, follow=True)
     assert response.status_code == 200
 
     # Change should be approved

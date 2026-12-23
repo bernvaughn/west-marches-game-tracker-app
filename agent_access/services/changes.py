@@ -9,6 +9,7 @@ from ..change_kinds import (
     ChangeInvalid,
     ChangeNotApplicable,
     ChangeNotUndoable,
+    ChangeStale,
     admin_only_message,
     kind_feature_off,
     refuse_if_off,
@@ -146,11 +147,20 @@ def edit(change: ProposedChange, actor, raw: dict) -> ProposedChange:
         return change
 
 
-def approve(change: ProposedChange, actor, edited_raw: dict | None = None) -> ProposedChange:
+def approve(
+    change: ProposedChange,
+    actor,
+    edited_raw: dict | None = None,
+    expected_revision: int | None = None,
+) -> ProposedChange:
     """Approve a pending change. Calls kind.apply and sets target/applied.
 
     If ``edited_raw`` is given, the edit is validated and applied in the same
     transaction (approve-with-edits). An invalid edit leaves the change pending.
+
+    If ``expected_revision`` is given and differs from the stored revision, the
+    change was updated after the approver saw it: ``ChangeStale`` is raised and
+    nothing is stored. ``None`` skips the check.
     """
 
     with transaction.atomic():
@@ -160,6 +170,8 @@ def approve(change: ProposedChange, actor, edited_raw: dict | None = None) -> Pr
             raise ChangeNotApplicable(
                 f"Only pending changes can be approved (current: {change.status})"
             )
+        if expected_revision is not None and expected_revision != change.revision:
+            raise ChangeStale("This proposal changed after it was shown.")
 
         kind = get_kind(change.kind)
 

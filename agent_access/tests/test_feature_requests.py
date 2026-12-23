@@ -371,7 +371,10 @@ def test_admin_approve_reject_undo(mcp_raw, gm_connection, club_admin, club, log
 
     # Approve the first: handled, applied == {"handled": True}, no target.
     change = changes[0]
-    response = client.post(reverse("agent_access:change_approve", args=[club.slug, change.pk]))
+    response = client.post(
+        reverse("agent_access:change_approve", args=[club.slug, change.pk]),
+        {"revision": change.revision},
+    )
     assert response.status_code == 302
     change.refresh_from_db()
     assert change.status == "approved"
