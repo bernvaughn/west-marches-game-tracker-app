@@ -47,9 +47,14 @@ def propose_starting_class_entry(
     in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
 
     `lines` is the full equipment list: at most 50 lines, each
-    {"item_id": int, "quantity": 1-99, "choice_group": str} (or `item_ref` for
-    bundle children). `choice_group` is at most 50 characters, blank means a
-    fixed line, and a choice group needs at least two lines.
+    {"item_id": int, "quantity": 1-99, "choice_group": str, "choice_option": str,
+    "coins_cp": int} (or `item_ref` for bundle children). `choice_group` is at
+    most 50 characters, blank means a fixed line, and a choice group needs at
+    least two options. Lines of one group with the same `choice_option` (at
+    most 50 characters, only with a choice_group) form one option that grants
+    all its lines; a choice line with no option is an option by itself. The
+    first option is the default. An item may sit in two options. `coins_cp`
+    (optional, 0 or more) is copper the line adds when granted.
 
     The entry is matched by `entry_id` (from list_starting_equipment, so the
     range can change) or by class and exact level range; no match creates a new
