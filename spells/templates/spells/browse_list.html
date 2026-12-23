@@ -66,23 +66,23 @@
       <tr>
         <th>Name</th>
         <th>Level</th>
-        <th class="wm-col-optional">School</th>
-        <th>Marks</th>
+        <th>School</th>
+        <th class="wm-col-optional">Marks</th>
         <th class="wm-col-optional">Classes</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody data-wm-phone-limit="15" data-wm-phone-noun="spells">
       {% for row in rows %}
       <tr>
         <td>
-          <a href="{% url 'spells:detail' club.slug row.pk %}">{{ row.name }}</a>
+          <a href="{% url 'spells:detail' club.slug row.pk %}" class="wm-cell-link">{{ row.name }}</a>
           {% include "character_options/_edition_badge.html" %}
           {% if row.is_srd %}{% if row.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
           {% if not row.is_active %}{% include "components/badge.html" with status="neutral" text="Off" %}{% endif %}
         </td>
         <td>{% if row.level == 0 %}Cantrip{% else %}{{ row.level }}{% endif %}</td>
-        <td class="wm-col-optional">{{ row.get_school_display|or_dash }}</td>
-        <td>
+        <td>{{ row.get_school_display|or_dash }}</td>
+        <td class="wm-col-optional">
           {% if row.concentration %}{% include "components/badge.html" with status="neutral" text="Concentration" %}{% endif %}
           {% if row.ritual %}{% include "components/badge.html" with status="neutral" text="Ritual" %}{% endif %}
         </td>
