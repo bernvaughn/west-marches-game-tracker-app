@@ -169,19 +169,20 @@ def get_uncredited_tiles(club, character) -> UncreditedTilesResult:
     first_map = None
     first_map_uncredited_tiles = None
 
+    # One query for the locations of every visited map, narrowed to visited tiles below
+    all_q = {q for visits_ in map_visits.values() for q, _ in visits_}
+    all_r = {r for visits_ in map_visits.values() for _, r in visits_}
+    locations_by_map = {}
+    for loc in (
+        Location.objects.for_club(club)
+        .filter(tile__map_id__in=map_visits.keys(), tile__q__in=all_q, tile__r__in=all_r)
+        .select_related("tile")
+    ):
+        locations_by_map.setdefault(loc.tile.map_id, []).append(loc)
+
     for hex_map in maps_with_visits:
         visited_positions = set(map_visits[hex_map.pk])
-
-        # Get locations on visited tiles
-        locations = (
-            Location.objects.for_club(club)
-            .filter(
-                tile__map=hex_map,
-                tile__q__in=[q for q, r in visited_positions],
-                tile__r__in=[r for q, r in visited_positions],
-            )
-            .select_related("tile")
-        )
+        locations = locations_by_map.get(hex_map.pk, [])
 
         # A tile needs credit when any credit type is missing for one of its locations
         map_uncredited_tiles = set()
