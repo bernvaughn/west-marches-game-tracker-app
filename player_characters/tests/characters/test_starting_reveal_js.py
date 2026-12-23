@@ -23,9 +23,9 @@ ANNOUNCEMENT = "You received: +1 Backpack, +2 Rations, +1 Rope. Starting coins: 
 ALL = [True, True, True]
 
 
-def run(scenario, reduced=False):
+def run(scenario, reduced=False, extra=()):
     out = subprocess.run(
-        [NODE, str(HARNESS), str(STATIC_DIR), scenario, "1" if reduced else "0"],
+        [NODE, str(HARNESS), str(STATIC_DIR), scenario, "1" if reduced else "0", *extra],
         check=True,
         capture_output=True,
         text=True,
@@ -104,4 +104,11 @@ def test_reduced_motion_turned_on_mid_play_shows_everything():
 def test_reduced_motion_shows_everything_at_once_without_auto_advance():
     r = run("first-play", reduced=True)
     assert_finished(r["start"])
+    assert r["later"]["navigations"] == []
+
+
+@pytest.mark.story("U921")
+def test_no_auto_advance_attribute_keeps_the_page_in_place():
+    r = run("first-play", extra=("noadvance",))
+    assert_finished(r["after"])
     assert r["later"]["navigations"] == []
