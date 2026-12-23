@@ -14,11 +14,14 @@
   {% if wheel.close %}<p class="wm-wheel-close" role="status" data-wheel-close>So close! It nearly stopped on {{ wheel.close.neighbour_label }}.</p>{% endif %}
   <canvas class="wm-wheel-particles" aria-hidden="true"></canvas>
   <figcaption>
+    <details class="wm-wheel-legend-fold" open>
+    <summary>What is on the wheel</summary>
     <ul class="wm-wheel-legend list-unstyled">
       {% for s in wheel.slices %}
       <li><span class="wm-wheel-swatch{% if s.secret %} wm-wheel-swatch--secret{% else %} wm-wheel-swatch--{{ s.colour_index }}{% endif %}"></span> {{ s.label }} <span class="text-muted">({{ s.percent|floatformat:1 }}%)</span></li>
       {% endfor %}
     </ul>
+    </details>
   </figcaption>
   {{ wheel|json_script:json_id }}
 </figure>
