@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
+from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable, ChangeStale
 from ..change_kinds import get as get_kind
 from ..models import ProposedChange
 from ..services.changes import approve, reject
@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 BULK_APPROVE_LIMIT = 50
 SESSION_KEY = "wm_bulk_approve_result"
+STALE_REASON = "Changed since you opened the list"
 
 
 class BulkLimitExceeded(Exception):
@@ -152,12 +153,16 @@ def row_label(change: ProposedChange) -> tuple[str, str]:
     return kind_label, name
 
 
-def bulk_approve(club, ids, actor) -> BulkResult:
+def bulk_approve(club, ids, actor, revisions=None) -> BulkResult:
     """Approve multiple proposals in bulk.
 
     Each id is processed in its own transaction via services.changes.approve.
     Refusals (non-pending, child, other-club, non-integer, duplicate) are
     recorded but do not stop other approvals.
+
+    `revisions` maps each id to the revision the list showed. A row whose
+    revision differs, or is missing from the map, is refused as changed.
+    None skips the check.
 
     More than BULK_APPROVE_LIMIT distinct ids raises BulkLimitExceeded and
     approves none.
@@ -242,10 +247,13 @@ def bulk_approve(club, ids, actor) -> BulkResult:
 
         # Approve this change in its own transaction.
         kind_label, name = row_label(change)
+        expected = None if revisions is None else revisions.get(pk, -1)
         try:
             with transaction.atomic():
-                approve(change, actor, edited_raw=None)
+                approve(change, actor, edited_raw=None, expected_revision=expected)
             approved.append(ApprovedRow(pk=pk, kind_label=kind_label, name=name))
+        except ChangeStale:
+            refused.append(RefusedRow(pk=pk, kind_label=kind_label, name=name, reason=STALE_REASON))
         except (ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable, NotImplementedError) as exc:
             reason = str(exc).strip() or "Could not apply this proposal."
             refused.append(

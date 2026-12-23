@@ -16,7 +16,13 @@ from accounts.review_inbox import (
 )
 from ledger.coins import format_coins
 
-from .change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable, kind_feature_off
+from .change_kinds import (
+    ChangeInvalid,
+    ChangeNotApplicable,
+    ChangeNotUndoable,
+    ChangeStale,
+    kind_feature_off,
+)
 from .change_kinds import get as get_kind
 from .change_kinds.item import tag_rows
 from .models import ProposedBatch, ProposedChange, ProposedItem, ProposedLine
@@ -27,6 +33,7 @@ from .services.bulk import row_label
 from .services.confirm import ConfirmError, confirm_batch
 from .services.plan_room import PlanLimitRefused
 from .summary import change_summary
+from .views.revision import posted_revision
 
 PREVIEW_LINES = 20
 
@@ -188,6 +195,7 @@ class ChangeSource:
                     created=c.created,
                     open_url=reverse("agent_access:change_detail", args=[request.club.slug, c.pk]),
                     quick_approve=self._quick(c),
+                    revision=c.revision,
                 )
             )
         return out
@@ -219,11 +227,18 @@ class ChangeSource:
             raise InboxDecisionError(NOT_FOUND)
         try:
             if action == "approve":
-                change_service.approve(change, request.user)
+                change_service.approve(
+                    change, request.user, expected_revision=posted_revision(request)
+                )
                 return "Proposal approved."
             change_service.reject(change, request.user, reason=reason)
         except PlanLimitRefused as exc:
             raise InboxDecisionError(exc.message) from exc
+        except ChangeStale as exc:
+            raise InboxDecisionError(
+                "This proposal changed after you opened it. "
+                "Check the new content, then approve again."
+            ) from exc
         except (ChangeNotApplicable, ChangeInvalid, ChangeNotUndoable) as exc:
             raise InboxDecisionError(str(exc)) from exc
         return "Proposal rejected."

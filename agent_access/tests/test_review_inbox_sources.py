@@ -48,11 +48,11 @@ def _keys(response):
     return {(i.source, i.item_key) for i, _label in response.context["rows"]}
 
 
-def _decide(client, club, source, key, action, reason=""):
-    return client.post(
-        reverse("accounts:review_inbox_decide", args=[club.slug]),
-        {"source": source, "item_key": str(key), "action": action, "reason": reason},
-    )
+def _decide(client, club, source, key, action, reason="", revision=None):
+    data = {"source": source, "item_key": str(key), "action": action, "reason": reason}
+    if revision is not None:
+        data["revision"] = str(revision)
+    return client.post(reverse("accounts:review_inbox_decide", args=[club.slug]), data)
 
 
 def _messages(response):
@@ -129,7 +129,9 @@ def test_archived_batch_not_quick_approvable(club, login, game_master, batch, ch
 
 
 def test_change_approve_applies_once(club, club_admin_client, club_admin, change):
-    _decide(club_admin_client, club, "proposed_changes", change.pk, "approve")
+    _decide(
+        club_admin_client, club, "proposed_changes", change.pk, "approve", revision=change.revision
+    )
     change.refresh_from_db()
     assert change.status == ProposedChange.Status.APPROVED
     assert change.approved_by == club_admin
