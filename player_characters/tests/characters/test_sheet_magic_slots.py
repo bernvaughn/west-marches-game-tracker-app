@@ -150,7 +150,7 @@ def test_sheet_legacy_request_rows_still_show(club, login, player, item):
     assert item.name in content
     assert "2" in content
     assert "Need for survival" in content
-    assert "Waiting for a club admin to decide" in content
+    assert "Waiting for your game master to decide" in content
 
 
 def test_sheet_empty_state_when_no_slots(club, login, player):
