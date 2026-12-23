@@ -204,10 +204,20 @@
     });
   }
 
+  function foldLegend(fig) {
+    var fold = fig.querySelector(".wm-wheel-legend-fold");
+    if (!fold || !window.matchMedia) return;
+    var mq = window.matchMedia("(orientation: landscape) and (max-height: 480px)");
+    var sync = function () { fold.open = !mq.matches; };
+    sync();
+    if (mq.addEventListener) mq.addEventListener("change", sync);
+  }
+
   function init(root) {
     root.querySelectorAll("[data-downtime-wheel]").forEach(function (fig) {
       if (fig.dataset.started) return;
       fig.dataset.started = "1";
+      foldLegend(fig);
       var disc = fig.querySelector(".wm-wheel-disc");
       var script = fig.querySelector('script[type="application/json"]');
       var scope = fig.parentElement;

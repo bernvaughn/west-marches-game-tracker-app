@@ -73,14 +73,28 @@ def test_replay_modal_renders_with_wheel_and_result(
 # Browser test that runs the real page and asserts the result is visible
 # in the modal body after the spin completes.
 @pytest.mark.browser
-@pytest.mark.parametrize("width", [390, 360])
-def test_wheel_result_visible_in_modal_body(transactional_db, live_server, width):
+@pytest.mark.story("U902")
+@pytest.mark.parametrize(
+    ("width", "height", "reduced"),
+    [
+        (390, 844, False),
+        (360, 844, False),
+        (320, 568, False),
+        (844, 390, False),
+        (844, 390, True),
+    ],
+)
+def test_wheel_result_visible_in_modal_body(
+    transactional_db, live_server, monkeypatch, width, height, reduced
+):
     """After a spin, the prize text is fully visible inside the modal body at phone widths."""
     from django.core.management import call_command
     from playwright.sync_api import sync_playwright
 
     from accounts.models import User
 
+    # Pin the spin to the first entry, so the result has the same size on every run.
+    monkeypatch.setattr("downtime.services.secrets.SystemRandom", FirstEntryRng)
     call_command("seed_demo", verbosity=0)
     user = User.objects.get(email="alice@example.com")
 
@@ -105,7 +119,10 @@ def test_wheel_result_visible_in_modal_body(transactional_db, live_server, width
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 844})
+        context = browser.new_context(
+            viewport={"width": width, "height": height},
+            reduced_motion="reduce" if reduced else "no-preference",
+        )
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
         page = context.new_page()
         try:
@@ -177,6 +194,20 @@ def test_wheel_result_visible_in_modal_body(transactional_db, live_server, width
             # The result should have some meaningful text (label, coins, items, or downtime points)
             assert result_text.strip(), "Result text is empty"
             assert "downtime point" in result_text
+
+            if height == 390:
+                # Sideways phone: the wheel, the result and "Spin again" all show, no scroll.
+                svg = page.locator("#app-modal [data-downtime-wheel] svg").bounding_box()
+                assert svg["y"] >= body_box["y"]
+                assert svg["y"] + svg["height"] <= body_box["y"] + body_box["height"] + 1
+                assert page.evaluate(
+                    "(() => { const b = document.querySelector('#app-modal .modal-body');"
+                    " return b.scrollHeight <= b.clientHeight + 1; })()"
+                )
+                again = page.locator("#app-modal .wm-spin-again").first.bounding_box()
+                assert again is not None and again["y"] + again["height"] <= height
+                page.locator("#app-modal .wm-wheel-legend-fold > summary").click()
+                assert page.locator("#app-modal .wm-wheel-legend").is_visible()
         finally:
             browser.close()
 
@@ -286,3 +317,33 @@ def test_data_fanfare_only_when_not_spinning(club, player, character, action, en
         html = render_to_string("downtime/play/_result_body.html", ctx)
         assert "wm-reward-card--coins" in html
         assert ("data-fanfare" in html) is expected
+
+
+@pytest.mark.story("U902")
+def test_css_has_sideways_phone_block():
+    """The stylesheet holds the sideways rule with dvh and a scroll margin."""
+    from pathlib import Path
+
+    css = Path("static/css/areas/downtime.css").read_text()
+    block = css[css.index("(U902)") :]
+    assert "(orientation: landscape) and (max-height: 480px)" in block
+    assert "dvh" in block
+    assert "scroll-margin-bottom" in block
+
+
+@pytest.mark.story("U902")
+def test_wheel_legend_lists_every_slice_inside_the_fold(
+    login, club, player, character, action, entries
+):
+    """Every slice label is in the legend, which sits in an open details element."""
+    from bs4 import BeautifulSoup
+
+    services.award(character, 3)
+    result = services.spend(character, action, None)
+    url = reverse("downtime:replay", args=[club.slug, result.pk])
+    r = login(player).get(url, HTTP_HX_REQUEST="true")
+    soup = BeautifulSoup(r.content.decode(), "html.parser")
+    fold = soup.select_one("details.wm-wheel-legend-fold")
+    assert fold is not None and fold.has_attr("open")
+    assert fold.select_one("summary")
+    assert len(fold.select(".wm-wheel-legend li")) == len(soup.select(".wm-wheel-label"))
