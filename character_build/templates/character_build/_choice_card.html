@@ -15,7 +15,7 @@
     {% if card.parts_only and card.picked_text %}<p><strong>Your pick:</strong> {{ card.picked_text }}</p>{% endif %}
     {% if card.parts_only %}
     {% elif not card.allowed %}
-    <p class="text-muted wm-choice-unavailable">Not available yet. Ask your club admin to add it, then choose here.</p>
+    <p class="text-muted wm-choice-unavailable">Not available yet. Ask a club admin to add it, then choose here.</p>
     {% elif form.fields.value.widget.input_type == "radio" %}
     <div role="radiogroup" aria-label="{{ feature.name }}" {% if card.form_errors %}aria-describedby="{{ card.anchor }}-errors"{% endif %}>
       {% for radio in form.value %}
@@ -31,7 +31,7 @@
     {{ form.value }}
     {% endif %}
     {% if card.allowed and feature.choice_kind == "subclass" or card.allowed and feature.choice_kind == "feat" %}
-    <p class="small text-muted">Not the one you want? Ask your club admin to add it, then choose here.</p>
+    <p class="small text-muted">Not the one you want? Ask a club admin to add it, then choose here.</p>
     {% endif %}
     {% if card.allowed %}
     <div class="mt-2">

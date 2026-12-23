@@ -9,7 +9,7 @@ from character_build.models import CharacterChoiceChange, DeferredChoice
 from character_options.models import CharacterClass, Feat, OptionFeature, Subclass
 from character_options.services import create_option
 
-NOT_AVAILABLE = "Not available yet. Ask your club admin to add it, then choose here."
+NOT_AVAILABLE = "Not available yet. Ask a club admin to add it, then choose here."
 
 
 @pytest.fixture
