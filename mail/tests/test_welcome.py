@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth.password_validation import password_validators_help_text_html
 from django.urls import reverse
 from django.utils import timezone
 
@@ -442,6 +443,8 @@ class TestWelcomeSetPasswordView:
         )
         assert response.status_code == 200
         content = response.content.decode()
+        # The rules list names the same rules; count only the error text.
+        content = content.replace(str(password_validators_help_text_html()), "")
         # Token should not be consumed
         assert peek(raw, "welcome") is not None
         # Each error message should appear only once
@@ -944,3 +947,14 @@ class TestWelcomeSendLimit:
         refused = client_with_admin.post(show, follow=True)
         assert "already got 3 sign-in emails" in _texts(refused)
         assert peek(raw, "welcome") is not None
+
+
+@pytest.mark.story("U925")
+@pytest.mark.django_db
+def test_welcome_page_lists_password_rules(client, test_user, test_club):
+    raw = issue("welcome", test_user, club=test_club)
+    response = client.get(reverse("mail_public:welcome_set_password", args=[raw]))
+    body = response.content.decode()
+    assert str(password_validators_help_text_html()) in body
+    assert 'aria-describedby="id_password_helptext"' in body
+    assert 'id="id_password_helptext"' in body

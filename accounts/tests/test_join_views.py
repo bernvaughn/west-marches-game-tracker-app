@@ -389,3 +389,15 @@ def test_join_pages_keep_club_name(club, club_admin, player, login):
     body = login(player).get(join_url(link.token)).content.decode()
     assert f"Open {club.name}" in body
     assert reverse("club_home", args=[club.slug]) in body
+
+
+@pytest.mark.story("U925")
+def test_new_account_page_lists_password_rules_first(club, club_admin):
+    from django.contrib.auth.password_validation import password_validators_help_text_html
+
+    link = make_link(club, club_admin)
+    response = Client().get(new_account_url(link.token))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert str(password_validators_help_text_html()) in body
+    assert 'aria-describedby="id_password1_helptext"' in body
