@@ -1,0 +1,14 @@
+<div data-fanfare data-container-icon="{{ moment.icon }}">
+  <span class="wm-fanfare-container-icon">{{ moment.icon }}</span>
+  <div data-wm-reveal>
+    <ul class="wm-reward-grid">
+      {% for card in moment.cards %}
+      {% include "components/reward_card.html" with item=card.item qty=card.qty name=card.name symbol=card.symbol tier=card.tier %}
+      {% endfor %}
+    </ul>
+  </div>
+  {% if moment.coins %}
+  {% include "components/reward_card.html" with coins_cp=moment.coins %}
+  {% endif %}
+  <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+</div>
