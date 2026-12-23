@@ -8,14 +8,14 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.cache import patch_cache_control, patch_vary_headers
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.ratelimit import get_client_ip, rate_limit
 from mail import tokens
 
 from .. import invites
 from ..forms.join import JoinSignUpForm
-from ..join_confirm import SEND_FAILED, confirm, send_confirm, send_failed
+from ..join_confirm import PURPOSE, SEND_FAILED, confirm, send_confirm, send_failed
 from ..models import JoinRequest, Membership
 
 
@@ -174,19 +174,22 @@ def join_resend(request, token):
     return redirect("join", token=token)
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 def join_confirm(request, raw):
-    """Confirm the email from the link. Does not sign the person in."""
-    tok = confirm(raw)
-    ok = tok is not None
-    if ok:
-        link_token = tok.extra.get("link")
-    else:
-        found = tokens.find(raw, "join_confirm")
+    """GET shows a Confirm button. POST confirms the email. Does not sign the person in."""
+    posted = request.method == "POST"
+    tok = confirm(raw) if posted else tokens.peek(raw, PURPOSE)
+    if tok is None:
+        found = tokens.find(raw, PURPOSE)
         link_token = found.extra.get("link") if found is not None else None
-    response = render(
-        request,
-        "accounts/invites/join_confirmed.html",
-        {"ok": ok, "link_token": link_token},
-    )
-    return _no_shared_cache(response)
+        template, context = "accounts/invites/join_confirmed.html", {"ok": False}
+    else:
+        link_token = tok.extra.get("link")
+        template = (
+            "accounts/invites/join_confirmed.html"
+            if posted
+            else ("accounts/invites/join_confirm.html")
+        )
+        context = {"ok": True}
+    context["link_token"] = link_token
+    return _no_shared_cache(render(request, template, context))
