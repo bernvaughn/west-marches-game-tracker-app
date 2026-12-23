@@ -179,7 +179,13 @@ def interest(request, club_slug, pk):
         (row,) = _rows(request, Rumour.objects.filter(pk=rumour.pk), manage)
         html = render_to_string(
             "play_sessions/rumours/_rumour_row.html",
-            {"r": row, "club": request.club, "can_manage": manage, "flash": True},
+            {
+                "r": row,
+                "club": request.club,
+                "can_manage": manage,
+                "show_starter": can_see_gm_details(request.user, request.club),
+                "flash": True,
+            },
             request=request,
         )
         text = Truncator(rumour.text).chars(60)

@@ -62,3 +62,14 @@ def test_failed_edit_keeps_mark(club, game_master, login):
     assert resp.status_code == 200
     rumour.refresh_from_db()
     assert rumour.is_starter
+
+
+def test_htmx_interest_keeps_badge_for_gm_only(club, game_master, player, login):
+    rumour = seed_starter_rumour(club)
+    url = _url(club, "rumour_interest", rumour.pk)
+    data = {"want": "1"}
+    gm = login(game_master).post(url, data, HTTP_HX_REQUEST="true")
+    assert "Starter" in gm.content.decode()
+    pl = login(player).post(url, data, HTTP_HX_REQUEST="true")
+    assert "old watchtower" in pl.content.decode()
+    assert "Starter" not in pl.content.decode()
