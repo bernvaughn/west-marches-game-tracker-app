@@ -9,8 +9,11 @@ Shape and modelling rules match ``CLASS_EQUIPMENT`` in ``starting_equipment/seed
 ``(name, value_cp, symbol, rarity, magic_type, quantity, is_choice, choice_group)``.
 
 - ``coins_cp`` is the Option A gold.
-- ``option_b_cp`` is the gold you take instead of the kit. Seeding does not use it
-  yet. For Fighter it is option C (155 GP), because B is a second kit.
+- ``option_b_cp`` is the gold you take instead of the kit. For Fighter it is option C
+  (155 GP), because A and B are two kits.
+- The group field may read ``"group/option"``. Lines with the same group and option form
+  one option. ``"option_coins_cp"`` maps such a key to coins on the first line of the option.
+  Fighter uses it for the 4 GP of kit A and the 11 GP of kit B.
 - Bard ("Musical Instrument of your choice") and Monk ("Artisan's Tools or Musical
   Instrument") each have one choice group. The first line is the default.
 - Focus items that are weapons (Druidic Focus (Quarterstaff), Arcane Focus
@@ -201,14 +204,24 @@ CLASS_EQUIPMENT_2024 = {
         ],
     },
     "Fighter": {
-        "coins_cp": 400,
+        # Kit A and kit B are options of the "kit" group, each with its own gold on the
+        # first line of the option. The entry itself holds no coins.
+        "coins_cp": 0,
         "option_b_cp": 15500,
+        "option_coins_cp": {"kit/a": 400, "kit/b": 1100},
         "items": [
-            ("Chain Mail", 7500, "🛡️", "standard", "", 1, False, ""),
-            ("Greatsword", 5000, "🗡️", "fine", "", 1, False, ""),
-            ("Flail", 1000, "⚔️", "standard", "", 1, False, ""),
-            ("Javelin", 50, "🏹", "standard", "", 8, False, ""),
-            ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, False, ""),
+            ("Chain Mail", 7500, "🛡️", "standard", "", 1, True, "kit/a"),
+            ("Greatsword", 5000, "🗡️", "fine", "", 1, True, "kit/a"),
+            ("Flail", 1000, "⚔️", "standard", "", 1, True, "kit/a"),
+            ("Javelin", 50, "🏹", "standard", "", 8, True, "kit/a"),
+            ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, True, "kit/a"),
+            ("Studded Leather Armor", 4500, "🧥", "standard", "", 1, True, "kit/b"),
+            ("Scimitar", 2500, "🗡️", "fine", "", 1, True, "kit/b"),
+            ("Shortsword", 1000, "🗡️", "fine", "", 1, True, "kit/b"),
+            ("Longbow", 5000, "🏹", "fine", "", 1, True, "kit/b"),
+            ("Arrows", 100, "🏹", "trivial", "", 20, True, "kit/b"),
+            ("Quiver", 100, "🏹", "trivial", "", 1, True, "kit/b"),
+            ("Dungeoneer's Pack", 1200, "🎒", "standard", "", 1, True, "kit/b"),
         ],
     },
     "Monk": {

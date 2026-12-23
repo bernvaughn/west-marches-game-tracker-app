@@ -18,6 +18,7 @@ from accounts.features import enabled_features
 from character_build import choices as build_choices
 from character_build import hit_points
 from character_build.build import choice_slots, load_build
+from core.whats_new import badge, local_day, opened_on, since_day
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimePointEntry
 from ledger.models import LedgerEntry
@@ -95,6 +96,23 @@ def ready_quests(club, character):
         if reqs and all(have.get(r.item_id, 0) >= r.quantity for r in reqs):
             ready.append(q)
     return ready
+
+
+def _quests_badge(quests, club, since, today):
+    """One badge for the quests row: the soonest Ending, else New, else None."""
+    ending = []
+    new = None
+    for q in quests:
+        b = badge(opened_on(q, club), q.end_date, since, today)
+        if b is None:
+            continue
+        if b.kind == "ending":
+            ending.append((q.end_date, b))
+        else:
+            new = b
+    if ending:
+        return min(ending, key=lambda e: e[0])[1]
+    return new
 
 
 def affordable_downtime_actions(club, character):
@@ -461,6 +479,14 @@ def build_ready(request, club, character, membership, now):
                     "url": quest_url,
                     "modal_url": quest_modal,
                     "done": quests_done,
+                    "whats_new_badge": _quests_badge(
+                        pending_quests,
+                        club,
+                        since_day(membership, club),
+                        local_day(club, now),
+                    )
+                    if has_pending_quests
+                    else None,
                 }
             )
 
@@ -587,6 +613,7 @@ def build_ready(request, club, character, membership, now):
 
     for row in rows:
         row.setdefault("modal_url", None)
+        row.setdefault("whats_new_badge", None)
 
     # The Town row is a pointer, never a to-do: it stays out of the counts (U924).
     pointer_rows = []

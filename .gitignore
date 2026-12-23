@@ -49,3 +49,4 @@ staticfiles/
 .agents/
 **/.codeherder/update-check.json
 /~/
+/screenshots/

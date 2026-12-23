@@ -1,4 +1,7 @@
-{% load humanize %}
+{% comment %}_pager: page links with a "Showing X-Y of Z" count. Renders nothing for one page.
+   Context: page_obj (Django Page), page_range (page numbers and ellipses), noun (plural name of the rows).
+   Used in: spell, item and other list pages.
+{% endcomment %}{% load humanize %}
 {% if page_obj.paginator.num_pages <= 1 %}
 {% else %}
 <nav class="wm-pager no-print" aria-label="Pages of {{ noun }}">

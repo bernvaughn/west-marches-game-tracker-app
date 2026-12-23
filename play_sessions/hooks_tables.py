@@ -5,8 +5,8 @@ from django.urls import reverse
 from . import core, tables
 from .models import SessionTable
 from .table_access import can_run_table
-from .tables_forms import AddTableForm
-from .views.tables import can_add_table, can_remove_table
+from .tables_forms import AddTableForm, GuestForm
+from .views.tables import can_add_table, can_change_guest, can_remove_table
 
 
 def _named(session):
@@ -34,10 +34,24 @@ def _row(user, table):
             "play_sessions:table_remove",
             args=[table.session.club.slug, table.session_id, table.pk],
         )
+    guest_form = guest_url = None
+    if can_change_guest(user, table):
+        guest_form = GuestForm(
+            session=table.session, current=table.gm if table.gm_is_guest else None
+        )
+        guest_url = reverse(
+            "play_sessions:table_guest",
+            args=[table.session.club.slug, table.session_id, table.pk],
+        )
+    gm_name = "Any GM" if table.gm is None else table.gm.display_name or "A GM"
+    if table.gm_is_guest:
+        gm_name += " (guest GM)"
     return {
+        "guest_form": guest_form,
+        "guest_url": guest_url,
         "table": table,
         "label": table.label,
-        "gm_name": "Any GM" if table.gm is None else table.gm.display_name or "A GM",
+        "gm_name": gm_name,
         "characters": list(tables.table_characters(table)),
         "state": state,
         "state_label": tables.STATE_LABELS[state],
@@ -58,7 +72,7 @@ def _context_fn(request, session):
             "named": named,
             "rows": rows,
             "can_add": can_add,
-            "add_form": AddTableForm(),
+            "add_form": AddTableForm(session=session, user=request.user),
             "add_url": reverse("play_sessions:table_add", args=[request.club.slug, session.pk]),
         }
     }

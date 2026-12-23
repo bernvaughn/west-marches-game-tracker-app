@@ -32,6 +32,7 @@ from shops.buildings import FILLER_SHAPES
 from shops.buy_rules import buy_terms
 from shops.disenchant import removable_rows
 from shops.enchant_lines import enchant_price, live_lines, offers_enchanting
+from shops.first_steps import mark_shop_checked
 from shops.greetings import club_today, greeting_for, record_visit
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.scenery import town_scene
@@ -224,6 +225,7 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         return None
 
     def get(self, request, club_slug):
+        mark_shop_checked(request)
         character = self.get_selected_character()
 
         # Get recent shop IDs from session storage

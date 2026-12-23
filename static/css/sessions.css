@@ -330,3 +330,25 @@
   .wm-initiative-label { min-height: var(--wm-size-touch); }
   .wm-initiative-next { width: 100%; }
 }
+
+/* Attendance: one big tappable row per character. */
+.wm-attendance-member { padding-block: 0.5rem; }
+.wm-attendance-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.wm-attendance-tap {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: var(--wm-size-touch);
+  padding-block: 0.5rem;
+  cursor: pointer;
+}
+.wm-attendance-line { cursor: default; }
+.wm-attendance-name { min-width: 0; overflow-wrap: anywhere; }
+.wm-attendance-row:has(:checked) { background: var(--bs-tertiary-bg); }

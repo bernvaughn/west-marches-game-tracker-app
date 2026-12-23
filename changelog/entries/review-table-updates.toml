@@ -1,0 +1,3 @@
+summary = "You can open a table update from a guest GM or an agent, change any line, and approve it or send it back with a note. Nothing reaches a character until you approve."
+audience = "gm"
+stories = ["U1003", "U995"]

@@ -1,1 +1,4 @@
-{% if status == "new" %}{% include "components/badge.html" with status="info" text="New" %}{% elif status == "inactive" and show_inactive %}{% include "components/badge.html" with status="neutral" text="Inactive" %}{% endif %}
+{% comment %}member_status: an inline badge for a member who is new or inactive.
+   Context: status ("new" or "inactive"), show_inactive (bool, shows the Inactive badge).
+   Renders nothing for other states. Used in member lists, RSVP and attendance pages.
+{% endcomment %}{% if status == "new" %}{% include "components/badge.html" with status="info" text="New" %}{% elif status == "inactive" and show_inactive %}{% include "components/badge.html" with status="neutral" text="Inactive" %}{% endif %}

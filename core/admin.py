@@ -18,7 +18,7 @@ class UsedFormTokenAdmin(admin.ModelAdmin):
 @admin.register(ClubCatchUp)
 class ClubCatchUpAdmin(admin.ModelAdmin):
     list_display = ("club", "key", "source", "recorded_at", "app_version")
-    list_filter = ("key", "source")
+    list_filter = ("key", "source", "club")
     readonly_fields = ("club", "key", "source", "recorded_at", "app_version")
 
     def has_add_permission(self, request):
@@ -31,7 +31,7 @@ class ClubCatchUpAdmin(admin.ModelAdmin):
 @admin.register(ClubExport)
 class ClubExportAdmin(admin.ModelAdmin):
     list_display = ("club", "status", "created", "size_bytes", "expires_at")
-    list_filter = ("status",)
+    list_filter = ("status", "club")
     exclude = ("content",)
     readonly_fields = (
         "club",

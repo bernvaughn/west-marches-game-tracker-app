@@ -111,17 +111,17 @@ class TestDemoSeedStartingEquipment:
         assert len(groups) == 3
         assert all(g.source == "class" for g in groups)
 
-        # Borin Stonefist (Fighter/Soldier): 4 class groups. Soldier has no kit items
+        # Borin Stonefist (Fighter/Soldier): 5 class groups. Soldier has no kit items
         # in the 2014 template, so no background group.
         borin = Character.objects.get(club=club, name="Borin Stonefist")
         groups = get_choice_groups(borin, template)
-        assert len(groups) == 4
+        assert len(groups) == 5
         assert all(g.source == "class" for g in groups)
 
-        # Garrick Ashdown (Fighter/Soldier): 4 class groups, like Borin
+        # Garrick Ashdown (Fighter/Soldier): 5 class groups, like Borin
         garrick = Character.objects.get(club=club, name="Garrick Ashdown")
         groups = get_choice_groups(garrick, template)
-        assert len(groups) == 4
+        assert len(groups) == 5
         assert all(g.source == "class" for g in groups)
 
         # Tilda Brightwater (Cleric/Acolyte): 4 class groups

@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import (
     CreditGrant,
     Encounter,
@@ -64,12 +66,14 @@ class HexMapAdmin(admin.ModelAdmin):
 
 @admin.register(Tile)
 class TileAdmin(admin.ModelAdmin):
-    list_display = ["map", "q", "r", "terrain", "is_safe_town"]
+    row_club = club_column("map__club")
+    list_display = ["map", "q", "r", "terrain", "is_safe_town", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["map__club", "map"]
     list_filter = ["map__club", "terrain", "is_safe_town"]
     search_fields = ["map__name"]
     ordering = ["map", "q", "r"]
     autocomplete_fields = ["map"]
-    list_select_related = ["map"]
 
 
 @admin.register(XPLevel)
@@ -84,59 +88,75 @@ class XPLevelAdmin(admin.ModelAdmin):
 
 @admin.register(Location)
 class LocationAdmin(admin.ModelAdmin):
-    list_display = ["name", "tile"]
+    row_club = club_column("tile__map__club")
+    list_display = ["name", "tile", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["tile__map__club"]
     search_fields = ["name", "player_notes", "gm_notes"]
     ordering = ["name"]
     autocomplete_fields = ["tile"]
-    list_select_related = ["tile__map"]
+    list_select_related = ["tile__map", "tile__map__club"]
     date_hierarchy = "tile__map__club__created"
     inlines = [EncounterInline, LocationCreditInline]
 
 
 @admin.register(Encounter)
 class EncounterAdmin(admin.ModelAdmin):
-    list_display = ["location", "date"]
+    row_club = club_column("location__tile__map__club")
+    list_display = ["location", "date", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["location__tile__map__club", "location"]
     list_filter = ["location__tile__map__club"]
     search_fields = ["location__name", "description"]
     date_hierarchy = "date"
     ordering = ["-date"]
     autocomplete_fields = ["location"]
-    list_select_related = ["location"]
 
 
 @admin.register(LocationCredit)
 class LocationCreditAdmin(admin.ModelAdmin):
-    list_display = ["location", "kind", "date"]
+    row_club = club_column("location__tile__map__club")
+    list_display = ["location", "kind", "date", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["location__tile__map__club", "location"]
     list_filter = ["location__tile__map__club", "kind"]
     search_fields = ["location__name"]
     date_hierarchy = "date"
     ordering = ["-date"]
     autocomplete_fields = ["location", "characters"]
-    list_select_related = ["location"]
 
 
 @admin.register(CreditGrant)
 class CreditGrantAdmin(ReadOnlyAdmin):
     """Log-style read-only admin for inbox credit grants."""
 
-    list_display = ["credit", "character", "source_message", "created"]
+    row_club = club_column("credit__location__tile__map__club")
+    list_display = ["credit", "character", "source_message", "created", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = [
+        "credit__location__tile__map__club",
+        "credit__location",
+        "character",
+        "source_message__sender__user",
+        "source_message__sender__club",
+    ]
     list_filter = ["credit__location__tile__map__club"]
     search_fields = ["character__name", "credit__location__name"]
     date_hierarchy = "created"
     ordering = ["-created"]
-    list_select_related = ["credit__location", "character", "source_message"]
 
 
 @admin.register(FoundMark)
 class FoundMarkAdmin(admin.ModelAdmin):
-    list_display = ["location", "character", "date", "created_by"]
+    row_club = club_column("location__tile__map__club")
+    list_display = ["location", "character", "date", "created_by", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["location__tile__map__club", "location", "character", "created_by__user"]
     list_filter = ["location__tile__map__club"]
     search_fields = ["character__name", "location__name"]
     date_hierarchy = "date"
     autocomplete_fields = ["location", "character", "created_by"]
     raw_id_fields = ["source_message"]
-    list_select_related = ["location", "character", "created_by__user"]
 
 
 @admin.register(MapRequest)
@@ -193,11 +213,13 @@ class MapRequestAdmin(admin.ModelAdmin):
 
 @admin.register(TileVisit)
 class TileVisitAdmin(admin.ModelAdmin):
-    list_display = ["character", "map", "q", "r", "date"]
+    row_club = club_column("map__club")
+    list_display = ["character", "map", "q", "r", "date", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["map__club"]
     search_fields = ["character__name"]
     ordering = ["map", "q", "r"]
     autocomplete_fields = ["map", "character"]
     raw_id_fields = ["source_message"]
-    list_select_related = ["map", "character"]
+    list_select_related = ["map", "character", "map__club"]
     date_hierarchy = "date"

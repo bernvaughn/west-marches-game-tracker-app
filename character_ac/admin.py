@@ -1,35 +1,42 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import AcChange, CharacterAc, WornItem
 
 
 @admin.register(WornItem)
 class WornItemAdmin(admin.ModelAdmin):
-    list_display = ["character", "item", "role", "at"]
-    list_filter = ["role"]
+    row_club = club_column("character__club")
+    list_display = ["character", "item", "role", "at", "row_club"]
+    list_filter = ["role", "character__club"]
     search_fields = ["character__name", "item__name"]
+    readonly_fields = ["row_club"]
     raw_id_fields = ["character", "item", "by"]
-    list_select_related = ["character", "item"]
+    list_select_related = ["character", "item", "character__club"]
 
 
 @admin.register(CharacterAc)
 class CharacterAcAdmin(admin.ModelAdmin):
-    list_display = ["character", "method", "at"]
-    list_filter = ["method"]
+    row_club = club_column("character__club")
+    list_display = ["character", "method", "at", "row_club"]
+    list_filter = ["method", "character__club"]
     search_fields = ["character__name"]
+    readonly_fields = ["row_club"]
     raw_id_fields = ["character", "by"]
-    list_select_related = ["character"]
+    list_select_related = ["character", "character__club"]
 
 
 @admin.register(AcChange)
 class AcChangeAdmin(admin.ModelAdmin):
-    list_display = ["character", "kind", "item", "role", "at"]
-    list_filter = ["kind", "at"]
+    row_club = club_column("character__club")
+    list_display = ["character", "kind", "item", "role", "at", "row_club"]
+    list_filter = ["kind", "at", "character__club"]
     search_fields = ["character__name"]
-    readonly_fields = ["character", "kind", "item", "role", "by", "at"]
+    readonly_fields = ["character", "kind", "item", "role", "by", "at", "row_club"]
     date_hierarchy = "at"
     ordering = ["-at"]
-    list_select_related = ["character", "item", "by"]
+    list_select_related = ["character", "item", "by", "character__club"]
 
     def has_add_permission(self, request):
         return False

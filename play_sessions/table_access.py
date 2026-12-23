@@ -57,6 +57,17 @@ def guest_tables(user, club):
     )
 
 
+def resolve_table(request, session):
+    """Return the table named by ?table or POST table, else the user's own, else the club table."""
+    raw = request.POST.get("table") or request.GET.get("table")
+    if raw:
+        try:
+            return SessionTable.objects.get(session=session, pk=int(raw))
+        except (ValueError, SessionTable.DoesNotExist):
+            raise Http404("No such table") from None
+    return my_table(request.user, session) or default_table(session)
+
+
 def table_runner_required(view):
     """Resolve request.table for a view with (request, club_slug, pk) and check access."""
 
@@ -66,14 +77,7 @@ def table_runner_required(view):
         if getattr(request, "club", None) is None:
             raise PermissionDenied
         session = club_get_object_or_404(request, PlaySession, pk=pk)
-        raw = request.POST.get("table") or request.GET.get("table")
-        if raw:
-            try:
-                table = SessionTable.objects.get(session=session, pk=int(raw))
-            except (ValueError, SessionTable.DoesNotExist):
-                raise Http404("No such table") from None
-        else:
-            table = my_table(request.user, session) or default_table(session)
+        table = resolve_table(request, session)
         if not can_run_table(request.user, table):
             raise PermissionDenied
         request.table = table

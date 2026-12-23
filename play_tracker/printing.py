@@ -4,6 +4,8 @@ from math import ceil
 
 from django.utils import timezone
 
+from character_build import build as build_module
+from core.formatting import format_modifier
 from player_characters.models import Character
 from player_characters.sheet import coin_summary, inventory_rows
 
@@ -14,6 +16,10 @@ PAGE_ONE_ROWS = 22
 MORE_FEATURE_CAPACITY = 40
 INVENTORY_CAPACITY = 30
 SPELL_CAPACITY = 40
+MIN_BLANK_ITEM_ROWS = 3
+# Inventory rows a printed page holds: first page with coins, first page without, later pages.
+# Measured from Chromium PDFs at the 0.4in print margin.
+INVENTORY_ROWS = {"Letter": (25, 28, 31), "A4": (27, 30, 33)}
 
 FEATURE_GROUPS = (
     ("Short rest", ("short", "short_or_long", "short_one")),
@@ -66,6 +72,20 @@ def _feature_pages(groups, budget):
     return first, more
 
 
+def _attack_cost(attacks):
+    """Lines that the Attacks block takes on page 1 (22 characters a line)."""
+    if not attacks:
+        return 0
+    cost = 1  # Heading.
+    for attack in attacks:
+        head = "".join(attack[k] for k in ("name", "bonus_text", "damage", "versatile_damage"))
+        cost += 1 + (len(head) - 1) // 22
+        properties = attack["properties"]
+        if properties:
+            cost += 1 + (len(properties) - 1) // 22
+    return cost
+
+
 def _inventory(character, boxes):
     if character is None:
         return [
@@ -76,6 +96,18 @@ def _inventory(character, boxes):
         {"name": row.item.name, "owned": row.owned, "circles": uses.get(row.item.pk, ())}
         for row in inventory_rows(character)
     ]
+
+
+def _blank_item_rows(inventory, coins):
+    """Count blank rows that fill the last inventory page on Letter and A4, at least 3."""
+    used = sum(2 if len(row["name"]) > 60 or len(row["circles"]) > 20 else 1 for row in inventory)
+    free = []
+    for with_coins, first_without, later in INVENTORY_ROWS.values():
+        capacity = with_coins if coins else first_without
+        while capacity < used:
+            capacity += later
+        free.append(capacity - used)
+    return range(max(MIN_BLANK_ITEM_ROWS, min(free) - 1))
 
 
 def _spell_groups(levels, slots):
@@ -123,14 +155,21 @@ def sheet_context(tracker, printed_on, character=None):
     levels, show_source = spell_levels(tracker)
     pact = next((b for b in boxes if b.group == "pact"), None)
     slots = [b for b in boxes if b.group == "spell_slots"]
-    first, more = _feature_pages(groups, PAGE_ONE_ROWS - len(slots) - bool(pact))
+    attacks = list(tracker.attacks)
+    budget = PAGE_ONE_ROWS - len(slots) - bool(pact) - _attack_cost(attacks)
+    first, more = _feature_pages(groups, budget)
+    level = tracker.header.get("level")
     items = [b for b in boxes if b.group == "items"]
+    inventory = _inventory(character, items)
+    coins = coin_summary(character).parts if character is not None else ()
     sheet = {
         "tracker": tracker,
         "header": tracker.header,
         "reference": tracker.reference,
         "printed_on": printed_on,
         "max_hp": tracker.max_hp,
+        "attacks": attacks,
+        "proficiency": format_modifier(build_module.proficiency_bonus(level)) if level else None,
         "hit_dice": [_row(b) for b in boxes if b.group == "hit_dice"],
         "slots": [_row(b) for b in slots],
         "pact": _row(pact) if pact else None,
@@ -141,9 +180,9 @@ def sheet_context(tracker, printed_on, character=None):
         "feature_groups": first,
         "feature_groups_more": more,
         "items": [_row(b) for b in items],
-        "inventory": _inventory(character, items),
-        "coins": coin_summary(character).parts if character is not None else (),
-        "item_blank_lines": range(6),
+        "inventory": inventory,
+        "coins": coins,
+        "item_blank_lines": _blank_item_rows(inventory, coins),
         "death": range(3),
         "condition_lines": range(3),
         "note_lines": range(5),

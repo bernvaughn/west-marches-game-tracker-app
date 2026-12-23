@@ -186,6 +186,14 @@ ENTRIES = (
         "fix_srd_2014_kit_lines --club {slug} --apply",
     ),
     Entry(
+        "srd_kit_options",
+        "fix_srd_kit_options",
+        _d("2026-12-23"),
+        "Full SRD kit options on the 2014 Fighter, Paladin, Cleric, Sorcerer, Warlock and Rogue "
+        "and kit B on the 2024 Fighter",
+        "fix_srd_kit_options --club {slug} --apply",
+    ),
+    Entry(
         "srd_pack_contents",
         "fix_srd_pack_contents",
         _d("2026-12-18"),
@@ -310,6 +318,13 @@ ENTRIES = (
         "seed_srd_features",
         _d("2026-12-20"),
         "One use back on a short rest for SRD 2024 Rage, Channel Divinity and Wild Shape",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_help_text",
+        "seed_srd_features",
+        _d("2026-12-23"),
+        "Plain lines and rule labels on SRD fighting styles and origin feats",
         "seed_srd_features --club {slug} --apply",
     ),
 )

@@ -50,6 +50,19 @@ All live in `templates/components/`. Each file starts with a `{% comment %}` blo
 
 **Wrapper pattern.** A part that repeats in a page and wraps content uses an include pair: `card_open.html` and `card_close.html`, `section_open.html` and `section_close.html` (a card footer uses `card_footer.html` and `card_footer_close.html`). A part that wraps a whole HTMX response is a template that the partial extends: `modal_frame.html` has blocks `title`, `subtitle`, `body`, `footer` and an outer `content` block. A form partial wraps `{{ block.super }}` in a `<form>`.
 
+- **approvals_dropdown** (`_approvals_dropdown.html`): the top-bar menu that lists waiting approvals with counts. Do: show it only when something waits. Don't: add rows for items that need no action.
+- **confirm_modal** (`_confirm_modal.html`): a modal that extends `modal_frame.html` with a summary, Cancel and one confirm button. Do: state what will change. Don't: use it for a choice that has no side effect.
+- **nav_key** (`_nav_key.html`): the menu key that explains the role marks, shown only to a game master or admin. Do: keep one row per role. Don't: show it to a plain player.
+- **pager** (`_pager.html`): page links with a "Showing X-Y of Z" count. Do: pass `noun`. Don't: render it for a single page.
+- **shop_switcher** (`_shop_switcher.html`): a dropdown to move between open shops. Do: mark the current shop. Don't: show it when no shop is open.
+- **form_error_summary** (`form_error_summary.html`): a box that lists every form error with a link to its field. Do: put it above the form. Don't: show it when the form has no errors.
+- **item_picker** (`item_picker.html`): the shared search picker for one or many items. Do: reuse it for every item field. Don't: build a second picker.
+- **loot_rows** (`loot_rows.html`): preview rows for loot before it is given out. Do: pass the rows from `loot_preview()`. Don't: format loot by hand.
+- **member_status** (`member_status.html`): an inline badge for a new or inactive member. Do: use it next to a name. Don't: add a newline, because it renders inline.
+- **next_todo** (`next_todo.html`): the "Next on your list" box with one action for a character. Do: show one item. Don't: list every to-do.
+- **request_character_chip** (`request_character_chip.html`): a character chip with an "Archived" badge when needed. Do: use it in request lists. Don't: use it where the character cannot be archived.
+- **trait_pills** (`trait_pills.html`): an inline list of coloured trait pills with a "+N more" tail. Do: cap the list. Don't: add a newline, because it renders inline.
+- **starter_badge** (`starter_badge.html`): a small "Starter" mark for content a new club was given. Takes no context. Do: let the caller decide who sees it. Don't: show it to players.
 - **page_header**: the one `h1`, subtitle, one primary action, secondary actions, breadcrumbs. Do: one primary action. Don't: add a second `h1`. Layout: from 576 px the title sits left and the actions sit right on one row; below 576 px the actions sit on their own row under the title. A "New X" action uses the `plus-lg` icon. Don't: put a secondary action in a `<p>` under the header.
 - **card**: raised surface with header, body, optional footer. Don't nest cards.
 - **section**: titled `h2` block with a rule. Use to group a page; don't use for one-off spacing.

@@ -4,12 +4,14 @@ from django.urls import reverse
 
 from accounts.permissions import admin_or_gm_required, is_club_admin
 from accounts.scoping import club_get_object_or_404
+from shops.first_steps import mark_shop_checked
 from shops.forms.lines import ShopLinesForm
 from shops.models import Shop
 
 
 @admin_or_gm_required
 def shop_lines(request, club_slug, shop_id):
+    mark_shop_checked(request)
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
     form = ShopLinesForm(request.POST or None, instance=shop)
     if request.method == "POST" and form.is_valid():

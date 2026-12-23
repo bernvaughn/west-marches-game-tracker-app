@@ -156,6 +156,8 @@ class Club(models.Model):
         related_name="owned_clubs",
     )
     archived_at = models.DateTimeField(null=True, blank=True)
+    settings_saved_at = models.DateTimeField(null=True, blank=True)
+    shop_checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["name"]
@@ -340,6 +342,8 @@ class Membership(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     last_seen = models.DateTimeField(null=True, blank=True)
     seen_before_today = models.DateTimeField(null=True, blank=True)
+    first_steps_dismissed_at = models.DateTimeField(null=True, blank=True)
+    timezone_notice_done_at = models.DateTimeField(null=True, blank=True)
     deactivated_at = models.DateTimeField(null=True, blank=True)
     deactivated_by = models.ForeignKey(
         User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

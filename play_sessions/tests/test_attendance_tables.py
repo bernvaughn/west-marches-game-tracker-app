@@ -1,0 +1,161 @@
+"""Attendance per table: big rows, Mark everyone, seats at other tables."""
+
+import re
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import Membership, User
+from play_sessions import tables
+from play_sessions.models import (
+    AttendanceHint,
+    PlayerRSVP,
+    PlaySession,
+    SessionAttendance,
+    SessionTable,
+)
+from player_characters.models import Character
+
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1000")]
+
+
+@pytest.fixture
+def session(club):
+    return PlaySession.objects.create(
+        club=club, title="Night", starts_at=timezone.now() - timedelta(hours=3)
+    )
+
+
+def _user(email, name):
+    return User.objects.create_user(email, password="pw", display_name=name)
+
+
+@pytest.fixture
+def gm2(club):
+    user = _user("gm2@example.com", "Second GM")
+    Membership.objects.create(user=user, club=club, is_game_master=True)
+    return user
+
+
+def _player(club, session, email, *names, answer=PlayerRSVP.Answer.YES):
+    member = Membership.objects.create(user=_user(email, email.split("@")[0]), club=club)
+    PlayerRSVP.objects.create(session=session, member=member, answer=answer)
+    chars = [Character.objects.create(name=n, club=club, owner=member) for n in names]
+    return member, chars
+
+
+def _url(club, session, table=None):
+    url = reverse("play_sessions:attendance", args=[club.slug, session.pk])
+    return f"{url}?table={table.pk}" if table else url
+
+
+def _ticked(response):
+    html = response.content.decode()
+    return set(re.findall(r'value="(\d+)"\s+checked', html))
+
+
+def test_each_box_sits_inside_a_label(club, session, game_master, login):
+    _, (char,) = _player(club, session, "a@example.com", "Aria")
+    html = login(game_master).get(_url(club, session)).content.decode()
+    label = re.search(r'<label class="wm-attendance-tap">(.*?)</label>', html, re.S)
+    assert label and f'value="{char.pk}"' in label.group(1)
+
+
+def test_save_seats_ticked_characters_at_the_named_table(club, session, gm2, login):
+    table = SessionTable.objects.create(session=session, gm=gm2)
+    member, (a, b) = _player(club, session, "a@example.com", "Aria", "Bram")
+    response = login(gm2).post(
+        _url(club, session, table), {"table": table.pk, f"members-{member.pk}": a.pk}
+    )
+    assert response.status_code == 302
+    row = SessionAttendance.objects.get(session=session, character=a)
+    assert row.table == table and row.played
+    assert not SessionAttendance.objects.filter(character=b, played=True).exists()
+
+
+def test_character_at_another_table_shows_gm_and_has_no_box(club, session, gm2, login):
+    table = SessionTable.objects.create(session=session, gm=gm2)
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    SessionAttendance.objects.create(
+        session=session, character=a, played=True, table=tables.default_table(session)
+    )
+    html = login(gm2).get(_url(club, session, table)).content.decode()
+    assert "Plays at the club table" in html
+    assert f'name="members-{member.pk}"' not in html
+    login(gm2).post(_url(club, session, table), {"table": table.pk, f"members-{member.pk}": a.pk})
+    assert SessionAttendance.objects.get(character=a).table == tables.default_table(session)
+
+
+def test_character_seated_elsewhere_names_that_gm(club, session, game_master, gm2, login):
+    table = SessionTable.objects.create(session=session, gm=gm2)
+    _, (a,) = _player(club, session, "a@example.com", "Aria")
+    SessionAttendance.objects.create(session=session, character=a, played=True, table=table)
+    html = login(game_master).get(_url(club, session)).content.decode()
+    assert "Plays at Second GM" in html
+
+
+def test_seat_taken_race_shows_error_and_saves_nothing(club, session, game_master, gm2, login):
+    table = SessionTable.objects.create(session=session, gm=gm2)
+    member, (a, b) = _player(club, session, "a@example.com", "Aria", "Bram")
+    SessionAttendance.objects.create(session=session, character=a, played=True, table=table)
+    response = login(game_master).post(
+        _url(club, session),
+        {"table": tables.default_table(session).pk, f"members-{member.pk}": [a.pk, b.pk]},
+    )
+    assert response.status_code == 200
+    assert not SessionAttendance.objects.filter(character=b).exists()
+    assert SessionAttendance.objects.get(character=a).table == table
+
+
+def test_mark_all_ticks_the_right_boxes_and_saves_nothing(club, session, game_master, login):
+    _, (solo,) = _player(club, session, "a@example.com", "Solo")
+    _, (h1, h2) = _player(club, session, "b@example.com", "Hinted", "Other")
+    _, (m1, m2) = _player(club, session, "c@example.com", "Many1", "Many2")
+    AttendanceHint.objects.create(session=session, character=h1)
+    response = login(game_master).post(_url(club, session), {"mark_all": "1"})
+    assert response.status_code == 200
+    assert _ticked(response) == {str(c.pk) for c in (solo, h1, m1, m2)}
+    assert not SessionAttendance.objects.exists()
+
+
+def test_guest_gm_runs_only_their_own_table(club, session, game_master, login):
+    guest = _user("guest@example.com", "Guest")
+    Membership.objects.create(user=guest, club=club)
+    own = SessionTable.objects.create(session=session, gm=guest, gm_is_guest=True)
+    other = SessionTable.objects.create(session=session, gm=game_master)
+    pm, (a,) = _player(club, session, "a@example.com", "Aria")
+    guest_member = Membership.objects.get(user=guest)
+    mine = Character.objects.create(name="Mine", club=club, owner=guest_member)
+    PlayerRSVP.objects.create(session=session, member=guest_member, answer="yes")
+    client = login(guest)
+    response = client.get(_url(club, session, own))
+    assert response.status_code == 200
+    assert f'value="{mine.pk}"' not in response.content.decode()
+    assert "You run this table" in response.content.decode()
+    assert client.get(_url(club, session, other)).status_code == 403
+    assert client.get(_url(club, session, tables.default_table(session))).status_code == 403
+    assert (
+        client.post(_url(club, session, own), {"table": own.pk, "add_member": 1}).status_code == 403
+    )
+    client.post(
+        _url(club, session, own),
+        {"table": own.pk, f"members-{pm.pk}": a.pk, f"members-{guest_member.pk}": mine.pk},
+    )
+    assert SessionAttendance.objects.get(character=a).table == own
+    assert not SessionAttendance.objects.filter(character=mine, played=True).exists()
+
+
+def test_other_gm_is_refused_and_old_url_saves_to_default_table(
+    club, session, game_master, gm2, login
+):
+    named = SessionTable.objects.create(session=session, gm=game_master)
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    assert login(gm2).get(_url(club, session, named)).status_code == 403
+    login(game_master)
+    default = tables.default_table(session)
+    SessionTable.objects.filter(pk=named.pk).delete()
+    response = login(game_master).post(_url(club, session), {f"members-{member.pk}": a.pk})
+    assert response.status_code == 302
+    assert SessionAttendance.objects.get(character=a).table in (default, None)

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Choice {{ position }} of {{ total }} · Choices for {{ character.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Your choices" back_url=sheet_url back_label="Back to sheet" subtitle=character.name %}
+<div class="wm-choices wm-choices-deck">
+  <p class="visually-hidden">Choice {{ position }} of {{ total }}</p>
+  {% if block_reason %}
+  {% include "components/alert.html" with level="warning" title="You cannot make choices now" text=block_reason %}
+  {% endif %}
+  {% include "components/choice_progress.html" %}
+  {% include "components/choice_deck_card.html" with source=card.source_name name=card.feature.name line=card.plain_line count_text=count_text heading_id="deck-card-heading" %}
+  <p class="d-flex gap-3">
+    {% if back_url %}<a href="{{ back_url }}">Back</a>{% endif %}
+    {% if next_url %}<a href="{{ next_url }}">Next</a>{% endif %}
+  </p>
+  <div class="wm-choice-piles">
+    <div class="wm-choice-pile">
+      <h2 class="wm-choice-pile__title">Chosen ({{ piles.chosen|length }})</h2>
+      <div class="wm-choice-pile__chips">
+        {% for text in piles.chosen %}{% include "components/badge.html" with status="success" text=text %}{% endfor %}
+      </div>
+    </div>
+    <div class="wm-choice-pile">
+      <h2 class="wm-choice-pile__title">Decide later ({{ piles.aside|length }})</h2>
+      <div class="wm-choice-pile__chips">
+        {% for a in piles.aside %}<a href="{{ a.url }}">{{ a.name }}</a>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <p><a href="{{ long_url }}">See all choices</a></p>
+  {% if can_pick %}
+  <form method="post">
+    {% csrf_token %}
+    {% include "components/save_bar_open.html" %}
+    {% if card.state == "open" %}
+    <button type="submit" name="defer" value="1" class="btn btn-outline-secondary">Decide later</button>
+    <a class="btn btn-primary" href="{{ pick_url }}">Open this card</a>
+    {% elif card.state == "aside" %}
+    <button type="submit" name="restore" value="1" class="btn btn-outline-secondary">Put back</button>
+    <a class="btn btn-primary" href="{{ pick_url }}">Open this card</a>
+    {% else %}
+    <a class="btn btn-primary" href="{{ long_url }}">See all choices</a>
+    {% endif %}
+    {% include "components/save_bar_close.html" %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -7,6 +7,7 @@ from . import (
     views_adjust,
     views_choices,
     views_corrections,
+    views_deck,
     views_hp,
     views_marks,
     views_preview,
@@ -36,6 +37,14 @@ urlpatterns = [
         name="number_adjust_key",
     ),
     path("<int:pk>/choices/", views_choices.choose, name="choices"),
+    path("<int:pk>/choices/cards/", views_deck.deck_start, name="choices_deck"),
+    path("<int:pk>/choices/cards/done/", views_deck.done, name="choices_done"),
+    path("<int:pk>/choices/cards/<int:feature_pk>/", views_deck.card, name="choices_card"),
+    path(
+        "<int:pk>/choices/cards/<int:feature_pk>/pick/",
+        views_deck.pick,
+        name="choices_pick",
+    ),
     path(
         "<int:pk>/choices/history/",
         views_corrections.history,

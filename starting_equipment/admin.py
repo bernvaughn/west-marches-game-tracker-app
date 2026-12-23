@@ -2,6 +2,8 @@ from django import forms
 from django.contrib import admin, messages
 from django.db import transaction
 
+from core.admin_club import club_column
+
 from .models import (
     MagicEntitlement,
     MagicItemRequest,
@@ -168,45 +170,59 @@ class StartingEquipmentTemplateAdmin(admin.ModelAdmin):
 
 @admin.register(StartingEquipmentClassEntry)
 class StartingEquipmentClassEntryAdmin(admin.ModelAdmin):
-    list_display = ["template", "class_option", "min_level", "max_level", "coins_cp"]
+    row_club = club_column("template__club")
+    list_display = ["template", "class_option", "min_level", "max_level", "coins_cp", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["template__club", "template"]
     search_fields = ["class_option__name"]
     autocomplete_fields = ["template", "class_option"]
-    list_select_related = ["template", "class_option"]
+    list_select_related = ["template", "class_option", "template__club"]
     ordering = ["template", "class_option"]
     inlines = [StartingEquipmentClassLineInline]
 
 
 @admin.register(StartingEquipmentClassLine)
 class StartingEquipmentClassLineAdmin(admin.ModelAdmin):
-    list_display = ["class_entry", "item", "quantity", "is_choice", "choice_group"]
+    row_club = club_column("class_entry__template__club")
+    list_display = ["class_entry", "item", "quantity", "is_choice", "choice_group", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["class_entry__template__club", "class_entry__template"]
     autocomplete_fields = ["class_entry", "item"]
-    list_select_related = ["class_entry__template", "class_entry__class_option", "item"]
+    list_select_related = [
+        "class_entry__template",
+        "class_entry__class_option",
+        "item",
+        "class_entry__template__club",
+    ]
     ordering = ["class_entry", "item"]
     search_fields = ["item__name"]
 
 
 @admin.register(StartingEquipmentBackgroundEntry)
 class StartingEquipmentBackgroundEntryAdmin(admin.ModelAdmin):
-    list_display = ["template", "background_option", "coins_cp"]
+    row_club = club_column("template__club")
+    list_display = ["template", "background_option", "coins_cp", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["template__club", "template"]
     search_fields = ["background_option__name"]
     autocomplete_fields = ["template", "background_option"]
-    list_select_related = ["template", "background_option"]
+    list_select_related = ["template", "background_option", "template__club"]
     ordering = ["template", "background_option"]
     inlines = [StartingEquipmentBackgroundLineInline]
 
 
 @admin.register(StartingEquipmentBackgroundLine)
 class StartingEquipmentBackgroundLineAdmin(admin.ModelAdmin):
-    list_display = ["background_entry", "item", "quantity", "is_choice", "choice_group"]
+    row_club = club_column("background_entry__template__club")
+    list_display = ["background_entry", "item", "quantity", "is_choice", "choice_group", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["background_entry__template__club", "background_entry__template"]
     autocomplete_fields = ["background_entry", "item"]
     list_select_related = [
         "background_entry__template",
         "background_entry__background_option",
         "item",
+        "background_entry__template__club",
     ]
     ordering = ["background_entry", "item"]
     search_fields = ["item__name"]
@@ -214,20 +230,24 @@ class StartingEquipmentBackgroundLineAdmin(admin.ModelAdmin):
 
 @admin.register(StartingEquipmentLevelCoins)
 class StartingEquipmentLevelCoinsAdmin(admin.ModelAdmin):
-    list_display = ["template", "level", "coins_cp", "coin_bag"]
+    row_club = club_column("template__club")
+    list_display = ["template", "level", "coins_cp", "coin_bag", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["template__club", "template"]
     search_fields = ["level"]
     autocomplete_fields = ["template", "coin_bag"]
-    list_select_related = ["template", "coin_bag"]
+    list_select_related = ["template", "coin_bag", "template__club"]
     ordering = ["template", "level"]
 
 
 @admin.register(MagicItemStartingOption)
 class MagicItemStartingOptionAdmin(admin.ModelAdmin):
-    list_display = ["template", "item", "max_per_character"]
+    row_club = club_column("template__club")
+    list_display = ["template", "item", "max_per_character", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["template__club", "template"]
     autocomplete_fields = ["template", "item"]
-    list_select_related = ["template", "item"]
+    list_select_related = ["template", "item", "template__club"]
     ordering = ["template", "item"]
     search_fields = ["item__name"]
 
@@ -243,10 +263,12 @@ class MagicItemStartingOptionAdmin(admin.ModelAdmin):
 
 @admin.register(MagicEntitlement)
 class MagicEntitlementAdmin(admin.ModelAdmin):
-    list_display = ["template", "min_level", "max_level", "rarity", "count"]
+    row_club = club_column("template__club")
+    list_display = ["template", "min_level", "max_level", "rarity", "count", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["template__club", "template", "rarity"]
     autocomplete_fields = ["template"]
-    list_select_related = ["template"]
+    list_select_related = ["template", "template__club"]
     ordering = ["template", "min_level", "rarity"]
     search_fields = ["template__name"]
 
@@ -262,12 +284,12 @@ class MagicEntitlementAdmin(admin.ModelAdmin):
 
 @admin.register(StartingEquipmentRequest)
 class StartingEquipmentRequestAdmin(admin.ModelAdmin):
-    list_display = ["character", "item", "quantity", "status", "created", "decided_by"]
+    list_display = ["character", "club", "item", "quantity", "status", "created", "decided_by"]
     list_filter = ["club", "status"]
     search_fields = ["character__name", "item__name", "note"]
     autocomplete_fields = ["club", "character", "item"]
     raw_id_fields = ["message"]
-    list_select_related = ["character", "item", "decided_by"]
+    list_select_related = ["character", "club", "item", "decided_by"]
     date_hierarchy = "created"
     ordering = ["-created"]
     readonly_fields = ["created", "decided_by", "decided_at"]
@@ -291,10 +313,12 @@ class StartingEquipmentRequestAdmin(admin.ModelAdmin):
 
 @admin.register(MagicStartingSlot)
 class MagicStartingSlotAdmin(admin.ModelAdmin):
-    list_display = ["character", "rarity", "position", "state", "item", "request"]
+    row_club = club_column("character__club")
+    list_display = ["character", "rarity", "position", "state", "item", "request", "row_club"]
+    readonly_fields = ["row_club"]
     list_filter = ["state", "rarity", "character__club"]
     search_fields = ["character__name", "item__name"]
-    list_select_related = ["character", "item", "request"]
+    list_select_related = ["character", "item", "request", "character__club"]
     ordering = ["character", "rarity", "position"]
 
     def has_add_permission(self, request):

@@ -16,6 +16,9 @@ class SrdOption:
     name: str
     description: str = ""
     effects: tuple = ()
+    plain_line: str = ""
+    rule_label: str = ""
+    good_first_pick: bool = False
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,8 @@ class SrdFeature:
     effects: tuple = ()
     resource: str = ""
     choice_count_kind: str = "fixed"
+    plain_line: str = ""
+    recommended_pick: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,6 +52,9 @@ class SrdSubclass:
     description: str
     features: tuple = ()
     edition: str | None = None
+    plain_line: str = ""
+    rule_label: str = ""
+    good_first_pick: bool = False
 
 
 @dataclass(frozen=True)
@@ -80,6 +88,9 @@ class SrdFeat:
     repeatable: bool = False
     edition: str | None = None
     effects: tuple = ()
+    plain_line: str = ""
+    rule_label: str = ""
+    good_first_pick: bool = False
 
 
 def raise_score(ability, value, cap=None):

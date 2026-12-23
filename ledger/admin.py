@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import LedgerEntry, LedgerLine
 
 
@@ -40,5 +42,9 @@ class LedgerEntryAdmin(ReadOnlyAdmin):
 
 @admin.register(LedgerLine)
 class LedgerLineAdmin(ReadOnlyAdmin):
-    list_display = ["id", "entry", "item", "quantity", "coins"]
+    row_club = club_column("entry__club")
+    list_display = ["id", "entry", "row_club", "item", "quantity", "coins"]
+    readonly_fields = ["row_club"]
+    list_filter = ["entry__club"]
+    list_select_related = ["entry", "entry__club", "item"]
     ordering = ["entry", "item"]

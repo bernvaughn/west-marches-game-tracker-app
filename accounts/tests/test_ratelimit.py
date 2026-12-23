@@ -628,7 +628,7 @@ def test_login_account_limit_case_and_whitespace(client):
 @pytest.mark.story("S6")
 @override_settings(CACHES=LOGIN_ACCOUNT_CACHE_SETTINGS)
 @pytest.mark.django_db
-def test_login_successful_login_works(client, player):
+def test_login_successful_login_works(client, club, player):
     """A correct login under both limits signs the user in."""
     cache.clear()
     resp = client.post(
@@ -637,7 +637,7 @@ def test_login_successful_login_works(client, player):
         REMOTE_ADDR="10.0.4.1",
     )
     assert resp.status_code == 302
-    assert resp["Location"] == reverse("home")
+    assert resp["Location"] == reverse("club_home", args=[club.slug])
     assert client.get(reverse("home")).status_code == 200
     assert "_auth_user_id" in client.session
 

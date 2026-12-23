@@ -1,0 +1,4 @@
+summary = "A guest GM can connect an agent while their table is open. It can read that session and propose that table's update for a real GM to approve."
+audience = "gm"
+stories = ["U1004"]
+agent_tools = ["propose_session_update"]

@@ -6,6 +6,7 @@ from django.db.models import Max
 from character_options import rules, spell_slots
 from character_options.editions import BOTH
 from character_options.forms import edition_field
+from character_options.forms_content import TEXT_ERRORS, TEXT_HELP, TEXT_LABELS, text_widgets
 from character_options.forms_effects import EffectFormSet
 from character_options.models import CharacterClass, FeatureOption, OptionFeature, Subclass
 from character_options.srd_edits import note_srd_edit
@@ -559,8 +560,12 @@ class FeatureOptionForm(forms.ModelForm):
 
     class Meta:
         model = FeatureOption
-        fields = ["name", "description"]
+        fields = ["name", "description", "plain_line", "rule_label", "good_first_pick"]
+        labels = TEXT_LABELS
+        help_texts = TEXT_HELP
+        error_messages = TEXT_ERRORS
         widgets = {
+            **text_widgets(),
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
         }

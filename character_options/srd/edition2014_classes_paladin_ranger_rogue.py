@@ -14,6 +14,7 @@ There is no Epic Boon in these rules: level 19 is an Ability Score Improvement.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
+from character_options.srd.edition2014_classes_druid_fighter_monk import FIGHTING_STYLE_TEXT
 
 EDITION = "2014"
 
@@ -68,7 +69,10 @@ def _style(text, options):
         text,
         choice_kind="option",
         choice_count=1,
-        options=tuple(SrdOption(n, d, effects=e[0] if e else ()) for n, d, *e in options),
+        options=tuple(
+            SrdOption(n, d, effects=e[0] if e else (), **FIGHTING_STYLE_TEXT.get(n, {}))
+            for n, d, *e in options
+        ),
     )
 
 
