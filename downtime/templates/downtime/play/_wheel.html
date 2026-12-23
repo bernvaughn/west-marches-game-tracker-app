@@ -9,7 +9,7 @@
     </g>
     <polygon class="wm-wheel-pointer" points="-8,-110 8,-110 0,-92"/>
   </svg>
-  <p class="wm-wheel-win" data-wheel-win role="status">{{ result.entry.label }}</p>
+  <p class="wm-wheel-win" data-wheel-win role="status">{% if result.entry.shown %}{{ result.entry.label }}{% endif %}</p>
   <button type="button" class="btn wm-chalk-button wm-wheel-skip" data-wheel-skip hidden>Skip</button>
   {% if wheel.close %}<p class="wm-wheel-close" role="status" data-wheel-close>So close! It nearly stopped on {{ wheel.close.neighbour_label }}.</p>{% endif %}
   <canvas class="wm-wheel-particles" aria-hidden="true"></canvas>

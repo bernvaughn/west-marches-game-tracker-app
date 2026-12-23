@@ -316,3 +316,17 @@ def test_script_reads_only_the_rare_flag():
     assert "data-wm-rare-win" in js
     assert "data-wheel-skip" in js
     assert "percent" not in js
+
+
+@pytest.mark.story("U975")
+def test_secret_win_line_holds_no_real_label(login, club, player, character, action):
+    DowntimeEntry.objects.create(
+        action=action, label="Secret pelt of the long winter", weight=1, order=0, shown=False
+    )
+    DowntimeEntry.objects.create(action=action, label="Bread", weight=1, order=1)
+    services.award(character, 3)
+    result = services.spend(character, action, None, _FirstRng())
+    body = (
+        login(player).get(url("replay", club, result.pk), HTTP_HX_REQUEST="true").content.decode()
+    )
+    assert "Secret pelt" not in body

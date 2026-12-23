@@ -218,9 +218,9 @@ def test_win_lands_and_next_job_in_view(transactional_db, live_server, width, mo
             assert win.is_visible()
             assert win.inner_text().strip()
             link = page.locator("#app-modal .modal-footer .wm-next-job")
-            if link.count():
-                box = link.bounding_box()
-                assert box is not None
-                assert 0 <= box["y"] and box["y"] + box["height"] <= 844
+            assert link.count() == 1
+            box = link.bounding_box()
+            assert box is not None
+            assert 0 <= box["y"] and box["y"] + box["height"] <= 844
         finally:
             browser.close()

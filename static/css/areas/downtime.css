@@ -276,7 +276,9 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   animation: wm-win-glow-rare 1200ms ease-in-out 2;
 }
 .wm-wheel--instant .wm-wheel-disc path,
-.wm-wheel--instant .wm-wheel-label { transition: none; animation: none; }
+.wm-wheel--instant .wm-wheel-label,
+.wm-wheel--instant.wm-wheel--landed .wm-wheel-disc [data-chosen-slice],
+[data-wm-rare-win].wm-wheel--instant.wm-wheel--landed .wm-wheel-disc [data-chosen-slice] { transition: none; animation: none; }
 @keyframes wm-win-glow {
   from { filter: drop-shadow(0 0 0 transparent); }
   50% { filter: drop-shadow(0 0 6px var(--wm-chalk-accent, var(--wm-accent))); }
