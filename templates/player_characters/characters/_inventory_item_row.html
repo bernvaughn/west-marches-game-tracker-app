@@ -1,6 +1,6 @@
 {% load static character_tags accounts_tags trait_tags ac_tags %}
 {% ac_row character r.item as ac %}
-<tr id="inventory-row-{{ r.item.pk }}">
+<tr id="inventory-row-{{ r.item.pk }}"{% if r.item.pk in flash_item_pks %} data-wm-flash{% endif %}>
   <td>
     <div class="wm-inv-line">
       <div class="wm-inv-main">
@@ -16,7 +16,7 @@
         {% with notes|get_item:r.item.pk as note %}
           {% if note %}
             {% url 'characters:note' club.slug character.pk r.item.pk as note_url %}
-            <a class="wm-note-pill" href="{{ note_url }}" hx-get="{{ note_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="{% if is_owner %}Edit note{% else %}View note{% endif %}">{{ note.first|truncatechars:40 }}</a>
+            <a class="wm-note-pill" data-wm-focus-key="inventory-note-{{ r.item.pk }}" href="{{ note_url }}" hx-get="{{ note_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="{% if is_owner %}Edit note{% else %}View note{% endif %}">{{ note.first|truncatechars:40 }}</a>
           {% endif %}
         {% endwith %}
       </div>
@@ -34,7 +34,7 @@
     {% url 'characters:print_item' club.slug character.pk r.item.pk as print_url %}
     {% url 'characters:favorite' club.slug character.pk r.item.pk as favorite_url %}
     <div class="dropdown wm-row-actions">
-      <button type="button" class="btn btn-sm btn-link wm-row-menu-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ r.item.name }}">{% include "components/icon.html" with name="three-dots-vertical" %}</button>
+      <button type="button" class="btn btn-sm btn-link wm-row-menu-toggle" data-wm-focus-key="inventory-actions-{{ r.item.pk }}" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ r.item.name }}">{% include "components/icon.html" with name="three-dots-vertical" %}</button>
       <ul class="dropdown-menu dropdown-menu-end wm-row-menu">
         <li>
           <form method="post" action="{{ favorite_url }}" class="wm-favorite-form" id="favorite-{{ r.item.pk }}">
@@ -43,15 +43,15 @@
             <button type="submit" class="dropdown-item wm-row-menu-favorite" aria-pressed="{% if r.is_favorite %}true{% else %}false{% endif %}">{% if r.is_favorite %}{% include "components/icon.html" with name="star-fill" %} Remove favourite{% else %}{% include "components/icon.html" with name="star" %} Favourite{% endif %}</button>
           </form>
         </li>
-        {% if is_owner and r.available > 0 %}{% url 'characters:player_consume' club.slug character.pk r.item.pk as consume_url %}<li><a class="dropdown-item" href="{{ consume_url }}" hx-get="{{ consume_url }}" hx-target="#app-modal .modal-content" data-app-modal>{% include "components/icon.html" with name="dash-circle" %} Use up or lose</a></li>{% endif %}
+        {% if is_owner and r.available > 0 %}{% url 'characters:player_consume' club.slug character.pk r.item.pk as consume_url %}<li><a class="dropdown-item" href="{{ consume_url }}" hx-get="{{ consume_url }}" hx-target="#app-modal .modal-content" data-wm-focus-key="inventory-actions-{{ r.item.pk }}" data-app-modal>{% include "components/icon.html" with name="dash-circle" %} Use up or lose</a></li>{% endif %}
         {% if ac.can_apply %}{% url 'character_ac:worn' club.slug character.pk r.item.pk as worn_url %}<li><a class="dropdown-item" href="{{ worn_url }}" hx-get="{{ worn_url }}" hx-target="#app-modal .modal-content" data-app-modal>{% include "components/icon.html" with name="shield" %} Apply to AC</a></li>{% endif %}
         {% if r.item.is_container and r.available > 0 and can_edit %}{% url 'characters:open_container' club.slug character.pk r.item.pk as open_url %}<li><form method="post" action="{{ open_url }}" hx-post="{{ open_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML">{% csrf_token %}<button class="dropdown-item" type="submit" aria-label="Open {{ r.item.name }}">{% include "components/icon.html" with name="box" %} Open</button></form></li>{% endif %}
-        <li><a class="dropdown-item" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Mark as junk">{% include "components/icon.html" with name="tag" %} Mark as junk</a></li>
+        <li><a class="dropdown-item" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-focus-key="inventory-actions-{{ r.item.pk }}" aria-label="Mark as junk">{% include "components/icon.html" with name="tag" %} Mark as junk</a></li>
         {% if is_owner %}
           {% url 'characters:note' club.slug character.pk r.item.pk as note_url %}
           {% with notes|get_item:r.item.pk as note %}
             {% if not note %}
-              <li><a class="dropdown-item" href="{{ note_url }}" hx-get="{{ note_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Add note">{% include "components/icon.html" with name="sticky" %} Add note</a></li>
+              <li><a class="dropdown-item" href="{{ note_url }}" hx-get="{{ note_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-focus-key="inventory-actions-{{ r.item.pk }}" aria-label="Add note">{% include "components/icon.html" with name="sticky" %} Add note</a></li>
             {% endif %}
           {% endwith %}
         {% endif %}
