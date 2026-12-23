@@ -140,6 +140,8 @@ def public_feed(request, token):
     if feed_settings is None:
         raise Http404("No such feed token")
     club = feed_settings.club
+    if club.is_archived:
+        raise Http404("No such feed token")
     ics = build_ics(club, timezone.now())
     return HttpResponse(
         ics,

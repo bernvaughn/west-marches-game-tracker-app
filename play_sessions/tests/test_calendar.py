@@ -1280,3 +1280,15 @@ def test_calendar_feed_card_uses_shared_components(client, club, game_master):
     assert 'class="card mb-3"' not in content
     assert '<h5 class="card-title">Calendar feed</h5>' not in content
     assert "wm-card" in content
+
+
+@pytest.mark.story("U1020")
+def test_public_feed_archived_club_404_then_restored_200(club):
+    token = get_or_create_token(club)
+    url = reverse("play_sessions_public:feed", args=[token])
+    club.archived_at = timezone.now()
+    club.save()
+    assert Client().get(url).status_code == 404
+    club.archived_at = None
+    club.save()
+    assert Client().get(url).status_code == 200

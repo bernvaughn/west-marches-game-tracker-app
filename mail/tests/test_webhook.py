@@ -443,3 +443,30 @@ class TestResendWebhook:
 
         dne = DoNotEmail.objects.get(address="existing@example.com")
         assert dne.reason == DoNotEmail.Reason.BOUNCE
+
+
+@pytest.mark.story("U1020")
+class TestWebhookBadInput:
+    def _post(self, body, signature=None):
+        from django.test import Client
+
+        svix_id, ts = "msg_1", str(int(time.time()))
+        sig = signature or "v1," + _make_signature(SECRET, svix_id, ts, body)
+        return Client(raise_request_exception=False).post(
+            reverse("mail_public:webhook_resend"),
+            data=body,
+            content_type="application/json",
+            HTTP_SVIX_ID=svix_id,
+            HTTP_SVIX_TIMESTAMP=ts,
+            HTTP_SVIX_SIGNATURE=sig,
+        )
+
+    def test_non_ascii_signature_gets_401_and_no_report(self):
+        from accounts.models import SiteFeedback
+
+        assert self._post("{}", signature="v1,\u00e9").status_code == 401
+        assert not SiteFeedback.objects.filter(source="error").exists()
+
+    @pytest.mark.parametrize("body", ["[1, 2]", "null", '"text"'])
+    def test_signed_non_object_body_gets_400(self, body):
+        assert self._post(body).status_code == 400

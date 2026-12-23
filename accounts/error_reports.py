@@ -66,7 +66,7 @@ def _place(tb):
 
 
 def _clean_message(exc, request):
-    text = str(exc)[:MESSAGE_MAX]
+    text = str(exc)
     values = set()
     if request is not None:
         for source in (request.GET, request.POST, request.COOKIES):
@@ -83,7 +83,7 @@ def _clean_message(exc, request):
     for value in sorted(values, key=len, reverse=True):
         text = text.replace(value, "[removed]")
     text = _EMAIL.sub("[removed]", text)
-    return _LONG_RUN.sub("[removed]", text)
+    return _LONG_RUN.sub("[removed]", text)[:MESSAGE_MAX]
 
 
 def _clean_path(path):
