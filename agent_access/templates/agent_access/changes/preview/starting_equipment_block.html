@@ -10,6 +10,8 @@
       <li>
         {{ line.quantity }}× {{ line.item.name }}
         {% if line.is_choice %} {% include "components/badge.html" with status="neutral" text="choice: "|add:line.choice_group %} {% endif %}
+        {% if line.choice_option %} {% include "components/badge.html" with status="neutral" text="option: "|add:line.choice_option %} {% endif %}
+        {% if line.coins_text %}<small class="text-muted">+{{ line.coins_text }}</small>{% endif %}
         {% if line.item.is_container %}
           {% loot_preview line.item as rows %}
           {% include "components/loot_rows.html" with rows=rows %}

@@ -134,18 +134,24 @@ def test_default_returns_active_template_with_all_tables(
                     "item_name": "Longsword",
                     "quantity": 1,
                     "choice_group": "",
+                    "choice_option": "",
+                    "coins_cp": 0,
                 },
                 {
                     "item_id": se_item_armor.pk,
                     "item_name": "Chain Mail",
                     "quantity": 1,
                     "choice_group": "armor",
+                    "choice_option": "",
+                    "coins_cp": 0,
                 },
                 {
                     "item_id": se_item_sword.pk,
                     "item_name": "Longsword",
                     "quantity": 2,
                     "choice_group": "armor",
+                    "choice_option": "",
+                    "coins_cp": 0,
                 },
             ],
         }
@@ -163,6 +169,8 @@ def test_default_returns_active_template_with_all_tables(
                     "item_name": "Longsword",
                     "quantity": 2,
                     "choice_group": "",
+                    "choice_option": "",
+                    "coins_cp": 0,
                 }
             ],
         }
