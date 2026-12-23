@@ -140,7 +140,7 @@ def test_switcher_site_admin_sees_all(site_admin, login, club, other_club):
     assert reverse("club_home", args=["club-b"]) in body
 
 
-@pytest.mark.story("U1016")
+@pytest.mark.story("U1017")
 @pytest.mark.parametrize("extra", [{}, {"confirm_existing": "1"}])
 def test_unconfirmed_admin_email_refused(site_admin, login, extra):
     u = User.objects.create_user("boss@example.com", password="pw")
@@ -151,7 +151,7 @@ def test_unconfirmed_admin_email_refused(site_admin, login, extra):
     assert not Club.objects.filter(slug="club-c").exists()
 
 
-@pytest.mark.story("U1016")
+@pytest.mark.story("U1017")
 def test_unconfirmed_owner_email_refused(site_admin, login):
     u = User.objects.create_user("own@example.com", password="pw")
     u.email_unconfirmed_since = timezone.now()

@@ -105,6 +105,43 @@ GLOBAL_JS = (
     ("js/phone_fold.js", ""),
 )
 
+# Scripts that only some pages need. An area file loads after the shared file.
+AREA_JS = {
+    "picker": (("js/item_picker.js", ""),),
+    "sheet": (("js/container_open.js", ""),),
+    "pets": (("pets/corral.js", ""),),
+}
+
+# Key: a URL namespace, or a full view name "namespace:name". Value: area names in load order.
+JS_AREAS = {
+    "characters": ("picker", "sheet"),
+    "items": ("picker",),
+    "quests": ("picker",),
+    "downtime": ("picker",),
+    "ledger": ("picker",),
+    "goals": ("picker",),
+    "rewards": ("picker",),
+    "starting_equipment": ("picker",),
+    "player_items": ("picker",),
+    "play_sessions": ("picker",),
+    "agent_access": ("picker",),
+    "accounts:message_inbox": ("picker",),
+    "accounts:message_give_items": ("picker",),
+    "shops:stock_add": ("picker",),
+    "shops:buy_entry_add": ("picker",),
+    "pets": ("pets",),
+}
+
+_JS_AREA_ONLY = {path for parts in AREA_JS.values() for path, _ in parts}
+
+# The shared file: every global script that is not only for one area, in load order.
+SHARED_JS = tuple(item for item in GLOBAL_JS if item[0] not in _JS_AREA_ONLY)
+
+
+def area_js_bundle(area):
+    """Name of the combined script file for one area."""
+    return f"bundles/area-{area}.js"
+
 
 _URL_RE = re.compile(r"url\(\s*(['\"]?)([^'\")]+)\1\s*\)")
 
@@ -137,6 +174,10 @@ def _write(storage, name, text):
         raise RuntimeError(f"Bundle saved as {saved}, expected {name}")
 
 
+def _js_text(storage, parts):
+    return "".join(f"/* {path} */\n{_read(storage, path)}\n;\n" for path, _ in parts)
+
+
 def _css_text(storage, parts):
     css = []
     for path, media in parts:
@@ -152,9 +193,9 @@ def build_bundles(storage):
     written = {CSS_BUNDLE: _css_text(storage, SHARED_CSS)}
     for area, parts in AREA_CSS.items():
         written[area_css_bundle(area)] = _css_text(storage, parts)
-    written[JS_BUNDLE] = "".join(
-        f"/* {path} */\n{_read(storage, path)}\n;\n" for path, _ in GLOBAL_JS
-    )
+    written[JS_BUNDLE] = _js_text(storage, SHARED_JS)
+    for area, parts in AREA_JS.items():
+        written[area_js_bundle(area)] = _js_text(storage, parts)
     for name, text in written.items():
         _write(storage, name, text)
     return list(written)

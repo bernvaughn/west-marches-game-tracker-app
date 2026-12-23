@@ -206,7 +206,7 @@ def _unconfirm(user):
     user.save(update_fields=["email_unconfirmed_since"])
 
 
-@pytest.mark.story("U1016")
+@pytest.mark.story("U1017")
 def test_offer_to_unconfirmed_refused(tclub, owner, receiver):
     _unconfirm(receiver)
     with pytest.raises(transfers.TransferError, match="not confirmed yet"):
@@ -214,7 +214,7 @@ def test_offer_to_unconfirmed_refused(tclub, owner, receiver):
     assert ClubTransfer.objects.count() == 0
 
 
-@pytest.mark.story("U1016")
+@pytest.mark.story("U1017")
 def test_accept_by_unconfirmed_refused(tclub, owner, receiver):
     t = transfers.offer(tclub, receiver.email, owner)
     _unconfirm(receiver)
@@ -226,7 +226,7 @@ def test_accept_by_unconfirmed_refused(tclub, owner, receiver):
     assert tclub.owner_id == owner.pk
 
 
-@pytest.mark.story("U1016")
+@pytest.mark.story("U1017")
 def test_offer_view_unconfirmed_message(tclub, owner, receiver, login):
     _unconfirm(receiver)
     r = login(owner).post(
