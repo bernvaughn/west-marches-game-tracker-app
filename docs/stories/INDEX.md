@@ -1049,6 +1049,16 @@ Next round: 189
 | U881 | A starting kit choice gives every item of the option | [round-181-srd-audit-kits.md](round-181-srd-audit-kits.md) |
 | U882 | A blank AC works itself out from worn armor | [round-182-blank-ac-works-out.md](round-182-blank-ac-works-out.md) |
 | U883 | Swap a spell when I gain a class level | [round-183-spell-swap-offers.md](round-183-spell-swap-offers.md) |
+| U884 | Town filter chips say which one is selected | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U885 | Locked milestones on the dashboard are readable | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U886 | The shop table has big enough info links and named columns | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U887 | Checkboxes, radios and switches are big enough to tap | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U888 | Inventory tags need no sideways scroll | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U889 | Sheet headings and sections are in order | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U890 | The downtime result pop-up keeps focus | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U891 | Every pop-up has a name | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U892 | A failed form moves focus to the first error | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U893 | An axe check keeps the accessibility fixes in place | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
 | U936 | Choices as cards on the design reference page | [round-188-choices-as-cards.md](round-188-choices-as-cards.md) |
 | U937 | Make choices one card at a time | [round-188-choices-as-cards.md](round-188-choices-as-cards.md) |
 | U938 | Set a choice aside and come back to it in the deck | [round-188-choices-as-cards.md](round-188-choices-as-cards.md) |
@@ -1264,6 +1274,7 @@ Next round: 189
 - [round-182-blank-ac-works-out.md](round-182-blank-ac-works-out.md): Round 182: a blank AC works itself out (2026-12-22)
 - [round-183-spell-swap-offers.md](round-183-spell-swap-offers.md): Round 183: swap a spell when you gain a class level (2026-12-23)
 - [round-184-rejecting-many-proposed-changes-at-once.md](round-184-rejecting-many-proposed-changes-at-once.md): Round 184: reject many proposed changes at once (2026-12-23)
+- [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md): Round 185: accessibility fixes (2026-12-23)
 - [round-188-choices-as-cards.md](round-188-choices-as-cards.md): Round 188: choices as cards (2026-12-23)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
