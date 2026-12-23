@@ -1,0 +1,3 @@
+summary = "Using up an item or adding a note on your sheet now updates the row where it is, with no page reload."
+audience = "everyone"
+stories = ["U965"]

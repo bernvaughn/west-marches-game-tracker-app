@@ -1,5 +1,8 @@
 """Tests for the consume flow when an item leaves an empty item behind."""
 
+import json
+import re
+
 import pytest
 from django.test import Client
 from django.urls import reverse
@@ -230,3 +233,67 @@ def test_dashboard_modal_no_box_for_plain_item(player, club, character, item):
     r = client.get(url, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
     assert 'name="keep_leftover"' not in r.content.decode()
+
+
+# ---------------------------------------------------------------------------
+# In-place answer from the sheet (U965)
+# ---------------------------------------------------------------------------
+
+
+def sheet_path(club, character):
+    return reverse("characters:detail", args=[club.slug, character.pk])
+
+
+@pytest.mark.story("U965")
+def test_htmx_post_from_sheet_answers_in_place(login, player, club, character, item):
+    award(character, item, quantity=3)
+    c = login(player)
+    r = c.post(
+        consume_url(club, character, item),
+        {"quantity": 1},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_CURRENT_URL="http://testserver" + sheet_path(club, character) + "?tab=inventory",
+    )
+    assert r.status_code == 204
+    assert "HX-Redirect" not in r
+    trigger = json.loads(r["HX-Trigger"])
+    assert trigger["appModalClose"] is True
+    assert trigger["sheetInventoryChanged"] is True
+    assert trigger["toast"]["message"].startswith("Consumed ")
+    url = sheet_path(club, character) + "?tab=inventory"
+    page = c.get(url).content.decode()
+    assert re.search(rf'id="inventory-row-{item.pk}"\s+data-wm-flash', page)
+    assert "data-wm-flash" not in c.get(url).content.decode()
+
+
+@pytest.mark.story("U965")
+@pytest.mark.parametrize("current", [None, "http://testserver/c/demo/"])
+def test_htmx_post_from_elsewhere_redirects(login, player, club, character, item, current):
+    award(character, item, quantity=3)
+    extra = {"HTTP_HX_CURRENT_URL": current} if current else {}
+    r = login(player).post(
+        consume_url(club, character, item),
+        {"quantity": 1},
+        HTTP_HX_REQUEST="true",
+        **extra,
+    )
+    assert r.status_code == 204
+    assert r["HX-Redirect"] == sheet_path(club, character)
+
+
+@pytest.mark.story("U965")
+def test_plain_post_redirects_with_message(login, player, club, character, item):
+    award(character, item, quantity=3)
+    r = login(player).post(consume_url(club, character, item), {"quantity": 1})
+    assert r.status_code == 302
+    assert r.url == sheet_path(club, character)
+    assert [str(m) for m in r.wsgi_request._messages][0].startswith("Consumed ")
+
+
+@pytest.mark.story("U965")
+def test_sheet_has_coin_total_oob_and_focus_keys(login, player, club, character, item):
+    award(character, item, quantity=1)
+    page = login(player).get(sheet_path(club, character)).content.decode()
+    assert 'id="sheet-coins-total"' in page
+    assert "#sheet-junk-value,#sheet-coins-total" in page
+    assert f'data-wm-focus-key="inventory-actions-{item.pk}"' in page
