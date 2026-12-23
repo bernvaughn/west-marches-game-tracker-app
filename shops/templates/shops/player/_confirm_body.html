@@ -11,7 +11,7 @@
 <p>Buying as <strong>{{ buyer.name }}</strong></p>
 <div id="buy-summary">
   {% if quantity >= 1 %}
-  <p class="wm-buy-lead"><span class="wm-buy-units">{% if item.is_stacked or quantity != 1 %}{{ unit_text }}{% else %}1 {{ item.name }}{% endif %}</span> for <span class="wm-buy-total">{{ total|coins }}</span>.{% if not short %} You will have <span class="wm-buy-after">{% if after == 0 %}0 gp{% else %}{{ after|coins }}{% endif %}</span> left.{% endif %}</p>
+  <p class="wm-buy-lead"><span class="wm-buy-units">{% if item.is_stacked or quantity != 1 %}{{ unit_text }}{% else %}1 {{ item.name }}{% endif %}</span> for <span class="wm-buy-total">{{ total|coins }}</span>.{% if not short %} You will have <span class="wm-buy-after">{% if after == 0 %}0 {{ "gp"|coin_unit }}{% else %}{{ after|coins }}{% endif %}</span> left.{% endif %}</p>
   {% endif %}
   {% if short %}
   <p class="text-danger wm-buy-short" role="status">{% include "components/icon.html" with name="exclamation-triangle-fill" %} You need {{ shortfall|coins }} more.</p>

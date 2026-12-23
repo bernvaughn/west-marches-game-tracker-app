@@ -1,6 +1,7 @@
 """Tests for the container open result template (S1: Server markup and no-animation view)."""
 
 import random
+import re
 
 import pytest
 from django.template.loader import render_to_string
@@ -636,3 +637,29 @@ def test_result_body_has_stage_cards_tiers_and_coins_card(club):
     assert "wm-reward-card--coins" in html
     assert "data-wm-coin-parts" in html
     assert "data-wm-purse" in html
+
+
+@pytest.mark.story("U986")
+@pytest.mark.parametrize(("before", "after_cp"), [(None, 350), (350, 400)])
+def test_open_result_purse_marks_units(club, before, after_cp):
+    from ledger.tests.helpers import coin_plain
+
+    container = make_container(club, name="Pack")
+    html = render_to_string(
+        "player_characters/characters/_open_result_body.html",
+        {
+            "container": container,
+            "rows": [],
+            "error": None,
+            "coins_cp": 50,
+            "purse_cp": after_cp,
+            "purse_before_cp": before,
+        },
+    )
+    purse = html.split('<p class="wm-open-purse"')[1].split("</p>")[0]
+    visible = purse.split(">Purse ", 1)[1]
+    assert visible.count('class="wm-coin-unit"') >= 2
+    assert "wm-coin-unit" not in purse.split('data-wm-purse-announce="')[1].split('"')[0]
+    text = re.sub(r"<[^>]+>", " ", coin_plain(visible))
+    before_text = "0 cp" if before is None else "3 gp 5 sp"
+    assert " ".join(text.split()).startswith(before_text)
