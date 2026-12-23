@@ -65,6 +65,11 @@ def expire_stale(club=None):
     return count
 
 
+UNCONFIRMED_OWNER_MESSAGE = (
+    "This email address is not confirmed yet. Ask the person to confirm it first."
+)
+
+
 def _recent_accept(club_id):
     since = timezone.now() - timedelta(hours=plans.TRANSFER_MIN_HOURS)
     return ClubTransfer.objects.filter(
@@ -96,6 +101,8 @@ def offer(club, to_email, by):
     receiver = User.objects.filter(email__iexact=(to_email or "").strip(), is_active=True).first()
     if receiver is None:
         raise TransferError("No account has that email address.")
+    if receiver.email_unconfirmed_since is not None:
+        raise TransferError(UNCONFIRMED_OWNER_MESSAGE)
     if receiver.pk == club.owner_id:
         raise TransferError("That account already owns this club.")
     _check_receiver_plan(receiver)
@@ -150,6 +157,8 @@ def accept(transfer, by):
             if club.owner_id != transfer.from_owner_id:
                 raise TransferError("The club owner changed after this offer. Ask for a new one.")
             receiver = transfer.to_owner
+            if receiver.email_unconfirmed_since is not None:
+                raise TransferError(UNCONFIRMED_OWNER_MESSAGE)
             _check_receiver_plan(receiver)
             if _recent_accept(club.pk):
                 raise TransferError(

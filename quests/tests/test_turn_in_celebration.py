@@ -567,7 +567,7 @@ def test_cards_show_at_once_with_reduced_motion(transactional_db, live_server):
             browser.close()
 
 
-@pytest.mark.story("U1018")
+@pytest.mark.story("U1019")
 def test_single_quest_heading_holds_full_name_and_title(login, player, quest, character):
     client = login(player)
     session = client.session
