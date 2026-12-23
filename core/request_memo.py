@@ -30,6 +30,12 @@ def is_active() -> bool:
     return _store.get() is not None
 
 
+def has(key) -> bool:
+    """Return True when the active memo holds `key`. False when it does not or is off."""
+    store = _store.get()
+    return store is not None and key in store
+
+
 def memo(key, compute):
     """Return the stored value for `key`, or call `compute()` and store it."""
     store = _store.get()

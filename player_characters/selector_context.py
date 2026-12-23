@@ -2,10 +2,11 @@
 for each character in the selector dropdown."""
 
 from core.request_memo import memo
-from downtime.services import balance
+from downtime.services import balance, prime_balances
+from ledger.services import prime_coin_balances
 
 from .inventory import coin_summary
-from .junk import junk_rows, junk_value
+from .junk import junk_rows, junk_value, prime_junk_rows
 
 
 def character_selector_context(character, request=None, *, with_todo=True):
@@ -73,6 +74,9 @@ def all_characters_selector_context(request):
     key = ("own_characters", club.pk, membership.pk)
     owned = memo(key, lambda: list(own_characters(request)))
     characters = sorted(owned, key=lambda c: (c.is_dead, c.name.lower()))
+    prime_coin_balances(characters)
+    prime_balances(characters)
+    prime_junk_rows(characters)
     # with_todo=False: the switcher counts load after the page (one fragment
     # request), so rendering the page never touches build_ready.
     result = [(c, character_selector_context(c, request, with_todo=False)) for c in characters]
