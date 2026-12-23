@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.dashboard_providers import BaseDashboardProvider
+from core.request_memo import memo
 from player_characters.life import buy_block_reason, can_buy
 from player_characters.sheet import coin_summary
 from shops.models import ShopStock
@@ -35,55 +36,55 @@ class WishlistDashboardProvider(BaseDashboardProvider):
     order = 9
     template = "wishlist/_dashboard_wishlist.html"
 
+    def _wish_rows(self, request, club, character):
+        """The character's wishes, retired items left out. One query for each request.
+
+        The dashboard shows the viewer's own selected character, so the club scope
+        gives the same rows as the viewer scope and spares its membership lookups.
+        """
+        key = ("wishlist_rows", club.pk, character.pk, request.user.pk)
+        return memo(
+            key,
+            lambda: list(
+                WishlistEntry.objects.for_club(club)
+                .filter(character=character)
+                .select_related("item")
+                .exclude(item__retired=True)
+            ),
+        )
+
     def should_show(self, request, club, character, membership):
         """Show when character exists, is not archived, and has at least one wish."""
         if character is None or character.is_archived:
             return False
-        return (
-            WishlistEntry.objects.for_club(club)
-            .filter(character=character)
-            .exclude(item__retired=True)
-            .exists()
-        )
+        return bool(self._wish_rows(request, club, character))
 
     def get_context(self, request, club, character, membership):
         today = timezone.localdate()
 
-        # Get wishes for this character, excluding retired items
-        wishes = (
-            WishlistEntry.objects.for_viewer(request.user, club)
-            .filter(character=character)
-            .select_related("item")
-            .exclude(item__retired=True)
-        )
-
-        if not wishes.exists():
+        wishes = self._wish_rows(request, club, character)
+        if not wishes:
             return {"rows": [], "empty": True, "club": club}
 
         # Get available coins for the character
         available = coin_summary(character).available
 
-        # Get all wished item IDs
-        wish_item_ids = list(wishes.values_list("item_id", flat=True))
+        wish_item_ids = [wish.item_id for wish in wishes]
 
         # One query for all shop stocks of wished items in open shops
-        open_shop_qs = open_shops(club, today)
-        if not open_shop_qs.exists():
-            shop_stocks = []
-        else:
-            shop_stocks = list(
-                ShopStock.objects.filter(
-                    shop__in=open_shop_qs,
-                    item_id__in=wish_item_ids,
-                    item__retired=False,
-                )
-                .filter(models.Q(quantity__isnull=True) | models.Q(quantity__gt=0))
-                .select_related("shop", "item")
+        shop_stocks = list(
+            ShopStock.objects.filter(
+                shop__in=open_shops(club, today),
+                item_id__in=wish_item_ids,
+                item__retired=False,
             )
-            # Compute price for each stock and sort by price, then street order
-            for stock in shop_stocks:
-                stock.computed_price = sell_price(stock)
-            shop_stocks.sort(key=lambda s: (s.computed_price, s.shop.street_position, s.shop.name))
+            .filter(models.Q(quantity__isnull=True) | models.Q(quantity__gt=0))
+            .select_related("shop", "item")
+        )
+        # Compute price for each stock and sort by price, then street order
+        for stock in shop_stocks:
+            stock.computed_price = sell_price(stock)
+        shop_stocks.sort(key=lambda s: (s.computed_price, s.shop.street_position, s.shop.name))
 
         # Build cheapest price per item
         # Cheapest price first, tie-breaker: shop street order
