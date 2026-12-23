@@ -204,7 +204,7 @@ def search_people(request, q):
         results.append(
             _result(
                 "person",
-                m.user.display_name or m.user.email,
+                m.user.display_name or (m.user.email if show_email else str(m.user)),
                 " ".join(parts),
                 reverse("accounts:index", args=[club.slug]),
             )

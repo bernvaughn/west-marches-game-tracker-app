@@ -1,5 +1,5 @@
 {% autoescape off %}
-{{ inviter.display_name|default:inviter.email }} invited you to join {{ club.name }} on Downtime Market.
+{{ inviter }} invited you to join {{ club.name }} on Downtime Market.
 {% if roles %}Roles: {{ roles }}.{% endif %}
 {% if offer.character_name %}Character: {{ offer.character_name }}.{% endif %}
 The invitation stays open until {{ offer.expires_at|date:"j M Y" }}.

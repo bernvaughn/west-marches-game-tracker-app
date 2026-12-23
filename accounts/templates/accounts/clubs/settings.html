@@ -57,8 +57,10 @@
 <form method="post" action="" class="wm-form" id="club-settings-form">
   {% csrf_token %}
   <input type="hidden" name="form" value="all">
-<div class="wm-narrow-block wm-settings-card--secondary" id="features">
-{% include "components/card_open.html" with title="Features" %}
+<div class="wm-narrow-block wm-settings-card--secondary">
+<div class="wm-card" id="features" data-wm-phone-fold>
+  <div class="wm-card-header"><h2 class="wm-card-title">Features</h2></div>
+  <div class="wm-card-body">
   <div class="wm-feature-list">
     {% for field in features_form %}
       <div class="wm-feature-item">
@@ -84,13 +86,17 @@
 </div>
 
 <div class="wm-narrow-block wm-settings-card--primary">
-{% include "components/card_open.html" with title="Time zone" %}
+<div class="wm-card" data-wm-phone-fold>
+  <div class="wm-card-header"><h2 class="wm-card-title">Time zone</h2></div>
+  <div class="wm-card-body">
 {% include "components/alert.html" with level="warning" title="Changing the time zone shifts sessions on the clock" text="Changing the time zone keeps the moment of every session. Sessions can shift on the clock, for example 19:00 can become 16:00. Dates elsewhere in the app do not change." %}
   {{ form }}
 {% include "components/card_close.html" %}
 </div>
-<div class="wm-narrow-block wm-settings-card--secondary" id="rules-edition">
-{% include "components/card_open.html" with title="Rules edition" subtitle="Which edition of the rules new characters use in this club." %}
+<div class="wm-narrow-block wm-settings-card--secondary">
+<div class="wm-card" id="rules-edition" data-wm-phone-fold>
+  <div class="wm-card-header"><h2 class="wm-card-title">Rules edition</h2><p class="wm-card-subtitle">Which edition of the rules new characters use in this club.</p></div>
+  <div class="wm-card-body">
   <div class="mb-3">
     <label class="form-label" for="{{ rules_form.rules_edition.id_for_label }}">{{ rules_form.rules_edition.label }}</label>
     {{ rules_form.rules_edition }}
@@ -108,8 +114,10 @@
 {% include "components/card_close.html" %}
 </div>
 
-<div class="wm-narrow-block wm-settings-card--secondary" id="starting-level">
-{% include "components/card_open.html" with title="Starting level" subtitle="The level new characters start at in this club." %}
+<div class="wm-narrow-block wm-settings-card--secondary">
+<div class="wm-card" id="starting-level" data-wm-phone-fold>
+  <div class="wm-card-header"><h2 class="wm-card-title">Starting level</h2><p class="wm-card-subtitle">The level new characters start at in this club.</p></div>
+  <div class="wm-card-body">
   <div class="mb-3">
     <label class="form-label" for="{{ starting_level_form.starting_level.id_for_label }}">{{ starting_level_form.starting_level.label }}</label>
     {{ starting_level_form.starting_level }}
@@ -125,8 +133,10 @@
 {% include "components/card_close.html" %}
 </div>
 
-<div class="wm-narrow-block wm-settings-card--secondary" id="ability-scores">
-{% include "components/card_open.html" with title="Ability scores" subtitle="How players get their six ability scores in this club." %}
+<div class="wm-narrow-block wm-settings-card--secondary">
+<div class="wm-card" id="ability-scores" data-wm-phone-fold>
+  <div class="wm-card-header"><h2 class="wm-card-title">Ability scores</h2><p class="wm-card-subtitle">How players get their six ability scores in this club.</p></div>
+  <div class="wm-card-body">
   <div class="form-check form-switch mb-2">
     {{ ability_form.roll_on }}
     <label class="form-check-label" for="{{ ability_form.roll_on.id_for_label }}">{{ ability_form.roll_on.label }}</label>
@@ -170,8 +180,10 @@
 {% include "components/card_close.html" %}
 </div>
 
-<div class="wm-narrow-block wm-settings-card--secondary" id="hit-points">
-{% include "components/card_open.html" with title="Hit points" subtitle="How players take hit points when they gain a level." %}
+<div class="wm-narrow-block wm-settings-card--secondary">
+<div class="wm-card" id="hit-points" data-wm-phone-fold>
+  <div class="wm-card-header"><h2 class="wm-card-title">Hit points</h2><p class="wm-card-subtitle">How players take hit points when they gain a level.</p></div>
+  <div class="wm-card-body">
   <fieldset class="mb-3">
     <legend class="visually-hidden">Hit point rule</legend>
     {% for radio in hp_form.hit_point_method %}
@@ -193,13 +205,17 @@
 </div>
 
 <div class="wm-narrow-block wm-settings-card--secondary">
-{% include "components/card_open.html" with title="Weight tracking" %}
+<div class="wm-card" data-wm-phone-fold>
+  <div class="wm-card-header"><h2 class="wm-card-title">Weight tracking</h2></div>
+  <div class="wm-card-body">
   {{ weight_form }}
 {% include "components/card_close.html" %}
 </div>
 {% if show_pets %}
-<div class="wm-narrow-block wm-settings-card--secondary" id="pets">
-{% include "components/card_open.html" with title="Pets" subtitle="Pets sell for a share of their value when a player sells them." %}
+<div class="wm-narrow-block wm-settings-card--secondary">
+<div class="wm-card" id="pets" data-wm-phone-fold>
+  <div class="wm-card-header"><h2 class="wm-card-title">Pets</h2><p class="wm-card-subtitle">Pets sell for a share of their value when a player sells them.</p></div>
+  <div class="wm-card-body">
   <div class="input-group mb-3 wm-input-group-number">
     <span class="input-group-text">{{ pets_form.pet_sale_percent.label }}</span>
     {{ pets_form.pet_sale_percent }}

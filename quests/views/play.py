@@ -240,13 +240,23 @@ def _reward_rows(quest):
     return rows
 
 
+def _board_answer(message, level):
+    """Answer a board turn-in in place: a toast, then the board reloads itself."""
+    return hx_response(
+        trigger={"toast": {"message": message, "type": level}, "questCompleted": True}
+    )
+
+
 @club_member_required
 @require_POST
 def turn_in(request, club_slug, pk):
     quest = club_get_object_or_404(request, Quest, pk=pk)
     detail_url = redirect("quests:detail", club_slug=request.club.slug, pk=pk)
     character = selected_character(request)
+    in_place = is_htmx(request) and request.POST.get("from") == "board"
     if character is None:
+        if in_place:
+            return _board_answer("You have no character in this club.", "danger")
         messages.error(request, "You have no character in this club.")
         return detail_url
 
@@ -258,11 +268,18 @@ def turn_in(request, club_slug, pk):
     try:
         services.turn_in(quest, character, request.user)
     except InsufficientItems:
-        messages.error(request, _missing_text(services.missing_items(quest, character)))
+        text = _missing_text(services.missing_items(quest, character))
+        if in_place:
+            return _board_answer(text, "danger")
+        messages.error(request, text)
     except services.QuestNotLive as e:
+        if in_place:
+            return _board_answer(str(e), "danger")
         messages.error(request, str(e))
         return redirect("quests:index", club_slug=request.club.slug)
     except services.QuestError as e:
+        if in_place:
+            return _board_answer(str(e), "danger")
         messages.error(request, str(e))
     else:
         # Success!
@@ -275,6 +292,10 @@ def turn_in(request, club_slug, pk):
                 "character": character.name,
                 "rows": rows,
             }
+
+        if in_place:
+            # The board reloads itself and brings the celebration panel with it.
+            return _board_answer(toast_message, "success")
 
         if is_htmx(request):
             # HTMX request: return 204 with HX-Redirect and HX-Trigger.
@@ -303,17 +324,24 @@ def turn_in(request, club_slug, pk):
 def turn_in_all(request, club_slug):
     character = selected_character(request)
     index_url = reverse("quests:index", args=[club_slug])
+    htmx = is_htmx(request)
     if character is None:
+        if htmx:
+            return _board_answer("You have no character in this club.", "danger")
         messages.error(request, "You have no character in this club.")
         return redirect(index_url)
 
     blocked = life.buy_block_reason(character)
     if blocked:
+        if htmx:
+            return _board_answer(blocked, "danger")
         messages.error(request, blocked)
         return redirect(index_url)
 
     completed, failed = services.turn_in_all(character, request.user)
     if not completed and not failed:
+        if htmx:
+            return _board_answer("No quests are ready to turn in.", "danger")
         messages.error(request, "No quests are ready to turn in.")
         return redirect(index_url)
 
@@ -331,7 +359,8 @@ def turn_in_all(request, club_slug):
             reward_summary = ", ".join(labels) if labels else "no reward"
             parts.append(f"{quest.name} ({reward_summary})")
         toast_message = f"✦ {character.name} turned in {len(completed)} quests: " + ", ".join(parts)
-        messages.success(request, toast_message, extra_tags="toast-success")
+        if not htmx:
+            messages.success(request, toast_message, extra_tags="toast-success")
 
         # Set ONE celebration for the fanfare panel.
         request.session["quest_celebration"] = {
@@ -342,20 +371,15 @@ def turn_in_all(request, club_slug):
             "rows": all_rows,
         }
 
+    if htmx:
+        failures = "; ".join(f"{quest.name}: {reason}" for quest, reason in failed)
+        if failed:
+            return _board_answer(f"{toast_message} Could not turn in: {failures}", "warning")
+        return _board_answer(toast_message, "success")
+
     # Name each failed quest.
     for quest, reason in failed:
         messages.error(request, f"{quest.name}: {reason}")
-
-    if is_htmx(request):
-        trigger = {
-            "questCompleted": True,
-        }
-        if completed:
-            trigger["toast"] = {
-                "message": toast_message,
-                "type": "success",
-            }
-        return hx_response(redirect=index_url, trigger=trigger)
 
     if failed:
         messages.error(

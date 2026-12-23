@@ -2,7 +2,7 @@ from django.db.models.functions import Lower
 from django.shortcuts import render
 from django.urls import reverse
 
-from accounts.permissions import club_member_required, is_club_admin, is_game_master
+from accounts.permissions import can_see_email, club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_queryset
 from player_characters.classes import prefetch_classes
 
@@ -34,10 +34,15 @@ def _pills(pairs):
     return [{"label": k, "value": v} for k, v in pairs if v is not None and v != ""]
 
 
-def _slip(c):
+def _slip(c, viewer, show_email):
+    owner = c.owner.user
     combat = combat_numbers(c)
     return {
-        "player": c.owner.user.display_name or c.owner.user.email,
+        "player": (
+            (owner.display_name or owner.email)
+            if show_email or owner.pk == viewer.pk
+            else str(owner)
+        ),
         "name": c.name,
         "portrait": c.portrait,
         "portrait_color": c.portrait_color,
@@ -78,7 +83,8 @@ def slips_print(request, club_slug):
     if not form.is_valid():
         return render(request, T + "slips.html", {"form": form, "characters": qs})
     chosen = sorted(form.cleaned_data["characters"], key=lambda c: c.name.lower())
-    items = [_slip(c) for c in chosen]
+    show_email = can_see_email(request.user, request.club)
+    items = [_slip(c, request.user, show_email) for c in chosen]
     sheets = [items[i : i + SLIPS_PER_SHEET] for i in range(0, len(items), SLIPS_PER_SHEET)]
     back_url, back_label = _back_link(request, qs, club_slug)
     return render(

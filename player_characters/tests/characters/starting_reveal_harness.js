@@ -11,6 +11,7 @@ var vm = require("vm");
 var staticDir = process.argv[2];
 var scenario = process.argv[3];
 var reduced = process.argv[4] === "1";
+var noAdvance = process.argv[5] === "noadvance";
 
 // ---- fake clock (setTimeout + requestAnimationFrame share one queue) ----
 var now = 0;
@@ -96,6 +97,7 @@ var root = new El({
   "data-sheet-url": "/sheet/",
   "data-coins": "1500",
 }, doc);
+if (noAdvance) root.attrs["data-auto-advance"] = "false";
 var list = new El({ "data-wm-reveal": "" }, root);
 ["+1 Backpack", "+2 Rations", "+1 Rope"].forEach(function (t) {
   var li = new El({ "data-wm-reveal-item": "" }, list);

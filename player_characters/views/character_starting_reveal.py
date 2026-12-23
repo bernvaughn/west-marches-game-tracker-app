@@ -2,16 +2,19 @@
 
 Shows the saved 'Starting equipment' ledger entry: the granted items one by
 one, then the starting coins. Read-only: no roll, no write, no service call
-that writes. After the reveal the player goes to the character sheet.
+that writes. After the reveal the player goes to the next set-up step or the
+character sheet. While set-up is open and the Town is on, the page also offers the Town.
 """
 
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
+from accounts.features import town_enabled
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from ledger.models import LedgerEntry
+from ledger.services import coin_balance
 from player_characters import setup
 from player_characters.access import can_edit_character, require_inventory_access
 from player_characters.models import Character
@@ -57,10 +60,18 @@ def character_starting_reveal(request, club_slug, pk):
     # Sum the coins over every line (the coin line has item=None).
     coins_cp = sum((line.coins for line in entry.lines.all()), 0)
 
+    show_town = False
+    town_url = ""
+    balance_cp = 0
     if character.setup_open and can_edit_character(request.user, character):
         step = setup.step_after(character, "gear")
         next_url = step.url if step else setup.hub_url(character)
         next_label = "Continue"
+        if town_enabled(request.club):
+            show_town = True
+            town_url = reverse("shops:index", args=[club_slug])
+            balance_cp = coin_balance(character)
+            next_label = "Keep building"
     else:
         next_url = sheet_url
         next_label = "Go to character sheet"
@@ -76,5 +87,8 @@ def character_starting_reveal(request, club_slug, pk):
             "sheet_url": sheet_url,
             "next_url": next_url,
             "next_label": next_label,
+            "show_town": show_town,
+            "town_url": town_url,
+            "balance_cp": balance_cp,
         },
     )

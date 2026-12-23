@@ -355,6 +355,14 @@
 }
 
 /* ---- Shop management (U84 S5) ---- */
+/* Manage shops: each shop is a card on a phone (U906). */
+@media (max-width: 575.98px) {
+  .wm-shop-manage-table.wm-stack-table td:first-child { font-weight: 600; }
+  .wm-shop-manage-table.wm-stack-table td.num { text-align: left; }
+  .wm-shop-manage-table.wm-stack-table td > a.wm-cell-link { justify-content: flex-start; }
+  .wm-table-scroll .wm-shop-manage-table.wm-stack-table td.wm-row-actions-cell { position: static; border-left: 0; background-color: transparent; padding-top: var(--wm-space-1); }
+  .wm-shop-manage-table.wm-stack-table .wm-row-actions .btn { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); }
+}
 .wm-street-settings-form .form-control.is-invalid { --bs-form-invalid-border-color: var(--wm-danger); background-image: none; padding-right: .75rem; }
 .wm-street-settings-form .wm-field-error { display: flex !important; }
 @media (min-width: 768px) {
@@ -422,16 +430,15 @@
     padding: 0.25rem var(--wm-space-1);
   }
   .wm-shop-stock .wm-stock-name {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--wm-space-1);
+    display: block;
+    overflow-wrap: break-word;
     min-width: 0;
   }
-  /* Keep the info icon on line 1 with the name. Visible box stays 28 px;
+  /* The info icon flows with the name and wraps to the next line when it does
+     not fit, so it never slides under the wish star. Visible box stays 28 px;
      border-box padding would shrink the tap area, so the 44 x 44 px hit area
      lives in a centred ::after overlay (same pattern as .form-check-input). */
   .wm-shop-stock .wm-stock-name .wm-item-info {
-    flex: none;
     width: 1.75rem;
     height: 1.75rem;
     position: relative;

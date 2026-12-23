@@ -1,0 +1,3 @@
+summary = "Yes, Maybe and No on the dashboard's Upcoming sessions card now save with no page reload."
+audience = "everyone"
+stories = ["U966"]

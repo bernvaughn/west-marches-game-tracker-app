@@ -21,10 +21,19 @@ class GateState(NamedTuple):
     requirement: str
 
 
+def held_tag_ids(holdings: Mapping[int, int]) -> set[int]:
+    """Return the pks of every tag on an item that `holdings` has at least one of."""
+    held_ids = [item_id for item_id, count in holdings.items() if count >= 1]
+    through = Item.tags.through
+    return set(through.objects.filter(item_id__in=held_ids).values_list("itemtag_id", flat=True))
+
+
 def gate_state(
     character: "Character",
     choice: "AdventureChoice",
     holdings: Mapping[int, int] | None = None,
+    *,
+    held_tag_ids: set[int] | None = None,
 ) -> GateState:
     if not choice.gate_kind:
         return GateState(OPEN, "")
@@ -40,7 +49,10 @@ def gate_state(
         met = holdings.get(choice.gate_item_id, 0) >= 1
         requirement = f"Needs: {choice.gate_item.name}"
     else:
-        held_ids = [item_id for item_id, count in holdings.items() if count >= 1]
-        met = Item.objects.filter(pk__in=held_ids, tags=choice.gate_tag_id).exists()
+        if held_tag_ids is None:
+            held_ids = [item_id for item_id, count in holdings.items() if count >= 1]
+            met = Item.objects.filter(pk__in=held_ids, tags=choice.gate_tag_id).exists()
+        else:
+            met = choice.gate_tag_id in held_tag_ids
         requirement = f"Needs an item tagged {choice.gate_tag.name}"
     return GateState(OPEN if met else LOCKED, requirement)

@@ -7,7 +7,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from accounts import activity
-from accounts.permissions import admin_or_gm_required
+from accounts.permissions import admin_or_gm_required, can_see_email
 from accounts.scoping import club_get_object_or_404
 from pets.forms import PetFieldsForm
 from pets.models import Pet
@@ -37,7 +37,7 @@ class AwardPetForm(PetFieldsForm):
     class Meta(PetFieldsForm.Meta):
         fields = PetFieldsForm.Meta.fields
 
-    def __init__(self, club, *args, **kwargs):
+    def __init__(self, club, *args, show_email=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["character"].queryset = activity.rank_queryset(
             Character.objects.for_club(club)
@@ -48,9 +48,13 @@ class AwardPetForm(PetFieldsForm):
             activity.club_statuses(club),
             "owner_id",
         )
-        self.fields["character"].label_from_instance = lambda character: (
-            f"{character.name} — {character.owner.user.display_name or character.owner.user.email}"
-        )
+
+        def label(character):
+            user = character.owner.user
+            who = (user.display_name or user.email) if show_email else str(user)
+            return f"{character.name} — {who}"
+
+        self.fields["character"].label_from_instance = label
 
 
 def _error_summary(form):
@@ -119,7 +123,7 @@ def create(request, club_slug):
     club = request.club
     preselected = _character_from_get(request, club)
     if request.method == "POST":
-        form = AwardPetForm(club, request.POST)
+        form = AwardPetForm(club, request.POST, show_email=can_see_email(request.user, club))
         if form.is_valid():
             data = form.cleaned_data
             character = data.pop("character")
@@ -136,7 +140,7 @@ def create(request, club_slug):
             _form_context(club, form, "New pet"),
         )
     initial = {"character": preselected} if preselected is not None else {}
-    form = AwardPetForm(club, initial=initial)
+    form = AwardPetForm(club, initial=initial, show_email=can_see_email(request.user, club))
     return render(request, "pets/form.html", _form_context(club, form, "New pet"))
 
 
@@ -146,7 +150,7 @@ def copy(request, club_slug, pet_id):
     club = request.club
     source = club_get_object_or_404(request, Pet, pk=pet_id)
     if request.method == "POST":
-        form = AwardPetForm(club, request.POST)
+        form = AwardPetForm(club, request.POST, show_email=can_see_email(request.user, club))
         if form.is_valid():
             data = form.cleaned_data
             character = data.pop("character")
@@ -172,7 +176,7 @@ def copy(request, club_slug, pet_id):
         "boon": source.boon,
         "value_cp": source.value_cp,
     }
-    form = AwardPetForm(club, initial=initial)
+    form = AwardPetForm(club, initial=initial, show_email=can_see_email(request.user, club))
     return render(request, "pets/form.html", _form_context(club, form, "Copy pet", source=source))
 
 

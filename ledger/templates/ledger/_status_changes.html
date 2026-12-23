@@ -3,6 +3,7 @@
    phone_short (optional: fold the section and limit rows on a phone; the club ledger sets it).
    Expects status_changes.object_list to be CharacterStatusChange rows.
 {% endcomment %}
+{% load accounts_tags %}
 {% if status_changes is not None %}
 <section class="wm-section"{% if phone_short and not request.GET.status_page %} data-wm-phone-fold{% endif %}>
   <h2>Deaths and archives</h2>
@@ -42,7 +43,7 @@
     <td data-label="Note">{{ c.note|default:"—" }}</td>
     <td class="wm-col-optional" data-label="By">
       {% if c.by %}
-        {{ c.by.user.display_name|default:c.by.user.email }}
+        {% member_email c.by.user as by_email %}{% firstof c.by.user.display_name by_email c.by.user %}
       {% else %}
         System
       {% endif %}

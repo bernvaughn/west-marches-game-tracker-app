@@ -23,7 +23,7 @@ def test_amount_cell_has_wm_stock_qty(login, player, club, shop, always_open, st
     """The Amount <td> carries wm-stock-qty and the header string is unchanged."""
     c = login(player)
     body = c.get(url("detail", club, shop.id) + "?view=table").content.decode()
-    assert '<th class="num">Amount in stock</th>' in body
+    assert '<th scope="col" class="num">Amount in stock</th>' in body
     assert 'class="num wm-stock-qty"' in body
 
 
