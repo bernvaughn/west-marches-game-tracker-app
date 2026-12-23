@@ -2,6 +2,8 @@
 
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import (
     Background,
     CharacterClass,
@@ -109,6 +111,7 @@ class OptionFeatureAdmin(admin.ModelAdmin):
         "character_class",
         "subclass",
         "background",
+        "club",
     ]
     list_filter = ["club", "is_active", "is_srd", "choice_kind"]
     search_fields = ["name"]
@@ -122,13 +125,16 @@ class OptionFeatureAdmin(admin.ModelAdmin):
 class FeatureOptionAdmin(admin.ModelAdmin):
     """Options a player picks for a feature."""
 
+    row_club = club_column("feature__club")
+
     actions = [activate_selected, deactivate_selected]
-    list_display = ["name", "feature", "is_active", "sort_order"]
-    list_filter = ["is_active"]
+    list_display = ["name", "feature", "is_active", "sort_order", "row_club"]
+    list_filter = ["is_active", "feature__club"]
     search_fields = ["name", "feature__name"]
+    readonly_fields = ["row_club"]
     ordering = ["feature", "sort_order", "name"]
     raw_id_fields = ["feature"]
-    list_select_related = ["feature"]
+    list_select_related = ["feature", "feature__club"]
 
 
 @admin.register(CustomValueReview)
