@@ -1,0 +1,24 @@
+{% extends "mail/base.html" %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">Welcome to <strong>{{ club.name }}</strong>!</p>
+
+<p style="margin:0 0 16px 0;">{{ set_up_by }} set up <strong>{{ club.name }}</strong> for you on Downtime Market.</p>
+
+{% if welcome_link %}
+<p style="margin:0 0 16px 0;">Set your password with this link. It works for 7 days.</p>
+
+{% include "mail/email/_button.html" with href=welcome_link label="Set your password and sign in" %}
+
+<p style="margin:16px 0 8px 0;">Or copy this link into your browser:</p>
+
+{% include "mail/email/_copy_box.html" with label="Sign-in link" url=welcome_link %}
+{% else %}
+<p style="margin:0 0 16px 0;">Sign in as usual.</p>
+{% endif %}
+
+<p style="margin:16px 0 8px 0;"><strong>First steps:</strong></p>
+<ol style="margin:0 0 16px 0;padding-left:20px;">
+{% for step in steps %}<li>{{ step }}</li>
+{% endfor %}</ol>
+{% endblock %}
