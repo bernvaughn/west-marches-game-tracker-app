@@ -256,6 +256,29 @@ class TestContinueAdventureView:
         run.refresh_from_db()
         assert run.result_id is not None
 
+    @pytest.mark.story("U990")
+    def test_post_non_number_choice_id(
+        self,
+        client_logged_in,
+        club,
+        character,
+        selected_character,
+        action,
+        root_prompt,
+        choice,
+        entry,
+    ):
+        services.award(character, 1)
+        client_logged_in.post(start_url(club.slug, action.pk), data={}, follow=True)
+        run = models.AdventureRun.objects.filter(character=character, action=action).first()
+
+        response = client_logged_in.post(
+            continue_url(club.slug, run.pk), data={"choice_id": "abc"}, follow=True
+        )
+        assert "That choice did not go through. Pick one of the choices again." in (
+            response.content.decode()
+        )
+
     def test_post_invalid_choice(
         self,
         client_logged_in,
