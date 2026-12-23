@@ -25,8 +25,10 @@
 }
 .wm-ts-block h3, .wm-ts-spell-level h3 { font-size: 1rem; margin: 0 0 0.25rem; }
 .wm-ts-features h4 { font-size: inherit; margin: 0.35rem 0 0.1rem; }
+.wm-ts-attack-list li { padding: 0.1rem 0; }
+.wm-ts-attack-list li + li { border-top: 1px dotted var(--ts-rule); }
 .wm-ts-block small { font-weight: normal; }
-.wm-ts-numbers, .wm-ts-list, .wm-ts-spell-list { list-style: none; margin: 0; padding: 0; }
+.wm-ts-numbers, .wm-ts-list, .wm-ts-spell-list, .wm-ts-attack-list { list-style: none; margin: 0; padding: 0; }
 .wm-ts-list li { display: flex; justify-content: space-between; gap: 0.4rem; }
 .wm-ts-abilities .wm-ts-list, .wm-ts-numbers {
   display: grid;
@@ -99,7 +101,7 @@
   .wm-ts-page + .wm-ts-page { margin: 0; }
   .wm-ts-part + .wm-ts-part, .wm-ts-page + .wm-ts-page { break-before: page; }
   .wm-ts-block, .wm-ts-inventory tr, .wm-ts-features .wm-ts-row,
-  .wm-ts-spell-list li { break-inside: avoid; }
+  .wm-ts-spell-list li, .wm-ts-attack-list li { break-inside: avoid; }
   .wm-ts-part-title, .wm-ts-features h4, .wm-ts-spell-level h3 { break-after: avoid; }
   .wm-ts-inventory thead { display: table-header-group; }
 }

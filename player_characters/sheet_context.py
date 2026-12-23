@@ -10,6 +10,8 @@ from django.urls import reverse
 
 from accounts.features import feature_enabled
 from accounts.permissions import can_view_inventory
+from character_build.attacks import attack_rows
+from character_build.build import load_build
 from character_options.custom_values import review_states
 from items.models import ClubWeightSettings, ContainerSlot
 from ledger.models import LedgerEntry, LedgerLine
@@ -134,11 +136,13 @@ def shared_context(request, club, character, *, can_view, is_admin, is_gm, templ
 
 def overview_context(request, character, shared):
     """Return the keys of the overview tab."""
-    combat = combat_numbers(character)
+    build = load_build(character)
+    combat = combat_numbers(character, build=build)
     pp = combat["passive_perception"]
     junk_summary = get_junk_summary(character)
     return {
         "combat": combat,
+        "attacks": attack_rows(character, build=build),
         "initiative": initiative_label(combat),
         "passive_perception": passive_perception_label(None if pp is None else pp - 10),
         "xp_progress": xp_progress(character),

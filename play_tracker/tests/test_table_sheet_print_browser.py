@@ -78,3 +78,47 @@ def test_table_sheet_pdf(live_server, login, club, player, character, kind):
                     assert text.count(f"Potion {i:02d}") == 1
         finally:
             browser.close()
+
+
+@pytest.mark.story("U1037")
+def test_armed_caster_page_one_pdf(live_server, login, club, player, character):
+    from playwright.sync_api import sync_playwright
+
+    from items.models import Item
+    from ledger.services import Line, record
+
+    hero = factories.wizard(club, character.owner)
+    for name, cat, props in (
+        ("Dagger", "simple_melee", "1d4"),
+        ("Longbow", "martial_ranged", "1d8"),
+        ("Quarterstaff", "simple_melee", "1d6"),
+    ):
+        item = Item.objects.create(
+            club=club, name=name, weapon_category=cat, damage_dice=props, damage_type="piercing"
+        )
+        record(hero, "award", [Line(item=item, quantity=1)])
+    for i in range(12):
+        factories.feature_with_uses(hero, "long", name=f"Technique {i:02d}")
+
+    url = live_server.url + reverse("play_tracker:table_sheet", args=[club.slug, hero.pk])
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.context.add_cookies([{"name": "sessionid", "value": session_id, "url": url}])
+            page.route("**/todo-badges/**", lambda route: route.abort())
+            assert page.goto(url).status == 200
+            page.wait_for_load_state("networkidle")
+            page.emulate_media(media="print")
+            page.evaluate("document.fonts.ready")
+            assert page.locator(".wm-ts-attacks").is_visible()
+            parts = page.locator(".wm-ts-part")
+            for paper in ("A4", "Letter"):
+                parts.evaluate_all(
+                    "nodes => nodes.forEach(n => n.hidden = !n.matches('.wm-ts-part--character'))"
+                )
+                assert _pages(page, paper) == 1
+                parts.evaluate_all("nodes => nodes.forEach(node => node.hidden = false)")
+        finally:
+            browser.close()

@@ -2,6 +2,8 @@
 
 from django.utils import timezone
 
+from character_build import build as build_module
+from core.formatting import format_modifier
 from player_characters.models import Character
 from player_characters.sheet import coin_summary, inventory_rows
 
@@ -56,6 +58,20 @@ def _feature_pages(groups, budget):
     return first, more
 
 
+def _attack_cost(attacks):
+    """Lines that the Attacks block takes on page 1 (22 characters a line)."""
+    if not attacks:
+        return 0
+    cost = 1  # Heading.
+    for attack in attacks:
+        head = "".join(attack[k] for k in ("name", "bonus_text", "damage", "versatile_damage"))
+        cost += 1 + (len(head) - 1) // 22
+        properties = attack["properties"]
+        if properties:
+            cost += 1 + (len(properties) - 1) // 22
+    return cost
+
+
 def _inventory(character, boxes):
     if character is None:
         return [
@@ -95,7 +111,10 @@ def sheet_context(tracker, printed_on, character=None):
     levels, show_source = spell_levels(tracker)
     pact = next((b for b in boxes if b.group == "pact"), None)
     slots = [b for b in boxes if b.group == "spell_slots"]
-    first, more = _feature_pages(groups, PAGE_ONE_ROWS - len(slots) - bool(pact))
+    attacks = list(tracker.attacks)
+    budget = PAGE_ONE_ROWS - len(slots) - bool(pact) - _attack_cost(attacks)
+    first, more = _feature_pages(groups, budget)
+    level = tracker.header.get("level")
     items = [b for b in boxes if b.group == "items"]
     return {
         "tracker": tracker,
@@ -103,6 +122,8 @@ def sheet_context(tracker, printed_on, character=None):
         "reference": tracker.reference,
         "printed_on": printed_on,
         "max_hp": tracker.max_hp,
+        "attacks": attacks,
+        "proficiency": format_modifier(build_module.proficiency_bonus(level)) if level else None,
         "hit_dice": [_row(b) for b in boxes if b.group == "hit_dice"],
         "slots": [_row(b) for b in slots],
         "pact": _row(pact) if pact else None,

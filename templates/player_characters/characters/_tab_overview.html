@@ -19,6 +19,22 @@
       {% endfeature_on %}{% endif %}
     </dl>
   </section>
+  {% if attacks %}
+  <section class="wm-sheet-box wm-sheet-full text-break" aria-labelledby="sheet-attacks">
+    <h2 class="wm-sheet-box-title" id="sheet-attacks">Attacks</h2>
+    <ul class="list-unstyled mb-0">
+      {% for attack in attacks %}
+      <li class="mb-2">
+        <strong>{{ attack.name }}</strong>
+        <div>{{ attack.bonus_text|default:"—" }} to hit{% if attack.damage %} · {{ attack.damage }} damage{% endif %}</div>
+        {% if attack.versatile_damage %}<div class="small">{{ attack.versatile_damage }} damage with two hands</div>{% endif %}
+        {% if attack.properties %}<div class="small text-body-secondary">{{ attack.properties }}</div>{% endif %}
+        {% if attack.working %}<div class="small text-body-secondary">{{ attack.working }}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   <section class="wm-sheet-box wm-sheet-full wm-sheet-coins" aria-labelledby="sheet-coins">
     <h2 class="wm-sheet-box-title" id="sheet-coins">Coins</h2>
     <p class="wm-sheet-coins-total" id="sheet-coins-total" hx-get="{{ request.path }}?tab=overview&amp;panel=1" hx-trigger="sheetInventoryChanged from:body" hx-select="#sheet-coins-total" hx-select-oob="#sheet-junk-value" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*">{{ coins.owned|coins }}</p>
