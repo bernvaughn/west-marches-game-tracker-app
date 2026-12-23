@@ -881,3 +881,21 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
   .wm-menu-search .form-control,
   .wm-command-input { font-size: max(1rem, 16px); }
 }
+
+/* Explain control (U987): a "?" button and a bubble that does not move the layout. */
+.wm-explain-wrap { position: relative; display: inline-block; }
+.wm-explain {
+  min-width: 24px; min-height: 24px; padding: 0; line-height: 1; vertical-align: middle;
+  margin-inline-start: .25rem; border-radius: 50%; font-size: var(--wm-text-sm);
+  border: 1px solid var(--wm-accent); color: var(--wm-accent); background: var(--wm-surface-raised);
+}
+.wm-explain:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
+.wm-explain[aria-expanded="true"] { background: var(--wm-accent); color: var(--wm-on-accent); }
+.wm-explain-bubble {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 1070; width: max-content;
+  max-width: min(18rem, calc(100vw - 16px)); padding: .5rem .75rem;
+  background: var(--wm-surface-raised); color: var(--wm-text); border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-md); box-shadow: var(--wm-shadow-2);
+  font-size: var(--wm-text-sm); font-weight: normal; white-space: normal; text-align: start;
+}
+.wm-explain-bubble[hidden] { display: none; }
