@@ -196,7 +196,7 @@ def test_failed_write_is_logged_and_page_is_normal(client, caplog):
     assert mail.outbox == []
 
 
-@pytest.mark.story("U1018")
+@pytest.mark.story("U1019")
 def test_value_crossing_the_cut_leaves_no_part_in_the_report(client):
     secret = "zq9 vw8 kk7 secret"
     resp = client.post("/long/", {"password": secret})
