@@ -10,8 +10,8 @@ from django.urls import reverse
 from accounts.models import Club, Membership
 from accounts.passwords import set_temporary_password
 from mail.models import DoNotEmail, EmailMessage, OneTimeToken
+from mail.sessions import end_all_sessions
 from mail.tokens import consume, issue, peek
-from mail.views.forgot_password import _sign_out_other_sessions
 
 # Cache settings for rate limit tests (uses LocMemCache instead of DummyCache)
 RATELIMIT_CACHE_SETTINGS = {
@@ -723,7 +723,7 @@ class TestPasswordChangedNotice:
 @pytest.mark.django_db
 class TestSignOutOtherSessions:
     def test_sign_out_deletes_all_sessions(self, test_user):
-        """_sign_out_other_sessions deletes all sessions for the user."""
+        """end_all_sessions deletes all sessions for the user."""
         # Create multiple sessions for the user
         from django.contrib.sessions.backends.db import SessionStore
 
@@ -748,7 +748,7 @@ class TestSignOutOtherSessions:
         session3.create()
 
         # Call the function
-        _sign_out_other_sessions(test_user)
+        end_all_sessions(test_user)
 
         # test_user's sessions should be deleted
         assert not Session.objects.filter(session_key=session1.session_key).exists()
