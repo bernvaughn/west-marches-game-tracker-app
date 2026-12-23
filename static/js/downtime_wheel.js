@@ -13,10 +13,10 @@
   var NEAR_MISS_MS = 500;
   var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function revealResult(result) {
+  function revealResult(result, anyWidth) {
     if (!result) return;
     var isPhone = window.matchMedia && window.matchMedia("(max-width: 575.98px)").matches;
-    if (!isPhone) return;
+    if (!isPhone && !anyWidth) return;
     result.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
   }
 
@@ -33,6 +33,9 @@
     if (p && p.then) {
       p.then(function () {
         refocusResult(inModal);
+        var modalEl = document.getElementById("app-modal");
+        var scope = inModal && modalEl ? modalEl : document;
+        revealResult(scope.querySelector("[data-wheel-result]"), true);
         if (skipped === true) finishCards(inModal);
         document.body.dispatchEvent(new CustomEvent("downtimeChanged", { bubbles: true }));
       });
