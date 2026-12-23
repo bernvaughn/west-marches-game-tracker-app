@@ -5,97 +5,88 @@
 {% block content %}
 {% url 'play_sessions:session_detail' club_slug=club.slug pk=session.pk as detail_url %}
 {% with back="Back to "|add:session.title %}
-{% include "components/page_header.html" with title="Take attendance" back_url=detail_url back_label=back %}
+{% include "components/page_header.html" with title=page_title back_url=detail_url back_label=back %}
 {% endwith %}
 
 <form method="post" class="mb-4">
   {% csrf_token %}
-  <div class="table-responsive">
-    <table class="table table-hover align-middle wm-attendance-table">
-      <thead>
-        <tr>
-          <th scope="col">Member</th>
-          <th scope="col">Character</th>
-          <th scope="col" class="d-none d-md-table-cell">Level</th>
-          <th scope="col" class="d-none d-md-table-cell">Class</th>
-          <th scope="col" class="text-center wm-col-w-54px">Played</th>
-          {% if session_started and not attendance_confirmed %}
-            <th scope="col" class="text-center wm-col-w-120px">Bringing</th>
-          {% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
-          {% for char_row in row.characters %}
-            <tr>
-              <td>
-                {% if forloop.first %}
-                  <strong>{{ row.player_name }}</strong>
-                  {% include "components/member_status.html" with status=row.status show_inactive=True %}
-                  {% if row.answer %}
-                    {% include "components/badge.html" with status=row.answer_status text=row.answer_label %}
-                  {% else %}
-                    <span class="small text-muted d-block mt-1">No answer</span>
-                  {% endif %}
+  <input type="hidden" name="table" value="{{ table.pk }}">
+  {% if rows %}
+    <button type="submit" name="mark_all" value="1" class="btn btn-outline-secondary mb-3">Mark everyone who said yes</button>
+  {% endif %}
+  {% for row in rows %}
+    <section class="wm-attendance-group mb-3">
+      <div class="wm-attendance-member">
+        <strong>{{ row.player_name }}</strong>
+        {% include "components/member_status.html" with status=row.status show_inactive=True %}
+        {% if row.answer %}
+          {% include "components/badge.html" with status=row.answer_status text=row.answer_label %}
+        {% else %}
+          <span class="small text-muted">No answer</span>
+        {% endif %}
+      </div>
+      {% for char_row in row.characters %}
+        {% with summary=char_row.character.class_summary %}
+        <div class="wm-attendance-row">
+          {% if char_row.tickable %}
+            <label class="wm-attendance-tap">
+              <input
+                type="checkbox"
+                name="members-{{ row.member.id }}"
+                value="{{ char_row.character.pk }}"
+                {% if char_row.checked %}checked{% endif %}
+                class="form-check-input wm-attendance-checkbox"
+                aria-label="{{ char_row.character.name }} played"
+              />
+              {% include "components/portrait.html" with character=char_row.character size="md" %}
+              <span class="wm-attendance-name">
+                {{ char_row.character.name }}
+                {% if char_row.character.level or summary %}
+                  <span class="small text-muted d-block">
+                    {% if char_row.character.level %}Level {{ char_row.character.level }}{% endif %}
+                    {% if char_row.character.level and summary %} · {% endif %}
+                    {% if summary %}{{ summary }}{% endif %}
+                  </span>
                 {% endif %}
-              </td>
-              {% with summary=char_row.character.class_summary %}
-              <td>
-                <div class="d-flex align-items-center gap-2">
-                  {% include "components/portrait.html" with character=char_row.character size="md" %}
-                  <div>
-                    {{ char_row.character.name }}
-                    {% if char_row.character.level or summary %}
-                      <br />
-                      <span class="small text-muted d-block">
-                        {% if char_row.character.level %}Level {{ char_row.character.level }}{% endif %}
-                        {% if char_row.character.level and summary %} · {% endif %}
-                        {% if summary %}{{ summary }}{% endif %}
-                      </span>
-                    {% endif %}
-                  </div>
-                </div>
-              </td>
-              <td class="d-none d-md-table-cell">
-                {% if char_row.character.level %}{{ char_row.character.level }}{% endif %}
-              </td>
-              <td class="d-none d-md-table-cell">
-                {% if summary %}{{ summary }}{% endif %}
-              </td>
-              {% endwith %}
-              <td class="text-center">
-                <input
-                  type="checkbox"
-                  name="members-{{ row.member.id }}"
-                  value="{{ char_row.character.pk }}"
-                  {% if char_row.checked %}checked{% endif %}
-                  class="form-check-input wm-attendance-checkbox"
-                  aria-label="{{ char_row.character.name }} played"
-                />
-              </td>
-              {% if session_started and not attendance_confirmed %}
-                <td class="text-center">
-                  {% include "play_sessions/_bringing_button.html" with session=session character=char_row.character hinted_pks=hinted_pks %}
-                </td>
-              {% endif %}
-            </tr>
-          {% endfor %}
-        {% empty %}
-          {% if session_started and not attendance_confirmed %}
-            {% include "components/data_table_empty.html" with cols=6 text="No attending members. Ask players to RSVP, or add a member below." icon="people" %}
+              </span>
+            </label>
           {% else %}
-            {% include "components/data_table_empty.html" with cols=5 text="No attending members. Ask players to RSVP, or add a member below." icon="people" %}
+            <div class="wm-attendance-tap wm-attendance-line">
+              {% include "components/portrait.html" with character=char_row.character size="md" %}
+              <span class="wm-attendance-name">
+                {{ char_row.character.name }}
+                {% if char_row.character.level or summary %}
+                  <span class="small text-muted d-block">
+                    {% if char_row.character.level %}Level {{ char_row.character.level }}{% endif %}
+                    {% if char_row.character.level and summary %} · {% endif %}
+                    {% if summary %}{{ summary }}{% endif %}
+                  </span>
+                {% endif %}
+                <span class="small text-muted d-block">
+                  {% if char_row.own %}You run this table.
+                  {% elif char_row.seat.gm %}Plays at {{ char_row.seat.gm }}'s table.
+                  {% else %}Plays at the club table.{% endif %}
+                </span>
+              </span>
+            </div>
           {% endif %}
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+          {% if char_row.tickable and session_started and not attendance_confirmed %}
+            {% include "play_sessions/_bringing_button.html" with session=session character=char_row.character hinted_pks=hinted_pks %}
+          {% endif %}
+        </div>
+        {% endwith %}
+      {% endfor %}
+    </section>
+  {% empty %}
+    <p class="text-muted">No attending members. Ask players to RSVP, or add a member below.</p>
+  {% endfor %}
   <button type="submit" class="btn btn-primary">Save attendance</button>
 </form>
 
-{% if form.add_member.field.queryset.exists %}
-<form method="post" action="{% url 'play_sessions:attendance' club_slug=club.slug pk=session.pk %}" class="mt-3">
+{% if can_add and form.add_member.field.queryset.exists %}
+<form method="post" action="{% url 'play_sessions:attendance' club_slug=club.slug pk=session.pk %}?table={{ table.pk }}" class="mt-3">
   {% csrf_token %}
+  <input type="hidden" name="table" value="{{ table.pk }}">
   <label for="{{ form.add_member.id_for_label }}" class="me-2">{{ form.add_member.label }}</label>
   {{ form.add_member }}
   <button type="submit" class="btn btn-outline-secondary btn-sm">Add member</button>
