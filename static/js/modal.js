@@ -60,3 +60,60 @@ document.addEventListener("click", function (evt) {
   if (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey) return;
   evt.preventDefault();
 }, true);
+
+/* Focus return (A7). Remember the control outside the pop-up that opened it.
+   When the pop-up hides and focus fell to body, put focus back there. */
+(function () {
+  var trigger = null;
+  var triggerAction = null;
+  function lost(modalEl) {
+    var a = document.activeElement;
+    return !a || a === document.body || modalEl.contains(a);
+  }
+  function focusable(el) {
+    if (!el) return null;
+    if (el.tagName === "FORM") el = el.querySelector("button[type=submit]:not([disabled])");
+    return el && el.isConnected && !el.disabled ? el : null;
+  }
+  document.addEventListener("htmx:beforeRequest", function (evt) {
+    var modalEl = document.getElementById("app-modal");
+    var target = evt.detail && evt.detail.target;
+    var elt = evt.detail && evt.detail.elt;
+    if (!modalEl || !target || !elt) return;
+    if (!target.matches || !target.matches("#app-modal .modal-content")) return;
+    if (modalEl.contains(elt)) return;
+    trigger = elt;
+    triggerAction = elt.getAttribute("action");
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    var modalEl = document.getElementById("app-modal");
+    if (!modalEl) return;
+    modalEl.addEventListener("hidden.bs.modal", function () {
+      var t = trigger;
+      var action = triggerAction;
+      trigger = null;
+      triggerAction = null;
+      if (!t) return;
+      setTimeout(function () {
+        if (!lost(modalEl)) return;
+        // A refresh can replace the trigger: find the same form again by its action.
+        if (!t.isConnected && action) {
+          t = Array.from(document.querySelectorAll("form")).find(function (f) {
+            return f.getAttribute("action") === action;
+          }) || t;
+        }
+        var el = focusable(t);
+        if (!el && t.isConnected) {
+          var card = t.closest("li, article");
+          el = card && card.querySelector("h1, h2, h3, h4, h5, h6");
+        }
+        if (!el) el = document.querySelector("main");
+        if (!el) return;
+        if (!/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !el.hasAttribute("tabindex")) {
+          el.tabIndex = -1;
+        }
+        el.focus({ preventScroll: false });
+      }, 0);
+    });
+  });
+})();
