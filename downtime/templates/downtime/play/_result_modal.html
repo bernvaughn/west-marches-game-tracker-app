@@ -23,7 +23,7 @@
 {% else %}
 <p class="wm-sheet-note" role="status">{% if earn_hint %}{% include "downtime/play/_earn_hint.html" %}{% else %}Not enough downtime points.{% endif %}</p>
 {% endif %}
-<button type="button" class="btn wm-chalk-button wm-watch-again"
+<button type="button" class="btn wm-chalk-button wm-watch-again" data-wheel-replay
   hx-get="{% url 'downtime:replay' request.club.slug result.pk %}"
   hx-target="#app-modal .modal-content">Watch again</button>
 {% endif %}

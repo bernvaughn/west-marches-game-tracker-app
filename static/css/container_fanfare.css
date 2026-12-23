@@ -115,7 +115,8 @@
   gap: 0.5rem;
 }
 
-[data-fanfare] .wm-open-controls:empty {
+[data-fanfare] .wm-open-controls:empty,
+[data-fanfare] .wm-open-controls:not(:has(> :not([hidden]))) {
   display: none;
 }
 
