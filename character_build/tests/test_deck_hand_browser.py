@@ -1,0 +1,144 @@
+"""Exercise the hand of option cards in a browser at phone and desktop widths."""
+
+import re
+
+import pytest
+
+from character_build.models import CharacterChoice
+from character_build.tests import effect_factories as factories
+from character_build.tests.test_deck_hand import (
+    _pick_url,
+    one_pick,  # noqa: F401
+    skills,  # noqa: F401
+)
+from character_build.tests.test_numbers import hero  # noqa: F401
+
+pytestmark = [pytest.mark.story("U940"), pytest.mark.story("U941"), pytest.mark.browser]
+
+
+def _card(page, name):
+    return page.locator(".wm-option-card", has_text=name)
+
+
+def _open(pw, live_server, session_id, width, path):
+    browser = pw.chromium.launch()
+    context = browser.new_context(viewport={"width": width, "height": 844})
+    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+    page = context.new_page()
+    page.goto(live_server.url + path)
+    return browser, page
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_pick_one_card(
+    width,
+    transactional_db,
+    live_server,
+    club,
+    character,
+    player,
+    login,
+    one_pick,  # noqa: F811
+):
+    from playwright.sync_api import expect, sync_playwright
+
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser, page = _open(
+            pw, live_server, session_id, width, _pick_url(club, character, one_pick)
+        )
+        try:
+            button = page.locator("[data-hand-submit]")
+            expect(button).to_have_text("Pick a card")
+            expect(button).to_be_disabled()
+            _card(page, "History").click()
+            expect(button).to_have_text("Confirm")
+            _card(page, "Athletics").click()
+            expect(_card(page, "History").locator("input")).not_to_be_checked()
+            button.click()
+            page.wait_for_url("**/choices/cards/done/")
+        finally:
+            browser.close()
+    assert CharacterChoice.objects.get().skill == "athletics"
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_pick_several_with_countdown_and_keys(
+    width,
+    transactional_db,
+    live_server,
+    club,
+    character,
+    player,
+    login,
+    skills,  # noqa: F811
+):
+    from playwright.sync_api import expect, sync_playwright
+
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser, page = _open(
+            pw, live_server, session_id, width, _pick_url(club, character, skills)
+        )
+        try:
+            button = page.locator("[data-hand-submit]")
+            boxes = page.locator(".wm-option-card__input")
+            expect(button).to_be_disabled()
+            boxes.nth(0).focus()
+            boxes.nth(0).press("ArrowRight")
+            expect(boxes.nth(1)).to_be_focused()
+            boxes.nth(1).press("ArrowLeft")
+            expect(boxes.nth(0)).to_be_focused()
+            boxes.nth(0).press("Space")
+            expect(button).to_have_text("Pick 2 more")
+            boxes.nth(1).locator("xpath=..").click()
+            expect(button).to_have_text("Pick 1 more")
+            boxes.nth(2).locator("xpath=..").click()
+            expect(button).to_have_text("Confirm")
+            expect(boxes.nth(3)).to_be_disabled()
+            boxes.nth(2).locator("xpath=..").click()
+            expect(boxes.nth(3)).to_be_enabled()
+            expect(button).to_have_text("Pick 1 more")
+            button.click()
+            page.wait_for_url(re.compile(r"/pick/$"))
+            expect(page.get_by_text("Pick 1 more").first).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_role("button", name="Undo").first.click()
+            page.wait_for_url(re.compile(r"/choices/cards/\d+/$"))
+        finally:
+            browser.close()
+    assert CharacterChoice.objects.count() == 1
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_pick_with_parts_shows_live_status(
+    width,
+    transactional_db,
+    live_server,
+    club,
+    hero,  # noqa: F811
+    player,
+    login,
+):
+    from playwright.sync_api import expect, sync_playwright
+
+    factories.asi_feat(club)
+    factories.tough(club)
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser, page = _open(
+            pw, live_server, session_id, width, _pick_url(club, hero, hero.slot_feature)
+        )
+        try:
+            page.wait_for_function("window.htmx !== undefined")
+            status = page.locator("#hand-status")
+            expect(status).to_have_attribute("aria-live", "polite")
+            _card(page, "Ability Score Improvement").click()
+            expect(page.get_by_label("Part 1 of 2")).to_be_visible()
+            expect(status).to_have_text("Choose both parts to see the result")
+            page.get_by_label("Part 1 of 2").select_option("strength")
+            page.get_by_label("Part 2 of 2").select_option("dexterity")
+            expect(status).to_contain_text("Strength 18 (+4) to 19 (+4)")
+        finally:
+            browser.close()
+    assert not CharacterChoice.objects.exists()

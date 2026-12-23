@@ -1,10 +1,15 @@
 {% extends "base.html" %}
-{% load accounts_tags %}
+{% load accounts_tags static %}
 {% block title %}{{ card.feature.name }} · Choices for {{ character.name }}{% endblock %}
+
+{% block extra_scripts %}{% if hand %}<script src="{% static 'js/choice_hand.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block content %}
 {% include "components/page_header.html" with title="Your choices" back_url=card_url back_label="Back to the card" subtitle=card.feature.name %}
 <div class="wm-choices">
+  {% if hand %}
+  {% include "character_build/_pick_hand.html" %}
+  {% else %}
   {% include "components/form_error_summary.html" %}
   {% if block_reason %}
   {% include "components/alert.html" with level="warning" title="You cannot make choices now" text=block_reason %}
@@ -33,6 +38,7 @@
   {% include "components/save_bar_close.html" %}
   {% endif %}
   </form>
+  {% endif %}
   {% endif %}
 </div>
 {% endblock %}
