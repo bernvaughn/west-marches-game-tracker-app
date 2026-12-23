@@ -131,9 +131,17 @@ def status_of_badge(text: str) -> str:
     return (text or "").strip().lower()
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def coins_to_cp(text: str) -> int | None:
     """Copper value of a coin text such as "12 gp 3 sp"; None when there is no coin."""
-    parts = COINS_RE.findall(text or "")
+    parts = COINS_RE.findall(short_units(text))
     if not parts:
         return None
     return sum(int(n.replace(",", "")) * CP_PER[unit] for n, unit in parts)

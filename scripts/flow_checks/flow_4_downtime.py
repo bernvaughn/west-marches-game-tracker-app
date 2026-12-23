@@ -131,11 +131,19 @@ SHEET_DT_JS = """() => {
 }"""
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if unreadable."""
     total = 0
     for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", part.strip().lower())
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
         if not match:
             return None
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
@@ -1072,6 +1080,7 @@ def normalize(text: str) -> str:
 
 def reward_delta(reward: str) -> tuple[int, dict[str, int]]:
     """Read the Bakery table's coin and item quantities."""
+    reward = short_units(reward)
     parts = reward.split(", ")
     coins = re.findall(r"\b\d+ (?:cp|sp|gp|pp)\b", parts[0]) if " x " not in parts[0] else []
     items = {}

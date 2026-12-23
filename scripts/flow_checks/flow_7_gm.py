@@ -98,8 +98,16 @@ COIN_RE = re.compile(r"COINS\s*([\d,]+) gp", re.I)
 # -- pure helpers -----------------------------------------------------------
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def money(text: str) -> int | None:
-    m = COIN_RE.search(text)
+    m = COIN_RE.search(short_units(text))
     return int(m.group(1).replace(",", "")) if m else None
 
 

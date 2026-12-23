@@ -1,5 +1,7 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_3_quest.py."""
 
+import pytest
+
 from scripts.flow_checks.flow_3_quest import (
     coin_texts_equal,
     fanfare_title,
@@ -68,3 +70,13 @@ def test_fanfare_title_single_and_multi():
         fanfare_title(["Maps for the Cartographer", "Torches for the Watch"])
         == "Quests complete: Maps for the Cartographer, Torches for the Watch"
     )
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    from scripts.flow_checks.flow_3_quest import coin_texts_equal, parse_coins
+
+    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
+        assert parse_coins([text]) == 6000
+    assert coin_texts_equal("60 gpgold pieces", "6,000 cpcopper pieces")
+    assert not coin_texts_equal("60 gpgold pieces", "5 gpgold pieces")

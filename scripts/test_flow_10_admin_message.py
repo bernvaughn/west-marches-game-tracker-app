@@ -1,5 +1,7 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_10_admin_message.py."""
 
+import pytest
+
 from scripts.flow_checks.flow_10_admin_message import (
     approvals_count,
     coins_to_cp,
@@ -70,3 +72,13 @@ def test_approvals_count_reads_the_badge():
     assert approvals_count("<button>Approvals</button>") is None
     assert approvals_count("") is None
     assert approvals_count(None) is None
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    from scripts.flow_checks.flow_10_admin_message import coins_to_cp
+
+    expected = coins_to_cp("49 gp 9 sp")
+    assert expected == 4990
+    assert coins_to_cp("49 gpgold pieces 9 spsilver pieces") == expected
+    assert coins_to_cp("49 gp\ngold pieces 9 sp\nsilver pieces") == expected
