@@ -1177,6 +1177,7 @@ Next round: 210
 | U1026 | GM sees the table roster | [round-207-gm-table-roster.md](round-207-gm-table-roster.md) |
 | U1027 | GM tracks turn order and hit points on the roster | [round-207-gm-table-roster.md](round-207-gm-table-roster.md) |
 | U1028 | GM prints the table roster on one page | [round-207-gm-table-roster.md](round-207-gm-table-roster.md) |
+| U1029 | The demo has characters with chosen spells | [round-208-demo-spell-picks.md](round-208-demo-spell-picks.md) |
 | U1037 | Attacks on the character sheet and the table sheet | [round-209-print-and-the-table.md](round-209-print-and-the-table.md) |
 | U1038 | Weapon and armour facts on item and loot cards | [round-209-print-and-the-table.md](round-209-print-and-the-table.md) |
 | U1039 | A printed table sheet ends without a near-empty page | [round-209-print-and-the-table.md](round-209-print-and-the-table.md) |
@@ -1409,6 +1410,7 @@ Next round: 210
 - [round-205-whats-new-since-joining.md](round-205-whats-new-since-joining.md): Round 205: What's new counts from the join day (2026-12-23)
 - [round-206-downtime-popup-fit.md](round-206-downtime-popup-fit.md): Round 206: the downtime pop-up fits (2026-12-23)
 - [round-207-gm-table-roster.md](round-207-gm-table-roster.md): Round 207: GM table roster (2026-12-23)
+- [round-208-demo-spell-picks.md](round-208-demo-spell-picks.md): Round 208: Demo spell picks (2026-12-23)
 - [round-209-print-and-the-table.md](round-209-print-and-the-table.md): Round 209: Print and the table (2026-12-23)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
