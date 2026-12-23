@@ -569,6 +569,7 @@ EXCLUDED = {
     "spell_admin:grant_add": "POST only.",
     "spell_admin:grant_remove": "POST only.",
     "spells:remove": "POST only.",
+    "spells:swap": "Needs a spell swap offer; part 3 adds the screenshot.",
     "play_tracker:act": "POST only.",
     "play_tracker:notes": "POST only.",
     "play_tracker:rename": "POST only.",
