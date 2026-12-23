@@ -51,7 +51,7 @@ def _core(cls, die, saves, skills, weapons, armor):
     )
 
 
-def _epic_boon():
+def _epic_boon(recommended_pick):
     return SrdFeature(
         "Epic Boon",
         19,
@@ -59,6 +59,7 @@ def _epic_boon():
         choice_kind="feat",
         choice_count=1,
         choice_from=("epic_boon",),
+        recommended_pick=recommended_pick,
     )
 
 
@@ -351,7 +352,7 @@ SORCERER = SrdClass(
             17,
             "Gain two more Metamagic options. Swap one option on each level up.",
         ),
-        _epic_boon(),
+        _epic_boon("Boon of Dimensional Travel"),
         SrdFeature(
             "Arcane Apotheosis",
             20,
@@ -550,7 +551,7 @@ WARLOCK = SrdClass(
             uses_count=1,
             recharge="long",
         ),
-        _epic_boon(),
+        _epic_boon("Boon of Fate"),
         SrdFeature(
             "Eldritch Master",
             20,
@@ -690,7 +691,7 @@ WIZARD = SrdClass(
             "Choose a level 1 and a level 2 spell in your spellbook with an action casting "
             "time. Always have them prepared and cast them at lowest level without a slot.",
         ),
-        _epic_boon(),
+        _epic_boon("Boon of Spell Recall"),
         SrdFeature(
             "Signature Spells",
             20,
