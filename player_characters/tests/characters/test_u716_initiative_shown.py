@@ -64,7 +64,10 @@ def box_values(html):
 
 def table_sheet_initiative(html):
     """The Initiative number on the table sheet."""
-    match = re.search(r"<li><span>Initiative</span> <strong>(.*?)</strong></li>", html)
+    match = re.search(
+        r"<li><span>Initiative\s*(?:<span.*?</span></span>)?\s*</span> <strong>(.*?)</strong></li>",
+        html,
+    )
     return {"Initiative": match.group(1).strip()}
 
 

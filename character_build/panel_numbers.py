@@ -13,6 +13,12 @@ from . import numbers
 from .adjustments import can_adjust
 
 COMBAT = ["ac", "max_hp", "passive_perception", "initiative"]
+COMBAT_EXPLAIN = {
+    "ac": "ac",
+    "max_hp": "hp",
+    "passive_perception": "passive_perception",
+    "initiative": "initiative",
+}
 
 
 def adjust_url(club_slug, pk, number):
@@ -118,9 +124,12 @@ def context(request, character):
         for key in keys:
             number = all_numbers.get(key)
             if number is not None:
-                out.append(
-                    working(number, adjust_url(club_slug, character.pk, number) if allowed else "")
+                row = working(
+                    number, adjust_url(club_slug, character.pk, number) if allowed else ""
                 )
+                if key[0] in COMBAT_EXPLAIN and not key[1]:
+                    row["explain"] = COMBAT_EXPLAIN[key[0]]
+                out.append(row)
         return out
 
     abilities = [("ability", key) for key, _short, _label in rules.ABILITIES]
@@ -135,12 +144,17 @@ def context(request, character):
     return {
         "character": character,
         "groups": [
-            {"title": "Ability scores", "numbers": build(abilities), "link": link},
+            {
+                "title": "Ability scores",
+                "numbers": build(abilities),
+                "link": link,
+                "explain": "ability_score",
+            },
             {
                 "title": "Combat",
                 "numbers": [
                     *build(combat),
-                    speed_working(character),
+                    {**speed_working(character), "explain": "speed"},
                     *_species_movement(character),
                 ],
             },

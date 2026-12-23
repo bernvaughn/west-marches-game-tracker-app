@@ -1,5 +1,6 @@
 """Tests for the print_session_pack view and modal."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -429,7 +430,10 @@ def test_pack_holds_the_table_sheet_of_the_page(login, club, player):
         start = html.index('<article class="wm-table-sheet">')
         return html[start : html.index("</article>", start)]
 
-    assert sheet_html(body) == sheet_html(page)
+    def plain(html):
+        return re.sub(r"wm-explain-[a-z_]+-[0-9a-f]{8}", "ID", sheet_html(html))
+
+    assert plain(body) == plain(page)
 
 
 @pytest.mark.story("S10")

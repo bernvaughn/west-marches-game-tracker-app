@@ -1,5 +1,5 @@
-<section class="wm-sheet-box wm-sheet-full wm-sheet-hp" aria-labelledby="sheet-hp">
-  <h2 class="wm-sheet-box-title" id="sheet-hp">Hit points</h2>
+{% load explain %}<section class="wm-sheet-box wm-sheet-full wm-sheet-hp" aria-labelledby="sheet-hp">
+  <h2 class="wm-sheet-box-title" id="sheet-hp">Hit points {% explain "hp" %}</h2>
   {% include "character_build/_number_working.html" with w=working number_heading="h3" %}
   {% if hand_count %}<p class="small text-muted mb-1">Levels in the hand-entered number: {{ hand_count }}.</p>{% endif %}
   {% if rows %}

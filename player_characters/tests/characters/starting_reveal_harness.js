@@ -1,7 +1,9 @@
 /* Behaviour harness for static/js/starting_reveal.js.
-   Runs both reveal scripts against a tiny fake DOM with a fake clock, then
-   plays one scenario and prints the final state as JSON.
-   Usage: node starting_reveal_harness.js <static_dir> <scenario> <reduced 0|1>
+   Runs the script against a tiny fake DOM with a fake clock and a fake
+   container_fanfare.js button (data-wm-fanfare-state), then plays one
+   scenario and prints the final state as JSON.
+   Usage: node starting_reveal_harness.js <static_dir> <scenario> <reduced 0|1> [option]
+   Options: noadvance, done-before, no-button; "render" takes a JSON list of amounts.
  */
 "use strict";
 var fs = require("fs");
@@ -11,7 +13,8 @@ var vm = require("vm");
 var staticDir = process.argv[2];
 var scenario = process.argv[3];
 var reduced = process.argv[4] === "1";
-var noAdvance = process.argv[5] === "noadvance";
+var option = process.argv[5];
+var noAdvance = option === "noadvance";
 
 // ---- fake clock (setTimeout + requestAnimationFrame share one queue) ----
 var now = 0;
@@ -136,15 +139,20 @@ var root = new El({
 if (noAdvance) root.attrs["data-auto-advance"] = "false";
 var list = new El({ "data-wm-reveal": "" }, root);
 ["+1 Backpack", "+2 Rations", "+1 Rope"].forEach(function (t) {
-  var li = new El({ "data-wm-reveal-item": "" }, list);
-  li.textContent = t;
+  var li = new El({ "data-wm-reveal-item": "", "data-wm-announce": t }, list);
+  li.textContent = "icon " + t.slice(3);
 });
-var coinsBlock = new El({ "data-wm-coins": "" }, root);
-var coinsDisplay = new El({ "data-wm-coins-display": "" }, coinsBlock);
-coinsDisplay.textContent = "15 gp";
 var live = new El({ "data-wm-live": "" }, root);
-var replay = new El({ "data-wm-replay": "" }, root);
-replay.hidden = true;
+// The sheet script still renders coins; the render scenario drives it.
+var coinsDisplay = new El({ "data-wm-coins-display": "" }, doc);
+var button = option === "no-button" ? null : new El({ "data-wm-fanfare-replay": "" }, root);
+if (button && option === "done-before") button.attrs["data-wm-fanfare-state"] = "done";
+if (button && option !== "done-before") button.attrs["data-wm-fanfare-state"] = "running";
+var observers = [];
+function setState(state) {
+  button.attrs["data-wm-fanfare-state"] = state;
+  observers.slice().forEach(function (fn) { fn([]); });
+}
 var docListeners = new Listeners();
 doc.addEventListener = function (t, fn) { docListeners.add(t, fn); };
 
@@ -162,6 +170,10 @@ var sandbox = {
   requestAnimationFrame: function (fn) { return schedule(fn, 16, true); },
   matchMedia: function () { return mq; },
   location: { assign: function (u) { navigations.push(u); } },
+  MutationObserver: function (fn) {
+    observers.push(fn);
+    this.observe = function () {};
+  },
   Array: Array,
   parseInt: parseInt,
   isNaN: isNaN,
@@ -174,77 +186,69 @@ vm.createContext(sandbox);
 docListeners.fire("DOMContentLoaded", {});
 
 function snapshot() {
-  return {
-    revealed: root.querySelectorAll("[data-wm-reveal-item]").map(function (li) {
-      return li.classList.contains("is-revealed");
-    }),
-    armed: root.classList.contains("wm-reveal--armed"),
-    coinsHidden: coinsBlock.hidden,
-    coinsText: coinsDisplay.textContent,
-    coinsVisible: visibleText(coinsDisplay),
-    coinsUnits: coinsDisplay.all().filter(function (e) { return e.tag === "abbr"; }).map(function (e) {
-      return { unit: e.children[0].textContent, title: e.attrs.title, hidden: e.children[1].textContent };
-    }),
-    live: live.textContent,
-    replayHidden: replay.hidden,
-    navigations: navigations.slice(),
-  };
+  return { live: live.textContent, navigations: navigations.slice() };
 }
 
 var result = {};
 switch (scenario) {
   case "first-play":
     result.start = snapshot();
-    advance(1300);
-    result.midCoins = snapshot();
+    advance(1000);
+    setState("done");
+    result.done = snapshot();
     advance(2000);
-    result.end = snapshot();
+    result.before = snapshot();
     advance(1000);
     result.after = snapshot();
     advance(5000);
     result.later = snapshot();
     break;
-  case "replay":
-    advance(4000);
-    replay.click();
-    result.afterClick = snapshot();
-    advance(4000);
-    result.end = snapshot();
-    break;
-  case "replay-during-coins":
-    advance(2500); // items shown, coins mid count-up
-    replay.click();
-    advance(1500); // old count-up would have ended by now
-    result.mid = snapshot();
-    advance(3000);
-    result.end = snapshot();
-    break;
-  case "click-item-during-play":
+  case "click-before-done":
     advance(100);
     root.querySelector("[data-wm-reveal-item]").click();
+    setState("done");
     advance(8000);
     result.end = snapshot();
     break;
-  case "tab-hidden-during-play":
+  case "click-after-done":
+    setState("done");
+    advance(1000);
+    root.querySelector("[data-wm-reveal-item]").click();
+    advance(5000);
+    result.end = snapshot();
+    break;
+  case "tab-hidden":
     advance(100);
     doc.hidden = true;
     docListeners.fire("visibilitychange", {});
     doc.hidden = false;
     docListeners.fire("visibilitychange", {});
+    setState("done");
     advance(8000);
     result.end = snapshot();
     break;
-  case "click-after-finish":
-    advance(4000);
-    root.querySelector("[data-wm-reveal-item]").click();
+  case "replay":
+    setState("done");
+    advance(1000);
+    button.click(); // the engine would set "running"
+    setState("running");
+    result.running = snapshot();
     advance(5000);
+    result.stayed = snapshot();
+    setState("done");
+    advance(3000);
     result.end = snapshot();
     break;
   case "reduced-motion-turned-on":
     advance(100);
     mq.matches = true;
     mqListeners.fire("change", { matches: true });
+    setState("done");
     advance(8000);
+    result.end = snapshot();
+    break;
+  case "setup-after-done":
+    advance(3000);
     result.end = snapshot();
     break;
   case "render":
@@ -252,6 +256,10 @@ switch (scenario) {
     result.renders = JSON.parse(process.argv[5]).map(function (cp) {
       sandbox.wmRenderCoins(coinsDisplay, cp);
       return coinsDisplay.textContent;
+    });
+    result.visible = visibleText(coinsDisplay);
+    result.units = coinsDisplay.all().filter(function (e) { return e.tag === "abbr"; }).map(function (e) {
+      return { unit: e.children[0].textContent, title: e.attrs.title, hidden: e.children[1].textContent };
     });
     break;
   default:

@@ -21,6 +21,10 @@
         <div class="pe-5">
           <span class="mb-1 d-inline-block">{% if notice.kind == "generic" %}{% include "components/badge.html" with status="info" text="Update" %}{% else %}{% include "components/badge.html" with status="info" text=notice.get_kind_display %}{% endif %}</span>
           <div class="small">{{ notice.text }}</div>
+          {% if notice.moment_kind %}
+          {% url 'rewards:reward_moment' club.slug notice.pk as moment_url %}
+          <a class="btn btn-sm btn-outline-primary mt-1" href="{{ moment_url }}" hx-get="{{ moment_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>See reward</a>
+          {% endif %}
         </div>
         <button
           type="button"

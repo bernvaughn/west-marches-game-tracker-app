@@ -8,6 +8,7 @@ from accounts.models import Membership
 from character_options.kinds import KINDS
 from character_options.models import CustomValueReview, OptionFeature
 from character_options.services import create_option, match_option
+from core.request_memo import memo
 from player_characters import classes
 from player_characters.models import Character, CharacterAddedClass
 from player_items.models import PlayerNotice
@@ -91,6 +92,11 @@ def options_needing_features(club):
 
 
 def pending_total(club):
+    """Count pending groups and options, once for each request."""
+    return memo(("pending_total", club.pk), lambda: _pending_total(club))
+
+
+def _pending_total(club):
     """Count pending groups and options needing features, with few queries."""
     kept = set(
         CustomValueReview.objects.for_club(club)

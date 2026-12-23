@@ -1,0 +1,29 @@
+<section id="component-option-stack" class="wm-section">
+  <h3>option_stack</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/option_stack.html" with label="Martial" count=10 noun="weapons" expanded=True controls="martial-group" %}{% endverbatim %}</pre>
+  <p class="text-muted">Screen 3: an opened stack. A stack is a button with <code>aria-expanded</code>.</p>
+  <div class="wm-card"><div class="wm-card-body">
+    <h4>Weapon Mastery</h4>
+    <form action="#">
+      <fieldset class="wm-fieldset">
+        <legend>Pick 3</legend>
+        <label for="stack-search" class="form-label">Search 21 weapons</label>
+        <input id="stack-search" type="search" class="form-control" placeholder="Search 21 weapons">
+        <p class="wm-choice-picked" aria-live="polite">Picked: {% include "components/badge.html" with status="success" text="Longsword" %}{% include "components/badge.html" with status="success" text="Shortbow" %}</p>
+        <div class="wm-option-stacks">
+          {% include "components/option_stack.html" with label="Simple" count=11 noun="weapons" controls="simple-group" %}
+          {% include "components/option_stack.html" with label="Martial" count=10 noun="weapons" expanded=True controls="martial-group" %}
+        </div>
+        <div id="martial-group" class="wm-option-hand wm-option-hand--short">
+          {% include "components/option_card.html" with type="checkbox" name="stack_weapon" value="longsword" label="Longsword" line="A balanced blade." rule="Sap" short=True checked=True %}
+          {% include "components/option_card.html" with type="checkbox" name="stack_weapon" value="shortbow" label="Shortbow" line="A light bow." rule="Vex" short=True checked=True %}
+          {% include "components/option_card.html" with type="checkbox" name="stack_weapon" value="battleaxe" label="Battleaxe" line="A heavy axe." rule="Topple" short=True %}
+          {% include "components/option_card.html" with type="checkbox" name="stack_weapon" value="rapier" label="Rapier" line="A fine thrusting sword." rule="Vex" short=True %}
+          {% include "components/option_card.html" with type="checkbox" name="stack_weapon" value="glaive" label="Glaive" line="A long pole blade." rule="Graze" short=True %}
+          {% include "components/option_card.html" with type="checkbox" name="stack_weapon" value="quarterstaff" label="Quarterstaff" line="A simple staff." rule="Topple" short=True %}
+          {% include "components/option_card.html" with type="checkbox" name="stack_weapon" value="heavy_crossbow" label="Crossbow, Heavy" line="A loaded bow that needs two hands and a long time to reload." rule="Push" %}
+        </div>
+      </fieldset>
+    </form>
+  </div></div>
+</section>

@@ -49,7 +49,7 @@ def test_strip_shows_reference_values(login, player, club, copy):
 
 def test_empty_speed_shows_a_dash(login, player, club, copy):
     html = _get(login, player, club, copy).content.decode()
-    assert "Speed</dt><dd>—</dd>" in html
+    assert re.search(r"Speed\s*(?:<span.*?</span></span>)?\s*</dt><dd>—</dd>", html, re.S)
 
 
 def test_six_tabs_and_track_opens_first(login, player, club, copy):

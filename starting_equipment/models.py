@@ -109,6 +109,8 @@ class StartingEquipmentClassLine(models.Model):
     quantity = models.PositiveIntegerField(default=1)
     is_choice = models.BooleanField(default=False)  # If true, player picks one from a group
     choice_group = models.CharField(max_length=50, blank=True)  # Groups mutually exclusive choices
+    choice_option = models.CharField(max_length=50, blank=True, default="", db_default="")
+    coins_cp = models.PositiveIntegerField(default=0, db_default=0)
 
     objects = ClubScopedManager()
 
@@ -177,6 +179,8 @@ class StartingEquipmentBackgroundLine(models.Model):
     quantity = models.PositiveIntegerField(default=1)
     is_choice = models.BooleanField(default=False)
     choice_group = models.CharField(max_length=50, blank=True)
+    choice_option = models.CharField(max_length=50, blank=True, default="", db_default="")
+    coins_cp = models.PositiveIntegerField(default=0, db_default=0)
 
     objects = ClubScopedManager()
 

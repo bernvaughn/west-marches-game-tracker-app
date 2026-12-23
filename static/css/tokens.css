@@ -169,6 +169,8 @@
   font-family: "IM Fell English SC"; font-style: normal; font-weight: 400; font-display: swap;
   src: url("../fonts/im-fell-english-sc-latin-400-normal.woff2") format("woff2");
 }
+/* U1025: coin units on the always-dark board, 4.5:1 or more in both themes. */
+:root { --wm-board-coin-gp: rgb(227 181 62); --wm-board-coin-sp: rgb(191 195 202); --wm-board-coin-cp: rgb(220 150 98); }
 :root { --wm-font-wordmark: "IM Fell English SC", var(--wm-font-heading); }
 .wm-wordmark { font-family: var(--wm-font-wordmark); font-weight: 400; letter-spacing: .02em; }
 
