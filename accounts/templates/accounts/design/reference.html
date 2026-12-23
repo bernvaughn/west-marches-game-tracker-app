@@ -275,6 +275,25 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <p class="text-muted">The palette is always present in the DOM but hidden with <code>x-show</code>. It indexes <code>.wm-menu-link</code> elements from the side menu.</p>
 </section>
 
+<section id="component-reward-card" class="wm-section">
+  <h3>Reward card</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/reward_card.html" with item=item qty=3 %}
+{% include "components/reward_card.html" with coins_cp=1525 %}{% endverbatim %}</pre>
+  <div data-fanfare>
+    <div data-wm-reveal>
+      <ul class="wm-reward-grid">
+        {% include "components/reward_card.html" with name="Rope" symbol="🪢" qty=3 tier="plain" %}
+        {% include "components/reward_card.html" with name="Potion of healing" symbol="🧪" qty=1 tier="glow" %}
+        {% include "components/reward_card.html" with name="Vorpal sword" symbol="🗡️" qty=1 tier="big" %}
+      </ul>
+    </div>
+    {% include "components/reward_card.html" with coins_cp=1525 %}
+    <div data-wm-fanfare-controls></div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+  {% include "player_characters/characters/_fanfare_assets.html" %}
+</section>
+
 <section id="component-icon" class="wm-section">
   <h3>icon</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/icon.html" with name="plus-lg" label="Add" %}{% endverbatim %}</pre>
