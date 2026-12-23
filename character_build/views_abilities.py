@@ -44,7 +44,7 @@ def _wants_confirm(post):
 
 
 def _error_summary(form):
-    """List the errors of a bound form for the summary box. Two or more errors only."""
+    """List the errors of a bound form for the summary box."""
     if form is None or not form.is_bound or not form.errors:
         return []
     items = [
@@ -53,7 +53,7 @@ def _error_summary(form):
         if name in form.errors
     ]
     items += [(message, "#abilities-form") for message in form.non_field_errors()]
-    return items if len(items) >= 2 else []
+    return items
 
 
 def _stored(character):
