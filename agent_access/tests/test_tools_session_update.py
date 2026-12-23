@@ -3,7 +3,7 @@
 import pytest
 from django.utils import timezone
 
-from accounts.models import Membership
+from accounts.models import Membership, User
 from agent_access.mcp.server import AgentContext, ToolError
 from agent_access.mcp.tools_describe import describe_mcp
 from agent_access.mcp.tools_session_update import SessionCharacterLine, propose_session_update
@@ -92,14 +92,14 @@ def test_second_pending_is_refused(gm_ctx, session, hero):
 
 
 def test_access_refusals(gm_ctx, session, hero, club, other_club, player, other_player):
-    other_gm = Membership.objects.filter(club=club, is_game_master=True).first().user
+    other_gm = User.objects.create_user("gm2@example.com", password="pw", display_name="GM2")
+    Membership.objects.create(user=other_gm, club=club, is_game_master=True)
     table = SessionTable.objects.create(session=session, gm=other_player)
     with pytest.raises(ToolError, match="cannot run"):
         _propose(_ctx(player, club), session, hero)
     other_gm_ctx = _ctx(other_gm, club)
-    if other_gm != gm_ctx.user:
-        with pytest.raises(ToolError, match="cannot run"):
-            _propose(other_gm_ctx, session, hero, table_id=table.pk)
+    with pytest.raises(ToolError, match="cannot run"):
+        _propose(other_gm_ctx, session, hero, table_id=table.pk)
     other = PlaySession.objects.create(club=club, title="B", starts_at=timezone.now())
     foreign_table = default_table(other)
     with pytest.raises(ToolError, match="No table"):
