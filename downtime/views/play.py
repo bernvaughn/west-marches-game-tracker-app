@@ -1,7 +1,7 @@
 """Downtime play views: list live actions, spend points, show the result."""
 
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
@@ -10,6 +10,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.http import require_POST
 
+from accounts.features import feature_enabled
 from accounts.htmx import htmx_or_redirect, is_htmx, render_modal_or_page, set_hx_headers
 from accounts.mixins import (
     CharacterContextMixin,
@@ -17,7 +18,7 @@ from accounts.mixins import (
     ClubScopedMixin,
     PermissionMixin,
 )
-from accounts.permissions import club_member_required
+from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.plan_limits import plan_allows
 from downtime import services
 from downtime.models import AdventureRun, DowntimeAction, DowntimeResult
@@ -25,6 +26,7 @@ from downtime.views.adventure import ContinueAdventureView, StartAdventureView
 from downtime.wheel import wheel_payload
 from ledger import services as ledger_services
 from player_characters import life
+from player_characters.access import owns_character
 
 COST_CHOICES = ("1", "2", "3+")
 TYPE_CHOICES = ("adventure", "simple")
@@ -109,6 +111,36 @@ def _result_response(request, res, spin=False):
 def _back_to_play(request):
     url = reverse("downtime:play", args=[request.club.slug])
     return htmx_or_redirect(request, url)
+
+
+def _earn_hint(request, character):
+    """Say how to earn points: the RSVP award and the first payable session, or None."""
+    from play_sessions.models import PlayerRSVP
+    from play_sessions.rsvp_awards import payable_sessions, rsvp_points_for
+
+    club = request.club
+    if character is None or request.membership is None:
+        return None
+    if not feature_enabled(club, "sessions") or not feature_enabled(club, "downtime"):
+        return None
+    points = rsvp_points_for(club)
+    if points <= 0:
+        return None
+    session = (
+        payable_sessions(club, timezone.now())
+        .annotate(
+            answered=Exists(
+                PlayerRSVP.objects.filter(session=OuterRef("pk"), member=request.membership)
+            )
+        )
+        .order_by("starts_at", "pk")
+        .first()
+    )
+    if session is None:
+        return {"points": points, "session": None}
+    if session.answered:
+        return None
+    return {"points": points, "session": session}
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -243,6 +275,15 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "has_filters": bool(costs or types or avails),
             "is_htmx": is_htmx(request),
             "adventures_allowed": plan_allows(request.club, "adventures"),
+            "earn_hint": None if is_htmx(request) else _earn_hint(request, character),
+            "can_request_points": bool(
+                character is not None
+                and owns_character(request.user, character)
+                and not (
+                    is_club_admin(request.user, request.club)
+                    or is_game_master(request.user, request.club)
+                )
+            ),
         }
         return render_modal_or_page(
             request,

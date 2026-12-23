@@ -1,0 +1,3 @@
+summary = "The Downtime page now says how to earn downtime points, and links to the point request when you are short."
+audience = "everyone"
+stories = ["U920"]
