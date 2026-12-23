@@ -3,8 +3,8 @@
    Context: container, rows, error, coins_cp.
    Context also: purse_cp, purse_before_cp (purse total after and before).
    container_fanfare.js owns the reveal, the Skip/Replay button and the sound switch.
-   S1 adds data-fanfare container with container icon for S2 animation.
-   S1 adds the coin block inside [data-fanfare], next to [data-wm-reveal].
+   [data-fanfare-stage] holds the large container symbol; the engine shakes and opens it,
+   then deals the reward cards (components/reward_card.html) and the coins card.
 {% endcomment %}
 {% load coins %}
 <div data-wm-open-result>
@@ -21,24 +21,19 @@
   decorative icon/wheels below, not on the whole fanfare: the live region
   and coin text inside it must reach assistive technology.{% endcomment %}
   <div data-fanfare data-container-icon="{{ container.symbol|default:'📦' }}">
-    <span class="wm-fanfare-container-icon" aria-hidden="true">{{ container.symbol|default:'📦' }}</span>
+    <div class="wm-fanfare-stage" data-fanfare-stage aria-hidden="true"><span class="wm-fanfare-container-icon">{{ container.symbol|default:'📦' }}</span></div>
     <div data-wm-reveal>
       {% if rows %}
-        <ul>
+        <ul class="wm-reward-grid">
         {% for row in rows %}
-          <li data-wm-reveal-item>+{{ row.qty }} {% include "items/_item_name.html" with item=row.item %}</li>
+          {% include "components/reward_card.html" with item=row.item qty=row.qty coins_cp=0 %}
         {% endfor %}
         </ul>
       {% elif not coins_cp %}
         <p class="wm-sheet-note">Nothing was inside.</p>
       {% endif %}
     </div>
-    {% if coins_cp %}
-    <div data-wm-coins data-wm-coins-cp="{{ coins_cp }}" data-wm-coin-parts='{{ coins_cp|coin_parts_json }}' data-wm-coins-announce="You received {{ coins_cp|coins_text }}.">
-      <p data-wm-coins-text>+{{ coins_cp|coins_text }}</p>
-      <div data-wm-coin-wheels aria-hidden="true"></div>
-    </div>
-    {% endif %}
+    {% if coins_cp %}{% include "components/reward_card.html" with coins_cp=coins_cp %}{% endif %}
     {% if coins_cp and purse_cp is not None %}
     <p class="wm-open-purse" data-wm-purse data-wm-purse-announce="Your purse now holds {{ purse_cp|coins_text }}.">Purse <span>{{ purse_before_cp|coins_text|default:"0 cp" }}</span> <span aria-hidden="true">→</span><span class="visually-hidden"> now </span> <strong class="wm-open-purse__after">{{ purse_cp|coins_text }}</strong> <span class="wm-open-purse__mark" aria-hidden="true">▲</span></p>
     {% endif %}

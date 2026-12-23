@@ -280,7 +280,7 @@ def test_fanfare_replay_does_not_post(transactional_db, live_server):
 
         # Track network requests
         post_requests = []
-        page.on("request", lambda req: post_requests.append(req) if req.method == "POST" else None)
+        page.on("request", lambda req: post_requests.append(req))
 
         try:
             page.goto(live_server.url + detail_url)
@@ -301,23 +301,22 @@ def test_fanfare_replay_does_not_post(transactional_db, live_server):
                 f'getComputedStyle(document.querySelector("{REVEAL_ITEMS}")).opacity === "1"',
             )
 
-            # Clear any requests made during initial load/animation
-            post_requests.clear()
-
             # The reveal ends and the one button reads Replay
             replay_btn = page.locator(REPLAY_BUTTON)
             replay_btn.wait_for(timeout=5000)
             _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
-            replay_btn.click()
 
-            # Wait for replay animation to complete
-            _wait_for(
-                page,
-                f'getComputedStyle(document.querySelector("{REVEAL_ITEMS}")).opacity === "1"',
+            # Count every request (any method) from here on
+            post_requests.clear()
+            replay_btn.click()
+            _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Skip"')
+            _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
+            assert page.locator("[data-fanfare]").evaluate(
+                "el => el.classList.contains('wm-fanfare--opened')"
             )
 
-            # Assert no POST requests were made during replay
-            assert len(post_requests) == 0, f"Replay made {len(post_requests)} POST request(s)"
+            # Assert no request of any kind was made during replay
+            assert len(post_requests) == 0, f"Replay made {len(post_requests)} request(s)"
 
         finally:
             browser.close()
@@ -539,5 +538,157 @@ def test_open_result_phone_layout_and_skip(transactional_db, live_server):
             assert page.locator(REPLAY_BUTTON).text_content().strip() in ("Skip", "Replay")
             page.locator(REPLAY_BUTTON).click()
             _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
+        finally:
+            browser.close()
+
+
+def _seed_pack(item_count=1, big=False):
+    """Seed one pack; return the session cookie and the detail URL."""
+    _seed_demo()
+    user = User.objects.get(email="bob@example.com")
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Tilda Brightwater")
+    session_id = _session_id(user)
+    container = make_container(character.club, "Test Pack")
+    container.symbol = "🎁"
+    container.save()
+    for n in range(item_count):
+        item = Item.objects.create(
+            club=character.club,
+            name=f"Long named treasure number {n} of the deep vault",
+            symbol="⚔️",
+            value_cp=100,
+            rarity="legendary" if big and n == 0 else "",
+        )
+        add_slot(container, [(item, 1, 1, 1)], chance_pct=100, position=n)
+    record(character, "award", [Line(item=container, quantity=1)], actor=character.owner.user)
+    detail_url = reverse(
+        "characters:detail", kwargs={"club_slug": DEMO_CLUB_SLUG, "pk": character.pk}
+    )
+    return session_id, detail_url
+
+
+def _open_pack(pw, live_server, seeded, viewport, reduced_motion=None):
+    """Open the seeded pack in the modal, return (browser, page)."""
+    session_id, detail_url = seeded
+    browser = pw.chromium.launch()
+    options = {"viewport": viewport}
+    if reduced_motion:
+        options["reduced_motion"] = reduced_motion
+    context = browser.new_context(**options)
+    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+    page = context.new_page()
+    page.goto(live_server.url + detail_url)
+    page.wait_for_load_state("networkidle")
+    page.locator('[data-wm-tab-key="inventory"]').click()
+    pack_row = page.locator('tr:has-text("Test Pack")')
+    pack_row.wait_for()
+    pack_row.locator(".wm-row-menu-toggle").click()
+    pack_row.locator('.wm-row-menu button:has-text("Open")').click()
+    page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
+    return browser, page
+
+
+@pytest.mark.browser
+@pytest.mark.story("U974")
+def test_stage_shakes_then_opens_before_cards_deal(transactional_db, live_server):
+    """The stage shakes with cards hidden, then opens; the big card ends last."""
+    from playwright.sync_api import sync_playwright
+
+    seeded = _seed_pack(3, big=True)
+    with sync_playwright() as pw:
+        browser, page = _open_pack(pw, live_server, seeded, {"width": 1280, "height": 800})
+        try:
+            _wait_for(page, "!!document.querySelector('[data-fanfare].wm-fanfare--shake')", 3)
+            assert page.evaluate(
+                "Array.from(document.querySelectorAll('[data-wm-reveal-item]'))"
+                ".every(el => getComputedStyle(el).opacity === '0')"
+            )
+            _wait_for(page, "!!document.querySelector('[data-fanfare].wm-fanfare--opened')", 3)
+            _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
+            delays = page.evaluate(
+                "Array.from(document.querySelectorAll('[data-wm-reveal-item]'))"
+                ".map(el => el.getAttribute('data-wm-rarity'))"
+            )
+            assert delays[0] == "big"
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U974")
+def test_skip_during_shake_shows_final_state(transactional_db, live_server):
+    from playwright.sync_api import sync_playwright
+
+    seeded = _seed_pack(3)
+    with sync_playwright() as pw:
+        browser, page = _open_pack(pw, live_server, seeded, {"width": 1280, "height": 800})
+        try:
+            _wait_for(page, "!!document.querySelector('[data-fanfare].wm-fanfare--shake')", 3)
+            page.locator(REPLAY_BUTTON).click()
+            _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
+            assert page.evaluate(
+                "document.querySelector('[data-fanfare]').classList.contains('wm-fanfare--opened')"
+                " && !document.querySelector('[data-fanfare]').classList.contains("
+                "'wm-fanfare--staging')"
+            )
+            assert page.evaluate(
+                "Array.from(document.querySelectorAll('[data-wm-reveal-item]'))"
+                ".every(el => getComputedStyle(el).opacity === '1')"
+            )
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U974")
+def test_reduced_motion_shows_everything_at_once(transactional_db, live_server):
+    from playwright.sync_api import sync_playwright
+
+    seeded = _seed_pack(3)
+    with sync_playwright() as pw:
+        browser, page = _open_pack(
+            pw, live_server, seeded, {"width": 1280, "height": 800}, reduced_motion="reduce"
+        )
+        try:
+            page.locator("[data-fanfare]").wait_for(timeout=5000)
+            assert page.evaluate(
+                "(function(){var f=document.querySelector('[data-fanfare]');"
+                "return f.classList.contains('wm-fanfare--opened')"
+                " && !f.classList.contains('wm-fanfare--armed')"
+                " && !f.classList.contains('wm-fanfare--staging');})()"
+            )
+            assert page.evaluate(
+                "Array.from(document.querySelectorAll('[data-wm-reveal-item]'))"
+                ".every(el => getComputedStyle(el).opacity === '1')"
+            )
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U974")
+def test_many_cards_fit_phone_modal_with_footer_in_view(transactional_db, live_server):
+    from playwright.sync_api import sync_playwright
+
+    seeded = _seed_pack(12)
+    with sync_playwright() as pw:
+        browser, page = _open_pack(pw, live_server, seeded, {"width": 390, "height": 844})
+        try:
+            _wait_for(page, f'document.querySelector("{REPLAY_BUTTON}").textContent === "Replay"')
+            metrics = page.evaluate(
+                "(function(){var b=document.querySelector('#app-modal .modal-body');"
+                "var m=document.querySelector('#app-modal .modal-content').getBoundingClientRect();"
+                "var s=document.querySelector('[data-fanfare-stage]').getBoundingClientRect();"
+                "var f=document.querySelector('#app-modal .modal-footer').getBoundingClientRect();"
+                "return {docW:document.documentElement.scrollWidth,"
+                "docC:document.documentElement.clientWidth,bodyW:b.scrollWidth,"
+                "bodyC:b.clientWidth,bodyH:b.scrollHeight,bodyCH:b.clientHeight,"
+                "stage:s.height,modal:m.height,footBottom:f.bottom,vh:innerHeight};})()"
+            )
+            assert metrics["docW"] <= metrics["docC"]
+            assert metrics["bodyW"] <= metrics["bodyC"]
+            assert metrics["bodyH"] > metrics["bodyCH"]
+            assert metrics["footBottom"] <= metrics["vh"] + 1
+            assert 0.25 <= metrics["stage"] / metrics["modal"] <= 0.40
         finally:
             browser.close()
