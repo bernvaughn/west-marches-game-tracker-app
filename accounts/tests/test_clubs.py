@@ -1,5 +1,6 @@
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Club, Membership, User
 from map.models import XPLevel
@@ -137,3 +138,24 @@ def test_switcher_site_admin_sees_all(site_admin, login, club, other_club):
     body = login(site_admin).get(reverse("club_home", args=["club-a"])).content.decode()
     assert reverse("club_home", args=["club-a"]) in body
     assert reverse("club_home", args=["club-b"]) in body
+
+
+@pytest.mark.story("U1016")
+@pytest.mark.parametrize("extra", [{}, {"confirm_existing": "1"}])
+def test_unconfirmed_admin_email_refused(site_admin, login, extra):
+    u = User.objects.create_user("boss@example.com", password="pw")
+    u.email_unconfirmed_since = timezone.now()
+    u.save(update_fields=["email_unconfirmed_since"])
+    r = _post(login(site_admin), **extra)
+    assert "not confirmed yet" in r.content.decode()
+    assert not Club.objects.filter(slug="club-c").exists()
+
+
+@pytest.mark.story("U1016")
+def test_unconfirmed_owner_email_refused(site_admin, login):
+    u = User.objects.create_user("own@example.com", password="pw")
+    u.email_unconfirmed_since = timezone.now()
+    u.save(update_fields=["email_unconfirmed_since"])
+    r = _post(login(site_admin), admin_email="new@example.com", owner_email="own@example.com")
+    assert "not confirmed yet" in r.content.decode()
+    assert not Club.objects.filter(slug="club-c").exists()
