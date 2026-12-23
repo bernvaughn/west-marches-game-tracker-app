@@ -18,8 +18,8 @@
   aria-label="Spin again">Spin again</button>
 {% endif %}
 {% endwith %}
-<button type="button" class="btn wm-chalk-button wm-sound-toggle" data-sound-toggle
-  aria-pressed="false" aria-label="Sound" title="Sound">🔇</button>
+<button type="button" class="btn wm-chalk-button" data-sound-toggle role="switch"
+  aria-checked="false">Sound: off</button>
 <a class="btn wm-chalk-button" href="{% url 'downtime:play' request.club.slug %}">Back to Downtime</a>
 <button type="button" class="btn wm-chalk-button" data-bs-dismiss="modal">Close</button>
 {% endblock %}
