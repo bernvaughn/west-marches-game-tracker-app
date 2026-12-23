@@ -1059,6 +1059,13 @@ Next round: 191
 | U891 | Every pop-up has a name | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
 | U892 | A failed form moves focus to the first error | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
 | U893 | An axe check keeps the accessibility fixes in place | [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md) |
+| U900 | Tapping a field on a phone does not zoom the page | [round-186-phone-sizes.md](round-186-phone-sizes.md) |
+| U901 | The save bar stays small on a phone | [round-186-phone-sizes.md](round-186-phone-sizes.md) |
+| U902 | The downtime wheel and its result fit a small or sideways phone | [round-186-phone-sizes.md](round-186-phone-sizes.md) |
+| U903 | The sheet's tab strip shows that there are more tabs | [round-186-phone-sizes.md](round-186-phone-sizes.md) |
+| U904 | Long pages are shorter on a phone | [round-186-phone-sizes.md](round-186-phone-sizes.md) |
+| U905 | Every wide table scrolls inside its own frame | [round-186-phone-sizes.md](round-186-phone-sizes.md) |
+| U906 | GM tables read as cards on a phone | [round-186-phone-sizes.md](round-186-phone-sizes.md) |
 | U919 | A new character starts with downtime points | [round-187-new-player-first-hour.md](round-187-new-player-first-hour.md) |
 | U920 | The Downtime page says how to earn points | [round-187-new-player-first-hour.md](round-187-new-player-first-hour.md) |
 | U921 | After starting gear, the Town is one tap away | [round-187-new-player-first-hour.md](round-187-new-player-first-hour.md) |
@@ -1304,6 +1311,7 @@ Next round: 191
 - [round-183-spell-swap-offers.md](round-183-spell-swap-offers.md): Round 183: swap a spell when you gain a class level (2026-12-23)
 - [round-184-rejecting-many-proposed-changes-at-once.md](round-184-rejecting-many-proposed-changes-at-once.md): Round 184: reject many proposed changes at once (2026-12-23)
 - [round-185-accessibility-fixes.md](round-185-accessibility-fixes.md): Round 185: accessibility fixes (2026-12-23)
+- [round-186-phone-sizes.md](round-186-phone-sizes.md): Round 186: Phone sizes (2026-12-23)
 - [round-187-new-player-first-hour.md](round-187-new-player-first-hour.md): Round 187: New player first hour (2026-12-23)
 - [round-188-choices-as-cards.md](round-188-choices-as-cards.md): Round 188: choices as cards (2026-12-23)
 - [round-189-account-and-approval-checks.md](round-189-account-and-approval-checks.md): Round 189: account and approval checks (2026-12-23)
