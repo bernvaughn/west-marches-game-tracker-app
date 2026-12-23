@@ -33,7 +33,7 @@ from player_characters.sheet import xp_progress
 from quests.models import Quest, QuestRequirement
 from rewards.todo import reward_rows
 from shops.services import has_healing_potions
-from spells import casting, pick_service
+from spells import casting, pick_service, swaps
 from spells import picks as spell_picks
 from starting_equipment.models import StartingEquipmentTemplate
 
@@ -159,22 +159,34 @@ def _hit_point_rows(club, character, build):
 
 
 def _spell_rows(club, character, build):
-    """A row while a casting source has fewer spells than its count."""
+    """A row while a source has fewer spells than its count, and one for an open swap offer."""
     if not casting.sources(character, build=build):
         return []
+    rows = []
     counts = spell_picks.counts_for([character])
     labels = pick_service.missing(character, counts, build=build)
-    if not labels:
-        return []
-    return [
-        {
-            "key": "spells",
-            "label": "Choose spells",
-            "detail": ", ".join(labels),
-            "url": reverse("spells:choose", args=[club.slug, character.pk]),
-            "done": False,
-        }
-    ]
+    if labels:
+        rows.append(
+            {
+                "key": "spells",
+                "label": "Choose spells",
+                "detail": ", ".join(labels),
+                "url": reverse("spells:choose", args=[club.slug, character.pk]),
+                "done": False,
+            }
+        )
+    offer = swaps.open_offers(character).first()
+    if offer is not None:
+        rows.append(
+            {
+                "key": "spell_swap",
+                "label": "Swap a spell",
+                "detail": f"{offer.source_label} level {offer.class_level}",
+                "url": reverse("spells:swap", args=[club.slug, character.pk, offer.pk]),
+                "done": False,
+            }
+        )
+    return rows
 
 
 def _character_info_rows(character):

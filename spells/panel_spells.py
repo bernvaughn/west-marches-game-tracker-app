@@ -6,7 +6,7 @@ from accounts.permissions import membership_in
 from character_build import adjustments, numbers, panel_numbers
 from character_build.build import load_build
 
-from . import casting, grants, pick_service, picks
+from . import casting, grants, pick_service, picks, swaps
 
 _LISTS = (("cantrip", "cantrips_known", "Cantrips"), ("spell", "spells_prepared", "Prepared"))
 
@@ -132,7 +132,10 @@ def notice_context(request, character):
     if not pick_service.may_choose(membership, character):
         return None
     labels = pick_service.pending(character, build=load_build(character))
-    if not labels:
+    offer = swaps.open_offers(character).first()
+    if not labels and offer is None:
         return None
-    url = reverse("spells:choose", args=[character.club.slug, character.pk])
-    return {"labels": labels, "url": url}
+    slug = character.club.slug
+    url = reverse("spells:choose", args=[slug, character.pk])
+    swap_url = reverse("spells:swap", args=[slug, character.pk, offer.pk]) if offer else ""
+    return {"labels": labels, "url": url, "swap_url": swap_url}
