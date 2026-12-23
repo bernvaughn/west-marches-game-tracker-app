@@ -1,0 +1,3 @@
+summary = "You can name a player of the club as the guest GM of one table in a session. The guest runs only that table until it is done, and you can change or remove them before then."
+audience = "gm"
+stories = ["U1003"]
