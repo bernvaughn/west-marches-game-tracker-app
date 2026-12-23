@@ -12,6 +12,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from accounts.models import Membership
 from play_sessions.models import PlayerRSVP, PlaySession, SessionAttendance
+from play_sessions.tables import default_table
 from player_characters.models import Character
 from tests.browser import open_page, session_cookie
 
@@ -41,7 +42,7 @@ def wrap(club, game_master, player, other_player):
     return {
         "path": path,
         "cookie": session_cookie(game_master),
-        "key": f"wrapup:{session.pk}:{game_master.pk}",
+        "key": f"wrapup:{default_table(session).pk}:{game_master.pk}",
     }
 
 

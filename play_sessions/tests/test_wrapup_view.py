@@ -104,7 +104,7 @@ def test_one_post_saves_everything(login, game_master, url, cast, session, club)
         },
     )
     resp = login(game_master).post(url, data)
-    assert resp.status_code == 302 and resp.url == url
+    assert resp.status_code == 302 and resp.url.startswith(url)
     session.refresh_from_db()
     assert session.recap == "We won."
     assert SessionAttendance.objects.filter(session=session, played=True).count() == 2
