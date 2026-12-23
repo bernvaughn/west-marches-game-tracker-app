@@ -368,11 +368,11 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-header { padding: .35rem .75rem; }
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-body { padding: .5rem .75rem; }
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-footer {
-    padding: .35rem .5rem; gap: .35rem; flex-wrap: nowrap; justify-content: flex-end;
+    padding: .35rem .5rem; gap: .35rem; flex-wrap: wrap; justify-content: flex-end;
   }
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-footer > * { margin: 0; }
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-footer .btn {
-    padding-inline: .5rem; min-height: 44px; white-space: nowrap;
+    padding-inline: .3rem; min-height: 44px; white-space: nowrap; font-size: .8125rem;
   }
   .wm-chalk-modal:has(> .wm-wheel) {
     display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1rem; align-items: start;
@@ -381,7 +381,7 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   .wm-chalk-modal:has(> .wm-wheel) > .wm-wheel { grid-row: 1 / span 4; }
   .wm-chalk-modal > [data-next-todo] { margin-top: .25rem !important; padding-top: .25rem !important; }
   .wm-chalk-modal > .wm-wheel { width: 11rem; max-width: none; margin: 0; }
-  .wm-chalk-modal > .wm-wheel > svg { width: clamp(120px, calc(100dvh - 16rem), 160px); margin: 0 auto; }
+  .wm-chalk-modal > .wm-wheel > svg { width: clamp(96px, calc(100dvh - 19rem), 160px); margin: 0 auto; }
   .wm-chalk-modal .wm-wheel-win { font-size: 1rem; margin-top: .15rem; }
   .wm-wheel-close { font-size: .8rem; margin: .1rem 0 0; }
   .wm-wheel-legend-fold > summary {
@@ -420,6 +420,15 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
     white-space: nowrap;
   }
 }
+
+/* U1025: the board is always dark, so its coin units use the dark-theme colours (4.5:1 or more). */
+.wm-chalk-modal {
+  --wm-coin-gp: var(--wm-board-coin-gp);
+  --wm-coin-sp: var(--wm-board-coin-sp);
+  --wm-coin-cp: var(--wm-board-coin-cp);
+}
+/* U1025: the body buttons are as tall as the footer ones. */
+.wm-chalk-modal :is(.wm-fanfare-replay, .wm-fanfare-sound, .wm-wheel-skip) { min-height: 44px; }
 
 @media (max-width: 575.98px) {
   .wm-downtime-actions-table.wm-stack-table td:first-child { font-weight: 600; }

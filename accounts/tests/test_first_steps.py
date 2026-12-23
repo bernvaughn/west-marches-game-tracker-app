@@ -8,7 +8,7 @@ from accounts.models import ClubInviteLink, JoinRequest, Membership, WhitelistEn
 from downtime.models import DowntimeAction
 from play_sessions.models import PlaySession
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1031")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1032")]
 
 
 def done(club):
