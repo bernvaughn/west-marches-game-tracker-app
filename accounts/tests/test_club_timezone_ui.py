@@ -432,16 +432,13 @@ def test_zone_change_keeps_session_moment(club_admin, login, club):
 
 
 def test_new_club_form_initial_zone(site_admin, login):
-    """Site admin new club form has zone field with site default selected."""
+    """New club form has an empty first zone choice and no preselected zone."""
     c = _login(login(site_admin), site_admin)
-    url = reverse(CLUB_NEW)
-    r = c.get(url)
+    r = c.get(reverse(CLUB_NEW))
     assert r.status_code == 200
     body = r.content.decode()
-    # Check initial value equals settings.TIME_ZONE with friendly label
-    # Default is UTC, friendly label is "Coordinated Universal Time (UTC), now UTC"
-    expected = "selected>Coordinated Universal Time (UTC), now UTC</option"
-    assert expected in body
+    assert '<option value="" selected>' in body or '<option value="">' in body
+    assert "selected>Coordinated Universal Time" not in body
 
 
 def test_new_club_post_valid_zone_creates_club(site_admin, login):

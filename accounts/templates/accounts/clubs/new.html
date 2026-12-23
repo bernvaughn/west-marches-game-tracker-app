@@ -15,3 +15,5 @@
 {% include "components/card_close.html" %}
 </div>
 {% endblock %}
+{% load static %}
+{% block extra_scripts %}<script src="{% static 'js/club_timezone.js' %}" defer></script>{% endblock %}

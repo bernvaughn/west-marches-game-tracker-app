@@ -4,7 +4,7 @@ from django.utils.text import slugify
 from play_sessions.timefmt import timezone_choices
 
 from ..forms.club_settings import TimezoneChoiceField
-from ..models import Club, User, default_timezone
+from ..models import Club, User
 from ..transfers import UNCONFIRMED_OWNER_MESSAGE
 
 
@@ -18,7 +18,13 @@ class ClubCreateForm(forms.Form):
         label="Owner email",
         help_text="Leave blank to make the club admin the owner. It must be an existing account.",
     )
-    timezone = TimezoneChoiceField(initial=default_timezone)
+    timezone = TimezoneChoiceField(
+        widget=forms.Select(attrs={"data-pick-browser-zone": "1"}),
+        error_messages={
+            "required": "Choose the club's time zone.",
+            "invalid_choice": "Choose a time zone from the list.",
+        },
+    )
     contact_email = forms.EmailField(required=False, label="Contact email")
     # Set when the site admin has seen the "already has an account" notice.
     confirm_existing = forms.BooleanField(required=False, widget=forms.HiddenInput)
@@ -26,7 +32,7 @@ class ClubCreateForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.owner_user = None
-        self.fields["timezone"].choices = timezone_choices()
+        self.fields["timezone"].choices = [("", "Choose a time zone")] + list(timezone_choices())
 
     def clean_admin_email(self):
         email = self.cleaned_data["admin_email"].strip().lower()
