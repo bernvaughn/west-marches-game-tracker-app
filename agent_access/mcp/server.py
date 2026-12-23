@@ -37,12 +37,17 @@ __all__ = [
     "mcp_view",
     "server",
     "TOOL_FEATURES",
+    "GUEST_TOOLS",
+    "tool_refusal",
 ]
 
 # Tool name -> feature key (or None when the tool is always on).
 # The call-time gate in agent_tool refuses a call when the tool's feature
 # is off for the calling club. describe_mcp reads this dict to filter tools.
 TOOL_FEATURES: dict[str, str | None] = {}
+
+# The only tools a guest GM's connection may use.
+GUEST_TOOLS = frozenset({"whoami", "describe_mcp", "get_session", "propose_session_update"})
 
 server = MCPServer(
     "west-marches",
@@ -60,6 +65,36 @@ class AgentContext:
     connection: Any
     user: Any
     club: Any
+    guest_table_ids: frozenset[int] | None = None
+    guest_session_ids: frozenset[int] = frozenset()
+
+
+def tool_refusal(ctx, name: str, arguments: dict | None = None) -> str | None:
+    """Return a plain sentence when this connection may not call the tool, else None."""
+    feature = TOOL_FEATURES.get(name)
+    if feature is not None:
+        from agent_access.change_kinds import feature_off_message
+
+        message = feature_off_message(ctx.club, feature)
+        if message is not None:
+            return message
+    if getattr(ctx, "guest_table_ids", None) is None:
+        return None
+    if name not in GUEST_TOOLS:
+        return (
+            "A guest GM's connection can only use whoami, describe_mcp, get_session "
+            "and propose_session_update."
+        )
+    if arguments is None:
+        return None
+    if name in ("get_session", "propose_session_update"):
+        if arguments.get("session_id") not in ctx.guest_session_ids:
+            return "A guest GM's connection can only reach the session of their own table."
+    table_id = arguments.get("table_id")
+    if name == "propose_session_update" and table_id is not None:
+        if table_id not in ctx.guest_table_ids:
+            return "A guest GM's connection can only propose an update for their own table."
+    return None
 
 
 _current: ContextVar[Any] = ContextVar("agent_context")
@@ -103,12 +138,9 @@ def agent_tool(
             """Sync body: gate the call on the feature toggle before running fn."""
             if not isinstance(ctx, AgentContext):
                 raise ToolError("This token cannot call this tool.")
-            if feature is not None:
-                from agent_access.change_kinds import feature_off_message
-
-                message = feature_off_message(ctx.club, feature)
-                if message is not None:
-                    raise ToolError(message)
+            message = tool_refusal(ctx, fn.__name__, kwargs)
+            if message is not None:
+                raise ToolError(message)
             return fn(ctx, **kwargs)
 
         async def wrapper(**kwargs):
@@ -283,7 +315,14 @@ def mcp_view(request, club_slug=None):
             return _unauthorized()
         if club_slug is not None and connection.club.slug != club_slug:
             return _unauthorized()
-        context = AgentContext(connection=connection, user=connection.user, club=connection.club)
+        tables = getattr(connection, "guest_tables", None)
+        context = AgentContext(
+            connection=connection,
+            user=connection.user,
+            club=connection.club,
+            guest_table_ids=None if tables is None else frozenset(t.pk for t in tables),
+            guest_session_ids=frozenset(t.session_id for t in tables or []),
+        )
         srv = server
     for message in _rpc_messages(request.body):
         if isinstance(message, dict) and message.get("method") == "subscriptions/listen":

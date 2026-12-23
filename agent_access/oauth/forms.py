@@ -8,12 +8,19 @@ from oauth2_provider.settings import oauth2_settings
 from accounts.models import Club, Membership
 
 
-def game_master_clubs(user):
+def connectable_clubs(user):
+    """Clubs where the user is a GM, or has an open guest table and a current membership."""
+    from play_sessions.table_access import guest_tables
+
     if user.is_superuser:
         return Club.objects.all().order_by("name")
-    return Club.objects.filter(
-        pk__in=Membership.objects.filter(user=user, is_game_master=True).values("club_id")
-    ).order_by("name")
+    pks = set(
+        Membership.objects.filter(user=user, is_game_master=True).values_list("club_id", flat=True)
+    )
+    for membership in Membership.objects.current().filter(user=user).select_related("club"):
+        if guest_tables(user, membership.club).exists():
+            pks.add(membership.club_id)
+    return Club.objects.filter(pk__in=pks).order_by("name")
 
 
 def validate_redirect_uris(redirect_uris):
@@ -103,7 +110,7 @@ class ConsentForm(AllowForm):
     def __init__(self, *args, user=None, club_slug=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.bound_slug = club_slug
-        clubs = game_master_clubs(user)
+        clubs = connectable_clubs(user)
         if club_slug is not None:
             clubs = clubs.filter(slug=club_slug)
         self.fields["club"].queryset = clubs
@@ -113,10 +120,16 @@ class ConsentForm(AllowForm):
         if self.bound_slug is not None:
             club = self.fields["club"].queryset.first()
             if data.get("allow") and club is None:
-                self.add_error(None, "You are not a game master of this club.")
+                self.add_error(
+                    None,
+                    "You are not a game master of this club, "
+                    "and you have no open guest table there.",
+                )
             data["club"] = club
             self.errors.pop("club", None)
             return data
         if data.get("allow") and not data.get("club") and "club" not in self.errors:
-            self.add_error("club", "Pick a club you are a game master of.")
+            self.add_error(
+                "club", "Pick a club you are a game master of, or where you run a guest table."
+            )
         return data

@@ -2,7 +2,7 @@
 
 from django.utils import timezone
 
-from accounts.permissions import is_game_master
+from accounts.permissions import is_game_master, membership_in
 from accounts.plan_limits import plan_allows
 
 from .models import AgentConnection, TokenAuditLog
@@ -22,6 +22,17 @@ def oauth_authenticator(raw):
     from .oauth.tokens import connection_for_access_token
 
     return connection_for_access_token(raw)
+
+
+def guest_scope(user, club):
+    """Return None for a GM, else the open guest tables of the user (empty: no access)."""
+    if is_game_master(user, club):
+        return None
+    if membership_in(user, club.pk) is None:
+        return []
+    from play_sessions.table_access import guest_tables
+
+    return list(guest_tables(user, club))
 
 
 AUTHENTICATORS = [token_authenticator, oauth_authenticator]
@@ -62,8 +73,10 @@ def authenticate_bearer(header):
         club = connection.club
         if club.is_archived or not plan_allows(club, "agent_access"):
             return None
-        if not is_game_master(connection.user, connection.club):
+        tables = guest_scope(connection.user, connection.club)
+        if tables is not None and not tables:
             return None
+        connection.guest_tables = tables
         AgentConnection.objects.filter(pk=connection.pk).update(last_used_at=timezone.now())
         return connection
     return None
