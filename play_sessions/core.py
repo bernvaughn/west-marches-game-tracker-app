@@ -19,6 +19,7 @@ FEATURES = (
     "attendance",
     "report",
     "wrapup",
+    "tables",
     "recap",
     "settings",
     "rumours",
