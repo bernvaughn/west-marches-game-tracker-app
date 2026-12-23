@@ -7,6 +7,8 @@
 </div>
 {% endblock %}
 {% block footer %}
+{% if next_job_ready %}<a class="btn btn-primary wm-next-job" href="{% url 'downtime:play' club.slug %}"{% if spin %} hidden data-wheel-next-job{% endif %}>Take another job ({{ balance }} point{{ balance|pluralize }} left)</a>
+{% endif %}
 <button type="button" class="btn wm-chalk-button" data-bs-dismiss="modal" hx-get="{% url 'accounts:dashboard_partial' club.slug 'ready' %}" hx-target="#dashboard-card-ready" hx-swap="outerHTML">Close & Refresh</button>
 <button type="button" class="btn wm-chalk-button" data-bs-dismiss="modal">Close</button>
 {% endblock %}
