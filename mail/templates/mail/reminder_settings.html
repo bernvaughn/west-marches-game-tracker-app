@@ -22,6 +22,15 @@
     </div>
     <p class="form-text">Default: 3 days before. Uncheck all to disable reminders.</p>
   </fieldset>
+  <fieldset class="wm-fieldset">
+    <legend>What's new email</legend>
+    <label class="form-label" for="whats-new-days">Send a what's-new email N days after each session</label>
+    <input type="number" inputmode="numeric" min="1" max="21" step="1" name="whats_new_days"
+      id="whats-new-days" class="form-control{% if whats_new_error %} is-invalid{% endif %}"
+      style="max-width: 8rem" value="{{ whats_new_value }}">
+    {% if whats_new_error %}<div class="invalid-feedback">{{ whats_new_error }}</div>{% endif %}
+    <p class="form-text">Whole days from 1 to 21. Leave it empty to send none. A player gets it only when something is new or ending.</p>
+  </fieldset>
   <div class="wm-form-actions">
     <button type="submit" class="btn btn-primary">Save</button>
     <a class="btn btn-outline-secondary" href="{{ club_url }}">Cancel</a>

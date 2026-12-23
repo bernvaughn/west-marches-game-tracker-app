@@ -27,6 +27,7 @@ KIND_FEATURES: dict[str, str] = {
 PREF_KIND_FEATURES: dict[str, str] = {
     "reminder": "sessions",
     "notice": "sessions",
+    "digest": "sessions",
     "newsletter": "newsletter",
 }
 

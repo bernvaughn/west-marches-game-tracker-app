@@ -1,7 +1,11 @@
 from dataclasses import dataclass
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+
+WHATS_NEW_MIN_DAYS = 1
+WHATS_NEW_MAX_DAYS = 21
 
 
 class EmailMessage(models.Model):
@@ -156,6 +160,7 @@ class EmailPreference(models.Model):
         REMINDER = "reminder", "Reminder"
         NOTICE = "notice", "Notice"
         NEWSLETTER = "newsletter", "Newsletter"
+        DIGEST = "digest", "What's new"
 
     membership = models.ForeignKey(
         "accounts.Membership",
@@ -189,6 +194,11 @@ class ClubMailSettings(models.Model):
     )
     contact_email = models.EmailField(blank=True)
     reminder_days = models.JSONField(default=default_reminder_days)
+    whats_new_days = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(WHATS_NEW_MIN_DAYS), MaxValueValidator(WHATS_NEW_MAX_DAYS)],
+    )
 
     def __str__(self):
         return f"Mail settings for {self.club}"
@@ -202,6 +212,7 @@ class NoticeSent(models.Model):
         CANCEL = "cancel", "Cancelled"
         CHANGE = "change", "Changed"
         NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
+        DIGEST = "digest", "What's new"
 
     kind = models.CharField(max_length=20, choices=Kind.choices)
     key = models.CharField(max_length=200)
