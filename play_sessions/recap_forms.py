@@ -2,22 +2,20 @@
 
 from django import forms
 
-from .models import PlaySession
 
+class RecapForm(forms.Form):
+    """Form for editing one table's recap and, for managers, the session's GM notes."""
 
-class RecapForm(forms.ModelForm):
-    """Form for editing a session's recap and GM notes."""
+    table = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    recap = forms.CharField(required=False, label="Recap", widget=forms.Textarea(attrs={"rows": 8}))
+    gm_notes = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 6}),
+        help_text="Only game masters and club admins can see this",
+    )
 
-    class Meta:
-        model = PlaySession
-        fields = ["recap", "gm_notes"]
-        widgets = {
-            "recap": forms.Textarea(attrs={"rows": 8}),
-            "gm_notes": forms.Textarea(attrs={"rows": 6}),
-        }
-        labels = {
-            "recap": "Recap",
-        }
-        help_texts = {
-            "gm_notes": "Only game masters and club admins can see this",
-        }
+    def __init__(self, *args, table, show_notes, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["table"] = table.pk
+        if not show_notes:
+            del self.fields["gm_notes"]
