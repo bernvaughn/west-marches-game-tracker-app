@@ -38,7 +38,11 @@ def wrap(club, game_master, player, other_player):
         char = Character.objects.create(club=club, owner=m, name=name)
         SessionAttendance.objects.create(session=session, character=char, played=True)
     path = f"/c/{club.slug}/sessions/{session.pk}/wrap-up/"
-    return {"path": path, "cookie": session_cookie(game_master), "key": f"wrapup:{session.pk}"}
+    return {
+        "path": path,
+        "cookie": session_cookie(game_master),
+        "key": f"wrapup:{session.pk}:{game_master.pk}",
+    }
 
 
 def entries(page):
@@ -85,6 +89,8 @@ def test_nothing_private_is_stored(live_server, wrap):
         browser, page = open_page(pw, live_server, wrap["cookie"], wrap["path"])
         try:
             type_draft(page)
+            search = page.locator("input[type=search][name=q]").first
+            search.fill("sword")
             token = page.locator("input[name=csrfmiddlewaretoken]").first.input_value()
             hidden = page.evaluate(
                 "Array.from(document.querySelectorAll('form input[type=hidden]'))"
@@ -96,6 +102,7 @@ def test_nothing_private_is_stored(live_server, wrap):
             fields = json.loads(text)["fields"]
             assert "csrfmiddlewaretoken" not in fields
             assert "once_token" not in fields
+            assert "q" not in fields
             assert token not in text
             for name in hidden:
                 assert name not in fields

@@ -44,7 +44,9 @@
         el.name &&
         !el.disabled &&
         SKIP_TYPES.indexOf(el.type) === -1 &&
-        SKIP_NAMES.indexOf(el.name) === -1
+        SKIP_NAMES.indexOf(el.name) === -1 &&
+        el.type !== "search" &&
+        !el.closest(".wm-item-picker")
       );
     });
   }
