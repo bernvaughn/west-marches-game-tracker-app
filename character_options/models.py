@@ -130,6 +130,28 @@ class Subclass(CharacterOption):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    plain_line = models.CharField(
+        "Plain line",
+        max_length=160,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="One short line for a player who is new to D&D.",
+    )
+    rule_label = models.CharField(
+        "Rule label",
+        max_length=40,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="The rule name shown beside the plain line.",
+    )
+    good_first_pick = models.BooleanField(
+        "Good first pick",
+        default=False,
+        db_default=False,
+        help_text="Mark this as a safe choice for a new player.",
+    )
 
     class Meta(CharacterOption.Meta):
         constraints = [
@@ -165,6 +187,28 @@ class Feat(CharacterOption):
     is_srd = models.BooleanField(default=False)
     srd_edited = models.BooleanField(default=False, db_default=False)
     effects = models.JSONField(default=list, blank=True, db_default=[])
+    plain_line = models.CharField(
+        "Plain line",
+        max_length=160,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="One short line for a player who is new to D&D.",
+    )
+    rule_label = models.CharField(
+        "Rule label",
+        max_length=40,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="The rule name shown beside the plain line.",
+    )
+    good_first_pick = models.BooleanField(
+        "Good first pick",
+        default=False,
+        db_default=False,
+        help_text="Mark this as a safe choice for a new player.",
+    )
 
     class Meta(CharacterOption.Meta):
         constraints = [
@@ -270,6 +314,22 @@ class OptionFeature(models.Model):
     level_table = models.JSONField(default=dict, blank=True)
     formulas = models.JSONField(default=list, blank=True, db_default=[])
     effects = models.JSONField(default=list, blank=True, db_default=[])
+    plain_line = models.CharField(
+        "Plain line",
+        max_length=160,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="One short line for a player who is new to D&D.",
+    )
+    recommended_pick = models.CharField(
+        "Recommended pick",
+        max_length=80,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="The name of the option to suggest first.",
+    )
 
     objects = ClubScopedManager()
 
@@ -365,6 +425,28 @@ class FeatureOption(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     effects = models.JSONField(default=list, blank=True, db_default=[])
+    plain_line = models.CharField(
+        "Plain line",
+        max_length=160,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="One short line for a player who is new to D&D.",
+    )
+    rule_label = models.CharField(
+        "Rule label",
+        max_length=40,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="The rule name shown beside the plain line.",
+    )
+    good_first_pick = models.BooleanField(
+        "Good first pick",
+        default=False,
+        db_default=False,
+        help_text="Mark this as a safe choice for a new player.",
+    )
 
     objects = ClubScopedManager()
 

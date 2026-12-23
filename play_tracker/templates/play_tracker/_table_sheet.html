@@ -18,6 +18,7 @@
         <ul class="wm-ts-numbers">
           <li><span>AC {% explain "ac" %}</span> <strong>{{ ref.ac|default_if_none:"—" }}</strong></li>
           <li><span>Initiative {% explain "initiative" %}</span> <strong>{{ ref.initiative }}</strong></li>
+          <li><span>Proficiency {% explain "proficiency_bonus" %}</span> <strong>{{ sheet.proficiency|default_if_none:"—" }}</strong></li>
           <li><span>Passive Perception {% explain "passive_perception" %}</span> <strong>{{ ref.passive_perception|default_if_none:"—" }}</strong></li>
           <li><span>Speed {% explain "speed" %}</span> {% if ref.speed %}<strong>{{ ref.speed }} ft</strong>{% else %}<span class="wm-ts-box wm-ts-box--small"></span>{% endif %}</li>
           {% for speed in ref.speeds %}
@@ -65,6 +66,16 @@
       </section>
       </div>
       <div>
+      {% if sheet.attacks %}
+      <section class="wm-ts-block wm-ts-attacks">
+        <h3>Attacks</h3>
+        <ul class="wm-ts-attack-list">
+          {% for a in sheet.attacks %}
+          <li><strong>{{ a.name }}</strong> {{ a.bonus_text|default:"—" }} to hit{% if a.damage %}, {{ a.damage }}{% endif %}{% if a.versatile_damage %}, {{ a.versatile_damage }} two hands{% endif %}{% if a.properties %} <small>{{ a.properties }}</small>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
       {% if sheet.slots %}
       <section class="wm-ts-block wm-ts-slots">
         <h3>Spell slots</h3>

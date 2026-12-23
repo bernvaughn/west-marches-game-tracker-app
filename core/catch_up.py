@@ -186,6 +186,14 @@ ENTRIES = (
         "fix_srd_2014_kit_lines --club {slug} --apply",
     ),
     Entry(
+        "srd_kit_options",
+        "fix_srd_kit_options",
+        _d("2026-12-23"),
+        "Full SRD kit options on the 2014 Fighter, Paladin, Cleric, Sorcerer, Warlock and Rogue "
+        "and kit B on the 2024 Fighter",
+        "fix_srd_kit_options --club {slug} --apply",
+    ),
+    Entry(
         "srd_pack_contents",
         "fix_srd_pack_contents",
         _d("2026-12-18"),

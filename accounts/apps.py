@@ -56,6 +56,7 @@ class AccountsConfig(AppConfig):
             register_provider,
         )
         from .dashboard_ready import ReadyDashboardProvider
+        from .dashboard_since import SinceDashboardProvider
         from .error_reports import file_error_report
         from .inbox_source import SOURCE as message_inbox_source
         from .ratelimit import clear_login_failures
@@ -124,6 +125,7 @@ class AccountsConfig(AppConfig):
         register_provider(HeaderDashboardProvider())
         register_provider(ReadyDashboardProvider())
         register_provider(NoticesDashboardProvider())
+        register_provider(SinceDashboardProvider())
         register_provider(MapDashboardProvider())
         register_provider(SessionDayDashboardProvider())
         register_provider(MessagesDashboardProvider())

@@ -1,0 +1,3 @@
+summary = "Each GM now wraps up and undoes only their own table, and Save stays at the bottom of the screen. A guest GM's wrap-up waits for a GM to approve it."
+audience = "gm"
+stories = ["U993"]

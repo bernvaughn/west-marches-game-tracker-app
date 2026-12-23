@@ -1,0 +1,169 @@
+"""Agent tool: propose one table's whole update for a play session (story U995).
+
+The tool only writes a pending `TableUpdate`. It never writes attendance, the ledger,
+points or XP. A game master applies it on the site.
+"""
+
+from typing import Any
+
+from django.db import IntegrityError, transaction
+from mcp.server.mcpserver import Context
+from pydantic import BaseModel, Field
+
+from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY, MAX_INT
+from agent_access.previews import COIN_UNIT_SENTENCE
+from play_sessions.models import PlaySession, SessionTable, TableUpdate
+from play_sessions.table_access import can_run_table
+from play_sessions.table_updates import PayloadError, validate_payload
+from play_sessions.tables import DONE, default_table, my_table, table_state
+
+from ._common import absolute_url
+from .server import ToolError, agent_tool
+
+MAX_LINES = 200
+MAX_RECAP = 20000
+
+
+class SessionItemLine(BaseModel):
+    item_id: int = Field(description="Id of a catalogue item that is not retired.")
+    quantity: int | None = Field(None, description=f"How many, from 1 to {MAX_INT}. Default 1.")
+
+
+class SessionCharacterLine(BaseModel):
+    character_id: int = Field(description="Id of a character. It must also be in `played`.")
+    xp: int | None = Field(None, description=f"Experience points, from 1 to {MAX_INT}.")
+    points: int | None = Field(None, description=f"Downtime points, from 1 to {MAX_INT}.")
+    coins_cp: int | None = Field(
+        None, description=f"Coins in copper pieces (cp), from 1 to {MAX_INT}. " + COIN_UNIT_SENTENCE
+    )
+    items: list[SessionItemLine] = Field(default_factory=list, description="Catalogue items.")
+
+
+def _pending(table):
+    return TableUpdate.objects.filter(table=table, status=TableUpdate.Status.PENDING).first()
+
+
+def _pending_error(table, pending):
+    return ToolError(
+        f"{table.label} already has a pending update (id {pending.pk}). "
+        "A game master must apply, send back or reject it first."
+    )
+
+
+def _serialize(update, mcp_ctx):
+    table = update.table
+    session = table.session
+    url = absolute_url(mcp_ctx, "play_sessions:session_detail", session.club, session.pk)
+    return {
+        "update_id": update.pk,
+        "status": update.status,
+        "state": table_state(table),
+        "session_id": session.pk,
+        "table_id": table.pk,
+        "table_name": table.label,
+        "needs_real_gm": table.gm_is_guest,
+        "review_url": f"{url}?table={table.pk}" if url else "",
+        "payload": update.payload,
+    }
+
+
+def _existing(ctx, key):
+    return (
+        TableUpdate.objects.for_club(ctx.club)
+        .select_related("table__session__club", "table__gm")
+        .filter(connection=ctx.connection, idempotency_key=key)
+        .first()
+    )
+
+
+def _resolve_table(ctx, session, table_id):
+    if table_id is not None:
+        table = SessionTable.objects.filter(session=session, pk=table_id).first()
+        if table is None:
+            raise ToolError(f"No table with id {table_id} in session {session.pk}.")
+        return table
+    return my_table(ctx.user, session) or default_table(session)
+
+
+@agent_tool(feature="sessions")
+def propose_session_update(
+    ctx,
+    mcp_ctx: Context,
+    session_id: int,
+    idempotency_key: str,
+    played: list[int],
+    characters: list[SessionCharacterLine] | None = None,
+    recap: str = "",
+    table_id: int | None = None,
+) -> dict[str, Any]:
+    """Propose one table's whole update for a session. Nothing applies until a GM confirms it.
+
+    `played` lists the ids of the characters who played. `characters` gives xp, points,
+    coins_cp and catalogue items per character; each must be in `played`. `recap` is the
+    table's recap. Leave `table_id` out for your own table, else the club table. A table has
+    one pending update at a time. A repeat idempotency_key on this connection returns the
+    first update with created false. A guest GM's update needs a real GM and cannot reward
+    the guest's own character. For proposed or enchanted items use `propose_awards`.
+    Units: coins are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp.
+    """
+    key = (idempotency_key or "").strip()
+    if not key or len(key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError(
+            f"idempotency_key is required and at most {MAX_IDEMPOTENCY_KEY} characters."
+        )
+    existing = _existing(ctx, key)
+    if existing:
+        return _serialize(existing, mcp_ctx) | {"created": False}
+
+    session = PlaySession.objects.for_club(ctx.club).filter(pk=session_id).first()
+    if session is None:
+        raise ToolError(f"No session with id {session_id} in this club.")
+    table = _resolve_table(ctx, session, table_id)
+    if not can_run_table(ctx.user, table):
+        raise ToolError(f"You cannot run {table.label} in this session.")
+    if table_state(table) == DONE:
+        raise ToolError(f"{table.label} is already wrapped up. Undo its wrap-up on the site first.")
+    pending = _pending(table)
+    if pending:
+        raise _pending_error(table, pending)
+
+    lines = characters or []
+    if len(lines) > MAX_LINES:
+        raise ToolError(f"An update has at most {MAX_LINES} character lines.")
+    if len(recap) > MAX_RECAP:
+        raise ToolError(f"recap is over {MAX_RECAP} characters.")
+    numbers = [ln.xp for ln in lines] + [ln.points for ln in lines] + [ln.coins_cp for ln in lines]
+    numbers += [i.quantity for ln in lines for i in ln.items]
+    if any(n is not None and n > MAX_INT for n in numbers):
+        raise ToolError(f"Every amount and quantity is at most {MAX_INT}.")
+
+    payload = {
+        "played": played,
+        "characters": [ln.model_dump(exclude_none=True) for ln in lines],
+        "recap": recap,
+    }
+    try:
+        cleaned = validate_payload(payload, table, ctx.user)
+    except PayloadError as exc:
+        raise ToolError("; ".join(exc.errors)) from None
+
+    try:
+        with transaction.atomic():
+            update = TableUpdate.objects.create(
+                table=table,
+                source=TableUpdate.Source.AGENT,
+                proposed_by=ctx.user,
+                connection=ctx.connection,
+                idempotency_key=key,
+                payload=cleaned,
+                status=TableUpdate.Status.PENDING,
+            )
+    except IntegrityError:
+        existing = _existing(ctx, key)
+        if existing:
+            return _serialize(existing, mcp_ctx) | {"created": False}
+        pending = _pending(table)
+        if pending is None:
+            raise
+        raise _pending_error(table, pending) from None
+    return _serialize(update, mcp_ctx) | {"created": True}

@@ -997,9 +997,9 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
         ("goal_rule",),
     ),
     "sessions": (
-        "Play sessions: dates, notes, recap and who played.",
+        "Play sessions: dates, notes, recap, who played, and propose a table's update.",
         "sessions",
-        ("list_sessions", "get_session"),
+        ("list_sessions", "get_session", "propose_session_update"),
         (),
     ),
     "map": (

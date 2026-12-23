@@ -371,6 +371,7 @@ from . import (  # noqa: E402,F401
     tools_preview,
     tools_quests,
     tools_rotations,
+    tools_session_update,
     tools_sessions,
     tools_shops,
     tools_site_feedback,

@@ -20,6 +20,7 @@ FEATURES = (
     "report",
     "wrapup",
     "tables",
+    "table_updates",
     "recap",
     "settings",
     "rumours",

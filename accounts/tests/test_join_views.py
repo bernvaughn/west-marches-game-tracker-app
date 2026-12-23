@@ -476,11 +476,41 @@ def test_join_pages_keep_club_name(club, club_admin, player, login):
 
 @pytest.mark.story("U925")
 def test_new_account_page_lists_password_rules_first(club, club_admin):
-    from django.contrib.auth.password_validation import password_validators_help_text_html
+    from django.contrib.auth.password_validation import (
+        get_default_password_validators,
+        password_validators_help_text_html,
+    )
+
+    from accounts.passwords import PasswordHistoryValidator
 
     link = make_link(club, club_admin)
     response = Client().get(new_account_url(link.token))
     assert response.status_code == 200
     body = response.content.decode()
-    assert str(password_validators_help_text_html()) in body
+    shown = [
+        v for v in get_default_password_validators() if not isinstance(v, PasswordHistoryValidator)
+    ]
+    assert str(password_validators_help_text_html(shown)) in body
+    assert "last 5 passwords" not in body
     assert 'aria-describedby="id_password1_helptext"' in body
+
+
+@pytest.mark.story("U1050")
+def test_join_page_member_line_needs_three_members(club, club_admin, player):
+    link = make_link(club, club_admin)
+    body = Client().get(join_url(link.token)).content.decode()
+    assert "people play in this club" not in body
+    third = User.objects.create_user("third@example.com", password="pw", display_name="Third")
+    Membership.objects.create(user=third, club=club)
+    body = Client().get(join_url(link.token)).content.decode()
+    assert "3 people play in this club." in body
+
+
+@pytest.mark.story("U1050")
+def test_shortcut_letters_hidden_on_coarse_pointer_css():
+    from pathlib import Path
+
+    css = Path("static/css/areas/accounts.css").read_text()
+    start = css.index("@media (hover: none) and (pointer: coarse)")
+    block = css[start : css.index("}\n}", start)]
+    assert ".wm-shortcut-key" in block

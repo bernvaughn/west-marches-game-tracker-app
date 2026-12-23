@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import (
     AgentConnection,
     ProposedBatch,
@@ -122,12 +124,14 @@ class ProposedItemAdmin(PendingOnlyDeleteMixin, admin.ModelAdmin):
 
 @admin.register(ProposedLine)
 class ProposedLineAdmin(admin.ModelAdmin):
-    list_display = ["batch", "character", "item", "quantity", "coins", "date"]
+    row_club = club_column("batch__club")
+    list_display = ["batch", "row_club", "character", "item", "quantity", "coins", "date"]
+    readonly_fields = ["row_club"]
     list_filter = ["batch__club"]
     search_fields = ["character__name", "item__name"]
     ordering = ["-batch__created"]
     autocomplete_fields = ["batch", "character", "item", "proposed_item"]
-    list_select_related = ["batch", "character", "item"]
+    list_select_related = ["batch", "batch__club", "character", "item"]
 
 
 @admin.register(ProposedChange)
