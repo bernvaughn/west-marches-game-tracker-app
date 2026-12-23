@@ -20,6 +20,21 @@
           <label class="form-label" for="opt-desc-{{ opt.pk }}">Description</label>
           <textarea name="description" id="opt-desc-{{ opt.pk }}" class="form-control" rows="2" maxlength="1000">{{ opt.description }}</textarea>
         </div>
+        <div class="mb-2">
+          <label class="form-label" for="opt-plain-{{ opt.pk }}">Plain line</label>
+          <textarea name="plain_line" id="opt-plain-{{ opt.pk }}" class="form-control" rows="2" maxlength="160" aria-describedby="opt-plain-{{ opt.pk }}-help">{{ opt.plain_line }}</textarea>
+          <div id="opt-plain-{{ opt.pk }}-help" class="form-text">One short sentence for a new player. Leave it empty to show the first sentence of the description.</div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label" for="opt-rule-{{ opt.pk }}">Rule in short</label>
+          <input type="text" name="rule_label" id="opt-rule-{{ opt.pk }}" class="form-control" maxlength="40" value="{{ opt.rule_label }}" aria-describedby="opt-rule-{{ opt.pk }}-help">
+          <div id="opt-rule-{{ opt.pk }}-help" class="form-text">A few words, such as +1 Armor Class.</div>
+        </div>
+        <div class="form-check mb-2">
+          <input type="checkbox" name="good_first_pick" id="opt-good-{{ opt.pk }}" class="form-check-input" aria-describedby="opt-good-{{ opt.pk }}-help"{% if opt.good_first_pick %} checked{% endif %}>
+          <label class="form-check-label" for="opt-good-{{ opt.pk }}">Good first pick</label>
+          <div id="opt-good-{{ opt.pk }}-help" class="form-text">Shows a Good first pick tag on the card.</div>
+        </div>
         {% for t in opt.effect_texts %}<div class="wm-text-sm">{{ t }}</div>{% endfor %}
         <details class="mb-2"{% if opt.effects_formset.total_error_count %} open{% endif %}>
           <summary>Effects ({{ opt.effect_texts|length }})</summary>
@@ -64,6 +79,23 @@
       <label class="form-label" for="{{ add_form.description.id_for_label }}">Description</label>
       {{ add_form.description }}
       {% if add_form.description.errors %}<div class="text-danger mt-1" role="alert">{{ add_form.description.errors }}</div>{% endif %}
+    </div>
+    <div class="mb-2">
+      <label class="form-label" for="{{ add_form.plain_line.id_for_label }}">{{ add_form.plain_line.label }}</label>
+      {{ add_form.plain_line }}
+      <div class="form-text">{{ add_form.plain_line.help_text }}</div>
+      {% if add_form.plain_line.errors %}<div class="text-danger mt-1" role="alert">{{ add_form.plain_line.errors }}</div>{% endif %}
+    </div>
+    <div class="mb-2">
+      <label class="form-label" for="{{ add_form.rule_label.id_for_label }}">{{ add_form.rule_label.label }}</label>
+      {{ add_form.rule_label }}
+      <div class="form-text">{{ add_form.rule_label.help_text }}</div>
+      {% if add_form.rule_label.errors %}<div class="text-danger mt-1" role="alert">{{ add_form.rule_label.errors }}</div>{% endif %}
+    </div>
+    <div class="form-check mb-2">
+      {{ add_form.good_first_pick }}
+      <label class="form-check-label" for="{{ add_form.good_first_pick.id_for_label }}">{{ add_form.good_first_pick.label }}</label>
+      <div class="form-text">{{ add_form.good_first_pick.help_text }}</div>
     </div>
     <button type="submit" class="btn btn-sm btn-primary">Add option</button>
   </form>
