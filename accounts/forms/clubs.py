@@ -5,6 +5,7 @@ from play_sessions.timefmt import timezone_choices
 
 from ..forms.club_settings import TimezoneChoiceField
 from ..models import Club, User, default_timezone
+from ..transfers import UNCONFIRMED_OWNER_MESSAGE
 
 
 class ClubCreateForm(forms.Form):
@@ -28,7 +29,11 @@ class ClubCreateForm(forms.Form):
         self.fields["timezone"].choices = timezone_choices()
 
     def clean_admin_email(self):
-        return self.cleaned_data["admin_email"].strip().lower()
+        email = self.cleaned_data["admin_email"].strip().lower()
+        existing = User.objects.filter(email__iexact=email).first()
+        if existing is not None and existing.email_unconfirmed_since is not None:
+            raise forms.ValidationError(UNCONFIRMED_OWNER_MESSAGE)
+        return email
 
     def clean_owner_email(self):
         email = self.cleaned_data["owner_email"].strip().lower()
@@ -38,6 +43,9 @@ class ClubCreateForm(forms.Form):
         self.owner_user = User.objects.filter(email__iexact=email).first()
         if self.owner_user is None:
             raise forms.ValidationError("No account uses this email.")
+        if self.owner_user.email_unconfirmed_since is not None:
+            self.owner_user = None
+            raise forms.ValidationError(UNCONFIRMED_OWNER_MESSAGE)
         return email
 
     def clean(self):
