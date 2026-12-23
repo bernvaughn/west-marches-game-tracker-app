@@ -15,7 +15,14 @@ from mail import tokens
 
 from .. import invites
 from ..forms.join import JoinSignUpForm
-from ..join_confirm import PURPOSE, SEND_FAILED, confirm, send_confirm, send_failed
+from ..join_confirm import (
+    PURPOSE,
+    SEND_FAILED,
+    confirm,
+    email_approved,
+    send_confirm,
+    send_failed,
+)
 from ..models import JoinRequest, Membership
 
 
@@ -62,6 +69,13 @@ def join(request, token):
             invites.request_to_join(link, request.user)
         except invites.InviteError as err:
             messages.error(request, err.message)
+        else:
+            if request.user.email_unconfirmed_since is None:
+                approved = invites.auto_approve(request.user, club)
+                if approved is not None:
+                    email_approved(request, approved)
+                    messages.success(request, f"You joined {club.name} as a player.")
+                    return redirect("club_home", club.slug)
         return redirect("join", token=token)
 
     if not request.user.is_authenticated:
@@ -191,5 +205,10 @@ def join_confirm(request, raw):
             else ("accounts/invites/join_confirm.html")
         )
         context = {"ok": True}
+        if posted:
+            approved = invites.auto_approve(tok.user, tok.club)
+            if approved is not None:
+                email_approved(request, approved)
+                context["joined_club"] = approved.club
     context["link_token"] = link_token
     return _no_shared_cache(render(request, template, context))

@@ -236,3 +236,43 @@ def test_post_needs_csrf_token(link):
     csrf = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page).group(1)
     response = strict.post(path, {"csrfmiddlewaretoken": csrf})
     assert "Email confirmed" in response.content.decode()
+
+
+@pytest.fixture
+def auto_link(club, club_admin):
+    return invites.create_link(club, created_by=club_admin, auto_approve=True)
+
+
+@pytest.mark.story("U926")
+def test_confirm_on_auto_link_makes_a_player(club, auto_link):
+    client, user = sign_up(auto_link)
+    path = confirm_path_from_mail()
+    assert client.get(path).status_code == 200
+    assert not club.memberships.filter(user=user).exists()
+    response = press_confirm(path)
+    assert "You joined" in response.content.decode()
+    assert club.memberships.filter(user=user, is_game_master=False, is_club_admin=False).exists()
+    assert EmailMessage.objects.filter(kind="join_approved", user=user).count() == 1
+
+
+@pytest.mark.story("U926")
+def test_signed_in_confirmed_person_joins_auto_link(club, auto_link, login):
+    user = User.objects.create_user("old2@example.com", password="Abcd1234!", display_name="Old")
+    response = login(user).post(reverse("join", args=[auto_link.token]))
+    assert response.status_code == 302
+    assert response.url == reverse("club_home", args=[club.slug])
+    assert club.memberships.filter(user=user).exists()
+    assert EmailMessage.objects.filter(kind="join_approved", user=user).count() == 1
+
+
+@pytest.mark.story("U926")
+def test_plan_full_keeps_request_pending(club, club_admin, auto_link, login):
+    from accounts.tests.test_invites_service import fill_members, free_club
+
+    free_club(club)
+    fill_members(club, 20)
+    user = User.objects.create_user("late@example.com", password="Abcd1234!", display_name="Late")
+    response = login(user).post(reverse("join", args=[auto_link.token]))
+    assert response.url == reverse("join", args=[auto_link.token])
+    assert invites.pending_for_club(club).count() == 1
+    assert not club.memberships.filter(user=user).exists()

@@ -234,6 +234,7 @@ class ClubInviteLink(models.Model):
     created_at = models.DateTimeField(default=timezone.now, db_default=Now())
     expires_at = models.DateTimeField()
     disabled_at = models.DateTimeField(null=True, blank=True)
+    auto_approve = models.BooleanField(default=False, db_default=False)
 
     objects = ClubScopedManager()
 

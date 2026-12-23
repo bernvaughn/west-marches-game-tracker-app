@@ -131,3 +131,47 @@ def test_textarea_rendering(link, login):
     # Ensure the join URL is in the textarea content
     expected_url = "http://testserver" + reverse("join", args=[link.token])
     assert expected_url in html
+
+
+@pytest.mark.story("U926")
+def test_checkbox_defaults_off_and_makes_flagged_link(club, club_admin, login):
+    client = login(club_admin)
+    html = client.get(url("links", club)).content.decode()
+    assert "Approve people who join with this link automatically" in html
+    client.post(url("links", club), {"label": "Plain", "days": "7"})
+    client.post(url("links", club), {"label": "Auto", "days": "7", "auto_approve": "on"})
+    assert not ClubInviteLink.objects.get(label="Plain").auto_approve
+    assert ClubInviteLink.objects.get(label="Auto").auto_approve
+
+
+@pytest.mark.story("U926")
+def test_link_auto_switches_and_rows_show_state(club, club_admin, login, link):
+    client = login(club_admin)
+    assert "An admin approves" in client.get(url("links", club)).content.decode()
+    assert client.post(url("link_auto", club, link.pk), {"on": "1"}).status_code == 302
+    link.refresh_from_db()
+    assert link.auto_approve
+    assert "Approves automatically" in client.get(url("links", club)).content.decode()
+    client.post(url("link_auto", club, link.pk), {"on": "0"})
+    link.refresh_from_db()
+    assert not link.auto_approve
+
+
+@pytest.mark.story("U926")
+def test_link_auto_is_admin_post_only_and_club_scoped(
+    club, club_admin, login, link, other_club, club_b_admin
+):
+    assert login(club_admin).get(url("link_auto", club, link.pk)).status_code == 405
+    assert login(club_b_admin).post(url("link_auto", club, link.pk), {"on": "1"}).status_code in (
+        403,
+        404,
+        302,
+    )
+    link.refresh_from_db()
+    assert not link.auto_approve
+    assert login(club_admin).post(
+        url("link_auto", other_club, link.pk), {"on": "1"}
+    ).status_code in (
+        403,
+        404,
+    )
