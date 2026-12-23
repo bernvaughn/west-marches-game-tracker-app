@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
+from agent_access.revocation import revoke_for_user_in_club
 from core.sorting import sort_from_request
 from mail.builders import render_email
 from mail.models import OneTimeToken
@@ -267,6 +268,7 @@ def deactivate_membership(club, membership, *, by, reason, note=""):
             is_club_admin=False,
             is_game_master=False,
         )
+        revoke_for_user_in_club(membership.user, club, "membership_deactivated")
     return None
 
 
@@ -422,6 +424,7 @@ def member_roles(request, club_slug, pk):
                     target = next(m for m in memberships if m.pk == membership.pk)
                     was_admin = target.is_club_admin
                     target.is_club_admin = form.cleaned_data["is_club_admin"]
+                    was_gm = target.is_game_master
                     target.is_game_master = form.cleaned_data["is_game_master"]
                     admins = sum(1 for m in memberships if m.is_club_admin)
                     if was_admin and not target.is_club_admin and admins == 0:
@@ -430,6 +433,8 @@ def member_roles(request, club_slug, pk):
                             "Make someone else a club admin first."
                         )
                     target.save(update_fields=["is_club_admin", "is_game_master"])
+                    if was_gm and not target.is_game_master:
+                        revoke_for_user_in_club(target.user, request.club, "role_removed")
             except _LastAdmin as exc:
                 return render_modal_or_page(
                     request,
