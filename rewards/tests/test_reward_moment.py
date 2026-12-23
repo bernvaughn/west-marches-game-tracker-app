@@ -141,3 +141,13 @@ def test_moment_kind_knows_several_achievements(character):
         membership=character.owner, club=character.club, character=character, text=text
     )
     assert moment_kind(notice) == "achievement"
+
+
+@pytest.mark.story("U988")
+@pytest.mark.parametrize("who", ["A GM", "A game master"])
+def test_moment_kind_accepts_old_and_new_gm_achievement_text(character, who):
+    text = f"{who} gave Aria an achievement: Brave."
+    notice = PlayerNotice(
+        membership=character.owner, club=character.club, character=character, text=text
+    )
+    assert moment_kind(notice) == "achievement"
