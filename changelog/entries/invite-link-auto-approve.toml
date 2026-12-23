@@ -1,0 +1,3 @@
+summary = "When you make an invite link, you can let it approve people automatically. They become players as soon as they confirm their email."
+audience = "admin"
+stories = ["U926"]

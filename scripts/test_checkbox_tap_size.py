@@ -1,5 +1,7 @@
 """Browser test: every checkbox on list pages has a 44x44 px tap area at 390 px.
 
+The controls are also at least 24x24 px at every width (see test_control_target_size.py).
+
 Covers the checkbox tap size story. The design system requires every input to have
 at least a 44x44 px tap target below 576 px.
 
@@ -231,11 +233,10 @@ def test_checkbox_tap_area_at_390px():
 
 
 @pytest.mark.browser
-def test_checkbox_tap_area_desktop_unchanged():
-    """Desktop (1280 px) layout of the checkbox pages is unchanged.
+def test_checkbox_size_at_1280px():
+    """Desktop (1280 px) checkboxes are at least 24x24 px with no sideways scroll.
 
-    The new rules sit only inside the max-width: 575.98px media query,
-    so desktop should be unaffected. This test spot-checks one page.
+    This test spot-checks one page.
     """
     with tempfile.TemporaryDirectory(prefix="checkbox-desktop-") as td:
         db_path = Path(td) / "demo.sqlite3"
@@ -261,34 +262,17 @@ def test_checkbox_tap_area_desktop_unchanged():
                             f"> innerWidth={sizes['innerWidth']}"
                         )
 
-                        # Check checkboxes exist and have normal desktop sizes
-                        # On main (without the fix), checkboxes are ~14px (1em).
-                        # The fix only applies inside the phone media query, so
-                        # desktop should stay at the browser default (~14px).
                         checkboxes = page.evaluate(
-                            """() => {
-                                const checkboxes = [
-                                    ...document.querySelectorAll(
-                                        'input[type=checkbox]'
-                                    ),
-                                ].filter(el => el.offsetParent !== null);
-                                return checkboxes.map(cb => {
+                            """() => [...document.querySelectorAll('input[type=checkbox]')]
+                                .filter(el => el.offsetParent !== null)
+                                .map(cb => {
                                     const box = cb.getBoundingClientRect();
                                     return {width: box.width, height: box.height};
-                                });
-                            }"""
+                                })"""
                         )
                         assert checkboxes, "No checkboxes found on bulk-award page at 1280px"
-                        # Desktop checkboxes should be around 14px (1em), not 20px
                         for cb in checkboxes:
-                            assert cb["width"] < 18, (
-                                "Unexpected desktop checkbox width "
-                                f"(should be ~14px): {cb['width']}"
-                            )
-                            assert cb["height"] < 18, (
-                                "Unexpected desktop checkbox height "
-                                f"(should be ~14px): {cb['height']}"
-                            )
+                            assert cb["width"] >= 23.5 and cb["height"] >= 23.5, cb
 
                     finally:
                         context.close()
@@ -336,10 +320,10 @@ def test_css_has_touch_target_rules():
         "min-width touch rule not found in phone block"
     )
 
-    # Check that the base .form-check-input does NOT have width/height outside the phone block
+    # The base rule (before the phone block) sets the 24 px minimum size
     base_block = content[:phone_block_start]
-    assert "width: 1.25rem" not in base_block or "height: 1.25rem" not in base_block, (
-        "Base .form-check-input should not have width/height outside phone block"
+    assert "min-width: 1.5rem" in base_block and "min-height: 1.5rem" in base_block, (
+        "Base .form-check-input should have a 1.5rem minimum size"
     )
 
     # Check accounts.css for the label rule (in phone block)

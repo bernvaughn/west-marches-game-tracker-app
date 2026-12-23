@@ -100,3 +100,9 @@
     display: none !important;
   }
 }
+
+/* Held still while pages cross-fade (U970). */
+.wm-bottom-bar { view-transition-name: wm-bottom-bar; }
+::view-transition-group(wm-bottom-bar),
+::view-transition-old(wm-bottom-bar),
+::view-transition-new(wm-bottom-bar) { animation: none; }

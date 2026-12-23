@@ -23,7 +23,7 @@
     {% for chip in kind_chips %}
     <a class="wm-kind-chip{% if chip.selected %} wm-kind-chip--selected{% endif %}"
        href="{{ chip.url }}"
-       aria-checked="{% if chip.selected %}true{% else %}false{% endif %}">
+       {% if chip.selected %}aria-current="true"{% endif %}>
       {% include "components/icon.html" with name=chip.kind.icon %}
       <span>{{ chip.kind.label }}</span>
     </a>

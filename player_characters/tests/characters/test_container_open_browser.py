@@ -169,3 +169,92 @@ def test_container_open_single_replay_button_replays_without_post(
 
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U974")
+@pytest.mark.parametrize("close", ["done", "escape"])
+@pytest.mark.parametrize(
+    "viewport", [{"width": 1280, "height": 800}, {"width": 390, "height": 844}]
+)
+def test_container_close_updates_inventory_and_highlights_rows(
+    close, viewport, transactional_db, live_server
+):
+    """Done and Escape close the modal, refresh Inventory in place and flash the new row."""
+    _seed_demo()
+    club = Character.objects.first().club
+    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
+    container, rope = _fixed_container(club, name="Explorer's Pack", item_name="Rope")
+    _award(character, container, actor=user)
+    session_id = _session_id(user)
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport=viewport)
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{character.pk}/")
+            page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
+            row = page.locator(f'tr:has(td:has-text("{container.name}"))')
+            row.locator(".wm-row-menu-toggle").click()
+            row.locator('.wm-row-menu button:has-text("Open")').click()
+            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+            _wait_for(page, REVEAL_VISIBLE)
+            page.evaluate("window.__wmMark = 1")
+            if close == "done":
+                page.locator("#app-modal .modal-footer .btn-primary").click()
+            else:
+                page.keyboard.press("Escape")
+            _wait_for(page, f'!!document.getElementById("inventory-row-{rope.pk}")')
+            assert page.evaluate("window.__wmMark") == 1
+            assert page.locator(f'tr:has(td:has-text("{container.name}"))').count() == 0
+            _wait_for(
+                page,
+                f'document.getElementById("inventory-row-{rope.pk}")'
+                ".contains(document.activeElement)"
+                ' || document.activeElement.id === "sheet-items"',
+            )
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U974")
+def test_container_close_reduced_motion_has_no_flash(transactional_db, live_server):
+    _seed_demo()
+    club = Character.objects.first().club
+    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
+    container, rope = _fixed_container(club, name="Explorer's Pack", item_name="Rope")
+    _award(character, container, actor=user)
+    session_id = _session_id(user)
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(reduced_motion="reduce")
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{character.pk}/")
+            page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
+            row = page.locator(f'tr:has(td:has-text("{container.name}"))')
+            row.locator(".wm-row-menu-toggle").click()
+            row.locator('.wm-row-menu button:has-text("Open")').click()
+            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+            page.locator("#app-modal .modal-footer .btn-primary").click()
+            _wait_for(page, f'!!document.getElementById("inventory-row-{rope.pk}")')
+            name = page.evaluate(
+                f'getComputedStyle(document.getElementById("inventory-row-{rope.pk}"))'
+                ".animationName"
+            )
+            assert name == "none"
+        finally:
+            browser.close()

@@ -228,3 +228,40 @@ def test_empty_board_gm_sees_post_link(club, game_master, login):
     assert "Rumours are short hooks" in panel
     assert f'href="{_url(club, "rumour_create")}"' in panel
     assert "See upcoming sessions" not in html
+
+
+@pytest.mark.story("U968")
+def test_htmx_interest_swaps_row_and_toasts(club, player, login):
+    r = Rumour.objects.create(club=club, text="Hook")
+    c = login(player)
+    url = _url(club, "rumour_interest", r.pk)
+    resp = c.post(url, {"want": "1"}, HTTP_HX_REQUEST="true")
+    body = resp.content.decode()
+    assert resp.status_code == 200
+    assert body.count(f'<li class="list-group-item" id="rumour-{r.pk}"') == 1
+    assert "<html" not in body
+    assert 'aria-pressed="true"' in body
+    assert f'data-wm-focus-key="rumour-interest-{r.pk}"' in body
+    assert f'hx-post="{url}"' in body
+    assert "You are interested in" in resp["HX-Trigger"]
+    assert RumourInterest.objects.filter(rumour=r).count() == 1
+    resp = c.post(url, {"want": "0"}, HTTP_HX_REQUEST="true")
+    assert 'aria-pressed="false"' in resp.content.decode()
+    assert "no longer interested" in resp["HX-Trigger"]
+    assert not RumourInterest.objects.exists()
+
+
+@pytest.mark.story("U968")
+def test_plain_interest_post_redirects_to_row(club, player, login):
+    r = Rumour.objects.create(club=club, text="Hook")
+    resp = login(player).post(_url(club, "rumour_interest", r.pk), {"want": "1"})
+    assert resp.status_code == 302
+    assert resp["Location"].endswith(f"#rumour-{r.pk}")
+
+
+@pytest.mark.story("U968")
+def test_gm_board_closed_row_uses_shared_template(club, game_master, login):
+    r = Rumour.objects.create(club=club, text="Old hook", closed=True)
+    body = login(game_master).get(_url(club, "rumour_board")).content.decode()
+    assert f'id="rumour-{r.pk}"' in body
+    assert _url(club, "rumour_reopen", r.pk) in body
