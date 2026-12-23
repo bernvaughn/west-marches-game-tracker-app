@@ -2,7 +2,7 @@
 {% load i18n %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">{{ inviter.display_name|default:inviter.email }} invited you to join <strong>{{ club.name }}</strong> on Downtime Market.</p>
+<p style="margin:0 0 16px 0;">{{ inviter }} invited you to join <strong>{{ club.name }}</strong> on Downtime Market.</p>
 {% if roles %}<p style="margin:0 0 16px 0;">Roles: {{ roles }}.</p>{% endif %}
 {% if offer.character_name %}<p style="margin:0 0 16px 0;">Character: {{ offer.character_name }}</p>{% endif %}
 <p style="margin:0 0 16px 0;">The invitation stays open until {{ offer.expires_at|date:"j M Y" }}.</p>
