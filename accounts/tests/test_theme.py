@@ -147,7 +147,7 @@ def test_two_bad_fields_get_aria_invalid_and_resolving_error_ids(player):
 
     form = JoinSignUpForm(
         data={
-            "email": player.email,
+            "email": "ann@b",
             "display_name": "Ann",
             "password1": "one-Strong-pass-1",
             "password2": "other-Strong-pass-2",
