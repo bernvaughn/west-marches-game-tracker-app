@@ -27,7 +27,7 @@
       {% include "player_characters/characters/_starting_coins_animation.html" with starting_coins=coins.owned %}
     {% endif %}
   </section>
-  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-description">
+  <section class="wm-sheet-box wm-sheet-full{% if not character.description %} no-print{% endif %}" aria-labelledby="sheet-description">
     <h2 class="wm-sheet-box-title" id="sheet-description">Description</h2>
     {% if character.description %}{{ character.description|linebreaks }}
     {% else %}{% if can_edit %}{% url 'characters:edit' club.slug character.pk as edit_url %}{% endif %}{% include "components/empty_state.html" with compact=True text="No description yet. Add one so the table knows who this is." action_url=edit_url action_label="Edit details" action_class="btn-outline-primary" %}{% endif %}
