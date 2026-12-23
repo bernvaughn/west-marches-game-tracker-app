@@ -226,3 +226,12 @@
   color: var(--wm-text);
   padding: var(--wm-space-1) 0;
 }
+
+.wm-quest-celebration .wm-reward-grid {
+  justify-content: center;
+  margin-inline: auto;
+}
+.wm-quest-celebration .wm-reward-card--coins {
+  max-width: 20rem;
+  margin: var(--wm-space-3) auto 0;
+}

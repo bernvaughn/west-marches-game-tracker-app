@@ -70,8 +70,13 @@ request.user is available via context processors.{% endcomment %}
     <h2 id="level-up-title">Level {{ character.level }}!{% if class_text %} {{ class_text }}{% endif %}</h2>
     {% endwith %}
     <div data-wm-reveal>
-      <ul>
-        <li data-wm-reveal-item><span aria-hidden="true">⭐</span>Congratulations, {{ character.name }}!</li>
+      <ul class="wm-reward-grid">
+        {% with level_no=character.level|stringformat:"s" %}{% with level_text="Level "|add:level_no %}
+        {% include "components/reward_card.html" with name=level_text symbol="⭐" qty=1 tier="glow" announce=level_text %}
+        {% endwith %}{% endwith %}
+        {% if xp_progress.celebration %}
+        {% include "components/reward_card.html" with name=xp_progress.celebration symbol="🛡️" qty=1 tier="plain" announce=xp_progress.celebration %}
+        {% endif %}
       </ul>
     </div>
     <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
