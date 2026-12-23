@@ -1,0 +1,82 @@
+from datetime import UTC, datetime
+
+import pytest
+from django.utils import timezone
+
+from accounts.first_steps import STEPS, all_done, step_rows
+from accounts.models import ClubInviteLink, JoinRequest, Membership, WhitelistEntry
+from downtime.models import DowntimeAction
+from play_sessions.models import PlaySession
+
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1031")]
+
+
+def done(club):
+    return {r["key"]: r["done"] for r in step_rows(club)}
+
+
+def test_fresh_club_nothing_done(club, club_admin):
+    rows = step_rows(club)
+    assert [r["key"] for r in rows] == [s[0] for s in STEPS]
+    assert [r["label"] for r in rows] == [s[1] for s in STEPS]
+    assert rows[0]["url"] == "/c/club-a/accounts/settings/"
+    assert not any(r["done"] for r in rows)
+    assert not all_done(rows)
+
+
+def test_settings_and_shop_columns(club, club_admin):
+    club.settings_saved_at = timezone.now()
+    club.shop_checked_at = timezone.now()
+    d = done(club)
+    assert d["settings"] and d["shop"] and not d["invite"]
+
+
+def test_session_and_downtime(club, club_admin):
+    PlaySession.objects.create(
+        club=club, title="S", starts_at=datetime(2030, 1, 1, tzinfo=UTC), cancelled=True
+    )
+    DowntimeAction.objects.create(club=club, name="Work")
+    d = done(club)
+    assert d["session"] and d["downtime"]
+
+
+def test_invite_link(club, club_admin):
+    ClubInviteLink.objects.create(club=club, expires_at=timezone.now())
+    assert done(club)["invite"]
+
+
+def test_join_request(club, club_admin, other_player):
+    Membership.objects.filter(user=other_player).delete()
+    JoinRequest.objects.create(club=club, user=other_player)
+    assert done(club)["invite"]
+
+
+def test_whitelist_non_admin(club, club_admin):
+    WhitelistEntry.objects.create(club=club, email="new@example.com")
+    assert done(club)["invite"]
+
+
+def test_whitelist_admin_email_alone_is_not_done(club, club_admin):
+    WhitelistEntry.objects.create(club=club, email="ADMIN@example.com")
+    assert not done(club)["invite"]
+
+
+def test_second_member(club, club_admin, player):
+    assert done(club)["invite"]
+
+
+def test_deactivated_member_alone_is_not_done(club, club_admin, player):
+    Membership.objects.filter(user=player).update(deactivated_at=timezone.now())
+    assert not done(club)["invite"]
+
+
+def test_all_done(club, club_admin, player):
+    club.settings_saved_at = club.shop_checked_at = timezone.now()
+    PlaySession.objects.create(club=club, title="S", starts_at=datetime(2030, 1, 1, tzinfo=UTC))
+    DowntimeAction.objects.create(club=club, name="Work")
+    assert all_done(step_rows(club))
+
+
+def test_query_budget(club, club_admin, django_assert_max_num_queries):
+    with django_assert_max_num_queries(7):
+        step_rows(club)
