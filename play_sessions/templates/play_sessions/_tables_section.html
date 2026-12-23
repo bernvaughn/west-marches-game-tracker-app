@@ -31,6 +31,20 @@
       {% endif %}
     </div>
     {% endif %}
+    {% if row.guest_form %}
+    <form method="post" action="{{ row.guest_url }}" class="d-flex flex-wrap align-items-end gap-2 mt-2">
+      {% csrf_token %}
+      <div class="flex-grow-1">
+        <label for="id_guest_{{ row.table.pk }}" class="form-label">Guest GM</label>
+        <select name="guest" id="id_guest_{{ row.table.pk }}" class="form-select">
+          {% for value, label in row.guest_form.fields.guest.choices %}
+            <option value="{{ value }}"{% if value == row.guest_form.fields.guest.initial %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-outline-secondary btn-lg">Save guest</button>
+    </form>
+    {% endif %}
     {% include "components/card_close.html" %}
   {% endfor %}
 {% endif %}
@@ -43,7 +57,17 @@
       <label for="id_table_name" class="form-label">{{ ts.add_form.name.label }}</label>
       <input type="text" name="name" id="id_table_name" maxlength="100" class="form-control">
     </div>
-    <button type="submit" class="btn btn-primary">Add my table</button>
+    {% if ts.add_form.has_guests %}
+    <div class="flex-grow-1">
+      <label for="id_table_runner" class="form-label">{{ ts.add_form.runner.label }}</label>
+      <select name="runner" id="id_table_runner" class="form-select">
+        {% for value, label in ts.add_form.fields.runner.choices %}
+          <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <button type="submit" class="btn btn-primary btn-lg">{% if ts.add_form.has_guests %}Add table{% else %}Add my table{% endif %}</button>
   </form>
   {% include "components/card_close.html" %}
 {% endif %}
