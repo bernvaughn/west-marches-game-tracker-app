@@ -1,12 +1,14 @@
 """The one-screen wrap-up: one form, one save."""
 
 from django.contrib import messages
-from django.db import transaction
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
-from accounts.permissions import admin_or_gm_required
+from accounts.permissions import is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime.services import DowntimeError, InsufficientPoints
@@ -14,7 +16,9 @@ from ledger.parcels import parcel_from_query, parcels_for
 from ledger.services import LedgerError
 from rewards.wrapup import mark_handled, merge_into, open_requests, reopen_for, ticked_pks
 
-from ..models import PlaySession, SessionSettings, SessionWrapup
+from .. import table_access, tables
+from ..models import PlaySession, SessionSettings, SessionWrapup, TableUpdate
+from ..table_updates import PayloadError, validate_payload
 from ..wrapup import WrapupError, WrapupExists, WrapupNotUndoable, save_wrapup, undo_wrapup
 from ..wrapup_forms import WrapupForm
 
@@ -54,44 +58,133 @@ def wrapup_summary(wrapup):
     return {"wrapup": wrapup, "by": wrapup.created_by, "when": wrapup.created, "rows": ordered}
 
 
-@admin_or_gm_required
+def _payload_from_data(data):
+    """Turn the form's wrap-up data into a table update payload. It has no map credits."""
+    played = [char.pk for char, did in data.played.items() if did]
+    lines = []
+    for char in data.played:
+        if not data.played[char]:
+            continue
+        coins = sum(line.coins for line in data.loot.get(char, []) if line.coins)
+        items = [
+            {"item_id": line.item.pk, "quantity": line.quantity}
+            for line in data.loot.get(char, [])
+            if line.item is not None
+        ]
+        line = {"character_id": char.pk}
+        if char in data.xp:
+            line["xp"] = data.xp[char]
+        if char in data.points:
+            line["points"] = data.points[char]
+        if coins:
+            line["coins_cp"] = coins
+        if items:
+            line["items"] = items
+        if len(line) > 1:
+            lines.append(line)
+    return {"played": played, "characters": lines, "recap": data.recap or ""}
+
+
+@login_required
 @require_http_methods(["GET", "POST"])
 def wrapup(request, club_slug, pk):
     club = request.club
+    if club is None:
+        raise PermissionDenied
     session = club_get_object_or_404(request, PlaySession, pk=pk)
-    here = reverse("play_sessions:wrapup", args=[club_slug, pk])
+    table = table_access.resolve_table(request, session)
+    user = request.user
+    can_run = table_access.can_run_table(user, table)
+    finalize = can_run and table_access.can_finalize_table(user, table)
+    guest = can_run and not finalize
+    if not can_run:
+        may_look = (
+            request.method == "GET"
+            and not session.cancelled
+            and (
+                is_game_master(user, club)
+                or is_club_admin(user, club)
+                or (table.gm_is_guest and table.gm_id == user.pk)
+            )
+        )
+        if not may_look:
+            raise PermissionDenied
+    mode = "gm" if finalize else "guest" if guest else "read_only"
+    here = tables.table_link("wrapup", table)
     if session.cancelled:
         messages.error(request, "A cancelled session cannot be wrapped up.")
         return redirect("play_sessions:session_detail", club_slug=club_slug, pk=pk)
 
-    active = session.wrapups.filter(undone_at__isnull=True).first()
+    active = tables.table_wrapup(table)
+    state = tables.table_state(table)
     context = {
         "session": session,
         "club": club,
+        "table": table,
+        "mode": mode,
+        "state": state,
+        "state_label": tables.STATE_LABELS[state],
+        "show_table": not table.is_default,
+        "table_characters": tables.table_characters(table),
         "back_url": reverse("play_sessions:session_detail", args=[club_slug, pk]),
-        "attendance_url": reverse("play_sessions:attendance", args=[club_slug, pk]),
+        "attendance_url": tables.table_link("attendance", table),
+        "can_undo": finalize,
     }
-    if request.method == "GET" and active:
+    if active and request.method == "GET":
         context["summary"] = wrapup_summary(active)
+        return render(request, "play_sessions/wrapup.html", context)
+    if mode == "read_only":
+        return render(request, "play_sessions/wrapup.html", context)
+    if mode == "guest" and state == tables.WAITING:
+        if request.method == "POST":
+            messages.info(request, "Waiting for a GM.")
+            return redirect(here)
         return render(request, "play_sessions/wrapup.html", context)
 
     parcel = parcel_from_query(request) if request.method == "GET" else None
+    kwargs = {"session": session, "club": club, "table": table}
+    ticked = ()
     if request.method == "POST":
-        form = WrapupForm(request.POST, session=session, club=club)
-        ticked = ticked_pks(request.POST)
-        if form.is_valid():
+        form = WrapupForm(request.POST, **kwargs)
+        ticked = ticked_pks(request.POST) if mode == "gm" else ()
+        if form.is_valid() and mode == "guest":
+            try:
+                with transaction.atomic():
+                    use_once_token(request)
+                    payload = _payload_from_data(form.wrapup_data())
+                    try:
+                        cleaned = validate_payload(payload, table, user)
+                    except PayloadError as exc:
+                        for sentence in exc.errors:
+                            form.add_error(None, sentence)
+                    else:
+                        TableUpdate.objects.create(
+                            table=table,
+                            source=TableUpdate.Source.GUEST,
+                            proposed_by=user,
+                            payload=cleaned,
+                        )
+                        messages.success(request, "Sent. Waiting for a GM to approve it.")
+                        return redirect(here)
+            except DuplicateSubmit:
+                messages.info(request, DUPLICATE_MESSAGE)
+                return redirect(here)
+            except IntegrityError:
+                messages.info(request, "Waiting for a GM.")
+                return redirect(here)
+        elif form.is_valid():
             try:
                 with transaction.atomic():
                     use_once_token(request)
                     data = form.wrapup_data()
                     merge_into(data, ticked, session)
-                    saved = save_wrapup(session, request.user, data)
-                    mark_handled(ticked, saved, request.user)
+                    saved = save_wrapup(session, user, data, table=table)
+                    mark_handled(ticked, saved, user)
             except DuplicateSubmit:
                 messages.info(request, DUPLICATE_MESSAGE)
                 return redirect(here)
             except WrapupExists:
-                messages.info(request, "This session is already wrapped up.")
+                messages.info(request, "This table is already wrapped up.")
                 return redirect(here)
             except (WrapupError, LedgerError, DowntimeError) as exc:
                 form.add_error(None, str(exc))
@@ -99,7 +192,7 @@ def wrapup(request, club_slug, pk):
                 messages.success(request, "Session wrapped up.")
                 return redirect(here)
     else:
-        form = WrapupForm(session=session, club=club, parcel=parcel)
+        form = WrapupForm(parcel=parcel, **kwargs)
 
     award_points = (
         SessionSettings.objects.filter(club=club).values_list("award_points", flat=True).first()
@@ -111,7 +204,7 @@ def wrapup(request, club_slug, pk):
         selected_parcel=parcel_from_query(request),
         award_points=award_points,
         give_text=form.give_text(),
-        wrapup_requests=open_requests(session),
+        wrapup_requests=open_requests(session) if mode == "gm" else [],
         wrapup_ticked=set(ticked) if request.method == "POST" else None,
     )
     return render(request, "play_sessions/wrapup.html", context)
@@ -123,16 +216,18 @@ UNDONE_MESSAGE = (
 )
 
 
-@admin_or_gm_required
+@table_access.table_runner_required
 @require_POST
 def wrapup_undo(request, club_slug, pk):
-    """Take back the awards of the active wrap-up. All or nothing."""
-    session = club_get_object_or_404(request, PlaySession, pk=pk)
-    here = reverse("play_sessions:wrapup", args=[club_slug, pk])
+    """Take back the awards of the table's active wrap-up. All or nothing."""
+    table = request.table
+    if not table_access.can_finalize_table(request.user, table):
+        raise PermissionDenied
+    here = tables.table_link("wrapup", table)
     try:
         with transaction.atomic():
             use_once_token(request)
-            active = session.wrapups.filter(undone_at__isnull=True).first()
+            active = tables.table_wrapup(table)
             if active is None:
                 messages.info(request, "Nothing to undo.")
                 return redirect(here)

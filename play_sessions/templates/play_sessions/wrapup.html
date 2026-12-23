@@ -3,6 +3,7 @@
 {% block title %}Wrap up {{ session.title }} - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Wrap up this session" back_url=back_url back_label="Back to "|add:session.title %}
+{% if show_table %}<p class="text-body-secondary">Table: {{ table.label }}</p>{% endif %}
 
 {% if summary %}
 <h2 class="h5">Wrapped up</h2>
@@ -19,14 +20,26 @@
 {% include "components/empty_state.html" with text="No loot, XP or points were given." compact=True %}
 {% endfor %}
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
+{% if can_undo %}
 <details class="mb-3">
   <summary>Undo this wrap-up</summary>
   <p class="mt-2">Undo takes back the loot, downtime points and XP this wrap-up gave. Attendance, the recap and map credit stay. If a character already spent the coins or points, nothing changes.</p>
   <form method="post" action="{% url 'play_sessions:wrapup_undo' club.slug session.pk %}" data-submit-once>
     {% csrf_token %}{% once_token %}
+    <input type="hidden" name="table" value="{{ table.pk }}">
     <button type="submit" class="btn btn-danger">Yes, undo the wrap-up</button>
   </form>
 </details>
+{% endif %}
+{% elif mode == "read_only" %}
+<p>{% include "components/status_badge.html" with value=state text=state_label %}</p>
+{% for c in table_characters %}{% if forloop.first %}<p class="mb-2"><strong>Who played</strong></p><div class="d-flex flex-wrap gap-2 mb-3">{% endif %}{% include "components/character_chip.html" with name=c.name %}{% if forloop.last %}</div>{% endif %}{% empty %}
+{% include "components/empty_state.html" with text="No one is seated at this table yet." compact=True %}
+{% endfor %}
+<p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
+{% elif not form %}
+<div class="alert alert-info" role="status">Waiting for a GM. A GM checks your wrap-up before anyone gets loot, points or XP.</div>
+<p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 {% else %}
 {% if form.marked %}
 {% include "ledger/_parcel_picker.html" %}
@@ -38,8 +51,10 @@
 {% include "components/empty_state.html" with text="No one is marked as played yet. Take attendance, then wrap up." icon="people" action_url=attendance_url action_label="Take attendance" %}
 {% endif %}
 
-<form method="post" class="wm-form" data-submit-once data-wm-draft-key="wrapup:{{ session.pk }}:{{ request.user.pk }}">
+<form method="post" class="wm-form" data-submit-once data-wm-draft-key="wrapup:{{ table.pk }}:{{ request.user.pk }}">
   {% csrf_token %}{% once_token %}
+  <input type="hidden" name="table" value="{{ table.pk }}">
+  {% if mode == "guest" %}<p class="text-body-secondary">A GM checks your wrap-up before anyone gets loot, points or XP.</p>{% endif %}
   {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   <fieldset {% if not form.marked %}disabled{% endif %}>
 
@@ -60,6 +75,7 @@
   </div>
 
   {% for row in form.rows %}
+  {% if not row.is_played %}{{ row.formset.management_form }}{% else %}
   <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}">
     <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span></legend>
     <div class="row g-2">
@@ -88,15 +104,17 @@
       </div>
     </div>
   </fieldset>
+  {% endif %}
   {% endfor %}
-  {% include "rewards/_wrapup_requests.html" %}
+  <p class="mb-4">Someone missing? <a href="{{ attendance_url }}">Take attendance</a></p>
+  {% if mode == "gm" %}{% include "rewards/_wrapup_requests.html" %}{% endif %}
 
   <div class="mb-3">
     <label class="form-label" for="{{ form.recap.id_for_label }}">Recap</label>
     {{ form.recap }}{{ form.recap.errors }}
   </div>
 
-  {% if form.locations %}
+  {% if form.locations and mode == "gm" %}
   <div class="row g-2 mb-3">
     <div class="col-12 col-md-8">
       <fieldset>
@@ -113,10 +131,10 @@
 
   <div class="alert alert-info" id="wrapup-give" aria-live="polite" data-wrapup-give>{{ give_text }}</div>
 
-  <div class="wm-form-actions">
-    <button class="btn {% if form.marked %}btn-primary{% else %}btn-outline-secondary{% endif %}" type="submit">Save wrap-up</button>
+  {% include "components/save_bar_open.html" %}
+    <button class="btn btn-primary" type="submit">{% if mode == "guest" %}Send to a GM{% else %}Save wrap-up{% endif %}</button>
     <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
-  </div>
+  {% include "components/save_bar_close.html" %}
   </fieldset>
 </form>
 <script src="{% static 'js/wrapup_summary.js' %}" defer></script>
