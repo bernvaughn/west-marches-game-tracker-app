@@ -228,7 +228,7 @@
 /* Item cards: trading-card size (2.5 x 3.5 in). Inch sizes are physical paper sizes, not tokens. */
 .wm-item-card { width: 2.5in; height: 3.5in; box-sizing: border-box; overflow: hidden; font-size: 0.7rem; line-height: 1.2; padding: 0.12in 0.14in; display: flex; flex-direction: column; }
 .wm-item-card-body { flex: 1; overflow: hidden; min-height: 0; }
-.wm-item-card-footer { margin-top: auto; text-align: center; font-size: 0.85em; padding-top: 0.05in; }
+.wm-item-card-footer { margin-top: auto; text-align: center; font-size: 0.96em; padding-top: 0.05in; }
 .wm-item-card h2 { font-size: 1.3em; margin: 0 0 0.2em; text-align: center; line-height: 1.05; overflow-wrap: anywhere; }
 .wm-item-card p { margin: 0 0 0.4em; }
 .wm-item-card--full { width: 7.5in; height: 10.5in; font-size: 2.1rem; padding: 0.3in 0.36in; }
@@ -325,28 +325,28 @@
 .wm-slip-sheet { display: grid; grid-template-columns: repeat(2, 4in); grid-auto-rows: minmax(1.75in, auto); width: 8in; margin-bottom: var(--wm-space-4); }
 .wm-slip { display: grid; grid-template-columns: 1fr auto auto; overflow: hidden; padding: 0.1in 0.12in; font-size: 8pt; line-height: 1.2; }
 .wm-slip-main { display: flex; flex-direction: column; min-width: 0; padding-right: 0.1in; }
-.wm-slip-kicker { margin: 0; font-size: 7pt; font-variant: small-caps; letter-spacing: 0.08em; text-align: center; }
+.wm-slip-kicker { margin: 0; font-size: 8pt; font-variant: small-caps; letter-spacing: 0.08em; text-align: center; }
 .wm-slip h2 { font-size: 18pt; margin: 0.02in 0 0; line-height: 1.05; }
 .wm-slip h2.wm-slip-name--long { font-size: 14pt; overflow-wrap: anywhere; }
 .wm-slip h2.wm-slip-name--xlong { font-size: 11pt; }
 .wm-slip-pronouns, .wm-slip-player { margin: 0; font-size: 8pt; }
 .wm-slip-pills { list-style: none; margin: 0.04in 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.04in; }
 .wm-slip-pills .wm-pill { display: inline-flex; gap: 0.04in; border: 1px solid currentColor; border-radius: 0.1in; padding: 0 0.07in; white-space: nowrap; background: none; }
-.wm-pill-label { font-size: 7pt; }
-.wm-pill-value { font-size: 8.5pt; font-weight: 700; }
-.wm-slip-foot { margin: auto 0 0; font-size: 7pt; font-variant: small-caps; letter-spacing: 0.08em; }
+.wm-slip .wm-pill-label { font-size: 8pt; }
+.wm-slip .wm-pill-value { font-size: 8.5pt; font-weight: 700; }
+.wm-slip-foot { margin: auto 0 0; font-size: 8pt; font-variant: small-caps; letter-spacing: 0.08em; }
 .wm-slip-abilities { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, 0.55in); grid-template-rows: repeat(3, 1fr); gap: 0.05in; padding-left: 0.1in; align-content: center; }
 .wm-slip-ability { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 0.05in; }
-.wm-slip-ability-label { font-size: 7pt; font-weight: 700; }
+.wm-slip-ability-label { font-size: 8pt; font-weight: 700; }
 .wm-slip-ability-score { font-size: 11pt; line-height: 1; }
 .wm-slip-ability-mod { font-size: 8pt; }
 
-.wm-item-card-brand { text-align: center; font-size: 0.85em; font-variant: small-caps; letter-spacing: 0.06em; margin: 0 0 0.2em; }
+.wm-item-card-brand { text-align: center; font-size: 0.96em; font-variant: small-caps; letter-spacing: 0.06em; margin: 0 0 0.2em; }
 .wm-item-card-icon { text-align: center; font-size: 2em; line-height: 1; margin: 0 0 0.1em; }
 .wm-item-card-pills { list-style: none; margin: 0 0 0.3em; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25em; }
 .wm-item-card-pills .wm-pill { display: inline-flex; gap: 0.3em; border: 1px solid currentColor; border-radius: 1em; padding: 0 0.5em; max-width: 100%; box-sizing: border-box; background: none; }
-.wm-item-card .wm-pill-label { font-size: 0.8em; }
-.wm-item-card .wm-pill-value { font-size: 0.95em; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.wm-item-card .wm-pill-label { font-size: 0.96em; }
+.wm-item-card .wm-pill-value { font-size: 1em; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
 .wm-item-card .wm-pill-label { white-space: nowrap; }
 .wm-item-card-facts { margin: 0 0 0.3em; }
 .wm-item-card-facts p { margin: 0 0 0.15em; }
