@@ -87,11 +87,19 @@ SHEET_JS = """() => {
 }"""
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
     total = 0
     for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", part.strip().lower())
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
         if not match:
             return None
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
@@ -107,7 +115,7 @@ def parse_coins_text(text: str) -> int | None:
     """Total copper from a single coin text like "49 gp 9 sp"; None if unreadable."""
     total = 0
     found = False
-    for match in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", text.strip().lower()):
+    for match in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(text).strip().lower()):
         found = True
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
     return total if found else None
@@ -146,12 +154,13 @@ def parse_junk_total_text(text: str) -> int | None:
 
 def parse_history_coin_delta(text: str) -> int | None:
     """Parse signed coin delta from history lines like '+5 sp', '-1 gp', or '+37 gp 5 sp'."""
+    text = short_units(text)
     match = re.search(r"([+-])[\d,]+\s*(?:pp|gp|sp|cp)", text)
     if not match:
         return None
     sign = 1 if match.group(1) == "+" else -1
     total = 0
-    for m in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", text.strip().lower()):
+    for m in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(text).strip().lower()):
         total += int(m.group(1).replace(",", "")) * CP_PER[m.group(2)]
     return sign * total if total else None
 

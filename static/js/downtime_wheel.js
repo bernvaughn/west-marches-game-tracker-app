@@ -13,14 +13,14 @@
   var NEAR_MISS_MS = 500;
   var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function revealResult(result) {
+  function revealResult(result, anyWidth) {
     if (!result) return;
     var isPhone = window.matchMedia && window.matchMedia("(max-width: 575.98px)").matches;
-    if (!isPhone) return;
+    if (!isPhone && !anyWidth) return;
     result.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
   }
 
-  function fetchResult(result) {
+  function fetchResult(result, skipped) {
     if (!result) return;
     result.hidden = false;
     result.focus({ preventScroll: true });
@@ -30,7 +30,25 @@
     var modal = document.getElementById("app-modal");
     var inModal = !!(modal && modal.contains(result));
     var p = htmx.ajax("GET", url, { target: "[data-wheel-result]", swap: "outerHTML" });
-    if (p && p.then) p.then(function () { refocusResult(inModal); });
+    if (p && p.then) {
+      p.then(function () {
+        refocusResult(inModal);
+        var modalEl = document.getElementById("app-modal");
+        var scope = inModal && modalEl ? modalEl : document;
+        revealResult(scope.querySelector("[data-wheel-result]"), true);
+        if (skipped === true) finishCards(inModal);
+        document.body.dispatchEvent(new CustomEvent("downtimeChanged", { bubbles: true }));
+      });
+    }
+  }
+
+  function finishCards(inModal) {
+    var modal = document.getElementById("app-modal");
+    var scope = inModal && modal ? modal : document;
+    var btn = scope.querySelector(
+      '[data-wheel-result] [data-wm-fanfare-replay][data-wm-fanfare-state="running"]'
+    );
+    if (btn) btn.click();
   }
 
   function refocusResult(inModal) {
@@ -77,7 +95,7 @@
       done = true;
       land(fig, skipped === true);
       if (skipped !== true) nearMiss(data);
-      fetchResult(result);
+      fetchResult(result, skipped === true);
       if (skipped !== true) {
         burst(data);
         playDing();

@@ -173,11 +173,19 @@ SHEET_JS = """() => {
 }"""
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
     total = 0
     for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", part.strip().lower())
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
         if not match:
             return None
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
@@ -454,7 +462,7 @@ def check_board(w: Walker) -> dict:
             and (not info["ready"] or button.is_enabled()),
         )
 
-    reward_coin = pelts.locator("dd .coin").first.inner_text().strip()
+    reward_coin = short_units(pelts.locator("dd .coin").first.inner_text()).strip()
     reward_dd = pelts.locator("dl dd").first.inner_text()
     w.ck(
         f"reward text: {PELTS}",
@@ -462,7 +470,7 @@ def check_board(w: Walker) -> dict:
         f"{reward_dd!r} ({parse_coins([reward_coin])} cp)",
         parse_coins([reward_coin]) == 1000 and "Healing potion" in reward_dd,
     )
-    maps_coin = maps.locator("dd .coin").first.inner_text().strip()
+    maps_coin = short_units(maps.locator("dd .coin").first.inner_text()).strip()
     w.ck(
         f"reward text: {MAPS}",
         "500 cp",
@@ -634,7 +642,7 @@ def check_pelts_detail(w: Walker) -> None:
         and cells[1:3] == ["3", "3"]
         and cells[3] == "OK",
     )
-    rewards = page.locator("#turn-in .wm-reward-list").inner_text().replace("\n", " ")
+    rewards = short_units(page.locator("#turn-in .wm-reward-list").inner_text()).replace("\n", " ")
     w.ck(
         "rewards list",
         "10 gp and 1 x Healing potion",
@@ -949,14 +957,14 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
         table.is_visible(),
     )
     rewards = content.locator(".wm-reward-list")
-    reward_text = rewards.inner_text().replace("\n", " ").strip()
+    reward_text = short_units(rewards.inner_text()).replace("\n", " ").strip()
     w.ck(
         "modal reward rows",
         f"{pelts_reward} reward row",
         reward_text,
         pelts_reward in reward_text,
     )
-    modal_coin = content.locator(".wm-reward-item .coin").first.inner_text().strip()
+    modal_coin = short_units(content.locator(".wm-reward-item .coin").first.inner_text()).strip()
     w.ck(
         "modal coin amount equals board amount",
         pelts_reward,
@@ -1494,7 +1502,7 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
         gm_notice.count() == 1,
     )
     if gm_notice.count():
-        board_coin = gm_notice.locator("dd .coin").first.inner_text().strip()
+        board_coin = short_units(gm_notice.locator("dd .coin").first.inner_text()).strip()
         w.ck(
             "GM quest coin amount on player board",
             maps_reward,

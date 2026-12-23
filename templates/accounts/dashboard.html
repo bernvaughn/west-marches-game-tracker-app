@@ -19,10 +19,11 @@
     {% include provider.template with provider_context=provider.ctx %}
   {% endfor %}
 </div>
+<div hidden hx-get="{{ request.path }}" hx-trigger="downtimeChanged from:body" hx-target=".wm-dashboard-stats" hx-select=".wm-dashboard-stats" hx-swap="outerHTML"></div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script src="{% static 'js/dashboard.js' %}" defer></script>
-<script src="{% static 'js/reward_feedback.js' %}" defer></script>
+{% include "player_characters/characters/_fanfare_assets.html" %}
 <script src="{% static 'js/downtime_wheel.js' %}" defer></script>
 {% endblock %}

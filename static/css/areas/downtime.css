@@ -305,3 +305,58 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   .wm-wheel--landed .wm-wheel-label { transition: none !important; }
   .wm-wheel--landed .wm-wheel-disc [data-chosen-slice] { animation: none !important; }
 }
+
+/* Downtime win as reward cards (U975) */
+.wm-downtime-rewards-reveal { margin: 0.75rem 0; }
+.wm-downtime-purse {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.wm-downtime-purse [data-wm-coin-wheels] { font-size: 0.8rem; }
+@media (max-width: 575.98px) {
+  .wm-downtime-rewards-reveal { margin: 0.4rem 0; }
+  .wm-downtime-rewards-reveal .wm-reward-grid {
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: 0.4rem;
+  }
+  .wm-downtime-rewards-reveal .wm-reward-card {
+    padding: 0.3rem 0.4rem;
+    gap: 0.1rem;
+    font-size: 0.85rem;
+  }
+  .wm-downtime-rewards-reveal .wm-reward-card__icon { font-size: 1.3rem; line-height: 1.2; }
+  .wm-downtime-rewards-reveal .wm-reward-card--coins [data-wm-coin-wheels] { font-size: 0.8rem; }
+  .wm-downtime-rewards-reveal .wm-reward-card--coins p { margin: 0; }
+}
+
+/* Reward cards on the chalkboard: dark cards with chalk text so names and coin figures read (U975). */
+.wm-chalk-modal .wm-reward-card {
+  background: var(--wm-slate-edge);
+  color: var(--wm-chalk);
+  border-color: var(--wm-chalk-muted);
+}
+.wm-chalk-modal .wm-reward-card [data-wm-coins-text],
+.wm-chalk-modal .wm-reward-card__name,
+.wm-chalk-modal .wm-reward-card__qty { color: var(--wm-chalk); }
+.wm-chalk-modal .wm-reward-card[data-wm-rarity="glow"] {
+  border-color: var(--wm-chalk-accent);
+  box-shadow: 0 0 0.75rem var(--wm-chalk-accent);
+}
+.wm-chalk-modal .wm-downtime-purse { color: var(--wm-chalk); }
+
+/* Purse and coin rows stay on one short line so the result fits a phone modal (U975). */
+.wm-downtime-rewards-reveal[data-fanfare] .wm-downtime-purse [data-wm-coins] { width: auto; }
+.wm-downtime-rewards-reveal[data-fanfare] .wm-downtime-purse [data-wm-coin-wheels],
+.wm-downtime-rewards-reveal[data-fanfare] .wm-reward-card--coins [data-wm-coin-wheels] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+.wm-downtime-purse > div { display: flex; align-items: center; gap: 0.4rem; }
+@media (max-width: 575.98px) {
+  .wm-downtime-rewards-reveal[data-fanfare] .wm-open-controls { padding-top: 0.3rem; }
+}

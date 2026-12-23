@@ -12,14 +12,37 @@ SEEN_INTERVAL = timezone.timedelta(hours=1)
 NEW_DAYS = timezone.timedelta(days=30)
 
 
-def touch(membership):
-    """Record a visit, writing at most once an hour."""
+def _local_date(club, when):
+    from play_sessions.core import to_club_local
+
+    return to_club_local(club, when).date()
+
+
+def touch(membership, club):
+    """Record a visit, writing at most once an hour.
+
+    The first write on a new club-local day also keeps the old visit in seen_before_today.
+    """
     from accounts.models import Membership
 
     now = timezone.now()
-    if membership.last_seen is None or now - membership.last_seen > SEEN_INTERVAL:
-        Membership.objects.filter(pk=membership.pk).update(last_seen=now)
-        membership.last_seen = now
+    previous = membership.last_seen
+    if previous is not None and now - previous <= SEEN_INTERVAL:
+        return
+    fields = {"last_seen": now}
+    if previous is not None and _local_date(club, previous) < _local_date(club, now):
+        fields["seen_before_today"] = previous
+    Membership.objects.filter(pk=membership.pk).update(**fields)
+    for name, value in fields.items():
+        setattr(membership, name, value)
+
+
+def last_visit_before_today(membership, club):
+    """The latest visit before the club-local today, or None. Runs no query."""
+    seen = membership.last_seen
+    if seen is not None and _local_date(club, seen) >= _local_date(club, timezone.now()):
+        return membership.seen_before_today
+    return seen
 
 
 def completed_session_starts(club):

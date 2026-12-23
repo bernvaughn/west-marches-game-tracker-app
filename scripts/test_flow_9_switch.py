@@ -89,3 +89,12 @@ def test_select_unsafe_next_goes_home(login, club, player, two):
     r = client.post(url, {"character": aria.pk, "next": "https://evil.example/"})
     assert r.status_code == 302
     assert r.url == reverse("club_home", args=[club.slug])
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    from scripts.flow_checks.flow_9_switch import parse_coins, short_units
+
+    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
+        assert parse_coins([text]) == 6000
+    assert short_units("5 sp") == "5 sp"
