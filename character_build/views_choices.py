@@ -21,6 +21,8 @@ from player_characters.sheet import ability_modifier, format_modifier
 
 from . import choices, numbers, undo
 from .build import SOURCE_ORDER, PendingParts, _source, load_build
+from .deck import heading as _heading
+from .deck import ordered as _ordered
 from .forms_choices import PartsForm, PickForm
 
 ALREADY_MADE = (
@@ -185,51 +187,6 @@ def _card(
         "preview": preview,
         "open_details": previewing or bool(problems) or bool(form_errors),
     }
-
-
-def _ordered(state, items):
-    return sorted(items, key=lambda i: (_heading(i.feature, state)[0], _sort(i)))
-
-
-def _sort(item):
-    f = item.feature
-    return (f.level, SOURCE_ORDER[_source(f)[0]], f.sort_order, f.name, item.slot)
-
-
-def _class_id(feature):
-    if feature.character_class_id is not None:
-        return feature.character_class_id
-    if feature.subclass_id is not None:
-        return feature.subclass.character_class_id
-    return None
-
-
-def _heading(feature, state):
-    """Return (group key, anchor, heading) for a feature.
-
-    A character with one class keeps ``Level N``. With more than one class, class and
-    subclass features group by class level ("Wizard level 2"); species and background
-    features group by total level.
-    """
-    if len(state.levels) > 1:
-        class_id = _class_id(feature)
-        for position, cl in enumerate(state.levels):
-            if cl.character_class.pk == class_id:
-                return (
-                    (0, position, feature.level),
-                    f"choices-class-{class_id}-level-{feature.level}",
-                    f"{cl.character_class.name} level {feature.level}",
-                )
-        return (
-            (1, 0, feature.level),
-            f"choices-level-{feature.level}",
-            f"Level {feature.level}",
-        )
-    return (
-        (0, 0, feature.level),
-        f"choices-level-{feature.level}",
-        f"Level {feature.level}",
-    )
 
 
 def _render(
