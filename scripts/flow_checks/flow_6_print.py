@@ -45,6 +45,14 @@ DEMO_PASSWORD = "demo-password"
 # Real bugs already filed. A problem line containing the text is reported as known,
 # not as a new failure. Bug 01a22132-b68f-7be7-8f45-c9d0263d6323: the sheet per-item
 # "Print card" dropdown toggle has both data-bs-toggle="dropdown" and data-wm-tooltip.
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def split_known(problems: list[str]) -> tuple[list[str], list[str]]:
     """Split problem lines into (new, known) using KNOWN_BUGS.
 
@@ -365,7 +373,7 @@ class Walker:
         """Get the coins display text from the sheet."""
         coins_el = self.page.locator(".wm-sheet-coins-total").first
         if coins_el.count():
-            return coins_el.inner_text().strip()
+            return short_units(coins_el.inner_text()).strip()
         return ""
 
     def toast_text(self) -> str:

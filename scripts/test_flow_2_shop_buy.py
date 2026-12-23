@@ -1,5 +1,7 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_2_shop_buy.py."""
 
+import pytest
+
 from scripts.flow_checks.flow_2_shop_buy import (
     first_int,
     parse_coins,
@@ -100,3 +102,18 @@ def test_parse_history_coin_delta():
     assert parse_history_coin_delta("+2 pp") == 2000
     assert parse_history_coin_delta("-10 cp") == -10
     assert parse_history_coin_delta("no coins") is None
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    from scripts.flow_checks.flow_2_shop_buy import (
+        parse_coins,
+        parse_history_coin_delta,
+        parse_junk_total_text,
+    )
+
+    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
+        assert parse_coins([text]) == 6000
+    for text in ("5 spsilver pieces", "5 sp\nsilver pieces", "5 sp"):
+        assert parse_junk_total_text(f"Total for ticked rows: {text}") == 50
+        assert parse_history_coin_delta(f"+{text}") == 50

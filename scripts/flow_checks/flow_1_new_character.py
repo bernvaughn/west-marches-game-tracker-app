@@ -53,11 +53,19 @@ CLERIC_CLASS_FIXED = ["Crossbow Bolts", "Shield", "Amulet (Holy Symbol)"]
 CLERIC_BACKGROUND_FIXED = ["Prayer Book", "Incense (5 sticks)", "Vestments", "Common Clothes"]
 
 
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
     total = 0
     for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", part.strip().lower())
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
         if not match:
             return None
         total += (
@@ -881,7 +889,7 @@ def check_reveal(w: Walker) -> None:
             )
             # Verify coins display resets to 0 immediately.
             coins_display = page.locator("[data-wm-coins-display]")
-            coins_during = coins_display.inner_text().strip()
+            coins_during = short_units(coins_display.inner_text()).strip()
             coins_reset = coins_during == "0 cp"
             w.ck(
                 "reveal RePlay resets coins display to 0",
@@ -906,7 +914,7 @@ def check_reveal(w: Walker) -> None:
                 )
                 # Verify coins display shows final value (2000 cp).
                 coins_display = page.locator("[data-wm-coins-display]")
-                coins_final = coins_display.inner_text().strip()
+                coins_final = short_units(coins_display.inner_text()).strip()
                 w.ck(
                     "reveal RePlay coins return to 2000 cp",
                     "2000 cp",
