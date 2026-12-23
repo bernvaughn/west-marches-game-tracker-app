@@ -401,7 +401,11 @@ def test_every_token_is_shown(page):
 
 def test_every_component_documents_itself():
     for path in COMPONENTS:
-        assert path.read_text().startswith("{% comment %}"), path.name
+        text = path.read_text()
+        if text.startswith("{% extends "):
+            # Django needs extends as the first tag; the comment follows it.
+            text = text.split("\n", 1)[1]
+        assert text.startswith("{% comment %}"), path.name
 
 
 def test_page_loads_nothing_from_a_cdn(page):
