@@ -74,12 +74,15 @@ def get_item(dictionary, key):
 def _visible_sheet_sections(context, request, character):
     """Share section data across tags in the page template's render scope.
 
-    Django opens a separate render scope for each template include.
+    Django opens a separate render scope for each template include, and a lookup
+    reads only the top scope. The cache lives in the page-level scope, so the tab
+    partials of the sheet share one build.
     """
     cache_key = (_visible_sheet_sections, request, character.pk)
-    if cache_key not in context.render_context:
-        context.render_context[cache_key] = get_sheet_sections(request, character)
-    return context.render_context[cache_key]
+    page_scope = context.render_context.dicts[0]
+    if cache_key not in page_scope:
+        page_scope[cache_key] = get_sheet_sections(request, character)
+    return page_scope[cache_key]
 
 
 @register.simple_tag(takes_context=True)
