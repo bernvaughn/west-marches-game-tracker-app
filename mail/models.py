@@ -35,6 +35,7 @@ class EmailMessage(models.Model):
         REWARD_REQUEST = "reward_request", "Reward request"
         JOIN_CONFIRM = "join_confirm", "Join email confirm"
         JOIN_APPROVED = "join_approved", "Join approved"
+        JOIN_EXISTING = "join_existing", "Join, account exists"
 
     club = models.ForeignKey(
         "accounts.Club",

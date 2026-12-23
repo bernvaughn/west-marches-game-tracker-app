@@ -24,6 +24,7 @@ from mail.sign_in_links import (
     email_unavailable,
     rate_limited_response,
     send_sign_in_link,
+    site_email_off,
 )
 from mail.tokens import _hash_token, consume, find, issue, peek, revoke_older
 
@@ -147,7 +148,7 @@ def welcome_new_link(request, token):
     if limited is not None:
         add_never_cache_headers(limited)
         return limited
-    if email_unavailable(row.user.email if row else None):
+    if site_email_off():
         ctx["message"] = NO_EMAIL_MESSAGE
     else:
         if row and row.user.is_active and row.user.must_change_password:
