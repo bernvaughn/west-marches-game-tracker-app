@@ -38,6 +38,11 @@ KIND_CONFIG = {
         "description": "Notifications when a session is cancelled or changed.",
         "always_on": False,
     },
+    "digest": {
+        "label": "What's new emails",
+        "description": "One email after a session, only when something is new or ending soon.",
+        "always_on": False,
+    },
     "newsletter": {
         "label": "Newsletter",
         "description": "Receive newsletter issues when a game master sends them.",
@@ -45,7 +50,7 @@ KIND_CONFIG = {
     },
 }
 
-KIND_ORDER = ["welcome", "password_reset", "reminder", "notice", "newsletter"]
+KIND_ORDER = ["welcome", "password_reset", "reminder", "notice", "digest", "newsletter"]
 
 
 @club_member_required
@@ -158,7 +163,7 @@ def unsubscribe(request, token):
 
     # Retired or unknown kind (for example an old "digest" link): no longer sent.
     # Consume nothing and write no preference row.
-    if kind not in ("reminder", "notice", "newsletter"):
+    if kind not in ("reminder", "notice", "digest", "newsletter"):
         ctx = {"retired": True, "kind": kind}
         response = render(request, "mail/unsubscribe.html", ctx)
         add_never_cache_headers(response)
@@ -168,6 +173,7 @@ def unsubscribe(request, token):
     kind_names = {
         "reminder": "session reminders",
         "notice": "session notices (cancelled/changed)",
+        "digest": "what's-new emails",
         "newsletter": "newsletter emails",
     }
     display = kind_names.get(kind, kind)
