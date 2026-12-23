@@ -27,6 +27,7 @@ DEMO_PLAYER_EMAIL = "alice@example.com"
 BAKERY_NAME = "Work at a bakery"
 MODAL = "#app-modal .modal-content"
 SPIN_AGAIN = ".wm-spin-again"
+WATCH_AGAIN = ".wm-watch-again"
 
 
 def _seed_demo():
@@ -130,8 +131,9 @@ def test_spin_again_enabled_at_zero_points(transactional_db, live_server, width)
             )
 
             # "Spin again" must be enabled at 0 points, and the click must hit /replay/.
-            spin_again = page.locator(SPIN_AGAIN)
-            assert spin_again.is_enabled(), "Spin again should be enabled at 0 points"
+            spin_again = page.locator(WATCH_AGAIN)
+            assert spin_again.is_enabled(), "Watch again should be enabled at 0 points"
+            assert page.locator(SPIN_AGAIN).count() == 0, "no paid spin at 0 points"
             with page.expect_response(lambda r: "/replay/" in r.url) as replay:
                 spin_again.click()
             assert replay.value.status == 200
@@ -521,7 +523,7 @@ def test_win_skip_replay_and_reduced_motion(transactional_db, live_server):
     _run_win(live_server, 1280, 2, reduced=True, check=reduced)
 
     def again(page):
-        page.locator("#app-modal .wm-spin-again").click()
+        page.locator("#app-modal .wm-watch-again").click()
         page.wait_for_selector(
             "#app-modal [data-wheel-result]:not([data-result-url]):not([hidden])",
             state="visible",
