@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from accounts.models import Membership, User
 from ledger.services import Line, record
+from ledger.tests.helpers import coin_plain
 from player_characters.models import Character
 from tests.html_utils import visible_text
 
@@ -43,7 +44,7 @@ def test_row_content_and_gm_name(login, player, game_master, club, character, it
         date=d(2),
         actor=game_master,
     )
-    html = login(player).get(hist(club, character)).content.decode()
+    html = coin_plain(login(player).get(hist(club, character)).content.decode())
     html = re.sub(r"<[^>]+>", "", html)
     for s in ("2 Jan 2025", "Award", "Dragon hoard", "+3 Rope", "+12 gp 5 sp", "GM"):
         assert s in html

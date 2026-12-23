@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from items.models import Item
+from ledger.tests.helpers import coin_plain
 from starting_equipment.forms import LevelCoinsForm
 from starting_equipment.models import StartingEquipmentLevelCoins
 
@@ -241,7 +242,7 @@ class TestLevelCoinsViews:
         c = login(club_admin)
         r = c.get(reverse("starting_equipment:template_detail", args=[club.slug, template.pk]))
         assert r.status_code == 200
-        html = r.content.decode()
+        html = coin_plain(r.content.decode())
         # Flat coins beside the bag
         assert "10 gp" in html
         assert "Coin Bag (Levels 2-4)" in html
