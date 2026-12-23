@@ -1,4 +1,4 @@
-"""Browser check: the turn-in-all celebration fits a phone (story U1017).
+"""Browser check: the turn-in-all celebration fits a phone (story U1018).
 
 Three ready quests, turned in together. The heading is at most two lines,
 the first reward card is in view, and no toast covers it. Runs at 390px and
@@ -17,7 +17,7 @@ from quests.models import Quest, QuestRequirement, QuestReward
 pytestmark = [
     pytest.mark.browser,
     pytest.mark.django_db(transaction=True),
-    pytest.mark.story("U1017"),
+    pytest.mark.story("U1018"),
 ]
 
 

@@ -6,6 +6,7 @@ from django.contrib.staticfiles import finders
 from django.urls import reverse
 
 from ledger.coins import format_coins
+from ledger.tests.helpers import coin_plain
 from shops.models import Rotation, Shop
 from tests.html_utils import visible_text
 
@@ -40,7 +41,7 @@ def test_index_empty_state(login, player, club, shop, club_features_off):
 @pytest.mark.story("C1")
 def test_detail_shows_price_and_quantity(login, player, club, shop, always_open, stock):
     body = login(player).get(url("detail", club, shop.id) + "?view=table").content.decode()
-    assert format_coins(100) in body
+    assert format_coins(100) in coin_plain(body)
     assert "Rope" in body
     assert ">2<" in body
     assert '<th scope="col" class="num">Amount in stock</th>' in body

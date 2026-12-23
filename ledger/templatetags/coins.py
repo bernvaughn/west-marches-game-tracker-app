@@ -4,9 +4,29 @@ from django.utils.safestring import mark_safe
 
 from items.services import StackedPricingService
 from items.values import format_item_value
-from ledger.coins import coin_items, format_coins
+from ledger.coins import UNIT_NAMES, coin_items, format_coins
 
 register = template.Library()
+
+
+def _unit_html(unit):
+    """A coin unit that says its full name on hover or tap, and to screen readers (U986)."""
+    name = UNIT_NAMES[unit]
+    return format_html(
+        '<abbr class="wm-coin-unit" title="{}" data-wm-tooltip>'
+        '<span aria-hidden="true">{}</span><span class="visually-hidden">{}</span></abbr>',
+        name,
+        unit,
+        name,
+    )
+
+
+@register.filter(name="coin_unit")
+def coin_unit(value):
+    """Render one coin unit such as "gp" with its full name. Other text stays plain."""
+    if isinstance(value, str) and value in UNIT_NAMES:
+        return _unit_html(value)
+    return value
 
 
 @register.filter(name="coins")
@@ -16,7 +36,7 @@ def coins(value):
     html = format_html_join(
         " ",
         '<span class="coin coin-{}">{} {}</span>',
-        ((u, f"{n:,}", u) for n, u in coin_items(value)),
+        ((u, f"{n:,}", _unit_html(u)) for n, u in coin_items(value)),
     )
     return format_html("-{}", html) if value < 0 else html
 
