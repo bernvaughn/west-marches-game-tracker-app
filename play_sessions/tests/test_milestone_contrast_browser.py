@@ -4,7 +4,11 @@
 import pytest
 from django.core.management import call_command
 from django.urls import reverse
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import sync_playwright
+
+from play_sessions.models import PlaySession
+from tests.axe import assert_no_axe_violations
+from tests.browser import new_page, open_page, session_cookie
 
 pytestmark = [
     pytest.mark.browser,
@@ -28,25 +32,34 @@ def test_locked_milestone_contrast_and_border(live_server, club, width, scheme):
     demo_club = Club.objects.get(slug="demo")
 
     # Log in as demo user alice
-    from tests.browser import session_cookie
     from accounts.models import User
-
-    # Get demo user alice
-    demo_alice = User.objects.get(email="alice@demo.com")
+    demo_alice = User.objects.get(email="alice@example.com")
     session_id = session_cookie(demo_alice)
+
+    # Ensure there's a locked milestone for alice - create one if needed
+    from player_characters.models import Character
+    alice_membership = demo_alice.memberships.get(club=demo_club)
+    aria = Character.objects.get(club=demo_club, owner=alice_membership, name="Aria Windrunner")
+
+    # Create a locked milestone if none exists (session 100 which alice hasn't attended)
+    # The milestone is "Play 10 sessions" - create a past session that alice didn't attend
+    if not PlaySession.objects.filter(club=demo_club, number=100).exists():
+        PlaySession.objects.create(
+            club=demo_club,
+            number=100,
+            name="Session 100",
+            date="2024-01-15",
+            is_cancelled=False,
+        )
 
     # Navigate to dashboard
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies(
-            [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+        browser, page = open_page(
+            pw, live_server, session_id,
+            reverse("accounts:player_dashboard", args=[demo_club.slug]),
+            width=width, height=800,
         )
-        page = context.new_page()
         try:
-            page.goto(
-                live_server.url + reverse("accounts:player_dashboard", args=[demo_club.slug])
-            )
             page.wait_for_load_state("networkidle")
 
             # Wait for the dashboard card to be visible
@@ -60,46 +73,38 @@ def test_locked_milestone_contrast_and_border(live_server, club, width, scheme):
 
             # If no locked milestones, skip the detailed checks but still run axe
             if locked_count > 0:
-                # Check that the locked chip has dashed border and opacity 1
-                locked_badge = page.locator(
-                    "#dashboard-card-last_session "
-                    ".last-session-milestone.locked "
-                    ".last-session-milestone-badge"
-                ).first
+                # Check that the locked milestone element has dashed border
+                locked_milestone = locked_milestones.first
 
-                # Check dashed border
-                style = locked_badge.evaluate(
+                # Check dashed border on the milestone element (not the badge)
+                border_style = locked_milestone.evaluate(
                     "el => window.getComputedStyle(el).borderStyle"
                 )
-                assert "dashed" in style, f"Expected dashed border, got {style}"
+                assert "dashed" in border_style, f"Expected dashed border on milestone, got {border_style}"
 
-                # Check opacity is 1
-                opacity = locked_badge.evaluate(
+                # Check opacity is 1 on the milestone element
+                opacity = locked_milestone.evaluate(
                     "el => window.getComputedStyle(el).opacity"
                 )
-                assert abs(float(opacity) - 1.0) < 0.01, f"Expected opacity 1, got {opacity}"
+                assert abs(float(opacity) - 1.0) < 0.01, f"Expected opacity 1 on milestone, got {opacity}"
 
                 # Check that earned milestone has no dashed border
-                earned_badges = page.locator(
-                    "#dashboard-card-last_session "
-                    ".last-session-milestone.earned "
-                    ".last-session-milestone-badge"
+                earned_milestones = page.locator(
+                    "#dashboard-card-last_session .last-session-milestone.earned"
                 )
-                if earned_badges.count() > 0:
-                    earned_style = earned_badges.first.evaluate(
+                if earned_milestones.count() > 0:
+                    earned_style = earned_milestones.first.evaluate(
                         "el => window.getComputedStyle(el).borderStyle"
                     )
                     assert (
                         "dashed" not in earned_style
-                    ), f"Earned badge should not have dashed border, got {earned_style}"
+                    ), f"Earned milestone should not have dashed border, got {earned_style}"
 
             # Run axe accessibility check for color-contrast on both milestone card and RSVP row
-            from tests.axe import assert_no_axe_violations
-
             # Check milestone card
             assert_no_axe_violations(page, ["color-contrast"])
 
-            # Check RSVP row
+            # Check RSVP row - the Next session row
             coming_up_row = page.locator("#dashboard-card-next_session .coming-up-row--next")
             if coming_up_row.count() > 0:
                 rsvp_row = coming_up_row.first
