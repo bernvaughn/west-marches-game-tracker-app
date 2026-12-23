@@ -17,7 +17,7 @@
       {% if entry.coins and coin_after is not None %}
       <div class="wm-downtime-purse" data-wm-purse data-wm-purse-announce="Your purse now holds {{ coin_after|coins_text }}.">
         <span>Purse</span>
-        <span data-purse-before>{{ coin_before|coins_text|default:"0 cp" }}</span>
+        <span data-purse-before>{{ coin_before|default:0|coins }}</span>
         <span aria-hidden="true">&rarr;</span>
         <div data-wm-coins data-purse-before-cp="{{ coin_before }}" data-purse-after-cp="{{ coin_after }}" data-wm-coin-parts='{{ coin_after|coin_parts_json }}'>
           <strong data-wm-coins-text>{{ coin_after|coins_text }}</strong>
