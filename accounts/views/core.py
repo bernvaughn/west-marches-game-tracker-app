@@ -3,7 +3,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, redirect_to_login
 from django.core import signing
-from django.core.cache import cache
 from django.db.models import Count, prefetch_related_objects
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -22,6 +21,7 @@ from ..ratelimit import (
     _build_429_response,
     count_in_window,
     get_client_ip,
+    lockout_cache,
     login_account_key,
     login_device_key,
     peek_window,
@@ -140,7 +140,10 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
         if not mark:
             return False
         allowed, _, _ = count_in_window(
-            login_device_key(email, mark), self._device_attempts(), self._device_window()
+            login_device_key(email, mark),
+            self._device_attempts(),
+            self._device_window(),
+            store=lockout_cache(),
         )
         return allowed
 
@@ -150,7 +153,10 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
             # Check before authentication: the reply does not depend on whether
             # the email exists, so it never reveals accounts.
             blocked, retry_after = peek_window(
-                login_account_key(email), self._account_attempts(), self._account_window()
+                login_account_key(email),
+                self._account_attempts(),
+                self._account_window(),
+                store=lockout_cache(),
             )
             if blocked and not self._device_may_try(request, email):
                 return _build_429_response(
@@ -172,7 +178,10 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
         email = self.request.POST.get("username", "").strip().lower()
         if email:
             count_in_window(
-                login_account_key(email), self._account_attempts(), self._account_window()
+                login_account_key(email),
+                self._account_attempts(),
+                self._account_window(),
+                store=lockout_cache(),
             )
         return super().form_invalid(form)
 
@@ -180,7 +189,7 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
         # A correct login clears the account's failure counter.
         email = self.request.POST.get("username", "").strip().lower()
         if email:
-            cache.delete(login_account_key(email))
+            lockout_cache().delete(login_account_key(email))
         response = super().form_valid(form)
         _set_known_device(self.request, response, form.get_user())
         return response
