@@ -975,3 +975,49 @@ def _section_html(response, key):
     end = response.content.find(b"</section>", start)
     assert end != -1, f"section {key!r} is not closed on the page"
     return response.content[start : end + len(b"</section>")].decode()
+
+
+@pytest.mark.story("U1061")
+def test_bringing_remove_deletes_the_hint(client):
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
+    session.save()
+    char = Character.objects.create(name="Char", club=club, owner=player)
+    AttendanceHint.objects.create(session=session, character=char)
+    client.force_login(player.user)
+    url = reverse("play_sessions:bringing", kwargs={"club_slug": club.slug, "pk": session.pk})
+    response = client.post(url, {"character": char.pk, "remove": "1", "compact": "1"})
+    assert response.status_code == 200
+    assert not AttendanceHint.objects.filter(session=session).exists()
+    assert 'aria-label="Bring this character"' in response.content.decode()
+
+
+@pytest.mark.story("U1061")
+def test_bringing_remove_refused_for_another_players_character(client):
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
+    session.save()
+    other = Membership.objects.create(
+        user=User.objects.create_user("o@example.com", password="pw"), club=club
+    )
+    char = Character.objects.create(name="Theirs", club=club, owner=other)
+    AttendanceHint.objects.create(session=session, character=char)
+    client.force_login(player.user)
+    url = reverse("play_sessions:bringing", kwargs={"club_slug": club.slug, "pk": session.pk})
+    assert client.post(url, {"character": char.pk, "remove": "1"}).status_code == 403
+    assert AttendanceHint.objects.filter(session=session).exists()
+
+
+@pytest.mark.story("U1061")
+def test_bringing_remove_refused_before_start_and_after_confirm(client):
+    club, gm, player, session = _make_club_and_session()
+    char = Character.objects.create(name="Char", club=club, owner=player)
+    session.starts_at = timezone.now() + timedelta(days=2)
+    session.save()
+    client.force_login(player.user)
+    url = reverse("play_sessions:bringing", kwargs={"club_slug": club.slug, "pk": session.pk})
+    assert client.post(url, {"character": char.pk, "remove": "1"}).status_code == 400
+    session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
+    session.save()
+    SessionAttendance.objects.create(session=session, character=char, played=True)
+    assert client.post(url, {"character": char.pk, "remove": "1"}).status_code == 400

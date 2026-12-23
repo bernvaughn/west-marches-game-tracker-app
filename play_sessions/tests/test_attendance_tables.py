@@ -2,6 +2,7 @@
 
 import re
 from datetime import timedelta
+from html.parser import HTMLParser
 
 import pytest
 from django.urls import reverse
@@ -110,13 +111,14 @@ def test_seat_taken_race_shows_error_and_saves_nothing(club, session, game_maste
 
 
 def test_mark_all_ticks_the_right_boxes_and_saves_nothing(club, session, game_master, login):
-    _, (solo,) = _player(club, session, "a@example.com", "Solo")
+    _player(club, session, "a@example.com", "Solo")
     _, (h1, h2) = _player(club, session, "b@example.com", "Hinted", "Other")
-    _, (m1, m2) = _player(club, session, "c@example.com", "Many1", "Many2")
+    _player(club, session, "c@example.com", "Many1", "Many2")
     AttendanceHint.objects.create(session=session, character=h1)
     response = login(game_master).post(_url(club, session), {"mark_all": "1"})
     assert response.status_code == 200
-    assert _ticked(response) == {str(c.pk) for c in (solo, h1, m1, m2)}
+    assert _ticked(response) == {str(h1.pk)}
+    assert response.content.decode().count("No character named") == 2
     assert not SessionAttendance.objects.exists()
 
 
@@ -159,3 +161,48 @@ def test_other_gm_is_refused_and_old_url_saves_to_default_table(
     response = login(game_master).post(_url(club, session), {f"members-{member.pk}": a.pk})
     assert response.status_code == 302
     assert SessionAttendance.objects.get(character=a).table in (default, None)
+
+
+class _FormNesting(HTMLParser):
+    """Count form start tags seen while another form is open, and the Save button's form."""
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.nested = 0
+        self.save_inside = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "form":
+            if self.stack:
+                self.nested += 1
+            self.stack.append(dict(attrs).get("id"))
+        elif tag == "button" and self.stack:
+            pass
+
+    def handle_endtag(self, tag):
+        if tag == "form" and self.stack:
+            self.stack.pop()
+
+    def handle_data(self, data):
+        if "Save attendance" in data and "attendance-form" in self.stack:
+            self.save_inside = True
+
+
+@pytest.mark.story("U1061")
+@pytest.mark.parametrize("extra_table", [False, True])
+@pytest.mark.parametrize("hinted", [False, True])
+def test_no_form_inside_the_attendance_form(club, session, game_master, login, extra_table, hinted):
+    _, (a, _b) = _player(club, session, "a@example.com", "Aria", "Bram")
+    _player(club, session, "b@example.com", "Cass")
+    table = None
+    if extra_table:
+        table = SessionTable.objects.create(session=session, gm=game_master)
+    if hinted:
+        AttendanceHint.objects.create(session=session, character=a)
+    html = login(game_master).get(_url(club, session, table)).content.decode()
+    assert "Bring" in html
+    parser = _FormNesting()
+    parser.feed(html)
+    assert parser.nested == 0
+    assert parser.save_inside
