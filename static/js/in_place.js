@@ -16,7 +16,10 @@
 
   function remember(evt) {
     var el = evt.target && evt.target.closest ? evt.target.closest("[data-wm-focus-key]") : null;
-    if (!el) return;
+    if (!el) {
+      if (evt.target && evt.target.closest && !evt.target.closest("#app-modal")) clear();
+      return;
+    }
     lastEl = el;
     lastKey = el.getAttribute("data-wm-focus-key");
   }

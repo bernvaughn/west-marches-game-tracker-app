@@ -21,6 +21,7 @@ urlpatterns = [
     path("join/confirm/<str:raw>/", join.join_confirm, name="join_confirm"),
     path("join/<str:token>/", join.join, name="join"),
     path("join/<str:token>/resend/", join.join_resend, name="join_resend"),
+    path("join/<str:token>/check-email/", join.join_check_email, name="join_check_email"),
     path("join/<str:token>/new-account/", join.join_new_account, name="join_new_account"),
     path("invitations/<int:pk>/accept/", club_offers.offer_accept, name="offer_accept"),
     path("invitations/<int:pk>/decline/", club_offers.offer_decline, name="offer_decline"),

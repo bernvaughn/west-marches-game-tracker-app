@@ -362,13 +362,13 @@ class TestFavoriteStarButtonAccessibility:
 
 
 class TestFavoriteStarStyles:
-    """CSS design-system tests for the favourite star button (reads static/css/areas/shops.css)."""
+    """CSS design-system tests for the favourite star button (reads static/css/components.css)."""
 
     def test_favorite_btn_uses_design_tokens(self):
         """The star button rule uses design tokens, not a default browser button look."""
-        css = (ROOT / "static/css/areas/shops.css").read_text()
+        css = (ROOT / "static/css/components.css").read_text()
         blocks = re.findall(r"\.wm-favorite-btn[^\{]*\{([^}]*)\}", css, re.DOTALL)
-        assert blocks, ".wm-favorite-btn rule not found in shops.css"
+        assert blocks, ".wm-favorite-btn rule not found in components.css"
         rules = "\n".join(blocks)
         for token in (
             "--wm-size-touch",
@@ -381,7 +381,7 @@ class TestFavoriteStarStyles:
 
     def test_active_rule_exists(self):
         """The active (filled) star rule exists."""
-        css = (ROOT / "static/css/areas/shops.css").read_text()
+        css = (ROOT / "static/css/components.css").read_text()
         assert ".wm-favorite-btn.active" in css
 
     def test_no_sign_font_size_below_text_xs(self):
@@ -390,7 +390,7 @@ class TestFavoriteStarStyles:
         assert ".6875rem" not in css
         assert ".625rem" not in css
 
-    def test_components_css_has_no_wm_favorite_rule(self):
-        """components.css keeps no wm-favorite rules (area CSS owns the star)."""
-        comp = (ROOT / "static/css/components.css").read_text()
-        assert "wm-favorite" not in comp
+    def test_shops_css_keeps_no_base_star_rule(self):
+        """The star base rules live in components.css, so every area gets them."""
+        css = (ROOT / "static/css/areas/shops.css").read_text()
+        assert not re.search(r"^\.wm-favorite-btn\s*\{", css, re.MULTILINE)

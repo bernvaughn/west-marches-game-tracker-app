@@ -76,14 +76,14 @@ def _result_context(request, res, spin=False, full_page=False):
     items = list(entry.items.select_related("item")) if entry else []
     membership = getattr(request, "membership", None)
     owner = membership is not None and res.character.owner_id == membership.pk
-    next_job = (
-        not spin
-        and owner
+    next_job_ready = (
+        owner
         and life.can_act(res.character)
         and bool(affordable_downtime_actions(request.club, res.character))
     )
     return {
-        "next_job": next_job,
+        "next_job": not spin and next_job_ready,
+        "next_job_ready": next_job_ready,
         "result": res,
         "entry": entry,
         "items": items,

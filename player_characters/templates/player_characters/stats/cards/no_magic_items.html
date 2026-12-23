@@ -1,5 +1,6 @@
 {% comment %}No magic items card template (U185).{% endcomment %}
 {% if data.rows %}
+<div class="wm-table-scroll">
 <table class="wm-table wm-table--compact">
   <thead>
     <tr>
@@ -22,6 +23,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
 {% include "components/empty_state.html" with text="All characters hold at least one magic item." %}
 {% endif %}

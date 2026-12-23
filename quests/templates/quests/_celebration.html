@@ -9,6 +9,7 @@
     <p>{{ celebration.character }} turned it in.</p>
     {% endif %}
     <span class="wm-fanfare-container-icon">📜</span>
+    {% if celebration.rows %}
     <div data-wm-reveal>
       <ul>
         {% for row in celebration.rows %}
@@ -16,6 +17,21 @@
         {% endfor %}
       </ul>
     </div>
+    {% else %}
+    <div data-wm-reveal>
+      <ul class="wm-reward-grid">
+        {% for card in celebration.cards %}
+        {% include "components/reward_card.html" with item=card.item qty=card.qty %}
+        {% endfor %}
+        {% if celebration.points %}
+        {% include "components/reward_card.html" with name=celebration.points_name symbol="⏳" qty=celebration.points tier="plain" %}
+        {% endif %}
+      </ul>
+    </div>
+    {% if celebration.coins %}
+    {% include "components/reward_card.html" with coins_cp=celebration.coins %}
+    {% endif %}
+    {% endif %}
     <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
   </div>
   {% next_todo character %}
