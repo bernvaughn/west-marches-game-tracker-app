@@ -23,7 +23,7 @@ from accounts.mixins import (
 from accounts.permissions import club_member_required
 from core.whats_new import badge, local_day, opened_on, shop_windows
 from items.containers import containers_with_preview
-from items.enchanting import BASE_PLACEHOLDER, eligible_bases
+from items.enchanting import BASE_PLACEHOLDER, stacked_kinds
 from ledger.services import available_coins
 from player_characters.life import buy_block_reason, can_buy, sell_block_reason
 from player_characters.models import Character
@@ -383,14 +383,16 @@ def _enchanting_rows(shop):
             "enchantment__require_all", "enchantment__require_any", "enchantment__require_none"
         )
     )
+    if not lines:
+        return []
+    kinds_by_pk = stacked_kinds(shop.club, [line.enchantment for line in lines])
     for line in lines:
         enchantment = line.enchantment
         line.result_name = enchantment.name_pattern.replace(BASE_PLACEHOLDER, "Item")
         line.price = enchant_price(line)
         line.sold_out = line.quantity == 0
         line.applies_to = _applies_to(enchantment)
-        stacked = eligible_bases(shop.club, enchantment).values_list("is_stacked", flat=True)
-        kinds = set(stacked)
+        kinds = kinds_by_pk[enchantment.pk]
         if kinds == {True}:
             line.price_unit = "per unit"
         elif kinds == {True, False}:
