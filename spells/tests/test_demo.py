@@ -11,7 +11,7 @@ from player_characters.models import Character
 from spells import demo, pick_service
 from spells.models import CharacterSpell, CharacterSpellChange
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1026")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1029")]
 
 
 @pytest.fixture

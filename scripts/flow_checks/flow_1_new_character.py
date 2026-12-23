@@ -252,7 +252,9 @@ class Walker:
               });
             const coins = [...document.querySelectorAll('.wm-sheet-coins-total .coin')]
               .map(e => e.textContent.trim());
-            const header = document.querySelector('.wm-sheet-header p')?.textContent.trim() || '';
+            const headerEl = document.querySelector('.wm-sheet-header p')?.cloneNode(true);
+            headerEl?.querySelectorAll('.wm-explain-wrap').forEach(e => e.remove());
+            const header = headerEl?.textContent.trim() || '';
             const abilities = [...document.querySelectorAll('.wm-sheet-ability')]
               .map(li => {
                 const abbr = li.querySelector('.wm-sheet-ability-abbr')?.textContent.trim() || '';

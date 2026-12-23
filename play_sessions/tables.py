@@ -1,0 +1,86 @@
+"""Read helpers for session tables."""
+
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.urls import reverse
+
+from player_characters.models import Character
+
+from .models import SessionAttendance, SessionTable, SessionWrapup, TableUpdate
+
+DRAFT = "draft"
+WAITING = "waiting"
+DONE = "done"
+STATE_LABELS = {DRAFT: "Draft", WAITING: "Waiting for a GM", DONE: "Done"}
+
+_LINKS = {
+    "attendance": "play_sessions:attendance",
+    "wrapup": "play_sessions:wrapup",
+    "recap": "play_sessions:recap_edit",
+}
+
+
+def default_table(session):
+    """Return the session's club table, creating it on first use."""
+    try:
+        with transaction.atomic():
+            table, _ = SessionTable.objects.get_or_create(session=session, is_default=True)
+    except IntegrityError:
+        table = SessionTable.objects.get(session=session, is_default=True)
+    return table
+
+
+def tables_for(session):
+    """Return the session's tables, the club table first."""
+    default_table(session)
+    return SessionTable.objects.filter(session=session).select_related("gm")
+
+
+def my_table(user, session):
+    if not user.is_authenticated:
+        return None
+    return SessionTable.objects.filter(session=session, gm=user).first()
+
+
+def seat_of(character, session):
+    """Return the table where the character played, or None."""
+    row = (
+        SessionAttendance.objects.filter(session=session, character=character, played=True)
+        .select_related("table")
+        .first()
+    )
+    if row is None:
+        return None
+    return row.table or default_table(session)
+
+
+def table_wrapup(table):
+    """Return the table's active wrap-up. The club table also owns an untabled one."""
+    wrapups = SessionWrapup.objects.filter(undone_at__isnull=True)
+    if table.is_default:
+        wrapups = wrapups.filter(session_id=table.session_id)
+        return wrapups.filter(Q(table=table) | Q(table__isnull=True)).first()
+    return wrapups.filter(table=table).first()
+
+
+def table_state(table):
+    if table_wrapup(table) is not None:
+        return DONE
+    if TableUpdate.objects.filter(table=table, status=TableUpdate.Status.PENDING).exists():
+        return WAITING
+    return DRAFT
+
+
+def table_characters(table):
+    """Return the characters who played at the table, by name."""
+    seats = SessionAttendance.objects.filter(session_id=table.session_id, played=True)
+    if table.is_default:
+        seats = seats.filter(Q(table=table) | Q(table__isnull=True))
+    else:
+        seats = seats.filter(table=table)
+    return Character.objects.filter(pk__in=seats.values("character_id")).order_by("name")
+
+
+def table_link(name, table):
+    url = reverse(_LINKS[name], args=[table.session.club.slug, table.session_id])
+    return f"{url}?table={table.pk}"

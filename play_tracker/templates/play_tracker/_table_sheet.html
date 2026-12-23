@@ -1,4 +1,5 @@
 {% comment %}One table sheet. Context: sheet (from play_tracker.printing.sheet_context).{% endcomment %}
+{% load explain %}
 {% with ref=sheet.reference head=sheet.header %}
 <article class="wm-table-sheet">
   <section class="wm-ts-part wm-ts-part--character">
@@ -7,7 +8,7 @@
     <p class="wm-ts-line">{% if head.player %}Played by {{ head.player }}. {% endif %}{{ head.class_line }}, Level {{ head.level }}. Printed {{ sheet.printed_on|date:"j M Y" }}.</p>
   </header>
       <section class="wm-ts-block wm-ts-abilities">
-        <h3>Abilities</h3>
+        <h3>Abilities {% explain "ability_score" %}</h3>
         <ul class="wm-ts-list">
           {% for a in ref.abilities %}<li><span>{{ a.label }}</span> <strong>{{ a.modifier }}</strong> <span>{{ a.score|default_if_none:"—" }}</span></li>{% endfor %}
         </ul>
@@ -15,10 +16,10 @@
       <section class="wm-ts-block wm-ts-reference">
         <h3>Numbers</h3>
         <ul class="wm-ts-numbers">
-          <li><span>AC</span> <strong>{{ ref.ac|default_if_none:"—" }}</strong></li>
-          <li><span>Initiative</span> <strong>{{ ref.initiative }}</strong></li>
-          <li><span>Passive Perception</span> <strong>{{ ref.passive_perception|default_if_none:"—" }}</strong></li>
-          <li><span>Speed</span> {% if ref.speed %}<strong>{{ ref.speed }} ft</strong>{% else %}<span class="wm-ts-box wm-ts-box--small"></span>{% endif %}</li>
+          <li><span>AC {% explain "ac" %}</span> <strong>{{ ref.ac|default_if_none:"—" }}</strong></li>
+          <li><span>Initiative {% explain "initiative" %}</span> <strong>{{ ref.initiative }}</strong></li>
+          <li><span>Passive Perception {% explain "passive_perception" %}</span> <strong>{{ ref.passive_perception|default_if_none:"—" }}</strong></li>
+          <li><span>Speed {% explain "speed" %}</span> {% if ref.speed %}<strong>{{ ref.speed }} ft</strong>{% else %}<span class="wm-ts-box wm-ts-box--small"></span>{% endif %}</li>
           {% for speed in ref.speeds %}
           <li><span>{{ speed.label }}</span> <strong>{% if speed.feet is None %}—{% else %}{{ speed.feet }} ft{% endif %}</strong></li>
           {% endfor %}
@@ -29,13 +30,13 @@
     <div class="wm-ts-grid">
       <div>
       <section class="wm-ts-block wm-ts-saves">
-        <h3>Saves</h3>
+        <h3>Saves {% explain "saving_throw" %}</h3>
         <ul class="wm-ts-list">
           {% for s in ref.saves %}<li><span>{% if s.proficient %}* {% endif %}{{ s.label }}</span> <strong>{{ s.modifier }}</strong></li>{% endfor %}
         </ul>
       </section>
       <section class="wm-ts-block wm-ts-skills">
-        <h3>Skills</h3>
+        <h3>Skills {% explain "skill" %}</h3>
         <ul class="wm-ts-list wm-ts-list--cols">
           {% for s in ref.skills %}<li><span>{% if s.proficient %}* {% endif %}{{ s.label }}</span> <strong>{{ s.modifier }}</strong></li>{% endfor %}
         </ul>
@@ -44,7 +45,7 @@
       </div>
       <div>
       <section class="wm-ts-block wm-ts-hp">
-        <h3>Hit points</h3>
+        <h3>Hit points {% explain "hp" %}</h3>
         {% if sheet.max_hp is not None %}<p class="wm-ts-max">Max {{ sheet.max_hp }}</p>{% endif %}
         <p class="wm-ts-key">Current HP</p>
         <div class="wm-ts-box wm-ts-box--large" aria-label="Current hit points"></div>

@@ -53,7 +53,9 @@ def combat_box(html):
 def box_values(html):
     box = combat_box(html)
     return {
-        label: re.sub(r"<[^>]+>|\s+", " ", value).replace("&mdash;", "—").strip()
+        re.sub(
+            r"<span class=\"wm-explain-wrap.*?</span></span>", "", label, flags=re.S
+        ).strip(): re.sub(r"<[^>]+>|\s+", " ", value).replace("&mdash;", "—").strip()
         for label, value in re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", box, re.S)
     }
 
@@ -63,7 +65,9 @@ def table_sheet_values(html):
     values = {
         label: value.strip()
         for label, value in re.findall(
-            r"<li><span>(AC|Passive Perception)</span> <strong>(.*?)</strong></li>", html
+            r"<li><span>(AC|Passive Perception)\s*(?:<span.*?</span></span>)?\s*</span>"
+            r" <strong>(.*?)</strong></li>",
+            html,
         )
     }
     max_hp = re.search(r'<p class="wm-ts-max">Max (\d+)</p>', html)
