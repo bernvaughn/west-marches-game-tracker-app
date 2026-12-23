@@ -32,26 +32,51 @@ def _need(kind, label, needed, given, item=None):
     return Need(kind, label, needed, given, max(needed - given, 0), given >= needed, item)
 
 
-def goal_needs(goal) -> list[Need]:
-    """Coins, then items by name, then points. Coin and point rows show only when needed."""
-    totals = GoalGift.objects.filter(goal=goal).aggregate(coins=Sum("coins"), points=Sum("points"))
+def goal_needs_many(goals) -> dict[int, list[Need]]:
+    """Needs of each goal, in three queries however many goals there are.
+
+    Each list is coins, then items by name, then points, as `goal_needs` gives.
+    """
+    goals = list(goals)
+    if not goals:
+        return {}
+    totals = {
+        row["goal"]: row
+        for row in GoalGift.objects.filter(goal__in=goals)
+        .values("goal")
+        .annotate(coins=Sum("coins"), points=Sum("points"))
+    }
     item_given = {
-        row["item"]: row["total"]
-        for row in GoalGiftItem.objects.filter(gift__goal=goal)
-        .values("item")
+        (row["gift__goal"], row["item"]): row["total"]
+        for row in GoalGiftItem.objects.filter(gift__goal__in=goals)
+        .values("gift__goal", "item")
         .annotate(total=Sum("quantity"))
     }
-    needs = []
-    if goal.coins_needed > 0:
-        needs.append(_need("coins", "Coins", goal.coins_needed, totals["coins"] or 0))
-    rows = GoalItemNeed.objects.filter(goal=goal).select_related("item").order_by("item__name")
-    for row in rows:
-        needs.append(
-            _need("item", row.item.name, row.quantity, item_given.get(row.item_id, 0), row.item)
-        )
-    if goal.points_needed > 0:
-        needs.append(_need("points", "Downtime points", goal.points_needed, totals["points"] or 0))
-    return needs
+    item_rows = {}
+    for row in (
+        GoalItemNeed.objects.filter(goal__in=goals).select_related("item").order_by("item__name")
+    ):
+        item_rows.setdefault(row.goal_id, []).append(row)
+    result = {}
+    for goal in goals:
+        total = totals.get(goal.pk, {})
+        needs = []
+        if goal.coins_needed > 0:
+            needs.append(_need("coins", "Coins", goal.coins_needed, total.get("coins") or 0))
+        for row in item_rows.get(goal.pk, []):
+            given = item_given.get((goal.pk, row.item_id), 0)
+            needs.append(_need("item", row.item.name, row.quantity, given, row.item))
+        if goal.points_needed > 0:
+            needs.append(
+                _need("points", "Downtime points", goal.points_needed, total.get("points") or 0)
+            )
+        result[goal.pk] = needs
+    return result
+
+
+def goal_needs(goal) -> list[Need]:
+    """Coins, then items by name, then points. Coin and point rows show only when needed."""
+    return goal_needs_many([goal])[goal.pk]
 
 
 def goal_percent(goal, needs=None) -> int:
@@ -69,34 +94,30 @@ def goal_is_full(goal, needs=None) -> bool:
 
 def goal_helpers(goal) -> list[Helper]:
     """One row per character that gave, ordered by that character's first gift."""
-    gifts = (
+    gifts = list(
         GoalGift.objects.filter(goal=goal)
         .values("character")
         .annotate(first=Min("id"), coins=Sum("coins"), points=Sum("points"))
         .order_by("first")
     )
-    gifts = list(gifts)
     characters = Character.objects.in_bulk([g["character"] for g in gifts])
+    totals = {}
+    objs = {}
+    for row in GoalGiftItem.objects.filter(gift__goal=goal).select_related("item", "gift"):
+        key = (row.gift.character_id, row.item_id)
+        totals[key] = totals.get(key, 0) + row.quantity
+        objs[row.item_id] = row.item
     items = {}
-    rows = (
-        GoalGiftItem.objects.filter(gift__goal=goal)
-        .values("gift__character", "item", "item__name")
-        .annotate(total=Sum("quantity"))
-        .order_by("item__name", "item")
-    )
-    item_objs = {}
-    for row in rows:
-        items.setdefault(row["gift__character"], []).append((row["item"], row["total"]))
-    if items:
-        from items.models import Item
-
-        item_objs = Item.objects.in_bulk({i for lst in items.values() for i, _ in lst})
+    for (character_id, item_id), total in sorted(
+        totals.items(), key=lambda kv: (objs[kv[0][1]].name, kv[0][1])
+    ):
+        items.setdefault(character_id, []).append((objs[item_id], total))
     return [
         Helper(
             character=characters[g["character"]],
             coins=g["coins"] or 0,
             points=g["points"] or 0,
-            items=[(item_objs[i], q) for i, q in items.get(g["character"], [])],
+            items=items.get(g["character"], []),
         )
         for g in gifts
     ]
