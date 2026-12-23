@@ -35,7 +35,7 @@ def worn(request, club_slug, pk, item_pk):
     if not held and mark is None and request.method == "GET":
         raise Http404
     sheet = reverse("characters:detail", args=[club_slug, character.pk])
-    sheet_url = sheet + "#sheet-inventory"
+    sheet_url = sheet + "?tab=inventory#sheet-inventory"
     form_url = reverse("character_ac:worn", args=[club_slug, character.pk, item.pk])
     status = 200
     if request.method == "POST":
@@ -64,7 +64,7 @@ def worn(request, club_slug, pk, item_pk):
         "held": held,
         "describe": armor.describe(item, mark.role if mark else None),
         "hand": not works_out(character, state),
-        "ac_url": sheet + "#sheet-armor-class",
+        "ac_url": sheet + "?tab=abilities#sheet-armor-class",
         "sheet_url": sheet_url,
         "form_url": form_url,
     }

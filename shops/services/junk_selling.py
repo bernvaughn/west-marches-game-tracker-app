@@ -167,7 +167,17 @@ def rows_total(rows: list[dict]) -> int:
     return total
 
 
-def sell_junk_post(request, character, shop, data) -> tuple[str | None, list | None, list | None]:
+def sold_message(shop, entries) -> str:
+    """The text that tells the player what a junk sale paid."""
+    from ledger.coins import format_coins
+
+    total = sum(line.coins for entry in entries for line in entry.lines.all() if line.coins)
+    return f"Sold junk to {shop} for {format_coins(total)}."
+
+
+def sell_junk_post(
+    request, character, shop, data, *, flash=True
+) -> tuple[str | None, list | None, list | None]:
     """Process a POST to sell junk.
 
     Args:
@@ -175,6 +185,7 @@ def sell_junk_post(request, character, shop, data) -> tuple[str | None, list | N
         character: The character selling junk.
         shop: The shop buying the junk.
         data: Request.POST or QueryDict.
+        flash: Queue the "Sold junk" message. Pass False when the caller shows it itself.
 
     Returns:
         Tuple of (error, posted, entries):
@@ -185,7 +196,6 @@ def sell_junk_post(request, character, shop, data) -> tuple[str | None, list | N
     # Lazy imports
     from django.contrib import messages
 
-    from ledger.coins import format_coins
     from player_characters.life import LifeError
     from shops.services import ShopError
 
@@ -197,7 +207,7 @@ def sell_junk_post(request, character, shop, data) -> tuple[str | None, list | N
             error = str(exc)
             return error, posted, None
         else:
-            total = sum(line.coins for entry in entries for line in entry.lines.all() if line.coins)
-            messages.success(request, f"Sold junk to {shop} for {format_coins(total)}.")
+            if flash:
+                messages.success(request, sold_message(shop, entries))
             return None, None, entries
     return error, posted, None

@@ -73,6 +73,20 @@ def test_container_fanfare_files_exist():
     assert css_path.stat().st_size > 100
 
 
+@pytest.mark.story("U974")
+def test_container_fanfare_stage_phase_is_wired():
+    """The engine names the stage hook; the CSS has the shake keyframes and reduced motion."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent.parent / "static"
+    js = (root / "js" / "container_fanfare.js").read_text()
+    css = (root / "css" / "container_fanfare.css").read_text()
+    assert "data-fanfare-stage" in js
+    assert "@keyframes wm-fanfare-shake" in css
+    reduced = css[css.index("@media (prefers-reduced-motion: reduce)") :]
+    assert "wm-fanfare-stage" in reduced
+
+
 def _read(*parts):
     from pathlib import Path
 

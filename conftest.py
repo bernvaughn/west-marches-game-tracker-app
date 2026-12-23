@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import threading
 from pathlib import Path
@@ -47,6 +48,48 @@ class _OneRequestAtATimeServer(ThreadedWSGIServer):
 
 
 LiveServerThread.server_class = _OneRequestAtATimeServer
+
+
+_SHEET_PATH = re.compile(r"^/c/[^/]+/characters/\d+/$")
+_SHEET_PLACEHOLDER = re.compile(r'<div role="tabpanel"[^>]*data-wm-lazy-panel[^>]*></div>')
+_SHEET_PANEL_URL = re.compile(r'hx-get="([^"]+)"')
+
+
+@pytest.fixture(autouse=True)
+def _sheet_loads_every_tab(request, monkeypatch):
+    """Fill the lazy tab panels of a bare sheet GET, as the page does once every tab is shown.
+
+    The sheet sends only the open tab and loads the others on tap. Most tests read the
+    whole sheet, so a plain GET of the sheet here also fetches each placeholder's panel.
+    A test that checks the lazy page itself passes `tab` or uses `@pytest.mark.sheet_lazy`.
+    The query budget test measures the real page, so it is left alone.
+    """
+    if request.node.get_closest_marker("sheet_lazy") or request.node.path.name in (
+        "test_query_budgets.py",
+    ):
+        return
+    original = Client.get
+
+    def get(self, path, data=None, *args, **extra):
+        response = original(self, path, data, *args, **extra)
+        if (
+            response.status_code != 200
+            or not _SHEET_PATH.match(path.split("?")[0])
+            or (data and ("tab" in data or "panel" in data))
+            or "tab=" in path
+            or "text/html" not in response.get("Content-Type", "")
+        ):
+            return response
+        html = response.content.decode()
+
+        def fill(match):
+            url = _SHEET_PANEL_URL.search(match.group(0)).group(1).replace("&amp;", "&")
+            return original(self, url).content.decode()
+
+        response.content = _SHEET_PLACEHOLDER.sub(fill, html).encode()
+        return response
+
+    monkeypatch.setattr(Client, "get", get)
 
 
 @pytest.fixture(autouse=True)

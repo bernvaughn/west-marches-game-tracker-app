@@ -19,6 +19,7 @@ from accounts.mixins import (
     PermissionMixin,
 )
 from accounts.permissions import club_member_required
+from items.containers import containers_with_preview
 from items.enchanting import BASE_PLACEHOLDER, eligible_bases
 from ledger.services import available_coins
 from player_characters.life import buy_block_reason, can_buy, sell_block_reason
@@ -411,6 +412,11 @@ def _stock_context(character, shop, rows=None, view_mode=None):
     shelves = group_rows(rows, shop.ordered_departments()) if view_mode == SHELVES else None
 
     reason, link = _buy_block(character)
+
+    if not (view_mode == SHELVES and shelves):
+        with_preview = containers_with_preview([stock.item for stock in rows])
+        for stock in rows:
+            stock.has_loot_preview = stock.item.pk in with_preview
 
     if character is None or not can_buy(character):
         return {

@@ -21,6 +21,7 @@ def _count(ctx, table):
     return sum(1 for q in ctx.captured_queries if f'FROM "{table}"' in q["sql"])
 
 
+@pytest.mark.sheet_lazy
 def test_sheet_loads_build_once(club, character, player, login, setup):  # noqa: F811
     client = login(player)
     client.get(_sheet(club, character))  # creates the lazy settings rows, which clear the memo
@@ -30,6 +31,7 @@ def test_sheet_loads_build_once(club, character, player, login, setup):  # noqa:
     assert _count(ctx, "character_build_proficiencymark") == 1
 
 
+@pytest.mark.sheet_lazy
 def test_sheet_reads_added_classes_once(club, character, player, login, setup):  # noqa: F811
     wizard = CharacterClass.objects.create(club=club, name="Wizard")
     CharacterAddedClass.objects.create(character=character, character_class=wizard, levels=1)

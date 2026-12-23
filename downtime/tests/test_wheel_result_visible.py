@@ -5,6 +5,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from downtime import services
+from ledger.tests.helpers import coin_plain
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
 
@@ -41,9 +42,11 @@ def test_result_body_shows_prize_text(character, action, entries):
     # The spin is random, so pin it to the first entry ("Bread", 10 cp).
     result = services.spend(character, action, None, FirstEntryRng())
 
-    html = render_to_string(
-        "downtime/play/_result_body.html",
-        {"result": result, "entry": result.entry, "items": [], "balance": 2},
+    html = coin_plain(
+        render_to_string(
+            "downtime/play/_result_body.html",
+            {"result": result, "entry": result.entry, "items": [], "balance": 2},
+        )
     )
     assert "Bread" in html
     assert "1 sp" in html  # coins rendered via coins filter

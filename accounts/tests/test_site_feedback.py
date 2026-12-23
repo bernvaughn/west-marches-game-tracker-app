@@ -236,3 +236,28 @@ def test_rate_limit_returns_429_after_cap(player, login):
             assert r.status_code == 302, r.status_code
         r = c.post(url, {"kind": "bug", "body": "x"})
         assert r.status_code == 429
+
+
+@pytest.mark.story("U1015")
+def test_list_filters_by_source_and_shows_error_count(site_admin, login):
+    from django.utils import timezone
+
+    old = SiteFeedback.objects.create(body="old boom", source="error", error_count=1)
+    SiteFeedback.objects.create(
+        body="new boom",
+        source="error",
+        error_count=3,
+        last_seen=timezone.now(),
+        previous_report=old,
+    )
+    SiteFeedback.objects.create(body="player words", source="form")
+    c = login(site_admin)
+    text = visible_text(c.get(reverse("site_feedback") + "?source=error").content.decode())
+    assert "new boom" in text and "old boom" in text
+    assert "player words" not in text
+    assert "Seen 3 times" in text and "Last seen" in text
+    assert f"Previous report #{old.pk}" in text
+    text = visible_text(c.get(reverse("site_feedback") + "?source=form").content.decode())
+    assert "player words" in text and "boom" not in text
+    text = visible_text(c.get(reverse("site_feedback") + "?source=zzz").content.decode())
+    assert "player words" in text and "new boom" in text

@@ -53,15 +53,20 @@ def test_lists_only_buyers_with_refused_names(login, player, club, rotation, jun
 
 
 @pytest.mark.story("U320")
-def test_one_buyer_redirects(login, player, club, rotation, junk):
+def test_one_buyer_opens_that_shop(login, player, club, rotation, junk):
     rope, _ = junk
     make_shop(club, rotation, "Alpha", 1)
     bravo = make_shop(club, rotation, "Bravo", 2, rope)
     resp = login(player).get(
         reverse("shops:sell_junk_pick", args=[club.slug]), HTTP_HX_REQUEST="true"
     )
-    assert resp.status_code == 204
-    assert resp["HX-Redirect"] == reverse("shops:sell_junk", args=[club.slug, bravo.pk])
+    assert resp.status_code == 200
+    assert f'hx-post="{reverse("shops:sell_junk", args=[club.slug, bravo.pk])}"' in (
+        resp.content.decode()
+    )
+    plain = login(player).get(reverse("shops:sell_junk_pick", args=[club.slug]))
+    assert plain.status_code == 302
+    assert plain["Location"] == reverse("shops:sell_junk", args=[club.slug, bravo.pk])
 
 
 @pytest.mark.story("U320")

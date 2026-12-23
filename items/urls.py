@@ -30,6 +30,7 @@ urlpatterns = [
     path("sheet/grid/", sheet_grid.sheet_grid, name="sheet_grid"),
     path("<int:pk>/", views.DetailView.as_view(), name="detail"),
     path("<int:pk>/details-modal/", views.DetailsModalView.as_view(), name="details_modal"),
+    path("<int:pk>/loot-preview/", views.LootPreviewView.as_view(), name="loot_preview"),
     path("<int:pk>/where-to-buy/", views.WhereToBuyView.as_view(), name="where_to_buy"),
     path("<int:pk>/edit/", views.EditView.as_view(), name="edit"),
     path("<int:pk>/convert/", views.ConvertView.as_view(), name="convert"),

@@ -96,3 +96,63 @@ def test_expanded_preview_stays_open(live_server):
             )
         finally:
             sp.close()
+
+
+@pytest.mark.story("U981")
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("by_keyboard", [False, True])
+def test_pack_loads_contents_on_open(live_server, width, by_keyboard):
+    """Opening a pack swaps the fallback link for the loaded rows."""
+    club, user, shop = _make_shop_with_container()
+    session_id = _session_id(user)
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        sp = _ShopPage(pw, live_server, session_id)
+        try:
+            sp.page.set_viewport_size({"width": width, "height": 800})
+            sp.page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
+            sp.page.wait_for_load_state("networkidle")
+            details = sp.page.locator("details.wm-loot-stock-preview").first
+            assert details.locator(".wm-loot-stock-body a").count() == 1
+            summary = details.locator("summary")
+            if by_keyboard:
+                summary.focus()
+                sp.page.keyboard.press("Enter")
+            else:
+                summary.click()
+            details.locator(".wm-loot-preview").wait_for(timeout=5000)
+            assert "Crowbar" in details.inner_text()
+            assert details.locator(".wm-loot-stock-body > a").count() == 0
+        finally:
+            sp.close()
+
+
+@pytest.mark.story("U981")
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_pack_shows_item_link_without_javascript(live_server):
+    """With JavaScript off, an opened pack shows a link to the item page."""
+    club, user, shop = _make_shop_with_container()
+    session_id = _session_id(user)
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(java_script_enabled=False)
+        try:
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
+            details = page.locator("details.wm-loot-stock-preview").first
+            details.locator("summary").click()
+            link = details.locator("a")
+            assert link.is_visible()
+            assert "/items/" in link.get_attribute("href")
+        finally:
+            context.close()
+            browser.close()

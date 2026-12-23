@@ -21,6 +21,7 @@
       tab.tabIndex = active ? 0 : -1;
       const panel = panelFor(tab);
       if (panel) panel.hidden = !active;
+      if (panel && active) panel.dispatchEvent(new CustomEvent("wm:tab-show"));
     }
 
     const url = new URL(window.location.href);

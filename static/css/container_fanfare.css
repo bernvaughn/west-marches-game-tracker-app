@@ -23,7 +23,8 @@
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
-  max-width: 28rem;
+  max-width: min(28rem, 100%);
+  min-width: 0;
   margin-inline: auto;
 }
 
@@ -118,8 +119,97 @@
   display: none;
 }
 
+/* Stage: the large container symbol that shakes, then opens. */
+[data-fanfare] .wm-fanfare-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: min(33vh, 16rem);
+}
+
+[data-fanfare] .wm-fanfare-stage .wm-fanfare-container-icon {
+  font-size: min(22vh, 9rem);
+}
+
+[data-fanfare] .wm-fanfare-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(22vh, 9rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 215 100 / 0.7), rgb(255 215 100 / 0) 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-fanfare].wm-fanfare--shake .wm-fanfare-stage .wm-fanfare-container-icon {
+  animation: wm-fanfare-shake 500ms ease-in-out both;
+}
+
+[data-fanfare].wm-fanfare--opened .wm-fanfare-stage .wm-fanfare-container-icon {
+  animation: wm-fanfare-open 350ms ease-out both;
+}
+
+[data-fanfare].wm-fanfare--opened .wm-fanfare-stage::after {
+  animation: wm-fanfare-burst 600ms ease-out both;
+}
+
+@keyframes wm-fanfare-shake {
+  0%, 100% { transform: none; }
+  15% { transform: translateX(-6px) rotate(-8deg); }
+  35% { transform: translateX(6px) rotate(8deg); }
+  55% { transform: translateX(-5px) rotate(-6deg); }
+  75% { transform: translateX(5px) rotate(6deg); }
+}
+
+@keyframes wm-fanfare-open {
+  from { transform: scale(1); }
+  to { transform: scale(1.2) rotate(-4deg); }
+}
+
+@keyframes wm-fanfare-burst {
+  from { opacity: 1; transform: scale(0.4); }
+  to { opacity: 0; transform: scale(2.6); }
+}
+
+[data-fanfare].wm-fanfare--opened .wm-fanfare-stage .wm-fanfare-container-icon {
+  transform: scale(1.2) rotate(-4deg);
+}
+
+[data-fanfare].wm-fanfare--staging [data-wm-reveal-item],
+[data-fanfare].wm-fanfare--staging .wm-reward-card--coins {
+  opacity: 0;
+}
+
+[data-fanfare].wm-fanfare--armed [data-wm-coins].wm-reward-card--coins {
+  animation-delay: calc(var(--wm-fanfare-i, 0) * 150ms);
+}
+
+[data-fanfare] [data-wm-reveal] > ul.wm-reward-grid {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* Reduced motion: no animation. The reveal and sound controls have nothing to do. */
 @media (prefers-reduced-motion: reduce) {
+  [data-fanfare] .wm-fanfare-stage .wm-fanfare-container-icon,
+  [data-fanfare] .wm-fanfare-stage::after {
+    animation: none !important;
+  }
+  [data-fanfare] .wm-fanfare-stage::after {
+    display: none;
+  }
+  [data-fanfare] .wm-fanfare-stage .wm-fanfare-container-icon {
+    transform: scale(1.2) rotate(-4deg);
+  }
+  [data-fanfare].wm-fanfare--staging [data-wm-reveal-item],
+  [data-fanfare].wm-fanfare--staging .wm-reward-card--coins {
+    opacity: 1 !important;
+  }
   [data-fanfare].wm-fanfare--armed [data-wm-reveal-item] {
     opacity: 1 !important;
     transform: none !important;

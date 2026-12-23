@@ -2,7 +2,7 @@ from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.htmx import htmx_or_redirect, render_modal_or_page
+from accounts.htmx import htmx_or_redirect, in_place_or_redirect, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters.junk import junk_rows
@@ -23,6 +23,7 @@ from shops.services.junk_selling import (
     parse_sell_form,
     rows_total,
     sell_junk_post,
+    sold_message,
     split_refused,
 )
 from shops.views.browse import add_recent_shop
@@ -61,6 +62,8 @@ def pick_shop(request, club_slug):
         )
     if len(offers) == 1:
         shop = offers[0]["shop"]
+        if is_htmx(request):
+            return _render_junk(request, club_slug, shop, character)
         shop_url = reverse("shops:sell_junk", args=[club_slug, shop.pk])
         return htmx_or_redirect(request, shop_url)
     return render_modal_or_page(
@@ -84,14 +87,18 @@ def sell_junk(request, club_slug, shop_id):
         raise Http404("Shop is closed.")
     character = selected_character(request)
     error, posted = None, None
-    locked = False
     if request.method == "POST" and character is not None:
-        error, posted, entries = sell_junk_post(request, character, shop, request.POST)
+        error, posted, entries = sell_junk_post(request, character, shop, request.POST, flash=False)
         if error is None and entries is not None:
             add_recent_shop(request, shop.pk)
             mark_sale(request, shop, character)
             shop_url = reverse("shops:detail", args=[club_slug, shop.pk])
-            return htmx_or_redirect(request, shop_url, trigger="junkChanged")
+            return in_place_or_redirect(
+                request,
+                shop_url,
+                message=sold_message(shop, entries),
+                events=("shopStockChanged", "junkChanged", "sheetInventoryChanged"),
+            )
         if error:
             lock_reason = inventory_lock_reason(character)
             if lock_reason and error == lock_reason:
@@ -104,6 +111,11 @@ def sell_junk(request, club_slug, shop_id):
     elif request.GET.get("recalc") and character is not None:
         # htmx asks again as ticks and quantities change, so the total follows them.
         _, _, posted = parse_sell_form(request.GET, character, shop)
+    return _render_junk(request, club_slug, shop, character, error=error, posted=posted)
+
+
+def _render_junk(request, club_slug, shop, character, *, error=None, posted=None):
+    locked = False
     if error is None and request.method != "POST":
         reason = sell_block_reason(character)
         if reason:

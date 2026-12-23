@@ -33,7 +33,7 @@ def favorite(request, club_slug, pk, item_pk):
         raise Http404("The character owns none of this item.")
 
     sheet = redirect("characters:detail", club_slug=club_slug, pk=character.pk)
-    sheet_url = sheet.url + "#sheet-inventory"
+    sheet_url = sheet.url + "?tab=inventory#sheet-inventory"
 
     # Read the wanted state from POST so a double click cannot flip the wrong way
     wanted = request.POST.get("favorite") == "1"

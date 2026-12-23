@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership
+from ledger.tests.helpers import coin_plain
 from pets.models import Pet
 from player_characters.models import Character
 from tests.html_utils import strip_tokens
@@ -321,7 +322,7 @@ def test_manage_lists_every_pet_in_the_club(club, game_master, player, character
     Pet.objects.create(character=c1, name="Nutkin", kind="squirrel", symbol="@", value_cp=50)
     Pet.objects.create(character=c2, name="Pip", kind="cat", symbol="@", status=Pet.Status.REMOVED)
     client = login(game_master)
-    content = client.get(reverse("pets:manage", args=[club.slug])).content.decode()
+    content = coin_plain(client.get(reverse("pets:manage", args=[club.slug])).content.decode())
     assert "Nutkin" in content and "Pip" in content
     assert "@" in content
     assert "squirrel" in content and "cat" in content

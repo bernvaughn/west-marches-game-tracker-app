@@ -21,7 +21,7 @@
   </section>
   <section class="wm-sheet-box wm-sheet-full wm-sheet-coins" aria-labelledby="sheet-coins">
     <h2 class="wm-sheet-box-title" id="sheet-coins">Coins</h2>
-    <p class="wm-sheet-coins-total" id="sheet-coins-total">{{ coins.owned|coins }}</p>
+    <p class="wm-sheet-coins-total" id="sheet-coins-total" hx-get="{{ request.path }}?tab=overview&amp;panel=1" hx-trigger="sheetInventoryChanged from:body" hx-select="#sheet-coins-total" hx-select-oob="#sheet-junk-value" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*">{{ coins.owned|coins }}</p>
     <div id="sheet-junk-value">{% if junk_value %}<p class="wm-sheet-note">Junk: {{ junk_value|coins }}</p>{% endif %}</div>
     {% if show_starting_animation %}
       {% include "player_characters/characters/_starting_coins_animation.html" with starting_coins=coins.owned %}
