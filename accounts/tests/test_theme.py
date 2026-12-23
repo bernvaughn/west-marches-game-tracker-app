@@ -136,3 +136,29 @@ def test_checkbox_select_multiple_is_not_a_dropdown():
     assert html.count("form-check-input") == 2
     assert "<fieldset" in html and "<legend" in html
     assert html.count("form-select form-select-sm") == 3
+
+
+@pytest.mark.story("U892")
+@pytest.mark.django_db
+def test_two_bad_fields_get_aria_invalid_and_resolving_error_ids(player):
+    import re
+
+    from accounts.forms.join import JoinSignUpForm
+
+    form = JoinSignUpForm(
+        data={
+            "email": player.email,
+            "display_name": "Ann",
+            "password1": "one-Strong-pass-1",
+            "password2": "other-Strong-pass-2",
+        },
+        renderer=BootstrapFormRenderer(),
+    )
+    html = str(form)
+    assert not form.is_valid()
+    assert 'autocomplete="nickname"' in html
+    for name in ("email", "password2"):
+        tag = re.search(rf'<input[^>]*id="id_{name}"[^>]*>', html).group(0)
+        assert 'aria-invalid="true"' in tag
+        assert f'aria-describedby="id_{name}_error"' in tag
+        assert f'id="id_{name}_error"' in html

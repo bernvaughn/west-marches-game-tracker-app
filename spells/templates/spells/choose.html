@@ -12,6 +12,14 @@
 {% if block_reason %}
 {% include "components/alert.html" with level="warning" title="You cannot choose spells now." text=block_reason %}
 {% endif %}
+{% if swap_offers %}
+<section class="mb-3" aria-labelledby="swap-offers-title">
+  <h2 class="h5" id="swap-offers-title">Swap a spell</h2>
+  <ul class="list-unstyled mb-0">
+    {% for offer in swap_offers %}<li class="mb-1"><a class="btn btn-outline-primary btn-sm" href="{{ offer.url }}">Swap a spell: {{ offer.label }}</a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if not blocks and not other_picks %}
 {% include "components/empty_state.html" with text="This character has no way to cast spells." icon="stars" %}
 {% endif %}

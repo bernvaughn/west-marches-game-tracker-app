@@ -3,6 +3,9 @@
 Session cancelled: {{ session.title }}
 
 The following session has been cancelled:
+{% if session.cancel_reason %}
+Reason: {{ session.cancel_reason }}
+{% endif %}
 
 Date: {{ date_str }} at {{ local_start|session_time:club }}{% if local_end %} - {{ local_end|session_time:club }}{% endif %}
 
