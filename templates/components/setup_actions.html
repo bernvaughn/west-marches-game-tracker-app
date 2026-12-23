@@ -3,10 +3,10 @@ setup_actions: submit and navigation controls for a character form.
 Context: submit_label and either skip_url and sheet_url, or cancel_url.
 {% endcomment %}
 <div class="wm-form-actions wm-setup-actions">
-  <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+  <button class="btn btn-primary" type="submit"{% if skip_url %} data-wm-short="Save"{% endif %}>{{ submit_label }}</button>
   {% if skip_url %}
-    <a class="btn btn-outline-secondary" href="{{ skip_url }}">Skip for now</a>
-    <a class="btn btn-outline-secondary" href="{{ sheet_url }}">Finish later</a>
+    <a class="btn btn-outline-secondary" data-wm-short="Skip" href="{{ skip_url }}">Skip for now</a>
+    <a class="btn btn-outline-secondary" data-wm-short="Later" href="{{ sheet_url }}">Finish later</a>
   {% else %}
     <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel</a>
   {% endif %}
