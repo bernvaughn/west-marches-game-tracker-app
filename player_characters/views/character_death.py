@@ -70,7 +70,7 @@ def death(request, club_slug, pk):
                 "player_characters/characters/_death_modal.html",
                 {"character": character, "form": form},
             )
-        messages.error(request, "Invalid form data.")
+        messages.error(request, "That did not save. Check the form and try again.")
         return redirect(sheet_url)
 
     # GET - show modal for HTMX, redirect for non-HTMX
