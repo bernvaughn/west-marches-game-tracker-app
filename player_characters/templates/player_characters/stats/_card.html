@@ -1,13 +1,17 @@
-{% comment %}Wrapper for a stats card. Includes the card's own template.{% endcomment %}
+{% comment %}Wrapper for a stats card. Includes the card's own template.
+Context: card, data, viewer, position (1-based). Below 576px cards after the third start closed
+(data-wm-phone-fold). The markup matches components/card_open.html.{% endcomment %}
+<div class="wm-card"{% if position > 3 %} data-wm-phone-fold{% endif %}>
+  <div class="wm-card-header"><h2 class="wm-card-title">{{ card.title }}</h2>{% if not data.waiting and card.blurb %}<p class="wm-card-subtitle">{{ card.blurb }}</p>{% endif %}</div>
+  <div class="wm-card-body">
 {% if data.waiting %}
-  {% include "components/card_open.html" with title=card.title %}
   <p class="wm-stats-waiting text-muted small mb-0">{{ data.waiting }}</p>
 {% else %}
-  {% include "components/card_open.html" with title=card.title subtitle=card.blurb %}
   {% if data %}
     {% include card.template with data=data viewer=viewer %}
   {% else %}
     {% include "components/empty_state.html" with text="No data." %}
   {% endif %}
 {% endif %}
-{% include "components/card_close.html" %}
+  </div>
+</div>

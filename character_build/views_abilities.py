@@ -17,6 +17,7 @@ from player_characters.access import owns_character, require_inventory_access
 from player_characters.models import Character
 
 from . import ability_methods, ability_scores, choices, numbers, panel_numbers
+from .ability_hints import class_hint
 from .build import load_build, pending_parts
 from .forms_abilities import AssignForm, NoteForm
 
@@ -110,6 +111,7 @@ def _render(request, character, method, allowed, form=None, preview=None, status
     can_act = life.can_act(character)
     ctx = {
         "character": character,
+        "class_hint": class_hint(character),
         "club": request.club,
         "allowed": allowed,
         "tabs": [

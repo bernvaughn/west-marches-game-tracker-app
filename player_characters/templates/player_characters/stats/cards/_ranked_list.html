@@ -1,10 +1,11 @@
 {% comment %}Shared ranked list for the stats cards (U511).
 Context: rows (dicts with rank, name, optional url), value_key (row key of the number),
 kind ("coins" or "count"), show_values, optional note_key and note_noun, empty_text, empty_icon.
+Below 576px the list shows 5 rows and a Show all button (data-wm-phone-limit).
 {% endcomment %}
 {% load character_tags %}
 {% if rows %}
-<ol class="list-unstyled wm-ranked mb-0">
+<ol class="list-unstyled wm-ranked mb-0" data-wm-phone-limit="5">
   {% for row in rows %}
   <li class="wm-ranked-row">
     <span class="wm-rank">{{ row.rank }}</span>

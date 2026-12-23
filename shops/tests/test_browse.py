@@ -43,7 +43,7 @@ def test_detail_shows_price_and_quantity(login, player, club, shop, always_open,
     assert format_coins(100) in body
     assert "Rope" in body
     assert ">2<" in body
-    assert '<th class="num">Amount in stock</th>' in body
+    assert '<th scope="col" class="num">Amount in stock</th>' in body
     assert ">Quantity<" not in body
     assert "Sell to" not in body
     assert url("buy", club, shop.id, stock.id) in body
@@ -169,5 +169,5 @@ def test_open_shop_no_banner(login, player, club, shop, always_open):
 def test_weight_column_optional_hides_on_phone(login, player, club, shop, always_open, stock):
     """The Weight header and cell carry wm-col-optional so the Buy button fits at 390 px."""
     body = login(player).get(url("detail", club, shop.id) + "?view=table").content.decode()
-    assert '<th class="num wm-col-optional">Weight</th>' in body
+    assert '<th scope="col" class="num wm-col-optional">Weight</th>' in body
     assert 'class="num wm-col-optional"' in body

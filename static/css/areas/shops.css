@@ -422,16 +422,15 @@
     padding: 0.25rem var(--wm-space-1);
   }
   .wm-shop-stock .wm-stock-name {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--wm-space-1);
+    display: block;
+    overflow-wrap: break-word;
     min-width: 0;
   }
-  /* Keep the info icon on line 1 with the name. Visible box stays 28 px;
+  /* The info icon flows with the name and wraps to the next line when it does
+     not fit, so it never slides under the wish star. Visible box stays 28 px;
      border-box padding would shrink the tap area, so the 44 x 44 px hit area
      lives in a centred ::after overlay (same pattern as .form-check-input). */
   .wm-shop-stock .wm-stock-name .wm-item-info {
-    flex: none;
     width: 1.75rem;
     height: 1.75rem;
     position: relative;
@@ -1004,4 +1003,13 @@
   .wm-shelf-chip { flex: none; display: inline-flex; align-items: center; min-height: var(--wm-size-touch); padding: 0 var(--wm-space-3); white-space: nowrap; border: 1px solid var(--wm-border); border-radius: 999px; background: var(--wm-surface-raised); color: var(--wm-text); text-decoration: none; font-size: var(--wm-text-sm); font-weight: 600; }
   .wm-shelf-chip:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
 }
+@media (max-width: 575.98px) {
+  .wm-shops-panel--shop .wm-shop-iconbar { gap: var(--wm-space-1) !important; }
+  .wm-shops-panel--shop .wm-shop-iconbar .btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); padding: 2px var(--wm-space-1); line-height: 1.1; }
+  .wm-shops-panel--shop .wm-shop-iconbar .dropdown-toggle::after { display: none; }
+  .wm-shops-panel--shop .wm-shop-icon-label { display: block; font-size: var(--wm-text-xs); }
+}
 @media print { .wm-shelf-chips-nav { display: none; } }
+.wm-shop-icon-label { display: none; }
+.wm-your-inventory { scroll-margin-top: var(--wm-space-2); }
+.wm-your-inventory:focus:not(:focus-visible) { outline: none; }

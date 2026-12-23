@@ -1,0 +1,3 @@
+summary = "The ability scores page now says which abilities your class uses most, for the 12 classes of the basic rules."
+audience = "everyone"
+stories = ["U935"]
