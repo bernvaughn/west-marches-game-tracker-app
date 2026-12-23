@@ -14,7 +14,7 @@ LEVEL_UP = pytest.mark.story("U349")
 SWITCH = pytest.mark.story("U356")
 HISTORY = pytest.mark.story("U351")
 LAYOUT = pytest.mark.story("U360")
-STALE = "Level up not available or stale request."
+STALE = "You cannot level up right now. Open your sheet again and check your XP."
 
 
 def detail_url(club, character):

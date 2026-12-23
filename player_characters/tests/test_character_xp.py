@@ -262,7 +262,7 @@ def test_level_up_post_when_not_ready_changes_nothing(club, login, player, chara
     assert character.level == 4
     resp2 = client.get(resp.url)
     messages = [m.message for m in resp2.context["messages"]]
-    assert any("Level up not available" in m for m in messages)
+    assert any("You cannot level up right now" in m for m in messages)
 
 
 def test_stale_level_value_changes_nothing(club, login, player, character):
@@ -277,7 +277,7 @@ def test_stale_level_value_changes_nothing(club, login, player, character):
     assert character.level == 4
     resp2 = client.get(resp.url)
     messages = [m.message for m in resp2.context["messages"]]
-    assert any("Level up not available" in m for m in messages)
+    assert any("You cannot level up right now" in m for m in messages)
 
 
 def test_plain_page_load_never_changes_level(club, login, player, character):
@@ -374,3 +374,16 @@ def test_max_level_can_adjust_xp(club, login, player, character):
     assert "Max level" in content
     assert "Adjust XP" in content
     assert "Level up to" not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U990")
+def test_non_digit_level_says_what_to_do(club, login, player, character):
+    client = login(player)
+    resp = client.post(
+        level_up_url(club, character), {"level": "abc", "next": detail_url(club, character)}
+    )
+    assert resp.status_code == 302
+    resp2 = client.get(resp.url)
+    messages = [m.message for m in resp2.context["messages"]]
+    assert "That level did not work. Open your sheet again and try once more." in messages

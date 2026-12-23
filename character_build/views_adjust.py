@@ -73,5 +73,5 @@ def adjust(request, club_slug, pk, target, key=""):
             return htmx_or_redirect(request, sheet_url)
     if is_htmx(request):
         return _modal(request, character, number, form, status=400)
-    messages.error(request, "Invalid form data.")
+    messages.error(request, "That did not save. Check the form and try again.")
     return redirect(sheet_url)

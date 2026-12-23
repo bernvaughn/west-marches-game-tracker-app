@@ -401,7 +401,11 @@ def bulk_award(request, club_slug):
             coins_prefix = f"award_{character.pk}"
             coins_form = BulkCoinsForm(request.POST, prefix=coins_prefix)
             if not coins_form.is_valid():
-                form.add_error(None, f"Invalid coins amount for {character.name}.")
+                form.add_error(
+                    None,
+                    f"The coins for {character.name} are not whole numbers. "
+                    "Fix them and try again.",
+                )
                 return _render_bulk_award(request, form, club, items, status=400)
 
             coins = coins_form.cleaned_data["coins"]
@@ -423,7 +427,11 @@ def bulk_award(request, club_slug):
                     qty_key = f"{prefix}-{i}-quantity"
                     qty = request.POST.get(qty_key, "")
                     if qty and not _is_int(qty):
-                        form.add_error(None, f"Invalid quantity for {character.name}.")
+                        form.add_error(
+                            None,
+                            f"A quantity for {character.name} is not a whole number. "
+                            "Fix it and try again.",
+                        )
                         return _render_bulk_award(request, form, club, items, status=400)
 
                 # The template posts the chosen item as a hidden ...-item_id
