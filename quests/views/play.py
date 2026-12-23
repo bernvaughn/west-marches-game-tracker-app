@@ -6,10 +6,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.activity import last_visit_before_today
 from accounts.features import feature_enabled
 from accounts.htmx import hx_response, is_htmx
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404
+from core.whats_new import badge, local_day, opened_on
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
@@ -89,6 +91,10 @@ def index(request, club_slug):
         .prefetch_related("requirements__item", "rewards__item")
         .annotate(done=Count("completions"))
     )
+    club = request.club
+    club_today = local_day(club, timezone.now())
+    membership = getattr(request, "membership", None)
+    since_day = local_day(club, last_visit_before_today(membership, club)) if membership else None
     board, taken_down = [], []
     blocked = life.buy_block_reason(character) if character is not None else None
     lock_reason = life.inventory_lock_reason(character) if character is not None else ""
@@ -110,6 +116,7 @@ def index(request, club_slug):
             elif q.stamp == "ready" and lock_active:
                 q.lock_reason = blocked
                 q.lock_url = lock_url
+            q.whats_new_badge = badge(opened_on(q, club), q.end_date, since_day, club_today)
             # Add Find in town URL for quests
             q.find_in_town_url = (
                 reverse("shops:index", args=[request.club.slug]) + f"#town-quest-{q.pk}"
