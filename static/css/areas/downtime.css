@@ -53,8 +53,8 @@
   .wm-wheel-result { scroll-margin-bottom: 4rem; }
 }
 /* Replay and sound controls in the result modal footer. */
-.wm-spin-again { position: relative; }
-.wm-spin-again:disabled { opacity: .6; cursor: not-allowed; filter: grayscale(.6); }
+.wm-spin-again, .wm-watch-again { position: relative; }
+.wm-spin-again:disabled, .wm-watch-again:disabled { opacity: .6; cursor: not-allowed; filter: grayscale(.6); }
 
 /* Downtime chalkboard (D6) */
 .wm-chalkboard {
@@ -414,7 +414,9 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-header { padding: .5rem .75rem; }
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-footer { padding: .5rem; gap: .4rem; }
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-footer > * { margin: 0; }
+  #app-modal .modal-content:has(.wm-chalk-modal) .modal-footer > form { display: contents; }
   #app-modal .modal-content:has(.wm-chalk-modal) .modal-footer .btn:not(.wm-next-job) {
-    flex: 1 1 40%; min-height: 44px;
+    flex: 1 1 auto; min-height: 44px; padding-inline: .4rem; font-size: .8125rem;
+    white-space: nowrap;
   }
 }

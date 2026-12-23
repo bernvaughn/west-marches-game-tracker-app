@@ -642,9 +642,9 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
 
     # Replay: Spin again -> same slice, same result, balance unchanged.
     chosen_before = result.get("chosen")
-    again = page.locator(".wm-spin-again")
+    again = page.locator(".wm-watch-again")
     w.ck(
-        "replay: Spin again button present",
+        "replay: Watch again button present",
         "button present",
         again.count() == 1,
         again.count() == 1,
