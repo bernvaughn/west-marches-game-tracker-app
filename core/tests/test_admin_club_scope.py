@@ -45,26 +45,6 @@ NOT_CLUB_SCOPED = {
 # only their own entries.
 PENDING = {
     # slice A: accounts, core, mail, sandbox, agent_access, ledger, items
-    "accounts.ClubInviteLink",
-    "accounts.ClubPosterSettings",
-    "accounts.ClubTransfer",
-    "accounts.JoinRequest",
-    "accounts.NavPin",
-    "accounts.SiteFeedbackStatusChange",
-    "agent_access.ProposedLine",
-    "core.ClubCatchUp",
-    "core.ClubExport",
-    "items.ClubWeightSettings",
-    "items.ContainerOpening",
-    "items.ContainerSlot",
-    "items.ContainerSlotOption",
-    "items.RecentItemPick",
-    "ledger.LedgerLine",
-    "mail.ClubMailSettings",
-    "mail.EmailMessage",
-    "mail.EmailPreference",
-    "mail.OneTimeToken",
-    "sandbox.DemoSandbox",
     # slice B: character_ac, character_build, achievements, spells, player_characters, character_options  # noqa: E501
     "achievements.AchievementState",
     "character_ac.AcChange",

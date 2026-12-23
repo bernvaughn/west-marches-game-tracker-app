@@ -466,9 +466,8 @@ def test_clubweightsettings_admin_search(site_admin, login, club):
     response = client.get(url, {"q": club.name})
     assert response.status_code == 200
     assert response.context["cl"].result_count == 1
-    content = response.content.decode()
-    assert club.name in content
-    assert "Other Club" not in content
+    shown = [row.club for row in response.context["cl"].result_list]
+    assert shown == [club]
 
 
 @pytest.mark.django_db

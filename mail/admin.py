@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.utils import timezone
 
+from core.admin_club import club_column
+
 from .models import (
     ClubMailSettings,
     DoNotEmail,
@@ -25,8 +27,9 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
 @admin.register(EmailMessage)
 class EmailMessageAdmin(ReadOnlyAdmin):
-    list_display = ["status", "kind", "to_address", "attempts", "last_error", "created"]
-    list_filter = ["status", "kind"]
+    list_display = ["status", "kind", "club", "to_address", "attempts", "last_error", "created"]
+    list_filter = ["status", "kind", "club"]
+    list_select_related = ["club"]
     search_fields = ["to_address", "subject"]
     date_hierarchy = "created"
     ordering = ["-created"]
@@ -63,6 +66,7 @@ class ClubMailSettingsAdmin(admin.ModelAdmin):
     """Per-club mail settings. The contact email is the reply-to on club emails."""
 
     list_display = ["club", "contact_email", "reminder_days"]
+    list_filter = ["club"]
     search_fields = ["club__name", "club__slug", "contact_email"]
     raw_id_fields = ["club"]
     ordering = ["club__name"]
@@ -73,8 +77,10 @@ class ClubMailSettingsAdmin(admin.ModelAdmin):
 class EmailPreferenceAdmin(ReadOnlyAdmin):
     """A member's opt-in or opt-out per mail kind. Read-only: only the member changes it."""
 
-    list_display = ["email", "club", "kind", "enabled"]
-    list_filter = ["kind", "enabled"]
+    row_club = club_column("membership__club")
+    list_display = ["email", "row_club", "kind", "enabled"]
+    readonly_fields = ["row_club"]
+    list_filter = ["kind", "enabled", "membership__club"]
     search_fields = ["membership__user__email", "membership__club__name"]
     list_select_related = ["membership__user", "membership__club"]
     ordering = ["membership__club__name", "membership__user__email", "kind"]
@@ -82,10 +88,6 @@ class EmailPreferenceAdmin(ReadOnlyAdmin):
     @admin.display(description="Email", ordering="membership__user__email")
     def email(self, obj):
         return obj.membership.user.email
-
-    @admin.display(description="Club", ordering="membership__club__name")
-    def club(self, obj):
-        return obj.membership.club
 
 
 @admin.register(NoticeSent)
@@ -105,7 +107,7 @@ class OneTimeTokenAdmin(ReadOnlyAdmin):
     """Sign-in, reset and RSVP tokens. Read-only, and the hash and extra data are never shown."""
 
     list_display = ["purpose", "user", "club", "created", "expires_at", "state"]
-    list_filter = ["purpose"]
+    list_filter = ["purpose", "club"]
     search_fields = ["user__email"]
     list_select_related = ["user", "club"]
     date_hierarchy = "created"

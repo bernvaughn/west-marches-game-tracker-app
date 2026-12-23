@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
+from core.admin_club import club_column
 from core.admin_safety import DeleteBlockedByHistoryMixin
 
 from .models import (
@@ -128,8 +129,16 @@ class PasswordHistoryAdmin(ReadOnlyAdmin):
 class ClubTransferAdmin(ReadOnlyAdmin):
     """The log of club transfers."""
 
-    list_display = ["club_name", "from_owner", "to_owner", "status", "created_at", "decided_at"]
-    list_filter = ["status"]
+    list_display = [
+        "club_name",
+        "club",
+        "from_owner",
+        "to_owner",
+        "status",
+        "created_at",
+        "decided_at",
+    ]
+    list_filter = ["status", "club"]
     search_fields = ["club_name", "from_owner__email", "to_owner__email"]
     ordering = ["-created_at"]
 
@@ -139,6 +148,7 @@ class ClubInviteLinkAdmin(ReadOnlyAdmin):
     """Invite links clubs have made."""
 
     list_display = ["club", "label", "created_by", "created_at", "expires_at", "disabled_at"]
+    list_filter = ["club"]
     search_fields = ["club__name", "label"]
     ordering = ["-created_at"]
 
@@ -148,6 +158,7 @@ class ClubPosterSettingsAdmin(ReadOnlyAdmin):
     """Which club numbers each club's invite poster shows."""
 
     list_display = ["club", "updated_at"]
+    list_filter = ["club"]
     search_fields = ["club__name"]
 
 
@@ -156,7 +167,7 @@ class JoinRequestAdmin(ReadOnlyAdmin):
     """Requests to join a club and email offers."""
 
     list_display = ["club", "user", "source", "status", "created_at", "decided_at"]
-    list_filter = ["source", "status"]
+    list_filter = ["source", "status", "club"]
     search_fields = ["club__name", "user__email"]
     ordering = ["-created_at"]
 
@@ -165,7 +176,10 @@ class JoinRequestAdmin(ReadOnlyAdmin):
 class NavPinAdmin(ReadOnlyAdmin):
     """A member's pinned home links (read-only log)."""
 
-    list_display = ["membership", "url_name", "position"]
+    row_club = club_column("membership__club")
+    list_display = ["membership", "row_club", "url_name", "position"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["membership__user", "membership__club"]
     list_filter = ["membership__club"]
     search_fields = ["membership__user__email", "url_name"]
     autocomplete_fields = ["membership"]
@@ -176,8 +190,10 @@ class NavPinAdmin(ReadOnlyAdmin):
 class SiteFeedbackStatusChangeAdmin(ReadOnlyAdmin):
     """Who changed a site feedback status, with the note and link (read-only)."""
 
-    list_display = ["feedback", "from_status", "to_status", "changed_by", "created"]
-    list_filter = ["to_status"]
+    row_club = club_column("feedback__club")
+    list_display = ["feedback", "row_club", "from_status", "to_status", "changed_by", "created"]
+    readonly_fields = ["row_club"]
+    list_filter = ["to_status", "feedback__club"]
     search_fields = ["note", "feedback__body"]
     ordering = ["-created"]
-    list_select_related = ["feedback", "changed_by", "changed_by_token"]
+    list_select_related = ["feedback", "feedback__club", "changed_by", "changed_by_token"]

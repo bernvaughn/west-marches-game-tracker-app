@@ -7,6 +7,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 
+from core.admin_club import club_column
 from core.admin_safety import DeleteBlockedByHistoryMixin
 from ledger.models import LedgerLine
 
@@ -408,7 +409,9 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, AdventureGateDeleteMixin, admin.Mod
 
 @admin.register(ContainerSlot)
 class ContainerSlotAdmin(admin.ModelAdmin):
-    list_display = ["container", "position", "chance_pct", "unknown"]
+    row_club = club_column("container__club")
+    list_display = ["container", "row_club", "position", "chance_pct", "unknown"]
+    readonly_fields = ["row_club"]
     list_filter = ["container__club"]
     search_fields = ["container__name"]
     autocomplete_fields = ["container"]
@@ -418,7 +421,9 @@ class ContainerSlotAdmin(admin.ModelAdmin):
 
 @admin.register(ContainerSlotOption)
 class ContainerSlotOptionAdmin(admin.ModelAdmin):
-    list_display = ["slot", "item", "qty_min", "qty_max", "weight"]
+    row_club = club_column("slot__container__club")
+    list_display = ["slot", "row_club", "item", "qty_min", "qty_max", "weight"]
+    readonly_fields = ["row_club"]
     list_filter = ["slot__container__club"]
     search_fields = ["item__name"]
     autocomplete_fields = ["slot", "item"]
@@ -428,7 +433,9 @@ class ContainerSlotOptionAdmin(admin.ModelAdmin):
 
 @admin.register(RecentItemPick)
 class RecentItemPickAdmin(ReadOnlyAdmin):
-    list_display = ["membership", "item", "used_at"]
+    row_club = club_column("membership__club")
+    list_display = ["membership", "row_club", "item", "used_at"]
+    readonly_fields = ["row_club"]
     list_filter = ["membership__club"]
     search_fields = ["membership__user__email", "item__name"]
     date_hierarchy = "used_at"
@@ -438,6 +445,7 @@ class RecentItemPickAdmin(ReadOnlyAdmin):
 @admin.register(ClubWeightSettings)
 class ClubWeightSettingsAdmin(admin.ModelAdmin):
     list_display = ["club", "count_coin_weight"]
+    list_filter = ["club"]
     search_fields = ["club__name"]
     raw_id_fields = ["club"]
     date_hierarchy = "club__created"
@@ -446,7 +454,9 @@ class ClubWeightSettingsAdmin(admin.ModelAdmin):
 
 @admin.register(ContainerOpening)
 class ContainerOpeningAdmin(ReadOnlyAdmin):
-    list_display = ["container", "character", "created"]
+    row_club = club_column("character__club")
+    list_display = ["container", "row_club", "character", "created"]
+    readonly_fields = ["row_club"]
     list_filter = ["character__club"]
     search_fields = ["container__name", "character__name"]
     date_hierarchy = "created"
