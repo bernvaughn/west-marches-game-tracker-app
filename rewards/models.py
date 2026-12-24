@@ -227,6 +227,7 @@ class SelfXP(AppendOnlyModel):
     added_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
+    note = models.TextField(blank=True, default="", db_default="")
     created = models.DateTimeField(auto_now_add=True, db_default=Now())
 
     objects = AppendOnlyManager()
