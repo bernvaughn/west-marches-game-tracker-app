@@ -299,3 +299,20 @@ def test_describe_and_field_help(call, secret):
     assert "per_level" in text
     assert "flat_base" in text
     assert "flat_base" in field_help("effects")
+
+
+@pytest.mark.story("U1137")
+def test_propose_feat_accepts_a_speed_effect(club, conn):
+    speed = [{"target": "speed", "amount": "fixed", "value": 30}]
+    change = _approved(conn, "feat_create", {"name": "Boon of Speed", "effects": speed})
+    feat = Feat.objects.get(pk=change.applied["feat_id"])
+    assert feat.effects[0]["target"] == "speed"
+    far = [{"target": "speed", "amount": "fixed", "value": 121}]
+    assert "effects" in _errors(club, "feat_create", {"name": "A", "effects": far})
+
+
+@pytest.mark.story("U1137")
+def test_effects_rule_describes_speed(call, secret):
+    err, res = call(secret, "describe_mcp", topic="character_build")
+    assert not err
+    assert '{"target":"speed","amount":"fixed","value":10}' in str(res).replace("\\", "")

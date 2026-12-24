@@ -1,0 +1,4 @@
+summary = "A feat, feature or option can now add feet to walking Speed, and the character sheet works the new Speed out."
+audience = "gm"
+stories = ["U1137"]
+agent_tools = ["propose_feat"]
