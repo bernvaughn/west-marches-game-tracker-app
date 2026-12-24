@@ -300,16 +300,16 @@ def test_waiting_table_links_gm_to_review(club, session, game_master, other_gm, 
 def test_waiting_table_sender_sees_another_gm(club, session, game_master, other_gm, login):
     _, review = _guest_table_update(club, session, game_master, other_gm)
     html = _detail(login(other_gm), club, session).content.decode()
-    assert "Waiting for another GM" in html
+    assert "Waiting for GM or a club admin" in html
     assert review not in html
 
 
-def test_waiting_table_bystander_keeps_old_label(
+def test_waiting_table_bystander_sees_reviewers(
     club, session, game_master, other_gm, player, login
 ):
     _guest_table_update(club, session, game_master, other_gm)
     html = _detail(login(player), club, session).content.decode()
-    assert "Waiting for a GM" in html
+    assert "Waiting for GM or a club admin" in html
 
 
 def test_player_sees_no_draft_badge_for_one_or_two_tables(
