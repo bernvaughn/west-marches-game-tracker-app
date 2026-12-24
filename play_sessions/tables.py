@@ -81,6 +81,20 @@ def table_characters(table):
     return Character.objects.filter(pk__in=seats.values("character_id")).order_by("name")
 
 
+def is_idle_default(table, tables):
+    """True when the default table has no seats and other tables exist.
+
+    ``tables`` is the list from :func:`tables_for` (default table first),
+    passed in once so this stays cheap. Old untabled seats still count as
+    seats, so the row stays visible while they exist.
+    """
+    if not table.is_default:
+        return False
+    if len(tables) <= 1:
+        return False
+    return not table_characters(table)
+
+
 def table_link(name, table):
     url = reverse(_LINKS[name], args=[table.session.club.slug, table.session_id])
     return f"{url}?table={table.pk}"

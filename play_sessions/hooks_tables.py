@@ -66,7 +66,12 @@ def _context_fn(request, session):
     can_add = can_add_table(request.user, session)
     rows = []
     if named:
-        rows = [_row(request.user, t) for t in tables.tables_for(session)]
+        all_tables = list(tables.tables_for(session))
+        rows = [
+            _row(request.user, t)
+            for t in all_tables
+            if not (tables.is_idle_default(t, all_tables) and not can_run_table(request.user, t))
+        ]
     return {
         "tables_section": {
             "named": named,
