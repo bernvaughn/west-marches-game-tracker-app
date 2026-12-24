@@ -354,3 +354,11 @@
 .wm-attendance-row:has(:checked) { background: var(--bs-tertiary-bg); }
 .wm-attendance-bring { flex: 0 0 auto; white-space: nowrap; }
 .wm-attendance-group--pick { border-left: 4px solid var(--bs-warning); padding-left: 0.5rem; }
+
+@media (max-width: 575.98px) {
+  .wm-played-check > .form-check-label {
+    display: flex;
+    align-items: center;
+    min-height: var(--wm-size-touch);
+  }
+}

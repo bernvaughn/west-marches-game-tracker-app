@@ -44,7 +44,7 @@
     <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span>{% if row.not_yes %} <span class="wm-badge wm-badge--warning">Did not say yes</span>{% endif %}</legend>
     <div class="row g-2">
       <div class="col-12">
-        <div class="form-check">
+        <div class="form-check wm-played-check">
           {{ row.played }}
           <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>
         </div>

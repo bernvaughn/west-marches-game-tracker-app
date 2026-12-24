@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{% static 'css/print.css' %}">
 <link rel="stylesheet" href="{% static 'css/areas/roster.css' %}">
 <div class="wm-roster-head">{% include "components/page_header.html" with title="Table roster" %}</div>
-<p class="no-print d-flex gap-3 flex-wrap align-items-center">
+<p class="no-print wm-roster-links d-flex gap-3 flex-wrap align-items-center">
   {% include "components/print_button.html" %}
   <a href="{{ back_url }}">{% if session %}Back to session{% else %}Back to table sheets{% endif %}</a>
   {% if session %}
@@ -14,7 +14,7 @@
   {% endif %}
 </p>
 {% if table_choices %}
-<p class="no-print d-flex gap-3 flex-wrap">
+<p class="no-print wm-roster-links d-flex gap-3 flex-wrap">
   <span>Table:</span>
   {% for label, url, current in table_choices %}<a href="{{ url }}"{% if current %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </p>

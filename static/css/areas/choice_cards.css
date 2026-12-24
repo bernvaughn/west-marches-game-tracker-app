@@ -355,3 +355,12 @@
     opacity: 1;
   }
 }
+
+@media (max-width: 575.98px) {
+  .wm-choice-pile__chips a,
+  .wm-choice-list a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--wm-size-touch);
+  }
+}
