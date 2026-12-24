@@ -90,3 +90,10 @@ def test_saving_starting_level_card_hides_notice(club, club_admin, player, login
     club.refresh_from_db()
     assert club.starting_level == 2
     assert club.starting_level_notice_done_at is not None
+
+
+@pytest.mark.story("U1116")
+def test_characters_without_a_level_are_ignored(club, club_admin, player, login):
+    _setup(club, player, [3, 3])
+    _make(club, player, [None], tag="n")
+    assert login(club_admin).get(HOME).status_code == 200

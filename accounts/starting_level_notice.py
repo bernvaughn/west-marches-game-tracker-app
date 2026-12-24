@@ -12,6 +12,7 @@ def notice_state(club):
         .not_archived()
         .living()
         .present()
+        .filter(level__isnull=False)
         .values_list("level", flat=True)
     )
     above = sum(1 for level in levels if level > club.starting_level)
