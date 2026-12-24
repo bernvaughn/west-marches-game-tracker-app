@@ -49,7 +49,7 @@ def step_rows(club):
         "invite": _invited_anyone(club),
         "shop": club.shop_checked_at is not None,
         "session": PlaySession.objects.filter(club=club).exists(),
-        "downtime": DowntimeAction.objects.filter(club=club).exists(),
+        "downtime": DowntimeAction.objects.filter(club=club, is_starter=False).exists(),
     }
     has_starter = StarterPiece.objects.filter(club=club).exists()
     if has_starter:

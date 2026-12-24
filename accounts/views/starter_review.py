@@ -40,22 +40,32 @@ def delete(request, club_slug, kind, pk):
     piece = _piece_or_404(request, kind, pk)
     back = redirect("accounts:starter_review", club_slug=request.club.slug)
     if request.method == "POST":
+        count = starter_review.map_location_count(piece) if kind == "map" else 0
         error = starter_review.delete(piece)
         if error:
             messages.error(request, error)
+        elif count:
+            phrase = starter_review.location_phrase(count)
+            messages.success(request, f"Deleted. Its {phrase} are gone too.")
         else:
             messages.success(request, "Deleted.")
         return back
-    name = next(
+    row = next(
         (
-            r["name"]
+            r
             for r in starter_review.starter_rows(request.club)
             if r["kind"] == kind and r["pk"] == pk
         ),
-        "",
+        {},
     )
     return render(
         request,
         "accounts/starter_review/confirm_delete.html",
-        {"club": request.club, "kind": kind, "pk": pk, "name": name},
+        {
+            "club": request.club,
+            "kind": kind,
+            "pk": pk,
+            "name": row.get("name", ""),
+            "note": row.get("note", ""),
+        },
     )

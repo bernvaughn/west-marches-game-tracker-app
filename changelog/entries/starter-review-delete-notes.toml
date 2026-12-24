@@ -1,0 +1,3 @@
+summary = "The starter content page now says that deleting the starter map also deletes its locations, and flags the starter rumour when the place it names is gone."
+audience = "gm"
+stories = ["U1064"]

@@ -12,6 +12,7 @@
   <li class="mb-3 pb-3 border-bottom">
     <div class="small text-muted">{{ row.label }} {% include "components/starter_badge.html" %}</div>
     <div class="fw-semibold mb-2">{{ row.name }}</div>
+    {% if row.note %}<p class="small mb-2">{{ row.note }}</p>{% endif %}
     <div class="d-flex flex-wrap gap-2">
       <form method="post" action="{% url 'accounts:starter_keep' club.slug row.kind row.pk %}">
         {% csrf_token %}

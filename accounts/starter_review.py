@@ -7,7 +7,9 @@ from downtime.models import DowntimeAction
 from goals.models import ClubGoal
 from map import services
 from map.models import HexMap, Location
+from map.starter import LOCATIONS
 from play_sessions.models import Rumour
+from play_sessions.starter import STARTER_RUMOUR_TEXT
 from quests.models import Quest
 
 # kind -> (model, label, edit url name)
@@ -40,6 +42,39 @@ def _pieces(club):
         yield "goal", goal, goal.name
 
 
+RUMOUR_PLACE = LOCATIONS[0][2]
+
+
+def map_location_count(hex_map):
+    return Location.objects.filter(tile__map=hex_map).count()
+
+
+def location_phrase(count):
+    return f"{count} location" if count == 1 else f"{count} locations"
+
+
+def rumour_place_gone(club, rumour):
+    """True when the starter rumour names a place that was deleted with its map."""
+    from accounts.models import StarterPiece
+
+    if rumour.text != STARTER_RUMOUR_TEXT:
+        return False
+    if not StarterPiece.objects.filter(club=club, key="map", status="seeded").exists():
+        return False
+    places = Location.objects.filter(tile__map__club=club, name__iexact=RUMOUR_PLACE)
+    return not places.exists()
+
+
+def _note(club, kind, obj):
+    if kind == "map":
+        count = map_location_count(obj)
+        if count:
+            return f"Deleting this map also deletes its {location_phrase(count)}."
+    if kind == "rumour" and rumour_place_gone(club, obj):
+        return f"It mentions {RUMOUR_PLACE}, which is gone. Edit it to match your map."
+    return ""
+
+
 def starter_rows(club):
     """Return one dict per piece that still carries the starter mark."""
     return [
@@ -48,6 +83,7 @@ def starter_rows(club):
             "pk": obj.pk,
             "label": KINDS[kind][1],
             "name": name,
+            "note": _note(club, kind, obj),
             "edit_url": reverse(KINDS[kind][2], args=[club.slug, obj.pk]),
         }
         for kind, obj, name in _pieces(club)
