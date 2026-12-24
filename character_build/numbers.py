@@ -292,7 +292,7 @@ def _save(ctx, key):
 
 
 def _speed(ctx, key):
-    species = ctx.character.species_option
+    species = getattr(ctx.character, "species_option", None)
     if species is None:
         return Base(None, "Species", detail="Choose a species to see a speed.")
     label = f"Species: {species.name}"
