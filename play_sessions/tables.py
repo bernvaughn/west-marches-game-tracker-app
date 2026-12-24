@@ -71,6 +71,11 @@ def table_state(table):
     return DRAFT
 
 
+def pending_update(table):
+    """Return the table's pending update, or None."""
+    return TableUpdate.objects.filter(table=table, status=TableUpdate.Status.PENDING).first()
+
+
 def table_characters(table):
     """Return the characters who played at the table, by name."""
     seats = SessionAttendance.objects.filter(session_id=table.session_id, played=True)
