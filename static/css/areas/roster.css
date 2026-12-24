@@ -71,3 +71,11 @@
   .wm-roster th:nth-child(11) { width: 10%; }
   .wm-roster th:nth-child(12) { width: 9%; }
 }
+
+@media (max-width: 575.98px) {
+  .wm-roster-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--wm-size-touch);
+  }
+}

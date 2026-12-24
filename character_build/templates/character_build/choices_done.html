@@ -29,20 +29,20 @@
   {% empty %}
   {% include "components/empty_state.html" with text="No choices are made yet." compact=True %}
   {% endfor %}
-  {% if history_url %}<p><a href="{{ history_url }}">Choice history</a></p>{% endif %}
+  {% if history_url %}<p><a class="wm-deck-link" href="{{ history_url }}">Choice history</a></p>{% endif %}
   {% if open_cards %}
   <section class="mb-3">
     <h2 class="h5">Still open</h2>
-    <ul>{% for a in open_cards %}<li><a href="{{ a.url }}">{{ a.name }}</a></li>{% endfor %}</ul>
+    <ul class="wm-choice-list">{% for a in open_cards %}<li><a href="{{ a.url }}">{{ a.name }}</a></li>{% endfor %}</ul>
   </section>
   {% endif %}
   {% if aside_cards %}
   <section class="mb-3">
     <h2 class="h5">Set aside</h2>
-    <ul>{% for a in aside_cards %}<li><a href="{{ a.url }}">{{ a.name }}</a></li>{% endfor %}</ul>
+    <ul class="wm-choice-list">{% for a in aside_cards %}<li><a href="{{ a.url }}">{{ a.name }}</a></li>{% endfor %}</ul>
   </section>
   {% endif %}
-  <p><a href="{{ long_url }}">See all choices</a></p>
+  <p><a class="wm-deck-link" href="{{ long_url }}">See all choices</a></p>
   <p>
     {% if in_setup and step_done %}<a class="btn btn-primary" href="{{ setup_next_url }}">Continue</a>
     {% else %}<a class="btn btn-primary" href="{{ sheet_url }}">Back to sheet</a>{% endif %}
