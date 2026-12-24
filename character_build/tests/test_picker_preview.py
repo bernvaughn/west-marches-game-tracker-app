@@ -67,7 +67,7 @@ def test_preview_of_asi_shows_parts_and_the_score_change(club, hero, player, log
     assert "<mark>20 (+5)</mark>" in body
     assert "Strength +2" in body
     assert body.count("+1 to 2 abilities, at most +2 to one, max 20") == 1
-    assert "Part 2 of 2" in body
+    assert "Second +1" in body
     assert not CharacterChoice.objects.exists()
 
 

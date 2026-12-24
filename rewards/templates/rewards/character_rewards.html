@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load club_time %}
 {% block title %}Rewards for {{ character.name }}{% endblock %}
 {% block content %}
 {% url "characters:detail" request.club.slug character.pk as back_url %}
@@ -7,7 +8,7 @@
 {% if top %}
   {% include "components/card_open.html" %}
   <h2 class="h5">Last session: {{ top.session.title }}</h2>
-  <p class="text-muted small">{{ top.session.starts_at|date }}</p>
+  <p class="text-muted small">{{ top.session.starts_at|club_date:club|date }}</p>
   {% include "rewards/_states.html" with rows=top.rows session=top.session with_actions=True %}
   <div class="d-flex flex-wrap gap-2">
     {% if acting %}
@@ -30,7 +31,7 @@
     <div class="py-2 border-top">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <strong>{{ row.session.title }}</strong>
-        <span class="text-muted small">{{ row.session.starts_at|date }}</span>
+        <span class="text-muted small">{{ row.session.starts_at|club_date:club|date }}</span>
       </div>
       {% include "rewards/_states.html" with rows=row.rows session=row.session with_actions=False %}
       {% if acting %}
