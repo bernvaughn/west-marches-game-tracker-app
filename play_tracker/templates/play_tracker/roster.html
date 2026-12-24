@@ -8,13 +8,20 @@
   <a href="{{ back_url }}">{% if session %}Back to session{% else %}Back to table sheets{% endif %}</a>
   {% if session %}
     {% if sort %}<a href="{{ unsorted_url }}">Sort by name</a>{% else %}<a href="{{ sort_url }}" data-wm-roster-sort data-unsorted-url="{{ unsorted_url }}">Sort by initiative</a>{% endif %}
-    <a href="{% url 'play_tracker:roster_clear' club.slug session.pk %}{{ query }}">Clear</a>
+    {% if not view_only %}<a href="{% url 'play_tracker:roster_clear' club.slug session.pk %}{{ query }}">Clear</a>{% endif %}
   {% endif %}
 </p>
-{% if readonly %}<p class="text-muted">Open the roster from a session to save what you type.</p>{% endif %}
+{% if table_choices %}
+<p class="no-print d-flex gap-3 flex-wrap">
+  <span>Table:</span>
+  {% for label, url, current in table_choices %}<a href="{{ url }}"{% if current %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</p>
+{% endif %}
+{% if view_only %}<p class="text-muted">You are reading {{ table_label }}. Only its GM or a club admin can change it.</p>{% endif %}
+{% if readonly and not view_only %}<p class="text-muted">Open the roster from a session to save what you type.</p>{% endif %}
 {% if confirm_clear %}
 <div class="alert alert-warning" role="alert">
-  <p>Clear initiative, HP, conditions and notes for this fight?</p>
+  <p>Clear initiative, HP, conditions and notes for {% if table_choices and table_label != "Whole session" %}{{ table_label }}{% else %}this fight{% endif %}?</p>
   <form method="post" action="{% url 'play_tracker:roster_clear' club.slug session.pk %}{{ query }}" class="d-inline">
     {% csrf_token %}<button class="btn btn-danger" type="submit">Clear roster</button>
   </form>

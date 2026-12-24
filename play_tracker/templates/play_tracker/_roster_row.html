@@ -2,7 +2,8 @@
 <tr id="row-{{ row.key }}" data-key="{{ row.key }}" data-name="{{ row.name }}"{% if row.guest %} data-guest="1"{% endif %} data-roll="{{ row.initiative_roll|default_if_none:'' }}" data-bonus="{{ row.initiative_bonus|default_if_none:'' }}">
   <th scope="row">
     {% if row.guest %}
-      {% if readonly %}<span class="visually-hidden">Guest name</span>
+      {% if view_only %}{{ row.name }}
+      {% elif readonly %}<span class="visually-hidden">Guest name</span>
       {% else %}
       <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
         {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="label">
@@ -20,7 +21,12 @@
   <td data-label="Max HP">{{ row.max_hp|default_if_none:"" }}</td>
   <td data-label="Initiative bonus">{{ row.initiative_label|default_if_none:"" }}</td>
   <td class="wm-roster-extra" data-label="Speed">{{ row.speed|default_if_none:"" }}</td>
-  {% if readonly %}
+  {% if view_only %}
+  <td data-label="Initiative roll">{{ row.initiative_roll|default_if_none:"" }}</td>
+  <td data-label="Current HP">{{ row.current_hp|default_if_none:"" }}</td>
+  <td data-label="Conditions">{% for key, label in conditions %}{% if key in row.conditions %}{{ label }} {% endif %}{% endfor %}</td>
+  <td data-label="Notes">{{ row.notes }}</td>
+  {% elif readonly %}
   <td class="wm-stack-blank"></td><td class="wm-stack-blank"></td><td class="wm-stack-blank"></td><td class="wm-stack-blank"></td>
   {% else %}
   <td data-label="Initiative roll">
