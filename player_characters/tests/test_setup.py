@@ -299,7 +299,7 @@ def test_parts_only_step_stays_in_list_after_deferral_and_save(club, in_setup, r
     )
 
 
-@pytest.mark.story("U1373")
+@pytest.mark.story("U1374")
 def test_hub_offers_ready_while_skipped_steps_are_open(login, player, in_setup):
     _fill_origin(in_setup)
     client = login(player)
@@ -312,7 +312,7 @@ def test_hub_offers_ready_while_skipped_steps_are_open(login, player, in_setup):
     assert not in_setup.setup_open
 
 
-@pytest.mark.story("U1374")
+@pytest.mark.story("U1375")
 def test_still_open_lists_each_step_with_link_and_cost(login, player, in_setup):
     _fill_origin(in_setup)
     rows = {row.key: row for row in setup.steps(in_setup)}
@@ -325,7 +325,7 @@ def test_still_open_lists_each_step_with_link_and_cost(login, player, in_setup):
     assert "stay on your dashboard" in section
 
 
-@pytest.mark.story("U1375")
+@pytest.mark.story("U1376")
 def test_hub_names_the_step_that_blocks(login, player, in_setup):
     client = login(player)
     html = client.get(setup.hub_url(in_setup)).content.decode()
@@ -339,7 +339,7 @@ def test_hub_names_the_step_that_blocks(login, player, in_setup):
     assert in_setup.setup_open
 
 
-@pytest.mark.story("U1376")
+@pytest.mark.story("U1377")
 def test_step_list_has_no_ready_row(login, player, in_setup):
     _fill_origin(in_setup)
     _fill_scores(in_setup)
@@ -349,7 +349,7 @@ def test_step_list_has_no_ready_row(login, player, in_setup):
     assert f'href="{setup.hub_url(in_setup)}"' not in steps_list
 
 
-@pytest.mark.story("U1377")
+@pytest.mark.story("U1378")
 def test_finishing_with_open_steps_keeps_them_on_the_dashboard(login, player, in_setup):
     _fill_origin(in_setup)
     response = login(player).post(_url(in_setup, "setup_finish"), {"action": "ready"})
