@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass, field
 
-from django.db.models import Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.urls import reverse
 
+from items.models import ContainerSlot
 from ledger.models import LedgerLine
 from player_characters.models import JunkMark
 from shops.models import ShopStock
@@ -55,6 +56,10 @@ def _stall_quantities(club, item=None, item_ids=None):
     marks = JunkMark.objects.filter(
         character__club=club, character__shop_open=True, item__retired=False
     ).select_related("character__owner", "item")
+    holds_contents = Exists(ContainerSlot.objects.filter(container=OuterRef("item_id"))) | Q(
+        item__coins_min_cp__isnull=False, item__coins_max_cp__isnull=False
+    )
+    marks = marks.exclude(item__value_cp=0).exclude(Q(item__is_container=True) & holds_contents)
     if item is not None:
         marks = marks.filter(item=item)
     if item_ids is not None:

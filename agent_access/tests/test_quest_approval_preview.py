@@ -1,4 +1,4 @@
-"""A proposed quest is approved from a readable preview (U1136)."""
+"""A proposed quest is approved from a readable preview (U1137)."""
 
 import json
 
@@ -9,7 +9,7 @@ from agent_access.models import ProposedChange
 from agent_access.services.changes import propose
 from quests.models import Quest
 
-pytestmark = [pytest.mark.story("U1136"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1137"), pytest.mark.django_db]
 
 
 def _change(conn, item, name="Herbs", kind="quest_create", payload=None):
