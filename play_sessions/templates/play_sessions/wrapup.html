@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins once static %}
+{% load club_time coins once static %}
 {% block title %}Wrap up {{ session.title }} - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Wrap up this session" back_url=back_url back_label="Back to "|add:session.title %}
@@ -17,7 +17,7 @@
 
 {% if summary %}
 <h2 class="h5">Wrapped up</h2>
-<p>Saved by {{ summary.by }} on {{ summary.when|date:"DATETIME_FORMAT" }}.</p>
+<p>Saved by {{ summary.by }} on {{ summary.when|club_datetime:club }}.</p>
 {% for r in summary.rows %}
 <div class="mb-2">
   <strong>{{ r.character.name }}</strong>:

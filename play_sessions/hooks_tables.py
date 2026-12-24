@@ -6,7 +6,7 @@ from accounts.permissions import is_game_master
 
 from . import core, tables
 from .models import SessionTable
-from .table_access import can_finalize_table, can_run_table
+from .table_access import can_finalize_table, can_run_table, state_label
 from .tables_forms import AddTableForm, GuestForm
 from .views.tables import can_add_table, can_change_guest, can_remove_table
 
@@ -30,7 +30,6 @@ def _row(user, table):
             {"label": "Recap", "url": tables.table_link("recap", table)},
         ]
     state = tables.table_state(table)
-    state_label = tables.STATE_LABELS[state]
     if state == tables.WAITING:
         update = tables.pending_update(table)
         if update is not None and can_finalize_table(user, table):
@@ -39,9 +38,6 @@ def _row(user, table):
                 args=[table.session.club.slug, table.session_id, update.pk],
             )
             links.insert(0, {"label": "Review update", "url": review})
-            state_label = "Ready to review"
-        elif update is not None and update.proposed_by_id == user.pk:
-            state_label = "Waiting for another GM"
     remove_url = None
     if can_remove_table(user, table):
         remove_url = reverse(
@@ -69,7 +65,7 @@ def _row(user, table):
         "characters": list(tables.table_characters(table)),
         "state": state,
         "show_state": can_run or is_game_master(user, table.session.club),
-        "state_label": state_label,
+        "state_label": state_label(user, table, state),
         "links": links,
         "remove_url": remove_url,
         "is_mine": table.gm_id is not None and table.gm_id == user.pk,
