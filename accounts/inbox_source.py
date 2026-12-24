@@ -66,6 +66,7 @@ class MessageInboxSource:
         qs = (
             Message.objects.for_club(request.club)
             .filter(status=Message.Status.OPEN)
+            .exclude(kind=Message.Kind.REWARD_REQUEST)
             .select_related("sender__user", "character", "reward_request")
             .order_by("created", "pk")
         )

@@ -104,13 +104,13 @@ def test_inbox_lists_kind(login, game_master, club, reward_request):
 
 
 def test_review_inbox_source(rf, game_master, club, reward_request):
-    from accounts.inbox_source import SOURCE
     from accounts.models import Membership
+    from rewards.hooks_inbox import SOURCE
 
     request = rf.get("/")
     request.club = club
     request.user = game_master
     request.membership = Membership.objects.get(user=game_master, club=club)
-    (item,) = [i for i in SOURCE.items(request) if i.item_key == str(reward_request.message_id)]
+    (item,) = [i for i in SOURCE.items(request) if i.item_key == str(reward_request.pk)]
     assert item.quick_approve is False
     assert item.open_url == reverse("rewards:grant", args=[club.slug, reward_request.pk])

@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.htmx import is_htmx
+from accounts.models import Message
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters.access import owns_character
@@ -16,7 +17,7 @@ from player_characters.life import can_act
 from player_characters.models import Character
 from player_items.models import PlayerNotice
 
-from . import marks, states
+from . import marks, notices, states
 from .models import OutsideRewardsDismissal, RewardRequest
 
 PAST_PER_PAGE = 20
@@ -79,10 +80,18 @@ def character_rewards(request, club_slug, pk):
         OutsideRewardsDismissal.objects.filter(character=character).exists()
         or RewardRequest.objects.filter(character=character, session__isnull=True).exists()
     )
+    waiting = (
+        RewardRequest.objects.filter(character=character, message__status=Message.Status.OPEN)
+        .select_related("session__club", "message")
+        .prefetch_related("lines__item")
+        .order_by("created", "pk")
+    )
+    open_requests = [{"rr": req, "label": notices.session_label(req)} for req in waiting]
     return render(
         request,
         "rewards/character_rewards.html",
         {
+            "open_requests": open_requests,
             "character": character,
             "acting": can_act(character),
             "top": top_block,
