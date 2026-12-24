@@ -117,6 +117,7 @@
   {% sheet_tab_list as sheet_tabs %}
   {% include "components/tabs.html" with tabs=sheet_tabs label="Sheet sections" prefix="sheet-tab" %}
   {% for t in sheet_tabs %}{% if t.active %}{% include "player_characters/characters/_tab_"|add:t.key|add:".html" %}{% else %}{% include "player_characters/characters/_tab_placeholder.html" %}{% endif %}{% endfor %}
+  {% spell_print_list character %}
   {% else %}
   <p class="wm-sheet-note">Only the owner, game masters and club admins see this sheet.</p>
   {% endif %}
