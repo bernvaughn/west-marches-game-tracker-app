@@ -16,6 +16,7 @@ from character_options.srd import (
     SrdSubclass,
     max_hp_per_class_level,
 )
+from character_options.srd.edition2014_multiclass_traits import _train
 
 EDITION = "2014"
 
@@ -27,7 +28,7 @@ def _table(columns, *rows):
     }
 
 
-def _proficiencies(die, saves, skills, weapons, armor):
+def _proficiencies(die, saves, skills, weapons, armor, effects=()):
     return SrdFeature(
         "Proficiencies",
         1,
@@ -38,6 +39,7 @@ def _proficiencies(die, saves, skills, weapons, armor):
         choice_count=2,
         choice_from=skills,
         class_role="first",
+        effects=effects,
     )
 
 
@@ -125,6 +127,7 @@ SORCERER = SrdClass(
             ("arcana", "deception", "insight", "intimidation", "persuasion", "religion"),
             "daggers, darts, slings, quarterstaffs, light crossbows",
             "none",
+            effects=_train("dagger", "dart", "sling", "quarterstaff", "light_crossbow"),
         ),
         SrdFeature(
             "Spellcasting",
@@ -440,6 +443,8 @@ WARLOCK = SrdClass(
             ),
             "simple weapons",
             "light armor",
+            # Not modelled: the Pact of the Blade pact weapon.
+            effects=_train("simple"),
         ),
         SrdFeature(
             "Otherworldly Patron",
@@ -576,6 +581,7 @@ WIZARD = SrdClass(
             ("arcana", "history", "insight", "investigation", "medicine", "religion"),
             "daggers, darts, slings, quarterstaffs, light crossbows",
             "none",
+            effects=_train("dagger", "dart", "sling", "quarterstaff", "light_crossbow"),
         ),
         SrdFeature(
             "Spellcasting",

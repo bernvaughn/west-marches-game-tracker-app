@@ -342,6 +342,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_weapon_training_2014",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Weapon training on the 2014 SRD class Proficiencies features",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "srd_archery",
         "seed_srd_features",
         _d("2026-12-24"),

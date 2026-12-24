@@ -20,6 +20,7 @@ training stay as text. Use counts, rests and class-table columns sit in the numb
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdSubclass, raise_score
+from character_options.srd.edition2014_multiclass_traits import _train
 
 EDITION = "2014"
 
@@ -33,7 +34,7 @@ def _table(columns, *rows):
     }
 
 
-def _proficiencies(saves, count, skills, text):
+def _proficiencies(saves, count, skills, text, effects=()):
     return F(
         "Proficiencies",
         1,
@@ -43,6 +44,7 @@ def _proficiencies(saves, count, skills, text):
         choice_count=count,
         choice_from=skills,
         class_role="first",
+        effects=effects,
     )
 
 
@@ -79,6 +81,7 @@ BARBARIAN = SrdClass(
             BARBARIAN_SKILLS,
             "Hit Die d12. Proficient with light armor, medium armor, shields, simple weapons "
             "and martial weapons. No tool proficiencies.",
+            effects=_train("simple", "martial"),
         ),
         F(
             "Rage",
@@ -236,6 +239,7 @@ BARD = SrdClass(
             (),
             "Hit Die d8. Proficient with light armor, simple weapons, hand crossbows, "
             "longswords, rapiers and shortswords. Pick three musical instruments.",
+            effects=_train("simple", "hand_crossbow", "longsword", "rapier", "shortsword"),
         ),
         F(
             "Spellcasting",
@@ -401,6 +405,7 @@ CLERIC = SrdClass(
             ("history", "insight", "medicine", "persuasion", "religion"),
             "Hit Die d8. Proficient with light armor, medium armor, shields and simple "
             "weapons. No tool proficiencies.",
+            effects=_train("simple"),
         ),
         F(
             "Spellcasting",

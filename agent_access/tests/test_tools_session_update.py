@@ -6,7 +6,11 @@ from django.utils import timezone
 from accounts.models import Membership, User
 from agent_access.mcp.server import AgentContext, ToolError
 from agent_access.mcp.tools_describe import describe_mcp
-from agent_access.mcp.tools_session_update import SessionCharacterLine, propose_session_update
+from agent_access.mcp.tools_session_update import (
+    SessionCharacterLine,
+    propose_session_update,
+    withdraw_session_update,
+)
 from agent_access.mcp.tools_sessions import get_session
 from agent_access.tokens import create_token
 from items.models import Item
@@ -253,3 +257,72 @@ def test_describe_lists_line_keys(gm_ctx):
     assert names["xp"]["description"]
     inner = {f["name"]: f["type"] for f in names["items"]["items_fields"]}
     assert inner == {"item_id": "integer", "quantity": "integer"}
+
+
+def _other_ctx(game_master, club):
+    return _ctx(game_master, club)
+
+
+def test_replace_own_pending_keeps_the_update_id(gm_ctx, session, hero):
+    first = _propose(gm_ctx, session, hero)
+    again = _propose(
+        gm_ctx,
+        session,
+        hero,
+        key="k2",
+        replace=True,
+        characters=[{"character_id": hero.pk, "xp": 99}],
+        recap="New",
+    )
+    assert again["update_id"] == first["update_id"] and again["replaced"] is True
+    assert again["created"] is False
+    update = TableUpdate.objects.get()
+    assert update.payload["recap"] == "New" and update.idempotency_key == "k2"
+    assert update.payload["characters"][0]["xp"] == 99
+
+
+def test_replace_without_pending_creates(gm_ctx, session, hero):
+    result = _propose(gm_ctx, session, hero, replace=True)
+    assert result["created"] is True and "replaced" not in result
+
+
+def test_pending_refusal_mentions_replace(gm_ctx, session, hero):
+    _propose(gm_ctx, session, hero)
+    with pytest.raises(ToolError, match="replace true"):
+        _propose(gm_ctx, session, hero, key="k2")
+
+
+def test_other_connection_cannot_replace_or_withdraw(gm_ctx, session, hero, game_master, club):
+    first = _propose(gm_ctx, session, hero)
+    other = _other_ctx(game_master, club)
+    with pytest.raises(ToolError, match="sent by someone else"):
+        _propose(other, session, hero, key="x", replace=True, recap="Hijack")
+    with pytest.raises(ToolError, match="No pending update"):
+        withdraw_session_update(other, None, first["update_id"])
+    update = TableUpdate.objects.get()
+    assert update.status == "pending" and update.payload["recap"] == "We won."
+
+
+def test_withdraw_own_pending_then_send_again(gm_ctx, session, hero):
+    first = _propose(gm_ctx, session, hero)
+    result = withdraw_session_update(gm_ctx, None, first["update_id"])
+    assert result["status"] == "withdrawn"
+    update = TableUpdate.objects.get()
+    assert update.status == "withdrawn" and update.decided_at is not None
+    with pytest.raises(ToolError, match="No pending update"):
+        withdraw_session_update(gm_ctx, None, first["update_id"])
+    assert _propose(gm_ctx, session, hero, key="k2")["created"] is True
+
+
+def test_decided_update_cannot_be_withdrawn(gm_ctx, session, hero):
+    first = _propose(gm_ctx, session, hero)
+    TableUpdate.objects.update(status="rejected")
+    with pytest.raises(ToolError, match="No pending update"):
+        withdraw_session_update(gm_ctx, None, first["update_id"])
+
+
+def test_sent_back_update_can_be_sent_again(gm_ctx, session, hero):
+    _propose(gm_ctx, session, hero)
+    TableUpdate.objects.update(status="returned", note="Fix the xp.")
+    again = _propose(gm_ctx, session, hero, key="k2")
+    assert again["created"] is True and TableUpdate.objects.count() == 2
