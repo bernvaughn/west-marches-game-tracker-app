@@ -76,7 +76,7 @@ def test_missing_parts_are_refused_and_the_card_shows_part_inputs(club, hero, pl
     resp = _asi_post(login(player), club, hero, asi, "strength", "")
     body = resp.content.decode()
     assert resp.status_code == 400
-    assert "Part 2 of 2" in body
+    assert "Second +1" in body
     assert not CharacterChoice.objects.exists()
 
 
@@ -85,7 +85,7 @@ def test_missing_parts_are_refused_and_the_card_shows_part_inputs(club, hero, pl
 def test_a_pick_with_missing_parts_shows_an_open_card(club, hero, player, login):
     pick(hero, factories.asi_feat(club))
     body = login(player).get(_url(club, hero)).content.decode()
-    assert "Part 1 of 2" in body
+    assert "First +1" in body
     assert ">Confirm</button>" in body
     assert "Your pick:" in body
 
@@ -121,7 +121,7 @@ def test_a_granted_choice_feature_shows_an_open_card_and_saves(club, hero, playe
     saved = CharacterChoice.objects.get(feature=skilled)
     assert saved.parts == {"e1": ["athletics", "history"]}
     assert CharacterChoiceChange.objects.get().new_value == "Athletics, History"
-    assert "Part 1 of 2" not in client.get(_url(club, hero)).content.decode()
+    assert "First +1" not in client.get(_url(club, hero)).content.decode()
 
 
 @pytest.mark.django_db

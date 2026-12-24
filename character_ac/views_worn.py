@@ -2,9 +2,10 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import Http404
 from django.urls import reverse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
@@ -14,7 +15,7 @@ from items import armor
 from items.models import Item
 from player_characters.models import Character
 
-from . import wearing
+from . import unworn, wearing
 from .forms_worn import WornForm
 from .models import WornItem
 from .worn import works_out, worn_state
@@ -71,3 +72,45 @@ def worn(request, club_slug, pk, item_pk):
     return render_modal_or_page(
         request, "character_ac/_worn_modal.html", "character_ac/worn.html", context, status=status
     )
+
+
+@club_member_required
+@require_POST
+def wear_suggested(request, club_slug, pk):
+    """Wear the suggested armour and shield at once."""
+    character = club_get_object_or_404(request, Character, pk=pk)
+    if not adjustments.can_adjust(request.user, character):
+        raise PermissionDenied
+    gear = unworn.unworn_gear(character)
+    sheet_url = reverse("characters:detail", args=[club_slug, character.pk])
+    if not gear:
+        messages.info(request, "Nothing to wear.")
+        return htmx_or_redirect(request, sheet_url)
+    try:
+        with transaction.atomic():
+            if gear.armor:
+                wearing.set_mark(character, gear.armor, "armor", request.membership)
+            if gear.shield:
+                wearing.set_mark(character, gear.shield, "shield", request.membership)
+    except wearing.WearError as error:
+        messages.error(request, str(error))
+    else:
+        names = " and ".join(item.name for item in gear.items)
+        verb = "counts" if len(gear.items) == 1 else "count"
+        messages.success(request, f"{names} now {verb} for AC.")
+    return htmx_or_redirect(request, sheet_url)
+
+
+@club_member_required
+@require_POST
+def dismiss_unworn(request, club_slug, pk):
+    """Stop the notice for the items it now suggests."""
+    character = club_get_object_or_404(request, Character, pk=pk)
+    if not adjustments.can_adjust(request.user, character):
+        raise PermissionDenied
+    gear = unworn.unworn_gear(character)
+    if gear:
+        unworn.dismiss(character, gear.items, request.membership)
+        names = " and ".join(item.name for item in gear.items)
+        messages.success(request, f"Got it. We will not ask about {names} again.")
+    return htmx_or_redirect(request, reverse("characters:detail", args=[club_slug, character.pk]))

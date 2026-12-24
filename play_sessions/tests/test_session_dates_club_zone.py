@@ -1,4 +1,4 @@
-"""Session dates show the club's day, not the UTC day (U1129)."""
+"""Session dates show the club's day, not the UTC day (U1133)."""
 
 import re
 from datetime import UTC, datetime, timedelta
@@ -18,7 +18,7 @@ from mail.builders_sessions import build_cancelled, build_changed, build_reminde
 from mail.tokens import issue
 from play_sessions.models import PlaySession
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1129")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1133")]
 
 
 def _local(zone, days_ahead, hour, minute=0):
