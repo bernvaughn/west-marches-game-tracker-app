@@ -63,9 +63,9 @@ def build_session_day(user, club, now, sessions=None):
     session = session_day_session(club, now, sessions)
     if session is None:
         return None
+    from play_sessions.table_access import state_label
     from play_sessions.tables import (
         DONE,
-        STATE_LABELS,
         my_table,
         table_characters,
         table_link,
@@ -88,7 +88,7 @@ def build_session_day(user, club, now, sessions=None):
             ]
             mine = {
                 "table": table,
-                "state_label": STATE_LABELS[state],
+                "state_label": state_label(user, table, state),
                 "steps": [
                     {"label": label, "url": table_link(name, table), "done": done}
                     for label, name, done in steps
@@ -99,7 +99,7 @@ def build_session_day(user, club, now, sessions=None):
                 {
                     "label": table.label,
                     "gm_name": table.gm.display_name if table.gm else "",
-                    "state_label": STATE_LABELS[state],
+                    "state_label": state_label(user, table, state),
                 }
             )
     return {

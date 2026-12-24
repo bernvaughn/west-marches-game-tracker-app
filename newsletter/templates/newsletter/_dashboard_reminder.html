@@ -1,3 +1,4 @@
+{% load club_time %}
 {% comment %}_dashboard_reminder: Newsletter reminder card for the manager dashboard.
    Context: provider_context {session: {title, effective_end, edit_url} | None}
 {% endcomment %}
@@ -16,7 +17,7 @@
     {% if provider_context.session %}
       <p class="mb-1">
         <strong>{{ provider_context.session.title }}</strong> ended
-        {{ provider_context.session.effective_end|date }}.
+        {{ provider_context.session.effective_end|club_date:club|date }}.
       </p>
       <p class="text-muted small mb-2">The post-session issue is not published yet.</p>
       <a href="{{ provider_context.session.edit_url }}" class="btn btn-primary btn-sm">
