@@ -17,6 +17,13 @@ from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass, 
 F = SrdFeature
 
 
+def _train(*keys):
+    return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
+
+
+_TRAINING = {"Barbarian": ("simple", "martial"), "Bard": ("simple",), "Cleric": ("simple",)}
+
+
 def _table(columns, *rows):
     """Build a level table. Each row is (level, value, ...); a row holds until the next."""
     return {
@@ -35,6 +42,7 @@ def _core(cls, saves, count, skills, text):
         choice_count=count,
         choice_from=skills,
         class_role="first",
+        effects=_train(*_TRAINING[cls]),
     )
 
 
@@ -465,6 +473,7 @@ CLERIC = SrdClass(
                 SrdOption(
                     "Protector",
                     "Gain proficiency with Martial weapons and training with Heavy armor.",
+                    effects=_train("martial"),
                 ),
                 SrdOption(
                     "Thaumaturge",

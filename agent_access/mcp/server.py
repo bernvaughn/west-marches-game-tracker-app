@@ -47,7 +47,9 @@ __all__ = [
 TOOL_FEATURES: dict[str, str | None] = {}
 
 # The only tools a guest GM's connection may use.
-GUEST_TOOLS = frozenset({"whoami", "describe_mcp", "get_session", "propose_session_update"})
+GUEST_TOOLS = frozenset(
+    {"whoami", "describe_mcp", "get_session", "propose_session_update", "withdraw_session_update"}
+)
 
 server = MCPServer(
     "west-marches",
@@ -82,8 +84,8 @@ def tool_refusal(ctx, name: str, arguments: dict | None = None) -> str | None:
         return None
     if name not in GUEST_TOOLS:
         return (
-            "A guest GM's connection can only use whoami, describe_mcp, get_session "
-            "and propose_session_update."
+            "A guest GM's connection can only use whoami, describe_mcp, get_session, "
+            "propose_session_update and withdraw_session_update."
         )
     if arguments is None:
         return None

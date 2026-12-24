@@ -851,7 +851,7 @@ def test_describe_mcp_read_only_flag(gm_connection):
         is_write = (
             tool["name"].startswith("propose_")
             or tool["name"].startswith("update_")
-            or tool["name"] == "report_to_site_admins"
+            or tool["name"] in ("report_to_site_admins", "withdraw_session_update")
         )
         if is_write:
             assert tool["read_only"] is False, f"{tool['name']} should not be read_only"

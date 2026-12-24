@@ -524,6 +524,7 @@ class TableUpdate(models.Model):
         APPLIED = "applied", "Applied"
         RETURNED = "returned", "Returned"
         REJECTED = "rejected", "Rejected"
+        WITHDRAWN = "withdrawn", "Withdrawn"
 
     club_path = "table__session__club"
 

@@ -19,6 +19,10 @@ from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass, 
 ASI = "Gain the Ability Score Improvement feat or another feat you qualify for."
 
 
+def _train(*keys):
+    return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
+
+
 def _table(columns, *rows):
     """Build a level table. Each row is (level, value, ...); a row holds until the next."""
     return {
@@ -61,6 +65,7 @@ DRUID = SrdClass(
             "Hit die d8. Saves: Intelligence and Wisdom. Choose 2 skills. Simple weapons, "
             "light armor, shields and Herbalism Kit.",
             grants_saves=("intelligence", "wisdom"),
+            effects=_train("simple"),
             choice_kind="skill",
             choice_count=2,
             choice_from=(
@@ -120,7 +125,11 @@ DRUID = SrdClass(
                     "One extra Druid cantrip and a bonus to Arcana and Nature checks equal to "
                     "your Wisdom modifier (minimum +1).",
                 ),
-                SrdOption("Warden", "Proficiency with Martial weapons and Medium armor training."),
+                SrdOption(
+                    "Warden",
+                    "Proficiency with Martial weapons and Medium armor training.",
+                    effects=_train("martial"),
+                ),
             ),
         ),
         _f(
@@ -261,6 +270,7 @@ FIGHTER = SrdClass(
             "Hit die d10. Saves: Strength and Constitution. Choose 2 skills. Simple and "
             "Martial weapons, all armor and shields.",
             grants_saves=("strength", "constitution"),
+            effects=_train("simple", "martial"),
             choice_kind="skill",
             choice_count=2,
             choice_from=(
@@ -421,6 +431,7 @@ MONK = SrdClass(
             "Hit die d8. Saves: Strength and Dexterity. Choose 2 skills. Simple weapons and "
             "Light Martial weapons, one artisan's tool or instrument, no armor.",
             grants_saves=("strength", "dexterity"),
+            effects=_train("simple", "martial_light"),
             choice_kind="skill",
             choice_count=2,
             choice_from=("acrobatics", "athletics", "history", "insight", "religion", "stealth"),

@@ -153,3 +153,11 @@ def test_oauth_club_choice_and_dcr_permission(guest, player, club, table):
 def test_gm_connection_keeps_every_tool(call, game_master, club):
     secret = create_token(game_master, club, "GM agent")[1]
     assert call(secret, "list_characters")[0] is False
+
+
+def test_guest_connection_can_withdraw_its_own_update(call, secret, session, hero):
+    _, result = call(secret, "propose_session_update", **_propose_args(session, hero))
+    update_id = result["structuredContent"]["update_id"]
+    is_error, result = call(secret, "withdraw_session_update", update_id=update_id)
+    assert not is_error
+    assert TableUpdate.objects.get().status == "withdrawn"
