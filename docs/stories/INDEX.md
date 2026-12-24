@@ -1214,6 +1214,11 @@ Next round: 275
 | U1070 | A refusal says who can open the page | [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md) |
 | U1071 | Mark everyone ticks the people who said yes | [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md) |
 | U1072 | A waiting table update names its reviewers | [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md) |
+| U1079 | A level-up goes from page to page | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1080 | Each step says "Step N of M" | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1081 | Swap a spell comes last and is optional | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1082 | The run ends on the sheet | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1083 | The spells step says what it does | [round-236-level-up-run.md](round-236-level-up-run.md) |
 | U1089 | The SRD backgrounds grant their tool | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
 | U1090 | A background with no rules data says so in every list | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
 | U1091 | Picking such a background shows what to do | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
@@ -1498,6 +1503,7 @@ Next round: 275
 - [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md): Round 233: A GM reads their own proposed change (2026-12-24)
 - [round-234-stall-item-rules.md](round-234-stall-item-rules.md): Round 234: Stalls refuse items that cannot be sold (2026-12-24)
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
+- [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

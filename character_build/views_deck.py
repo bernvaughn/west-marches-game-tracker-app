@@ -13,7 +13,7 @@ from django.urls import reverse
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from character_options import effects as effect_rules
-from player_characters import life, setup
+from player_characters import levelup, life, setup
 from player_characters.access import can_edit_character, require_inventory_access
 from player_characters.models import Character
 
@@ -52,6 +52,16 @@ def _setup(request, character):
         "setup_next_url": following.url if following else setup.hub_url(character),
         "setup_sheet_url": setup.sheet_url(character),
     }
+
+
+def _run_next_url(request, character):
+    """Return where a level-up run goes after the level choices, or None outside a run."""
+    if character.setup_open or not can_edit_character(request.user, character):
+        return None
+    rows = levelup.steps(character)
+    if not any(row.key == "level_choices" and row.done for row in rows):
+        return None
+    return levelup.next_url(request, character, "level_choices", rows=rows)
 
 
 def _deck(character, without=None):
@@ -644,5 +654,6 @@ def done(request, club_slug, pk):
             else ""
         ),
         **_setup(request, character),
+        "run_next_url": _run_next_url(request, character),
     }
     return render(request, "character_build/choices_done.html", ctx)
