@@ -34,7 +34,7 @@ from .favorites import favorite_item_ids
 from .junk import get_junk_summary
 from .life import can_act, inventory_lock_reason, inventory_lock_url, sell_block_reason
 from .notes import item_notes
-from .player_shop import listed_quantity
+from .player_shop import listed_quantity, stall_block_reason
 from .selection import selected_character
 from .sheet import (
     ability_groups,
@@ -182,13 +182,15 @@ def spells_context(request, character, shared):
     return {}
 
 
-def _inventory_row_dicts(character, rows, can_open_containers):
+def _inventory_row_dicts(character, rows, can_open_containers, shops_on=False):
     row_values = inventory_values(rows)
     favorite_ids = favorite_item_ids(character)
     prefetch_related_objects([r.item for r in rows], "tags")
     containers_with_slots = set()
-    if can_open_containers:
-        container_ids = [r.item.pk for r in rows if r.item.is_container and r.available > 0]
+    if can_open_containers or shops_on:
+        container_ids = [
+            r.item.pk for r in rows if r.item.is_container and (shops_on or r.available > 0)
+        ]
         containers_with_slots = set(
             ContainerSlot.objects.filter(container_id__in=container_ids)
             .order_by()
@@ -210,6 +212,11 @@ def _inventory_row_dicts(character, rows, can_open_containers):
                 "weight_hundredths": v["weight_hundredths"],
                 "weight_rate_text": v["weight_rate_text"],
                 "is_favorite": r.item.pk in favorite_ids,
+                "stall_reason": (
+                    stall_block_reason(r.item, has_slots=r.item.pk in containers_with_slots)
+                    if shops_on
+                    else ""
+                ),
                 "is_openable": (
                     can_open_containers
                     and r.item.is_container
@@ -278,7 +285,10 @@ def inventory_context(request, character, shared):
     """Return the keys of the inventory tab."""
     club = request.club
     rows = inventory_rows(character)
-    row_dicts = _inventory_row_dicts(character, rows, shared["can_open_containers"])
+    shops_on = feature_enabled(club, "shops")
+    row_dicts = _inventory_row_dicts(
+        character, rows, shared["can_open_containers"], shops_on=shops_on
+    )
     junk_summary = get_junk_summary(character)
     weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=character.club)
     total_hundredths, unweighted_count, unweighted_names = calculate_carried_weight(
