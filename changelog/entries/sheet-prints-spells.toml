@@ -1,0 +1,3 @@
+summary = "The printed character sheet now lists your chosen spells by level, from any tab."
+audience = "everyone"
+stories = ["U1044"]
