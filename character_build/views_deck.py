@@ -14,7 +14,7 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from character_options import effects as effect_rules
 from player_characters import life, setup
-from player_characters.access import require_inventory_access
+from player_characters.access import can_edit_character, require_inventory_access
 from player_characters.models import Character
 
 from . import choices, deck, option_cards, undo, views_choices
@@ -38,6 +38,20 @@ def _context(request, pk):
     if request.method == "POST" and not can_pick:
         raise PermissionDenied
     return character, can_pick
+
+
+def _setup(request, character):
+    """Return the set-up context, or an empty dict outside set-up."""
+    if not (character.setup_open and can_edit_character(request.user, character)):
+        return {}
+    rows = setup.steps(character)
+    following = setup._after(rows, "choices")
+    return {
+        "in_setup": True,
+        "step_done": any(r.key == "choices" and r.done for r in rows),
+        "next_url": following.url if following else setup.hub_url(character),
+        "setup_sheet_url": setup.sheet_url(character),
+    }
 
 
 def _deck(character):
@@ -158,6 +172,7 @@ def card(request, club_slug, pk, feature_pk):
         "pick_url": _url(request, "choices_pick", character, feature_pk),
         "can_pick": can_pick,
         "block_reason": "" if can_pick else life.act_block_reason(character),
+        **_setup(request, character),
     }
     return render(request, "character_build/choices_deck.html", ctx)
 
@@ -449,7 +464,7 @@ def _save_hand(request, character, feature_pk):
     messages.success(request, "Saved " + "; ".join(saved) + ".")
     if left > 0:
         return redirect(_url(request, "choices_pick", character, feature_pk))
-    return setup.redirect_after_save(request, character, "choices", deck_url)
+    return redirect(deck_url)
 
 
 @club_member_required
@@ -469,20 +484,53 @@ def pick(request, club_slug, pk, feature_pk):
     _, current = _find(cards, feature_pk)
     if _hand_options(character, current, state) is not None:
         return _save_hand(request, character, feature_pk)
-    return views_choices._save(
-        request,
-        character,
-        can_pick,
-        fallback_url=_url(request, "choices_deck", character),
-        renderer=renderer,
+    deck_url = _url(request, "choices_deck", character)
+    response = views_choices._save(
+        request, character, can_pick, fallback_url=deck_url, renderer=renderer
     )
+    # Every redirect of the form path is a success. Go on through the deck, not past the summary.
+    return redirect(deck_url) if response.status_code == 302 else response
 
 
 @club_member_required
 def done(request, club_slug, pk):
-    """Show the end page."""
+    """Show the summary: every pick, with a way to change it."""
     character, _ = _context(request, pk)
     state, cards = _deck(character)
-    piles = _piles(request, character, state, cards)
-    ctx = {**_header(request, character), "piles": piles, "aside_count": len(piles["aside"])}
+    groups = []
+    for current in cards:
+        feature = current.feature
+        picks = [(s.slot, s.pick) for s in current.slots if s.pick is not None]
+        if not picks and feature.pk in state.parts_slots:
+            picks = [(0, state.parts_slots[feature.pk])]
+        rows = [
+            {
+                "text": choices.pick_text(feature, pick),
+                "note": pick.note,
+                "can_undo": undo.can_undo(request.user, character, pick),
+                "clear_url": _url(request, "choice_clear", character, feature.pk, slot),
+            }
+            for slot, pick in picks
+        ]
+        if rows:
+            groups.append({"name": feature.name, "rows": rows})
+
+    def link(c):
+        return {
+            "name": c.feature.name,
+            "url": _url(request, "choices_card", character, c.feature.pk),
+        }
+
+    ctx = {
+        **_header(request, character),
+        "groups": groups,
+        "open_cards": [link(c) for c in cards if c.state == "open"],
+        "aside_cards": [link(c) for c in cards if c.state == "aside"],
+        "history_url": (
+            _url(request, "choices_history", character)
+            if choices.can_correct_pick(request.user, character)
+            else ""
+        ),
+        **_setup(request, character),
+    }
     return render(request, "character_build/choices_done.html", ctx)

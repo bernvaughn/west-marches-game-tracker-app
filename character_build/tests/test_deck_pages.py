@@ -57,7 +57,7 @@ def test_deck_redirects_to_done_when_none_open(club, character, player, login):
     assert resp.url == _u("choices_done", club, character)
     page = login(player).get(resp.url)
     assert page.status_code == 200
-    assert "All choices are made" in page.content.decode()
+    assert "No choices are made yet." in page.content.decode()
 
 
 @pytest.mark.django_db
