@@ -165,3 +165,14 @@ def test_unit_css_has_dotted_underline_and_no_colour():
     rule = re.search(r"\n\.wm-coin-unit \{([^}]*)\}", CSS).group(1)
     assert "underline dotted" in rule
     assert "color:" not in rule
+
+
+@pytest.mark.story("U986")
+@pytest.mark.parametrize("cp,shown", [(100, "1 gp"), (200, "2 gp")])
+def test_unit_is_shown_once(cp, shown):
+    html = render("{{ v|coins }}", cp)
+    visible = re.sub(r'<span class="visually-hidden">.*?</span>', "", html)
+    text = re.sub(r"<[^>]+>", "", visible)
+    assert text.strip() == shown
+    assert "gold pieces" not in text
+    assert html.count("gold pieces") == 2  # title and screen-reader text

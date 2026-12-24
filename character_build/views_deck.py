@@ -284,14 +284,14 @@ def _hand_blocks(character, state, current, keys, posted, previewing):
 
 
 NOUNS = {
-    "mastery": "weapons",
-    "feat": "feats",
-    "skill": "skills",
-    "expertise": "skills",
-    "tool": "tools",
-    "skill_tool": "skills and tools",
-    "subclass": "subclasses",
-    "option": "options",
+    "mastery": ("weapon", "weapons"),
+    "feat": ("feat", "feats"),
+    "skill": ("skill", "skills"),
+    "expertise": ("skill", "skills"),
+    "tool": ("tool", "tools"),
+    "skill_tool": ("skill or tool", "skills and tools"),
+    "subclass": ("subclass", "subclasses"),
+    "option": ("option", "options"),
 }
 SHORT_NAME_MAX = 16
 SHORT_LINE_MAX = 48
@@ -308,7 +308,7 @@ def _stack_context(kind, options, keys):
         return option, option.key in keys, short[option.key]
 
     groups = option_cards.group_options(kind, options)
-    noun = NOUNS.get(kind, "options")
+    singular, noun = NOUNS.get(kind, ("option", "options"))
     return {
         "stacks": True,
         "groups": (
@@ -318,6 +318,7 @@ def _stack_context(kind, options, keys):
                     "label": label,
                     "id": f"stack-{key}",
                     "count": len(members),
+                    "noun": singular if len(members) == 1 else noun,
                     "options": [entry(o) for o in members],
                 }
                 for key, label, members in groups

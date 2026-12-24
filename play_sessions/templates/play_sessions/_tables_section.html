@@ -6,7 +6,8 @@
     <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
       <strong>{{ row.label }}</strong>
       {% if row.is_mine %}{% include "components/badge.html" with status="info" text="Your table" %}{% endif %}
-      {% if row.state == "done" %}
+      {% if not row.show_state and row.state == "draft" %}
+      {% elif row.state == "done" %}
         {% include "components/badge.html" with status="success" text=row.state_label %}
       {% elif row.state == "waiting" %}
         {% include "components/badge.html" with status="warning" text=row.state_label %}

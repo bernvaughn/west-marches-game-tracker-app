@@ -373,3 +373,18 @@ def test_proposed_characters_render_first(club, game_master, login, update, char
     body = login(game_master).get(url(club, update)).content.decode()
     assert body.index("Aria") < body.index("Gus")
     assert 'data-wm-short="Approve"' in body
+
+
+@pytest.mark.parametrize("n,word", [(1, "item"), (2, "items")])
+def test_preview_counts_items_with_the_right_plural(
+    club, game_master, update, chars, item, rf, n, word
+):
+    update.payload["characters"][0]["items"] = [
+        {"item_id": item.pk, "quantity": 1} for _ in range(n)
+    ]
+    update.save()
+    request = rf.get("/")
+    request.club = club
+    request.user = game_master
+    assert f"{n} {word}" in SOURCE.preview(request, str(update.pk))
+    assert f"{n} {word}s" not in SOURCE.preview(request, str(update.pk))

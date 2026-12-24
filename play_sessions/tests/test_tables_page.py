@@ -173,7 +173,7 @@ def test_named_table_is_listed(club, session, game_master, player, character, lo
     assert "Crypt" in html
     assert game_master.display_name in html
     assert character.name in html
-    assert "Draft" in html
+    assert "Draft" not in html
     assert f"?table={table.pk}" not in html
     assert "Add my table" not in html
 
@@ -310,3 +310,24 @@ def test_waiting_table_bystander_keeps_old_label(
     _guest_table_update(club, session, game_master, other_gm)
     html = _detail(login(player), club, session).content.decode()
     assert "Waiting for a GM" in html
+
+
+def test_player_sees_no_draft_badge_for_one_or_two_tables(
+    club, session, game_master, other_gm, player, character, login
+):
+    _seat(session, character, _named_table(session, game_master, "Crypt"))
+    html = _detail(login(player), club, session).content.decode()
+    assert "Crypt" in html and "Draft" not in html
+    _named_table(session, other_gm, "Cellar")
+    html = _detail(login(player), club, session).content.decode()
+    assert "Cellar" in html and "Draft" not in html
+
+
+def test_gm_still_sees_the_draft_badge(club, session, game_master, other_gm, character, login):
+    _seat(session, character, _named_table(session, game_master, "Crypt"))
+    html = _detail(login(game_master), club, session).content.decode()
+    one = html.count("Draft")
+    assert one >= 1
+    _named_table(session, other_gm, "Cellar")
+    html = _detail(login(game_master), club, session).content.decode()
+    assert html.count("Draft") == one + 1
