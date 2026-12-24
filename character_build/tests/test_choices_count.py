@@ -35,7 +35,15 @@ def setup(club, character):
 
 
 def _choices_url(club, character):
-    return reverse("character_build:choices", kwargs={"club_slug": club.slug, "pk": character.pk})
+    return reverse(
+        "character_build:choices_deck", kwargs={"club_slug": club.slug, "pk": character.pk}
+    )
+
+
+def _done_url(club, character):
+    return reverse(
+        "character_build:choices_done", kwargs={"club_slug": club.slug, "pk": character.pk}
+    )
 
 
 def _sheet(client, club, character):
@@ -49,6 +57,7 @@ def _downtime(client, club):
 
 @pytest.mark.django_db
 @pytest.mark.story("U364")
+@pytest.mark.story("U937")
 def test_two_waiting_on_sheet_and_downtime(club, character, player, login, setup):
     choices.defer_pick(character, setup["arch"], 0, None)
     choices.defer_pick(character, setup["boost"], 0, None)
@@ -57,9 +66,13 @@ def test_two_waiting_on_sheet_and_downtime(club, character, player, login, setup
     assert "2 choices waiting" in sheet
     assert url in sheet
     assert "choices to make" not in sheet
+    done = _done_url(club, character)
+    assert done in sheet
+    assert "#choices-waiting" not in sheet
     down = _downtime(login(player), club)
     assert "2 choices waiting" in down
     assert url in down
+    assert "#choices-waiting" not in down
 
 
 @pytest.mark.django_db

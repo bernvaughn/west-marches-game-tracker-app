@@ -13,13 +13,10 @@ def context(request, character):
     open_slots, waiting = choices.split_pending(character, build=load_build(character))
     if not open_slots and not waiting:
         return None
-    url = reverse(
-        "character_build:choices",
-        kwargs={"club_slug": character.club.slug, "pk": character.pk},
-    )
+    kwargs = {"club_slug": character.club.slug, "pk": character.pk}
     return {
         "open_count": len(open_slots),
         "waiting_count": len(waiting),
-        "url": url,
-        "waiting_url": url + "#choices-waiting",
+        "url": reverse("character_build:choices_deck", kwargs=kwargs),
+        "waiting_url": reverse("character_build:choices_done", kwargs=kwargs),
     }

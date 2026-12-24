@@ -107,7 +107,9 @@ def _render(request, character, method, allowed, form=None, preview=None, status
         and pending_parts(character, build=state)
         and choices.can_make_pick(user, character)
     ):
-        pending_url = reverse("character_build:choices", args=[request.club.slug, character.pk])
+        pending_url = reverse(
+            "character_build:choices_deck", args=[request.club.slug, character.pk]
+        )
     can_act = life.can_act(character)
     ctx = {
         "character": character,
