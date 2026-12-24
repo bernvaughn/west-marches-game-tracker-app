@@ -1,0 +1,3 @@
+summary = "When you create a club, the new club admin gets a welcome email with a 7-day sign-in link and the first steps. You can still choose to show a temporary password instead."
+audience = "admin"
+stories = ["U1047"]

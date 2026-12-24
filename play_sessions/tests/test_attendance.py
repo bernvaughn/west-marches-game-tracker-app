@@ -977,7 +977,7 @@ def _section_html(response, key):
     return response.content[start : end + len(b"</section>")].decode()
 
 
-@pytest.mark.story("U1061")
+@pytest.mark.story("U1062")
 def test_bringing_remove_deletes_the_hint(client):
     club, gm, player, session = _make_club_and_session()
     session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
@@ -992,7 +992,7 @@ def test_bringing_remove_deletes_the_hint(client):
     assert 'aria-label="Bring this character"' in response.content.decode()
 
 
-@pytest.mark.story("U1061")
+@pytest.mark.story("U1062")
 def test_bringing_remove_refused_for_another_players_character(client):
     club, gm, player, session = _make_club_and_session()
     session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
@@ -1008,7 +1008,7 @@ def test_bringing_remove_refused_for_another_players_character(client):
     assert AttendanceHint.objects.filter(session=session).exists()
 
 
-@pytest.mark.story("U1061")
+@pytest.mark.story("U1062")
 def test_bringing_remove_refused_before_start_and_after_confirm(client):
     club, gm, player, session = _make_club_and_session()
     char = Character.objects.create(name="Char", club=club, owner=player)

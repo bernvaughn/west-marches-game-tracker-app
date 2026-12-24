@@ -1,6 +1,7 @@
 from django import forms
 from django.utils.text import slugify
 
+from mail.sign_in_links import site_email_off
 from play_sessions.timefmt import timezone_choices
 
 from ..forms.club_settings import TimezoneChoiceField
@@ -28,11 +29,25 @@ class ClubCreateForm(forms.Form):
     contact_email = forms.EmailField(required=False, label="Contact email")
     # Set when the site admin has seen the "already has an account" notice.
     confirm_existing = forms.BooleanField(required=False, widget=forms.HiddenInput)
+    sign_in = forms.ChoiceField(
+        required=False,
+        label="How the club admin signs in",
+        choices=[("link", "Email a sign-in link"), ("password", "Show a temporary password")],
+        initial="link",
+        widget=forms.RadioSelect,
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.owner_user = None
         self.fields["timezone"].choices = [("", "Choose a time zone")] + list(timezone_choices())
+        if site_email_off():
+            self.fields[
+                "sign_in"
+            ].help_text = "Email is off for this site, so a temporary password is shown."
+
+    def clean_sign_in(self):
+        return self.cleaned_data.get("sign_in") or "link"
 
     def clean_admin_email(self):
         email = self.cleaned_data["admin_email"].strip().lower()

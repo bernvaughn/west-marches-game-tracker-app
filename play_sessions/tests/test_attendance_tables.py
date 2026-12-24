@@ -189,7 +189,7 @@ class _FormNesting(HTMLParser):
             self.save_inside = True
 
 
-@pytest.mark.story("U1061")
+@pytest.mark.story("U1062")
 @pytest.mark.parametrize("extra_table", [False, True])
 @pytest.mark.parametrize("hinted", [False, True])
 def test_no_form_inside_the_attendance_form(club, session, game_master, login, extra_table, hinted):

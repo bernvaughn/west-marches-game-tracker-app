@@ -1,8 +1,12 @@
+from functools import partial
+
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef
 from django.shortcuts import render
 
+from mail.club_welcome import queue_club_welcome
 from mail.models import ClubMailSettings
+from mail.sign_in_links import email_unavailable, site_email_off
 from sandbox.models import DemoSandbox
 
 from ..club_seeding import seed_new_club
@@ -53,6 +57,7 @@ def club_new(request):
                 "accounts/clubs/new.html",
                 {"form": form, "existing_user": existing},
             )
+        email_off = email_unavailable(data["admin_email"])
         try:
             with transaction.atomic():
                 if owner is not None:
@@ -74,12 +79,43 @@ def club_new(request):
                 club.owner = owner or membership.user
                 club.save(update_fields=["owner"])
                 seed_starter_content(club)
+                user = membership.user
+                if temp is not None:
+                    send_link = data["sign_in"] == "link" and not email_off
+                else:
+                    send_link = False
+                if temp is None or send_link:
+                    transaction.on_commit(
+                        partial(
+                            queue_club_welcome,
+                            request,
+                            user,
+                            club,
+                            request.user,
+                            with_link=send_link,
+                        )
+                    )
         except LimitReached as exc:
             return _limit_response(request, form, exc)
         context = {"club": club, "membership": membership}
-        if temp is not None:
+        if temp is None:
+            if not email_off:
+                context["emailed_to"] = membership.user.email
+        elif send_link:
+            context["emailed_link_to"] = membership.user.email
+        else:
             context["temp_password"] = temp
             context["temp_user"] = membership.user
+            if data["sign_in"] == "link":
+                if site_email_off():
+                    context["no_email_reason"] = (
+                        "Email is off for this site, so here is a temporary password instead."
+                    )
+                else:
+                    context["no_email_reason"] = (
+                        "This address does not take email from us, "
+                        "so here is a temporary password instead."
+                    )
         response = render(request, "accounts/clubs/created.html", context)
         response["Cache-Control"] = "no-store"
         return response

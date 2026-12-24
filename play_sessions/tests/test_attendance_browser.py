@@ -23,7 +23,7 @@ from player_characters.models import Character
 
 pytestmark = [
     pytest.mark.browser,
-    pytest.mark.story("U1061"),
+    pytest.mark.story("U1062"),
     pytest.mark.django_db(transaction=True),
 ]
 
