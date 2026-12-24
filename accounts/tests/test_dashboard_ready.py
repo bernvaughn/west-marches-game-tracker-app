@@ -798,9 +798,9 @@ def test_magic_row_does_not_affect_regular_starting_equipment_row(club, player):
 @pytest.mark.django_db
 @pytest.mark.story("U173")
 def test_meter_and_done_text(club, player, character, login):
-    _upcoming_session(club)
+    session = _upcoming_session(club)
     PlayerRSVP.objects.create(
-        session=PlaySession.objects.get(pk=1),
+        session=session,
         member=_membership(player, club),
         answer="yes",
     )

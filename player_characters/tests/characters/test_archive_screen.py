@@ -65,6 +65,8 @@ def test_living_character_not_listed(login, club, player, character):
 
 @pytest.mark.story("U145")
 def test_owner_param_does_not_leak(login, club, player, other_player, character, other_character):
+    from accounts.models import Membership
+
     """?owner=<other pk> does not leak another player's character to a player."""
     from django.utils import timezone
 
@@ -73,7 +75,7 @@ def test_owner_param_does_not_leak(login, club, player, other_player, character,
     other_character.archived_at = timezone.now()
     other_character.save()
 
-    url = f"{archive_url(club)}?owner={other_player.pk}"
+    url = f"{archive_url(club)}?owner={Membership.objects.get(user=other_player, club=club).pk}"
     body = login(player).get(url).content.decode()
     assert f">{character.name}<" in body
     assert f">{other_character.name}<" not in body
@@ -135,6 +137,8 @@ def test_superuser_sees_all(login, club, site_admin, player, character):
 def test_owner_filter_works(
     login, club, game_master, player, other_player, character, other_character
 ):
+    from accounts.models import Membership
+
     """?owner=<membership pk> filters the archive list."""
     from django.utils import timezone
 
@@ -143,7 +147,7 @@ def test_owner_filter_works(
     other_character.archived_at = timezone.now()
     other_character.save()
 
-    url = f"{archive_url(club)}?owner={other_player.pk}"
+    url = f"{archive_url(club)}?owner={Membership.objects.get(user=other_player, club=club).pk}"
     body = login(game_master).get(url).content.decode()
     assert f">{other_character.name}<" in body
     assert f">{character.name}<" not in body
