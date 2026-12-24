@@ -255,14 +255,14 @@ def test_validate_create_past_dates_allowed(gm_connection, club):
 
 def test_validate_update_valid(gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
     from agent_access.change_kinds.rotation_update import validate
 
     cleaned = validate(
         conn.club,
-        {"rotation_id": 1, "name": "New name", "start_date": "2026-06-01"},
+        {"rotation_id": rotation.pk, "name": "New name", "start_date": "2026-06-01"},
     )
-    assert cleaned["rotation_id"] == 1
+    assert cleaned["rotation_id"] == rotation.pk
     assert cleaned["name"] == "New name"
     assert cleaned["start_date"] == "2026-06-01"
     assert "end_date" not in cleaned
@@ -286,11 +286,11 @@ def test_validate_update_rotation_id_identifies(gm_connection, club):
 
 def test_validate_update_no_field_refused(gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation")
+    rotation = _make_rotation(club, "Market rotation")
     from agent_access.change_kinds.rotation_update import validate
 
     with pytest.raises(ChangeInvalid) as exc:
-        validate(conn.club, {"rotation_id": 1})
+        validate(conn.club, {"rotation_id": rotation.pk})
     assert "at least one" in str(exc.value).lower()
 
 
@@ -305,38 +305,40 @@ def test_validate_update_rotation_not_found(gm_connection, club):
 
 def test_validate_update_start_date_cannot_be_cleared(gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
     from agent_access.change_kinds.rotation_update import validate
 
     with pytest.raises(ChangeInvalid) as exc:
         validate(
             conn.club,
-            {"rotation_id": 1, "start_date": ""},
+            {"rotation_id": rotation.pk, "start_date": ""},
         )
     assert "start_date" in exc.value.errors
 
 
 def test_validate_update_end_date_clears(gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1), close_date=date(2026, 6, 1))
+    rotation = _make_rotation(
+        club, "Market rotation", open_date=date(2026, 1, 1), close_date=date(2026, 6, 1)
+    )
     from agent_access.change_kinds.rotation_update import validate
 
     cleaned = validate(
         conn.club,
-        {"rotation_id": 1, "end_date": ""},
+        {"rotation_id": rotation.pk, "end_date": ""},
     )
     assert cleaned["end_date"] is None
 
 
 def test_validate_update_end_before_start_merged(gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation", open_date=date(2026, 6, 1))
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 6, 1))
     from agent_access.change_kinds.rotation_update import validate
 
     with pytest.raises(ChangeInvalid) as exc:
         validate(
             conn.club,
-            {"rotation_id": 1, "start_date": "2026-01-01", "end_date": "2025-12-31"},
+            {"rotation_id": rotation.pk, "start_date": "2026-01-01", "end_date": "2025-12-31"},
         )
     assert "end_date" in exc.value.errors
 
@@ -345,12 +347,12 @@ def test_validate_update_shops_replaces_full_list(gm_connection, club):
     conn, _ = gm_connection
     shop1 = _make_shop(club, "Lantern")
     shop2 = _make_shop(club, "Cart")
-    _make_rotation(club, "Market rotation")
+    rotation = _make_rotation(club, "Market rotation")
     from agent_access.change_kinds.rotation_update import validate
 
     cleaned = validate(
         conn.club,
-        {"rotation_id": 1, "shops": [{"shop_id": shop2.pk}, shop1.pk]},
+        {"rotation_id": rotation.pk, "shops": [{"shop_id": shop2.pk}, shop1.pk]},
     )
     assert cleaned["shops"] == [
         {"shop_id": min(shop1.pk, shop2.pk)},
@@ -365,29 +367,29 @@ def test_validate_update_shops_replaces_full_list(gm_connection, club):
 
 def test_validate_retire_valid_defaults_today(gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation")
+    rotation = _make_rotation(club, "Market rotation")
     from agent_access.change_kinds.rotation_retire import validate
 
-    cleaned = validate(conn.club, {"rotation_id": 1})
+    cleaned = validate(conn.club, {"rotation_id": rotation.pk})
     assert cleaned["end_date"] == _today().isoformat()
 
 
 def test_validate_retire_with_end_date(gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
     from agent_access.change_kinds.rotation_retire import validate
 
-    cleaned = validate(conn.club, {"rotation_id": 1, "end_date": "2026-03-01"})
+    cleaned = validate(conn.club, {"rotation_id": rotation.pk, "end_date": "2026-03-01"})
     assert cleaned["end_date"] == "2026-03-01"
 
 
 def test_validate_retire_end_before_start(gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation", open_date=date(2026, 6, 1))
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 6, 1))
     from agent_access.change_kinds.rotation_retire import validate
 
     with pytest.raises(ChangeInvalid) as exc:
-        validate(conn.club, {"rotation_id": 1, "end_date": "2026-01-01"})
+        validate(conn.club, {"rotation_id": rotation.pk, "end_date": "2026-01-01"})
     assert "end_date" in exc.value.errors
 
 
@@ -693,8 +695,8 @@ def test_approve_retire_sets_end_date_never_deletes(club_admin, gm_connection, c
 
 def test_approve_retire_defaults_end_date_today(club_admin, gm_connection, club):
     conn, _ = gm_connection
-    _make_rotation(club, "Market rotation")
-    change, _ = _propose(conn, RETIRE_KIND, {"rotation_id": 1})
+    rotation = _make_rotation(club, "Market rotation")
+    change, _ = _propose(conn, RETIRE_KIND, {"rotation_id": rotation.pk})
     change = approve(change, club_admin)
     rotation = change.target
     rotation.refresh_from_db()
@@ -1034,13 +1036,13 @@ def test_mcp_propose_update_unknown_rotation(call, gm_connection):
 
 def test_mcp_propose_retire_ok(call, gm_connection, club):
     conn, secret = gm_connection
-    _make_rotation(club, "Market rotation")
-    err, res = call(secret, "propose_rotation_retire", rotation_id=1)
+    rotation = _make_rotation(club, "Market rotation")
+    err, res = call(secret, "propose_rotation_retire", rotation_id=rotation.pk)
     assert not err
     assert res["structuredContent"]["created"] is True
     assert res["structuredContent"]["kind"] == RETIRE_KIND
     assert res["structuredContent"]["payload"]["end_date"] == _today().isoformat()
-    assert Rotation.objects.get(pk=1).close_date is None  # unchanged until approval
+    assert Rotation.objects.get(pk=rotation.pk).close_date is None  # unchanged until approval
 
 
 # =============================================================================

@@ -162,8 +162,10 @@ def _email_preference(club):
 
 
 def _demo_sandbox(club):
+    # The slot must be unique and in 1..MAX_SLOTS, so it cannot come from a primary key.
+    slot = DemoSandbox.objects.count() + 1
     return DemoSandbox.objects.create(
-        slot=club.pk, club=club, visitor=_user(f"v-{club.slug}"), claimed_at=timezone.now()
+        slot=slot, club=club, visitor=_user(f"v-{club.slug}"), claimed_at=timezone.now()
     )
 
 

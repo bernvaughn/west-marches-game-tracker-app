@@ -6,7 +6,7 @@ import pytest
 from django.conf import settings
 from django.urls import reverse
 
-from accounts.models import Club
+from accounts.models import Club, Membership
 from mail.models import EmailMessage
 from play_sessions import core
 from play_sessions.models import PlaySession
@@ -144,7 +144,11 @@ def test_settings_page_test_email_post_no_key_shows_plain_text(club_admin, login
     settings.RESEND_API_KEY = ""
     c = _login(login(club_admin), club_admin)
     url = reverse("mail:test_email", args=[club.slug])
-    r = c.post(url, {"recipient": club_admin.id}, HTTP_HX_REQUEST="true")
+    r = c.post(
+        url,
+        {"recipient": Membership.objects.get(user=club_admin, club=club).pk},
+        HTTP_HX_REQUEST="true",
+    )
     assert r.status_code == 400
     body = r.content.decode()
     assert "No RESEND_API_KEY is set" not in body
@@ -226,7 +230,7 @@ def test_post_test_email_sends(club_admin, login, club, settings, mailoutbox):
     settings.RESEND_API_KEY = "resend_test_key"
     c = _login(login(club_admin), club_admin)
     url = reverse("mail:test_email", args=[club.slug])
-    r = c.post(url, {"recipient": club_admin.id})
+    r = c.post(url, {"recipient": Membership.objects.get(user=club_admin, club=club).pk})
     # The view returns 200 with the card swapped
     assert r.status_code == 200
 

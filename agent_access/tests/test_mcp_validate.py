@@ -534,25 +534,36 @@ def _setup_for_kind(club, kind_key):
     elif kind_key == "downtime_action_retire":
         DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
     elif kind_key == "shop_stock_update":
-        Shop.objects.create(
+        shop = Shop.objects.create(
             club=club,
             name="Test Shop",
             color="parchment",
             silhouette="hooded_trader",
             building="general_store",
         )
-        Item.objects.create(club=club, name="Test Item")
+        item = Item.objects.create(club=club, name="Test Item")
+        return {
+            "shop_id": shop.pk,
+            "lines": [{"action": "add", "item_id": item.pk, "quantity": 10}],
+        }
     elif kind_key in ("item_update", "item_retire"):
         Item.objects.create(club=club, name="Existing Item", description="Original")
     elif kind_key in ("quest_update", "quest_retire"):
         Quest.objects.create(club=club, name="Existing Quest", description="Original")
     elif kind_key == "quest_create":
-        # Create an item first so item_id=1 exists for the requirement
-        Item.objects.create(club=club, name="Test Item", value_cp=100)
+        item = Item.objects.create(club=club, name="Test Item", value_cp=100)
+        return {
+            **VALID_SAMPLES[kind_key],
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+        }
     elif kind_key == "rotation_create":
-        Shop.objects.create(club=club, name="Test Shop")
+        shop = Shop.objects.create(club=club, name="Test Shop")
+        return {**VALID_SAMPLES[kind_key], "shops": [{"shop_id": shop.pk}]}
     elif kind_key in ("rotation_update", "rotation_retire"):
-        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
+        rotation = Rotation.objects.create(
+            club=club, name="Existing Rotation", open_date=date(2026, 1, 1)
+        )
+        return {**VALID_SAMPLES[kind_key], "rotation_id": rotation.pk}
     elif kind_key in _STARTING_KINDS:
         return _setup_starting_kind(club, kind_key)
     elif kind_key in _ENCHANTMENT_KINDS:
@@ -688,6 +699,19 @@ def _setup_starting_kind(club, kind_key):
     return {}
 
 
+# Kinds whose sample payload names rows that _setup_for_kind creates, so the
+# payload takes the real primary keys instead of a guessed id.
+_PAYLOAD_FROM_SETUP_KINDS = {
+    "map_terrain",
+    "goal_update",
+    "shop_stock_update",
+    "quest_create",
+    "rotation_create",
+    "rotation_update",
+    "rotation_retire",
+}
+
+
 @pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
 def test_validate_valid_sample(gm_connection, club, kind_key, payload):
     """Valid sample payload returns valid: true and non-empty diff.
@@ -704,7 +728,8 @@ def test_validate_valid_sample(gm_connection, club, kind_key, payload):
         | _FEATURE_KINDS
         | _SUBCLASS_FEAT_KINDS
         | _ENCHANTMENT_KINDS
-        | {"map_terrain", "goal_update"}
+        | _SPELL_KINDS
+        | _PAYLOAD_FROM_SETUP_KINDS
     ):
         payload = _setup_for_kind(club, kind_key)
     else:
@@ -1388,10 +1413,10 @@ def _base_payload_for_tool(tool_name: str, club) -> dict:
     elif tool_name == "propose_feature_request":
         return {"text": "Add a new feature"}
     elif tool_name == "propose_quest":
-        Item.objects.create(club=club, name="Test Item", value_cp=100)
+        item = Item.objects.create(club=club, name="Test Item", value_cp=100)
         return {
             "name": "Test Quest",
-            "requirements": [{"item_id": 1, "quantity": 1}],
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
             "rewards": [{"coins": 100}],
         }
     elif tool_name == "propose_quest_update":
@@ -1401,14 +1426,18 @@ def _base_payload_for_tool(tool_name: str, club) -> dict:
         Quest.objects.create(club=club, name="Existing Quest", description="Original")
         return {"name": "Existing Quest"}
     elif tool_name == "propose_rotation":
-        Shop.objects.create(club=club, name="Test Shop")
-        return {"name": "Test Rotation", "shops": [{"shop_id": 1}]}
+        shop = Shop.objects.create(club=club, name="Test Shop")
+        return {"name": "Test Rotation", "shops": [{"shop_id": shop.pk}]}
     elif tool_name == "propose_rotation_update":
-        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
-        return {"rotation_id": 1, "name": "Updated Rotation"}
+        rotation = Rotation.objects.create(
+            club=club, name="Existing Rotation", open_date=date(2026, 1, 1)
+        )
+        return {"rotation_id": rotation.pk, "name": "Updated Rotation"}
     elif tool_name == "propose_rotation_retire":
-        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
-        return {"rotation_id": 1, "end_date": "2026-06-01"}
+        rotation = Rotation.objects.create(
+            club=club, name="Existing Rotation", open_date=date(2026, 1, 1)
+        )
+        return {"rotation_id": rotation.pk, "end_date": "2026-06-01"}
     elif tool_name == "propose_awards":
         user = User.objects.create_user(
             "awards@example.com", password="pw", display_name="Awards User"

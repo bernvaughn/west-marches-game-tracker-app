@@ -409,10 +409,11 @@ def test_item_create_duplicate_name_refused_case_insensitive(call, gm_connection
     err, res = call(secret, "propose_item", name="Gem")
     assert not err
     assert res["structuredContent"]["created"] is True
+    first_id = res["structuredContent"]["proposed_change_id"]
     err, res = call(secret, "propose_item", name="GEM")
     assert not err
     assert res["structuredContent"]["created"] is False
-    assert res["structuredContent"]["proposed_change_id"] == 1
+    assert res["structuredContent"]["proposed_change_id"] == first_id
 
 
 def test_item_create_retired_name_allowed(call, gm_connection, club):
