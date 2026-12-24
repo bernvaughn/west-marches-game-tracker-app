@@ -57,5 +57,5 @@ def spell_print_list(context, character):
     if not levels:
         return ""
     return render_to_string(
-        "spells/_print_spells.html", {"levels": levels}, request=context.get("request")
+        "spells/_sheet_spell_list.html", {"levels": levels}, request=context.get("request")
     )
