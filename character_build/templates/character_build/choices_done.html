@@ -27,7 +27,7 @@
     </ul>
   </section>
   {% empty %}
-  <p>No choices are made yet.</p>
+  {% include "components/empty_state.html" with text="No choices are made yet." compact=True %}
   {% endfor %}
   {% if history_url %}<p><a href="{{ history_url }}">Choice history</a></p>{% endif %}
   {% if open_cards %}
