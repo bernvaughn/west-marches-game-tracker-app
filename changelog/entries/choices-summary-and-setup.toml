@@ -1,0 +1,3 @@
+summary = "After your last choice card, a summary lists every pick with a way to change it. The set-up step Features and feats now opens your choices one card at a time."
+audience = "everyone"
+stories = ["U946", "U947"]
