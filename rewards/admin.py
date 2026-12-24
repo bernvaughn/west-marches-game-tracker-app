@@ -88,7 +88,16 @@ class SelfXPAdmin(admin.ModelAdmin):
     search_fields = ["character__name"]
     list_select_related = ["character__club", "session"]
     raw_id_fields = ["character", "session", "added_by"]
-    readonly_fields = ["character", "session", "kind", "amount", "added_by", "created", "row_club"]
+    readonly_fields = [
+        "character",
+        "session",
+        "kind",
+        "amount",
+        "added_by",
+        "note",
+        "created",
+        "row_club",
+    ]
 
     def has_add_permission(self, request):
         return False
