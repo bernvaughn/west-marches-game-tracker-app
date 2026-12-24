@@ -33,6 +33,22 @@
 {% include "components/card_close.html" %}
 {% endif %}
 
+{% if preview_first and change.status == "pending" and not read_only %}
+{% include "components/card_open.html" with title="Decide" %}
+  <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_approve' club.slug change.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ change.revision }}">
+    <button class="btn btn-success wm-agent-approve" type="submit">Approve</button>
+  </form>
+  <form class="wm-form mt-3" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">
+    {% csrf_token %}
+    <label class="form-label me-2" for="id_decide_reason">Reject reason</label>
+    <textarea class="form-control" id="id_decide_reason" name="reason" rows="2" placeholder="Optional reason"></textarea>
+    <button class="btn btn-outline-danger mt-2" type="submit">Reject</button>
+  </form>
+{% include "components/card_close.html" %}
+{% endif %}
+
 {% if usage and usage.total_references > 0 %}
 {% include "components/card_open.html" with title="Where this item is used" %}
 {% include "components/alert.html" with level="warning" title="Still used by" text="This item is still referenced elsewhere. Retiring or renaming it will not update these references." %}
@@ -156,7 +172,7 @@
   </tbody>
 </table>
 {% if not read_only and change.edited_payload is None and change.status != "approved" %}
-{% include "components/empty_state.html" with compact=True text="No edits saved yet. Use the form below to edit the payload before approving." icon="pencil" %}
+{% if preview_first %}{% include "components/empty_state.html" with compact=True text='No edits saved yet. Open "Edit before approving" to change it.' icon="pencil" %}{% else %}{% include "components/empty_state.html" with compact=True text="No edits saved yet. Use the form below to edit the payload before approving." icon="pencil" %}{% endif %}
 {% endif %}
 {% include "components/card_close.html" %}
 {% elif payload_json %}
@@ -219,6 +235,13 @@
       <button class="btn btn-outline-danger ms-2" type="submit">Reject</button>
     </form>
   {% elif editable and fields is not None %}
+    {% if preview_first %}
+    <details class="wm-agent-line-edit"{% if edit_open %} open{% endif %}>
+      <summary>
+        {% include "components/icon.html" with name="chevron-down" %}<span>Edit before approving</span>
+      </summary>
+      <p class="form-text">{{ preview.1.coin_unit_sentence }}</p>
+    {% endif %}
     {% if edit_errors %}
       <div class="alert alert-danger wm-alert wm-alert--danger" role="alert">
         {% for field, message in edit_errors.items %}
@@ -255,12 +278,16 @@
         <button class="btn btn-outline-success wm-agent-approve" type="submit" formaction="{% url 'agent_access:change_approve' club.slug change.pk %}">Save edits &amp; approve</button>
       </div>
     </form>
+    {% if preview_first %}
+    </details>
+    {% else %}
     <form class="wm-form d-inline mt-2" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">
       {% csrf_token %}
       <label class="form-label me-2">Reject reason</label>
       <textarea class="form-control" name="reason" rows="2" placeholder="Optional reason"></textarea>
       <button class="btn btn-outline-danger ms-2" type="submit">Reject</button>
     </form>
+    {% endif %}
   {% elif not editable and change.children.exists %}
     <p>This change has child proposals. Bundle parents cannot be edited; edit each child on its own page.</p>
     <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_approve' club.slug change.pk %}">
