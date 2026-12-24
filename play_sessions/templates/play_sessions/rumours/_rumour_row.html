@@ -1,6 +1,6 @@
 {% if r.closed %}
 <li class="list-group-item" id="rumour-{{ r.pk }}"{% if flash %} data-wm-flash{% endif %}>
-  <p class="mb-1 text-muted">{{ r.text }}</p>
+  <p class="mb-1 text-muted">{{ r.text }} {% if show_starter and r.is_starter %}{% include "components/starter_badge.html" %}{% endif %}</p>
   <p class="small text-muted mb-2">{{ r.count }} interested{% if r.names %}: {{ r.names|join:", " }}{% endif %}</p>
   <form method="post" action="{% url 'play_sessions:rumour_reopen' club.slug r.pk %}">
     {% csrf_token %}
@@ -9,7 +9,7 @@
 </li>
 {% else %}
 <li class="list-group-item" id="rumour-{{ r.pk }}"{% if flash %} data-wm-flash{% endif %}>
-  <p class="mb-1">{{ r.text }}</p>
+  <p class="mb-1">{{ r.text }} {% if show_starter and r.is_starter %}{% include "components/starter_badge.html" %}{% endif %}</p>
   {% if r.place_name %}
   <p class="small mb-1">Place:
     {% if r.place_url %}<a href="{{ r.place_url }}">{{ r.place_name }}</a>{% else %}{{ r.place_name }}{% endif %}
