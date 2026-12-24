@@ -64,7 +64,9 @@ def test_gm_proposes_for_default_table_and_writes_nothing_else(gm_ctx, session, 
     before = counts()
     out = _propose(gm_ctx, session, hero)
     assert out["created"] is True and out["state"] == "waiting"
-    assert out["status"] == "pending" and out["review_url"].endswith(f"?table={out['table_id']}")
+    assert out["status"] == "pending" and out["review_url"].endswith(
+        f"/sessions/{session.pk}/table-updates/{out['update_id']}/"
+    )
     update = TableUpdate.objects.get()
     assert update.source == "agent" and update.connection == gm_ctx.connection
     assert counts() == before
@@ -204,3 +206,50 @@ def test_dead_and_retired_characters_are_refused(gm_ctx, session, hero):
     with pytest.raises(ToolError, match=r"Hero \(\d+\) is retired, so they cannot be in played"):
         _propose(gm_ctx, session, hero, key="k2")
     assert TableUpdate.objects.count() == 0
+
+
+@pytest.mark.story("U995")
+def test_unknown_keys_are_refused_with_allowed_keys(gm_ctx, session, hero):
+    with pytest.raises(ToolError) as exc:
+        _propose(gm_ctx, session, hero, characters=[{"character_id": hero.pk, "exp": 1, "gold": 2}])
+    assert "unknown keys exp, gold" in str(exc.value)
+    assert "character_id, xp, points, coins_cp, items" in str(exc.value)
+    line = {"character_id": hero.pk, "items": [{"item_id": 1, "qty": 2}]}
+    with pytest.raises(ToolError) as exc:
+        _propose(gm_ctx, session, hero, characters=[line])
+    assert "unknown keys qty" in str(exc.value) and "item_id, quantity" in str(exc.value)
+    assert TableUpdate.objects.count() == 0
+
+
+@pytest.mark.story("U995")
+def test_future_and_cancelled_sessions_are_refused(gm_ctx, session, hero):
+    session.starts_at = timezone.now() + timezone.timedelta(days=3)
+    session.save()
+    with pytest.raises(ToolError, match="has not started yet"):
+        _propose(gm_ctx, session, hero)
+    session.starts_at = timezone.now()
+    session.cancelled = True
+    session.save()
+    with pytest.raises(ToolError, match="cancelled"):
+        _propose(gm_ctx, session, hero)
+
+
+@pytest.mark.story("U995")
+def test_review_url_opens_for_the_gm(client, gm_ctx, game_master, session, hero):
+    out = _propose(gm_ctx, session, hero)
+    client.force_login(game_master)
+    assert client.get(out["review_url"]).status_code == 200
+    assert out["note"] == ""
+
+
+@pytest.mark.story("U995")
+def test_describe_lists_line_keys(gm_ctx):
+    out = describe_mcp(gm_ctx, tool="propose_session_update")
+    tool = out["tool"]
+    field = next(f for f in tool["fields"] if f["name"] == "characters")
+    names = {f["name"]: f for f in field["items_fields"]}
+    assert set(names) == {"character_id", "xp", "points", "coins_cp", "items"}
+    assert names["xp"]["type"] == "integer" and names["character_id"]["required"] is True
+    assert names["xp"]["description"]
+    inner = {f["name"]: f["type"] for f in names["items"]["items_fields"]}
+    assert inner == {"item_id": "integer", "quantity": "integer"}

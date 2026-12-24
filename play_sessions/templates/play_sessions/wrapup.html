@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load once static %}
+{% load coins once static %}
 {% block title %}Wrap up {{ session.title }} - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Wrap up this session" back_url=back_url back_label="Back to "|add:session.title %}
@@ -21,7 +21,7 @@
 {% for r in summary.rows %}
 <div class="mb-2">
   <strong>{{ r.character.name }}</strong>:
-  {% if r.coins %}{{ r.coins }} cp{% endif %}
+  {% if r.coins %}{{ r.coins|coins }}{% endif %}
   {% for item, qty in r.items %}{{ qty }} &times; {{ item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
   {% if r.xp %} {{ r.xp }} XP{% endif %}
   {% if r.points %} {{ r.points }} downtime points{% endif %}

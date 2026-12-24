@@ -7,8 +7,10 @@ points or XP. A game master applies it on the site.
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
 from mcp.server.mcpserver import Context
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY, MAX_INT
 from agent_access.previews import COIN_UNIT_SENTENCE
@@ -17,7 +19,6 @@ from play_sessions.table_access import can_run_table
 from play_sessions.table_updates import PayloadError, validate_payload
 from play_sessions.tables import DONE, default_table, my_table, table_state
 
-from ._common import absolute_url
 from .server import ToolError, agent_tool
 
 MAX_LINES = 200
@@ -25,11 +26,15 @@ MAX_RECAP = 20000
 
 
 class SessionItemLine(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     item_id: int = Field(description="Id of a catalogue item that is not retired.")
     quantity: int | None = Field(None, description=f"How many, from 1 to {MAX_INT}. Default 1.")
 
 
 class SessionCharacterLine(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     character_id: int = Field(description="Id of a character. It must also be in `played`.")
     xp: int | None = Field(None, description=f"Experience points, from 1 to {MAX_INT}.")
     points: int | None = Field(None, description=f"Downtime points, from 1 to {MAX_INT}.")
@@ -50,10 +55,26 @@ def _pending_error(table, pending):
     )
 
 
+def _review_url(mcp_ctx, update):
+    session = update.table.session
+    try:
+        path = reverse(
+            "play_sessions:table_update",
+            kwargs={"club_slug": session.club.slug, "pk": session.pk, "update_pk": update.pk},
+        )
+    except NoReverseMatch:
+        return ""
+    try:
+        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
+    except AttributeError:
+        return path
+    return base + path
+
+
 def _serialize(update, mcp_ctx):
     table = update.table
     session = table.session
-    url = absolute_url(mcp_ctx, "play_sessions:session_detail", session.club, session.pk)
+    url = _review_url(mcp_ctx, update)
     return {
         "update_id": update.pk,
         "status": update.status,
@@ -62,7 +83,8 @@ def _serialize(update, mcp_ctx):
         "table_id": table.pk,
         "table_name": table.label,
         "needs_real_gm": table.gm_is_guest,
-        "review_url": f"{url}?table={table.pk}" if url else "",
+        "review_url": url,
+        "note": update.note,
         "payload": update.payload,
     }
 
@@ -104,6 +126,8 @@ def propose_session_update(
     one pending update at a time. A repeat idempotency_key on this connection returns the
     first update with created false. A guest GM's update needs a real GM and cannot reward
     the guest's own character. For proposed or enchanted items use `propose_awards`.
+    Example: played=[3, 4], characters=[{"character_id": 3, "xp": 150, "coins_cp": 2000,
+    "items": [{"item_id": 9, "quantity": 1}]}].
     Units: coins are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp.
     """
     key = (idempotency_key or "").strip()
@@ -118,6 +142,12 @@ def propose_session_update(
     session = PlaySession.objects.for_club(ctx.club).filter(pk=session_id).first()
     if session is None:
         raise ToolError(f"No session with id {session_id} in this club.")
+    if session.cancelled:
+        raise ToolError(f"Session {session.pk} is cancelled.")
+    if session.starts_at > timezone.now():
+        raise ToolError(
+            f"Session {session.pk} has not started yet. Send the update after it starts."
+        )
     table = _resolve_table(ctx, session, table_id)
     if not can_run_table(ctx.user, table):
         raise ToolError(f"You cannot run {table.label} in this session.")

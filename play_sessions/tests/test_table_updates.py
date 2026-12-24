@@ -51,8 +51,7 @@ def test_good_payload_is_cleaned(table, game_master, aria, item):
                 "xp": 300,
                 "points": None,
                 "coins_cp": 500,
-                "items": [{"item_id": item.pk, "quantity": 1, "junk": 1}],
-                "junk": 2,
+                "items": [{"item_id": item.pk, "quantity": 1}],
             }
         ],
         "recap": "Done.",
