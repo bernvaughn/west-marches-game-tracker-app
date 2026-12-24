@@ -139,7 +139,7 @@ def _replace_pending(ctx, mcp_ctx, table, pending, key, cleaned):
     return _serialize(locked, mcp_ctx) | {"created": False, "replaced": True}
 
 
-@agent_tool(feature="sessions")
+@agent_tool(feature="sessions", strict_args=True)
 def withdraw_session_update(ctx, mcp_ctx: Context, update_id: int) -> dict[str, Any]:
     """Withdraw your own pending table update. Only the connection that sent it can.
 
@@ -167,7 +167,7 @@ def withdraw_session_update(ctx, mcp_ctx: Context, update_id: int) -> dict[str, 
     return _serialize(update, mcp_ctx)
 
 
-@agent_tool(feature="sessions")
+@agent_tool(feature="sessions", strict_args=True)
 def propose_session_update(
     ctx,
     mcp_ctx: Context,
@@ -194,6 +194,7 @@ def propose_session_update(
     Example: played=[3, 4], characters=[{"character_id": 3, "xp": 150, "coins_cp": 2000,
     "items": [{"item_id": 9, "quantity": 1}]}].
     Units: coins are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp.
+    An unknown argument is refused.
     """
     key = (idempotency_key or "").strip()
     if not key or len(key) > MAX_IDEMPOTENCY_KEY:

@@ -23,6 +23,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
+from pydantic import ConfigDict
 
 from agent_access.auth import authenticate_bearer
 from agent_access.site_tokens import audit_call, authenticate_site_token
@@ -106,8 +107,30 @@ def get_agent_context() -> AgentContext:
     return _current.get()
 
 
+def _make_strict(tool) -> None:
+    """Let unknown arguments reach the wrapper as `_unknown_args`, so it can refuse them."""
+    base = tool.fn_metadata.arg_model
+
+    class StrictArgModel(base):
+        model_config = ConfigDict(extra="allow")
+
+        def model_dump_one_level(self):
+            data = super().model_dump_one_level()
+            if self.model_extra:
+                data["_unknown_args"] = sorted(self.model_extra)
+            return data
+
+    tool.fn_metadata.arg_model = StrictArgModel
+    tool.parameters["additionalProperties"] = False
+
+
 def agent_tool(
-    fn=None, *, read_only: bool = False, feature: str | None = None, structured: bool = True
+    fn=None,
+    *,
+    read_only: bool = False,
+    feature: str | None = None,
+    structured: bool = True,
+    strict_args: bool = False,
 ):
     """Register `fn(ctx, **args)` as an MCP tool. Returns `fn` so tests can call it directly.
 
@@ -129,6 +152,9 @@ def agent_tool(
 
     `structured`: when False, the tool sends its result once, as one compact JSON text
     block, with no `outputSchema` and no `structuredContent`.
+
+    `strict_args`: when True, an unknown top-level argument is refused with a message that
+    lists the allowed arguments. By default the SDK drops unknown arguments without a word.
     """
 
     def decorator(fn):
@@ -136,17 +162,26 @@ def agent_tool(
         params = list(signature.parameters.values())[1:]
         TOOL_FEATURES[fn.__name__] = feature
 
-        def run_with_feature_gate(ctx, **kwargs):
+        def run_with_feature_gate(ctx, unknown=(), **kwargs):
             """Sync body: gate the call on the feature toggle before running fn."""
             if not isinstance(ctx, AgentContext):
                 raise ToolError("This token cannot call this tool.")
             message = tool_refusal(ctx, fn.__name__, kwargs)
             if message is not None:
                 raise ToolError(message)
+            if unknown:
+                allowed = ", ".join(p.name for p in params if p.name != "mcp_ctx")
+                noun = "arguments" if len(unknown) > 1 else "argument"
+                raise ToolError(
+                    f"Unknown {noun} {', '.join(unknown)}. Allowed arguments: {allowed}."
+                )
             return fn(ctx, **kwargs)
 
         async def wrapper(**kwargs):
-            result = await sync_to_async(run_with_feature_gate)(get_agent_context(), **kwargs)
+            unknown = kwargs.pop("_unknown_args", ())
+            result = await sync_to_async(run_with_feature_gate)(
+                get_agent_context(), unknown, **kwargs
+            )
             if structured:
                 return result
             return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
@@ -167,6 +202,8 @@ def agent_tool(
             annotations=annotations,
             structured_output=structured,
         )
+        if strict_args:
+            _make_strict(server._tool_manager.get_tool(fn.__name__))
         return fn
 
     if fn is None:

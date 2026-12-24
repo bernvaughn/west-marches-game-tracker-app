@@ -1,0 +1,4 @@
+summary = "A connected agent that sends a table update with a wrong argument name now gets a refusal that lists the right names."
+audience = "gm"
+stories = ["U995"]
+agent_tools = ["propose_session_update", "withdraw_session_update"]
