@@ -94,7 +94,7 @@ def test_skill_stacks_are_by_ability(club, character, player, login, skills):  #
     html = _page(login, player, club, character, skills)
     assert "Search 18 skills" in html
     assert html.count("wm-stack-group__title") == 5
-    assert html.index("Strength, 1 skills") < html.index("Dexterity, 3 skills")
+    assert html.index("Strength, 1 skill") < html.index("Dexterity, 3 skills")
 
 
 def test_tools_are_one_searchable_list(club, character, player, login, skills):  # noqa: F811
@@ -182,3 +182,23 @@ def test_feat_choice_query_count_does_not_grow(club, character, player, login):
     assert html.count("data-stack-card ") == 75
     assert "Search 75 feats" in html
     assert large <= small + 2
+
+
+def test_stack_count_uses_the_singular_for_one(club, character, player, login, skills):  # noqa: F811
+    skills.choice_from = [
+        "athletics",
+        "acrobatics",
+        "stealth",
+        "arcana",
+        "history",
+        "investigation",
+        "nature",
+        "religion",
+        "insight",
+        "medicine",
+    ]
+    skills.save()
+    html = _page(login, player, club, character, skills)
+    assert "Strength, 1 skill" in html and "Strength, 1 skills" not in html
+    assert "Dexterity, 2 skills" in html
+    assert "1 skills" not in html

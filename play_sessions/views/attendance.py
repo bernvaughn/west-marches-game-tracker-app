@@ -106,9 +106,12 @@ def attendance(request, club_slug, pk):
             posted_ids, unnamed = _mark_all_ids(rows)
             for row in unnamed:
                 row["needs_pick"] = True
-            message = f"Ticked {len(posted_ids)} characters."
+            message = f"Ticked {len(posted_ids)} character{'' if len(posted_ids) == 1 else 's'}."
             if unnamed:
-                message += f" {len(unnamed)} players named no character: pick theirs below."
+                message += (
+                    f" {len(unnamed)} player{'' if len(unnamed) == 1 else 's'}"
+                    " named no character: pick theirs below."
+                )
             messages.info(request, message + " Check the list, then save.")
         else:
             posted_ids = set()

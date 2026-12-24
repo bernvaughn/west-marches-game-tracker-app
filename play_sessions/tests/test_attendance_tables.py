@@ -206,3 +206,29 @@ def test_no_form_inside_the_attendance_form(club, session, game_master, login, e
     parser.feed(html)
     assert parser.nested == 0
     assert parser.save_inside
+
+
+def _info(response):
+    return [str(m) for m in response.context["messages"]]
+
+
+def test_mark_all_message_singular(club, session, game_master, login):
+    _, (h1,) = _player(club, session, "b@example.com", "Hinted")
+    _, (m1, m2) = _player(club, session, "c@example.com", "Many1", "Many2")
+    AttendanceHint.objects.create(session=session, character=h1)
+    response = login(game_master).post(_url(club, session), {"mark_all": "1"})
+    assert _info(response)[0].startswith(
+        "Ticked 1 character. 1 player named no character: pick theirs below."
+    )
+
+
+def test_mark_all_message_plural(club, session, game_master, login):
+    for email, name in (("a@example.com", "A"), ("b@example.com", "B")):
+        _, (c,) = _player(club, session, email, name)
+        AttendanceHint.objects.create(session=session, character=c)
+    for email, a, b in (("c@example.com", "C1", "C2"), ("d@example.com", "D1", "D2")):
+        _player(club, session, email, a, b)
+    response = login(game_master).post(_url(club, session), {"mark_all": "1"})
+    assert _info(response)[0].startswith(
+        "Ticked 2 characters. 2 players named no character: pick theirs below."
+    )

@@ -97,11 +97,11 @@ class TableUpdateSource:
             if line.get("xp"):
                 bits.append(f"{line['xp']} XP")
             if line.get("points"):
-                bits.append(f"{line['points']} points")
+                bits.append(f"{line['points']} point{'' if line['points'] == 1 else 's'}")
             if line.get("coins_cp"):
                 bits.append(format_coins(line["coins_cp"]))
             if line.get("items"):
-                bits.append(f"{len(line['items'])} items")
+                bits.append(f"{len(line['items'])} item{'' if len(line['items']) == 1 else 's'}")
             rows.append((names.get(line.get("character_id"), "Unknown"), ", ".join(bits) or "-"))
         recap = (payload.get("recap") or "")[:RECAP_PREVIEW]
         return format_html(
