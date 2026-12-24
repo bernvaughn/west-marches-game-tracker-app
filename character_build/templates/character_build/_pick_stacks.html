@@ -14,7 +14,7 @@
 {% if groups %}
 <div class="wm-option-stacks" data-stack-bar hidden>
   {% for group in groups %}
-  {% include "components/option_stack.html" with label=group.label count=group.count noun=stack_noun controls=group.id %}
+  {% include "components/option_stack.html" with label=group.label count=group.count noun=group.noun controls=group.id %}
   {% endfor %}
 </div>
 {% for group in groups %}

@@ -2,6 +2,8 @@
 
 from django.urls import reverse
 
+from accounts.permissions import is_game_master
+
 from . import core, tables
 from .models import SessionTable
 from .table_access import can_finalize_table, can_run_table
@@ -66,6 +68,7 @@ def _row(user, table):
         "gm_name": gm_name,
         "characters": list(tables.table_characters(table)),
         "state": state,
+        "show_state": can_run or is_game_master(user, table.session.club),
         "state_label": state_label,
         "links": links,
         "remove_url": remove_url,
