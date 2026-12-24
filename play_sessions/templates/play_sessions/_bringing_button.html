@@ -1,23 +1,27 @@
-{% comment %}Bringing this character hint button.
-Context: session, character, hinted_pks.
+{% comment %}Bringing this character hint toggle.
+Context: session, character, hinted_pks, compact (optional).
 Only rendered when the session has started and attendance is not confirmed.
+It is a formless htmx button, so it is safe inside another form. CSRF comes from the
+hx-headers on <body>.
 {% endcomment %}
 {% if character.pk in hinted_pks %}
-  <span title="This character is being brought to the session">{% include "components/badge.html" with status="success" text="Bringing" %}</span>
-{% else %}
-  <form
+  <button
+    type="button"
+    class="btn btn-sm btn-success wm-attendance-bring"
+    aria-pressed="true"
+    title="This character is being brought to the session"
     hx-post="{% url 'play_sessions:bringing' club_slug=club.slug pk=session.pk %}"
+    hx-vals='{"character": "{{ character.pk }}", "remove": "1"{% if compact %}, "compact": "1"{% endif %}}'
     hx-swap="outerHTML"
-    class="d-inline"
-  >
-    {% csrf_token %}
-    <input type="hidden" name="character" value="{{ character.pk }}">
-    <button
-      type="submit"
-      class="btn btn-outline-secondary btn-sm"
-      title="Mark this character as being brought to the session"
-    >
-      Bring this character
-    </button>
-  </form>
+  >Bringing</button>
+{% else %}
+  <button
+    type="button"
+    class="btn btn-outline-secondary btn-sm{% if compact %} wm-attendance-bring{% endif %}"
+    title="Mark this character as being brought to the session"
+    {% if compact %}aria-label="Bring this character"{% endif %}
+    hx-post="{% url 'play_sessions:bringing' club_slug=club.slug pk=session.pk %}"
+    hx-vals='{"character": "{{ character.pk }}"{% if compact %}, "compact": "1"{% endif %}}'
+    hx-swap="outerHTML"
+  >{% if compact %}Bring{% else %}Bring this character{% endif %}</button>
 {% endif %}
