@@ -215,7 +215,8 @@ class WrapupForm(forms.Form):
                 )
         self.marked = self.marked or bool(played & set(self.characters))
         self._bound_fields_cache = {}
-        self.rows = [WrapupRow(row.character, row.player_name, self) for row in self.rows]
+        rows = [WrapupRow(row.character, row.player_name, self) for row in self.rows]
+        self.rows = sorted(rows, key=lambda row: row.character.pk not in played)
 
     def clean(self):
         cleaned = super().clean()
