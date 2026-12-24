@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from core.admin_club import club_column
 
-from .models import AcChange, CharacterAc, WornItem
+from .models import AcChange, CharacterAc, UnwornGearDismissal, WornItem
 
 
 @admin.register(WornItem)
@@ -46,3 +46,14 @@ class AcChangeAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(UnwornGearDismissal)
+class UnwornGearDismissalAdmin(admin.ModelAdmin):
+    row_club = club_column("character__club")
+    list_display = ["character", "item", "at", "row_club"]
+    list_filter = ["character__club"]
+    search_fields = ["character__name", "item__name"]
+    readonly_fields = ["row_club"]
+    raw_id_fields = ["character", "item", "by"]
+    list_select_related = ["character", "item", "character__club"]

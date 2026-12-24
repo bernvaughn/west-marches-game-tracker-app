@@ -181,6 +181,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 ### character_ac
 
 - **Worn item**: an owned item the player marked "Apply to AC" as `armor`, `shield` or `bonus`. Unique on character and item. A character has at most one armor and one shield. The mark stays when the item leaves the sheet, but only held items count (`character_ac/worn.py`).
+- **Unworn gear dismissal**: a player said "I'm not wearing it" for a held armour or shield item. Unique on character and item. It hides the notice for that item only (`character_ac/unworn.py`).
 - **Character AC**: one row for each character with the method, `hand` (default) or `worked`. No row means hand. Links to `accounts.Membership`.
 - **AC change**: append-only history (worked, hand, worn, removed) with the item and role. Links to `accounts.Membership`.
 - `ac_base` effects (target "AC without armor") have no base of their own. The AC provider reads them with `Context.entries`. The `flat_base` amount takes an integer from 1 to 20 and works only on `ac_base`. It replaces 10 + Dexterity. The sheet picks the highest eligible base and adds any shield bonus.
