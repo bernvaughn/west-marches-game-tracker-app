@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from character_build import choices, views_choices
-from character_build.models import CharacterChoice
+from character_build.models import CharacterChoice, CharacterChoiceChange
 from character_build.tests import effect_factories as factories
 from character_build.tests.test_mastery_choice import mastery as mastery  # noqa: F401
 from character_build.tests.test_mastery_choice import weapon
@@ -301,3 +301,60 @@ def test_dead_character_sees_reason_and_no_hand(club, character, player, login, 
     assert "You cannot make choices now" in html
     assert "wm-option-hand" not in html
     assert views_choices.ALREADY_MADE not in html
+
+
+def _save_all(character, skills, keys):
+    from character_build import choices
+
+    for slot, key in enumerate(keys):
+        choices.record_pick(character, skills, slot, key, "", character.owner)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1063")
+def test_change_of_several_picks_leaves_old_picks_without_confirm(
+    club, character, player, login, skills
+):
+    _save_all(character, skills, ["athletics", "arcana", "stealth"])
+    url = _pick_url(club, character, skills) + "?change=1"
+    before = CharacterChoiceChange.objects.count()
+    html = login(player).get(url).content.decode()
+    for key in ("athletics", "arcana", "stealth"):
+        assert "checked" in html.split(f'value="{key}"')[1].split(">")[0]
+    assert {c.skill for c in CharacterChoice.objects.all()} == {"athletics", "arcana", "stealth"}
+    assert CharacterChoiceChange.objects.count() == before
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1063")
+def test_change_of_several_picks_writes_one_changed_line(club, character, player, login, skills):
+    _save_all(character, skills, ["athletics", "arcana", "stealth"])
+    first = CharacterChoice.objects.get(skill="athletics").chosen_at
+    before = CharacterChoiceChange.objects.count()
+    resp = login(player).post(
+        _pick_url(club, character, skills),
+        {"change": "1", _field(skills): ["athletics", "history", "stealth"]},
+    )
+    assert resp.status_code == 302
+    assert {c.skill for c in CharacterChoice.objects.all()} == {"athletics", "history", "stealth"}
+    assert CharacterChoice.objects.get(skill="athletics").chosen_at == first
+    assert CharacterChoiceChange.objects.count() == before + 1
+    row = CharacterChoiceChange.objects.get(action="changed")
+    assert (row.old_value, row.new_value) == ("Arcana", "History")
+    assert not CharacterChoiceChange.objects.filter(action="cleared").exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1063")
+def test_change_swap_and_wrong_count(club, character, player, login, skills):
+    _save_all(character, skills, ["athletics", "arcana", "stealth"])
+    before = CharacterChoiceChange.objects.count()
+    url = _pick_url(club, character, skills)
+    client = login(player)
+    resp = client.post(url, {"change": "1", _field(skills): ["arcana", "athletics", "stealth"]})
+    assert resp.status_code == 302
+    assert CharacterChoiceChange.objects.count() == before
+    resp = client.post(url, {"change": "1", _field(skills): ["arcana", "history"]})
+    assert resp.status_code == 400
+    assert CharacterChoiceChange.objects.count() == before
+    assert CharacterChoice.objects.count() == 3

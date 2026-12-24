@@ -174,12 +174,15 @@ def _subclass_choice_shown(feature, subclasses, picks_by_slot):
     return pick is not None and pick.subclass is not None
 
 
-def load_build(character, *, hp=True):
+def load_build(character, *, hp=True, without_feature=None):
     """Return the character's build, loaded once per GET request.
 
     ``hp=False`` skips the hit point rows and is never memoised. A data migration uses it
-    before the hit point table exists.
+    before the hit point table exists. ``without_feature`` is a feature pk: the build leaves
+    out the saved picks of that feature, as if they were not made. It is never memoised.
     """
+    if without_feature is not None:
+        return _load_build(character, without_feature=without_feature)
     if character.pk is None or not hp:
         return _load_build(character, hp=hp)
     return request_memo.memo(_build_key(character), lambda: _load_build(character))
@@ -271,7 +274,7 @@ def load_catalog(
     return Catalog(candidates, subclasses, feats)
 
 
-def _load_build(character, *, hp=True):
+def _load_build(character, *, hp=True, without_feature=None):
     """Load a snapshot of the character's build in about seven queries."""
     levels = tuple(class_levels(character))
     class_ids = [cl.character_class.pk for cl in levels]
@@ -289,6 +292,7 @@ def _load_build(character, *, hp=True):
         for p in CharacterChoice.objects.filter(character=character).select_related(
             "feat", "option", "subclass", "weapon"
         )
+        if p.feature_id != without_feature
     }
     marks = tuple(ProficiencyMark.objects.filter(character=character))
     adjustments = {}
