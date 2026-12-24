@@ -296,5 +296,38 @@
 }
 
 /* Motion */
+@keyframes wm-option-card-sent {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(-2rem) scale(0.9); opacity: 0; }
+}
+
+@keyframes wm-deck-card-in {
+  from { transform: translateY(0.5rem); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.wm-option-card--sent .wm-option-card__face {
+  animation: wm-option-card-sent 0.35s ease-in forwards;
+}
+
+.wm-deck-card {
+  animation: wm-deck-card-in 0.18s ease-out;
+}
 
 /* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .wm-option-card__face,
+  .wm-deck-card {
+    transition: none;
+    animation: none;
+  }
+
+  .wm-option-card__input:checked + .wm-option-card__face {
+    transform: none;
+  }
+
+  .wm-option-card--sent .wm-option-card__face {
+    animation: none;
+    opacity: 1;
+  }
+}

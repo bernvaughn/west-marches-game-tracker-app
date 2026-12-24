@@ -136,6 +136,53 @@
       });
     }
     update();
+
+    var sending = false;
+    var released = false;
+
+    function reset() {
+      sending = false;
+      released = false;
+      inputs.forEach(function (i) {
+        var card = i.closest(".wm-option-card");
+        if (card) card.classList.remove("wm-option-card--sent");
+      });
+    }
+
+    form.addEventListener("submit", function (evt) {
+      if (released) return;
+      if (sending) {
+        evt.preventDefault();
+        return;
+      }
+      var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var checked = inputs.filter(function (i) { return i.checked; });
+      if (still || !checked.length || !form.requestSubmit) return;
+      evt.preventDefault();
+      sending = true;
+      var submitter = evt.submitter || button;
+      var cards = checked.map(function (i) { return i.closest(".wm-option-card"); });
+      cards.forEach(function (c) { if (c) c.classList.add("wm-option-card--sent"); });
+      var done = false;
+      function go() {
+        if (done) return;
+        done = true;
+        if (!form.checkValidity()) {
+          reset();
+          form.reportValidity();
+          return;
+        }
+        released = true;
+        form.requestSubmit(submitter);
+      }
+      var face = cards[0] && cards[0].querySelector(".wm-option-card__face");
+      if (face) face.addEventListener("animationend", go, { once: true });
+      window.setTimeout(go, 500);
+    });
+
+    window.addEventListener("pageshow", function (evt) {
+      if (evt.persisted) reset();
+    });
   }
 
   document.addEventListener("DOMContentLoaded", init);
