@@ -66,7 +66,7 @@ def list_proposed_changes(
     filters), `has_more`, `offset` and `limit`.
 
     Each row includes: proposed_change_id, kind, status, payload, before,
-    applied, note, review_url, created, decided, decision_note,
+    applied, note, review_url, next_step, created, decided, decision_note,
     edited_payload, effective_payload, revision, changed_at, target_type,
     target_id, created_id, and children (when present). Bundle children
     (parent IS NOT NULL) never appear as rows; their created ids are reported

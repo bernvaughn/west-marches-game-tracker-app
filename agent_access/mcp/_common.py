@@ -103,6 +103,11 @@ def serialize_change(
         "status": change.status,
         "payload": fmt(payload),
         "review_url": absolute_url(mcp_ctx, "agent_access:change_detail", change.club, change.pk),
+        "next_step": (
+            "A club admin must approve this."
+            if change.status == ProposedChange.Status.PENDING
+            else None
+        ),
     }
 
     if before_applied:
