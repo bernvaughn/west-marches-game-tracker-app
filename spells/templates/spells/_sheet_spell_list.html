@@ -1,0 +1,9 @@
+<section class="wm-sheet-box wm-sheet-full d-none d-print-block">
+  <h2>Spells</h2>
+  {% for level in levels %}
+  <h3>{{ level.title }}</h3>
+  <ul>
+    {% for name in level.names %}<li>{{ name }}</li>{% endfor %}
+  </ul>
+  {% endfor %}
+</section>
