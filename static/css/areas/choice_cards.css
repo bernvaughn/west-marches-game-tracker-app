@@ -240,8 +240,7 @@
 .wm-option-hand--short > .wm-stack-card > .wm-option-card--short { grid-column: auto; }
 .wm-option-stacks[hidden] { display: none; }
 .wm-stack-search { margin: var(--wm-space-3) 0 var(--wm-space-2); }
-.wm-stack-group__title { margin: var(--wm-space-3) 0 0; }
-.wm-stacks-ready .wm-stack-group__title { display: none; }
+.wm-stack-group__title { margin: var(--wm-space-3) 0 var(--wm-space-2); }
 
 .wm-option-stacks {
   display: grid;

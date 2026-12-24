@@ -1,4 +1,4 @@
-## Round 235: A level-up runs as one sequence of pages (2026-12-24)
+## Round 236: A level-up runs as one sequence of pages (2026-12-24)
 
 After "Level up to N" a character had up to four pages to find again from the dashboard. They now run one after the other with a step count, and the run ends on the sheet.
 

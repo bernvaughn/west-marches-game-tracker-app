@@ -1182,20 +1182,11 @@ def check_deck(w: Walker, pk: int) -> None:
     open_hand(w)
     search = page.locator("#stack-search")
     w.ck("deck: Skillful has a search box", "Search 16 skills", search.count(), search.count() == 1)
-    stacks = page.locator(".wm-option-stack")
-    w.ck("deck: Skillful has five stacks", 5, stacks.count(), stacks.count() == 5)
-    first_stack = stacks.first
-    other_stack = stacks.nth(1)
-    other_stack.click()
-    page.wait_for_timeout(200)
-    opened = other_stack.get_attribute("aria-expanded")
-    closed = first_stack.get_attribute("aria-expanded")
-    w.ck(
-        "deck: opening a stack closes the other",
-        "true / false",
-        f"{opened} / {closed}",
-        opened == "true" and closed == "false",
-    )
+    titles = page.locator(".wm-stack-group__title")
+    w.ck("deck: Skillful has five visible headings", 5, titles.count(), titles.count() == 5)
+    cards_seen = page.locator("[data-stack-card]")
+    both = cards_seen.first.is_visible() and cards_seen.last.is_visible()
+    w.ck("deck: first and last group both show", True, both, both)
     search.fill(SKILLFUL_SEARCH)
     found = wait_until(lambda: page.locator("#stack-found").inner_text().strip() == "1 found", 3)
     w.ck(
