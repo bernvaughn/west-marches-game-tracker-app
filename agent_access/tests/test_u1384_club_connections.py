@@ -9,7 +9,7 @@ from agent_access.models import AgentConnection, TokenAuditLog
 from agent_access.tokens import create_token
 from player_items.models import PlayerNotice
 
-pytestmark = [pytest.mark.story("U1374"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1384"), pytest.mark.django_db]
 
 
 def url(club):
