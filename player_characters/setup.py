@@ -15,6 +15,7 @@ from starting_equipment.magic import (
     entitlement_for_level,
     magic_claim_done,
     magic_step_open,
+    starting_level_of,
 )
 from starting_equipment.services import would_grant
 
@@ -86,7 +87,7 @@ def _starting_steps(character: Character) -> list[SetupStep]:
             "gear", "Starting gear", equipment_url("starting_equipment:choices"), True, gear_done
         )
     ]
-    if entitlement_for_level(template, character.level):
+    if entitlement_for_level(template, starting_level_of(character)):
         magic_done = marked_done or magic_claim_done(character)
         rows.append(
             SetupStep(

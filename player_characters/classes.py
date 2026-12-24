@@ -226,8 +226,10 @@ def level_up(character, *, to_level, classes, by):
                     levels=1,
                     position=position,
                 )
+        if locked.starting_level is None:
+            locked.starting_level = locked.level
         locked.level = to_level
-        locked.save(update_fields=["level"])
+        locked.save(update_fields=["level", "starting_level"])
         locked.__dict__.pop("_prefetched_objects_cache", None)
         row = _history(
             locked,
@@ -239,6 +241,7 @@ def level_up(character, *, to_level, classes, by):
         )
         _run_hooks(locked, before_levels, _level_map(locked, _added(locked)), by, row)
     character.level = to_level
+    character.starting_level = locked.starting_level
     character.__dict__.pop("_prefetched_objects_cache", None)
     return row
 
