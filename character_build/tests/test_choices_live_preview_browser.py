@@ -46,8 +46,8 @@ def test_live_preview_preserves_focus_and_announces_changes(
             expect(status).to_have_text(HINT)
             expect(feat).to_be_focused()
 
-            first = page.get_by_label("Part 1 of 2")
-            second = page.get_by_label("Part 2 of 2")
+            first = page.get_by_label("First +1")
+            second = page.get_by_label("Second +1")
             first.focus()
             with page.expect_response(lambda response: response.request.method == "POST"):
                 first.press("ArrowDown")

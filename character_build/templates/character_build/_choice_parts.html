@@ -6,4 +6,6 @@
     {% for value, label in row.options %}<option value="{{ value }}"{% if value == row.selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
 </div>
+{% if row.hint %}<p class="small text-muted mb-1">{{ row.hint }}</p>{% endif %}
 {% endfor %}
+{% with result=card.parts_form.result_text %}{% if result %}<p class="small mb-0 wm-parts-result">Result: {{ result }}</p>{% endif %}{% endwith %}
