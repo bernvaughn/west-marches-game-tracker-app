@@ -81,3 +81,9 @@ def test_all_done(club, club_admin, player):
 def test_query_budget(club, club_admin, django_assert_max_num_queries):
     with django_assert_max_num_queries(7):
         step_rows(club)
+
+
+@pytest.mark.story("U1064")
+def test_starter_action_alone_is_not_done(club, club_admin):
+    DowntimeAction.objects.create(club=club, name="Odd Jobs", is_starter=True)
+    assert not done(club)["downtime"]

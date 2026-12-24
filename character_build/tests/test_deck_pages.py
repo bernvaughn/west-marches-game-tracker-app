@@ -190,22 +190,39 @@ def _done_card(club, character, player, feature, key="history"):
 
 @pytest.mark.django_db
 @pytest.mark.story("U1063")
-def test_change_a_saved_pick_from_the_deck(club, character, player, login, single_pick):
+def test_opening_change_writes_nothing(club, character, player, login, single_pick):
     _done_card(club, character, player, single_pick)
     card_url = _u("choices_card", club, character, single_pick.pk)
+    pick_url = _u("choices_pick", club, character, single_pick.pk)
     client = login(player)
-    assert "Change this pick" in client.get(card_url).content.decode()
+    html = client.get(card_url).content.decode()
+    assert f"{pick_url}?change=1" in html
     resp = client.post(card_url, {"change": "1"})
     assert resp.status_code == 302
-    assert resp.url.endswith("?was=history")
-    assert not CharacterChoice.objects.exists()
-    assert CharacterChoiceChange.objects.filter(action="cleared").exists()
+    assert resp.url == f"{pick_url}?change=1"
     html = client.get(resp.url).content.decode()
-    assert 'value="history"' in html
+    assert 'name="change" value="1"' in html
     assert "checked" in html.split('value="history"')[1].split(">")[0]
+    client.get(card_url)
+    client.get(_u("choices_done", club, character))
+    assert CharacterChoice.objects.get().skill == "history"
+    assert CharacterChoiceChange.objects.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1063")
+def test_confirming_a_change_writes_one_changed_line(club, character, player, login, single_pick):
+    _done_card(club, character, player, single_pick)
     pick_url = _u("choices_pick", club, character, single_pick.pk)
-    assert client.post(pick_url, {f"pick-{single_pick.pk}-0-value": "athletics"}).status_code == 302
+    resp = login(player).post(
+        pick_url, {"change": "1", f"pick-{single_pick.pk}-0-value": "athletics"}
+    )
+    assert resp.status_code == 302
     assert CharacterChoice.objects.get().skill == "athletics"
+    assert not CharacterChoiceChange.objects.filter(action="cleared").exists()
+    row = CharacterChoiceChange.objects.get(action="changed")
+    assert row.old_value == "History"
+    assert row.new_value == "Athletics"
 
 
 @pytest.mark.django_db
@@ -218,8 +235,12 @@ def test_change_is_refused_past_the_undo_window(
     card_url = _u("choices_card", club, character, single_pick.pk)
     client = login(player)
     assert "Change this pick" not in client.get(card_url).content.decode()
-    assert client.post(card_url, {"change": "1"}).status_code == 403
-    assert CharacterChoice.objects.count() == 1
+    pick_url = _u("choices_pick", club, character, single_pick.pk)
+    assert client.get(f"{pick_url}?change=1").status_code == 403
+    resp = client.post(pick_url, {"change": "1", f"pick-{single_pick.pk}-0-value": "athletics"})
+    assert resp.status_code == 403
+    assert CharacterChoice.objects.get().skill == "history"
+    assert CharacterChoiceChange.objects.count() == 1
     assert "Change this pick" in login(game_master).get(card_url).content.decode()
 
 
@@ -232,4 +253,6 @@ def test_dead_character_has_no_change_button(club, character, player, login, sin
     client = login(player)
     card_url = _u("choices_card", club, character, single_pick.pk)
     assert "Change this pick" not in client.get(card_url).content.decode()
-    assert client.post(card_url, {"change": "1"}).status_code == 403
+    pick_url = _u("choices_pick", club, character, single_pick.pk)
+    assert client.get(f"{pick_url}?change=1").status_code == 403
+    assert client.post(pick_url, {"change": "1"}).status_code == 403

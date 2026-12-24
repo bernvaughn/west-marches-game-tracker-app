@@ -183,8 +183,8 @@ def test_long_name_no_sideways_scroll_and_big_controls(
             page.goto(live_server.url + card_path)
             assert page.evaluate("document.documentElement.scrollWidth") <= 320
             tall(page.get_by_role("link", name="See all choices").first)
-            expect(page.get_by_role("button", name="Change this pick")).to_be_visible()
-            tall(page.get_by_role("button", name="Change this pick"))
+            expect(page.get_by_role("link", name="Change this pick")).to_be_visible()
+            tall(page.get_by_role("link", name="Change this pick"))
             page.goto(live_server.url + done_path)
             assert page.evaluate("document.documentElement.scrollWidth") <= 320
         finally:

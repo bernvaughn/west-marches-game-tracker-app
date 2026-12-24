@@ -2,7 +2,6 @@
 
 import re
 from functools import partial
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -55,9 +54,12 @@ def _setup(request, character):
     }
 
 
-def _deck(character):
-    """Return (state, cards in progress order): done, then open, then set aside."""
-    state = load_build(character)
+def _deck(character, without=None):
+    """Return (state, cards in progress order): done, then open, then set aside.
+
+    ``without`` is a feature pk whose saved picks the build leaves out (change mode).
+    """
+    state = load_build(character, without_feature=without)
     cards = deck.build_deck(character, build=state)
     return state, sorted(cards, key=lambda c: _ORDER[c.state])
 
@@ -90,9 +92,14 @@ def _change_picks(state, current):
     return picks
 
 
+def _pick_key(pick):
+    """Return the form key of a saved pick."""
+    return forms_corrections.pick_key(pick) or str(pick.weapon_id or "")
+
+
 def _can_change(request, character, can_pick, state, current):
-    """Return the picks to clear when the player may change this card, else []."""
-    if not can_pick or current.state != "done":
+    """Return the saved picks when the player may change this card, else []."""
+    if not can_pick or current.state != "done" or not current.feature.choice_kind:
         return []
     picks = _change_picks(state, current)
     if picks and all(undo.can_undo(request.user, character, p) for _, p in picks):
@@ -171,7 +178,7 @@ def card(request, club_slug, pk, feature_pk):
                     choices.restore_pick(character, item.feature, item.slot)
             return redirect(_url(request, "choices_card", character, feature_pk))
         if "change" in request.POST:
-            return _change(request, character, feature_pk)
+            return redirect(_url(request, "choices_pick", character, feature_pk) + "?change=1")
         return HttpResponse("Unknown action.", status=400, content_type="text/plain")
     ctx = {
         **_header(request, character),
@@ -194,30 +201,11 @@ def card(request, club_slug, pk, feature_pk):
         "pick_url": _url(request, "choices_pick", character, feature_pk),
         "can_pick": can_pick,
         "can_change": bool(_can_change(request, character, can_pick, state, current)),
+        "change_url": _url(request, "choices_pick", character, feature_pk) + "?change=1",
         "block_reason": "" if can_pick else life.act_block_reason(character),
         **_setup(request, character),
     }
     return render(request, "character_build/choices_deck.html", ctx)
-
-
-def _change(request, character, feature_pk):
-    """Clear the saved picks of a done card and reopen it with those picks ticked."""
-    membership = getattr(request, "membership", None)
-    with transaction.atomic():
-        Character.objects.select_for_update().get(pk=character.pk)
-        state, cards = _deck(character)
-        _, current = _find(cards, feature_pk)
-        if current.state != "done":
-            return redirect(_url(request, "choices_card", character, feature_pk))
-        picks = _can_change(request, character, True, state, current)
-        if not picks:
-            raise PermissionDenied
-        was = [forms_corrections.pick_key(p) or str(p.weapon_id or "") for _, p in picks]
-        for slot, _ in picks:
-            choices.clear_pick(character, current.feature, slot, by=membership)
-    messages.success(request, "Choose again. Your saved pick is selected.")
-    query = urlencode([("was", key) for key in was if key])
-    return redirect(_url(request, "choices_pick", character, feature_pk) + f"?{query}")
 
 
 class _HandError(Exception):
@@ -345,7 +333,18 @@ def _stack_context(kind, options, keys):
 
 
 def _render_hand(
-    request, character, state, cards, position, options, *, posted, status, previewing, errors
+    request,
+    character,
+    state,
+    cards,
+    position,
+    options,
+    *,
+    posted,
+    status,
+    previewing,
+    errors,
+    change=None,
 ):
     current = cards[position]
     feature = current.feature
@@ -353,10 +352,15 @@ def _render_hand(
     if posted is not None:
         keys = posted.getlist(f"{prefix}-value")
     else:
-        keys = request.GET.getlist("was")
+        keys = []
+        keys = [_pick_key(p) for p in change or ()]
     keys = [k for k in keys if k in {o.key for o in options}]
     if posted is None:
         keys = keys[: len(current.open_slots)]
+    note = posted.get(f"{prefix}-note", "") if posted is not None else ""
+    if posted is None and change:
+        notes = {p.note for p in change}
+        note = notes.pop() if len(notes) == 1 else ""
     blocks = _hand_blocks(character, state, current, keys, posted, previewing or errors)
     names = {o.key: o.name for o in options}
     for block in blocks:
@@ -388,7 +392,8 @@ def _render_hand(
         "hand_options": [(o, o.key in keys) for o in options],
         "field_name": f"{prefix}-value",
         "note_name": f"{prefix}-note",
-        "note": posted.get(f"{prefix}-note", "") if posted is not None else "",
+        "note": note,
+        "change_mode": bool(change),
         "chips": chips,
         "blocks": blocks,
         "status_text": status_text,
@@ -420,7 +425,17 @@ def _render_pick(
     **long_page,
 ):
     """Render the pick page: a hand when the card fits one, else the form of the long page."""
-    state, cards = _deck(character)
+    change = (posted if posted is not None else request.GET).get("change") == "1"
+    saved = None
+    if change:
+        real_state, real_cards = _deck(character)
+        _, real = _find(real_cards, feature_pk)
+        if real.state != "done":
+            return redirect(_url(request, "choices_pick", character, feature_pk))
+        saved = [p for _, p in _can_change(request, character, can_pick, real_state, real)]
+        if not saved:
+            raise PermissionDenied
+    state, cards = _deck(character, without=feature_pk if change else None)
     position, current = _find(cards, feature_pk)
     options = _hand_options(character, current, state) if can_pick else None
     if options is not None:
@@ -435,6 +450,7 @@ def _render_pick(
             status=status,
             previewing=previewing,
             errors=errors,
+            change=saved,
         )
     extra = {
         "card": current,
@@ -457,15 +473,29 @@ def _render_pick(
     )
 
 
-def _save_hand(request, character, feature_pk):
-    """Save every ticked card, each in its own open slot, all or none."""
+def _save_hand(request, character, feature_pk, change=False):
+    """Save every ticked card, each in its own open slot, all or none.
+
+    In change mode the ticked cards replace every saved pick of the card.
+    """
     membership = getattr(request, "membership", None)
     deck_url = _url(request, "choices_deck", character)
     saved = []
     try:
         with transaction.atomic():
             Character.objects.select_for_update().get(pk=character.pk)
-            state, cards = _deck(character)
+            saved_picks = []
+            if change:
+                real_state, real_cards = _deck(character)
+                _, real = _find(real_cards, feature_pk)
+                if real.state != "done":
+                    raise _HandError([views_choices.ALREADY_MADE], 409)
+                saved_picks = [
+                    p for _, p in _can_change(request, character, True, real_state, real)
+                ]
+                if not saved_picks:
+                    raise PermissionDenied
+            state, cards = _deck(character, without=feature_pk if change else None)
             position, current = _find(cards, feature_pk)
             options = _hand_options(character, current, state)
             if options is None:
@@ -480,7 +510,31 @@ def _save_hand(request, character, feature_pk):
             blocks = _hand_blocks(
                 character, state, current, form.cleaned_keys(), request.POST, False
             )
-            if any(b["parts_form"] and not b["parts_form"].complete() for b in blocks):
+            if change:
+                if len(form.cleaned_keys()) != len(saved_picks):
+                    raise _HandError([f"Pick {len(saved_picks)} cards."])
+                old_keys = {_pick_key(p) for p in saved_picks}
+                kept = {b["key"] for b in blocks if b["key"] in old_keys}
+                if any(
+                    b["parts_form"] and b["key"] not in kept and not b["parts_form"].complete()
+                    for b in blocks
+                ):
+                    raise _HandError([PARTS_HINT])
+                picks = [
+                    (b["value"], b["key"], None if b["key"] in kept else b["parts_form"].parts())
+                    for b in blocks
+                ]
+                try:
+                    done_picks = choices.replace_picks(
+                        character, feature, picks, form.note, membership, key_of=_pick_key
+                    )
+                except ValidationError as exc:
+                    raise _HandError(exc.messages) from exc
+                except IntegrityError as exc:
+                    raise _HandError([views_choices.ALREADY_MADE], 409) from exc
+                saved = [f"{feature.name}: {choices.pick_text(feature, p)}" for p in done_picks]
+                blocks = []
+            elif any(b["parts_form"] and not b["parts_form"].complete() for b in blocks):
                 raise _HandError([PARTS_HINT])
             for block in blocks:
                 try:
@@ -498,7 +552,7 @@ def _save_hand(request, character, feature_pk):
                 except IntegrityError as exc:
                     raise _HandError([views_choices.ALREADY_MADE], 409) from exc
                 saved.append(f"{feature.name}: {choices.pick_text(feature, pick)}")
-            left = len(current.open_slots) - len(saved)
+            left = 0 if change else len(current.open_slots) - len(saved)
     except _HandError as exc:
         return _render_pick(
             request,
@@ -528,6 +582,8 @@ def pick(request, club_slug, pk, feature_pk):
             if key is not None and key[0] != feature_pk:
                 raise Http404
             return views_choices._move(request, character, can_pick, name, renderer=renderer)
+    if request.POST.get("change") == "1":
+        return _save_hand(request, character, feature_pk, change=True)
     state, cards = _deck(character)
     _, current = _find(cards, feature_pk)
     if _hand_options(character, current, state) is not None:
