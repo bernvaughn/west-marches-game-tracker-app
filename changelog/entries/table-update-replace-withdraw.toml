@@ -1,0 +1,4 @@
+summary = "A connected agent can now change or withdraw the table update it sent, while it waits for a game master."
+audience = "gm"
+stories = ["U995"]
+agent_tools = ["propose_session_update", "withdraw_session_update"]

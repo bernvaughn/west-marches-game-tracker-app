@@ -51,7 +51,15 @@ def _pending(table):
 def _pending_error(table, pending):
     return ToolError(
         f"{table.label} already has a pending update (id {pending.pk}). "
-        "A game master must apply, send back or reject it first."
+        "A game master must apply, send back or reject it first. "
+        "Send it again with replace true to change your own pending update."
+    )
+
+
+def _foreign_error(table, pending):
+    return ToolError(
+        f"Update {pending.pk} for {table.label} was sent by someone else. "
+        "A game master must decide it first."
     )
 
 
@@ -107,6 +115,58 @@ def _resolve_table(ctx, session, table_id):
     return my_table(ctx.user, session) or default_table(session)
 
 
+def _replace_pending(ctx, mcp_ctx, table, pending, key, cleaned):
+    try:
+        with transaction.atomic():
+            locked = (
+                TableUpdate.objects.select_for_update()
+                .select_related("table__session__club", "table__gm")
+                .get(pk=pending.pk)
+            )
+            if locked.status != TableUpdate.Status.PENDING:
+                raise ToolError(
+                    f"Update {locked.pk} for {table.label} was decided while you sent this. "
+                    "Send it again."
+                )
+            locked.payload = cleaned
+            locked.idempotency_key = key
+            locked.save(update_fields=["payload", "idempotency_key"])
+    except IntegrityError:
+        existing = _existing(ctx, key)
+        if existing:
+            return _serialize(existing, mcp_ctx) | {"created": False}
+        raise
+    return _serialize(locked, mcp_ctx) | {"created": False, "replaced": True}
+
+
+@agent_tool(feature="sessions")
+def withdraw_session_update(ctx, mcp_ctx: Context, update_id: int) -> dict[str, Any]:
+    """Withdraw your own pending table update. Only the connection that sent it can.
+
+    A GM sees the update as withdrawn and has nothing to decide. To change it instead, call
+    `propose_session_update` with replace true.
+    """
+    with transaction.atomic():
+        update = (
+            TableUpdate.objects.for_club(ctx.club)
+            .select_for_update()
+            .select_related("table__session__club", "table__gm")
+            .filter(
+                pk=update_id,
+                connection=ctx.connection,
+                status=TableUpdate.Status.PENDING,
+            )
+            .first()
+        )
+        if update is None:
+            raise ToolError(f"No pending update with id {update_id} from this connection.")
+        update.status = TableUpdate.Status.WITHDRAWN
+        update.decided_at = timezone.now()
+        update.note = "Withdrawn by the agent."
+        update.save(update_fields=["status", "decided_at", "note"])
+    return _serialize(update, mcp_ctx)
+
+
 @agent_tool(feature="sessions")
 def propose_session_update(
     ctx,
@@ -117,15 +177,20 @@ def propose_session_update(
     characters: list[SessionCharacterLine] | None = None,
     recap: str = "",
     table_id: int | None = None,
+    replace: bool = False,
 ) -> dict[str, Any]:
     """Propose one table's whole update for a session. Nothing applies until a GM confirms it.
 
     `played` lists the ids of the characters who played. `characters` gives xp, points,
     coins_cp and catalogue items per character; each must be in `played`. `recap` is the
     table's recap. Leave `table_id` out for your own table, else the club table. A table has
-    one pending update at a time. A repeat idempotency_key on this connection returns the
-    first update with created false. A guest GM's update needs a real GM and cannot reward
-    the guest's own character. For proposed or enchanted items use `propose_awards`.
+    one pending update at a time. To change your own pending update, send the new one with
+    `replace` true and a new idempotency_key: the update keeps its id and the result has
+    replaced true. You cannot replace an update from another connection or from the site.
+    To drop it, use `withdraw_session_update`. If a GM sent an update back, read `note`, then
+    send a new update with a new idempotency_key. A repeat idempotency_key on this connection
+    returns the first update with created false. A guest GM's update needs a real GM and cannot
+    reward the guest's own character. For proposed or enchanted items use `propose_awards`.
     Example: played=[3, 4], characters=[{"character_id": 3, "xp": 150, "coins_cp": 2000,
     "items": [{"item_id": 9, "quantity": 1}]}].
     Units: coins are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp.
@@ -154,8 +219,10 @@ def propose_session_update(
     if table_state(table) == DONE:
         raise ToolError(f"{table.label} is already wrapped up. Undo its wrap-up on the site first.")
     pending = _pending(table)
-    if pending:
+    if pending and not replace:
         raise _pending_error(table, pending)
+    if pending and pending.connection_id != ctx.connection.pk:
+        raise _foreign_error(table, pending)
 
     lines = characters or []
     if len(lines) > MAX_LINES:
@@ -177,6 +244,8 @@ def propose_session_update(
     except PayloadError as exc:
         raise ToolError("; ".join(exc.errors)) from None
 
+    if pending:
+        return _replace_pending(ctx, mcp_ctx, table, pending, key, cleaned)
     try:
         with transaction.atomic():
             update = TableUpdate.objects.create(
