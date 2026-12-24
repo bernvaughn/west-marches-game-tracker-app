@@ -1038,7 +1038,12 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
     "sessions": (
         "Play sessions: dates, notes, recap, who played, and propose a table's update.",
         "sessions",
-        ("list_sessions", "get_session", "propose_session_update"),
+        (
+            "list_sessions",
+            "get_session",
+            "propose_session_update",
+            "withdraw_session_update",
+        ),
         (),
     ),
     "map": (
