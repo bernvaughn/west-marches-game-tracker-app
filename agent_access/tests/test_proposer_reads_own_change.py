@@ -1,4 +1,4 @@
-"""The proposer reads their own proposed change and hears the decision (U1134)."""
+"""The proposer reads their own proposed change and hears the decision (U1135)."""
 
 import pytest
 from django.urls import reverse
@@ -9,7 +9,7 @@ from agent_access.tests.conftest import H
 from conftest import _member
 from player_items.models import PlayerNotice
 
-pytestmark = [pytest.mark.story("U1134"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1135"), pytest.mark.django_db]
 
 NEXT_STEP = "A club admin must approve this."
 
