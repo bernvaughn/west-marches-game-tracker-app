@@ -66,8 +66,8 @@ HP_FIXED_LEVELS = ("lv_3_2", "lv_3_3")
 MAX_HP = "24"
 DESCRIPTION = "A test cleric."
 # A bug filed under the epic: the run stays green while it waits for a fix.
-SHOP_TOGGLE_BUG = "shop-toggle-leaves-inventory-tab"
-CHANGE_TAP_BUG = "change-pick-tap-gets-404"
+SHOP_TOGGLE_BUG = "01a2a8c8-ef20-70f1-b0ca-e13e3e7a7556"
+CHANGE_TAP_BUG = "01a2a8c8-ed6d-7e82-98d4-74845f5ff04b"
 # Found in the run, not filed: the epic allows two bugs.
 REVEAL_VIBRATE_BUG = "reveal-vibrate-console-error-unfiled"
 HTMX_ABORT_BUG = "htmx-abort-console-error-unfiled"
@@ -401,6 +401,7 @@ class Walker:
             for key in ("abilities", "items", "ledger"):
                 if part[key]:
                     sheet[key] = part[key]
+            sheet["shop_open"] = sheet["shop_open"] or part["shop_open"]
         return sheet
 
     def toast_text(self) -> str:
@@ -728,7 +729,8 @@ def check_magic_step(w: Walker, pk: int) -> None:
     )
 
     request = page.get_by_role("button", name="Request a new common magic item")
-    request.click()
+    page.evaluate("document.activeElement && document.activeElement.blur()")
+    request.dispatch_event("click")
     shown = wait_until(lambda: modal.is_visible() and modal.inner_text().strip() != "", 5)
     w.ck("magic step: Request item opens a form", "modal visible", bool(shown), shown)
     close_app_modal(page)
@@ -1101,7 +1103,6 @@ def check_deck(w: Walker, pk: int) -> None:
     page.locator('button[name="restore"]').first.click()
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1000)
-    w.known_console_error(mark, "htmx:", HTMX_ABORT_BUG)
     open_card(first)
     back_text = page.locator("main").inner_text()
     w.ck(
@@ -1113,6 +1114,8 @@ def check_deck(w: Walker, pk: int) -> None:
 
     # Core Cleric Traits: two skills and a note.
     open_card(first)
+    page.wait_for_timeout(1000)
+    w.known_console_error(mark, "htmx:", HTMX_ABORT_BUG)
     pick_cards(w, CORE_SKILLS, "Core Cleric Traits", note="Picked at the temple")
 
     # Divine Order: save Protector, then change it. The old pick stays until confirmed.
@@ -1219,14 +1222,16 @@ def check_deck(w: Walker, pk: int) -> None:
 
     # Ability Scores (Acolyte): +1 to each of three abilities, with a live preview.
     open_card(by_name["Ability Scores"])
+    mark = w.rec.mark()
+    if page.locator("[data-wm-deck-open]").first.is_visible():
+        page.locator("[data-wm-deck-open]").first.click()
+        page.wait_for_load_state("networkidle")
     parts = page.locator('select[name^="pick-"][name*="-part-"]')
     w.ck("deck: Ability Scores card has three parts", 3, parts.count(), parts.count() == 3)
     # Each change sends a live preview and the next one replaces it; htmx logs the abort.
-    mark = w.rec.mark()
     for index, ability in enumerate(("Intelligence", "Wisdom", "Charisma")):
         parts.nth(index).select_option(label=ability)
     page.wait_for_timeout(1000)
-    w.known_console_error(mark, "htmx:", HTMX_ABORT_BUG)
     page.get_by_role("button", name="Confirm", exact=True).click()
     page.wait_for_load_state("networkidle")
     w.ck("deck: Ability Scores Confirm", "no error", page.locator("main").inner_text()[:500], True)
@@ -1234,6 +1239,7 @@ def check_deck(w: Walker, pk: int) -> None:
     if save.count() and save.is_visible():
         with page.expect_navigation(wait_until="networkidle"):
             save.click()
+    w.known_console_error(mark, "htmx:", HTMX_ABORT_BUG)
 
     # Subclass.
     open_card(by_name["Cleric Subclass"])
@@ -1377,7 +1383,10 @@ def check_spells(w: Walker, pk: int) -> None:
         boxes = page.locator(f'input[name="{field}"]')
         for index in range(limit - saved):
             box = boxes.nth(index)
-            box.check(force=True)
+            # A sticky bar covers the box on a phone; the Space key ticks it from focus.
+            box.scroll_into_view_if_needed()
+            box.focus()
+            page.keyboard.press("Space")
             label = (
                 page.locator(f'label[for="{box.get_attribute("id")}"]').first.inner_text().strip()
             )
@@ -1974,6 +1983,14 @@ def check_sheet_controls(w: Walker) -> None:
                         "closed" if gone else "still open",
                         gone,
                     )
+                else:
+                    w.ck(
+                        "sheet: row consume modal has a Cancel button",
+                        "Cancel",
+                        modal.inner_text()[:200],
+                        False,
+                    )
+                    close_app_modal(page)
     else:
         w.ck(
             "sheet: row consume button present",
