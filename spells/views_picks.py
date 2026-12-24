@@ -256,8 +256,23 @@ def choose(request, club_slug, pk):
         for message in exc.messages:
             messages.error(request, message)
         return _render(request, character, form=form, status=400)
-    messages.success(request, "Your spells are saved.")
+    messages.success(request, _saved_message(character))
     return setup.redirect_after_save(request, character, "spells", _page_url(request, character))
+
+
+def _saved_message(character):
+    """Say the spells are saved, and how many are still owed."""
+    state = load_build(character)
+    counts = picks.counts_for([character]).get(character.pk, {})
+    owed = 0
+    for key, cap in pick_service.limits(character, build=state, worn=None).items():
+        if cap is not None:
+            owed += max(0, cap - counts.get(key, 0))
+    if not owed:
+        return "Your spells are saved."
+    labels = ", ".join(pick_service.missing(character, {character.pk: counts}, build=state))
+    noun = "spell" if owed == 1 else "spells"
+    return f"Your spells are saved. You still owe {owed} {noun}: {labels}."
 
 
 @club_member_required

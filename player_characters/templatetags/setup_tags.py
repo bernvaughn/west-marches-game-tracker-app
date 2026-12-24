@@ -1,6 +1,6 @@
 from django import template
 
-from player_characters import life, setup
+from player_characters import levelup, life, setup
 from player_characters.access import can_edit_character, owns_character
 
 register = template.Library()
@@ -9,6 +9,25 @@ register = template.Library()
 def _in_setup(context, character):
     request = context.get("request")
     return bool(character.setup_open and request and can_edit_character(request.user, character))
+
+
+def _levelup_progress(context, character, key):
+    """Return "Step N of M" for a level-up step, or nothing when no step is open."""
+    request = context.get("request")
+    if character.setup_open or not (request and life.can_act(character)):
+        return {}
+    if not can_edit_character(request.user, character):
+        return {}
+    state = levelup.progress(character, levelup.LEVELUP_KEYS.get(key, key))
+    if state is None:
+        return {}
+    label = state.label + (" (optional)" if key == "spell_swap" else "")
+    return {
+        "position": state.position,
+        "total": state.total,
+        "label": label,
+        "aria_label": "Level-up progress",
+    }
 
 
 @register.inclusion_tag("components/setup_progress.html", takes_context=True)
@@ -20,7 +39,7 @@ def setup_progress(context, character, key):
             return {"position": position, "label": label}
         return {}
     if not _in_setup(context, character):
-        return {}
+        return _levelup_progress(context, character, key)
     state = setup.progress(character, key)
     if state.position is None or state.step is None:
         return {}
