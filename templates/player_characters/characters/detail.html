@@ -86,6 +86,7 @@
     {% endif %}
     {% build_choices_notice character %}
 {% spell_picks_notice character %}
+    {% if unworn_gear %}{% include "character_ac/_unworn_notice.html" %}{% endif %}
     {% if can_claim_starting_equipment and not starting_items_marked %}
     <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="sheet-notice-starting-equipment" role="alert">
       <h2 class="wm-sheet-box-title" id="sheet-notice-starting-equipment">Starting equipment available</h2>
