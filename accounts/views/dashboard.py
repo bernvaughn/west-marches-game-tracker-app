@@ -121,13 +121,13 @@ def _recent_awards(character, limit=5):
             ],
         )
         .prefetch_related(Prefetch("lines", queryset=LedgerLine.objects.select_related("item")))
-        .order_by("-date", "-id")[:limit]
+        .order_by("-created", "-id")[:limit]
     )
 
     downtime_entries = DowntimePointEntry.objects.filter(
         character=character,
         kind=DowntimePointEntry.Kind.AWARD,
-    ).order_by("-date", "-id")[:limit]
+    ).order_by("-created", "-id")[:limit]
 
     awards = []
     for entry in ledger_entries:
@@ -164,8 +164,8 @@ def _recent_awards(character, limit=5):
             }
         )
 
-    # Sort by (date, created, pk) descending; newest first.
-    awards.sort(key=lambda a: (a["date"], a["created"], a["pk"]), reverse=True)
+    # Sort by (created, pk) descending; newest first.
+    awards.sort(key=lambda a: (a["created"], a["pk"]), reverse=True)
 
     return awards[:limit]
 

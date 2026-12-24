@@ -427,7 +427,7 @@ class TestSetupStart:
         )
         character.refresh_from_db()
         assert response.status_code == 302
-        assert response.url == setup.step_after(character, "about").url
+        assert response.url == setup.hub_url(character)
 
     def test_edit_with_setup_closed_opens_sheet(self, club, login, player, character):
         assert character.setup_open is False

@@ -440,7 +440,7 @@ def reward_diff_rows(club, before, after):
             parts.append(f"{qty} x {name}")
         coins = row.get("coins", 0)
         if coins:
-            parts.append(f"{format_coins(coins)} ({coins} cp)")
+            parts.append(format_coins(coins))
         return ", ".join(parts) if parts else "—"
 
     return _indexed_diff(
