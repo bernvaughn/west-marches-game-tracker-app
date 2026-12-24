@@ -11,6 +11,7 @@ from character_options.srd_seed import seed_srd_features
 from core.models import ClubCatchUp
 from items.models import Item
 from ledger.services import Line, record
+from player_characters.models import CharacterAddedClass
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U837")]
 
@@ -139,6 +140,10 @@ def test_high_elf_without_class_training_keeps_old_numbers(seeded, character):
 def test_added_class_trait_without_class_training_keeps_old_numbers(seeded, character):
     club = seeded
     _hero(character, _plain_class(club))
+    fighter = _row(club, "Multiclass Fighter Traits", "2024").character_class
+    CharacterAddedClass.objects.create(
+        character=character, character_class=fighter, levels=1, position=1
+    )
     record(character, "award", [Line(item=_weapon(club, "Longsword", "martial_melee"), quantity=1)])
     (row,) = attack_rows(character)
     assert row.working == "Strength +3, proficiency +2"
