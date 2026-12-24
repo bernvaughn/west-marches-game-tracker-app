@@ -15,7 +15,7 @@
   {% if block_reason %}
   {% include "components/alert.html" with level="warning" title="You cannot make choices now" text=block_reason %}
   {% elif not levels and not waiting %}
-  <p>Every pick on this card is made. <a href="{{ long_url }}">See all choices</a></p>
+  <p>Every pick on this card is made. <a class="wm-deck-link" href="{{ long_url }}">See all choices</a></p>
   {% endif %}
   {% if levels or waiting %}
   <form method="post" class="wm-choices-form">
@@ -35,7 +35,7 @@
   {% if has_inputs %}
   {% include "components/save_bar_open.html" %}
   <button type="submit" class="btn btn-primary">Save</button>
-  <a href="{{ card_url }}">Back to the card</a>
+  <a class="wm-deck-link" href="{{ card_url }}">Back to the card</a>
   {% include "components/save_bar_close.html" %}
   {% endif %}
   </form>

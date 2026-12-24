@@ -68,7 +68,19 @@
   font-weight: 600;
 }
 
+.wm-deck-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.wm-choices { overflow-wrap: break-word; }
+.wm-pick-text { overflow-wrap: anywhere; }
+.wm-alert > div { min-width: 0; overflow-wrap: anywhere; }
+.wm-choices .wm-badge { max-width: 100%; overflow-wrap: anywhere; }
+
 .wm-deck-card__name {
+  overflow-wrap: anywhere;
   margin: var(--wm-space-1) 0;
   font-family: var(--wm-font-heading);
 }
@@ -179,7 +191,7 @@
   display: block;
   font-family: var(--wm-font-heading);
   font-weight: 700;
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
   word-break: keep-all;
   hyphens: manual;
 }
