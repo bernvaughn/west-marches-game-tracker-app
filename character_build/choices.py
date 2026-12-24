@@ -293,7 +293,7 @@ def _history_text(feature, pick):
     return Truncator(pick_text(feature, pick)).chars(200)
 
 
-def record_pick(character, feature, slot, value, note, by, *, parts=None):
+def record_pick(character, feature, slot, value, note, by, *, parts=None, replaces=None):
     """Save a pick and write history. Same value, note and parts write nothing.
 
     Args:
@@ -301,6 +301,8 @@ def record_pick(character, feature, slot, value, note, by, *, parts=None):
         parts: effect id to list of keys. None means none given: the old parts stay
             when the value is unchanged, else they are cleared. Given parts are
             checked with ``numbers.validate_parts``.
+        replaces: An old pick of this slot that the caller deleted. A new row then
+            writes a ``changed`` history row instead of ``made``.
 
     Returns:
         CharacterChoice: the saved pick.
@@ -332,6 +334,9 @@ def record_pick(character, feature, slot, value, note, by, *, parts=None):
             pick = CharacterChoice(character=character, feature=feature, slot=slot)
             old_text = ""
             action = CharacterChoiceChange.Action.MADE
+            if replaces is not None:
+                old_text = _history_text(feature, replaces)
+                action = CharacterChoiceChange.Action.CHANGED
         else:
             pick = existing
             old_text = _history_text(feature, existing)
@@ -361,6 +366,47 @@ def record_pick(character, feature, slot, value, note, by, *, parts=None):
             by=by,
         )
         return pick
+
+
+def replace_picks(character, feature, picks, note, by, *, key_of):
+    """Replace every saved pick of a feature with new ones, in one transaction.
+
+    Args:
+        picks: list of ``(value, key, parts)``. ``parts`` None keeps the old parts.
+        key_of: function that returns the form key of a saved pick.
+
+    A ticked key equal to a saved pick keeps its slot. The other keys fill the freed slots
+    in slot order. A freed slot writes one ``changed`` row and no ``cleared`` row.
+
+    Returns:
+        list of CharacterChoice: the saved picks.
+    """
+    with transaction.atomic():
+        old = list(
+            CharacterChoice.objects.select_for_update()
+            .filter(character=character, feature=feature)
+            .order_by("slot")
+        )
+        if len(old) != len(picks):
+            raise ValidationError("Pick the same number of cards as before.")
+        by_key = {key_of(p): p for p in old}
+        plan = []
+        fresh = []
+        for value, key, parts in picks:
+            if key in by_key:
+                plan.append((by_key[key].slot, value, parts, None))
+            else:
+                fresh.append((value, parts))
+        kept = {slot for slot, *_ in plan}
+        freed = [p for p in old if p.slot not in kept]
+        for (value, parts), gone in zip(fresh, freed, strict=True):
+            plan.append((gone.slot, value, parts, gone))
+        for gone in freed:
+            gone.delete()
+        return [
+            record_pick(character, feature, slot, value, note, by, parts=parts, replaces=replaces)
+            for slot, value, parts, replaces in sorted(plan, key=lambda t: t[0])
+        ]
 
 
 def clear_pick(character, feature, slot, by):

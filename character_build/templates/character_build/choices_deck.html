@@ -51,7 +51,7 @@
     <button type="submit" name="restore" value="1" class="btn btn-outline-secondary">Put back</button>
     <a class="btn btn-primary" href="{{ pick_url }}" data-wm-deck-open>Open this card</a>
     {% elif can_change %}
-    <button type="submit" name="change" value="1" class="btn btn-primary">Change this pick</button>
+    <a class="btn btn-primary" href="{{ change_url }}">Change this pick</a>
     <a class="btn btn-outline-secondary" href="{{ long_url }}">See all choices</a>
     {% else %}
     <a class="btn btn-primary" href="{{ long_url }}">See all choices</a>

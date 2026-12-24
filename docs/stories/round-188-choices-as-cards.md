@@ -71,5 +71,5 @@ The Choices page becomes a deck of cards with hands of options and stacks for lo
 - With reduced motion on, nothing moves.
 
 **U1063 Change a saved pick from the deck.** As a player, I want to change a saved pick from its card, so that I need not leave the deck to change my mind. *(character_build)*
-- A done card shows "Change this pick" when I may undo every saved pick on it. The button clears them and opens the pick page with them selected.
+- A done card shows "Change this pick" when I may undo every saved pick on it. The link opens the pick page with them selected. They are replaced only when I confirm; if I leave, they stay saved.
 - Long option names break inside the cards and pick pages, and the deck controls are 44px tall.

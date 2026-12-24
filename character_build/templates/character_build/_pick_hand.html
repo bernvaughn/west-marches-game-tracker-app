@@ -28,6 +28,7 @@
       hx-target="#hand-live" hx-select="#hand-live"
       hx-swap="outerHTML" hx-select-oob="#hand-status:innerHTML" hx-disinherit="*">
   {% csrf_token %}
+  {% if change_mode %}<input type="hidden" name="change" value="1">{% endif %}
   <fieldset class="wm-option-hand">
     <legend>{{ legend }}</legend>
     <p class="small text-muted">Tap a card to pick it. Tap another to change your mind.</p>
