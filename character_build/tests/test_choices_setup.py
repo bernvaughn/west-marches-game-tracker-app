@@ -105,7 +105,7 @@ def test_page_outside_setup(login, player, club, character, two_skills):
     client = login(player)
     html = client.get(_url(club, character)).content.decode()
     assert "Save choices" in html
-    assert "wm-setup-progress" not in html
+    assert "Setup progress" not in html
 
 
 def test_error_summary_links_both_cards(login, player, club, character, two_skills):

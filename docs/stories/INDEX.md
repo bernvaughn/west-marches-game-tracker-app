@@ -1214,6 +1214,11 @@ Next round: 277
 | U1070 | A refusal says who can open the page | [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md) |
 | U1071 | Mark everyone ticks the people who said yes | [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md) |
 | U1072 | A waiting table update names its reviewers | [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md) |
+| U1079 | A level-up goes from page to page | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1080 | Each step says "Step N of M" | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1081 | Swap a spell comes last and is optional | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1082 | The run ends on the sheet | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1083 | The spells step says what it does | [round-236-level-up-run.md](round-236-level-up-run.md) |
 | U1094 | Every group of a long pick shows at once | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1095 | Each group has a heading with its name and count | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1096 | Search still filters across groups | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
@@ -1244,6 +1249,7 @@ Next round: 277
 | U1370 | Setting a password from a welcome email signs me in | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1371 | A site admin still meets two-factor after the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
+| U1373 | A locked character cannot open a stall | [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md) |
 | U1380 | The new club form has a Plan choice | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
 | U1381 | An existing owner's plan starts in the field and can change | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
 | U1382 | The plan is set before starter content | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
@@ -1496,7 +1502,9 @@ Next round: 277
 - [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md): Round 233: A GM reads their own proposed change (2026-12-24)
 - [round-234-stall-item-rules.md](round-234-stall-item-rules.md): Round 234: Stalls refuse items that cannot be sold (2026-12-24)
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
+- [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
+- [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md): Round 275: The stall switch respects a locked inventory (2026-12-24)
 - [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md): Round 276: The site admin picks the plan on the new club form (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

@@ -13,7 +13,7 @@ from django.views.decorators.vary import vary_on_headers
 from accounts.htmx import htmx_or_redirect, is_htmx, set_hx_headers
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from player_characters import classes
+from player_characters import classes, levelup
 from player_characters.access import owns_character
 from player_characters.life import can_act
 from player_characters.models import Character
@@ -237,6 +237,11 @@ def level_up(request, club_slug, pk):
             return _redirect_back(request, club_slug, pk)
 
     messages.success(request, f"{locked.name} is now level {posted_level}.")
+    if not locked.setup_open:
+        run_url = levelup.next_url(request, locked, None)
+        if run_url is not None and "?leveled=" not in run_url:
+            levelup.start_run(request, locked)
+            return redirect(run_url)
     next_url = _next_url(request, club_slug, pk)
     return redirect(f"{next_url}?leveled={posted_level}")
 
