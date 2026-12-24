@@ -1212,6 +1212,7 @@ Next round: 228
 | U1068 | A pop-up opens again after I close it | [round-217-modal-reopens-after-close.md](round-217-modal-reopens-after-close.md) |
 | U1069 | Levelling up does not lock my shop | [round-218-level-up-keeps-the-shop.md](round-218-level-up-keeps-the-shop.md) |
 | U1070 | A refusal says who can open the page | [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md) |
+| U1071 | Mark everyone ticks the people who said yes | [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md) |
 | U1114 | Guided set-up says my starting level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
 | U1115 | Guided set-up says the club sets the level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
 | U1116 | Club admin sees a prompt when characters outgrew the level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
@@ -1453,6 +1454,7 @@ Next round: 228
 - [round-217-modal-reopens-after-close.md](round-217-modal-reopens-after-close.md): Round 217: Shared pop-up opens again after it closes (2026-12-24)
 - [round-218-level-up-keeps-the-shop.md](round-218-level-up-keeps-the-shop.md): Round 218: Levelling up keeps the shop open (2026-12-24)
 - [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md): Round 219: Refusals name who can open the page (2026-12-24)
+- [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md): Round 220: Mark everyone ticks a player's only character (2026-12-24)
 - [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md): Round 227: Late joiners know their starting level (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
