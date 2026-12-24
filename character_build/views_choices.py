@@ -19,7 +19,7 @@ from player_characters.access import require_inventory_access
 from player_characters.models import Character
 from player_characters.sheet import ability_modifier, format_modifier
 
-from . import choices, numbers, undo
+from . import choices, numbers, option_cards, undo
 from .build import SOURCE_ORDER, PendingParts, _source, load_build
 from .deck import heading as _heading
 from .deck import ordered as _ordered
@@ -159,6 +159,9 @@ def _card(
             )
         value = _posted_value(allowed, posted, prefix)
         effect_source = choices.effect_source(feature, value) if value is not None else None
+    option_list = [
+        c for c in option_cards.allowed_cards(feature, allowed) if c.plain_line or c.rule_label
+    ]
     effects = effect_rules.choice_effects(effect_source.effects) if effect_source else []
     parts_form = _pick_parts_form(effects, prefix, posted) if effects else None
     preview = None
@@ -175,6 +178,7 @@ def _card(
         "key": f"{feature.pk}-{slot}",
         "summary": f"{_heading(feature, state)[2]} \u00b7 {feature.name}",
         "waiting": waiting,
+        "option_list": option_list,
         "source": source.name if source is not None else "",
         "form": form,
         "form_errors": form_errors,

@@ -22,6 +22,7 @@
       <div class="form-check wm-choice-option">
         {{ radio.tag }}
         <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}{% for a in card.allowed %}{% if a.key == radio.data.value and a.value.is_srd %} {% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endfor %}</label>
+        {% for a in card.allowed %}{% if a.key == radio.data.value %}{% if a.value.plain_line or a.value.rule_label %}<small class="d-block">{{ a.value.plain_line }}{% if a.value.rule_label %} <span class="text-muted">({{ a.value.rule_label }})</span>{% endif %}</small>{% endif %}{% endif %}{% endfor %}
         {% if card.show_descriptions %}{% for a in card.allowed %}{% if a.key == radio.data.value %}{% if a.value.description %}<small class="text-muted d-block">{{ a.value.description|linebreaksbr }}</small>{% endif %}{% endif %}{% endfor %}{% endif %}
       </div>
       {% endfor %}
@@ -29,6 +30,17 @@
     {% else %}
     <label for="{{ form.value.id_for_label }}">{{ form.value.label }}</label>
     {{ form.value }}
+    {% if card.option_list %}
+    <details class="wm-choice-lines small mt-2">
+      <summary>What each one does</summary>
+      <dl class="mb-0">
+        {% for o in card.option_list %}
+        <dt>{{ o.name }}{% if o.rule_label %} <span class="text-muted fw-normal">({{ o.rule_label }})</span>{% endif %}</dt>
+        {% if o.plain_line %}<dd class="text-muted">{{ o.plain_line }}</dd>{% endif %}
+        {% endfor %}
+      </dl>
+    </details>
+    {% endif %}
     {% endif %}
     {% if card.allowed and feature.choice_kind == "subclass" or card.allowed and feature.choice_kind == "feat" %}
     <p class="small text-muted">Not the one you want? Ask a club admin to add it, then choose here.</p>

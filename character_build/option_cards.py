@@ -88,10 +88,16 @@ def card_options(character, card, build=None):
     """Return one OptionCard for each allowed value, in the order of allowed_values."""
     feature = card.feature
     slot = card.open_slots[0].slot if card.open_slots else None
+    allowed = choices.allowed_values(character, feature, slot=slot, build=build)
+    return allowed_cards(feature, allowed)
+
+
+def allowed_cards(feature, allowed):
+    """Return one OptionCard for each AllowedValue, in order."""
     recommended = (feature.recommended_pick or "").strip().casefold()
     group_for = GROUPS.get(feature.choice_kind)
     result = []
-    for value in choices.allowed_values(character, feature, slot=slot, build=build):
+    for value in allowed:
         row = value.value
         description, line, label = "", "", ""
         if isinstance(row, str):
