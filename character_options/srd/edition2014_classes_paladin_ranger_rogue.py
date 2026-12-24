@@ -344,7 +344,11 @@ RANGER = SrdClass(
         _style(
             "Adopt a style of fighting as your specialty. You cannot take a style twice.",
             (
-                ("Archery", "Gain a +2 bonus to attack rolls with ranged weapons."),
+                (
+                    "Archery",
+                    "Gain a +2 bonus to attack rolls with ranged weapons.",
+                    ({"target": "attack", "key": "ranged", "amount": "fixed", "value": 2},),
+                ),
                 _DEFENSE,
                 _DUELING,
                 (

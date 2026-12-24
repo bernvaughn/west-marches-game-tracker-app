@@ -501,6 +501,7 @@ FEATS = (
         "You gain a +2 bonus to attack rolls with Ranged weapons.",
         plain_line="You hit more often with bows and other ranged weapons.",
         rule_label="+2 to ranged attacks",
+        effects=({"target": "attack", "key": "ranged", "amount": "fixed", "value": 2},),
     ),
     _style(
         "Defense",
