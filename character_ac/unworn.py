@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass
 
+from django.db.models import Q, Sum
+
 from items.models import Item
+from ledger.models import LedgerLine
 
 from . import worn as worn_module
 from .models import UnwornGearDismissal
@@ -27,6 +30,24 @@ def _is_shield(item):
     return (
         item.armor_base_ac is None and item.ac_bonus is not None and "shield" in item.name.lower()
     )
+
+
+def _held_candidate_ids(character):
+    """Return the ids of held armour and shields, read through the ledger.
+
+    The sheet loads the item rows itself. This read leaves them alone, so most sheets
+    load no item for the notice.
+    """
+    lines = LedgerLine.objects.filter(entry__character=character, item__isnull=False).filter(
+        Q(item__armor_base_ac__isnull=False)
+        | Q(
+            item__armor_base_ac__isnull=True,
+            item__ac_bonus__isnull=False,
+            item__name__icontains="shield",
+        )
+    )
+    totals = lines.values("item_id").annotate(total=Sum("quantity"))
+    return [row["item_id"] for row in totals if row["total"] and row["total"] > 0]
 
 
 def _candidates():
@@ -60,7 +81,10 @@ def unworn_gear(character, worn=None):
     state = worn if worn is not None else worn_module.worn_state(character)
     if not worn_module.works_out(character, state) or not state.held_ids:
         return UnwornGear()
-    items_by_id = {i.pk: i for i in _candidates().filter(pk__in=state.held_ids)}
+    candidate_ids = _held_candidate_ids(character)
+    if not candidate_ids:
+        return UnwornGear()
+    items_by_id = {i.pk: i for i in Item.objects.filter(pk__in=candidate_ids)}
     dismissed = set(
         UnwornGearDismissal.objects.filter(character=character).values_list("item_id", flat=True)
     )

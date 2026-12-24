@@ -281,6 +281,7 @@ EXPECTED_URLS = {
         "map:index",  # All maps
         "map:xp",  # XP table
         "map:requests",  # Map requests
+        "play_sessions:report",  # Attendance report
         "play_sessions:calendar",  # Sessions
         "downtime:play",  # Downtime
         "ledger:index",  # Ledger

@@ -123,7 +123,13 @@ def shared_context(request, club, character, *, can_view, is_admin, is_gm, templ
         "show_magic_notice": False,
     }
     gear = unworn.UnwornGear()
-    if can_view and life.can_act(character) and adjustments.can_adjust(request.user, character):
+    panel_only = request.GET.get("panel") == "1"
+    if (
+        can_view
+        and not panel_only
+        and life.can_act(character)
+        and adjustments.can_adjust(request.user, character)
+    ):
         gear = unworn.unworn_gear(character)
     ctx["unworn_gear"] = gear
     ctx["unworn_text"] = unworn.notice_text(gear)
