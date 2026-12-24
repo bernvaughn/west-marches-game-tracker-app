@@ -18,7 +18,12 @@ from rewards.wrapup import mark_handled, merge_into, open_requests, reopen_for, 
 
 from .. import table_access, tables
 from ..models import PlaySession, SessionSettings, SessionWrapup, TableUpdate
-from ..table_updates import PayloadError, validate_payload
+from ..table_updates import (
+    CLOSED_BY_WRAPUP,
+    PayloadError,
+    close_waiting_updates,
+    validate_payload,
+)
 from ..wrapup import WrapupError, WrapupExists, WrapupNotUndoable, save_wrapup, undo_wrapup
 from ..wrapup_forms import WrapupForm
 
@@ -85,6 +90,18 @@ def _payload_from_data(data):
     return {"played": played, "characters": lines, "recap": data.recap or ""}
 
 
+def _sent_back(table, user):
+    """Return the table's newest update when a GM sent it back to this user, else None."""
+    newest = TableUpdate.objects.filter(table=table).select_related("decided_by").first()
+    if (
+        newest is not None
+        and newest.status == TableUpdate.Status.RETURNED
+        and newest.proposed_by_id == user.pk
+    ):
+        return newest
+    return None
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def wrapup(request, club_slug, pk):
@@ -130,6 +147,15 @@ def wrapup(request, club_slug, pk):
         "attendance_url": tables.table_link("attendance", table),
         "can_undo": finalize,
     }
+    if state == tables.WAITING and table_access.can_finalize_table(user, table):
+        waiting = tables.pending_update(table)
+        if waiting:
+            context["pending_update"] = waiting
+            context["review_url"] = reverse(
+                "play_sessions:table_update", args=[club_slug, pk, waiting.pk]
+            )
+    sent_back = _sent_back(table, user) if mode in ("gm", "guest") else None
+    context["sent_back"] = sent_back
     if active and request.method == "GET":
         context["summary"] = wrapup_summary(active)
         return render(request, "play_sessions/wrapup.html", context)
@@ -137,7 +163,7 @@ def wrapup(request, club_slug, pk):
         return render(request, "play_sessions/wrapup.html", context)
     if mode == "guest" and state == tables.WAITING:
         if request.method == "POST":
-            messages.info(request, "Waiting for a GM.")
+            messages.info(request, "Waiting for another GM.")
             return redirect(here)
         return render(request, "play_sessions/wrapup.html", context)
 
@@ -170,7 +196,7 @@ def wrapup(request, club_slug, pk):
                 messages.info(request, DUPLICATE_MESSAGE)
                 return redirect(here)
             except IntegrityError:
-                messages.info(request, "Waiting for a GM.")
+                messages.info(request, "Waiting for another GM.")
                 return redirect(here)
         elif form.is_valid():
             try:
@@ -179,6 +205,7 @@ def wrapup(request, club_slug, pk):
                     data = form.wrapup_data()
                     merge_into(data, ticked, session)
                     saved = save_wrapup(session, user, data, table=table)
+                    close_waiting_updates(table, user, CLOSED_BY_WRAPUP)
                     mark_handled(ticked, saved, user)
             except DuplicateSubmit:
                 messages.info(request, DUPLICATE_MESSAGE)
@@ -193,6 +220,8 @@ def wrapup(request, club_slug, pk):
                 return redirect(here)
     else:
         form = WrapupForm(parcel=parcel, **kwargs)
+        if sent_back is not None:
+            form.initial_from_payload(sent_back.payload)
 
     award_points = (
         SessionSettings.objects.filter(club=club).values_list("award_points", flat=True).first()
