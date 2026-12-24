@@ -242,7 +242,7 @@ def table_for(request, session, gm2):
     return SessionTable.objects.create(session=session, gm=gm2)
 
 
-@pytest.mark.story("U1070")
+@pytest.mark.story("U1071")
 def test_mark_all_ticks_six_single_character_players(club, session, gm2, login, table_for):
     pks = set()
     for i in range(6):
@@ -254,7 +254,7 @@ def test_mark_all_ticks_six_single_character_players(club, session, gm2, login, 
     assert not SessionAttendance.objects.exists()
 
 
-@pytest.mark.story("U1070")
+@pytest.mark.story("U1071")
 def test_mark_all_skips_two_characters_and_other_table(club, session, game_master, gm2, login):
     other = SessionTable.objects.create(session=session, gm=gm2)
     _player(club, session, "a@example.com", "Many1", "Many2")
@@ -265,7 +265,7 @@ def test_mark_all_skips_two_characters_and_other_table(club, session, game_maste
     assert response.content.decode().count("No character named") == 1
 
 
-@pytest.mark.story("U1070")
+@pytest.mark.story("U1071")
 def test_mark_all_ticks_the_living_character(club, session, game_master, login):
     _, (alive, dead) = _player(club, session, "a@example.com", "Alive", "Dead")
     dead.died_on = timezone.now().date()
@@ -274,7 +274,7 @@ def test_mark_all_ticks_the_living_character(club, session, game_master, login):
     assert _ticked(response) == {str(alive.pk)}
 
 
-@pytest.mark.story("U1070")
+@pytest.mark.story("U1071")
 def test_empty_save_asks_then_confirm_saves(club, session, gm2, login, table_for):
     _, (c,) = _player(club, session, "a@example.com", "Solo")
     client = login(gm2)
@@ -288,7 +288,7 @@ def test_empty_save_asks_then_confirm_saves(club, session, gm2, login, table_for
     assert SessionAttendance.objects.filter(character=c, played=False).exists()
 
 
-@pytest.mark.story("U1070")
+@pytest.mark.story("U1071")
 def test_clearing_saved_players_does_not_ask(club, session, game_master, login):
     member, (c,) = _player(club, session, "a@example.com", "Solo")
     client = login(game_master)
