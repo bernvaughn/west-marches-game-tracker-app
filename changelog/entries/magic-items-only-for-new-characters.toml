@@ -1,0 +1,3 @@
+summary = "Levelling up in play no longer asks for magic starting items or locks the shop. Only a character made above level 1 gets them."
+audience = "everyone"
+stories = ["U1069"]
