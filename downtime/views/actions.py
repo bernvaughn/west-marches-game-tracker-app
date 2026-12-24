@@ -57,6 +57,7 @@ def _form_view(request, action):
                 limit_message = exc.message
                 valid.append(False)
         if all(valid):
+            form.instance.is_starter = False
             saved = form.save()
             if entries is not None:
                 entries.instance = saved
