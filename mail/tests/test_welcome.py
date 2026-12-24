@@ -3,7 +3,6 @@
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth.password_validation import password_validators_help_text_html
 from django.urls import reverse
 from django.utils import timezone
 
@@ -350,7 +349,8 @@ class TestWelcomeSetPasswordView:
         )
         assert response.status_code == 200
         content = response.content.decode()
-        assert "used recently" in content.lower() or "reused" in content.lower()
+        assert "Not one of your last 5 passwords." in content
+        assert "Not met" in content
 
     def test_post_rejects_too_short_password(self, client, test_user, test_club):
         """POST rejects password shorter than 8 characters (Aa1!)."""
@@ -427,7 +427,8 @@ class TestWelcomeSetPasswordView:
         # Token should not be consumed
         assert peek(raw, "welcome") is not None
         # Should contain similarity error
-        assert "similar" in content.lower()
+        assert "Not too close to your email or name." in content
+        assert "Not met" in content
 
     def test_post_shows_each_message_once(self, client, test_user, test_club):
         """Multiple validation failures show each message once."""
@@ -443,23 +444,11 @@ class TestWelcomeSetPasswordView:
         )
         assert response.status_code == 200
         content = response.content.decode()
-        # The rules list names the same rules; count only the error text.
-        content = content.replace(str(password_validators_help_text_html()), "")
         # Token should not be consumed
         assert peek(raw, "welcome") is not None
-        # Each error message should appear only once
-        too_short_count = content.lower().count("too short")
-        if too_short_count == 0:
-            too_short_count = content.lower().count("at least 8")
-        assert too_short_count <= 1
-        common_count = content.lower().count("too common")
-        if common_count == 0:
-            common_count = content.lower().count("common")
-        assert common_count <= 1
-        numeric_count = content.lower().count("entirely numeric")
-        if numeric_count == 0:
-            numeric_count = content.lower().count("number") + content.lower().count("digit")
-        assert numeric_count <= 1
+        # One summary line, and each rule shown once
+        assert content.count("does not meet the rules marked Not met") == 1
+        assert content.count("At least 8 characters.") == 1
 
     def test_post_strong_password_works(self, client, test_user, test_club):
         """Strong password still works and resets successfully."""
@@ -515,7 +504,8 @@ class TestWelcomeSetPasswordView:
             )
             assert response.status_code == 200
             content = response.content.decode()
-            assert "used recently" in content.lower() or "reused" in content.lower()
+            assert "Not one of your last 5 passwords." in content
+            assert "Not met" in content
             # Token should not be consumed
             assert peek(raw, "welcome") is not None
 
@@ -955,6 +945,22 @@ def test_welcome_page_lists_password_rules(client, test_user, test_club):
     raw = issue("welcome", test_user, club=test_club)
     response = client.get(reverse("mail_public:welcome_set_password", args=[raw]))
     body = response.content.decode()
-    assert str(password_validators_help_text_html()) in body
+    assert "At least 8 characters." in body
+    assert "At least one uppercase letter." in body
+    assert "Not met" not in body
     assert 'aria-describedby="id_password_helptext"' in body
     assert 'id="id_password_helptext"' in body
+
+
+@pytest.mark.story("U1375")
+def test_welcome_weak_password_marks_failed_rules(client, test_user, test_club):
+    raw = issue("welcome", test_user, club=test_club)
+    response = client.post(
+        reverse("mail_public:welcome_set_password", args=[raw]),
+        {"password": "abcdefgh", "confirm": "abcdefgh"},
+    )
+    body = response.content.decode()
+    assert "Not met" in body
+    assert "Met" in body
+    assert "does not meet the rules marked Not met" in body
+    assert 'aria-describedby="id_password_helptext"' in body

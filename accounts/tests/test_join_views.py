@@ -267,7 +267,8 @@ def test_weak_password_errors_look_the_same_for_both_cases(club, club_admin):
         response = sign_up_post(Client(), link.token, email, password="Password1")
         assert response.status_code == 200
         body = response.content.decode()
-        assert "Password must contain at least one special character." in body
+        assert "At least one special character." in body
+        assert "Not met" in body
         assert "already have an account" not in body.lower().replace(
             "already have an account? sign in", ""
         )
@@ -289,7 +290,9 @@ def test_sign_up_weak_password_and_mismatch(club, club_admin):
         },
     )
     assert response.status_code == 200
-    assert "Password must contain at least one special character." in response.content.decode()
+    body = response.content.decode()
+    assert "At least one special character." in body
+    assert "Not met" in body
     assert not User.objects.filter(email="weak@example.com").exists()
 
     response = client.post(
@@ -476,21 +479,13 @@ def test_join_pages_keep_club_name(club, club_admin, player, login):
 
 @pytest.mark.story("U925")
 def test_new_account_page_lists_password_rules_first(club, club_admin):
-    from django.contrib.auth.password_validation import (
-        get_default_password_validators,
-        password_validators_help_text_html,
-    )
-
-    from accounts.passwords import PasswordHistoryValidator
-
     link = make_link(club, club_admin)
     response = Client().get(new_account_url(link.token))
     assert response.status_code == 200
     body = response.content.decode()
-    shown = [
-        v for v in get_default_password_validators() if not isinstance(v, PasswordHistoryValidator)
-    ]
-    assert str(password_validators_help_text_html(shown)) in body
+    assert "At least 8 characters." in body
+    assert "At least one uppercase letter." in body
+    assert "Not met" not in body
     assert "last 5 passwords" not in body
     assert 'aria-describedby="id_password1_helptext"' in body
 
