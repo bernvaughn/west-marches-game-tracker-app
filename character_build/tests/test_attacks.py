@@ -1,7 +1,9 @@
 import pytest
 
 from character_build.attacks import attack_rows
-from items.models import Item, ItemTag
+from character_options.effects import normalize
+from character_options.models import CharacterClass, OptionFeature, Species
+from items.models import Enchantment, Item, ItemTag
 from ledger.services import Line, record
 
 pytestmark = [pytest.mark.story("U837"), pytest.mark.django_db]
@@ -198,3 +200,112 @@ def test_query_count_is_flat(club, hero, django_assert_max_num_queries):
         rows = attack_rows(hero)
     assert len(rows) == 3
     assert len(three) <= len(one)
+
+
+def _trainer(club, hero, effects, **kw):
+    fighter = CharacterClass.objects.create(club=club, name="Trainer")
+    OptionFeature.objects.create(
+        club=club,
+        character_class=fighter,
+        name=kw.pop("name", "Weapon training"),
+        level=1,
+        effects=normalize(effects),
+    )
+    hero.class_option = fighter
+    hero.save()
+    return fighter
+
+
+def _weapon(club, name, category, properties="", **fields):
+    return make(
+        club,
+        name,
+        weapon_category=category,
+        damage_dice="1d8",
+        damage_type="slashing",
+        weapon_properties=properties,
+        **fields,
+    )
+
+
+def test_attack_effect_adds_to_ranged_rows_only(club, hero):
+    _trainer(club, hero, [{"target": "attack", "key": "ranged", "amount": "fixed", "value": 2}])
+    hero.dexterity = 16
+    hero.save()
+    give(hero, _weapon(club, "Longbow", "martial_ranged", "ammunition"))
+    give(hero, longsword(club))
+    rows = {row.name: row for row in attack_rows(hero)}
+    assert rows["Longbow"].bonus == 3 + 2 + 2
+    assert rows["Longbow"].working == "Dexterity +3, proficiency +2, Weapon training +2"
+    assert rows["Longsword"].bonus == 5
+
+
+def test_untrained_weapon_has_no_proficiency(club, hero):
+    _trainer(club, hero, [{"target": "weapon_training", "key": "simple", "amount": "proficient"}])
+    give(hero, longsword(club))
+    give(hero, _weapon(club, "Club", "simple_melee"))
+    rows = {row.name: row for row in attack_rows(hero)}
+    assert rows["Longsword"].bonus == 3
+    assert rows["Longsword"].working == "Strength +3, not proficient"
+    assert rows["Club"].bonus == 5
+
+
+def test_finesse_or_light_key(club, hero):
+    _trainer(
+        club,
+        hero,
+        [{"target": "weapon_training", "key": "martial_finesse_or_light", "amount": "proficient"}],
+    )
+    give(hero, _weapon(club, "Rapier", "martial_melee", "finesse"))
+    give(hero, longsword(club))
+    rows = {row.name: row for row in attack_rows(hero)}
+    assert "proficiency +2" in rows["Rapier"].working
+    assert rows["Longsword"].working.endswith("not proficient")
+
+
+def test_name_key_covers_an_enchanted_item(club, hero):
+    _trainer(
+        club, hero, [{"target": "weapon_training", "key": "longsword", "amount": "proficient"}]
+    )
+    base = longsword(club)
+    enchantment = Enchantment.objects.create(club=club, name_pattern="Flame {base}")
+    magic = _weapon(
+        club, "Flame Longsword", "martial_melee", base_item=base, enchantment=enchantment
+    )
+    give(hero, magic)
+    (row,) = attack_rows(hero)
+    assert "proficiency +2" in row.working
+
+
+def test_no_class_training_keeps_old_rule(club, hero):
+    fighter = CharacterClass.objects.create(club=club, name="Custom")
+    hero.class_option = fighter
+    hero.save()
+    OptionFeature.objects.create(
+        club=club,
+        character_class=fighter,
+        name="Other",
+        level=1,
+        effects=normalize([{"target": "attack", "key": "melee", "amount": "fixed", "value": 1}]),
+    )
+    give(hero, longsword(club))
+    (row,) = attack_rows(hero)
+    assert row.working == "Strength +3, proficiency +2, Other +1"
+
+
+def test_species_training_does_not_switch_off_proficiency(club, hero):
+    species = Species.objects.create(club=club, name="Elf")
+    OptionFeature.objects.create(
+        club=club,
+        species=species,
+        name="Elf Weapon Training",
+        level=1,
+        effects=normalize(
+            [{"target": "weapon_training", "key": "longsword", "amount": "proficient"}]
+        ),
+    )
+    hero.species_option = species
+    hero.save()
+    give(hero, _weapon(club, "Club", "simple_melee"))
+    (row,) = attack_rows(hero)
+    assert row.working == "Strength +3, proficiency +2"
