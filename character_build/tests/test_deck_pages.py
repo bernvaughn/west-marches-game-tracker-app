@@ -1,11 +1,14 @@
 """Tests for the deck pages: one choice card at a time."""
 
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
 from character_build import deck
-from character_build.models import CharacterChoice, DeferredChoice
+from character_build.models import CharacterChoice, CharacterChoiceChange, DeferredChoice
+from character_build.tests.test_deck_hand import one_pick  # noqa: F401
 from character_options.models import CharacterClass, OptionFeature
 
 
@@ -171,3 +174,72 @@ def test_long_page_links_to_deck(club, character, player, login, setup):
     html = login(player).get(_u("choices", club, character)).content.decode()
     assert "One at a time" in html
     assert _u("choices_deck", club, character) in html
+
+
+@pytest.fixture
+def single_pick(one_pick):  # noqa: F811
+    return one_pick
+
+
+def _done_card(club, character, player, feature, key="history"):
+    from character_build import choices
+
+    membership = character.owner
+    choices.record_pick(character, feature, 0, key, "", membership)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1063")
+def test_change_a_saved_pick_from_the_deck(club, character, player, login, single_pick):
+    _done_card(club, character, player, single_pick)
+    card_url = _u("choices_card", club, character, single_pick.pk)
+    client = login(player)
+    assert "Change this pick" in client.get(card_url).content.decode()
+    resp = client.post(card_url, {"change": "1"})
+    assert resp.status_code == 302
+    assert resp.url.endswith("?was=history")
+    assert not CharacterChoice.objects.exists()
+    assert CharacterChoiceChange.objects.filter(action="cleared").exists()
+    html = client.get(resp.url).content.decode()
+    assert 'value="history"' in html
+    assert "checked" in html.split('value="history"')[1].split(">")[0]
+    pick_url = _u("choices_pick", club, character, single_pick.pk)
+    assert client.post(pick_url, {f"pick-{single_pick.pk}-0-value": "athletics"}).status_code == 302
+    assert CharacterChoice.objects.get().skill == "athletics"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1063")
+def test_change_is_refused_past_the_undo_window(
+    club, character, player, game_master, login, single_pick
+):
+    _done_card(club, character, player, single_pick)
+    CharacterChoice.objects.update(chosen_at=timezone.now() - timedelta(hours=25))
+    card_url = _u("choices_card", club, character, single_pick.pk)
+    client = login(player)
+    assert "Change this pick" not in client.get(card_url).content.decode()
+    assert client.post(card_url, {"change": "1"}).status_code == 403
+    assert CharacterChoice.objects.count() == 1
+    assert "Change this pick" in login(game_master).get(card_url).content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1063")
+def test_dead_character_has_no_change_button(club, character, player, login, single_pick):
+    _done_card(club, character, player, single_pick)
+    character.died_on = timezone.localdate()
+    character.save()
+    client = login(player)
+    card_url = _u("choices_card", club, character, single_pick.pk)
+    assert "Change this pick" not in client.get(card_url).content.decode()
+    assert client.post(card_url, {"change": "1"}).status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U938")
+def test_done_page_with_open_cards_goes_to_the_first_open_card(
+    club, character, player, login, setup
+):
+    resp = login(player).get(_u("choices_done", club, character))
+    assert resp.status_code == 302
+    assert resp.url == _u("choices_card", club, character, setup["skills"].pk)

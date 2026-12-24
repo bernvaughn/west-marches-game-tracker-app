@@ -8,6 +8,7 @@ from character_build.models import CharacterChoice
 from character_build.tests import effect_factories as factories
 from character_build.tests.test_deck_hand import (
     _pick_url,
+    _u,
     one_pick,  # noqa: F401
     skills,  # noqa: F401
 )
@@ -142,3 +143,50 @@ def test_pick_with_parts_shows_live_status(
         finally:
             browser.close()
     assert not CharacterChoice.objects.exists()
+
+
+def test_long_name_no_sideways_scroll_and_big_controls(
+    transactional_db, live_server, club, character, player, login
+):
+    from playwright.sync_api import expect, sync_playwright
+
+    from character_options.models import CharacterClass, FeatureOption, OptionFeature
+
+    cls = CharacterClass.objects.create(club=club, name="Fighter")
+    feature = OptionFeature.objects.create(
+        club=club, character_class=cls, name="Style", level=1, choice_kind="option", choice_count=1
+    )
+    long_name = "Q" * 60
+    FeatureOption.objects.create(feature=feature, name=long_name)
+    FeatureOption.objects.create(feature=feature, name="Archery")
+    character.class_option = cls
+    character.level = 1
+    character.save()
+    session_id = login(player).cookies["sessionid"].value
+    card_path = _u("choices_card", club, character, feature.pk)
+    pick_path = _pick_url(club, character, feature)
+    done_path = _u("choices_done", club, character)
+
+    def tall(locator):
+        assert locator.bounding_box()["height"] >= 44
+
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, session_id, 320, pick_path)
+        try:
+            assert page.evaluate("document.documentElement.scrollWidth") <= 320
+            tall(page.get_by_role("link", name="Back", exact=True))
+            tall(page.get_by_role("link", name="Back to the card"))
+            _card(page, long_name[:10]).click()
+            page.locator("[data-hand-submit]").click()
+            page.wait_for_url("**/choices/cards/done/")
+            assert page.evaluate("document.documentElement.scrollWidth") <= 320
+            page.goto(live_server.url + card_path)
+            assert page.evaluate("document.documentElement.scrollWidth") <= 320
+            tall(page.get_by_role("link", name="See all choices").first)
+            expect(page.get_by_role("button", name="Change this pick")).to_be_visible()
+            tall(page.get_by_role("button", name="Change this pick"))
+            page.goto(live_server.url + done_path)
+            assert page.evaluate("document.documentElement.scrollWidth") <= 320
+        finally:
+            browser.close()
+    assert CharacterChoice.objects.get().option.name == long_name

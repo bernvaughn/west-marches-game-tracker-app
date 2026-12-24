@@ -2,6 +2,7 @@
 
 import re
 from functools import partial
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -17,7 +18,7 @@ from player_characters import life, setup
 from player_characters.access import require_inventory_access
 from player_characters.models import Character
 
-from . import choices, deck, option_cards, undo, views_choices
+from . import choices, deck, forms_corrections, option_cards, undo, views_choices
 from .build import load_build
 from .forms_choices import PartsForm
 from .forms_deck import HandForm
@@ -64,6 +65,25 @@ def _count_text(card):
     if left < total:
         return f"Pick {left} more"
     return f"Pick {left}"
+
+
+def _change_picks(state, current):
+    """Return (slot, pick) for each saved pick on a card."""
+    picks = [(s.slot, s.pick) for s in current.slots if s.pick is not None]
+    parts = state.parts_slots.get(current.feature.pk)
+    if parts is not None and not picks:
+        picks.append((0, parts))
+    return picks
+
+
+def _can_change(request, character, can_pick, state, current):
+    """Return the picks to clear when the player may change this card, else []."""
+    if not can_pick or current.state != "done":
+        return []
+    picks = _change_picks(state, current)
+    if picks and all(undo.can_undo(request.user, character, p) for _, p in picks):
+        return picks
+    return []
 
 
 def _segments(cards, position):
@@ -136,6 +156,8 @@ def card(request, club_slug, pk, feature_pk):
                 if item.feature.pk == feature_pk:
                     choices.restore_pick(character, item.feature, item.slot)
             return redirect(_url(request, "choices_card", character, feature_pk))
+        if "change" in request.POST:
+            return _change(request, character, feature_pk)
         return HttpResponse("Unknown action.", status=400, content_type="text/plain")
     ctx = {
         **_header(request, character),
@@ -157,9 +179,30 @@ def card(request, club_slug, pk, feature_pk):
         ),
         "pick_url": _url(request, "choices_pick", character, feature_pk),
         "can_pick": can_pick,
+        "can_change": bool(_can_change(request, character, can_pick, state, current)),
         "block_reason": "" if can_pick else life.act_block_reason(character),
     }
     return render(request, "character_build/choices_deck.html", ctx)
+
+
+def _change(request, character, feature_pk):
+    """Clear the saved picks of a done card and reopen it with those picks ticked."""
+    membership = getattr(request, "membership", None)
+    with transaction.atomic():
+        Character.objects.select_for_update().get(pk=character.pk)
+        state, cards = _deck(character)
+        _, current = _find(cards, feature_pk)
+        if current.state != "done":
+            return redirect(_url(request, "choices_card", character, feature_pk))
+        picks = _can_change(request, character, True, state, current)
+        if not picks:
+            raise PermissionDenied
+        was = [forms_corrections.pick_key(p) or str(p.weapon_id or "") for _, p in picks]
+        for slot, _ in picks:
+            choices.clear_pick(character, current.feature, slot, by=membership)
+    messages.success(request, "Choose again. Your saved pick is selected.")
+    query = urlencode([("was", key) for key in was if key])
+    return redirect(_url(request, "choices_pick", character, feature_pk) + f"?{query}")
 
 
 class _HandError(Exception):
@@ -292,8 +335,13 @@ def _render_hand(
     current = cards[position]
     feature = current.feature
     prefix = _hand_prefix(current)
-    keys = posted.getlist(f"{prefix}-value") if posted is not None else []
+    if posted is not None:
+        keys = posted.getlist(f"{prefix}-value")
+    else:
+        keys = request.GET.getlist("was")
     keys = [k for k in keys if k in {o.key for o in options}]
+    if posted is None:
+        keys = keys[: len(current.open_slots)]
     blocks = _hand_blocks(character, state, current, keys, posted, previewing or errors)
     names = {o.key: o.name for o in options}
     for block in blocks:
@@ -483,6 +531,9 @@ def done(request, club_slug, pk):
     """Show the end page."""
     character, _ = _context(request, pk)
     state, cards = _deck(character)
+    for card in cards:
+        if card.state == "open":
+            return redirect(_url(request, "choices_card", character, card.feature.pk))
     piles = _piles(request, character, state, cards)
     ctx = {**_header(request, character), "piles": piles, "aside_count": len(piles["aside"])}
     return render(request, "character_build/choices_done.html", ctx)

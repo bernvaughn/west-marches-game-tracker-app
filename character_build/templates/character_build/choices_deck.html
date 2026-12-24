@@ -14,8 +14,8 @@
   {% include "components/choice_deck_card.html" with source=card.source_name name=card.feature.name line=card.plain_line count_text=count_text heading_id="deck-card-heading" heading_hint=deck_hint %}
   </div>
   <p class="d-flex gap-3">
-    {% if back_url %}<a href="{{ back_url }}" data-wm-deck-back>Back</a>{% endif %}
-    {% if next_url %}<a href="{{ next_url }}" data-wm-deck-next>Next</a>{% endif %}
+    {% if back_url %}<a class="wm-deck-link" href="{{ back_url }}" data-wm-deck-back>Back</a>{% endif %}
+    {% if next_url %}<a class="wm-deck-link" href="{{ next_url }}" data-wm-deck-next>Next</a>{% endif %}
   </p>
   <div class="wm-choice-piles">
     <div class="wm-choice-pile">
@@ -31,7 +31,7 @@
       </div>
     </div>
   </div>
-  <p><a href="{{ long_url }}">See all choices</a></p>
+  <p><a class="wm-deck-link" href="{{ long_url }}">See all choices</a></p>
   {% if can_pick %}
   <form method="post" data-wm-deck-form>
     {% csrf_token %}
@@ -42,6 +42,9 @@
     {% elif card.state == "aside" %}
     <button type="submit" name="restore" value="1" class="btn btn-outline-secondary">Put back</button>
     <a class="btn btn-primary" href="{{ pick_url }}">Open this card</a>
+    {% elif can_change %}
+    <button type="submit" name="change" value="1" class="btn btn-primary">Change this pick</button>
+    <a class="btn btn-outline-secondary" href="{{ long_url }}">See all choices</a>
     {% else %}
     <a class="btn btn-primary" href="{{ long_url }}">See all choices</a>
     {% endif %}

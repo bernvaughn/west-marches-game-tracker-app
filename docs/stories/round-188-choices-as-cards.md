@@ -69,3 +69,7 @@ The Choices page becomes a deck of cards with hands of options and stacks for lo
 **U949 Short animations for choice cards.** As a player, I want to see short animations when I pick and move, so that the page feels alive. *(character_build)*
 - Picking a card and moving between cards have short animations.
 - With reduced motion on, nothing moves.
+
+**U1063 Change a saved pick from the deck.** As a player, I want to change a saved pick from its card, so that I need not leave the deck to change my mind. *(character_build)*
+- A done card shows "Change this pick" when I may undo every saved pick on it. The button clears them and opens the pick page with them selected.
+- Long option names break inside the cards and pick pages, and the deck controls are 44px tall.
