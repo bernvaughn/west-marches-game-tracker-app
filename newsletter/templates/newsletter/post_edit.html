@@ -10,9 +10,21 @@
     {% csrf_token %}
 
     <div class="mb-3">
-        <label for="recap">Session Recap</label>
+        <label for="recap">{% if table_recaps %}Club table recap{% else %}Session Recap{% endif %}</label>
         {{ recap_form.recap }}
     </div>
+    {% if table_recaps %}
+    <div class="mb-3">
+        <p class="form-text">Each table's recap appears in the issue under its GM's name.</p>
+        {% for r in table_recaps %}
+        <div class="mb-2">
+            <strong>{{ r.label }}{% if r.gm_name %} ({{ r.gm_name }}){% endif %}</strong>
+            <a href="{{ r.edit_url }}">Edit</a>
+            <div class="text-body-secondary">{{ r.text|linebreaksbr }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
 
     <div class="mb-3">
         <label for="custom_lines">Custom Lines (max 20, max 300 chars each)</label>

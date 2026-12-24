@@ -205,3 +205,40 @@ def test_table_of_another_session_is_404(login, club, session, two, game_master)
     )
     foreign = SessionTable.objects.create(session=other, name="Elsewhere")
     assert login(game_master).get(url(club, session, foreign)).status_code == 404
+
+
+def _wrap_a(login, club, session, two, game_master, **extra):
+    ta, tb, a, b = two
+    client = login(game_master)
+    resp = client.post(url(club, session, ta), post_data(ta, [a], "t1", **extra), follow=True)
+    return resp
+
+
+def test_summary_says_one_downtime_point_and_converts_coins(login, club, session, two, game_master):
+    a = two[2]
+    resp = _wrap_a(
+        login,
+        club,
+        session,
+        two,
+        game_master,
+        **{f"c{a.pk}-points": "1", f"c{a.pk}-coins_gp": "10"},
+    )
+    html = resp.content.decode()
+    assert "1 downtime point" in html
+    assert "1 downtime points" not in html
+    assert "10 <abbr" in html or "10 gp" in html
+    assert " cp" not in html.split("Wrapped up", 1)[1].split("Back to the session", 1)[0]
+
+
+def test_message_names_the_table_when_several(login, club, session, two, game_master):
+    resp = _wrap_a(login, club, session, two, game_master)
+    msgs = [str(m) for m in resp.context["messages"]]
+    assert "Crypt wrapped up." in msgs
+
+
+def test_message_for_one_table_is_unchanged(login, club, session, game_master, player):
+    ta = default_table(session)
+    a = _seat(club, session, ta, player, "Aria")
+    resp = login(game_master).post(url(club, session, ta), post_data(ta, [a], "t1"), follow=True)
+    assert "Session wrapped up." in [str(m) for m in resp.context["messages"]]
