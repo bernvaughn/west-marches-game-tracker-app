@@ -154,7 +154,8 @@ def test_feat_and_option_choices():
     ]
     warlock = {f.name: f for f in _cls("Warlock").features}
     inv = warlock["Eldritch Invocations"]
-    assert (inv.level, inv.choice_kind, inv.choice_count, len(inv.options)) == (2, "option", 2, 32)
+    assert (inv.level, inv.choice_kind, inv.choice_count, len(inv.options)) == (2, "option", 0, 32)
+    assert inv.choice_count_kind == "table"
     boon = warlock["Pact Boon"]
     assert (boon.level, boon.choice_count, len(boon.options)) == (3, 1, 3)
     ancestor = _cls("Sorcerer").subclasses[0].features[0]

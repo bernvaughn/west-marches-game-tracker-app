@@ -1222,6 +1222,10 @@ Next round: 279
 | U1094 | Every group of a long pick shows at once | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1095 | Each group has a heading with its name and count | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1096 | Search still filters across groups | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
+| U1104 | A warlock gets invocation picks by level | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
+| U1105 | An existing club's invocation row follows the table after catch-up | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
+| U1106 | A club's edited invocation row stays as it is | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
+| U1107 | A wizard's spells step says what the site tracks | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
 | U1109 | A card says what I pick | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1110 | The ability rows are labelled | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1111 | I see the ability result | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
@@ -1246,10 +1250,18 @@ Next round: 279
 | U1135 | The proposer reads their own proposed change and hears the decision | [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md) |
 | U1136 | A stall does not list items that cannot be sold | [round-234-stall-item-rules.md](round-234-stall-item-rules.md) |
 | U1137 | A club admin approves a proposed quest from a readable preview | [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md) |
+| U1365 | Confirming in the browser I signed up in signs me in | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
+| U1366 | The join page says where my request is | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
+| U1367 | Join text follows the link's approval setting | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
+| U1368 | The join page counts real players | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1370 | Setting a password from a welcome email signs me in | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1371 | A site admin still meets two-factor after the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1373 | A locked character cannot open a stall | [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md) |
+| U1380 | The new club form has a Plan choice | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
+| U1381 | An existing owner's plan starts in the field and can change | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
+| U1382 | The plan is set before starter content | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
+| U1383 | Club created and the room refusal link to Accounts | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
 | U1390 | A new club is created with at most half the queries | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1391 | The Create club button says it is working | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 
@@ -1491,6 +1503,7 @@ Next round: 279
 - [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md): Round 220: Mark everyone ticks a player's only character (2026-12-24)
 - [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md): Round 221: A waiting table update names who can review it (2026-12-24)
 - [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md): Round 223: The pick hand shows every group (2026-12-24)
+- [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md): Round 225: Warlock invocations follow the level table (2026-12-24)
 - [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md): Round 226: Clearer choice cards (2026-12-24)
 - [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md): Round 227: Late joiners know their starting level (2026-12-24)
 - [round-229-ability-scores-left.md](round-229-ability-scores-left.md): Round 229: Small set-up points (2026-12-24)
@@ -1501,8 +1514,10 @@ Next round: 279
 - [round-234-stall-item-rules.md](round-234-stall-item-rules.md): Round 234: Stalls refuse items that cannot be sold (2026-12-24)
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
 - [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
+- [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md): Round 275: The stall switch respects a locked inventory (2026-12-24)
+- [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md): Round 276: The site admin picks the plan on the new club form (2026-12-24)
 - [round-278-club-creation-speed.md](round-278-club-creation-speed.md): Round 278: Creating a club is fast (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

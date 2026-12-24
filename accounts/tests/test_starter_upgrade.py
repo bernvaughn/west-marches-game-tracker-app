@@ -84,3 +84,37 @@ def test_transfer_of_club_without_pieces_seeds_nothing(calls):
     transfers.accept(t, receiver)
     assert not club.starter_pieces.exists()
     assert calls == []
+
+
+def _create_club(client, **over):
+    data = {
+        "name": "Club P",
+        "admin_email": "owner@example.com",
+        "admin_display_name": "Olive",
+        "timezone": "UTC",
+        "sign_in": "password",
+    }
+    data.update(over)
+    return client.post(reverse("site_club_new"), data)
+
+
+@pytest.mark.story("U1382")
+def test_new_owner_on_plus_has_no_pending_pieces(login, site_admin):
+    _create_club(login(site_admin), plan="plus")
+    club = Club.objects.get(slug="club-p")
+    assert club.owner.plan == "plus"
+    assert "pending" not in _statuses(club).values()
+
+
+@pytest.mark.story("U1381")
+def test_new_club_with_plus_seeds_owners_other_clubs(login, site_admin):
+    old = _free_club()
+    assert _statuses(old)["quest"] == "pending"
+    _create_club(
+        login(site_admin),
+        admin_email=old.owner.email,
+        plan="plus",
+        confirm_existing="1",
+        confirm_plan="1",
+    )
+    assert set(_statuses(old).values()) == {"seeded"}
