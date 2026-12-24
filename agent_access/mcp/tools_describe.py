@@ -148,7 +148,7 @@ def _effects_rule() -> str:
         f"cap is {effect_rules.CAP_MIN} to {effect_rules.CAP_MAX}, only on an ability. "
         f"condition is one of: {conditions}. "
         "An id fills in when left out. proficient and expertise grant a proficiency: "
-        "proficient works on a skill or a save, expertise on a skill only. "
+        "proficient works on a skill, a save or weapon_training, expertise on a skill only. "
         "advantage gives advantage on initiative rolls. It works on initiative only, has "
         "value 0 and adds no number. A condition other than always shows the line and "
         "gives no advantage. "
@@ -181,6 +181,13 @@ def _effects_rule() -> str:
         f"{effect_rules.TEMP_HP_FIXED_MAX}. The sheet shows the worked number, and the play "
         "copy gets a Gain button that keeps the higher temp HP. "
         'Example, Shifting: {"target":"temp_hp","amount":"proficiency_times","value":2}. '
+        "The target attack takes the key melee or ranged, the amount fixed and condition "
+        "always. It adds to the attack rows of those weapons. Example, Archery: "
+        '{"target":"attack","key":"ranged","amount":"fixed","value":2}. '
+        "The target weapon_training takes a weapon key, the amount proficient and condition "
+        "always. When the starting class has one, only the listed weapons get the proficiency "
+        'bonus on an attack row. Example: {"target":"weapon_training","key":"martial",'
+        '"amount":"proficient","value":0}. '
         "get_character build.sheet_numbers shows the worked numbers, and "
         "build.pending_parts lists choices still to make. "
         "Passive Perception is 10 + the worked Perception skill, so a Perception skill "
