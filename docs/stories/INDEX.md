@@ -1211,6 +1211,7 @@ Next round: 230
 | U1067 | Escape closes the pop-up while its form sends | [round-216-modal-escape-and-focus.md](round-216-modal-escape-and-focus.md) |
 | U1068 | A pop-up opens again after I close it | [round-217-modal-reopens-after-close.md](round-217-modal-reopens-after-close.md) |
 | U1069 | Levelling up does not lock my shop | [round-218-level-up-keeps-the-shop.md](round-218-level-up-keeps-the-shop.md) |
+| U1070 | A refusal says who can open the page | [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md) |
 | U1124 | Each score list says how many are left | [round-229-ability-scores-left.md](round-229-ability-scores-left.md) |
 | U1125 | The page refuses a number used too often | [round-229-ability-scores-left.md](round-229-ability-scores-left.md) |
 | U1126 | Save and continue stays in reach on the preview | [round-229-ability-scores-left.md](round-229-ability-scores-left.md) |
@@ -1451,6 +1452,7 @@ Next round: 230
 - [round-216-modal-escape-and-focus.md](round-216-modal-escape-and-focus.md): Round 216: Escape and focus in the shared pop-up (2026-12-24)
 - [round-217-modal-reopens-after-close.md](round-217-modal-reopens-after-close.md): Round 217: Shared pop-up opens again after it closes (2026-12-24)
 - [round-218-level-up-keeps-the-shop.md](round-218-level-up-keeps-the-shop.md): Round 218: Levelling up keeps the shop open (2026-12-24)
+- [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md): Round 219: Refusals name who can open the page (2026-12-24)
 - [round-229-ability-scores-left.md](round-229-ability-scores-left.md): Round 229: Small set-up points (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
