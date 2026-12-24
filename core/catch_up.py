@@ -334,6 +334,13 @@ ENTRIES = (
         "Good first pick on the SRD Human Versatile and Epic Boon choices",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_archery",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Ranged attack bonus on SRD Archery",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)
