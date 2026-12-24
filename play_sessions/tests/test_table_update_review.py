@@ -294,3 +294,9 @@ def test_source_is_registered():
 
     assert _sources["table_updates"] is SOURCE
     assert review_inbox.register(SOURCE) is SOURCE
+
+
+def test_proposed_characters_render_first(club, game_master, login, update, chars):
+    body = login(game_master).get(url(club, update)).content.decode()
+    assert body.index("Aria") < body.index("Gus")
+    assert 'data-wm-short="Approve"' in body
