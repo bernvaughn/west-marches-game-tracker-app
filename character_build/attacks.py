@@ -106,16 +106,20 @@ def _row(item, scores, proficiency, edition, training, attack_effects):
 
 
 def _training_keys(character, state):
-    """Return the weapon training keys of the starting class, or None without any."""
+    """Return every weapon training key of the build, or None.
+
+    Training turns on only when the starting class has a weapon training effect.
+    Once on, keys from species, feats, options and added classes count too.
+    """
     class_id = character.class_option_id
     if class_id is None:
         return None
     found = [
-        key
-        for source, _effect, key in numbers.target_effects(state, "weapon_training")
-        if source.class_id == class_id
+        (source, key) for source, _effect, key in numbers.target_effects(state, "weapon_training")
     ]
-    return set(found) if found else None
+    if not any(source.class_id == class_id for source, _key in found):
+        return None
+    return {key for _source, key in found if key is not None}
 
 
 def attack_rows(character, *, build=None):

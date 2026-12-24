@@ -42,6 +42,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Walking speed on SRD species | 2026-12-20 (U831) | `seed_srd_features --all --apply` | `srd_species_speeds` |
 | Size on SRD species | 2026-12-21 (U846) | `seed_srd_features --all --apply` | `srd_species_sizes` |
 | Weapon mastery choices on SRD Weapon Mastery features | 2026-12-21 (U857) | `seed_srd_features --all --apply` | `srd_weapon_mastery` |
+| Weapon training on SRD multiclass traits (both editions) and 2014 Dwarven Combat Training and High Elf weapon training | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_multiclass_weapon_training` |
 | SRD 5.2.1 spells with their full text and classes | 2026-12-19 (U750) | `seed_srd_spells --all --apply` | `srd_spells` |
 | Spellcasting ability and caster type on the SRD Spellcasting and Pact Magic features (both editions) | 2026-12-19 (U751) | `seed_srd_features --all --apply` | `srd_spellcasting` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |

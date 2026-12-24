@@ -5,6 +5,7 @@ from character_options.effects import normalize
 from character_options.models import CharacterClass, OptionFeature, Species
 from items.models import Enchantment, Item, ItemTag
 from ledger.services import Line, record
+from player_characters.models import CharacterAddedClass
 
 pytestmark = [pytest.mark.story("U837"), pytest.mark.django_db]
 
@@ -307,5 +308,43 @@ def test_species_training_does_not_switch_off_proficiency(club, hero):
     hero.species_option = species
     hero.save()
     give(hero, _weapon(club, "Club", "simple_melee"))
+    (row,) = attack_rows(hero)
+    assert row.working == "Strength +3, proficiency +2"
+
+
+def test_species_key_counts_once_class_trains(club, hero):
+    _trainer(club, hero, [{"target": "weapon_training", "key": "simple", "amount": "proficient"}])
+    species = Species.objects.create(club=club, name="Elf")
+    OptionFeature.objects.create(
+        club=club,
+        species=species,
+        name="Elf Weapon Training",
+        level=1,
+        effects=normalize(
+            [{"target": "weapon_training", "key": "longsword", "amount": "proficient"}]
+        ),
+    )
+    hero.species_option = species
+    hero.save()
+    give(hero, longsword(club))
+    (row,) = attack_rows(hero)
+    assert row.working == "Strength +3, proficiency +2"
+
+
+def test_added_class_key_counts_once_class_trains(club, hero):
+    _trainer(club, hero, [{"target": "weapon_training", "key": "simple", "amount": "proficient"}])
+    other = CharacterClass.objects.create(club=club, name="Added")
+    OptionFeature.objects.create(
+        club=club,
+        character_class=other,
+        name="Multiclass Added Traits",
+        level=1,
+        class_role="added",
+        effects=normalize(
+            [{"target": "weapon_training", "key": "martial", "amount": "proficient"}]
+        ),
+    )
+    CharacterAddedClass.objects.create(character=hero, character_class=other, levels=1, position=1)
+    give(hero, longsword(club))
     (row,) = attack_rows(hero)
     assert row.working == "Strength +3, proficiency +2"

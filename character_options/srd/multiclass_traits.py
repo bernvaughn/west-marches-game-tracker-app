@@ -25,10 +25,18 @@ def _core_skills(srd_class):
     return next(f for f in srd_class.features if f.name.startswith("Core ")).choice_from
 
 
-def _multiclass(cls, text, **choice):
+def _train(*keys):
+    return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
+
+
+def _multiclass(cls, text, effects=(), **choice):
     return SrdClass(
         name=cls,
-        features=(SrdFeature(f"Multiclass {cls} Traits", 1, text, class_role="added", **choice),),
+        features=(
+            SrdFeature(
+                f"Multiclass {cls} Traits", 1, text, class_role="added", effects=effects, **choice
+            ),
+        ),
     )
 
 
@@ -38,6 +46,7 @@ CLASSES = (
     _multiclass(
         "Barbarian",
         "Gain the Hit Point Die, Martial weapons proficiency and Shields training. " + _FEATURES,
+        effects=_train("martial"),
     ),
     _multiclass(
         "Bard",
@@ -59,17 +68,20 @@ CLASSES = (
         "Fighter",
         "Gain the Hit Point Die, Martial weapons proficiency and Light armor, Medium armor and "
         "Shields training. " + _FEATURES,
+        effects=_train("martial"),
     ),
     _multiclass("Monk", "Gain the Hit Point Die. " + _FEATURES),
     _multiclass(
         "Paladin",
         "Gain the Hit Point Die, Martial weapons proficiency and Light armor, Medium armor and "
         "Shields training. " + _FEATURES + _SLOTS,
+        effects=_train("martial"),
     ),
     _multiclass(
         "Ranger",
         "Gain the Hit Point Die, Martial weapons proficiency, one skill from the Ranger skill "
         "list and Light armor, Medium armor and Shields training. " + _FEATURES + _SLOTS,
+        effects=_train("martial"),
         choice_from=_core_skills(RANGER),
         **_SKILL,
     ),
