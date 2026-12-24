@@ -27,6 +27,8 @@ uv run python manage.py migrate
 uv run python manage.py seed_demo
 uv run python manage.py runserver
 ```
+DJANGO_SECURE_SSL_REDIRECT=0 turns off the redirect to https. The dev server cannot serve https, so without it every page answers 301.
+
 
 `DJANGO_DEBUG=1` is required. Without it the app refuses to start, because it wants a real `DJANGO_SECRET_KEY` outside debug mode. The tests set it for you.
 
@@ -39,7 +41,7 @@ Open http://127.0.0.1:8000/ and sign in with a demo login. `seed_demo` prints on
 | `alice@example.com` | Player (Aria Windrunner) |
 | `bob@example.com` | Player (Borin Stonefist) |
 
-The data lives in `db.sqlite3` in the project folder. Delete it and run `migrate` and `seed_demo` again for a fresh start. Set `DATABASE_PATH` to keep it somewhere else. DJANGO_SECURE_SSL_REDIRECT=0 turns off the redirect to https. The dev server cannot serve https, so without it every page answers 301.
+The data lives in `db.sqlite3` in the project folder. Delete it and run `migrate` and `seed_demo` again for a fresh start. Set `DATABASE_PATH` to keep it somewhere else.
 
 Edited CSS and JS show up without a hard refresh, and local development needs no `collectstatic`.
 
