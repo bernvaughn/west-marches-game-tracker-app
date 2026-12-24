@@ -178,6 +178,51 @@ def test_named_table_is_listed(club, session, game_master, player, character, lo
     assert "Add my table" not in html
 
 
+def test_player_hides_empty_default_when_gm_table_exists(club, session, game_master, player, login):
+    _named_table(session, game_master, "Crypt")
+    html = _detail(login(player), club, session).content.decode()
+    assert "Club table" not in html
+    assert "Crypt" in html
+
+
+def test_player_sees_default_with_seat(club, session, game_master, player, character, login):
+    _named_table(session, game_master, "Crypt")
+    _seat(session, character, tables.default_table(session))
+    html = _detail(login(player), club, session).content.decode()
+    assert "Club table" in html
+    assert "Crypt" in html
+
+
+def test_player_sees_default_with_untabled_seat(
+    club, session, game_master, player, character, login
+):
+    _named_table(session, game_master, "Crypt")
+    _seat(session, character, None)
+    html = _detail(login(player), club, session).content.decode()
+    assert "Club table" in html
+
+
+def test_gm_and_club_admin_see_empty_default(
+    club, session, game_master, club_admin, other_gm, login
+):
+    _named_table(session, other_gm, "Crypt")
+    for user in (game_master, club_admin):
+        html = _detail(login(user), club, session).content.decode()
+        assert "Club table" in html
+        assert "Crypt" in html
+
+
+def test_is_idle_default_true_when_empty_and_other_tables(club, session, game_master):
+    default = tables.default_table(session)
+    other = _named_table(session, game_master, "Crypt")
+    assert tables.is_idle_default(default, [default, other])
+
+
+def test_is_idle_default_false_when_default_is_only_table(club, session):
+    default = tables.default_table(session)
+    assert not tables.is_idle_default(default, [default])
+
+
 def test_runner_sees_links_and_remove(club, session, game_master, other_gm, login):
     table = _named_table(session, game_master)
     html = _detail(login(game_master), club, session).content.decode()
