@@ -14,6 +14,7 @@ from play_sessions.hooks_table_updates import SOURCE
 from play_sessions.models import (
     PlayerRSVP,
     PlaySession,
+    SessionAttendance,
     SessionTable,
     SessionWrapup,
     TableUpdate,
@@ -294,3 +295,75 @@ def test_source_is_registered():
 
     assert _sources["table_updates"] is SOURCE
     assert review_inbox.register(SOURCE) is SOURCE
+
+
+@pytest.fixture
+def mixed(club, session, chars, guest, player, table, game_master):
+    """A Yes, a Maybe and a no-answer character, all named in one update."""
+    mine = Membership.objects.get(user=player, club=club)
+    theirs = Membership.objects.get(user=guest, club=club)
+    maybe_member = Membership.objects.get(user=game_master, club=club)
+    PlayerRSVP.objects.filter(session=session, member=theirs).update(answer="maybe")
+    maybe = chars["gus"]
+    silent = Character.objects.create(club=club, owner=maybe_member, name="Silent")
+    yes = chars["aria"]
+    assert mine
+    payload = {
+        "played": [yes.pk, maybe.pk, silent.pk],
+        "characters": [
+            {"character_id": c.pk, "xp": 150, "points": 2, "coins_cp": 2000}
+            for c in (yes, maybe, silent)
+        ],
+        "recap": "",
+    }
+    update = TableUpdate.objects.create(
+        table=table,
+        source=TableUpdate.Source.AGENT,
+        payload=payload,
+    )
+    return update, (yes, maybe, silent)
+
+
+def _post_all(group):
+    data = {"action": "approve", "recap": ""}
+    for c in group:
+        data[f"c{c.pk}-played"] = "on"
+        data[f"c{c.pk}-xp"] = "150"
+        data[f"c{c.pk}-coins_gp"] = "20"
+        data[f"items_{c.pk}-TOTAL_FORMS"] = "0"
+        data[f"items_{c.pk}-INITIAL_FORMS"] = "0"
+    return data
+
+
+def test_non_yes_characters_are_on_the_review_page(club, game_master, login, mixed):
+    update, group = mixed
+    response = login(game_master).get(url(club, update))
+    body = response.content.decode()
+    for c in group:
+        assert f'data-wrapup-row="{c.pk}"' in body
+    assert body.count("Did not say yes") == 2
+    assert "150 XP each to 3 characters" in response.context["give_text"]
+
+
+def test_approve_rewards_every_named_character(club, game_master, login, mixed, table):
+    update, group = mixed
+    response = login(game_master).post(url(club, update), _post_all(group))
+    assert response.status_code == 302
+    update.refresh_from_db()
+    assert update.status == Status.APPLIED
+    for c in group:
+        c.refresh_from_db()
+        assert c.xp == 150
+        assert LedgerEntry.objects.filter(character=c).exists()
+        assert SessionAttendance.objects.filter(character=c, played=True).exists()
+
+
+def test_review_lists_a_character_who_cannot_be_applied(club, game_master, login, mixed):
+    update, (yes, maybe, silent) = mixed
+    silent.died_on = timezone.now().date()
+    silent.save()
+    response = login(game_master).get(url(club, update))
+    body = response.content.decode()
+    assert f'data-wrapup-row="{silent.pk}"' not in body
+    assert "Silent has died since the update was sent." in body
+    assert response.context["skipped"] == [("Silent", "has died since the update was sent")]

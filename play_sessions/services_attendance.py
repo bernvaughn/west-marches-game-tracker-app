@@ -273,11 +273,12 @@ def _seated_elsewhere(session, table):
     return elsewhere
 
 
-def save_table_attendance(table, selected_ids, by, *, strict=True):
+def save_table_attendance(table, selected_ids, by, *, strict=True, also_ids=()):
     """Seat the ticked characters at a table.
 
     Scope: characters of members who answered yes, plus characters already
-    seated at this table, minus characters seated at another table. Rows
+    seated at this table, minus characters seated at another table. Characters in also_ids
+    join the scope even when their player did not say yes (an approved table update). Rows
     outside the scope are never written. A ticked character seated at another
     table raises SeatTaken and names that table's GM; with strict=False it is
     skipped instead.
@@ -319,7 +320,8 @@ def save_table_attendance(table, selected_ids, by, *, strict=True):
     scope = [
         c
         for c in active
-        if c.pk not in elsewhere and (c.owner_id in yes_member_ids or c.pk in seated_here)
+        if c.pk not in elsewhere
+        and (c.owner_id in yes_member_ids or c.pk in seated_here or c.pk in also_ids)
     ]
 
     first_save = not session.attendance.filter(seat_here).exists()

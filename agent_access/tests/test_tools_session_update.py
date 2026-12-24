@@ -190,3 +190,17 @@ def test_registered_and_described(call, gm_connection, gm_ctx, session, hero):
     assert res["structuredContent"]["created"] is True
     text = str(describe_mcp(gm_ctx, tool="propose_session_update"))
     assert "propose_session_update" in text
+
+
+@pytest.mark.story("U995")
+def test_dead_and_retired_characters_are_refused(gm_ctx, session, hero):
+    hero.died_on = timezone.now().date()
+    hero.save()
+    with pytest.raises(ToolError, match=r"Hero \(\d+\) is dead, so they cannot be in played"):
+        _propose(gm_ctx, session, hero)
+    hero.died_on = None
+    hero.archived_at = timezone.now()
+    hero.save()
+    with pytest.raises(ToolError, match=r"Hero \(\d+\) is retired, so they cannot be in played"):
+        _propose(gm_ctx, session, hero, key="k2")
+    assert TableUpdate.objects.count() == 0
