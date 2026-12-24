@@ -1,9 +1,16 @@
 {% extends "base.html" %}
-{% load i18n static %}
+{% load i18n setup_tags static %}
 {% block title %}Choice {{ position }} of {{ total }} · Choices for {{ character.name }}{% endblock %}
 
 {% block content %}
 {% include "components/page_header.html" with title="Your choices" back_url=sheet_url back_label="Back to sheet" subtitle=character.name %}
+{% setup_progress character "choices" %}
+{% if in_setup %}
+<div class="wm-form-actions wm-setup-actions">
+  <a class="btn btn-outline-secondary" data-wm-short="Skip" href="{{ setup_next_url }}">Skip for now</a>
+  <a class="btn btn-outline-secondary" data-wm-short="Later" href="{{ setup_sheet_url }}">Finish later</a>
+</div>
+{% endif %}
 <div class="wm-choices wm-choices-deck" data-wm-deck-layout>
 <div class="wm-deck-main">
   {% if block_reason %}

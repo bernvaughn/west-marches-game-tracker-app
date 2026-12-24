@@ -20,7 +20,7 @@
     {% if card.attack and card.attack.bonus is not None %}<p><strong>Attack</strong> {{ card.attack.bonus_text }} to hit, {{ card.attack.damage }}{% if card.attack.versatile_damage %} ({{ card.attack.versatile_damage }} two-handed){% endif %}</p>
     {% elif card.damage %}<p><strong>Damage</strong> {{ card.damage }}</p>{% endif %}
     {% if card.properties %}<p><strong>Properties</strong> {{ card.properties }}</p>{% endif %}
-    {% if card.armor %}<p><strong>AC</strong> {{ card.armor }}</p>{% endif %}
+    {% if card.armor %}<p>{{ card.armor }}</p>{% endif %}
   </div>{% endif %}
   <hr class="wm-pass-rule">
   {% if card.item.description %}<div><strong>Description</strong>{{ card.item.description|linebreaks }}</div>{% endif %}

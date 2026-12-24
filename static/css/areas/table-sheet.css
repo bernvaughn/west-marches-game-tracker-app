@@ -95,8 +95,9 @@
   .wm-ts-numbers { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
 }
 @media print {
-  @page { margin: 0.4in; }
-  .wm-table-sheet { --ts-rule: #000; font-size: 9.5pt; line-height: 1.2; --ts-line: 0.25in; }
+  @page { margin: 0; }
+  @page sheet { margin: 0.4in; }
+  .wm-table-sheet { page: sheet; --ts-rule: #000; font-size: 9.5pt; line-height: 1.2; --ts-line: 0.25in; }
   .wm-table-sheet, .wm-table-sheet * { color: #000 !important; background: #fff !important; }
   .wm-ts-part { border: 0; margin: 0 !important; padding: 0; }
   .wm-ts-page + .wm-ts-page { margin: 0; }

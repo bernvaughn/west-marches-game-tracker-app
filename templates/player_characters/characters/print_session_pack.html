@@ -40,7 +40,7 @@
 {% for card in sheet %}{% include "player_characters/characters/_item_card.html" %}{% endfor %}
 </section>
 {% empty %}
-{% if not too_many %}{% include "components/empty_state.html" with text="No items." %}{% endif %}
+{% if not too_many %}<div class="no-print">{% include "components/empty_state.html" with text="No items." %}</div>{% endif %}
 {% endfor %}
 {% else %}
 <div class="wm-too-many">

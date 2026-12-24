@@ -17,8 +17,9 @@ def done(club):
 
 def test_fresh_club_nothing_done(club, club_admin):
     rows = step_rows(club)
-    assert [r["key"] for r in rows] == [s[0] for s in STEPS]
-    assert [r["label"] for r in rows] == [s[1] for s in STEPS]
+    steps = [s for s in STEPS if s[0] != "starter"]
+    assert [r["key"] for r in rows] == [s[0] for s in steps]
+    assert [r["label"] for r in rows] == [s[1] for s in steps]
     assert rows[0]["url"] == "/c/club-a/accounts/settings/"
     assert not any(r["done"] for r in rows)
     assert not all_done(rows)
