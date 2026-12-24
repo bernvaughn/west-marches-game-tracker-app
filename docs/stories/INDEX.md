@@ -1249,6 +1249,7 @@ Next round: 278
 | U1370 | Setting a password from a welcome email signs me in | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1371 | A site admin still meets two-factor after the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
+| U1373 | A locked character cannot open a stall | [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md) |
 | U1385 | I see each plan limit as used of limit | [round-277-plan-use.md](round-277-plan-use.md) |
 | U1386 | Only club admins and the owner open the page | [round-277-plan-use.md](round-277-plan-use.md) |
 | U1387 | The page lists plan features and links to the plans | [round-277-plan-use.md](round-277-plan-use.md) |
@@ -1502,6 +1503,7 @@ Next round: 278
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
 - [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
+- [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md): Round 275: The stall switch respects a locked inventory (2026-12-24)
 - [round-277-plan-use.md](round-277-plan-use.md): Round 277: Plan use page (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
