@@ -1214,6 +1214,10 @@ Next round: 236
 | U1070 | A refusal says who can open the page | [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md) |
 | U1071 | Mark everyone ticks the people who said yes | [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md) |
 | U1072 | A waiting table update names its reviewers | [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md) |
+| U1104 | A warlock gets invocation picks by level | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
+| U1105 | An existing club's invocation row follows the table after catch-up | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
+| U1106 | A club's edited invocation row stays as it is | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
+| U1107 | A wizard's spells step says what the site tracks | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
 | U1109 | A card says what I pick | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1110 | The ability rows are labelled | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1111 | I see the ability result | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
@@ -1476,6 +1480,7 @@ Next round: 236
 - [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md): Round 219: Refusals name who can open the page (2026-12-24)
 - [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md): Round 220: Mark everyone ticks a player's only character (2026-12-24)
 - [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md): Round 221: A waiting table update names who can review it (2026-12-24)
+- [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md): Round 225: Warlock invocations follow the level table (2026-12-24)
 - [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md): Round 226: Clearer choice cards (2026-12-24)
 - [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md): Round 227: Late joiners know their starting level (2026-12-24)
 - [round-229-ability-scores-left.md](round-229-ability-scores-left.md): Round 229: Small set-up points (2026-12-24)

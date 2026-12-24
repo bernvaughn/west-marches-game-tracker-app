@@ -111,6 +111,9 @@ def _spell_blocks(request, character, membership, state, form, picked):
                     if source.list_class_id in list_names
                     else ""
                 ),
+                "spellbook_note": (
+                    source.class_id is not None and source.label.strip().lower() == "wizard"
+                ),
             }
         )
     return blocks
