@@ -1,5 +1,5 @@
 summary = "You can now open a change your agent proposed, read it, and get a notice when a club admin approves or rejects it."
 audience = "gm"
-stories = ["U1133"]
+stories = ["U1134"]
 agent_tools = ["propose_quest", "list_proposed_changes"]
 agent_fields = ["propose_quest.next_step", "list_proposed_changes.next_step"]
