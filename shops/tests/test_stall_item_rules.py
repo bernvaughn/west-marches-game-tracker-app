@@ -10,7 +10,7 @@ from ledger.services import Line, record
 from player_characters import player_shop
 from player_characters.models import JunkMark
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1133")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1134")]
 
 
 @pytest.fixture

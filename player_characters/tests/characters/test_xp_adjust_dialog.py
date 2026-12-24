@@ -193,3 +193,29 @@ def test_sheet_adjustment_previews_and_allows_level_up(
         expect(level_up).to_be_visible()
         level_up.click()
         expect(page.get_by_role("heading", name="Level 2!")).to_be_visible()
+
+
+@pytest.mark.story("U1133")
+def test_staff_sees_adjust_and_required_note_and_history(login, game_master, player, character):
+    from rewards.models import SelfXP
+
+    Character.objects.filter(pk=character.pk).update(level=1, xp=0)
+    for i in range(6):
+        SelfXP.objects.create(character=character, amount=i + 1, added_by=player, note=f"n{i}")
+    client = login(game_master)
+    sheet = client.get(_url(character, "detail")).content
+    assert b"Adjust XP" in sheet
+    assert b'id="level-up"' not in sheet
+    assert b"Adjust XP" in client.get(_url(character, "edit")).content
+    body = client.get(_url(character, "xp_adjust"), **HTMX).content.decode()
+    assert 'id="xp-note"' in body and " required" in body.split('id="xp-note"')[1][:200]
+    assert body.count("<li>") == 5
+    assert "n5" in body and "n0" not in body
+
+
+@pytest.mark.story("U1133")
+def test_owner_note_is_optional_in_modal(login, player, character):
+    Character.objects.filter(pk=character.pk).update(level=1, xp=0)
+    body = login(player).get(_url(character, "xp_adjust"), **HTMX).content.decode()
+    assert "Note (optional)" in body
+    assert "No changes yet." in body
