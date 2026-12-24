@@ -326,3 +326,52 @@ def test_sent_back_update_can_be_sent_again(gm_ctx, session, hero):
     TableUpdate.objects.update(status="returned", note="Fix the xp.")
     again = _propose(gm_ctx, session, hero, key="k2")
     assert again["created"] is True and TableUpdate.objects.count() == 2
+
+
+def test_unknown_top_level_argument_is_refused(call, gm_connection, session, hero):
+    secret = gm_connection[1]
+    err, res = call(
+        secret,
+        "propose_session_update",
+        session_id=session.pk,
+        idempotency_key="k",
+        played=[hero.pk],
+        loot="x",
+    )
+    text = res["content"][0]["text"]
+    assert err
+    assert "loot" in text
+    assert "session_id, idempotency_key, played, characters, recap, table_id, replace" in text
+    assert "mcp_ctx" not in text
+    assert TableUpdate.objects.count() == 0
+
+
+def test_unknown_argument_on_replace_leaves_pending_update(
+    call, gm_connection, gm_ctx, session, hero
+):
+    secret = gm_connection[1]
+    first = _propose(gm_ctx, session, hero, key="one")
+    assert first["created"] is True
+    err, res = call(
+        secret,
+        "propose_session_update",
+        session_id=session.pk,
+        idempotency_key="two",
+        played=[hero.pk],
+        replace=True,
+        bogus=1,
+    )
+    assert err and "bogus" in res["content"][0]["text"]
+    update = TableUpdate.objects.get()
+    assert update.idempotency_key == "one"
+
+
+def test_unknown_argument_on_withdraw_leaves_update_pending(
+    call, gm_connection, gm_ctx, session, hero
+):
+    secret = gm_connection[1]
+    first = _propose(gm_ctx, session, hero)
+    err, res = call(secret, "withdraw_session_update", update_id=first["update_id"], why="x")
+    text = res["content"][0]["text"]
+    assert err and "why" in text and "update_id" in text
+    assert TableUpdate.objects.get().status == TableUpdate.Status.PENDING
