@@ -7,6 +7,7 @@ import pytest
 from character_build.models import CharacterChoice
 from character_build.tests import effect_factories as factories
 from character_build.tests.test_deck_hand import (
+    _field,
     _pick_url,
     _u,
     one_pick,  # noqa: F401
@@ -192,6 +193,7 @@ def test_long_name_no_sideways_scroll_and_big_controls(
 
 
 @pytest.mark.story("U1063")
+@pytest.mark.parametrize("width", [390, 1280])
 def test_pick_change_on_done_card(
     width,
     transactional_db,
@@ -200,27 +202,41 @@ def test_pick_change_on_done_card(
     character,
     player,
     login,
+    one_pick,  # noqa: F811
 ):
     from playwright.sync_api import expect, sync_playwright
 
-    session_id = login(player).cookies["sessionid"].value
+    # Save one pick so the card is done, then open it in change mode.
+    client = login(player)
+    client.post(_pick_url(club, character, one_pick), {_field(one_pick): "history"})
+    assert CharacterChoice.objects.get().skill == "history"
+
+    session_id = client.cookies["sessionid"].value
+    console_errors = []
+    bad_responses = []
     with sync_playwright() as pw:
-        browser, page = _open(
-            pw, live_server, session_id, width, _pick_url(club, character, one_pick)
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        page.on(
+            "console",
+            lambda message: console_errors.append(message) if message.type == "error" else None,
+        )
+        page.on(
+            "response",
+            lambda response: bad_responses.append(response) if response.status >= 400 else None,
         )
         try:
-            # Save initial picks
-            _save_all(character, skills, ["athletics", "arcana", "stealth"])
-            # Go to change page
-            url = _pick_url(club, character, skills) + "?change=1"
-            page.goto(live_server.url + url)
-            # Tap another option
-            _card(page, "History").click()
-            # Confirm button should be enabled
+            page.goto(live_server.url + _pick_url(club, character, one_pick) + "?change=1")
+            # Tap another option: the preview POST must not 404 or error.
+            _card(page, "Athletics").click()
             button = page.locator("[data-hand-submit]")
             expect(button).to_have_text("Confirm")
             expect(button).to_be_enabled()
-            # No console errors should occur
-            # This is implicitly tested by the test passing
         finally:
             browser.close()
+    assert not console_errors
+    assert not bad_responses
+    # Nothing is saved until Confirm.
+    assert CharacterChoice.objects.get().skill == "history"
