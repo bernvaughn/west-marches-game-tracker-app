@@ -1214,6 +1214,9 @@ Next round: 235
 | U1070 | A refusal says who can open the page | [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md) |
 | U1071 | Mark everyone ticks the people who said yes | [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md) |
 | U1072 | A waiting table update names its reviewers | [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md) |
+| U1099 | A new club holds every SRD weapon | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
+| U1100 | Weapon Mastery offers the new weapons | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
+| U1101 | An existing club gets the missing weapons from the catch-up | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
 | U1109 | A card says what I pick | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1110 | The ability rows are labelled | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1111 | I see the ability result | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
@@ -1475,6 +1478,7 @@ Next round: 235
 - [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md): Round 219: Refusals name who can open the page (2026-12-24)
 - [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md): Round 220: Mark everyone ticks a player's only character (2026-12-24)
 - [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md): Round 221: A waiting table update names who can review it (2026-12-24)
+- [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md): Round 224: The SRD weapon catalogue (2026-12-24)
 - [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md): Round 226: Clearer choice cards (2026-12-24)
 - [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md): Round 227: Late joiners know their starting level (2026-12-24)
 - [round-229-ability-scores-left.md](round-229-ability-scores-left.md): Round 229: Small set-up points (2026-12-24)
