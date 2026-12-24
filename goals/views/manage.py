@@ -77,6 +77,8 @@ def _save(request, form, items, goal):
                 form.instance.coins_needed = current.coins_needed
                 form.instance.points_needed = current.points_needed
                 messages.warning(request, LOCKED_NOTE)
+        if goal is not None:
+            form.instance.is_starter = False
         saved = form.save()
         if items is not None:
             items.instance = saved

@@ -17,17 +17,20 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 BUDGETS = {
-    "player_sheet": 74,
-    "player_town": 70,
-    "player_shops": 40,
+    "player_sheet": 52,
+    "player_town": 67,
+    "player_shops": 37,
     "player_shop": 41,
-    "player_quests": 40,
-    "player_downtime": 71,
-    "gm_items": 41,
-    "gm_quest_form": 32,
-    "gm_shop": 42,
+    "player_quests": 23,
+    "player_downtime": 41,
+    "gm_items": 33,
+    "gm_quest_form": 25,
+    "gm_shop": 34,
     "player_rewards": 31,
     "gm_grant": 36,
+    "gm_sheet": 61,
+    "player_shop_table": 44,
+    "player_sheet_inventory": 61,
 }
 
 ITEM_TARGET = 1000
@@ -112,6 +115,9 @@ def test_pages_stay_within_query_budgets():
         ("gm_shop", gm, u("shops:detail", shop.pk)),
         ("player_rewards", alice, u("rewards:character_rewards", aria.pk)),
         ("gm_grant", gm, u("rewards:grant", open_request.pk)),
+        ("gm_sheet", gm, u("characters:detail", sheet.pk)),
+        ("player_shop_table", alice, u("shops:detail", shop.pk) + "?view=table"),
+        ("player_sheet_inventory", alice, u("characters:detail", sheet.pk) + "?tab=inventory"),
     ]
     assert {p[0] for p in pages} == set(BUDGETS)
     errors = []
