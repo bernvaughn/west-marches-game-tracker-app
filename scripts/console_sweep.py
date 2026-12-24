@@ -75,7 +75,15 @@ def _watch(page, problems, label):
         ),
     )
     page.on("pageerror", lambda e: add("pageerror", str(e)))
-    page.on("requestfailed", lambda r: add("request failed", f"{r.url} {r.failure}"))
+    # A reload between pop-ups cancels the open badge poll. That is not a fault.
+    page.on(
+        "requestfailed",
+        lambda r: (
+            add("request failed", f"{r.url} {r.failure}")
+            if "ERR_ABORTED" not in str(r.failure)
+            else None
+        ),
+    )
     page.on("response", lambda r: add("http", f"{r.status} {r.url}") if r.status >= 400 else None)
 
 

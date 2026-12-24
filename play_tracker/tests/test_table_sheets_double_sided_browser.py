@@ -6,6 +6,7 @@ import pytest
 from django.urls import reverse
 
 from play_tracker.tests import factories
+from spells.models import CharacterSpell, Spell
 
 pytestmark = [pytest.mark.browser, pytest.mark.story("U1041")]
 
@@ -20,6 +21,10 @@ def test_second_character_starts_on_odd_page(live_server, login, club, player, c
     wizard = factories.wizard(club, character.owner)
     wizard.name = "Aaa Wizard"
     wizard.save()
+    spell = Spell.objects.create(club=club, name="Chosen spell", level=1)
+    CharacterSpell.objects.create(
+        character=wizard, spell=spell, source_key=f"class-{wizard.class_option_id}", list="spell"
+    )
     base = live_server.url + reverse("play_tracker:table_sheets_print", args=[club.slug])
     query = f"?characters={wizard.pk}&characters={character.pk}"
     session_id = login(player).cookies["sessionid"].value
