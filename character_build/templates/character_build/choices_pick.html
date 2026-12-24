@@ -24,13 +24,13 @@
   <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">Save</button>
   {% for group in levels %}
   <div class="wm-choices-grid">
-    {% for card in group.cards %}{% include "character_build/_choice_card.html" %}{% endfor %}
+    {% for card in group.cards %}{% include "character_build/_choice_card.html" with single_save=True %}{% endfor %}
   </div>
   {% endfor %}
   {% for card in waiting %}
   <details class="wm-choices-waiting-row" open>
     <summary>{{ card.summary }}</summary>
-    {% include "character_build/_choice_card.html" %}
+    {% include "character_build/_choice_card.html" with single_save=True %}
   </details>
   {% endfor %}
   {% if has_inputs %}

@@ -72,7 +72,7 @@
     </div>
     <div id="{{ card.anchor }}-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ card.preview.status_text|default:"" }}</div>
     <div class="wm-choice-actions">
-      {% if card.allowed or card.parts_only %}<button type="submit" name="action" value="save" class="btn btn-outline-secondary btn-sm">Confirm</button>{% endif %}
+      {% if not single_save and card.allowed or not single_save and card.parts_only %}<button type="submit" name="action" value="save" class="btn btn-outline-secondary btn-sm">Confirm</button>{% endif %}
       {% if card.waiting %}<button type="submit" name="restore" value="{{ card.key }}" class="btn btn-link">Put back</button>
       {% else %}<button type="submit" name="defer" value="{{ card.key }}" class="btn btn-link">Decide later</button>{% endif %}
     </div>

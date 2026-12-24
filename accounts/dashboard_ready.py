@@ -15,6 +15,7 @@ from django.utils.html import format_html
 
 from accounts.dashboard_providers import BaseDashboardProvider
 from accounts.features import enabled_features
+from character_ac import unworn
 from character_build import choices as build_choices
 from character_build import hit_points
 from character_build.build import choice_slots, load_build
@@ -207,6 +208,23 @@ def _spell_rows(club, character, build):
             }
         )
     return rows
+
+
+def _unworn_gear_rows(club, character):
+    """A row when the character holds armour or a shield and wears none."""
+    gear = unworn.unworn_gear(character)
+    if not gear:
+        return []
+    url = reverse("characters:detail", args=[club.slug, character.pk])
+    return [
+        {
+            "key": "unworn_gear",
+            "label": unworn.wear_label(gear),
+            "detail": unworn.notice_text(gear),
+            "url": url + "#sheet-notice-unworn-gear",
+            "done": False,
+        }
+    ]
 
 
 def _character_info_rows(character):
@@ -514,6 +532,7 @@ def build_ready(request, club, character, membership, now):
             rows.extend(_level_choice_rows(club, character, since_date, build))
             rows.extend(_hit_point_rows(club, character, build))
             rows.extend(_spell_rows(club, character, build))
+            rows.extend(_unworn_gear_rows(club, character))
 
     # --- Sell junk -------------------------------------------------------
     if "shops" in enabled:
