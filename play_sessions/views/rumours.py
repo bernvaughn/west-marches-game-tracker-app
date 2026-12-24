@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST, require_safe
 
 from accounts.features import feature_enabled
 from accounts.htmx import is_htmx, set_hx_headers
-from accounts.permissions import admin_or_gm_required, club_member_required
+from accounts.permissions import admin_or_gm_required, can_see_gm_details, club_member_required
 from accounts.scoping import club_get_object_or_404
 from map import visibility
 from player_characters.selection import own_characters
@@ -35,6 +35,7 @@ def _row(rumour, request, today, found, manage, my_id):
         "pk": rumour.pk,
         "text": rumour.text,
         "closed": rumour.closed,
+        "is_starter": rumour.is_starter,
         "wanted": any(i.membership_id == my_id for i in interests),
         "place_name": None,
         "place_url": None,
@@ -100,6 +101,7 @@ def board(request, club_slug):
     context = {
         "club": club,
         "can_manage": manage,
+        "show_starter": can_see_gm_details(request.user, club),
         "open_rows": [r for r in rows if not r["closed"]],
         "closed_rows": [r for r in rows if r["closed"]],
         "calendar_url": reverse("play_sessions:calendar", kwargs={"club_slug": club_slug}),
@@ -116,6 +118,7 @@ def _form_view(request, club_slug, rumour, saved_message, title):
             saved = form.save(commit=False)
             if saved.created_by_id is None:
                 saved.created_by = request.user
+            saved.is_starter = False
             saved.save()
             messages.success(request, saved_message)
             return redirect(_board_url(club_slug))
@@ -176,7 +179,13 @@ def interest(request, club_slug, pk):
         (row,) = _rows(request, Rumour.objects.filter(pk=rumour.pk), manage)
         html = render_to_string(
             "play_sessions/rumours/_rumour_row.html",
-            {"r": row, "club": request.club, "can_manage": manage, "flash": True},
+            {
+                "r": row,
+                "club": request.club,
+                "can_manage": manage,
+                "show_starter": can_see_gm_details(request.user, request.club),
+                "flash": True,
+            },
             request=request,
         )
         text = Truncator(rumour.text).chars(60)
