@@ -7,7 +7,7 @@ from character_build import hit_points
 from character_build.models import HitPointLevel
 from player_characters import levelup
 from spells import pick_service
-from spells.models import SpellSwapOffer
+from spells.models import Spell, SpellSwapOffer
 from spells.tests.test_swap_service import gm, owner, setup  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -104,3 +104,30 @@ def test_no_run_means_no_fanfare(club, player, login, setup, monkeypatch):  # no
         reverse("spells:swap", args=[club.slug, hero.pk, offer.pk]), {"action": "skip"}
     )
     assert response.url == reverse("spells:choose", args=[club.slug, hero.pk])
+
+
+@pytest.mark.story("U1081")
+@pytest.mark.story("U1082")
+def test_the_real_run_ends_with_the_optional_swap(club, player, login, setup):  # noqa: F811
+    hero, offer, old_cantrip, _s, spark, bless, cls = setup
+    extra = Spell.objects.create(club=club, name="Extra", level=0, edition="2024")
+    extra.classes.add(cls)
+    for spell in (spark, bless):
+        spell.classes.add(cls)
+    key = f"class-{cls.pk}"
+    client = login(player)
+    _start(client, hero)
+    sheet = reverse("characters:detail", args=[club.slug, hero.pk])
+    hp_data = {"action": "choose"} | {f"choose-lv_{cls.pk}_{n}": "fixed" for n in (2, 3, 4)}
+    response = client.post(
+        reverse("character_build:hit_points", args=[club.slug, hero.pk]), hp_data
+    )
+    spells_url = reverse("spells:choose", args=[club.slug, hero.pk])
+    assert response.url == spells_url
+    data = {f"pick-{key}-cantrip": [str(extra.pk)], f"pick-{key}-spell": [str(bless.pk)]}
+    response = client.post(spells_url, data | {"action": "confirm"})
+    swap_url = reverse("spells:swap", args=[club.slug, hero.pk, offer.pk])
+    assert response.url == swap_url
+    assert "Step 3 of 3: Swap a spell (optional)" in client.get(swap_url).content.decode()
+    response = client.post(swap_url, {"action": "swap", "old": old_cantrip.pk, "new": spark.pk})
+    assert response.url == f"{sheet}?leveled={hero.level}"
