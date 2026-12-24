@@ -7,11 +7,20 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Exists, OuterRef
 from django.http import Http404
 
+from accounts.models import Membership
 from accounts.permissions import is_club_admin, is_game_master, membership_in
 from accounts.scoping import club_get_object_or_404
 
 from .models import PlaySession, SessionTable, SessionWrapup
-from .tables import DONE, default_table, my_table, table_state
+from .tables import (
+    DONE,
+    STATE_LABELS,
+    WAITING,
+    default_table,
+    my_table,
+    pending_update,
+    table_state,
+)
 
 
 def _is_guest(user, table):
@@ -40,6 +49,47 @@ def can_finalize_table(user, table):
         club = table.session.club
         return is_game_master(user, club) or is_club_admin(user, club)
     return can_run_table(user, table)
+
+
+def gm_reviewers(table):
+    """Return the club GMs who can finalize the table's updates, by the same rule."""
+    if table.gm_id is None and not table.is_default and not table.gm_is_guest:
+        return []
+    members = (
+        Membership.objects.current()
+        .filter(club=table.session.club, is_game_master=True)
+        .select_related("user")
+        .order_by("user__display_name", "user_id")
+    )
+    users = [m.user for m in members]
+    if table.gm_is_guest:
+        return [u for u in users if u.pk != table.gm_id]
+    if table.is_default:
+        return users
+    return [u for u in users if u.pk == table.gm_id]
+
+
+def _waiting_label(user, table, update):
+    skip = {user.pk, update.proposed_by_id if update else None}
+    reviewers = [u for u in gm_reviewers(table) if u.pk not in skip]
+    if not reviewers:
+        return "Waiting for a club admin"
+    names = [u.display_name for u in reviewers if u.display_name]
+    if not names or len(names) > 2:
+        who = "a GM"
+    else:
+        who = names[0] if len(names) == 1 else f"{names[0]}, {names[1]}"
+    return f"Waiting for {who} or a club admin"
+
+
+def state_label(user, table, state=None):
+    """Return the state text this viewer should see for the table."""
+    state = state or table_state(table)
+    if state != WAITING:
+        return STATE_LABELS[state]
+    if can_finalize_table(user, table):
+        return "Ready to review"
+    return _waiting_label(user, table, pending_update(table))
 
 
 def guest_tables(user, club):

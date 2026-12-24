@@ -25,12 +25,12 @@ def sheet(club, character):
 
 def test_owner_sees_apply_on_armor_data_rows(club, character, stocked, player, login):
     html = login(player).get(sheet(club, character)).content.decode()
-    assert html.count("Apply to AC") == 2
+    assert html.count("Wear (apply to AC)") == 2
 
 
 def test_other_player_sees_none(club, character, stocked, other_player, login):
     html = login(other_player).get(sheet(club, character)).content.decode()
-    assert "Apply to AC" not in html
+    assert "Wear (apply to AC)" not in html
 
 
 def test_badges(club, character, stocked, player, login):

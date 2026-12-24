@@ -2,6 +2,7 @@
 
 from django.db import models
 from django.db.models import Q, UniqueConstraint
+from django.db.models.functions import Now
 from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager
@@ -112,3 +113,37 @@ class AcChange(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.character} {self.kind} at {self.at}"
+
+
+class UnwornGearDismissal(models.Model):
+    """A player said "I'm not wearing it" for a held item, so the notice stops asking."""
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.CASCADE,
+        related_name="unworn_dismissals",
+    )
+    item = models.ForeignKey(
+        "items.Item", on_delete=models.CASCADE, related_name="unworn_dismissals"
+    )
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now, db_default=Now())
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["at", "id"]
+        constraints = [
+            UniqueConstraint("character", "item", name="character_ac_unworn_dismissal_unique"),
+        ]
+
+    def __str__(self):
+        return f"{self.character}: not wearing {self.item}"
