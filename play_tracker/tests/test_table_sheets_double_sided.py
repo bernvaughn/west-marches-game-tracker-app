@@ -10,6 +10,7 @@ from play_tracker.forms_table_sheets import TableSheetsForm
 from play_tracker.tests import factories
 from play_tracker.tracker import tracker_for
 from player_characters.models import Character
+from spells.models import CharacterSpell, Spell
 
 pytestmark = [pytest.mark.story("U1041"), pytest.mark.django_db]
 
@@ -19,6 +20,13 @@ BLANK = 'class="wm-ts-blank"'
 def _hero(club, user, name):
     return Character.objects.create(
         club=club, owner=Membership.objects.get(user=user, club=club), name=name
+    )
+
+
+def _choose_spell(club, hero):
+    spell = Spell.objects.create(club=club, name="Chosen spell", level=1)
+    CharacterSpell.objects.create(
+        character=hero, spell=spell, source_key=f"class-{hero.class_option_id}", list="spell"
     )
 
 
@@ -59,6 +67,7 @@ def test_post_stamp_does_not_change_choice(login, club, game_master):
 
 def test_blank_page_only_after_odd_sheets_and_never_last(login, club, game_master):
     wiz = factories.wizard(club, Membership.objects.get(user=game_master, club=club))
+    _choose_spell(club, wiz)
     wiz.name = "Aaa"
     wiz.save()
     plain = _hero(club, game_master, "Bbb")
@@ -77,6 +86,7 @@ def test_page_count(club, player):
     today = timezone.localdate()
     plain = _hero(club, player, "Plain")
     wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
+    _choose_spell(club, wiz)
     count = {
         c.name: printing.sheet_context(tracker_for(c), today, character=c)["pages"]
         for c in (plain, wiz)

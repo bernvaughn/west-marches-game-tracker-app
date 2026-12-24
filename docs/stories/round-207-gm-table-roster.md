@@ -16,3 +16,8 @@ A GM runs a table from one roster: the numbers they need, a place to track the f
 **U1028 GM prints the table roster on one page.** As a game master, I want to print the roster, so that I have a paper copy at the table. *(play_tracker)*
 - Up to 8 characters fit on one Letter or A4 page.
 - The page is black on white, with text of 8pt or more and empty boxes to write in.
+
+**U1061 Each table has its own roster.** As a game master running one of several tables, I want my roster to hold only my table, so that another GM cannot wipe my notes. *(play_tracker)*
+- The roster shows the characters seated at my table. With no table, or a session with only the club table, it shows the whole session.
+- Rows are saved per table. Clear removes only the rows of the table shown, and its confirmation names the table.
+- I can open another table's roster to read it. Only its GM or a club admin can change it.

@@ -1,7 +1,7 @@
 /* U323, U324: skills and saves box. */
 .wm-build-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--wm-space-2); }
 .wm-build-head .wm-sheet-box-title { flex: 1 1 auto; }
-.wm-build-bonus { margin: var(--wm-space-1) 0; }
+.wm-sheet-box .wm-build-bonus { margin: 8px 0 var(--wm-space-1); }
 .wm-build-rows { list-style: none; margin: 0; padding: 0; }
 .wm-build-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--wm-space-2);

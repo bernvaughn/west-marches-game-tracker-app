@@ -40,6 +40,7 @@ def map_edit(request, club_slug, map_id):
     hex_map = club_get_object_or_404(request, HexMap, pk=map_id)
     form = MapEditForm(request.POST or None, instance=hex_map)
     if request.method == "POST" and form.is_valid():
+        form.instance.is_starter = False
         form.save()
         return redirect("map:detail", club_slug=club_slug, map_id=hex_map.pk)
     return _form_page(request, FORM_TEMPLATE, form, "Rename or archive map", hex_map=hex_map)
@@ -67,6 +68,7 @@ def location_edit(request, club_slug, pk):
     location = club_get_object_or_404(request, Location, pk=pk)
     form = LocationForm(request.POST or None, instance=location)
     if request.method == "POST" and form.is_valid():
+        form.instance.is_starter = False
         form.save()
         return redirect(_tile_url(club_slug, location.tile))
     return _form_page(

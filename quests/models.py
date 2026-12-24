@@ -25,6 +25,7 @@ class Quest(models.Model):
     end_date = models.DateField(null=True, blank=True)
     max_completions = models.PositiveIntegerField(null=True, blank=True)
     max_per_character = models.PositiveIntegerField(null=True, blank=True)
+    is_starter = models.BooleanField(default=False, db_default=False)
     building = models.CharField(
         max_length=24, choices=Building.choices, default=Building.GUILD_HALL
     )

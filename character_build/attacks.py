@@ -60,13 +60,36 @@ def _damage(dice, modifier, magic, damage_type):
     return f"{dice}{_signed((modifier or 0) + magic)} {damage_type}".strip()
 
 
-def _row(item, scores, proficiency, edition):
+def _covered(item, keys):
+    """Return True when a weapon training key covers the weapon."""
+    category = item.weapon_category
+    props = set(weapons.property_keys(item))
+    martial = category.startswith("martial")
+    return (
+        category.split("_")[0] in keys
+        or (martial and "light" in props and "martial_light" in keys)
+        or (martial and props & {"finesse", "light"} and "martial_finesse_or_light" in keys)
+        or weapons.name_key((item.base_item or item).name) in keys
+    )
+
+
+def _row(item, scores, proficiency, edition, training, attack_effects):
     key = _ability_key(item, scores)
     short, label = _ABILITY_NAMES[key]
     modifier = ability_modifier(scores[key])
     magic = _magic(item)
-    bonus = None if modifier is None else modifier + proficiency + magic
-    working = [f"{label} {format_modifier(modifier)}", f"proficiency +{proficiency}"]
+    trained = training is None or _covered(item, training)
+    kind = "ranged" if item.weapon_category.endswith("_ranged") else "melee"
+    extras = [
+        (source.obj.name, effect["value"]) for source, effect, k in attack_effects if k == kind
+    ]
+    total = (proficiency if trained else 0) + magic + sum(value for _name, value in extras)
+    bonus = None if modifier is None else modifier + total
+    working = [
+        f"{label} {format_modifier(modifier)}",
+        f"proficiency +{proficiency}" if trained else "not proficient",
+    ]
+    working += [f"{name} {format_modifier(value)}" for name, value in extras]
     if magic:
         working.append(f"magic +{magic}")
     return AttackRow(
@@ -82,11 +105,25 @@ def _row(item, scores, proficiency, edition):
     )
 
 
+def _training_keys(character, state):
+    """Return the weapon training keys of the starting class, or None without any."""
+    class_id = character.class_option_id
+    if class_id is None:
+        return None
+    found = [
+        key
+        for source, _effect, key in numbers.target_effects(state, "weapon_training")
+        if source.class_id == class_id
+    ]
+    return set(found) if found else None
+
+
 def attack_rows(character, *, build=None):
     """Return an ``AttackRow`` for each weapon the character owns, by item name."""
     owned = [pk for pk, quantity in item_quantities(character).items() if quantity >= 1]
     items = (
         Item.objects.filter(pk__in=owned, weapon_category__gt="")
+        .select_related("base_item")
         .prefetch_related("tags")
         .order_by("name", "pk")
     )
@@ -97,4 +134,6 @@ def attack_rows(character, *, build=None):
     scores = numbers.ability_scores(character, build=state)
     proficiency = build_module.proficiency_bonus(state.total)
     edition = character.rules_edition or club_edition(character.club)
-    return [_row(item, scores, proficiency, edition) for item in items]
+    training = _training_keys(character, state)
+    attack_effects = numbers.target_effects(state, "attack")
+    return [_row(item, scores, proficiency, edition, training, attack_effects) for item in items]

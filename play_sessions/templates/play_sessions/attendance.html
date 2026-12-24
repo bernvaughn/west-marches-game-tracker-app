@@ -8,14 +8,14 @@
 {% include "components/page_header.html" with title=page_title back_url=detail_url back_label=back %}
 {% endwith %}
 
-<form method="post" class="mb-4">
+<form method="post" id="attendance-form" class="mb-4">
   {% csrf_token %}
   <input type="hidden" name="table" value="{{ table.pk }}">
   {% if rows %}
     <button type="submit" name="mark_all" value="1" class="btn btn-outline-secondary mb-3">Mark everyone who said yes</button>
   {% endif %}
   {% for row in rows %}
-    <section class="wm-attendance-group mb-3">
+    <section class="wm-attendance-group mb-3{% if row.needs_pick %} wm-attendance-group--pick{% endif %}">
       <div class="wm-attendance-member">
         <strong>{{ row.player_name }}</strong>
         {% include "components/member_status.html" with status=row.status show_inactive=True %}
@@ -23,6 +23,9 @@
           {% include "components/badge.html" with status=row.answer_status text=row.answer_label %}
         {% else %}
           <span class="small text-muted">No answer</span>
+        {% endif %}
+        {% if row.needs_pick %}
+          {% include "components/badge.html" with status="warning" text="No character named" %}
         {% endif %}
       </div>
       {% for char_row in row.characters %}
@@ -71,7 +74,7 @@
             </div>
           {% endif %}
           {% if char_row.tickable and session_started and not attendance_confirmed %}
-            {% include "play_sessions/_bringing_button.html" with session=session character=char_row.character hinted_pks=hinted_pks %}
+            {% include "play_sessions/_bringing_button.html" with session=session character=char_row.character hinted_pks=hinted_pks compact=True %}
           {% endif %}
         </div>
         {% endwith %}

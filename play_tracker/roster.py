@@ -5,12 +5,14 @@ from django.db import transaction
 
 from accounts.permissions import can_see_email
 from character_build.build import preload_builds
+from play_sessions.models import SessionAttendance
+from play_sessions.tables import table_characters
 from player_characters.models import Character
 from player_characters.sheet import combat_numbers, initiative_label
 from player_characters.views.character_slips import slip_queryset
 
 from .models import RosterRow
-from .views_table_sheets import session_character_ids
+from .views_table_sheets import likely_character_ids, session_character_ids
 
 CONDITIONS = [
     ("blinded", "Blinded"),
@@ -37,11 +39,32 @@ LABEL_MAX = 60
 _CONDITION_KEYS = {key for key, _ in CONDITIONS}
 
 
-def roster_characters(request, session, ids=None):
+def table_key(table):
+    """The key under which a table's rows are saved. 0 is the whole session."""
+    return table.pk if table is not None else 0
+
+
+def _table_ids(session, table):
+    """Characters seated at the table, else the likely ones not seated at another table."""
+    seated = set(table_characters(table).values_list("pk", flat=True))
+    if seated:
+        return seated
+    elsewhere = set(
+        SessionAttendance.objects.filter(session=session, played=True)
+        .exclude(table=table)
+        .values_list("character_id", flat=True)
+    )
+    return likely_character_ids(session) - elsewhere
+
+
+def roster_characters(request, session, ids=None, table=None):
     """The characters on the roster, in name order, from the viewer's slip queryset."""
     qs = slip_queryset(request)
     if ids is not None:
         return list(qs.filter(pk__in=ids))
+    if table is not None:
+        wanted = _table_ids(session, table) | _saved_ids(session, table.pk)
+        return list(qs.filter(pk__in=wanted))
     return list(qs.filter(pk__in=session_character_ids(session) | _saved_ids(session, 0)))
 
 

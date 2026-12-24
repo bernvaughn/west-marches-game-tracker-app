@@ -59,7 +59,13 @@ def test_gm_saves_own_table_recap(client, world):
     table = SessionTable.objects.create(session=world["session"], gm=world["gm"])
     client.force_login(world["gm"])
     response = client.post(
-        _edit_url(world), {"table": table.pk, "recap": "Ann story", "gm_notes": "n"}
+        _edit_url(world),
+        {
+            "table": table.pk,
+            "recap": "Ann story",
+            "gm_notes": "n",
+            "gm_notes_seen": "Secret notes.",
+        },
     )
     assert response.status_code == 302
     table.refresh_from_db()
@@ -74,7 +80,7 @@ def test_gm_saves_own_table_recap(client, world):
 @pytest.mark.parametrize("send_table", [False, True])
 def test_default_table_recap_also_writes_session(client, world, send_table):
     client.force_login(world["admin"])
-    data = {"recap": "Club story", "gm_notes": "x"}
+    data = {"recap": "Club story", "gm_notes": "x", "gm_notes_seen": "Secret notes."}
     if send_table:
         data["table"] = world["default"].pk
     client.post(_edit_url(world), data)
@@ -171,3 +177,45 @@ def test_viewing_session_page_creates_no_table(client, world):
     client.force_login(world["guest"])
     assert client.get(_detail_url(world)).status_code == 200
     assert not SessionTable.objects.filter(session=world["session"]).exists()
+
+
+def test_unchanged_notes_keep_another_gms_newer_notes(client, world):
+    table2 = SessionTable.objects.create(session=world["session"], gm=world["gm2"])
+    world["session"].gm_notes = "Secret notes.\nB line"
+    world["session"].save()
+    client.force_login(world["gm"])
+    data = {"recap": "A", "gm_notes": "Secret notes.", "gm_notes_seen": "Secret notes."}
+    response = client.post(_edit_url(world), data)
+    assert response.status_code == 302
+    world["session"].refresh_from_db()
+    assert world["session"].gm_notes == "Secret notes.\nB line"
+    assert table2.pk
+
+
+def test_single_gm_can_change_notes(client, world):
+    client.force_login(world["gm"])
+    data = {"recap": "A", "gm_notes": "New\r\nnotes", "gm_notes_seen": "Secret notes."}
+    assert client.post(_edit_url(world), data).status_code == 302
+    world["session"].refresh_from_db()
+    assert world["session"].gm_notes == "New\r\nnotes"
+
+
+def test_two_gms_changing_notes_refuses_second_save(client, world):
+    world["session"].gm_notes = "Secret notes.\nB line"
+    world["session"].save()
+    client.force_login(world["gm"])
+    data = {
+        "recap": "A recap",
+        "gm_notes": "Secret notes.\nA line",
+        "gm_notes_seen": "Secret notes.",
+    }
+    response = client.post(_edit_url(world), data)
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Another GM changed these notes" in body
+    assert "B line" in body and "A line" in body
+    world["session"].refresh_from_db()
+    world["default"].refresh_from_db()
+    assert world["session"].gm_notes == "Secret notes.\nB line"
+    assert world["default"].recap != "A recap"
+    assert response.context["form"]["gm_notes_seen"].value() == "Secret notes.\nB line"

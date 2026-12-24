@@ -8,6 +8,7 @@ from character_build.build import load_build
 
 from . import casting, grants, pick_service, picks, swaps
 
+_ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
 _LISTS = (("cantrip", "cantrips_known", "Cantrips"), ("spell", "spells_prepared", "Prepared"))
 
 
@@ -121,6 +122,34 @@ def context(request, character):
         "slot_working": result.working,
         "choose_url": reverse("spells:choose", args=[slug, character.pk]) if can_choose else "",
     }
+
+
+def _level_title(level):
+    if level == 0:
+        return "Cantrips"
+    return f"{_ORDINALS.get(level, f'{level}th')} level"
+
+
+def print_levels(character):
+    """Return the spells to print: ``[{"title", "names"}]``, one group per spell level.
+
+    Takes the picks and the always-prepared grants of current casting sources, once each.
+    """
+    build = load_build(character)
+    current = {s.key for s in casting.sources(character, build=build)}
+    spells = {
+        p.spell.pk: p.spell for p in picks.for_character(character) if p.source_key in current
+    }
+    for grant in grants.for_character(character, build=build):
+        if grant.always_prepared and grant.source_key in current:
+            spells[grant.spell.pk] = grant.spell
+    by_level = {}
+    for spell in spells.values():
+        by_level.setdefault(spell.level, []).append(spell.name)
+    return [
+        {"title": _level_title(level), "names": sorted(by_level[level], key=str.lower)}
+        for level in sorted(by_level)
+    ]
 
 
 def notice_context(request, character):

@@ -32,14 +32,18 @@ def _mark_all_ids(rows):
     """Return the pks that "Mark everyone who said yes" ticks.
 
     For each member, tick the listed characters that are hinted or already seated
-    here. When there are none, tick all of that member's listed characters.
+    here. A member who named no character gets no tick. Also return the members
+    who have tickable characters but named none.
     """
     ids = set()
+    unnamed = []
     for row in rows:
         listed = [cr for cr in row["characters"] if cr["tickable"]]
-        preferred = [cr for cr in listed if cr["checked"]]
-        ids.update(cr["character"].pk for cr in (preferred or listed))
-    return ids
+        named = [cr for cr in listed if cr["checked"]]
+        ids.update(cr["character"].pk for cr in named)
+        if listed and not named:
+            unnamed.append(row)
+    return ids, unnamed
 
 
 @table_runner_required
@@ -99,8 +103,13 @@ def attendance(request, club_slug, pk):
             return redirect(tables.table_link("attendance", table))
 
         if request.POST.get("mark_all"):
-            posted_ids = _mark_all_ids(rows)
-            messages.info(request, "Everyone who said yes is ticked. Check the list, then save.")
+            posted_ids, unnamed = _mark_all_ids(rows)
+            for row in unnamed:
+                row["needs_pick"] = True
+            message = f"Ticked {len(posted_ids)} characters."
+            if unnamed:
+                message += f" {len(unnamed)} players named no character: pick theirs below."
+            messages.info(request, message + " Check the list, then save.")
         else:
             posted_ids = set()
             for key in request.POST:
@@ -211,7 +220,10 @@ def bringing(request, club_slug, pk):
     if not core.character_is_active(character):
         return HttpResponseBadRequest("That character is not active.")
 
-    AttendanceHint.objects.get_or_create(session=session, character=character)
+    if request.POST.get("remove"):
+        AttendanceHint.objects.filter(session=session, character=character).delete()
+    else:
+        AttendanceHint.objects.get_or_create(session=session, character=character)
 
     hinted_pks = set(
         AttendanceHint.objects.filter(session=session).values_list("character_id", flat=True)
@@ -219,7 +231,12 @@ def bringing(request, club_slug, pk):
 
     html = render_to_string(
         "play_sessions/_bringing_button.html",
-        {"session": session, "character": character, "hinted_pks": hinted_pks},
+        {
+            "session": session,
+            "character": character,
+            "hinted_pks": hinted_pks,
+            "compact": bool(request.POST.get("compact")),
+        },
         request=request,
     )
     return HttpResponse(html)

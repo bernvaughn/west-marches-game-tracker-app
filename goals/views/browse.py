@@ -2,7 +2,12 @@
 
 from django.shortcuts import render
 
-from accounts.permissions import club_member_required, is_club_admin, is_game_master
+from accounts.permissions import (
+    can_see_gm_details,
+    club_member_required,
+    is_club_admin,
+    is_game_master,
+)
 from accounts.scoping import club_get_object_or_404
 
 from ..models import ClubGoal
@@ -28,6 +33,7 @@ def index(request, club_slug):
         "finished_goals": list(finished),
         "closed_goals": list(closed),
         "can_manage": _can_manage(request),
+        "show_starter": can_see_gm_details(request.user, request.club),
     }
     return render(request, "goals/index.html", context)
 

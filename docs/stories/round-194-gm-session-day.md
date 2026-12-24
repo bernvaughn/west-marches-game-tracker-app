@@ -62,7 +62,7 @@ A club session can have several games, each with its own GM. These stories give 
 - A tick seats the character at my table.
 - A tick for a character seated at another table is refused, and the message names that table's GM.
 - The whole row is the tap target and each checkbox has a real label.
-- "Mark everyone who said yes" ticks every listed character.
+- "Mark everyone who said yes" ticks the character each player named, and flags players who named none.
 
 **U1001 GM tables read as cards on a phone (session day).** As a game master on a phone, I want the GM tables to read as cards, so that I need no sideways scroll. *(agent_access, player_items, downtime, ledger)*
 - Proposed items, player items to review, downtime actions and loot parcels show each row as a card below 576px.

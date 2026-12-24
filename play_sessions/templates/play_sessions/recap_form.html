@@ -7,6 +7,12 @@
 {% include "components/page_header.html" with title=page_title back_url=cancel_url back_label=back %}
 
 {% if show_table %}<p class="text-body-secondary">Table: {{ table.label }}</p>{% endif %}
+{% if saved_notes is not None %}
+<div class="mb-3">
+  <h2 class="h6">Notes saved by another GM</h2>
+  <div class="border rounded p-2">{{ saved_notes|linebreaks }}</div>
+</div>
+{% endif %}
 {% include "components/form_layout.html" with form=form submit_label="Save" cancel_url=cancel_url %}
 {% endwith %}
 {% endblock %}

@@ -1,0 +1,3 @@
+summary = "Save attendance now works the first time. Mark everyone who said yes ticks only the characters players named, and you can tap Bringing to undo a hint."
+audience = "gm"
+stories = ["U1062"]

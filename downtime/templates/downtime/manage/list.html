@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% load ui %}
+{% load ui accounts_tags %}
 {% block title %}Downtime actions{% endblock %}
 {% block content %}
+{% can_see_gm_details_tag as can_see_gm %}
 {% url 'downtime:action_new' club.slug as new_url %}
 {% include "components/page_header.html" with title="Downtime actions" action_url=new_url action_label="New action" action_icon="plus-lg" %}
 {% if rows %}
@@ -10,7 +11,7 @@
   <tbody>
   {% for row in rows %}
     <tr>
-      <td>{{ row.action.name }}</td>
+      <td>{{ row.action.name }}{% if row.action.is_starter and can_see_gm %} {% include "components/starter_badge.html" %}{% endif %}</td>
       <td class="num" data-label="Cost">{{ row.action.cost }}</td>
       <td class="wm-date{% if not row.action.start_date %} wm-stack-blank{% endif %}" data-label="Start">{{ row.action.start_date|date|or_dash }}</td>
       <td class="wm-date{% if not row.action.end_date %} wm-stack-blank{% endif %}" data-label="End">{{ row.action.end_date|date|or_dash }}</td>

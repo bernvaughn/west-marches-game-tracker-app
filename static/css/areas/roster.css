@@ -1,0 +1,73 @@
+/* Table roster: cards below 576px, a table from 576px, 44px tap targets. */
+.wm-roster .btn,
+.wm-roster summary { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.wm-roster summary { justify-content: flex-start; cursor: pointer; }
+.wm-roster .form-control { min-height: 44px; font-size: 1rem; }
+.wm-roster input[type="number"] { width: 4.5rem; flex: none; }
+.wm-roster-check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; white-space: nowrap; }
+.wm-roster-check input { width: 1.25rem; height: 1.25rem; }
+.wm-roster-inline { display: none; font-size: var(--wm-text-xs); font-weight: 400; color: var(--wm-text-muted); }
+.wm-roster-error { color: var(--wm-danger); font-size: var(--wm-text-sm); }
+/* With the script on, fields save on their own: the Save buttons go. */
+[data-wm-roster-live] .wm-roster-save { display: none; }
+
+@media (max-width: 575.98px) {
+  .wm-roster th[scope="row"] { display: block; width: 100%; border: 0; padding: 0.15rem 0; font-size: 1.1rem; }
+  .wm-roster .wm-roster-inline { display: none; }
+  .wm-roster td.wm-roster-extra { display: block; }
+  .wm-roster input[type="number"] { width: 5rem; }
+}
+@media (min-width: 576px) {
+  .wm-roster td, .wm-roster th { vertical-align: middle; }
+  .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 8rem; }
+}
+/* On a tablet speed and passive Perception move into the name cell. */
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .wm-roster th.wm-roster-extra, .wm-roster td.wm-roster-extra { display: none; }
+  .wm-roster .wm-roster-inline { display: block; }
+}
+.wm-roster.table > thead > tr > th { white-space: normal; vertical-align: bottom; }
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 6rem; }
+  .wm-roster td, .wm-roster th { padding-inline: 0.25rem; }
+}
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .wm-roster input[type="number"] { width: 3.5rem; padding-inline: 0.25rem; }
+  .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 5rem; }
+}
+
+/* Paper: one landscape Letter or A4 page for 8 characters and 4 guest rows. Black on white, 9pt text
+   (never under 8pt), and empty boxes to write in. Inputs do not print (print.css), so the cells draw the boxes. */
+@media print {
+  @page roster { size: landscape; margin: 0.35in; }
+  .wm-roster-head, .wm-roster-page { page: roster; }
+  .wm-roster-page { overflow: visible; border-radius: 0; }
+  body:has(.wm-roster-page) { background: white; color: black; }
+  .wm-roster-head .wm-page-header, .wm-roster-head h1 { margin: 0 0 0.1in; font-size: 14pt; color: black; }
+  .wm-roster-head * { color: black; }
+  .wm-roster { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 9pt; color: black; background: white; }
+  .wm-roster, .wm-roster th, .wm-roster td { border: 1px solid black; color: black; background: white; }
+  .wm-roster.table > thead > tr > th {
+    font-size: 8pt; padding: 2px 3px; vertical-align: bottom; white-space: normal; overflow-wrap: normal;
+    letter-spacing: 0; text-transform: none; color: black; background: white; border-bottom: 1px solid black;
+  }
+  .wm-roster tbody tr { height: 0.46in; break-inside: avoid; }
+  .wm-roster th, .wm-roster td { padding: 2px 3px; vertical-align: top; line-height: 1.15; }
+  /* The tablet layout moves Speed and Perception into the name cell; paper keeps its own columns. */
+  .wm-roster th.wm-roster-extra, .wm-roster td.wm-roster-extra { display: table-cell; }
+  .wm-roster .wm-roster-inline { display: none; }
+  .wm-roster details > :not(summary) { display: none; }
+  .wm-roster summary { display: none; }
+  .wm-roster th:nth-child(1) { width: 12%; }
+  .wm-roster th:nth-child(2) { width: 8%; }
+  .wm-roster th:nth-child(3) { width: 10%; }
+  .wm-roster th:nth-child(4) { width: 4%; }
+  .wm-roster th:nth-child(5) { width: 9%; }
+  .wm-roster th:nth-child(6) { width: 6%; }
+  .wm-roster th:nth-child(7) { width: 9%; }
+  .wm-roster th:nth-child(8) { width: 7%; }
+  .wm-roster th:nth-child(9) { width: 8%; }
+  .wm-roster th:nth-child(10) { width: 8%; }
+  .wm-roster th:nth-child(11) { width: 10%; }
+  .wm-roster th:nth-child(12) { width: 9%; }
+}

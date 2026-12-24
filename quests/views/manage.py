@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
-from accounts.permissions import club_admin_required
+from accounts.permissions import can_see_gm_details, club_admin_required
 from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404
 from quests.forms import QuestForm, RequirementFormSet, RewardFormSet, error_summary
@@ -33,7 +33,11 @@ def quest_list(request, club_slug):
         ):
             status = "full"
         rows.append({"quest": quest, "status": status, "count": quest.completion_count})
-    return render(request, "quests/manage/list.html", {"rows": rows})
+    return render(
+        request,
+        "quests/manage/list.html",
+        {"rows": rows, "can_see_gm": can_see_gm_details(request.user, request.club)},
+    )
 
 
 def _date_param(request):
@@ -91,6 +95,7 @@ def _form_view(request, quest):
                 with transaction.atomic():
                     if quest is None:
                         require_room(club, "town")
+                    form.instance.is_starter = False
                     saved = form.save()
                     reqs.instance = saved
                     rews.instance = saved

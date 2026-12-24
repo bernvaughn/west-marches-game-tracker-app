@@ -11,7 +11,7 @@
 {% include "components/page_header_close.html" %}
 {% if maps %}
 <ul class="wm-card-grid map-grid">
-{% for m in maps %}<li><a href="{% url 'map:detail' club.slug m.pk %}">{% include "components/icon.html" with name="map" %} {{ m.name }}</a></li>{% endfor %}
+{% for m in maps %}<li><a href="{% url 'map:detail' club.slug m.pk %}">{% include "components/icon.html" with name="map" %} {{ m.name }}</a>{% if is_editor and m.is_starter %} {% include "components/starter_badge.html" %}{% endif %}</li>{% endfor %}
 </ul>
 {% elif is_editor %}{% url 'map:map_create' club.slug as new_url %}{% include "components/empty_state.html" with text="No maps yet." icon="map" action_url=new_url action_label="New map" %}
 {% else %}{% include "components/empty_state.html" with text="No maps yet." icon="map" %}{% endif %}
@@ -19,7 +19,7 @@
 {% include "components/section_open.html" with title="Archived maps" %}
 {% if archived %}
 <ul class="wm-card-grid map-grid map-grid--muted">
-{% for m in archived %}<li><a href="{% url 'map:detail' club.slug m.pk %}">{% include "components/icon.html" with name="map" %} {{ m.name }}</a></li>{% endfor %}
+{% for m in archived %}<li><a href="{% url 'map:detail' club.slug m.pk %}">{% include "components/icon.html" with name="map" %} {{ m.name }}</a>{% if is_editor and m.is_starter %} {% include "components/starter_badge.html" %}{% endif %}</li>{% endfor %}
 </ul>
 {% else %}{% include "components/empty_state.html" with text="No archived maps." icon="archive" %}{% endif %}
 {% include "components/section_close.html" %}
