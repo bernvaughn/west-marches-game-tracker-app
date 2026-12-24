@@ -1,5 +1,6 @@
 {% comment %}starter_badge: a small "Starter" mark for content a new club was given. Takes no context.
    The caller decides who sees it. Players never see it.
+   The title tells a game master that a club admin reviews starter content.
    Example: {% if can_manage %}{% include "components/starter_badge.html" %}{% endif %}
 {% endcomment %}
-<span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">Starter</span>
+<span title="Starter example. A club admin reviews these." class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">Starter</span>
