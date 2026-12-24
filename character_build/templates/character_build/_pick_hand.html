@@ -1,7 +1,7 @@
 {% comment %}_pick_hand: the options of one deck card as a hand of option cards.
    Context: card, position, total, segments, legend, input_type, pick_count, hand_options (list of
    (option, checked)), field_name, note_name, note, chips, blocks, status_text, errors, preview_key,
-   card_url. One real radio (one open slot) or checkbox (several open slots) for each card.
+   card_url, stacks (more than 8 options: groups, stack_options, search_label, picked). One real radio (one open slot) or checkbox (several open slots) for each card.
 {% endcomment %}
 <p class="wm-hand-source">Choice {{ position }} of {{ total }} &middot; {{ card.source_name }}</p>
 <h2 class="wm-hand-title">{{ card.feature.name }}</h2>
@@ -31,9 +31,13 @@
   <fieldset class="wm-option-hand">
     <legend>{{ legend }}</legend>
     <p class="small text-muted">Tap a card to pick it. Tap another to change your mind.</p>
+    {% if stacks %}
+    {% include "character_build/_pick_stacks.html" %}
+    {% else %}
     {% for option, checked in hand_options %}
     {% include "components/option_card.html" with type=input_type name=field_name value=option.key label=option.name line=option.plain_line rule=option.rule_label good_first=option.good_first_pick srd=option.is_srd checked=checked %}
     {% endfor %}
+    {% endif %}
   </fieldset>
   <div class="mt-2">
     <label for="hand-note">Note (optional)</label>
