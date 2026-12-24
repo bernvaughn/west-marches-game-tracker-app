@@ -393,6 +393,21 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
     """Add missing features and fill supported fields on existing SRD rows."""
     base = OptionFeature.objects.for_club(club).filter(**{source_field: source})
     existing_by_edition = {}
+    pending = []
+
+    def flush():
+        """Insert the queued features, then their options, in two queries."""
+        if not pending:
+            return
+        OptionFeature.objects.bulk_create([feature for feature, _options in pending])
+        options = []
+        for feature, feature_options in pending:
+            for option in feature_options:
+                option.feature = feature
+                options.append(option)
+        FeatureOption.objects.bulk_create(options)
+        pending.clear()
+
     for i, srd in enumerate(srd_features):
         edition = resolve_edition(srd, inherited)
         if not _allowed(edition, editions):
@@ -416,6 +431,8 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             **_numbers(srd),
         }
         if key in names:
+            if pending:
+                flush()
             for row in existing:
                 if row.name.lower() == key and row.is_srd and row.srd_edited:
                     report.kept_edited.append(f"{label} / {row.name}")
@@ -437,7 +454,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             reasons = "; ".join(problems.values())
             report.conflicts.append(f"{label} / {srd.name}: {reasons}")
             continue
-        feature = OptionFeature.objects.create(
+        feature = OptionFeature(
             club=club,
             **{source_field: source},
             sort_order=i * 10,
@@ -449,16 +466,20 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
         existing.append(feature)
         report.added["features"] += 1
         report.lines.append(f"  {label}: added feature {srd.name}")
+        feature_options = []
         for j, option in enumerate(srd.options):
-            FeatureOption.objects.create(
-                feature=feature,
-                name=option.name,
-                description=option.description,
-                effects=normalize(list(option.effects)),
-                sort_order=j * 10,
-                **_help(option, "FeatureOption"),
+            feature_options.append(
+                FeatureOption(
+                    name=option.name,
+                    description=option.description,
+                    effects=normalize(list(option.effects)),
+                    sort_order=j * 10,
+                    **_help(option, "FeatureOption"),
+                )
             )
             report.added["options"] += 1
+        pending.append((feature, feature_options))
+    flush()
 
 
 def _find(model, club, name, **extra):
