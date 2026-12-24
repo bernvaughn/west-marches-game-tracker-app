@@ -4,7 +4,8 @@
 
 {% block content %}
 {% include "components/page_header.html" with title="Your choices" back_url=sheet_url back_label="Back to sheet" subtitle=character.name %}
-<div class="wm-choices wm-choices-deck">
+<div class="wm-choices wm-choices-deck" data-wm-deck-layout>
+<div class="wm-deck-main">
   {% if block_reason %}
   {% include "components/alert.html" with level="warning" title="You cannot make choices now" text=block_reason %}
   {% endif %}
@@ -38,10 +39,10 @@
     {% include "components/save_bar_open.html" %}
     {% if card.state == "open" %}
     <button type="submit" name="defer" value="1" class="btn btn-outline-secondary">Decide later</button>
-    <a class="btn btn-primary" href="{{ pick_url }}">Open this card</a>
+    <a class="btn btn-primary" href="{{ pick_url }}" data-wm-deck-open>Open this card</a>
     {% elif card.state == "aside" %}
     <button type="submit" name="restore" value="1" class="btn btn-outline-secondary">Put back</button>
-    <a class="btn btn-primary" href="{{ pick_url }}">Open this card</a>
+    <a class="btn btn-primary" href="{{ pick_url }}" data-wm-deck-open>Open this card</a>
     {% else %}
     <a class="btn btn-primary" href="{{ long_url }}">See all choices</a>
     {% endif %}
@@ -49,5 +50,7 @@
   </form>
   {% endif %}
 </div>
+<div id="deck-hand" class="wm-deck-hand"{% if can_pick and card.state != "done" %} data-wm-deck-hand-url="{{ pick_url }}"{% endif %}></div>
+</div>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/choice_deck.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/choice_deck.js' %}" defer></script><script src="{% static 'js/choice_hand.js' %}" defer></script>{% endblock %}
