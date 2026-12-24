@@ -59,7 +59,7 @@ def test_cards_on_a_phone_and_tables_above(live_server, club, game_master, trans
             assert page.evaluate(SMALL_TARGETS) == []
             fonts = page.evaluate(FONT_SIZES)
             assert fonts and min(fonts) >= 16
-            for width in (768, 1280):
+            for width in (768, 1024, 1280):
                 page.set_viewport_size({"width": width, "height": 900})
                 assert page.evaluate(DISPLAY, ".wm-roster") == "table"
                 assert page.evaluate(FITS), width

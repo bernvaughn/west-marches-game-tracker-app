@@ -620,3 +620,6 @@
 .wm-sheet-note .wm-explain-wrap { vertical-align: middle; }
 .wm-sheet-combat dt .wm-explain,
 .wm-sheet-note .wm-explain { margin-block: -0.5rem; margin-inline-start: 0.125rem; }
+/* The wrap takes no space in the line, so a label never wraps because of its button. */
+.wm-sheet-combat dt .wm-explain-wrap { position: absolute; }
+@media (max-width: 767.98px) { .wm-sheet-combat { column-gap: var(--wm-space-6); } }
