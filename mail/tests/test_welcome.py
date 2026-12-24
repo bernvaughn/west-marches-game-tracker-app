@@ -275,7 +275,7 @@ class TestWelcomeSetPasswordView:
         test_user.save()
 
         url = reverse("mail_public:welcome_set_password", args=[raw])
-        response = client.post(
+        client.post(
             url,
             {
                 "password": "NewPass123!",
@@ -284,8 +284,8 @@ class TestWelcomeSetPasswordView:
             follow=True,
         )
 
-        # Should redirect to login
-        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+        # The person is signed in
+        assert client.session["_auth_user_id"] == str(test_user.pk)
 
         # Token should be consumed
         assert peek(raw, "welcome") is None
@@ -469,7 +469,7 @@ class TestWelcomeSetPasswordView:
         test_user.save()
 
         url = reverse("mail_public:welcome_set_password", args=[raw])
-        response = client.post(
+        client.post(
             url,
             {
                 "password": "Zq7!vLm#2pXe",
@@ -478,8 +478,8 @@ class TestWelcomeSetPasswordView:
             follow=True,
         )
 
-        # Should redirect to login
-        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+        # The person is signed in
+        assert client.session["_auth_user_id"] == str(test_user.pk)
 
         # Token should be consumed
         assert peek(raw, "welcome") is None
@@ -528,7 +528,7 @@ class TestWelcomeSetPasswordView:
             },
             follow=True,
         )
-        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+        assert client.session["_auth_user_id"] == str(test_user.pk)
         assert peek(raw, "welcome") is None
 
     def test_post_token_used_once(self, client, test_user, test_club):
