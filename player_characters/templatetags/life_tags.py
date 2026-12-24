@@ -38,6 +38,13 @@ def inventory_lock_url_filter(character):
 
 
 @register.filter
+def can_adjust_xp(character, user):
+    from player_characters.xp_adjust import can_adjust_xp as rule
+
+    return rule(user, character)
+
+
+@register.filter
 def is_dead(character):
     """Return True if the character is dead, False for None or living."""
     if character is None:
