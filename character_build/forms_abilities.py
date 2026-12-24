@@ -1,11 +1,38 @@
 """Forms of the ability scores page."""
 
+from collections import Counter
+
 from django import forms
 from django.core.exceptions import ValidationError
 
 from character_options import rules as option_rules
 
 from . import ability_methods
+
+_NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+
+
+class ScoreSelect(forms.Select):
+    """A select of numbers that says how many of each number are left."""
+
+    def __init__(self, *, totals, used, attrs=None):
+        super().__init__(attrs)
+        self.totals = totals
+        self.used = used
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            return option
+        total = self.totals.get(number, 0)
+        left = max(0, total - self.used.get(number, 0))
+        option["label"] = f"{number} ({left} left)"
+        option["attrs"]["data-wm-total"] = str(total)
+        if left == 0 and not selected:
+            option["attrs"]["disabled"] = True
+        return option
 
 
 class AssignForm(forms.Form):
@@ -17,6 +44,16 @@ class AssignForm(forms.Form):
         self.numbers = list(numbers or [])
         self.rules = rules
         self.use_required_attribute = False
+        self.totals = Counter()
+        self.used = Counter()
+        if method in ("roll", "array"):
+            source = self.numbers if method == "roll" else ability_methods.STANDARD_ARRAY
+            self.totals = Counter(source)
+            if self.is_bound:
+                for key in ability_methods.ability_keys():
+                    raw = (self.data.get(key) or "").strip()
+                    if raw.isdigit():
+                        self.used[int(raw)] += 1
         labels = {key: label for key, _short, label in option_rules.ABILITIES}
         for key in ability_methods.ability_keys():
             self.fields[key] = self._field(labels[key])
@@ -38,7 +75,10 @@ class AssignForm(forms.Form):
             source = self.numbers if self.method == "roll" else ability_methods.STANDARD_ARRAY
             options = [(str(n), str(n)) for n in sorted(set(source), reverse=True)]
             return forms.ChoiceField(
-                choices=[("", "Choose a number"), *options], label=label, required=True
+                choices=[("", "Choose a number"), *options],
+                label=label,
+                required=True,
+                widget=ScoreSelect(totals=self.totals, used=self.used),
             )
         if self.method == "point_buy":
             low, high = ability_methods.POINT_RANGE
@@ -56,8 +96,10 @@ class AssignForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        blocked = bool(self.errors)
         scores = self.scores()
-        if len(scores) != len(ability_methods.ability_keys()) or self.errors:
+        self._check_over_use()
+        if len(scores) != len(ability_methods.ability_keys()) or blocked:
             return cleaned
         roll = _FakeRoll(self.numbers) if self.method == "roll" and self.numbers else None
         try:
@@ -66,6 +108,22 @@ class AssignForm(forms.Form):
             for message in exc.messages:
                 self.add_error(None, message)
         return cleaned
+
+    def _check_over_use(self):
+        """Add a field error to each field that holds a number used too often."""
+        if self.method not in ("roll", "array"):
+            return
+        for number, count in self.used.items():
+            total = self.totals.get(number, 0)
+            if total == 0 or count <= total:
+                continue
+            word = _NUMBER_WORDS.get(total, str(total))
+            message = f"You have only {'one' if total == 1 else word} {number}" + (
+                "." if total == 1 else "s."
+            )
+            for key in ability_methods.ability_keys():
+                if (self.data.get(key) or "").strip() == str(number):
+                    self.add_error(key, message)
 
     def scores(self):
         """Return ability key to int, for the fields that cleaned."""
