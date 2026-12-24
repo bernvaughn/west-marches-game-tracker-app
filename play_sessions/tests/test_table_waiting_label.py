@@ -12,7 +12,7 @@ from play_sessions.approvals import pending_table_updates
 from play_sessions.models import PlaySession, SessionTable, TableUpdate
 from play_sessions.table_access import state_label
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1070")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1071")]
 
 
 @pytest.fixture
