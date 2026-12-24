@@ -288,6 +288,20 @@ def pending_for_club(club):
     )
 
 
+def unconfirmed_for_club(club):
+    """Link requests that wait on the person to confirm their email."""
+    return (
+        JoinRequest.objects.for_club(club)
+        .filter(
+            source=Source.LINK,
+            status=Status.PENDING,
+            user__email_unconfirmed_since__isnull=False,
+        )
+        .select_related("user", "link")
+        .order_by("created_at")
+    )
+
+
 def pending_for_user(user):
     return JoinRequest.objects.filter(
         user=user,

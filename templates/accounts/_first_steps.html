@@ -1,0 +1,21 @@
+{% if show %}
+<section class="wm-card wm-first-steps" id="first-steps" aria-labelledby="first-steps-title">
+  <div class="wm-card-body wm-setup-hub">
+    <h2 class="h5 mb-1" id="first-steps-title">First steps</h2>
+    <p class="text-muted small">{{ done_count }} of {{ rows|length }} done</p>
+    <ol class="wm-setup-steps">
+      {% for row in rows %}
+        <li>
+          <a href="{{ row.url }}">{{ row.label }}</a>
+          <span class="wm-setup-status">{% if row.done %}{% include "components/icon.html" with name="check-circle-fill" %} Done{% else %}To do{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ol>
+    <form method="post" action="{% url 'accounts:dismiss_home_notice' club.slug 'first_steps' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn btn-outline-secondary btn-sm">Hide this card</button>
+    </form>
+  </div>
+</section>
+{% endif %}

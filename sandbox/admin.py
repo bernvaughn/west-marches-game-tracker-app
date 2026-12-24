@@ -6,6 +6,7 @@ from sandbox.models import DemoIpClaim, DemoSandbox
 @admin.register(DemoSandbox)
 class DemoSandboxAdmin(admin.ModelAdmin):
     list_display = ("slot", "club", "claimed_at", "last_seen_at", "ended_at")
+    list_filter = ("club",)
 
 
 @admin.register(DemoIpClaim)

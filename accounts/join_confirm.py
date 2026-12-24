@@ -3,6 +3,7 @@
 import logging
 from datetime import timedelta
 
+from django.conf import settings
 from django.urls import reverse
 
 from mail import tokens
@@ -21,6 +22,21 @@ SEND_FAILED = "We could not send the email. Try Send it again later."
 
 def send_failed(result):
     return result.status in ("failed", "refused")
+
+
+def take_resend_slot(user):
+    """Use one slot of the join page resend limit for this user.
+
+    The key equals the one the `join_resend` decorator builds with `_user_key`
+    in accounts/views/join.py for a signed-in user, so both share one bucket.
+    Returns (allowed, retry_after).
+    """
+    window = settings.RATELIMIT_JOIN_RESEND_WINDOW
+    key = get_rate_limit_key("join_resend", f"user:{user.pk}", window)
+    allowed, _remaining, retry_after = check_rate_limit(
+        key, settings.RATELIMIT_JOIN_RESEND_ATTEMPTS, window
+    )
+    return allowed, retry_after
 
 
 def send_confirm(request, user, link):

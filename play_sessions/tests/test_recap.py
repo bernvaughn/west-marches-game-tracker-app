@@ -180,7 +180,14 @@ def test_gm_post_saves_both_fields_and_redirects(client, club_and_session):
 
     client.force_login(gm_user)
     url = reverse("play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk})
-    response = client.post(url, {"recap": "New recap", "gm_notes": "New GM notes"})
+    response = client.post(
+        url,
+        {
+            "recap": "New recap",
+            "gm_notes": "New GM notes",
+            "gm_notes_seen": "Secret GM notes here.",
+        },
+    )
 
     assert response.status_code == 302
     assert "#section-recap" in response.url
@@ -197,7 +204,14 @@ def test_admin_post_saves_both_fields(client, club_and_session):
 
     client.force_login(admin_user)
     url = reverse("play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk})
-    response = client.post(url, {"recap": "Admin recap", "gm_notes": "Admin GM notes"})
+    response = client.post(
+        url,
+        {
+            "recap": "Admin recap",
+            "gm_notes": "Admin GM notes",
+            "gm_notes_seen": "Secret GM notes here.",
+        },
+    )
 
     assert response.status_code == 302
     session.refresh_from_db()
@@ -231,7 +245,10 @@ def test_past_session_editable(client, club_and_session):
 
     client.force_login(gm_user)
     url = reverse("play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk})
-    response = client.post(url, {"recap": "Past recap", "gm_notes": "Past notes"})
+    response = client.post(
+        url,
+        {"recap": "Past recap", "gm_notes": "Past notes", "gm_notes_seen": "Secret GM notes here."},
+    )
 
     assert response.status_code == 302
     session.refresh_from_db()
@@ -249,7 +266,14 @@ def test_future_session_editable(client, club_and_session):
 
     client.force_login(gm_user)
     url = reverse("play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk})
-    response = client.post(url, {"recap": "Future recap", "gm_notes": "Future notes"})
+    response = client.post(
+        url,
+        {
+            "recap": "Future recap",
+            "gm_notes": "Future notes",
+            "gm_notes_seen": "Secret GM notes here.",
+        },
+    )
 
     assert response.status_code == 302
     session.refresh_from_db()
@@ -267,7 +291,14 @@ def test_cancelled_session_editable(client, club_and_session):
 
     client.force_login(gm_user)
     url = reverse("play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk})
-    response = client.post(url, {"recap": "Cancelled recap", "gm_notes": "Cancelled notes"})
+    response = client.post(
+        url,
+        {
+            "recap": "Cancelled recap",
+            "gm_notes": "Cancelled notes",
+            "gm_notes_seen": "Secret GM notes here.",
+        },
+    )
 
     assert response.status_code == 302
     session.refresh_from_db()

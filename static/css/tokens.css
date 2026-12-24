@@ -185,10 +185,46 @@
   --wm-board-wood-dark: #4a2e19;
 }
 
+/* Trait pill colours (U322). */
+:root {
+  --wm-trait-red-bg: #fde2e1;
+  --wm-trait-red-fg: #8a1c1c;
+  --wm-trait-orange-bg: #fde9d4;
+  --wm-trait-orange-fg: #8a4210;
+  --wm-trait-gold-bg: #f8efc4;
+  --wm-trait-gold-fg: #6b5200;
+  --wm-trait-green-bg: #dff1e0;
+  --wm-trait-green-fg: #1e5e2a;
+  --wm-trait-teal-bg: #d6f0ee;
+  --wm-trait-teal-fg: #105e58;
+  --wm-trait-blue-bg: #dde9f8;
+  --wm-trait-blue-fg: #1d4f8a;
+  --wm-trait-purple-bg: #ece2f7;
+  --wm-trait-purple-fg: #5b2a86;
+  --wm-trait-pink-bg: #f9e0ee;
+  --wm-trait-pink-fg: #8a1f5c;
+}
+
 /* Dark theme (D1). Set on <html> by static/js/theme.js. On-accent is dark ink here: accent,
    success, danger and every *-deep colour are light; every *-soft colour is a dark tint. */
 [data-bs-theme="dark"] {
   color-scheme: dark;
+  --wm-trait-red-bg: #3b1917;
+  --wm-trait-red-fg: #f4a39b;
+  --wm-trait-orange-bg: #3a2218;
+  --wm-trait-orange-fg: #f0a07a;
+  --wm-trait-gold-bg: #33291a;
+  --wm-trait-gold-fg: #e3b53e;
+  --wm-trait-green-bg: #1c2e20;
+  --wm-trait-green-fg: #8fc79a;
+  --wm-trait-teal-bg: #14302d;
+  --wm-trait-teal-fg: #6fcfc6;
+  --wm-trait-blue-bg: #192a3a;
+  --wm-trait-blue-fg: #86b8e6;
+  --wm-trait-purple-bg: #2c2238;
+  --wm-trait-purple-fg: #c3a2e8;
+  --wm-trait-pink-bg: #3a1a2c;
+  --wm-trait-pink-fg: #eea0c8;
   --wm-surface: #1c1916;
   --wm-surface-raised: #26221d;
   --wm-surface-sunken: #14110f;
@@ -267,6 +303,22 @@
 @media print {
   [data-bs-theme="dark"] {
     color-scheme: light;
+    --wm-trait-red-bg: #fde2e1;
+    --wm-trait-red-fg: #8a1c1c;
+    --wm-trait-orange-bg: #fde9d4;
+    --wm-trait-orange-fg: #8a4210;
+    --wm-trait-gold-bg: #f8efc4;
+    --wm-trait-gold-fg: #6b5200;
+    --wm-trait-green-bg: #dff1e0;
+    --wm-trait-green-fg: #1e5e2a;
+    --wm-trait-teal-bg: #d6f0ee;
+    --wm-trait-teal-fg: #105e58;
+    --wm-trait-blue-bg: #dde9f8;
+    --wm-trait-blue-fg: #1d4f8a;
+    --wm-trait-purple-bg: #ece2f7;
+    --wm-trait-purple-fg: #5b2a86;
+    --wm-trait-pink-bg: #f9e0ee;
+    --wm-trait-pink-fg: #8a1f5c;
     --wm-surface: #fbf8f3;
     --wm-surface-raised: #ffffff;
     --wm-surface-sunken: #f3ede3;

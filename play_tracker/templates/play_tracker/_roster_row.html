@@ -1,57 +1,58 @@
 {% comment %}One roster row. Needs: row, session, query, conditions, readonly.{% endcomment %}
-<tr id="row-{{ row.key }}">
+<tr id="row-{{ row.key }}" data-key="{{ row.key }}" data-name="{{ row.name }}"{% if row.guest %} data-guest="1"{% endif %} data-roll="{{ row.initiative_roll|default_if_none:'' }}" data-bonus="{{ row.initiative_bonus|default_if_none:'' }}">
   <th scope="row">
     {% if row.guest %}
       {% if readonly %}<span class="visually-hidden">Guest name</span>
       {% else %}
       <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
         {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="label">
-        <input class="form-control form-control-sm" name="value" value="{{ row.name }}" maxlength="60" aria-label="Guest name, row {{ row.key }}">
-        <button class="btn btn-sm btn-outline-secondary" type="submit">Save</button>
+        <input class="form-control form-control-sm" name="value" value="{{ row.name }}" maxlength="60" aria-label="Guest name, row {{ row.key }}" data-wm-focus-key="{{ row.key }}-label">
+        <button class="btn btn-sm btn-outline-secondary wm-roster-save" type="submit">Save</button>
       </form>
       {% endif %}
     {% else %}{{ row.name }}{% endif %}
+    <span class="wm-roster-inline">{% if row.player %}{{ row.player }} · {% endif %}{% if row.passive_perception is not None %}PP {{ row.passive_perception }}{% endif %}{% if row.speed is not None %} · Speed {{ row.speed }}{% endif %}</span>
   </th>
-  <td>{{ row.player }}</td>
-  <td>{% if row.class_summary %}{{ row.class_summary }}{% endif %}{% if row.level %} {{ row.level }}{% endif %}</td>
-  <td>{{ row.ac|default_if_none:"" }}</td>
-  <td>{{ row.passive_perception|default_if_none:"" }}</td>
-  <td>{{ row.max_hp|default_if_none:"" }}</td>
-  <td>{{ row.initiative_label|default_if_none:"" }}</td>
-  <td>{{ row.speed|default_if_none:"" }}</td>
+  <td class="wm-roster-extra" data-label="Player">{{ row.player }}</td>
+  <td data-label="Class and level">{% if row.class_summary %}{{ row.class_summary }}{% endif %}{% if row.level %} {{ row.level }}{% endif %}</td>
+  <td data-label="AC">{{ row.ac|default_if_none:"" }}</td>
+  <td class="wm-roster-extra" data-label="Passive Perception">{{ row.passive_perception|default_if_none:"" }}</td>
+  <td data-label="Max HP">{{ row.max_hp|default_if_none:"" }}</td>
+  <td data-label="Initiative bonus">{{ row.initiative_label|default_if_none:"" }}</td>
+  <td class="wm-roster-extra" data-label="Speed">{{ row.speed|default_if_none:"" }}</td>
   {% if readonly %}
-  <td></td><td></td><td></td><td></td>
+  <td class="wm-stack-blank"></td><td class="wm-stack-blank"></td><td class="wm-stack-blank"></td><td class="wm-stack-blank"></td>
   {% else %}
-  <td>
+  <td data-label="Initiative roll">
     <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
       {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="initiative">
-      <input class="form-control form-control-sm" type="number" name="value" value="{{ row.initiative_roll|default_if_none:'' }}" min="-99" max="99" aria-label="Initiative roll, {{ row.name|default:row.key }}">
-      <button class="btn btn-sm btn-outline-secondary" type="submit">Save</button>
+      <input class="form-control form-control-sm" type="number" name="value" value="{{ row.initiative_roll|default_if_none:'' }}" min="-99" max="99" aria-label="Initiative roll, {{ row.name|default:row.key }}" data-wm-focus-key="{{ row.key }}-initiative">
+      <button class="btn btn-sm btn-outline-secondary wm-roster-save" type="submit">Save</button>
     </form>
   </td>
-  <td>
+  <td data-label="Current HP">
     <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
       {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}">
-      <button class="btn btn-sm btn-outline-secondary order-4" type="submit" name="field" value="current_hp">Save</button>
-      <button class="btn btn-sm btn-outline-secondary order-1" type="submit" name="op" value="minus" aria-label="Minus 1 hit point, {{ row.name|default:row.key }}">−</button>
-      <input class="form-control form-control-sm order-2" type="number" name="value" value="{{ row.current_hp|default_if_none:'' }}" min="0" aria-label="Current hit points, {{ row.name|default:row.key }}">
-      <button class="btn btn-sm btn-outline-secondary order-3" type="submit" name="op" value="plus" aria-label="Plus 1 hit point, {{ row.name|default:row.key }}">+</button>
+      <button class="btn btn-sm btn-outline-secondary order-4 wm-roster-save" type="submit" name="field" value="current_hp">Save</button>
+      <button class="btn btn-sm btn-outline-secondary order-1" type="submit" name="op" value="minus" data-wm-focus-key="{{ row.key }}-minus" aria-label="Minus 1 hit point, {{ row.name|default:row.key }}">−</button>
+      <input class="form-control form-control-sm order-2" type="number" name="value" value="{{ row.current_hp|default_if_none:'' }}" min="0" aria-label="Current hit points, {{ row.name|default:row.key }}" data-wm-focus-key="{{ row.key }}-hp">
+      <button class="btn btn-sm btn-outline-secondary order-3" type="submit" name="op" value="plus" data-wm-focus-key="{{ row.key }}-plus" aria-label="Plus 1 hit point, {{ row.name|default:row.key }}">+</button>
     </form>
   </td>
-  <td>
+  <td data-label="Conditions">
     <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}">
       {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="conditions">
-      <details><summary>{% if row.conditions %}{{ row.conditions|length }} set{% else %}None{% endif %}</summary>
-        {% for key, label in conditions %}<label class="d-block"><input type="checkbox" name="value" value="{{ key }}"{% if key in row.conditions %} checked{% endif %}> {{ label }}</label>{% endfor %}
-        <button class="btn btn-sm btn-outline-secondary" type="submit">Save conditions</button>
+      <details><summary data-wm-focus-key="{{ row.key }}-conditions">{% if row.conditions %}{{ row.conditions|length }} set{% else %}None{% endif %}</summary>
+        {% for key, label in conditions %}<label class="wm-roster-check"><input type="checkbox" name="value" value="{{ key }}" data-wm-focus-key="{{ row.key }}-cond-{{ key }}"{% if key in row.conditions %} checked{% endif %}> {{ label }}</label>{% endfor %}
+        <button class="btn btn-sm btn-outline-secondary wm-roster-save" type="submit">Save conditions</button>
       </details>
     </form>
   </td>
-  <td>
+  <td data-label="Notes">
     <form method="post" action="{% url 'play_tracker:roster_save' club.slug session.pk %}{{ query }}" class="d-flex gap-1">
       {% csrf_token %}<input type="hidden" name="key" value="{{ row.key }}"><input type="hidden" name="field" value="notes">
-      <input class="form-control form-control-sm" name="value" value="{{ row.notes }}" maxlength="200" aria-label="Notes, {{ row.name|default:row.key }}">
-      <button class="btn btn-sm btn-outline-secondary" type="submit">Save</button>
+      <input class="form-control form-control-sm" name="value" value="{{ row.notes }}" maxlength="200" aria-label="Notes, {{ row.name|default:row.key }}" data-wm-focus-key="{{ row.key }}-notes">
+      <button class="btn btn-sm btn-outline-secondary wm-roster-save" type="submit">Save</button>
     </form>
   </td>
   {% endif %}

@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,6 +14,7 @@ from config import plans
 from ..forms.site_accounts import AccountPlanForm
 from ..models import Plan, User
 from ..permissions import site_admin_required
+from ..starter_content import seed_pending_starters
 
 PAGE_SIZE = 50
 
@@ -42,7 +44,10 @@ def account_plan(request, pk):
         return HttpResponseBadRequest("Invalid plan.")
     plan = form.cleaned_data["plan"]
     user.plan = plan
-    user.save(update_fields=["plan"])
+    with transaction.atomic():
+        user.save(update_fields=["plan"])
+        for club in user.owned_clubs.filter(demo_sandbox__isnull=True):
+            seed_pending_starters(club)
     messages.success(request, f"{user.email} is now on the {plans.PLAN_NAMES[plan]} plan.")
     owned = user.owned_clubs.filter(demo_sandbox__isnull=True).count()
     limit = plans.LIMITS[plan]["clubs"]

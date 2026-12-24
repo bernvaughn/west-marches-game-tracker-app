@@ -14,7 +14,7 @@
     <p class="wm-auth-tagline">{{ APP_TAGLINE }}</p>
     {% with heading="Join "|add:join_club.name %}{% include "components/page_header.html" with title=heading subtitle="Ask to join this club." %}{% endwith %}
     <p>{{ APP_NAME }} keeps your club's characters, shops and quests in one place.</p>
-    <p>{{ member_count }} people play in this club.</p>
+    {% if member_count >= 3 %}<p>{{ member_count }} people play in this club.</p>{% endif %}
     {% if state == "signed_out" %}
     <p>Make an account, or sign in if you already have one.</p>
     <div class="wm-form-actions">

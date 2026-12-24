@@ -46,7 +46,7 @@ from agent_access.mcp.limits import (
     STARTING_TABLES_RULE,
     WEIGHT_FIELDS_RULE,
 )
-from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
+from agent_access.mcp.server import agent_tool, server, tool_refusal
 from agent_access.mcp.tools_features import ROUTING_RULE
 from character_options import effects as effect_rules
 from character_options import rules
@@ -403,8 +403,7 @@ def describe_all(ctx) -> dict[str, Any]:
     tools_out = []
     for tool in tools:
         name = getattr(tool, "name", "")
-        feature = TOOL_FEATURES.get(name)
-        if feature is not None and feature_off_message(ctx.club, feature) is not None:
+        if tool_refusal(ctx, name) is not None:
             continue
         # tool is a Tool object with name, description, input_schema
         schema = getattr(tool, "input_schema", {}) or {}
@@ -997,9 +996,9 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
         ("goal_rule",),
     ),
     "sessions": (
-        "Play sessions: dates, notes, recap and who played.",
+        "Play sessions: dates, notes, recap, who played, and propose a table's update.",
         "sessions",
-        ("list_sessions", "get_session"),
+        ("list_sessions", "get_session", "propose_session_update"),
         (),
     ),
     "map": (
@@ -1054,8 +1053,7 @@ def _topic_off(ctx, topic: str) -> str | None:
 
 
 def _tool_off(ctx, name: str) -> str | None:
-    feature = TOOL_FEATURES.get(name)
-    return feature_off_message(ctx.club, feature) if feature else None
+    return tool_refusal(ctx, name)
 
 
 def _valid_topics(ctx) -> list[str]:
@@ -1089,6 +1087,8 @@ def describe_index(ctx) -> dict[str, Any]:
         for name, spec in TOPICS.items()
         if _topic_off(ctx, name) is None
     ]
+    if getattr(ctx, "guest_table_ids", None) is not None:
+        out["topics"] = [t for t in out["topics"] if t["tools"]]
     out["how_to"] = INDEX_HOW_TO
     return out
 

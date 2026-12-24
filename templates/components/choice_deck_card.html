@@ -1,13 +1,14 @@
 {% comment %}choice_deck_card: the card for one choice, with two card backs behind it.
    Context: source (tag, such as "Fighter"), name, line (one plain sentence), count_text ("Pick 1 of 4"),
-   heading_level (default 2).
+   heading_level (default 2), heading_id (optional; gives the heading that id and tabindex="-1" so a script can focus it, and data-wm-deck-heading),
+   heading_hint (optional; hidden text such as "Choice 2 of 9" put first in the heading so a screen reader says it on focus).
    Example: {% include "components/choice_deck_card.html" with source="Fighter" name="Fighting Style" line="Pick a way of fighting." count_text="Pick 1 of 4" %}
 {% endcomment %}
 <article class="wm-deck-card">
   <span class="wm-deck-card__back" aria-hidden="true"></span>
   <span class="wm-deck-card__back" aria-hidden="true"></span>
   <p class="wm-deck-card__source">{{ source }}</p>
-  <h{{ heading_level|default:2 }} class="wm-deck-card__name">{{ name }}</h{{ heading_level|default:2 }}>
+  <h{{ heading_level|default:2 }} class="wm-deck-card__name"{% if heading_id %} id="{{ heading_id }}" tabindex="-1" data-wm-deck-heading{% endif %}>{% if heading_hint %}<span class="visually-hidden">{{ heading_hint }}: </span>{% endif %}{{ name }}</h{{ heading_level|default:2 }}>
   <p>{{ line }}</p>
   <p class="wm-deck-card__count">{{ count_text }}</p>
 </article>

@@ -66,7 +66,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
               data-app-modal
               {% endif %}
             >
-              <span>{{ row.label }}</span>
+              <span class="d-flex flex-wrap align-items-center gap-1">{{ row.label }}{% include "core/_whats_new_badge.html" with badge=row.whats_new_badge %}</span>
               {% if row.detail %}<small class="text-muted">{{ row.detail }}</small>{% endif %}
             </a>
             {% endif %}

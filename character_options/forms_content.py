@@ -10,6 +10,33 @@ from character_options.forms_effects import EffectFormSet
 from character_options.models import CharacterClass, Feat, Subclass
 from character_options.srd_edits import note_srd_edit
 
+TEXT_LABELS = {
+    "plain_line": "Plain line",
+    "rule_label": "Rule in short",
+    "good_first_pick": "Good first pick",
+}
+TEXT_HELP = {
+    "plain_line": (
+        "One short sentence for a new player. "
+        "Leave it empty to show the first sentence of the description."
+    ),
+    "rule_label": "A few words, such as +1 Armor Class.",
+    "good_first_pick": "Shows a Good first pick tag on the card.",
+}
+TEXT_ERRORS = {
+    "plain_line": {"max_length": "Keep the plain line to 160 characters or fewer."},
+    "rule_label": {"max_length": "Keep the rule in short to 40 characters or fewer."},
+}
+
+
+def text_widgets():
+    """Return fresh widgets for the three card text fields."""
+    return {
+        "plain_line": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+        "rule_label": forms.TextInput(attrs={"class": "form-control"}),
+        "good_first_pick": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    }
+
 
 def _next_sort_order(queryset):
     return (queryset.aggregate(top=Max("sort_order"))["top"] or 0) + 10
@@ -20,14 +47,27 @@ class SubclassForm(forms.ModelForm):
 
     class Meta:
         model = Subclass
-        fields = ["name", "edition", "description", "spell_list_class"]
+        fields = [
+            "name",
+            "edition",
+            "description",
+            "plain_line",
+            "rule_label",
+            "good_first_pick",
+            "spell_list_class",
+        ]
+        error_messages = TEXT_ERRORS
         widgets = {
+            **text_widgets(),
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 5}),
             "spell_list_class": forms.Select(attrs={"class": "form-select"}),
         }
-        labels = {"spell_list_class": "Spell list"}
-        help_texts = {"spell_list_class": "For example, Eldritch Knight uses the Wizard list."}
+        labels = {**TEXT_LABELS, "spell_list_class": "Spell list"}
+        help_texts = {
+            **TEXT_HELP,
+            "spell_list_class": "For example, Eldritch Knight uses the Wizard list.",
+        }
 
     edition = edition_field()
 
@@ -85,8 +125,22 @@ class FeatForm(forms.ModelForm):
 
     class Meta:
         model = Feat
-        fields = ["name", "edition", "category", "prerequisite", "repeatable", "description"]
+        fields = [
+            "name",
+            "edition",
+            "category",
+            "prerequisite",
+            "repeatable",
+            "description",
+            "plain_line",
+            "rule_label",
+            "good_first_pick",
+        ]
+        labels = TEXT_LABELS
+        help_texts = TEXT_HELP
+        error_messages = TEXT_ERRORS
         widgets = {
+            **text_widgets(),
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "category": forms.Select(attrs={"class": "form-select"}, choices=rules.FEAT_CATEGORIES),
             "prerequisite": forms.TextInput(attrs={"class": "form-control"}),

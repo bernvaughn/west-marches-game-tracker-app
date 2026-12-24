@@ -1,42 +1,36 @@
-import re
 from pathlib import Path
 
 import pytest
 from django.urls import reverse
 
-from accounts.design_tokens import contrast_ratio
+from accounts.design_tokens import contrast_ratio, read_tokens
 
 CSS = Path(__file__).resolve().parents[2] / "static" / "css" / "components.css"
 COLOURS = ["red", "orange", "gold", "green", "teal", "blue", "purple", "pink"]
 
 
-def _pill(selector_prefix: str, colour: str) -> tuple[str, str]:
-    css = CSS.read_text()
-    match = re.search(
-        rf"{re.escape(selector_prefix)}\.wm-trait--{colour} \{{ background: (#\w+); color: (#\w+);",
-        css,
-    )
-    assert match, f"no rule for {colour}"
-    return match.group(2), match.group(1)
+def _pill(theme: str, colour: str) -> tuple[str, str]:
+    tokens = read_tokens(theme)
+    return tokens[f"--wm-trait-{colour}-fg"], tokens[f"--wm-trait-{colour}-bg"]
 
 
 @pytest.mark.story("U614")
 @pytest.mark.parametrize("colour", COLOURS)
 def test_tag_pills_pass_contrast_in_light_and_dark(colour):
-    assert contrast_ratio(*_pill("", colour)) >= 4.5
-    assert contrast_ratio(*_pill('[data-bs-theme="dark"] ', colour)) >= 4.5
+    assert contrast_ratio(*_pill("light", colour)) >= 4.5
+    assert contrast_ratio(*_pill("dark", colour)) >= 4.5
 
 
 @pytest.mark.story("U614")
-def test_dark_tag_pill_rules_sit_inside_screen_media():
+def test_trait_pills_use_theme_tokens_not_a_dark_rule():
     css = CSS.read_text()
-    first = css.index('[data-bs-theme="dark"] .wm-trait--red')
-    start = css.rindex("@media", 0, first)
-    assert css[start:first].strip() == "@media screen {"
-    block = css[first : css.index("\n}\n", first)]
+    assert '[data-bs-theme="dark"] .wm-trait--' not in css
     for colour in COLOURS:
-        assert f'[data-bs-theme="dark"] .wm-trait--{colour}' in block
-    assert css.count('[data-bs-theme="dark"] .wm-trait--') == len(COLOURS)
+        assert (
+            f".wm-trait--{colour} {{ background: var(--wm-trait-{colour}-bg); "
+            f"color: var(--wm-trait-{colour}-fg); }}"
+        ) in css
+        assert _pill("light", colour) != _pill("dark", colour)
 
 
 @pytest.mark.story("U614")

@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from core.admin_club import club_column
+
 from .models import (
     AdventureChoice,
     AdventureOutcome,
@@ -30,7 +32,10 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
 @admin.register(DowntimePointEntry)
 class DowntimePointEntryAdmin(ReadOnlyAdmin):
-    list_display = ["character", "delta", "kind", "date", "created_by"]
+    row_club = club_column("character__club")
+    list_display = ["character", "delta", "kind", "date", "created_by", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["character__club", "character", "created_by"]
     list_filter = ["character__club", "kind"]
     search_fields = ["character__name", "note", "source"]
     date_hierarchy = "date"
@@ -49,7 +54,10 @@ class DowntimeActionAdmin(admin.ModelAdmin):
 
 @admin.register(DowntimeEntry)
 class DowntimeEntryAdmin(admin.ModelAdmin):
-    list_display = ["action", "label", "weight", "coins", "outcome", "shown", "order"]
+    row_club = club_column("action__club")
+    list_display = ["action", "label", "weight", "coins", "outcome", "shown", "order", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["action__club", "outcome"]
     list_filter = ["action__club", "shown"]
     search_fields = ["label", "flavour"]
     autocomplete_fields = ["action", "outcome"]
@@ -69,7 +77,10 @@ class DowntimeEntryAdmin(admin.ModelAdmin):
 
 @admin.register(DowntimeEntryItem)
 class DowntimeEntryItemAdmin(admin.ModelAdmin):
-    list_display = ["entry", "item", "quantity"]
+    row_club = club_column("entry__action__club")
+    list_display = ["entry", "item", "quantity", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["entry__action__club", "item"]
     list_filter = ["entry__action__club"]
     search_fields = ["item__name"]
     autocomplete_fields = ["entry", "item"]
@@ -78,7 +89,10 @@ class DowntimeEntryItemAdmin(admin.ModelAdmin):
 
 @admin.register(DowntimeResult)
 class DowntimeResultAdmin(ReadOnlyAdmin):
-    list_display = ["character", "action", "entry", "created"]
+    row_club = club_column("character__club")
+    list_display = ["character", "action", "entry", "created", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["character__club", "action", "entry"]
     list_filter = ["character__club"]
     search_fields = ["character__name", "action__name"]
     date_hierarchy = "created"
@@ -110,7 +124,10 @@ class DowntimePointRequestAdmin(admin.ModelAdmin):
 
 @admin.register(AdventurePrompt)
 class AdventurePromptAdmin(admin.ModelAdmin):
-    list_display = ["action", "text", "order", "is_root"]
+    row_club = club_column("action__club")
+    list_display = ["action", "text", "order", "is_root", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["action__club"]
     list_filter = ["action__club", "is_root"]
     search_fields = ["text"]
     autocomplete_fields = ["action"]
@@ -119,7 +136,10 @@ class AdventurePromptAdmin(admin.ModelAdmin):
 
 @admin.register(AdventureChoice)
 class AdventureChoiceAdmin(admin.ModelAdmin):
-    list_display = ["prompt", "label", "hint", "order", "gate_kind"]
+    row_club = club_column("prompt__action__club")
+    list_display = ["prompt", "label", "hint", "order", "gate_kind", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["prompt__action__club"]
     list_filter = ["prompt__action__club", "gate_kind"]
     search_fields = ["label", "hint"]
     autocomplete_fields = ["prompt", "next_prompt", "outcome"]
@@ -128,7 +148,10 @@ class AdventureChoiceAdmin(admin.ModelAdmin):
 
 @admin.register(AdventureOutcome)
 class AdventureOutcomeAdmin(admin.ModelAdmin):
-    list_display = ["action", "id"]
+    row_club = club_column("action__club")
+    list_display = ["action", "id", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["action__club"]
     list_filter = ["action__club"]
     search_fields = ["action__name"]
     autocomplete_fields = ["action"]
@@ -148,8 +171,11 @@ class AdventureRunStepInline(admin.TabularInline):
 @admin.register(AdventureRun)
 class AdventureRunAdmin(ReadOnlyAdmin):
     inlines = [AdventureRunStepInline]
-    list_display = ["character", "action", "current_prompt", "result", "created"]
-    list_filter = ["character__club", "action"]
+    row_club = club_column("action__club")
+    list_display = ["character", "action", "current_prompt", "result", "created", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["action__club", "character", "current_prompt"]
+    list_filter = ["action__club", "action"]
     search_fields = ["character__name", "action__name"]
     date_hierarchy = "created"
     ordering = ["-created"]
@@ -157,7 +183,10 @@ class AdventureRunAdmin(ReadOnlyAdmin):
 
 @admin.register(AdventureRunStep)
 class AdventureRunStepAdmin(ReadOnlyAdmin):
-    list_display = ["run", "order", "prompt_text", "choice_label"]
-    list_filter = ["run"]
+    row_club = club_column("run__action__club")
+    list_display = ["run", "order", "prompt_text", "choice_label", "row_club"]
+    readonly_fields = ["row_club"]
+    list_select_related = ["run__action__club"]
+    list_filter = ["run__action__club", "run"]
     search_fields = ["prompt_text", "choice_label"]
     ordering = ["run", "order"]

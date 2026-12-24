@@ -21,6 +21,8 @@ from player_characters.sheet import ability_modifier, format_modifier
 
 from . import choices, numbers, undo
 from .build import SOURCE_ORDER, PendingParts, _source, load_build
+from .deck import heading as _heading
+from .deck import ordered as _ordered
 from .forms_choices import PartsForm, PickForm
 
 ALREADY_MADE = (
@@ -187,51 +189,6 @@ def _card(
     }
 
 
-def _ordered(state, items):
-    return sorted(items, key=lambda i: (_heading(i.feature, state)[0], _sort(i)))
-
-
-def _sort(item):
-    f = item.feature
-    return (f.level, SOURCE_ORDER[_source(f)[0]], f.sort_order, f.name, item.slot)
-
-
-def _class_id(feature):
-    if feature.character_class_id is not None:
-        return feature.character_class_id
-    if feature.subclass_id is not None:
-        return feature.subclass.character_class_id
-    return None
-
-
-def _heading(feature, state):
-    """Return (group key, anchor, heading) for a feature.
-
-    A character with one class keeps ``Level N``. With more than one class, class and
-    subclass features group by class level ("Wizard level 2"); species and background
-    features group by total level.
-    """
-    if len(state.levels) > 1:
-        class_id = _class_id(feature)
-        for position, cl in enumerate(state.levels):
-            if cl.character_class.pk == class_id:
-                return (
-                    (0, position, feature.level),
-                    f"choices-class-{class_id}-level-{feature.level}",
-                    f"{cl.character_class.name} level {feature.level}",
-                )
-        return (
-            (1, 0, feature.level),
-            f"choices-level-{feature.level}",
-            f"Level {feature.level}",
-        )
-    return (
-        (0, 0, feature.level),
-        f"choices-level-{feature.level}",
-        f"Level {feature.level}",
-    )
-
-
 def _render(
     request,
     character,
@@ -241,11 +198,17 @@ def _render(
     status=200,
     previewing=(),
     problems=None,
+    *,
+    feature_pk=None,
+    template="character_build/choices.html",
+    extra=None,
 ):
     """Render the page. ``forms`` maps (feature pk, slot) to a bound form.
 
     ``previewing`` holds the keys of cards shown in preview state.
     ``problems`` maps a key to error messages for a card with no form.
+    ``feature_pk`` keeps only the open and waiting items of one feature. ``extra`` adds
+    to the context. ``template`` names the page to render.
     """
     state = load_build(character)
     counts = {(s.feature.pk, s.slot): s.count for s in state.slots}
@@ -254,6 +217,9 @@ def _render(
     cards, waiting = [], []
     if can_pick:
         open_slots, waiting_slots = choices.split_pending(character, build=state)
+        if feature_pk is not None:
+            open_slots = [i for i in open_slots if i.feature.pk == feature_pk]
+            waiting_slots = [i for i in waiting_slots if i.feature.pk == feature_pk]
         for item, bucket, is_waiting in (
             *((i, cards, False) for i in _ordered(state, open_slots)),
             *((i, waiting, True) for i in _ordered(state, waiting_slots)),
@@ -314,8 +280,9 @@ def _render(
         "sheet_url": reverse(
             "characters:detail", kwargs={"club_slug": request.club.slug, "pk": character.pk}
         ),
+        **(extra or {}),
     }
-    return render(request, "character_build/choices.html", ctx, status=status)
+    return render(request, template, ctx, status=status)
 
 
 def _refuse(request, message, status):
@@ -343,7 +310,7 @@ def choose(request, club_slug, pk):
     return _save(request, character, can_pick)
 
 
-def _move(request, character, can_pick, name):
+def _move(request, character, can_pick, name, renderer=_render):
     key = _parse_key(request.POST.get(name))
     if key is None:
         return _refuse(
@@ -358,15 +325,16 @@ def _move(request, character, can_pick, name):
     if key not in keys:
         raise Http404
     if name == "preview":
-        return _render(request, character, can_pick, posted=request.POST, previewing={key})
+        return renderer(request, character, can_pick, posted=request.POST, previewing={key})
     if name == "defer":
         choices.defer_pick(character, feature, key[1], getattr(request, "membership", None))
     else:
         choices.restore_pick(character, feature, key[1])
-    return _render(request, character, can_pick, posted=request.POST)
+    return renderer(request, character, can_pick, posted=request.POST)
 
 
-def _save(request, character, can_pick):
+def _save(request, character, can_pick, fallback_url=None, renderer=_render):
+    fallback = fallback_url or request.path
     membership = getattr(request, "membership", None)
     failed, problems, conflicts, saved = {}, {}, set(), []
     made_conflict = False
@@ -446,14 +414,14 @@ def _save(request, character, can_pick):
     if saved:
         messages.success(request, "Saved " + "; ".join(saved) + ".")
     if not failed and not problems and not made_conflict:
-        response = setup.redirect_after_save(request, character, "choices", request.path)
-        if not saved and response.url == request.path:
+        response = setup.redirect_after_save(request, character, "choices", fallback)
+        if not saved and response.url == fallback:
             messages.info(request, "Nothing to save. Your open choices stay here.")
         return response
     only_conflicts = set(failed) == conflicts and not problems
     status = 409 if only_conflicts else 400
     previewing = {k for k in (*failed, *problems) if k not in conflicts}
-    return _render(
+    return renderer(
         request,
         character,
         can_pick,

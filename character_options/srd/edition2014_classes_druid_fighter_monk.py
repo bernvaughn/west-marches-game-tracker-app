@@ -58,31 +58,68 @@ def _proficiencies(text, saves, skills):
     )
 
 
+# One plain line and rule label per fighting style, shared by every class that offers it.
+FIGHTING_STYLE_TEXT = {
+    "Archery": {
+        "plain_line": "You hit more often with bows and other ranged weapons.",
+        "rule_label": "+2 to ranged attacks",
+    },
+    "Defense": {
+        "plain_line": "You are harder to hit while you wear armor.",
+        "rule_label": "+1 Armor Class",
+    },
+    "Dueling": {
+        "plain_line": "You deal more damage with one weapon held in one hand.",
+        "rule_label": "+2 damage, one hand",
+    },
+    "Great Weapon Fighting": {
+        "plain_line": "Your big two-handed weapons rarely roll poor damage.",
+        "rule_label": "Reroll low damage dice",
+    },
+    "Protection": {
+        "plain_line": "You use your shield to keep a nearby ally from being hit.",
+        "rule_label": "Shield allies from attacks",
+    },
+    "Two-Weapon Fighting": {
+        "plain_line": "Your second weapon hits as hard as your first.",
+        "rule_label": "Modifier on off-hand damage",
+    },
+}
+
 FIGHTING_STYLES = (
-    SrdOption("Archery", "+2 bonus to attack rolls with ranged weapons."),
+    SrdOption(
+        "Archery",
+        "+2 bonus to attack rolls with ranged weapons.",
+        **FIGHTING_STYLE_TEXT["Archery"],
+    ),
     SrdOption(
         "Defense",
         "+1 bonus to AC while you wear armor.",
         effects=({"target": "ac", "amount": "fixed", "value": 1, "condition": "armor"},),
+        **FIGHTING_STYLE_TEXT["Defense"],
     ),
     SrdOption(
         "Dueling",
         "+2 bonus to damage with a melee weapon held in one hand when you hold no other weapon.",
+        **FIGHTING_STYLE_TEXT["Dueling"],
     ),
     SrdOption(
         "Great Weapon Fighting",
         "Reroll a 1 or 2 on a damage die with a two-handed or versatile melee weapon held in "
         "two hands. You must use the new roll.",
+        **FIGHTING_STYLE_TEXT["Great Weapon Fighting"],
     ),
     SrdOption(
         "Protection",
         "While you wield a shield, use your reaction to impose disadvantage on an attack "
         "against a creature within 5 feet of you other than yourself.",
+        **FIGHTING_STYLE_TEXT["Protection"],
     ),
     SrdOption(
         "Two-Weapon Fighting",
         "Add your ability modifier to the damage of the second attack when you fight with "
         "two weapons.",
+        **FIGHTING_STYLE_TEXT["Two-Weapon Fighting"],
     ),
 )
 

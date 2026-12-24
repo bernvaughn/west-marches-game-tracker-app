@@ -26,5 +26,17 @@
 {% include "components/empty_state.html" with text="Nobody is waiting." icon="person-plus" %}
 {% endif %}
 {% include "components/section_close.html" %}
+{% if unconfirmed %}
+{% include "components/section_open.html" with title="Waiting for them to confirm their email" %}
+<p class="text-muted small">They can join after they open the link in the email we sent.</p>
+<ul class="list-group mb-3">{% for jr in unconfirmed %}
+  <li class="list-group-item">
+    <strong class="text-break">{{ jr.user.email }}</strong>
+    <div class="text-muted small mb-2">Asked {{ jr.created_at|club_date:club|date }}</div>
+    <form method="post" action="{% url 'invites:resend' club.slug jr.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit" aria-label="Send the email again to {{ jr.user.email }}">Send the email again</button></form>
+  </li>{% endfor %}
+</ul>
+{% include "components/section_close.html" %}
+{% endif %}
 </div>
 {% endblock %}

@@ -21,9 +21,13 @@ class ClubAdminOrGameMasterDCRPermission:
         if not is_bearer and not enforce_csrf(request):
             return False
 
-        return (
-            Membership.objects.current()
-            .filter(user=request.user, club__archived_at__isnull=True)
-            .filter(Q(is_club_admin=True) | Q(is_game_master=True))
-            .exists()
+        memberships = Membership.objects.current().filter(
+            user=request.user, club__archived_at__isnull=True
+        )
+        if memberships.filter(Q(is_club_admin=True) | Q(is_game_master=True)).exists():
+            return True
+        from play_sessions.table_access import guest_tables
+
+        return any(
+            guest_tables(request.user, m.club).exists() for m in memberships.select_related("club")
         )

@@ -881,6 +881,14 @@ PROPOSE_TOOL_LIMITS = [
         )
         for field, limit_key in (("note", "max_note"), ("idempotency_key", "max_idempotency_key"))
     ],
+    # Session update has no note; it is skipped below like the other stubs.
+    (
+        "propose_session_update",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
     (
         "propose_downtime_action",
         "name",
@@ -1498,6 +1506,7 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_spell_update",
         "propose_goal",
         "propose_goal_update",
+        "propose_session_update",
     }:
         pytest.skip("tool base payload is covered in its own test module")
     _, secret = gm_connection

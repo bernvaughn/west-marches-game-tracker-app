@@ -73,6 +73,10 @@
   font-family: var(--wm-font-heading);
 }
 
+.wm-deck-swipe {
+  touch-action: pan-y;
+}
+
 .wm-deck-card__count {
   margin: 0;
   font-size: 0.875rem;

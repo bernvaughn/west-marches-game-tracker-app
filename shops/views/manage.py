@@ -11,6 +11,7 @@ from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.services import StackedPricingService
 from shops.buy_rules import buy_terms
+from shops.first_steps import mark_shop_checked
 from shops.forms.manage import (
     FixtureBuildingForm,
     ShopForm,
@@ -47,6 +48,7 @@ def _list_context(request, street_form):
 
 @club_admin_required
 def shop_list(request, club_slug):
+    mark_shop_checked(request)
     context = _list_context(request, StreetSettingsForm(instance=request.club))
     return render(request, "shops/manage/list.html", context)
 
@@ -257,6 +259,7 @@ SHOP_SECTION_TABS = [
 
 @club_admin_required
 def shop_edit(request, club_slug, shop_id):
+    mark_shop_checked(request)
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
     form = ShopForm(request.POST or None, instance=shop, club=request.club)
     if request.method == "POST" and form.is_valid():
