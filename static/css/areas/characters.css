@@ -244,6 +244,10 @@
   .wm-xp-bar { display: none; }
   .wm-xp-text { color: black; }
   .wm-inv-tags { contain: none; }
+  /* Trailing space must not spill onto an empty last page. */
+  .wm-main:has(.wm-sheet--page) { padding-bottom: 0; }
+  .wm-sheet--page { margin-bottom: 0; padding-bottom: 0; }
+  .wm-themed.wm-sheet--page { border: 0 !important; outline: 1px solid #000; }
 }
 
 /* U165: hide Weight first, then Value, as the screen narrows. */

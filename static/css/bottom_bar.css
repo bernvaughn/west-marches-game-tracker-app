@@ -99,6 +99,9 @@
   .wm-bottom-bar {
     display: none !important;
   }
+  body.wm-has-bottom-bar {
+    padding-bottom: 0;
+  }
 }
 
 /* Held still while pages cross-fade (U970). */
