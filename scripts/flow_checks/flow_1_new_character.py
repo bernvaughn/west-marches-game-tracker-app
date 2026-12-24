@@ -258,8 +258,14 @@ class Walker:
 
     def section(self, name: str, fn) -> None:
         """Run one section. A crash is recorded as a failed check, not hidden."""
+        mark = self.rec.mark()
         try:
             fn()
+            if name in ("deck", "summary"):
+                # Leaving a card while its hand loads aborts the request; htmx logs that.
+                self.known_console_error(
+                    mark, ("htmx:sendAbort", "htmx:afterRequest"), HTMX_ABORT_BUG
+                )
         except Exception as exc:
             self.ck(f"section {name}", "completes", f"{type(exc).__name__}: {exc}"[:1200], False)
 
