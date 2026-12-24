@@ -13,9 +13,13 @@ from player_characters.models import Character
 
 pytestmark = [pytest.mark.browser, pytest.mark.story("U1028")]
 
+WIDTHS = {"Letter": 989, "A4": 1055}
 HEADS = """() => [...document.querySelectorAll('.wm-roster thead th')].map(th => {
   const s = getComputedStyle(th);
-  return [th.textContent.trim(), s.color, s.backgroundColor, th.scrollWidth > th.clientWidth];
+  const r = document.createRange();
+  r.selectNodeContents(th);
+  const room = th.getBoundingClientRect().right - parseFloat(s.paddingRight);
+  return [th.textContent.trim(), s.color, s.backgroundColor, r.getBoundingClientRect().right > room + 0.5];
 })"""
 
 
@@ -43,6 +47,8 @@ def test_roster_prints_on_one_page(live_server, club, game_master, paper):
             page.emulate_media(media="print")
             page.evaluate("document.fonts.ready")
             assert page.locator(".wm-roster tbody tr").count() == 12
+            # The sheet is laid out at the paper's printable width, not the window's.
+            page.set_viewport_size({"width": WIDTHS[paper], "height": 900})
             heads = page.evaluate(HEADS)
             assert len(heads) == 12
             for text, color, background, clipped in heads:
