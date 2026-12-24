@@ -284,13 +284,13 @@ def test_mastery_with_few_weapons_uses_the_hand(
     assert CharacterChoice.objects.count() == 2
 
 
-@pytest.mark.story("U940")
-def test_more_than_eight_options_keep_the_form(club, character, player, login, skills):
+@pytest.mark.story("U942")
+def test_more_than_eight_options_show_stacks(club, character, player, login, skills):
     skills.choice_from = []
     skills.save()
     html = login(player).get(_pick_url(club, character, skills)).content.decode()
-    assert "wm-option-hand" not in html
-    assert "wm-choices-form" in html
+    assert "wm-option-stack" in html
+    assert "data-stack-search" in html
 
 
 @pytest.mark.story("U940")
