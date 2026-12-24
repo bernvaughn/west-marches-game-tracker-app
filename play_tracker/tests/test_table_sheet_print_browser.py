@@ -20,6 +20,11 @@ def test_table_sheet_pdf(live_server, login, club, player, character, kind):
     from playwright.sync_api import sync_playwright
 
     hero = character if kind == "noncaster" else factories.wizard(club, character.owner)
+    if kind == "wizard":
+        spell = Spell.objects.create(club=club, name="Chosen spell", level=1)
+        CharacterSpell.objects.create(
+            character=hero, spell=spell, source_key=f"class-{hero.class_option_id}", list="spell"
+        )
     if kind == "overflow":
         for i in range(40):
             factories.feature_with_uses(hero, "long", name=f"Technique {i:02d}")
@@ -164,5 +169,45 @@ def test_inventory_last_page_has_an_item(
                 without_blank = _pages(page, paper)
                 page.locator('tbody[aria-label="New items"]').evaluate("n => n.hidden = false")
                 assert with_blank == without_blank, paper
+        finally:
+            browser.close()
+
+
+@pytest.mark.story("U1039")
+@pytest.mark.parametrize("features", [0, 7, 8])
+def test_short_sheet_prints_two_pages(live_server, login, club, player, character, features):
+    from playwright.sync_api import sync_playwright
+
+    from play_tracker.printing import sheet_context
+    from play_tracker.tracker import tracker_for
+
+    hero = factories.wizard(club, character.owner)
+    for i in range(features):
+        factories.feature_with_uses(hero, "long", name=f"Technique {i:02d}")
+    sheet = sheet_context(tracker_for(hero), None, character=hero)
+    assert sheet["pages"] == 2
+    assert not sheet["feature_groups_more"]
+
+    url = live_server.url + reverse("play_tracker:table_sheet", args=[club.slug, hero.pk])
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.context.add_cookies([{"name": "sessionid", "value": session_id, "url": url}])
+            page.route("**/todo-badges/**", lambda route: route.abort())
+            assert page.goto(url).status == 200
+            page.wait_for_load_state("networkidle")
+            page.emulate_media(media="print")
+            page.evaluate("document.fonts.ready")
+            assert page.locator(".wm-ts-part--spells").count() == 0
+            for paper in ("A4", "Letter"):
+                assert _pages(page, paper) == sheet["pages"]
+                parts = page.locator(".wm-ts-part")
+                parts.evaluate_all(
+                    "nodes => nodes.forEach(n => n.hidden = !n.matches('.wm-ts-part--character'))"
+                )
+                assert _pages(page, paper) == 1
+                parts.evaluate_all("nodes => nodes.forEach(node => node.hidden = false)")
         finally:
             browser.close()
