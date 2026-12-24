@@ -11,8 +11,9 @@ exercise:
 The bug: the quests board carries ``hx-swap="outerHTML"`` and each "i" link
 (``items/templates/items/_item_name.html``) inherited it, so the first click
 replaced ``.modal-content`` itself (card lost) and the second click found no
-target (nothing opened). The fix adds ``hx-swap="innerHTML"`` to the icon and
-``hx-disinherit="hx-swap"`` to the board.
+target (nothing opened). The fix adds ``hx-swap="innerHTML"`` to the icon. The
+board also disinherits all attributes (``hx-disinherit="*"``), because an
+inherited ``hx-select`` empties the pop-up too.
 
 Login uses a server-side session cookie. The session id is read *before*
 entering ``sync_playwright`` (Django raises ``SynchronousOnlyOperation``
