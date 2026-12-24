@@ -117,8 +117,9 @@ def test_mark_all_ticks_the_right_boxes_and_saves_nothing(club, session, game_ma
     AttendanceHint.objects.create(session=session, character=h1)
     response = login(game_master).post(_url(club, session), {"mark_all": "1"})
     assert response.status_code == 200
-    assert _ticked(response) == {str(h1.pk)}
-    assert response.content.decode().count("No character named") == 2
+    assert str(h1.pk) in _ticked(response)
+    assert len(_ticked(response)) == 2
+    assert response.content.decode().count("No character named") == 1
     assert not SessionAttendance.objects.exists()
 
 
@@ -232,3 +233,65 @@ def test_mark_all_message_plural(club, session, game_master, login):
     assert _info(response)[0].startswith(
         "Ticked 2 characters. 2 players named no character: pick theirs below."
     )
+
+
+@pytest.fixture(params=["default", "named"])
+def table_for(request, session, gm2):
+    if request.param == "default":
+        return None
+    return SessionTable.objects.create(session=session, gm=gm2)
+
+
+@pytest.mark.story("U1069")
+def test_mark_all_ticks_six_single_character_players(club, session, gm2, login, table_for):
+    pks = set()
+    for i in range(6):
+        _, (c,) = _player(club, session, f"p{i}@example.com", f"Hero{i}")
+        pks.add(str(c.pk))
+    response = login(gm2).post(_url(club, session, table_for), {"mark_all": "1"})
+    assert _ticked(response) == pks
+    assert "Ticked 6 characters." in response.content.decode()
+    assert not SessionAttendance.objects.exists()
+
+
+@pytest.mark.story("U1069")
+def test_mark_all_skips_two_characters_and_other_table(club, session, game_master, gm2, login):
+    other = SessionTable.objects.create(session=session, gm=gm2)
+    _player(club, session, "a@example.com", "Many1", "Many2")
+    _, (away,) = _player(club, session, "b@example.com", "Away")
+    SessionAttendance.objects.create(session=session, character=away, played=True, table=other)
+    response = login(game_master).post(_url(club, session), {"mark_all": "1"})
+    assert _ticked(response) == set()
+    assert response.content.decode().count("No character named") == 1
+
+
+@pytest.mark.story("U1069")
+def test_mark_all_ticks_the_living_character(club, session, game_master, login):
+    _, (alive, dead) = _player(club, session, "a@example.com", "Alive", "Dead")
+    dead.died_on = timezone.now().date()
+    dead.save()
+    response = login(game_master).post(_url(club, session), {"mark_all": "1"})
+    assert _ticked(response) == {str(alive.pk)}
+
+
+@pytest.mark.story("U1069")
+def test_empty_save_asks_then_confirm_saves(club, session, gm2, login, table_for):
+    _, (c,) = _player(club, session, "a@example.com", "Solo")
+    client = login(gm2)
+    url = _url(club, session, table_for)
+    response = client.post(url, {})
+    assert response.status_code == 200
+    assert "Nobody is ticked. Save as nobody played?" in response.content.decode()
+    assert not SessionAttendance.objects.exists()
+    response = client.post(url, {"confirm_empty": "1"})
+    assert response.status_code == 302
+    assert SessionAttendance.objects.filter(character=c, played=False).exists()
+
+
+@pytest.mark.story("U1069")
+def test_clearing_saved_players_does_not_ask(club, session, game_master, login):
+    member, (c,) = _player(club, session, "a@example.com", "Solo")
+    client = login(game_master)
+    url = _url(club, session)
+    assert client.post(url, {f"members-{member.pk}": [c.pk]}).status_code == 302
+    assert client.post(url, {}).status_code == 302

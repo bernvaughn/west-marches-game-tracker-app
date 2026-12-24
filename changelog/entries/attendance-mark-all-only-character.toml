@@ -1,0 +1,3 @@
+summary = "\"Mark everyone who said yes\" now ticks each player's only living character, and saving with nobody ticked asks first."
+audience = "gm"
+stories = ["U1069"]
