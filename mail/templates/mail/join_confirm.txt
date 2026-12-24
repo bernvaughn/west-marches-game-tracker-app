@@ -1,5 +1,5 @@
 {% autoescape off %}
-You asked to join {{ club.name }}. Confirm your email so a club admin can see your request.
+You asked to join {{ club.name }}. {% if auto_approve %}Confirm your email to join right away.{% else %}Confirm your email so a club admin can see your request.{% endif %}
 
 {{ confirm_url }}
 
