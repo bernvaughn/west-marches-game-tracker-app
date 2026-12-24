@@ -97,7 +97,7 @@
           {% include "player_characters/characters/_field_current.html" with field=form.max_hp current=current.max_hp %}
           <div>
             {% include "player_characters/characters/_edit_xp_total.html" with xp=character.xp only %}
-            {% if character.owner.user_id == request.user.id and not character|act_block_reason %}
+            {% if character|can_adjust_xp:request.user %}
             {% url 'characters:xp_adjust' club.slug character.pk as adjust_url %}
             <a class="btn btn-sm btn-outline-primary" href="{{ adjust_url }}"
               hx-get="{{ adjust_url }}?next={{ request.path|urlencode }}" hx-target="#app-modal .modal-content"

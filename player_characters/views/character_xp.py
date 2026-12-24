@@ -20,10 +20,13 @@ from player_characters.models import Character
 from player_characters.xp_adjust import (
     ACTIONS,
     MAX_XP_STEP,
+    NOTE_MAX,
     BlankXPError,
     XPError,
     adjust_xp,
+    can_adjust_xp,
     new_total,
+    recent_xp_changes,
 )
 from player_characters.xp_levels import level_for_xp, standing
 
@@ -69,15 +72,16 @@ class AdjustXPForm(forms.Form):
         },
     )
     amount = forms.IntegerField()
+    note = forms.CharField(max_length=NOTE_MAX, required=False)
 
 
 @club_member_required
 @require_http_methods(["GET", "POST"])
 @vary_on_headers("HX-Request")
 def adjust_xp_view(request, club_slug, pk):
-    """Preview or apply an XP change requested by the owner."""
+    """Preview or apply an XP change by the owner, a game master or a club admin."""
     character = club_get_object_or_404(request, Character, pk=pk)
-    if not owns_character(request.user, character) or not can_act(character):
+    if not can_adjust_xp(request.user, character):
         raise PermissionDenied
 
     if request.method == "GET":
@@ -90,7 +94,11 @@ def adjust_xp_view(request, club_slug, pk):
         if data.get("amount"):
             if form.is_valid():
                 try:
-                    total = new_total(character.xp, **form.cleaned_data)
+                    total = new_total(
+                        character.xp,
+                        form.cleaned_data["action"],
+                        form.cleaned_data["amount"],
+                    )
                 except XPError as exc:
                     errors = [str(exc)]
             else:
@@ -105,7 +113,12 @@ def adjust_xp_view(request, club_slug, pk):
         amount = form.cleaned_data["amount"]
         try:
             _, total = adjust_xp(
-                character, action=action, amount=amount, user=request.user, club=request.club
+                character,
+                action=action,
+                amount=amount,
+                user=request.user,
+                club=request.club,
+                note=form.cleaned_data["note"],
             )
         except XPError as exc:
             character.refresh_from_db(fields=["xp", "level"])
@@ -165,6 +178,9 @@ def _adjust_modal(request, character, data, *, errors, total=None):
             "errors": errors,
             "total": total,
             "unlock_level": unlock_level,
+            "need_note": not owns_character(request.user, character),
+            "note": data.get("note", ""),
+            "history": recent_xp_changes(character),
         },
     )
 
