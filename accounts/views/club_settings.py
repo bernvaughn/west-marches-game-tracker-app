@@ -159,7 +159,15 @@ def _handle(request, club_slug):
             level_form = StartingLevelForm(request.POST, instance=club)
             if level_form.is_valid():
                 club = level_form.save(commit=False)
-                club.save(update_fields=["starting_level", "require_starting_level"])
+                if club.starting_level_notice_done_at is None:
+                    club.starting_level_notice_done_at = timezone.now()
+                club.save(
+                    update_fields=[
+                        "starting_level",
+                        "require_starting_level",
+                        "starting_level_notice_done_at",
+                    ]
+                )
                 verb = "must start" if club.require_starting_level else "start"
                 messages.success(
                     request,
@@ -248,6 +256,8 @@ def _save_all(request, club, weight_settings):
         "starting_level": level_form.cleaned_data["starting_level"],
         "require_starting_level": level_form.cleaned_data["require_starting_level"],
     }
+    if club.starting_level_notice_done_at is None:
+        fields["starting_level_notice_done_at"] = timezone.now()
     if pets_form is not None:
         fields["pet_sale_percent"] = pets_form.cleaned_data["pet_sale_percent"]
     with transaction.atomic():

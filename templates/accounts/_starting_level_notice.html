@@ -1,0 +1,13 @@
+{% if show %}
+<section id="starting-level-notice" class="alert alert-info" role="status">
+  <p class="mb-2">Most characters here are above the starting level. New characters start at level {{ club.starting_level }}; the typical character is level {{ typical }}.</p>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-primary btn-sm" href="{{ settings_url }}">Review the starting level</a>
+    <form method="post" action="{% url 'accounts:dismiss_home_notice' club.slug 'starting_level' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn btn-outline-secondary btn-sm">Keep level {{ club.starting_level }}</button>
+    </form>
+  </div>
+</section>
+{% endif %}

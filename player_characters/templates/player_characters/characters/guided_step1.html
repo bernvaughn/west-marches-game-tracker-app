@@ -5,6 +5,7 @@
 {% url 'characters:mine' club.slug as back_url %}
 {% include "components/page_header.html" with title="New character" back_url=back_url back_label="Back to my characters" %}
 {% setup_progress None "name" %}
+<p class="wm-guided-level">Your character starts at level {{ club.starting_level }}.{% if club.starting_level > 1 or club.require_starting_level %} This club starts new characters at level {{ club.starting_level }}.{% endif %}</p>
 {% include "components/card_open.html" %}
 <form method="get" action="{% url 'characters:guided_details' club.slug %}" class="wm-form">
   {{ form.non_field_errors }}

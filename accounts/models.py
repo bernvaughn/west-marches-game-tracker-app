@@ -140,6 +140,8 @@ class Club(models.Model):
     require_starting_level = models.BooleanField(
         "Require this level for new characters", default=False, db_default=False
     )
+    # Set when an admin answers or ends the "most characters are above the starting level" notice.
+    starting_level_notice_done_at = models.DateTimeField(null=True, blank=True, db_default=None)
 
     rules_edition = models.CharField(
         "Rules edition",
