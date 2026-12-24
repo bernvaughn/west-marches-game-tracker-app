@@ -362,6 +362,13 @@ ENTRIES = (
         "Weapon training on 2024 SRD class Core Traits",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_invocation_counts",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Eldritch Invocation picks by level on the SRD Warlock (both editions)",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)
