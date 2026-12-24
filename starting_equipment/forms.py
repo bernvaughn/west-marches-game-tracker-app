@@ -8,6 +8,7 @@ from django.forms import inlineformset_factory
 
 from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
 from character_options.models import Background, CharacterClass
+from items.magic_types import MagicType
 from items.models import Item
 from items.widgets import ItemPickerWidget
 from ledger.coins import format_coins
@@ -438,4 +439,10 @@ class MagicItemRequestForm(forms.Form):
         required=True,
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 4}),
         label="Description",
+    )
+    magic_type = forms.ChoiceField(
+        required=False,
+        choices=[("", "Not sure"), *MagicType.choices],
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Magic item type",
     )

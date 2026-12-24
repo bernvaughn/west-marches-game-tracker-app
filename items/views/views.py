@@ -412,8 +412,26 @@ def _load_magic_request(request, pk):
     return magic_request
 
 
+def _request_item_form(request, magic_request, data=None, initial=None):
+    """Build the ItemForm for a magic request: no separate starting-equipment box."""
+    form = ItemForm(
+        data,
+        club=request.club,
+        locked_rarity=magic_request.slot.rarity,
+        initial=initial,
+    )
+    form.fields.pop("no_starting_equipment", None)
+    return form
+
+
+def _magic_offer(request):
+    return "all" if request.POST.get("magic_offer") == "all" else "one"
+
+
 def _render_create(request, form, next_url, magic_request, error=None, extra=None):
     ctx = {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request}
+    if magic_request is not None:
+        ctx["magic_offer"] = _magic_offer(request)
     if error is not None:
         ctx["error"] = error
     if extra:
@@ -425,7 +443,7 @@ def _grant_enchanted_base(request, magic_request, base_pk, enchantment_pk, choic
     """Grant a base item plus an enchantment to the request's character."""
 
     def fail(message):
-        form = ItemForm(club=request.club, locked_rarity=magic_request.slot.rarity)
+        form = _request_item_form(request, magic_request)
         return _render_create(request, form, next_url, magic_request, error=message)
 
     try:
@@ -475,12 +493,20 @@ def _grant_enchanted_base(request, magic_request, base_pk, enchantment_pk, choic
 
 
 def _save_and_decide(request, form, magic_request, next_url):
-    """Save the item and approve the request in one transaction."""
+    """Save the item and approve the request in one transaction.
+
+    "Only for <character>" (the default) flags the item so no other new
+    character is offered it; "all" leaves it in the starting item picker.
+    """
+    personal = _magic_offer(request) == "one"
+    form.cleaned_data["no_starting_equipment"] = personal
     try:
         with transaction.atomic():
             require_room(request.club, "items")
             item = form.save()
-            decide_request(magic_request, request.user, approve=True, item=item)
+            decide_request(
+                magic_request, request.user, approve=True, item=item, personal_item=personal
+            )
     except LimitReached as exc:
         form.add_error(None, plan_notice(exc))
         return _render_create(request, form, next_url, magic_request)
@@ -517,8 +543,11 @@ class CreateView(ClubScopedMixin, View):
             initial = {
                 "name": magic_request.name,
                 "description": magic_request.description,
+                "magic_type": magic_request.magic_type,
             }
             extra = {"enchantments": pickable_enchantments(request.club, locked_rarity)}
+            form = _request_item_form(request, magic_request, initial=initial)
+            return _render_create(request, form, next_url, magic_request, extra=extra)
         form = ItemForm(club=request.club, locked_rarity=locked_rarity, initial=initial)
         return _render_create(request, form, next_url, magic_request, extra=extra)
 
@@ -540,7 +569,10 @@ class CreateView(ClubScopedMixin, View):
                 request, magic_request, base_pk, enchantment_pk, choice, next_url
             )
 
-        form = ItemForm(request.POST, club=request.club, locked_rarity=locked_rarity)
+        if magic_request:
+            form = _request_item_form(request, magic_request, data=request.POST)
+        else:
+            form = ItemForm(request.POST, club=request.club, locked_rarity=locked_rarity)
         if not form.is_valid():
             return _render_create(request, form, next_url, magic_request)
         if magic_request:
