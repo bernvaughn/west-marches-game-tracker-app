@@ -1,0 +1,126 @@
+"""Tests for the "Look over your starter content" page (U1060) and real seeding (U1053)."""
+
+import pytest
+from django.urls import reverse
+
+from accounts.club_seeding import seed_new_club
+from accounts.first_steps import step_rows
+from accounts.models import Club, StarterPiece, User
+from accounts.starter_content import seed_starter_content
+from config import plans
+from downtime.models import DowntimeAction
+from goals.models import ClubGoal
+from map.models import HexMap, Location
+from play_sessions.models import Rumour
+from quests.models import Quest
+
+pytestmark = pytest.mark.django_db
+
+
+def _new_club(plan, slug):
+    owner = User.objects.create_user(f"{slug}@example.com", password="pw", display_name="O")
+    owner.plan = plan
+    owner.save()
+    club = Club.objects.create(name=slug, slug=slug, owner=owner)
+    seed_new_club(club)
+    seed_starter_content(club)
+    return club
+
+
+def _url(club, name, *args):
+    return reverse(f"accounts:{name}", args=[club.slug, *args])
+
+
+def _admin(club, login):
+    user = User.objects.create_user("a@example.com", password="pw", display_name="A")
+    from accounts.models import Membership
+
+    Membership.objects.create(user=user, club=club, is_club_admin=True)
+    return login(user)
+
+
+@pytest.mark.story("U1053")
+def test_free_club_gets_three_pieces_and_plus_club_gets_six():
+    free = _new_club(plans.FREE, "free-club")
+    plus = _new_club(plans.PLUS, "plus-club")
+    assert DowntimeAction.objects.filter(club=free).count() == 1
+    assert Rumour.objects.filter(club=free).count() == 1
+    assert ClubGoal.objects.filter(club=free).count() == 1
+    assert not Quest.objects.filter(club=free).exists()
+    assert not HexMap.objects.filter(club=free).exists()
+    assert DowntimeAction.objects.filter(club=plus).count() == 2
+    assert Quest.objects.filter(club=plus).count() == 1
+    assert HexMap.objects.filter(club=plus).count() == 1
+    assert Rumour.objects.filter(club=plus).count() == 1
+    assert ClubGoal.objects.filter(club=plus).count() == 1
+    assert StarterPiece.objects.filter(club=plus, status="seeded").count() == 6
+
+
+@pytest.mark.story("U1060")
+def test_review_lists_every_piece_with_keep_edit_delete(login):
+    club = _new_club(plans.PLUS, "plus-club")
+    resp = _admin(club, login).get(_url(club, "starter_review"))
+    assert resp.status_code == 200
+    rows = resp.context["rows"]
+    assert sorted(r["kind"] for r in rows) == sorted(
+        ["downtime", "adventure", "quest", "map", "rumour", "goal"] + ["location"] * 3
+    )
+    html = resp.content.decode()
+    for word in ("Keep", "Edit", "Delete", "The Old Watchtower", "The Mill", "Barrow Hill"):
+        assert word in html
+
+
+@pytest.mark.story("U1060")
+def test_player_cannot_open_the_page(login, player, club):
+    c = login(player)
+    assert c.get(_url(club, "starter_review")).status_code in (302, 403, 404)
+    assert c.get(_url(club, "starter_review")).status_code != 200
+
+
+@pytest.mark.story("U1060")
+def test_keep_clears_the_mark(login):
+    club = _new_club(plans.FREE, "free-club")
+    c = _admin(club, login)
+    rumour = Rumour.objects.get(club=club)
+    resp = c.post(_url(club, "starter_keep", "rumour", rumour.pk))
+    assert resp.status_code == 302
+    rumour.refresh_from_db()
+    assert rumour.is_starter is False
+
+
+@pytest.mark.story("U1060")
+def test_delete_asks_once_then_removes(login):
+    club = _new_club(plans.PLUS, "plus-club")
+    c = _admin(club, login)
+    loc = Location.objects.get(tile__map__club=club, name="The Mill")
+    url = _url(club, "starter_delete", "location", loc.pk)
+    assert c.get(url).status_code == 200
+    assert Location.objects.filter(pk=loc.pk).exists()
+    assert c.post(url).status_code == 302
+    assert not Location.objects.filter(pk=loc.pk).exists()
+
+
+@pytest.mark.story("U1060")
+def test_other_club_piece_is_not_reachable(login):
+    club = _new_club(plans.FREE, "free-club")
+    other = _new_club(plans.FREE, "other-club")
+    c = _admin(club, login)
+    theirs = Rumour.objects.get(club=other)
+    assert c.post(_url(club, "starter_keep", "rumour", theirs.pk)).status_code == 404
+    assert c.post(_url(club, "starter_delete", "rumour", theirs.pk)).status_code == 404
+
+
+@pytest.mark.story("U1060")
+def test_step_is_done_when_no_mark_is_left(club):
+    labels = [r["label"] for r in step_rows(club)]
+    assert "Look over your starter content" not in labels
+    seed_starter_content(club)
+    rows = {r["key"]: r for r in step_rows(club)}
+    assert rows["starter"]["done"] is False
+    Rumour.objects.update(is_starter=False)
+    DowntimeAction.objects.update(is_starter=False)
+    ClubGoal.objects.update(is_starter=False)
+    Quest.objects.update(is_starter=False)
+    HexMap.objects.update(is_starter=False)
+    Location.objects.update(is_starter=False)
+    assert {r["key"]: r for r in step_rows(club)}["starter"]["done"] is True
