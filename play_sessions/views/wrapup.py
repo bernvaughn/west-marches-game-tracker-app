@@ -216,7 +216,10 @@ def wrapup(request, club_slug, pk):
             except (WrapupError, LedgerError, DowntimeError) as exc:
                 form.add_error(None, str(exc))
             else:
-                messages.success(request, "Session wrapped up.")
+                if tables.tables_for(session).count() > 1:
+                    messages.success(request, f"{table.label} wrapped up.")
+                else:
+                    messages.success(request, "Session wrapped up.")
                 return redirect(here)
     else:
         form = WrapupForm(parcel=parcel, **kwargs)

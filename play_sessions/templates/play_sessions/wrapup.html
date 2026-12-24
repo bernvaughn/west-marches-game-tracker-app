@@ -24,7 +24,7 @@
   {% if r.coins %}{{ r.coins|coins }}{% endif %}
   {% for item, qty in r.items %}{{ qty }} &times; {{ item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
   {% if r.xp %} {{ r.xp }} XP{% endif %}
-  {% if r.points %} {{ r.points }} downtime points{% endif %}
+  {% if r.points %} {{ r.points }} downtime point{{ r.points|pluralize }}{% endif %}
 </div>
 {% empty %}
 {% include "components/empty_state.html" with text="No loot, XP or points were given." compact=True %}
@@ -78,7 +78,7 @@
       <label class="form-label" for="{{ form.points_all.id_for_label }}">{{ form.points_all.label }}</label>
       {{ form.points_all }}{{ form.points_all.errors }}
       {% if award_points > 0 %}
-      <div class="form-text">Attendance already gives {{ award_points }} downtime points to each character who played. Add only extra points here.</div>
+      <div class="form-text">Attendance already gives {{ award_points }} downtime point{{ award_points|pluralize }} to each character who played. Add only extra points here.</div>
       {% endif %}
     </div>
     {% endif %}

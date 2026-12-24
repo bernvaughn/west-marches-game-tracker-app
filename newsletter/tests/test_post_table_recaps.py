@@ -97,3 +97,23 @@ def test_only_non_club_table_recap_is_shown(client, nl_club, nl_gm, nl_session):
     html = _page(client, nl_gm.user, nl_club, issue)
     assert "Second table found a vault." in html
     assert "Second GM" in html
+
+
+def _editor(client, user, club, session):
+    client.force_login(user)
+    url = reverse("newsletter:post_edit", kwargs={"club_slug": club.slug, "session_pk": session.pk})
+    return client.get(url).content.decode()
+
+
+def test_editor_shows_other_tables_recaps(client, nl_club, nl_gm, nl_session):
+    _second_table(nl_club, nl_session)
+    html = _editor(client, nl_gm.user, nl_club, nl_session)
+    assert "Club table recap" in html
+    assert "Second table found a vault." in html
+    assert "appears in the issue under its GM" in html
+
+
+def test_editor_with_one_table_is_unchanged(client, nl_club, nl_gm, nl_session):
+    html = _editor(client, nl_gm.user, nl_club, nl_session)
+    assert "Session Recap" in html
+    assert "appears in the issue under its GM" not in html

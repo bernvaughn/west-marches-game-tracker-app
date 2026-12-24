@@ -8,8 +8,9 @@ from accounts.permissions import admin_or_gm_required
 from newsletter import post_content
 from newsletter.access import get_or_create_draft, newsletter_available_decorator
 from newsletter.models import NewsletterIssue
-from play_sessions.models import PlaySession
+from play_sessions.models import PlaySession, SessionTable
 from play_sessions.recap_forms import RecapForm
+from play_sessions.tables import table_link, table_recaps
 
 
 @newsletter_available_decorator
@@ -253,6 +254,11 @@ def post_edit(request, club_slug, session_pk):
         "session": session,
         "club_slug": club_slug,
         "recap_form": recap_form,
+        "table_recaps": [
+            {**r, "edit_url": table_link("recap", SessionTable.objects.get(pk=r["table_id"]))}
+            for r in table_recaps(session)
+            if not r["is_default"]
+        ],
         "custom_lines": (
             request.POST.get("custom_lines", "")
             if request.method == "POST"

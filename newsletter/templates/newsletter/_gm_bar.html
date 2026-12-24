@@ -1,9 +1,9 @@
-{# GM bar partial for newsletter issues.
+{% comment %}GM bar partial for newsletter issues.
 
    The issue and club are passed to the template.
    It shows a Publish form for drafts and a Correct link for published issues.
    Includes an unchecked checkbox for emailing the issue.
-#}
+{% endcomment %}
 
 {% if issue.status == "draft" %}
     <form method="post" action="{% url 'newsletter:publish' club_slug=club.slug pk=issue.pk %}">
