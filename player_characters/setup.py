@@ -142,7 +142,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
             SetupStep(
                 "choices",
                 "Features and feats",
-                _character_url("character_build:choices", character),
+                _character_url("character_build:choices_deck", character),
                 True,
                 not open_choices,
             )

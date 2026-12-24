@@ -1,24 +1,51 @@
 {% extends "base.html" %}
+{% load setup_tags %}
 {% block title %}Choices for {{ character.name }}{% endblock %}
 
 {% block content %}
 {% include "components/page_header.html" with title="Your choices" back_url=sheet_url back_label="Back to sheet" subtitle=character.name %}
+{% setup_progress character "choices" %}
 <div class="wm-choices">
-  <p>{% if aside_count %}{{ aside_count }} choice{{ aside_count|pluralize:"s" }} {{ aside_count|pluralize:"is,are" }} set aside.{% else %}All choices are made.{% endif %}</p>
-  <div class="wm-choice-piles">
-    <div class="wm-choice-pile">
-      <h2 class="wm-choice-pile__title">Chosen ({{ piles.chosen|length }})</h2>
-      <div class="wm-choice-pile__chips">
-        {% for text in piles.chosen %}{% include "components/badge.html" with status="success" text=text %}{% endfor %}
-      </div>
-    </div>
-    <div class="wm-choice-pile">
-      <h2 class="wm-choice-pile__title">Decide later ({{ piles.aside|length }})</h2>
-      <div class="wm-choice-pile__chips">
-        {% for a in piles.aside %}<a href="{{ a.url }}">{{ a.name }}</a>{% endfor %}
-      </div>
-    </div>
-  </div>
-  <p><a class="btn btn-primary" href="{{ sheet_url }}">Back to sheet</a></p>
+  {% for group in groups %}
+  <section class="mb-3">
+    <h2 class="h5">{{ group.name }}</h2>
+    <ul class="list-unstyled">
+      {% for row in group.rows %}
+      <li class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span>{{ row.text }}{% if row.note %} <span class="text-muted">{{ row.note }}</span>{% endif %}</span>
+        {% if row.can_undo %}
+        <form method="post" action="{{ row.clear_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="back" value="deck">
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Undo</button>
+        </form>
+        {% else %}
+        <span class="text-muted small">Ask a game master to change this.</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% empty %}
+  {% include "components/empty_state.html" with text="No choices are made yet." compact=True %}
+  {% endfor %}
+  {% if history_url %}<p><a href="{{ history_url }}">Choice history</a></p>{% endif %}
+  {% if open_cards %}
+  <section class="mb-3">
+    <h2 class="h5">Still open</h2>
+    <ul>{% for a in open_cards %}<li><a href="{{ a.url }}">{{ a.name }}</a></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if aside_cards %}
+  <section class="mb-3">
+    <h2 class="h5">Set aside</h2>
+    <ul>{% for a in aside_cards %}<li><a href="{{ a.url }}">{{ a.name }}</a></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  <p><a href="{{ long_url }}">See all choices</a></p>
+  <p>
+    {% if in_setup and step_done %}<a class="btn btn-primary" href="{{ setup_next_url }}">Continue</a>
+    {% else %}<a class="btn btn-primary" href="{{ sheet_url }}">Back to sheet</a>{% endif %}
+  </p>
 </div>
 {% endblock %}

@@ -10,7 +10,7 @@ from ledger.parcels import parcel_prefill
 from ledger.services import Line
 from map.models import Location, LocationCredit
 from play_sessions.models import SessionAttendance
-from play_sessions.services_attendance import attendance_rows
+from play_sessions.services_attendance import active_characters, attendance_rows
 from play_sessions.tables import default_table
 from play_sessions.wrapup import WrapupData
 from player_characters.forms import BaseItemLineFormSet, ItemLineForm
@@ -79,13 +79,14 @@ class WrapupRow:
         self.points = form.fields.get(f"c{character.pk}-points") and form[f"c{character.pk}-points"]
         self.formset = form.formsets[character.pk]
         self.is_played = bool(self.played.value())
+        self.not_yes = False
 
 
 class WrapupForm(forms.Form):
     xp_all = forms.IntegerField(min_value=0, required=False, label="XP for everyone who played")
     recap = forms.CharField(widget=forms.Textarea(attrs={"rows": 5}), required=False)
 
-    def __init__(self, data=None, *, session, club, parcel=None, table=None):
+    def __init__(self, data=None, *, session, club, parcel=None, table=None, include_ids=None):
         self.table = table or default_table(session)
         recap = self.table.recap or (session.recap if self.table.is_default else "")
         super().__init__(data, initial={"recap": recap})
@@ -136,32 +137,43 @@ class WrapupForm(forms.Form):
         elsewhere = self._seated_elsewhere()
         for group in attendance_rows(session, club):
             for entry in group["characters"]:
-                char = entry["character"]
-                if char.pk in elsewhere:
-                    continue
-                self.marked = self.marked or bool(entry["checked"])
-                pk = char.pk
-                self.characters[pk] = char
-                self.fields[f"c{pk}-played"] = forms.BooleanField(
-                    required=False, initial=entry["checked"], label="Played"
-                )
-                self.fields[f"c{pk}-coins"] = CoinsField(
-                    required=False, initial=prefill["coins"] if prefill else None, label="Coins"
-                )
-                self.fields[f"c{pk}-xp"] = forms.IntegerField(
-                    min_value=0, required=False, label="XP"
-                )
-                if self.points_on:
-                    self.fields[f"c{pk}-points"] = forms.IntegerField(
-                        min_value=0, required=False, label="Points"
-                    )
-                self.formsets[pk] = factory(
-                    data,
-                    prefix=f"items_{pk}",
-                    initial=line_initial,
-                    form_kwargs={"items": items, "club": club, "allow_enchanted": True},
-                )
-                self.rows.append(WrapupRow(char, group["player_name"], self))
+                if entry["character"].pk not in elsewhere:
+                    self._add_row(entry["character"], group["player_name"], entry["checked"])
+        wanted = [pk for pk in dict.fromkeys(include_ids or []) if pk not in self.characters]
+        if wanted:
+            for char in active_characters(club, session):
+                if char.pk in wanted and char.pk not in elsewhere:
+                    owner = char.owner
+                    name = owner.user.display_name if owner is not None else ""
+                    self._add_row(char, name, False, not_yes=True)
+        if include_ids:
+            first = set(include_ids)
+            self.rows.sort(key=lambda row: row.character.pk not in first)
+
+    def _add_row(self, char, player_name, checked, not_yes=False):
+        pk = char.pk
+        self.marked = self.marked or bool(checked)
+        self.characters[pk] = char
+        self.fields[f"c{pk}-played"] = forms.BooleanField(
+            required=False, initial=checked, label="Played"
+        )
+        self.fields[f"c{pk}-coins"] = CoinsField(
+            required=False, initial=self.prefill["coins"] if self.prefill else None, label="Coins"
+        )
+        self.fields[f"c{pk}-xp"] = forms.IntegerField(min_value=0, required=False, label="XP")
+        if self.points_on:
+            self.fields[f"c{pk}-points"] = forms.IntegerField(
+                min_value=0, required=False, label="Points"
+            )
+        self.formsets[pk] = self.factory(
+            self.data if self.is_bound else None,
+            prefix=f"items_{pk}",
+            initial=self.line_initial,
+            form_kwargs={"items": self.items, "club": self.club, "allow_enchanted": True},
+        )
+        row = WrapupRow(char, player_name, self)
+        row.not_yes = not_yes
+        self.rows.append(row)
 
     def _seated_elsewhere(self):
         """Pks of characters who played at another table of this session."""
@@ -215,8 +227,12 @@ class WrapupForm(forms.Form):
                 )
         self.marked = self.marked or bool(played & set(self.characters))
         self._bound_fields_cache = {}
-        rows = [WrapupRow(row.character, row.player_name, self) for row in self.rows]
-        self.rows = sorted(rows, key=lambda row: row.character.pk not in played)
+        rebuilt = []
+        for row in self.rows:
+            fresh = WrapupRow(row.character, row.player_name, self)
+            fresh.not_yes = row.not_yes
+            rebuilt.append(fresh)
+        self.rows = sorted(rebuilt, key=lambda row: row.character.pk not in played)
 
     def clean(self):
         cleaned = super().clean()
@@ -273,6 +289,7 @@ class WrapupForm(forms.Form):
         xp_all = cleaned.get("xp_all") or 0
         points_all = cleaned.get("points_all") or 0
         data = WrapupData(recap=cleaned.get("recap", ""))
+        data.also_ids = {row.character.pk for row in self.rows if row.not_yes}
         for pk, char in self.characters.items():
             played = bool(cleaned.get(f"c{pk}-played"))
             data.played[char] = played

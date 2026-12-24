@@ -60,7 +60,7 @@ def test_deck_redirects_to_done_when_none_open(club, character, player, login):
     assert resp.url == _u("choices_done", club, character)
     page = login(player).get(resp.url)
     assert page.status_code == 200
-    assert "All choices are made" in page.content.decode()
+    assert "No choices are made yet." in page.content.decode()
 
 
 @pytest.mark.django_db
@@ -233,13 +233,3 @@ def test_dead_character_has_no_change_button(club, character, player, login, sin
     card_url = _u("choices_card", club, character, single_pick.pk)
     assert "Change this pick" not in client.get(card_url).content.decode()
     assert client.post(card_url, {"change": "1"}).status_code == 403
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U938")
-def test_done_page_with_open_cards_goes_to_the_first_open_card(
-    club, character, player, login, setup
-):
-    resp = login(player).get(_u("choices_done", club, character))
-    assert resp.status_code == 302
-    assert resp.url == _u("choices_card", club, character, setup["skills"].pk)

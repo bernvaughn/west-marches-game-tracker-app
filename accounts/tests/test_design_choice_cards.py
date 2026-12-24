@@ -25,7 +25,7 @@ def test_choice_cards_css_tokens_and_sections():
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b", css)
     tail = [m for m in re.findall(r"/\* (Wide layout|Motion|Reduced motion) \*/", css)]
     assert tail == ["Wide layout", "Motion", "Reduced motion"]
-    assert css.rstrip().endswith("/* Reduced motion */")
+    assert css.rstrip().rsplit("/* Reduced motion */", 1)[1].lstrip().startswith("@media")
 
 
 @pytest.mark.story("U936")
