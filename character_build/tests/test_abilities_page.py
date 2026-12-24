@@ -207,3 +207,14 @@ def test_set_scores_page_explains_the_lock(club, blank, player, login):
 def test_service_roll_is_used(club, blank, player):
     made = ability_scores.roll(blank, by=owner_of(blank), rng=random.Random(2))
     assert made.pk and Membership.objects.filter(pk=blank.owner_id).exists()
+
+
+@pytest.mark.story("U937")
+def test_pending_parts_link_opens_the_deck(login, club, character, monkeypatch):
+    character.ability_method = "standard_array"
+    character.save(update_fields=["ability_method"])
+    monkeypatch.setattr("character_build.views_abilities.pending_parts", lambda *a, **k: [{"x": 1}])
+    body = login(owner_of(character).user).get(url(club, character)).content.decode()
+    deck = reverse("character_build:choices_deck", args=[club.slug, character.pk])
+    assert deck in body
+    assert "Make your choices" in body

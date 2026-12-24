@@ -304,7 +304,9 @@ def _level_choice_rows(club, character, since_date, build=None):
     """A row while level choices are open; a done row after a pick since the last session."""
     build = build if build is not None else load_build(character)
     open_slots, _waiting = build_choices.split_pending(character, build=build)
-    url = reverse("character_build:choices", kwargs={"club_slug": club.slug, "pk": character.pk})
+    url = reverse(
+        "character_build:choices_deck", kwargs={"club_slug": club.slug, "pk": character.pk}
+    )
     if open_slots:
         n = len(open_slots)
         return [

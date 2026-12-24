@@ -128,6 +128,15 @@ def test_town_page_marks_town_active(login, club, player):
         ("character_build:abilities_history", "characters:mine"),
         ("character_build:choices", "characters:mine"),
         ("character_build:choices_history", "characters:mine"),
+        *[
+            pytest.param(name, "characters:mine", marks=pytest.mark.story("U937"))
+            for name in (
+                "character_build:choices_deck",
+                "character_build:choices_card",
+                "character_build:choices_pick",
+                "character_build:choices_done",
+            )
+        ],
         ("character_build:hit_points", "characters:mine"),
         ("character_build:hit_points_history", "characters:mine"),
         ("ledger:character_history", "characters:mine"),

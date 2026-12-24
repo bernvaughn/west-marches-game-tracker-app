@@ -1272,6 +1272,7 @@ def test_level_up_form_has_anchor_on_sheet(client, club, player, character, logi
 
 @pytest.mark.django_db
 @pytest.mark.story("U580")
+@pytest.mark.story("U937")
 def test_level_choices_row_open_and_waiting(club, player, character, open_choice):
     from character_build import choices
 
@@ -1279,7 +1280,7 @@ def test_level_choices_row_open_and_waiting(club, player, character, open_choice
     assert row["label"] == "Make your level choices"
     assert row["done"] is False
     assert row["url"] == reverse(
-        "character_build:choices", kwargs={"club_slug": club.slug, "pk": character.pk}
+        "character_build:choices_deck", kwargs={"club_slug": club.slug, "pk": character.pk}
     )
     choices.defer_pick(character, open_choice, 0, None)
     assert _row(club, player, character, "level_choices") is None
