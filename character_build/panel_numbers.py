@@ -14,8 +14,6 @@ from .adjustments import can_adjust
 
 COMBAT = ["ac", "max_hp", "passive_perception", "initiative"]
 COMBAT_EXPLAIN = {
-    "ac": "ac",
-    "max_hp": "hp",
     "passive_perception": "passive_perception",
     "initiative": "initiative",
 }
@@ -148,7 +146,6 @@ def context(request, character):
                 "title": "Ability scores",
                 "numbers": build(abilities),
                 "link": link,
-                "explain": "ability_score",
             },
             {
                 "title": "Combat",
