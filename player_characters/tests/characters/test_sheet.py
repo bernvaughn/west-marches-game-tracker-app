@@ -95,3 +95,11 @@ def test_empty_description_one_line(club, login, player, sheet):
 def test_other_player_sees_no_ledger_or_print(club, login, other_player, sheet):
     html = login(other_player).get(u("characters:detail", club, sheet.pk)).content.decode()
     assert "Recent history" not in html and "Table sheet" not in html
+
+
+@pytest.mark.story("U1127")
+def test_owner_without_display_name_shows_member(club, login, player, sheet):
+    player.display_name = ""
+    player.save()
+    html = login(player).get(u("characters:detail", club, sheet.pk)).content.decode()
+    assert "Played by Member" in html
