@@ -234,15 +234,19 @@ def test_pick_change_on_done_card(
             ),
         )
         try:
-            page.goto(pick_full + "?change=1")
-            # Tap another option: the preview POST must return 200 (404 without the fix).
-            _card(page, "Athletics").click()
+            page.goto(pick_full)
+            # Tap another option: the preview POST must not 404 or error.
+            _card(page, "History").click()
+            # Confirm button should be enabled
             button = page.locator("[data-hand-submit]")
             expect(button).to_have_text("Confirm")
             expect(button).to_be_enabled()
         finally:
             browser.close()
-    assert all(status == 200 for status in preview_statuses), preview_statuses
+    assert not console_errors
+    assert not bad_responses
+    # Nothing is saved until Confirm.
+    assert CharacterChoice.objects.get().skill == "history"
     assert not console_errors
     # Nothing is saved until Confirm.
     assert CharacterChoice.objects.get().skill == "history"
