@@ -70,6 +70,25 @@ def test_edit_changes_summary_and_limits_length(club, club_admin, login):
     assert row.summary == "New."
 
 
+def test_edit_renders_summary_as_textarea(club, club_admin, login):
+    seed_default_options(club)
+    row = CharacterClass.objects.for_club(club).get(name="Fighter")
+    client = login(club_admin)
+    resp = client.get(_edit_url(club, "classes", row))
+    html = resp.content.decode()
+    assert "<textarea" in html
+    assert 'name="summary"' in html
+
+
+def test_edit_saves_multi_line_summary_as_one_line(club, club_admin, login):
+    seed_default_options(club)
+    row = Background.objects.for_club(club).get(name="Sage")
+    client = login(club_admin)
+    client.post(_edit_url(club, "backgrounds", row), {"name": "Sage", "summary": "a\nb  c"})
+    row.refresh_from_db()
+    assert row.summary == "a b c"
+
+
 def test_summary_alone_does_not_mark_srd_edited(club, club_admin, login):
     seed_default_options(club)
     seed_srd_features(club, apply=True)
