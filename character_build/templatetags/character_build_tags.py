@@ -47,3 +47,15 @@ def spell_picks_notice(context, character):
     if ctx is None:
         return ""
     return render_to_string("spells/_pick_notice.html", ctx, request=request)
+
+
+@register.simple_tag(takes_context=True)
+def spell_print_list(context, character):
+    from spells import panel_spells
+
+    levels = panel_spells.print_levels(character)
+    if not levels:
+        return ""
+    return render_to_string(
+        "spells/_print_spells.html", {"levels": levels}, request=context.get("request")
+    )
