@@ -22,13 +22,12 @@ You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
 uv sync
 export DJANGO_DEBUG=1
 export DJANGO_SECURE_SSL_REDIRECT=0
-
 uv run python manage.py migrate
 uv run python manage.py seed_demo
 uv run python manage.py runserver
 ```
-DJANGO_SECURE_SSL_REDIRECT=0 turns off the redirect to https. The dev server cannot serve https, so without it every page answers 301.
 
+DJANGO_SECURE_SSL_REDIRECT=0 turns off the redirect to https. The dev server cannot serve https, so without it every page answers 301.
 
 `DJANGO_DEBUG=1` is required. Without it the app refuses to start, because it wants a real `DJANGO_SECRET_KEY` outside debug mode. The tests set it for you.
 
