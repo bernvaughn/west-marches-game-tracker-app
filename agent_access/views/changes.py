@@ -41,6 +41,8 @@ from ..similar_names import find_similar_item_names
 from ..summary import change_summary  # noqa: F401
 from .revision import posted_revision
 
+PREVIEW_FIRST_KINDS = ("quest_create", "quest_update", "quest_retire")
+
 FILTERS = ["pending", "approved", "rejected", "reversed"]
 
 
@@ -392,6 +394,13 @@ def _detail_context(
         "similar_items": similar_items,
         "similar_warning": similar_warning,
         "kind_warnings": kind_warnings(kind, change),
+        "preview_first": (
+            change.kind in PREVIEW_FIRST_KINDS
+            and editable
+            and bool(preview and preview[0])
+            and not change.feature_off
+        ),
+        "edit_open": bool(edit_errors or posted),
     }
     if usage is not None:
         ctx["usage"] = usage
