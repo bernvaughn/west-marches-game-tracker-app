@@ -1508,9 +1508,9 @@ def test_diff_create_requirement_and_reward_rows(gm_connection, club, item):
     assert f"5 x {item.name}" in rows["Requirement 1"].after
     assert rows["Reward 1"].before == "—"
     assert f"2 x {item.name}" in rows["Reward 1"].after
-    assert "50 cp" in rows["Reward 1"].after
+    assert "5 sp" in rows["Reward 1"].after
     assert rows["Reward 2"].before == "—"
-    assert "100 cp" in rows["Reward 2"].after
+    assert "1 gp" in rows["Reward 2"].after
 
 
 def test_diff_retire_shows_end_date(gm_connection, club):
@@ -1977,7 +1977,7 @@ def test_review_page_create_shows_diff_and_preview(gm_connection, club_admin, cl
     assert "Find herbs" in content
     assert "Requirements" in content
     assert "Rewards" in content
-    assert "100 cp" in content
+    assert "1 gp" in content
     assert "coin_unit_sentence" in content.lower() or "copper" in content.lower()
 
 
@@ -2022,7 +2022,7 @@ def test_review_page_retire_shows_requirements_and_rewards(
     content = response.content.decode()
     assert "Herbs" in content
     assert item.name in content
-    assert "50 cp" in content
+    assert "5 sp" in content
     assert "No requirements yet" not in content
     assert "No rewards yet" not in content
 

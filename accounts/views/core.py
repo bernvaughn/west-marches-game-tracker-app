@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, redirect_to_login
 from django.core import signing
 from django.db.models import Count, prefetch_related_objects
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect, render, resolve_url
 from django.urls import reverse
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.crypto import constant_time_compare, salted_hmac
@@ -85,7 +85,7 @@ def _known_device_mark(request, email):
     return None
 
 
-def _set_known_device(request, response, user):
+def set_known_device(request, response, user):
     pairs = [[user.pk, _device_mark(user)]]
     pairs += [p for p in _read_known_devices(request) if p[0] != user.pk]
     response.set_cookie(
@@ -109,6 +109,18 @@ def _has_pending_picker_items(user):
         status=JoinRequest.Status.PENDING,
         club__archived_at__isnull=True,
     ).exists()
+
+
+def after_sign_in_url(user):
+    """Return the club home for a person with exactly one club, else the usual page."""
+    slugs = list(
+        Membership.objects.current()
+        .filter(user=user, club__archived_at__isnull=True)
+        .values_list("club__slug", flat=True)[:2]
+    )
+    if len(slugs) == 1 and not _has_pending_picker_items(user):
+        return reverse("club_home", args=[slugs[0]])
+    return resolve_url(settings.LOGIN_REDIRECT_URL)
 
 
 class RateLimitedLoginView(RateLimitMixin, LoginView):
@@ -136,15 +148,7 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
 
     def get_default_redirect_url(self):
         """Send a person with exactly one club straight to it (a safe next still wins)."""
-        user = self.request.user
-        slugs = list(
-            Membership.objects.current()
-            .filter(user=user, club__archived_at__isnull=True)
-            .values_list("club__slug", flat=True)[:2]
-        )
-        if len(slugs) == 1 and not _has_pending_picker_items(user):
-            return reverse("club_home", args=[slugs[0]])
-        return super().get_default_redirect_url()
+        return after_sign_in_url(self.request.user)
 
     def _account_attempts(self):
         return settings.RATELIMIT_LOGIN_ACCOUNT_ATTEMPTS
@@ -215,7 +219,7 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
         if email:
             lockout_cache().delete(login_account_key(email))
         response = super().form_valid(form)
-        _set_known_device(self.request, response, form.get_user())
+        set_known_device(self.request, response, form.get_user())
         return response
 
 
