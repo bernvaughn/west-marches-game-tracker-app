@@ -42,6 +42,10 @@ def _f(name, description, **kwargs):
     return SrdFeature(name=name, level=1, description=description, **kwargs)
 
 
+def _train(*keys):
+    return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
+
+
 def _asi(text, subrace="", **kwargs):
     name = f"Ability Score Increase ({subrace})" if subrace else "Ability Score Increase"
     return _f(name, text, **kwargs)
@@ -90,6 +94,7 @@ SPECIES = (
             _f(
                 "Dwarven Combat Training",
                 "You have proficiency with the battleaxe, handaxe, light hammer and warhammer.",
+                effects=_train("battleaxe", "handaxe", "light_hammer", "warhammer"),
             ),
             _f(
                 "Tool Proficiency",
@@ -140,6 +145,7 @@ SPECIES = (
             _f(
                 "Elf Weapon Training (High Elf)",
                 "You have proficiency with the longsword, shortsword, shortbow and longbow.",
+                effects=_train("longsword", "shortsword", "shortbow", "longbow"),
             ),
             _f(
                 "Cantrip (High Elf)",
