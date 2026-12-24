@@ -96,6 +96,7 @@ class LastSessionProvider(BaseDashboardProvider):
         session = last_session.latest_ended_session(club, now)
         return {
             "last_session": context,
+            "club": club,
             "haul": haul.character_haul(session, character),
             "haul_url": f"{context['session']['detail_url']}#section-haul",
         }

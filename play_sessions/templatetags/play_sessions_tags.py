@@ -4,9 +4,10 @@ from datetime import UTC
 
 from django import template
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html
 
-from ..core import can_manage_sessions, club_zone
+from ..core import can_manage_sessions, club_zone, to_club_local
 from ..timefmt import format_session_time
 from ..upcoming import upcoming_sessions
 
@@ -21,6 +22,28 @@ def session_time(moment, club):
     Returns string like "7:00 PM EDT" or "7:00 PM EST".
     """
     return format_session_time(moment, club)
+
+
+@register.filter
+def session_date(moment, club):
+    """Template filter: the day of a moment in the club's zone, like "Saturday, 26 Dec 2026".
+
+    The built-in ``|date`` filter uses the active zone (UTC), so the day can be wrong.
+    A naive moment is treated as UTC. None gives an empty string.
+    """
+    if not moment:
+        return ""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return date_format(to_club_local(club, moment), "l, j M Y")
+
+
+@register.filter
+def session_when(moment, club):
+    """Template filter: club day and club time together, e.g. "Saturday, 26 Dec 2026 at 7:00 PM"."""
+    if not moment:
+        return ""
+    return format_html("{} at {}", session_date(moment, club), session_time_html(moment, club))
 
 
 @register.filter

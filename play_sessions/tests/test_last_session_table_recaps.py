@@ -37,7 +37,7 @@ def _card(club, member, char, now):
     ctx = last_session.build(club, member, char, now)
     return ctx, render_to_string(
         "play_sessions/_dashboard_last_session.html",
-        {"provider_context": {"last_session": ctx}, "club": club},
+        {"provider_context": {"last_session": ctx, "club": club}, "club": club},
     )
 
 
