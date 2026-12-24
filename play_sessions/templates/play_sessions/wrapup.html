@@ -5,6 +5,16 @@
 {% include "components/page_header.html" with title="Wrap up this session" back_url=back_url back_label="Back to "|add:session.title %}
 {% if show_table %}<p class="text-body-secondary">Table: {{ table.label }}</p>{% endif %}
 
+{% if pending_update %}
+<div class="alert alert-warning" role="alert">
+  <p class="mb-2">{{ pending_update.proposed_by|default:"An agent" }} sent an update for this table. Review it first.{% if mode == "gm" %} If you save here, the update closes.{% endif %}</p>
+  <a class="btn btn-outline-secondary" href="{{ review_url }}">Review the update</a>
+</div>
+{% endif %}
+{% if sent_back and not summary %}
+<div class="alert alert-warning" role="alert">A GM sent this back{% if sent_back.decided_by %} ({{ sent_back.decided_by }}){% endif %}: {{ sent_back.note|linebreaksbr }}</div>
+{% endif %}
+
 {% if summary %}
 <h2 class="h5">Wrapped up</h2>
 <p>Saved by {{ summary.by }} on {{ summary.when|date:"DATETIME_FORMAT" }}.</p>
@@ -38,7 +48,7 @@
 {% endfor %}
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 {% elif not form %}
-<div class="alert alert-info" role="status">Waiting for a GM. A GM checks your wrap-up before anyone gets loot, points or XP.</div>
+<div class="alert alert-info" role="status">Waiting for another GM. A GM checks your wrap-up before anyone gets loot, points or XP.</div>
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 {% else %}
 {% if form.marked %}

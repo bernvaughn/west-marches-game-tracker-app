@@ -20,9 +20,11 @@ from ..core import character_is_active
 from ..models import PlaySession, TableUpdate
 from ..table_access import can_finalize_table
 from ..table_updates import (
+    CLOSED_ALREADY_DONE,
     NoteRequired,
     UpdateDecided,
     approve_update,
+    close_waiting_updates,
     reject_update,
     send_back_update,
 )
@@ -151,8 +153,13 @@ def table_update(request, club_slug, pk, update_pk):
                     messages.info(request, DUPLICATE_MESSAGE)
                     return redirect(here)
                 except WrapupExists:
-                    messages.info(request, "This table is already wrapped up.")
-                    return redirect(here)
+                    with transaction.atomic():
+                        close_waiting_updates(table, request.user, CLOSED_ALREADY_DONE)
+                    messages.info(
+                        request,
+                        "This table is already wrapped up, so the update was closed.",
+                    )
+                    return redirect(table_link("wrapup", table))
                 except UpdateDecided as exc:
                     messages.info(request, str(exc))
                     return redirect(here)

@@ -292,3 +292,18 @@ def reject_update(update, by, note=""):
         _decide(
             _lock_pending(update, by), by, TableUpdate.Status.REJECTED, note=(note or "").strip()
         )
+
+
+CLOSED_BY_WRAPUP = "A GM wrapped up the table directly, so this update was closed."
+CLOSED_ALREADY_DONE = "The table was already wrapped up, so this update was closed."
+
+
+def close_waiting_updates(table, by, note):
+    """Reject every pending update of the table with a reason. The proposer gets a notice."""
+    waiting = (
+        TableUpdate.objects.select_for_update()
+        .select_related("table__session__club", "proposed_by")
+        .filter(table=table, status=TableUpdate.Status.PENDING)
+    )
+    for locked in list(waiting):
+        _decide(locked, by, TableUpdate.Status.REJECTED, note=note)
