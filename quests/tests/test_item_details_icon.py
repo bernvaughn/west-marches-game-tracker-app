@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership
+from core.tests.htmx_inheritance import modal_triggers_inheriting
 from ledger.services import Line, record
 from player_characters.models import Character
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
@@ -275,10 +276,21 @@ def test_item_info_swap_is_innerHTML(login, player, character, quest, reward_ite
     assert 'hx-swap="innerHTML"' in icon
 
 
-def test_wm_board_disinherits_hx_swap(login, player):
-    """The quests board disinherits hx-swap so child modal triggers keep their own swap."""
-    body = login(player).get(_index_url()).content.decode()
-
+def _assert_board_triggers_safe(body, reward_item):
+    assert "data-app-modal" in body
+    assert modal_triggers_inheriting(body) == []
     start = body.index('<div class="wm-board"')
-    board = body[start : start + 300]
-    assert 'hx-disinherit="hx-swap"' in board
+    assert 'hx-disinherit="*"' in body[start : start + 400]
+
+
+def test_board_modal_triggers_inherit_no_select(login, player, character, quest, reward_item, give):
+    """The board disinherits everything, so no pop-up link inherits hx-select."""
+    give(character, reward_item, 2)
+    body = login(player).get(_index_url()).content.decode()
+    _assert_board_triggers_safe(body, reward_item)
+
+
+def test_board_modal_triggers_inherit_no_select_gm(login, game_master, quest, reward_item):
+    """Same guard for a game master."""
+    body = login(game_master).get(_index_url()).content.decode()
+    _assert_board_triggers_safe(body, reward_item)

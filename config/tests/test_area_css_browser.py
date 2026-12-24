@@ -57,12 +57,13 @@ def test_areas_keep_their_styles(viewport, transactional_db, live_server):
             )
             page = context.new_page()
             for name, selector, prop, ok in CHECKS:
-                page.goto(urls[name])
+                tab = "?tab=inventory" if selector == ".wm-favorite-form" else ""
+                page.goto(urls[name] + tab)
                 page.wait_for_load_state("networkidle")
                 value = _style(page, selector, prop)
                 assert value is not None and ok(value), (name, selector, prop, value)
             # The item details modal opens on the sheet. Its catalogue styles must apply.
-            page.goto(urls["characters-detail-alice"])
+            page.goto(urls["characters-detail-alice"] + "?tab=inventory")
             page.wait_for_load_state("networkidle")
             page.locator("a.wm-item-info[data-app-modal]").first.dispatch_event("click")
             page.wait_for_selector(

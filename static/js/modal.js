@@ -12,6 +12,8 @@ document.addEventListener("DOMContentLoaded", function () {
   var content = modalEl.querySelector(".modal-content");
   var pendingEscape = false;
   var shownDone = false;
+  var opening = false;
+  var closing = false;
 
   /* Name the pop-up after its first .modal-title. No fallback: a pop-up without a
      title is a bug that scripts/test_modal_titles.py catches. */
@@ -40,12 +42,36 @@ document.addEventListener("DOMContentLoaded", function () {
     var instance = bootstrap.Modal.getInstance(modalEl);
     if (instance) instance.hide();
   });
+  /* Do not let a late response reopen a pop-up the user closed. A trigger outside
+     the pop-up still opens it. */
+  document.body.addEventListener("htmx:beforeSwap", function (evt) {
+    var target = evt.detail.target;
+    if (!closing || !target || !content.contains(target)) return;
+    var elt = evt.detail.requestConfig && evt.detail.requestConfig.elt;
+    if (elt && (!elt.isConnected || modalEl.contains(elt))) evt.detail.shouldSwap = false;
+  });
   modalEl.addEventListener("show.bs.modal", function () {
     shownDone = false;
     pendingEscape = false;
+    opening = true;
+    closing = false;
   });
+  modalEl.addEventListener("hide.bs.modal", function () {
+    closing = true;
+    opening = false;
+  });
+  /* Bootstrap moves focus only at shown.bs.modal. Move it as soon as the pop-up shows. */
+  var wasShown = false;
+  new MutationObserver(function () {
+    var isShown = modalEl.classList.contains("show");
+    if (isShown && !wasShown && !modalEl.contains(document.activeElement)) {
+      modalEl.focus({ preventScroll: true });
+    }
+    wasShown = isShown;
+  }).observe(modalEl, { attributes: true, attributeFilter: ["class"] });
   modalEl.addEventListener("shown.bs.modal", function () {
     shownDone = true;
+    opening = false;
     if (pendingEscape) {
       pendingEscape = false;
       var instance = bootstrap.Modal.getInstance(modalEl);
@@ -57,10 +83,19 @@ document.addEventListener("DOMContentLoaded", function () {
     modalEl.removeAttribute("aria-labelledby");
     pendingEscape = false;
     shownDone = false;
+    opening = false;
   });
   document.addEventListener("keydown", function (evt) {
-    if (evt.key === "Escape" && modalEl.classList.contains("show") && !shownDone) {
+    if (evt.key !== "Escape") return;
+    if (opening) {
       pendingEscape = true;
+    } else if (shownDone && modalEl.classList.contains("show")) {
+      // A disabled submit button drops focus to body, so Bootstrap never sees Escape.
+      var a = document.activeElement;
+      if (!a || a === document.body) {
+        var instance = bootstrap.Modal.getInstance(modalEl);
+        if (instance) instance.hide();
+      }
     }
   });
 });

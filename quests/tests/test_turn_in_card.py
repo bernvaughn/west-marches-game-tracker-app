@@ -302,7 +302,7 @@ def test_detail_page_unchanged_still_has_card_and_in_card_button(
     # Detail page has the card class
     assert 'class="wm-quest-turnin card"' in body
     # Has the in-card form and button
-    assert 'hx-post="/c/club-a/quests/1/turn-in/"' in body
+    assert f'hx-post="/c/club-a/quests/{quest.pk}/turn-in/"' in body
     assert "Turn in as" in body
     # Has the h2 title exactly once
     card = body.split('id="turn-in"')[1]

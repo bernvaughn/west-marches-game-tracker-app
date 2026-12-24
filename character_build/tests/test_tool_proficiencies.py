@@ -61,7 +61,7 @@ def test_tool_rows_fit_at_390_px(hero, login, player, live_server):
         page.context.add_cookies(
             [{"name": "sessionid", "value": session_id, "url": live_server.url}]
         )
-        assert page.goto(url).ok
+        assert page.goto(url + "?tab=abilities").ok
         rows = page.locator(".wm-build-tool-list li")
         assert rows.count() == 2
         assert rows.evaluate_all(

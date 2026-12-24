@@ -22,9 +22,10 @@
   .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 8rem; }
 }
 /* On a tablet speed and passive Perception move into the name cell. */
-@media (min-width: 576px) and (max-width: 991.98px) {
+@media (min-width: 576px) and (max-width: 1279.98px) {
   .wm-roster th.wm-roster-extra, .wm-roster td.wm-roster-extra { display: none; }
   .wm-roster .wm-roster-inline { display: block; }
+  .wm-roster.table > thead > tr > th { text-transform: none; letter-spacing: normal; }
 }
 .wm-roster.table > thead > tr > th { white-space: normal; vertical-align: bottom; }
 @media (min-width: 576px) and (max-width: 991.98px) {

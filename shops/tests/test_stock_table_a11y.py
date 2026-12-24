@@ -8,6 +8,7 @@ from django.test import Client
 from django.urls import reverse
 
 from accounts.models import User
+from shops.models import Shop
 from tests.axe import assert_no_axe_violations
 
 pytestmark = pytest.mark.story("U886")
@@ -31,6 +32,8 @@ def test_stock_table_has_scoped_headers_and_caption(login, player, club, shop, a
 )
 def test_info_links_are_big_enough(viewport, scheme, transactional_db, live_server):
     call_command("seed_demo", verbosity=0)
+    shop = Shop.objects.get(club__slug="demo", name="General Store")
+    path = reverse("shops:detail", args=["demo", shop.pk]) + "?view=table"
     client = Client()
     client.force_login(User.objects.get(email="alice@example.com"))
     session_id = client.cookies["sessionid"].value
@@ -44,7 +47,7 @@ def test_info_links_are_big_enough(viewport, scheme, transactional_db, live_serv
                 [{"name": "sessionid", "value": session_id, "url": live_server.url}]
             )
             page = context.new_page()
-            page.goto(live_server.url + "/c/demo/shops/1/?view=table")
+            page.goto(live_server.url + path)
             page.wait_for_load_state("networkidle")
             assert page.locator(".wm-shop-stock a.wm-item-info").count() > 0
             assert_no_axe_violations(page, ["target-size"])

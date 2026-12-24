@@ -249,9 +249,86 @@ def test_inbox_give_escape_closes_after_confirm(transactional_db, live_server, w
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
             page.locator('input[name="coins_gp"]').fill("5")
             page.locator('button:has-text("Review")').click()
-            page.wait_for_selector(':has-text("Aria Windrunner")', timeout=5000)
+            page.wait_for_selector(f'{MODAL} button[name="edit"]', timeout=5000)
 
             page.keyboard.press("Escape")
             _wait_for(page, MODAL_CLOSED)
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1067")
+@pytest.mark.parametrize("width", [1280, 390])
+def test_inbox_give_escape_closes_while_review_sends(transactional_db, live_server, width):
+    """Escape closes the pop-up while Review is in flight; the late reply does not reopen it."""
+    _seed_demo()
+    user = User.objects.get(email=DEMO_GM_EMAIL)
+    session_id = session_cookie(user)
+
+    from playwright.sync_api import sync_playwright
+
+    held = []
+
+    def on_route(route):
+        if route.request.method == "POST":
+            held.append(route)
+        else:
+            route.continue_()
+
+    with sync_playwright() as pw:
+        browser, page = new_page(pw, live_server, session_id, width=width)
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
+            page.wait_for_load_state("networkidle")
+
+            _click_give(page, '[aria-label="Give coins"]')
+            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+            page.locator('input[name="coins_gp"]').fill("5")
+            page.route("**/*", on_route)
+            page.locator('button:has-text("Review")').click()
+            # submit_once.js disables Review, so focus falls to body.
+            _wait_for(page, "document.activeElement === document.body")
+            assert held, "the Review POST should be held"
+
+            page.keyboard.press("Escape")
+            _wait_for(page, MODAL_CLOSED)
+
+            for route in held:
+                route.continue_()
+            page.wait_for_timeout(500)
+            assert page.evaluate(MODAL_CLOSED)
+            assert (
+                page.evaluate(
+                    "document.querySelector('#app-modal .modal-content').innerHTML.trim()"
+                )
+                == ""
+            )
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1068")
+@pytest.mark.parametrize("width", [1280, 390])
+def test_inbox_give_map_credit_reopens_after_close(transactional_db, live_server, width):
+    """Give map credit opens again after the first pop-up is closed."""
+    _seed_demo()
+    user = User.objects.get(email=DEMO_GM_EMAIL)
+    session_id = session_cookie(user)
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser, page = new_page(pw, live_server, session_id, width=width)
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
+            page.wait_for_load_state("networkidle")
+
+            for _ in range(2):
+                _click_give(page, '[aria-label="Give map credit"]')
+                page.wait_for_selector(MODAL, state="visible", timeout=5000)
+                page.keyboard.press("Escape")
+                _wait_for(page, MODAL_CLOSED)
         finally:
             browser.close()
