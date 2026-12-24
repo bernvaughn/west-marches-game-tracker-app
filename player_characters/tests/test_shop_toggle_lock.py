@@ -21,7 +21,7 @@ def owner_client(client, player):
     return client
 
 
-@pytest.mark.story("U1138")
+@pytest.mark.story("U1373")
 def test_locked_character_cannot_turn_on_stall(owner_client, locked_character):
     assert inventory_lock_reason(locked_character)
     response = _toggle(owner_client, locked_character, True)
@@ -33,7 +33,7 @@ def test_locked_character_cannot_turn_on_stall(owner_client, locked_character):
     assert any("wm-lock-url:" in m.extra_tags for m in msgs)
 
 
-@pytest.mark.story("U1138")
+@pytest.mark.story("U1373")
 def test_locked_sheet_shows_disabled_switch_reason_and_link(owner_client, locked_character):
     response = _sheet(owner_client, locked_character)
     html = response.content.decode()
@@ -48,7 +48,7 @@ def test_locked_sheet_shows_disabled_switch_reason_and_link(owner_client, locked
     assert "Listed in your shop" not in html
 
 
-@pytest.mark.story("U1138")
+@pytest.mark.story("U1373")
 def test_locked_character_can_turn_stall_off(owner_client, locked_character):
     locked_character.shop_open = True
     locked_character.save(update_fields=["shop_open"])
