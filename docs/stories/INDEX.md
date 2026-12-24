@@ -1210,6 +1210,7 @@ Next round: 228
 | U1066 | Skip for now and Finish later on every set-up step | [round-215-setup-skip-everywhere.md](round-215-setup-skip-everywhere.md) |
 | U1067 | Escape closes the pop-up while its form sends | [round-216-modal-escape-and-focus.md](round-216-modal-escape-and-focus.md) |
 | U1068 | A pop-up opens again after I close it | [round-217-modal-reopens-after-close.md](round-217-modal-reopens-after-close.md) |
+| U1069 | Levelling up does not lock my shop | [round-218-level-up-keeps-the-shop.md](round-218-level-up-keeps-the-shop.md) |
 | U1114 | Guided set-up says my starting level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
 | U1115 | Guided set-up says the club sets the level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
 | U1116 | Club admin sees a prompt when characters outgrew the level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
@@ -1449,6 +1450,7 @@ Next round: 228
 - [round-215-setup-skip-everywhere.md](round-215-setup-skip-everywhere.md): Round 215: Skip for now on every set-up step (2026-12-24)
 - [round-216-modal-escape-and-focus.md](round-216-modal-escape-and-focus.md): Round 216: Escape and focus in the shared pop-up (2026-12-24)
 - [round-217-modal-reopens-after-close.md](round-217-modal-reopens-after-close.md): Round 217: Shared pop-up opens again after it closes (2026-12-24)
+- [round-218-level-up-keeps-the-shop.md](round-218-level-up-keeps-the-shop.md): Round 218: Levelling up keeps the shop open (2026-12-24)
 - [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md): Round 227: Late joiners know their starting level (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
