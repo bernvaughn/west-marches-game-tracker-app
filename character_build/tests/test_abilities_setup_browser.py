@@ -94,3 +94,37 @@ def test_preview_focuses_heading_and_error_wins(
             assert page.locator("[data-focus-on-load]").count() == 0
         finally:
             browser.close()
+
+
+@pytest.mark.story("U1128")
+def test_score_counts_and_save_button_in_reach(
+    transactional_db, live_server, club, player, character, login
+):
+    from playwright.sync_api import sync_playwright
+
+    from character_build.tests.ability_factories import ability_rules, rolled
+
+    ability_rules(club)
+    for key in KEYS:
+        setattr(character, key, None)
+    character.setup_open = True
+    character.save(update_fields=[*KEYS, "setup_open"])
+    rolled(character, totals=(15, 14, 14, 12, 10, 8))
+    path = reverse("character_build:abilities", args=[club.slug, character.pk]) + "?method=roll"
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser, page = _open(pw, 390, live_server, session_id, path)
+        try:
+            page.locator("#id_strength").select_option("14")
+            assert page.locator("#id_dexterity option[value='14']").text_content() == "14 (1 left)"
+            page.locator("#id_dexterity").select_option("14")
+            assert page.locator("#id_strength option[value='14']").is_disabled() is False
+            assert page.locator("#id_constitution option[value='14']").is_disabled()
+            _fill(page, dict(zip(KEYS, (14, 14, 15, 12, 10, 8), strict=True)))
+            page.get_by_role("button", name="Preview").click()
+            page.wait_for_selector("#abilities-preview-heading")
+            page.wait_for_timeout(1000)
+            box = page.locator(".wm-save-bar button.btn-primary").bounding_box()
+            assert box["y"] >= 0 and box["y"] + box["height"] <= 844
+        finally:
+            browser.close()
