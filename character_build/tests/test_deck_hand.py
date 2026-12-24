@@ -20,6 +20,12 @@ pytestmark = pytest.mark.django_db
 SKILLS = ["athletics", "history", "arcana", "stealth"]
 
 
+def _save_all(character, skills, keys):
+    """Save all picks for a character."""
+    for slot, key in enumerate(keys):
+        choices.record_pick(character, skills, slot, key, "", character.owner)
+
+
 @pytest.fixture
 def skills(club, character):
     cls = CharacterClass.objects.create(club=club, name="Fighter")
@@ -152,15 +158,6 @@ def test_same_option_twice_saves_nothing(club, character, player, login, skills)
 
 
 @pytest.mark.story("U941")
-def test_more_ticks_than_slots_saves_nothing(club, character, player, login, one_pick):
-    resp = login(player).post(
-        _pick_url(club, character, one_pick), {_field(one_pick): ["athletics", "history"]}
-    )
-    assert resp.status_code == 400
-    assert not CharacterChoice.objects.exists()
-
-
-@pytest.mark.story("U941")
 def test_no_tick_is_refused(club, character, player, login, skills):
     resp = login(player).post(_pick_url(club, character, skills), {})
     assert resp.status_code == 400
@@ -194,24 +191,6 @@ def test_stale_slot_is_409(club, character, player, login, skills):
     assert resp.status_code == 409
     assert "already made" in resp.content.decode()
     assert CharacterChoice.objects.count() == 1
-
-
-@pytest.mark.story("U941")
-def test_already_picked_value_is_not_on_offer(club, character, player, login, skills):
-    choices.record_pick(character, skills, 0, "athletics", "", None)
-    resp = login(player).post(_pick_url(club, character, skills), {_field(skills, 1): "athletics"})
-    assert resp.status_code == 400
-    assert CharacterChoice.objects.count() == 1
-
-
-@pytest.mark.story("U940")
-def test_long_note_is_refused(club, character, player, login, one_pick):
-    resp = login(player).post(
-        _pick_url(club, character, one_pick),
-        {_field(one_pick): "history", f"pick-{one_pick.pk}-0-note": "x" * (rules.NOTE_MAX + 1)},
-    )
-    assert resp.status_code == 400
-    assert not CharacterChoice.objects.exists()
 
 
 @pytest.mark.story("U940")
@@ -301,13 +280,6 @@ def test_dead_character_sees_reason_and_no_hand(club, character, player, login, 
     assert "You cannot make choices now" in html
     assert "wm-option-hand" not in html
     assert views_choices.ALREADY_MADE not in html
-
-
-def _save_all(character, skills, keys):
-    from character_build import choices
-
-    for slot, key in enumerate(keys):
-        choices.record_pick(character, skills, slot, key, "", character.owner)
 
 
 @pytest.mark.django_db

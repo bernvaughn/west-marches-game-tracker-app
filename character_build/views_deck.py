@@ -577,12 +577,17 @@ def pick(request, club_slug, pk, feature_pk):
     renderer = partial(_render_pick, feature_pk=feature_pk)
     if request.method != "POST":
         return renderer(request, character, can_pick)
-    for name in ("defer", "restore", "preview"):
-        if name in request.POST:
-            key = views_choices._parse_key(request.POST.get(name))
-            if key is not None and key[0] != feature_pk:
-                raise Http404
-            return views_choices._move(request, character, can_pick, name, renderer=renderer)
+    # Handle preview in change mode separately to avoid Http404 from _move
+    if request.POST.get("change") == "1" and "preview" in request.POST:
+        # In change mode, preview should be handled by _render_pick, not _move
+        pass
+    else:
+        for name in ("defer", "restore", "preview"):
+            if name in request.POST:
+                key = views_choices._parse_key(request.POST.get(name))
+                if key is not None and key[0] != feature_pk:
+                    raise Http404
+                return views_choices._move(request, character, can_pick, name, renderer=renderer)
     if request.POST.get("change") == "1":
         return _save_hand(request, character, feature_pk, change=True)
     state, cards = _deck(character)
