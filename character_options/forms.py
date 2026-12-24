@@ -42,10 +42,20 @@ class OptionForm(forms.Form):
         strip=True,
         label="Plain line",
         help_text="One short line for a player who is new to D&D.",
-        widget=forms.TextInput(
-            attrs={"class": "form-control", "maxlength": 120, "aria-describedby": "id_summary_help"}
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 2,
+                "maxlength": 120,
+                "aria-describedby": "id_summary_help",
+            }
         ),
     )
+
+    def clean_summary(self):
+        """Collapse whitespace so a pasted multi-line line stays one line."""
+        value = self.cleaned_data.get("summary", "")
+        return " ".join(value.split())
 
     edition = edition_field()
 
