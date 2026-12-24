@@ -1,6 +1,7 @@
 """Views for the attendance report (P8) and its CSV export.
 
-Both views are admin only: ``@club_admin_required`` (superusers pass too).
+Both views are read only for game masters and club admins: ``@admin_or_gm_required``
+(superusers pass too).
 """
 
 import csv
@@ -9,13 +10,13 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 
-from accounts.permissions import club_admin_required
+from accounts.permissions import admin_or_gm_required
 from core.csv_cells import safe_cell
 
 from .. import report as report_module
 
 
-@club_admin_required
+@admin_or_gm_required
 def report(request, club_slug):
     """Attendance report page: GET filter form plus character and player tables."""
     club = request.club
@@ -43,7 +44,7 @@ def report(request, club_slug):
     return render(request, "play_sessions/report.html", context)
 
 
-@club_admin_required
+@admin_or_gm_required
 def report_csv(request, club_slug):
     """CSV export of the attendance report with the same filter."""
     club = request.club
