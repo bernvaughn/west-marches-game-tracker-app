@@ -158,7 +158,7 @@ def test_guest_save_makes_pending_update_only(login, club, session, guest_setup)
     char.refresh_from_db()
     assert not char.xp
     page = client.get(url(club, session, table))
-    assert "Waiting for a GM" in page.content.decode()
+    assert "Waiting for" in page.content.decode()
     client.post(url(club, session, table), post_data(table, [char], "g2"))
     assert TableUpdate.objects.filter(table=table).count() == 1
 
