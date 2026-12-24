@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load life_tags %}
+{% load club_time life_tags %}
 {% block title %}Characters{% endblock %}
 {% block content %}
 {% url 'characters:create' club.slug as create_url %}
@@ -31,7 +31,7 @@
     <div class="wm-char-summary d-sm-none">{{ c.species|default:"" }}{% if c.species and c.class_summary %} · {% endif %}{{ c.class_summary|default:"" }}{% if c.level %}{% if c.species or c.class_summary %} · {% endif %}Level {{ c.level }}{% endif %}</div>
     {% if c.is_dead %}<div class="wm-char-life">{% include "player_characters/characters/_life_badge.html" with character=c %}</div>{% endif %}
     <div class="wm-char-owner d-sm-none">Owner: {{ c.owner.user.display_name }}</div>
-    <div class="wm-char-owner d-sm-none">Coins: {% include "components/coins.html" with value=c.coin_total %} · Last played: {% if c.last_played_at %}{{ c.last_played_at|date:"j M Y" }}{% else %}Never{% endif %}</div></td><td class="d-none d-sm-table-cell">{% if c.level %}{{ c.level }}{% else %}&mdash;{% endif %}</td><td class="d-none d-sm-table-cell">{{ c.class_summary|default:"—" }}</td><td class="d-none d-sm-table-cell">{{ c.species|default:"—" }}</td><td class="d-none d-sm-table-cell">{{ c.owner.user.display_name }}</td><td class="num d-none d-sm-table-cell">{% include "components/coins.html" with value=c.coin_total %}</td>{% if points_on %}<td class="num d-none d-sm-table-cell">{{ c.points_total }}</td>{% endif %}<td class="d-none d-sm-table-cell">{% if c.last_played_at %}{{ c.last_played_at|date:"j M Y" }}{% else %}Never{% endif %}</td></tr>
+    <div class="wm-char-owner d-sm-none">Coins: {% include "components/coins.html" with value=c.coin_total %} · Last played: {% if c.last_played_at %}{{ c.last_played_at|club_date:club|date:"j M Y" }}{% else %}Never{% endif %}</div></td><td class="d-none d-sm-table-cell">{% if c.level %}{{ c.level }}{% else %}&mdash;{% endif %}</td><td class="d-none d-sm-table-cell">{{ c.class_summary|default:"—" }}</td><td class="d-none d-sm-table-cell">{{ c.species|default:"—" }}</td><td class="d-none d-sm-table-cell">{{ c.owner.user.display_name }}</td><td class="num d-none d-sm-table-cell">{% include "components/coins.html" with value=c.coin_total %}</td>{% if points_on %}<td class="num d-none d-sm-table-cell">{{ c.points_total }}</td>{% endif %}<td class="d-none d-sm-table-cell">{% if c.last_played_at %}{{ c.last_played_at|club_date:club|date:"j M Y" }}{% else %}Never{% endif %}</td></tr>
   {% empty %}
   {% include "components/data_table_empty.html" with cols=points_on|yesno:'8,7' text=empty_text %}
   {% endfor %}
