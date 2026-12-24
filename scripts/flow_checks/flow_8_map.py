@@ -9,7 +9,8 @@ As the player (alice) again: reload and check credits show on tile and map.
 
 Runs at 1280 and 390 wide. Each width gets its own fresh seeded demo database
 and server, because requests change state. Firefox is used if it launches,
-else Chromium; the browser name is printed.
+Chromium is used (Firefox is not
+installed); the browser name is printed.
 
 Every control is used with a real click and logged through ``Recorder.check``
 with the visible result and the HTTP status read from the response. State
@@ -319,18 +320,36 @@ class Walker:
     # -- sections --------------------------------------------------------
 
     def check_map_index(self) -> None:
-        """Map list: map link, XP table, Map requests, no New map for a player."""
+        """Map list: every map link opens its map page, XP table, Map requests,
+        no New map for a player, no Starter badge for a player."""
         page = self.page
         self.nav_to("All maps", MAP_INDEX, "All maps")
-        map_link = page.locator("ul.map-grid a").first
+        links = page.locator("ul.map-grid a")
+        count = links.count()
+        self.ck("map list shows at least one map", ">=1", count, count >= 1)
+        names = [t.strip() for t in links.all_inner_texts()]
+        self.ck("map list shows The Marches", "The Marches present", names, "The Marches" in names)
+        # Open every map and check it loads (200, cells drawn), then go back.
+        for i in range(count):
+            links = page.locator("ul.map-grid a")
+            name = links.nth(i).inner_text().strip()
+            self.click_nav(links.nth(i), f"map link: {name}", MAP_DETAIL_RE)
+            cells = self.count_cells()
+            self.ck(f"{name} draws hex cells", ">0", cells, cells > 0)
+            if name == "The Town":
+                # Starter map locations (#2086): The Old Watchtower (0, -1),
+                # The Mill (1, 0), Barrow Hill (-1, 1).
+                for label in ("The Old Watchtower", "The Mill", "Barrow Hill"):
+                    self.has_text(f"The Town location {label}", label)
+            self.click_nav(page.get_by_role("link", name="Back to maps"), "Back to maps", MAP_INDEX)
+        # Starter badge: players never see it.
+        badges = page.locator('.badge:text-is("Starter")')
         self.ck(
-            "map list shows The Marches",
-            "The Marches",
-            map_link.inner_text().strip(),
-            "The Marches" in map_link.inner_text(),
+            "no Starter badge on map list for player",
+            "0",
+            badges.count(),
+            badges.count() == 0,
         )
-        self.click_nav(map_link, "map link: The Marches", MAP_DETAIL_RE)
-        self.click_nav(page.get_by_role("link", name="Back to maps"), "Back to maps", MAP_INDEX)
         self.click_nav(
             page.get_by_role("link", name="XP table").first,
             "XP table link",
@@ -433,6 +452,14 @@ class Walker:
         modal = page.locator("#app-modal")
         self.has_text("modal: Old Watchtower", "Old Watchtower", modal)
         self.has_text("modal: Discovered by Aria", "Discovered by: Aria", modal)
+        # Starter badge: players never see it in a tile pop-up.
+        badges = page.locator("#app-modal .badge:text-is('Starter')")
+        self.ck(
+            "no Starter badge in tile pop-up for player",
+            "0",
+            badges.count(),
+            badges.count() == 0,
+        )
         for label in (
             "Request a found mark",
             "Request explored credit",
@@ -779,6 +806,16 @@ class Walker:
             self.click_nav(edit.first, "GM edit map link", re.compile(r"/c/demo/map/\d+/edit/"))
             self.goto(f"/c/demo/map/{map_id}/", "GM map detail again")
         self.goto(MAP_INDEX, "GM map list")
+        # Starter badge count on the GM map list equals the number of starter
+        # maps. The demo seeds none ("The Town" is not seeded by seed_demo).
+        badges = page.locator('.badge:text-is("Starter")')
+        count = badges.count()
+        self.ck(
+            "GM map list Starter badges equal starter maps",
+            "0 badges = 0 starter maps (The Town not seeded by demo)",
+            count,
+            count == 0,
+        )
         new_map = page.get_by_role("link", name="New map")
         self.ck("GM sees New map", "1", new_map.count(), new_map.count() == 1)
         if new_map.count():
