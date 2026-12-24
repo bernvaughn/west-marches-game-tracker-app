@@ -92,7 +92,6 @@ def test_invalid_adjustment_keeps_xp(
     "actor,state",
     [
         ("other_player", {}),
-        ("game_master", {}),
         ("player", {"died_on": "2026-01-01"}),
         ("player", {"archived_at": timezone.now()}),
     ],
@@ -128,3 +127,56 @@ def test_legacy_add_records_session_xp(club, login, player, character, played_se
     assert (character.xp, character.level) == (1100, 2)
     row = SelfXP.objects.get(character=character)
     assert (row.kind, row.amount, row.session) == ("added", 100, played_session)
+
+
+@pytest.mark.story("U1133")
+@pytest.mark.parametrize("actor", ["game_master", "club_admin"])
+@pytest.mark.parametrize(
+    "action,amount,total",
+    [("add", 200, 1200), ("subtract", 50, 950), ("set", 400, 400)],
+)
+def test_staff_adjusts_xp_with_note(
+    login, request, character, xp_url, actor, action, amount, total
+):
+    from player_items.models import PlayerNotice
+
+    staff = request.getfixturevalue(actor)
+    Character.objects.filter(pk=character.pk).update(xp=1000, level=2)
+    response = login(staff).post(xp_url, {"action": action, "amount": amount, "note": " Fixed "})
+    assert response.status_code == 302
+    character.refresh_from_db()
+    assert character.xp == total
+    row = SelfXP.objects.get(character=character)
+    assert (row.kind, row.session, row.added_by, row.note) == ("corrected", None, staff, "Fixed")
+    notice = PlayerNotice.objects.get(character=character)
+    assert "Note: Fixed" in notice.text
+
+
+@pytest.mark.story("U1133")
+@pytest.mark.parametrize("actor", ["game_master", "club_admin"])
+def test_staff_blank_note_refused(login, request, character, xp_url, actor):
+    Character.objects.filter(pk=character.pk).update(xp=1000, level=2)
+    response = login(request.getfixturevalue(actor)).post(
+        xp_url, {"action": "set", "amount": 5, "note": "  "}
+    )
+    assert response.status_code == 302
+    character.refresh_from_db()
+    assert character.xp == 1000
+    assert not SelfXP.objects.filter(character=character).exists()
+
+
+@pytest.mark.story("U1133")
+def test_staff_denied_for_dead_character(login, game_master, character, xp_url):
+    Character.objects.filter(pk=character.pk).update(xp=1000, died_on="2026-01-01")
+    response = login(game_master).post(xp_url, {"action": "set", "amount": 5, "note": "x"})
+    assert response.status_code == 403
+
+
+@pytest.mark.story("U1133")
+def test_owner_note_is_stored_without_notice(login, player, character, xp_url):
+    from player_items.models import PlayerNotice
+
+    Character.objects.filter(pk=character.pk).update(xp=1000, level=2)
+    login(player).post(xp_url, {"action": "set", "amount": 5, "note": "typo"})
+    assert SelfXP.objects.get(character=character).note == "typo"
+    assert not PlayerNotice.objects.filter(character=character).exists()
