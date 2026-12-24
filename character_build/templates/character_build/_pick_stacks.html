@@ -1,0 +1,42 @@
+{% comment %}_pick_stacks: the options of one deck card as stacks (more than 8 options), inside the hand fieldset.
+   Context: groups (list of dicts: key, label, id, count, options as (option, checked, short)),
+   stack_options (the same tuples, ungrouped), stack_noun, search_label, picked, input_type, field_name.
+   Fewer than two groups: groups is empty and one list shows. With JavaScript off every group shows with
+   its title and the search box stays hidden. choice_hand.js adds the search and the stacks.
+{% endcomment %}
+<div class="wm-stack-search" data-stack-search hidden>
+  <label for="stack-search" class="form-label">{{ search_label }}</label>
+  <input type="search" id="stack-search" class="form-control" autocomplete="off">
+</div>
+<p id="stack-picked" class="wm-choice-picked" aria-live="polite">Picked: {% for name in picked %}{% include "components/badge.html" with status="success" text=name %}{% endfor %}</p>
+<p id="stack-found" class="visually-hidden" role="status" aria-live="polite"></p>
+<p class="text-muted" data-stack-empty hidden>Nothing found</p>
+{% if groups %}
+<div class="wm-option-stacks" data-stack-bar hidden>
+  {% for group in groups %}
+  {% include "components/option_stack.html" with label=group.label count=group.count noun=stack_noun controls=group.id %}
+  {% endfor %}
+</div>
+{% for group in groups %}
+<div class="wm-stack-group" id="{{ group.id }}" data-stack-group role="group" aria-label="{{ group.label }}">
+  <h3 class="h6 wm-stack-group__title">{{ group.label }}</h3>
+  <div class="wm-option-hand wm-option-hand--short">
+    {% for option, checked, short in group.options %}
+    <div class="wm-stack-card" data-stack-card data-name="{{ option.name }}" data-search="{{ option.name|lower }} {{ option.plain_line|lower }} {{ option.rule_label|lower }}">
+      {% include "components/option_card.html" with type=input_type name=field_name value=option.key label=option.name line=option.plain_line rule=option.rule_label good_first=option.good_first_pick srd=option.is_srd checked=checked short=short %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="wm-stack-group" data-stack-group>
+  <div class="wm-option-hand wm-option-hand--short">
+    {% for option, checked, short in stack_options %}
+    <div class="wm-stack-card" data-stack-card data-name="{{ option.name }}" data-search="{{ option.name|lower }} {{ option.plain_line|lower }} {{ option.rule_label|lower }}">
+      {% include "components/option_card.html" with type=input_type name=field_name value=option.key label=option.name line=option.plain_line rule=option.rule_label good_first=option.good_first_pick srd=option.is_srd checked=checked short=short %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}

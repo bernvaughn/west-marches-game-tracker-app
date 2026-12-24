@@ -50,7 +50,7 @@ def test_feat_keys_match_allowed_values(club, character, cls):
     assert by_name["Alert"].plain_line == "Be quick."
     assert by_name["Tough"].plain_line == "Hardy."
     assert by_name["Tough"].rule_label == "HP"
-    assert all(o.group is None for o in options)
+    assert all(o.group == ("general", "General") for o in options)
 
 
 @pytest.mark.django_db
@@ -87,7 +87,7 @@ def test_subclass_and_skill_cards(club, character, cls, monkeypatch):
 
 @pytest.mark.story("U943")
 def test_mastery_card_shows_filled_mastery_label(monkeypatch):
-    item = SimpleNamespace(name="Longsword", mastery="sap", pk=1)
+    item = SimpleNamespace(name="Longsword", mastery="sap", pk=1, weapon_category="simple_melee")
     value = choices.AllowedValue("1", "Longsword (Sap)", item)
     feature = SimpleNamespace(choice_kind="mastery", recommended_pick="")
     monkeypatch.setattr(choices, "allowed_values", lambda *a, **k: [value])
