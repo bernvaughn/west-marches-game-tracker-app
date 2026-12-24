@@ -41,7 +41,7 @@
 
   {% for row in form.rows %}
   <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}">
-    <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span>{% if row.not_yes %} <span class="badge text-bg-warning">Did not say yes</span>{% endif %}</legend>
+    <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span>{% if row.not_yes %} <span class="wm-badge wm-badge--warning">Did not say yes</span>{% endif %}</legend>
     <div class="row g-2">
       <div class="col-12">
         <div class="form-check">
