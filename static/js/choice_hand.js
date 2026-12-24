@@ -1,29 +1,18 @@
 (function () {
   "use strict";
 
-  // Stacks: open one group at a time, search every group, and keep the Picked line current.
+  // Stacks: show every group, search every group, and keep the Picked line current.
   // Returns a function that rebuilds the Picked line, or null when the page has no stacks.
   function initStacks(form, inputs) {
     var search = form.querySelector("[data-stack-search]");
     if (!search) return null;
     var field = search.querySelector("input");
-    var bar = form.querySelector("[data-stack-bar]");
     var groups = Array.prototype.slice.call(form.querySelectorAll("[data-stack-group]"));
     var cards = Array.prototype.slice.call(form.querySelectorAll("[data-stack-card]"));
-    var buttons = bar ? Array.prototype.slice.call(bar.querySelectorAll(".wm-option-stack")) : [];
     var found = document.getElementById("stack-found");
     var empty = form.querySelector("[data-stack-empty]");
     var line = document.getElementById("stack-picked");
     var fieldset = form.querySelector("fieldset");
-    var openId = null;
-
-    function openStack(id) {
-      openId = id;
-      groups.forEach(function (g) { g.hidden = groups.length > 1 && g.id !== id; });
-      buttons.forEach(function (b) {
-        b.setAttribute("aria-expanded", b.getAttribute("aria-controls") === id ? "true" : "false");
-      });
-    }
 
     function rebuildPicked() {
       Array.prototype.slice.call(line.querySelectorAll(".wm-badge")).forEach(function (n) {
@@ -45,8 +34,7 @@
         fieldset.classList.remove("wm-stacks-searching");
         found.textContent = "";
         empty.hidden = true;
-        if (groups.length > 1) openStack(openId);
-        else groups.forEach(function (g) { g.hidden = false; });
+        groups.forEach(function (g) { g.hidden = false; });
         return;
       }
       var count = 0;
@@ -58,29 +46,12 @@
       groups.forEach(function (g) {
         g.hidden = !g.querySelector("[data-stack-card]:not([hidden])");
       });
-      buttons.forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
       fieldset.classList.add("wm-stacks-searching");
       found.textContent = count ? count + " found" : "Nothing found";
       empty.hidden = count !== 0;
     }
 
     search.hidden = false;
-    if (bar) bar.hidden = false;
-    fieldset.classList.add("wm-stacks-ready");
-    if (groups.length > 1) {
-      var first = groups.filter(function (g) { return g.querySelector("input:checked"); })[0];
-      openStack((first || groups[0]).id);
-      buttons.forEach(function (b) {
-        b.addEventListener("click", function () {
-          var id = b.getAttribute("aria-controls");
-          if (field.value.trim()) {
-            field.value = "";
-            runSearch();
-          }
-          if (id !== openId || b.getAttribute("aria-expanded") !== "true") openStack(id);
-        });
-      });
-    }
     field.addEventListener("input", runSearch);
     field.addEventListener("change", function (event) { event.stopPropagation(); });
     field.addEventListener("keydown", function (event) {
