@@ -8,13 +8,16 @@
   .wm-card-print { padding: 0 !important; max-width: none; }
   body:has(.wm-card-print) { margin: 0; padding: 0; }
   .wm-card-page, .wm-card-sheet { page: cards; margin: 0 auto; padding: 0.2in 0.35in; box-sizing: content-box; }
+  .wm-card-sheet { padding-bottom: 0; }
   .wm-card-page { break-after: page; }
   .wm-card-page:last-child { break-after: auto; }
   .wm-card-sheet { break-after: page; }
   .wm-card-sheet:last-child { break-after: auto; }
   /* Session pack: quest notices share the last card sheet's page when they fit. */
   .wm-card-sheet:has(+ .wm-pack-quests) { break-after: auto; }
-  .wm-card-sheet + .wm-pack-quests { page: cards; width: 7.5in; margin: 0 auto; padding: 0 0.35in 0.2in; box-sizing: content-box; }
+  .wm-card-sheet + .wm-pack-quests { page: cards; width: 7.5in; margin: 0 auto; padding: 0.2in 0.35in 0.2in; box-sizing: content-box; }
+  .wm-pack-quests, .wm-map-print, .wm-too-many { page: sheet; }
+  .wm-card-sheet + .wm-pack-quests { page: cards; }
   .wm-pack-quests h2 { break-after: avoid; }
   .wm-pack-quests li { break-inside: avoid; }
 
@@ -22,7 +25,7 @@
   @page slips { size: portrait; margin: 0; }
   .wm-slip-print { padding: 0 !important; max-width: none; }
   body:has(.wm-slip-print) { margin: 0; padding: 0; }
-  .wm-slip-sheet { page: slips; margin: 0 auto; padding: 0.25in 0.125in; box-sizing: content-box; break-after: page; }
+  .wm-slip-sheet { page: slips; margin: 0 auto; padding: 0.25in 0.125in 0; box-sizing: content-box; break-after: page; }
   .wm-slip-sheet:last-child { break-after: auto; }
   .wm-slip { break-inside: avoid; }
   .wm-slip, .wm-slip * { color: black; border-color: black; }
