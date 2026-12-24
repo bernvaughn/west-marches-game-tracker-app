@@ -41,6 +41,20 @@ MASTERIES = [
     (key, key.capitalize())
     for key in ("cleave", "graze", "nick", "push", "sap", "slow", "topple", "vex")
 ]
+WEAPON_NAMES = (
+    "Club", "Dagger", "Greatclub", "Handaxe", "Javelin", "Light Hammer", "Mace", "Quarterstaff",
+    "Sickle", "Spear", "Dart", "Light Crossbow", "Shortbow", "Sling", "Battleaxe", "Flail",
+    "Glaive", "Greataxe", "Greatsword", "Halberd", "Lance", "Longsword", "Maul", "Morningstar",
+    "Pike", "Rapier", "Scimitar", "Shortsword", "Trident", "Warhammer", "War Pick", "Whip",
+    "Blowgun", "Hand Crossbow", "Heavy Crossbow", "Longbow", "Musket", "Pistol", "Net",
+)  # fmt: skip
+
+
+def name_key(name):
+    """Return the weapon training key of a weapon name, such as ``hand_crossbow``."""
+    return name.strip().lower().replace(" ", "_")
+
+
 WEAPON_CATEGORY_KEYS = frozenset(dict(WEAPON_CATEGORIES))
 DAMAGE_TYPE_KEYS = frozenset(dict(DAMAGE_TYPES))
 WEAPON_PROPERTY_KEYS = frozenset(dict(WEAPON_PROPERTIES))

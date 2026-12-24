@@ -1,0 +1,4 @@
+summary = "Club admins can give a feat, feature or option a weapon attack bonus or a weapon proficiency."
+audience = "admin"
+stories = ["U837"]
+agent_tools = ["propose_feat", "propose_feat_update", "propose_option_feature", "propose_option_feature_update"]

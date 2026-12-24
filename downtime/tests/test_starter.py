@@ -54,7 +54,10 @@ def test_new_club_seeding_creates_the_action(club):
     from accounts.starter_content import seed_starter_content
 
     seed_starter_content(club)
-    assert DowntimeAction.objects.filter(club=club, is_starter=True).count() == 1
+    names = set(
+        DowntimeAction.objects.filter(club=club, is_starter=True).values_list("name", flat=True)
+    )
+    assert names == {"Odd Jobs Around Town", "The Bricked-Up Door"}
 
 
 def test_gm_list_shows_badge_and_player_pages_do_not(login, club, club_admin, player, seeded):
