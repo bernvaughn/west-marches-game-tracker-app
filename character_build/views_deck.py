@@ -49,7 +49,7 @@ def _setup(request, character):
     return {
         "in_setup": True,
         "step_done": any(r.key == "choices" and r.done for r in rows),
-        "next_url": following.url if following else setup.hub_url(character),
+        "setup_next_url": following.url if following else setup.hub_url(character),
         "setup_sheet_url": setup.sheet_url(character),
     }
 

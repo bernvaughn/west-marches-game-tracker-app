@@ -96,12 +96,40 @@
     if (heading && takeFlag()) heading.focus();
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      init(document);
-    });
-  } else {
+  var handLoaded = false;
+
+  function loadHand() {
+    var col = document.getElementById("deck-hand");
+    var layout = document.querySelector("[data-wm-deck-layout]");
+    var url = col && col.getAttribute("data-wm-deck-hand-url");
+    if (!col || !layout || !url || !window.htmx || !window.matchMedia) return;
+    var wide = window.matchMedia("(min-width: 992px)");
+    function load() {
+      if (handLoaded || !wide.matches) return;
+      handLoaded = true;
+      window.htmx
+        .ajax("GET", url, { target: col, select: ".wm-choices", swap: "innerHTML" })
+        .then(function () {
+          if (!col.children.length) return;
+          col.querySelectorAll("form:not([action])").forEach(function (f) {
+            f.setAttribute("action", url);
+          });
+          layout.setAttribute("data-wm-deck-wide", "1");
+        });
+    }
+    if (wide.matches) load();
+    else wide.addEventListener("change", load);
+  }
+
+  function start() {
     init(document);
+    loadHand();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
   }
   document.addEventListener("htmx:load", function (e) {
     init(e.detail && e.detail.elt);

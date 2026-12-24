@@ -149,3 +149,12 @@ def test_deck_and_pick_pages_in_setup(club, character, player, login, two_skills
     assert "Skip for now" in card and "Finish later" in card
     pick = client.get(_u("choices_pick", club, character, a.pk)).content.decode()
     assert "wm-setup-progress" in pick
+
+
+@pytest.mark.story("U947")
+def test_next_link_stays_the_next_card_in_setup(club, character, player, login, two_skills):
+    a, b = two_skills
+    character.setup_open = True
+    character.save()
+    html = login(player).get(_u("choices_card", club, character, a.pk)).content.decode()
+    assert f'href="{_u("choices_card", club, character, b.pk)}" data-wm-deck-next' in html

@@ -44,7 +44,7 @@
   {% endif %}
   <p><a href="{{ long_url }}">See all choices</a></p>
   <p>
-    {% if in_setup and step_done %}<a class="btn btn-primary" href="{{ next_url }}">Continue</a>
+    {% if in_setup and step_done %}<a class="btn btn-primary" href="{{ setup_next_url }}">Continue</a>
     {% else %}<a class="btn btn-primary" href="{{ sheet_url }}">Back to sheet</a>{% endif %}
   </p>
 </div>
