@@ -1241,6 +1241,11 @@ Next round: 275
 | U1135 | The proposer reads their own proposed change and hears the decision | [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md) |
 | U1136 | A stall does not list items that cannot be sold | [round-234-stall-item-rules.md](round-234-stall-item-rules.md) |
 | U1137 | A club admin approves a proposed quest from a readable preview | [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md) |
+| U1270 | A GM sets or clears a per-week limit on an action | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
+| U1271 | A character at the limit cannot start again this club week | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
+| U1272 | The card shows how many starts are left | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
+| U1273 | The card says "Done this week" at the limit | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
+| U1274 | The club week starts on Monday in the club time zone | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
 | U1370 | Setting a password from a welcome email signs me in | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1371 | A site admin still meets two-factor after the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
@@ -1492,6 +1497,7 @@ Next round: 275
 - [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md): Round 233: A GM reads their own proposed change (2026-12-24)
 - [round-234-stall-item-rules.md](round-234-stall-item-rules.md): Round 234: Stalls refuse items that cannot be sold (2026-12-24)
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
+- [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
