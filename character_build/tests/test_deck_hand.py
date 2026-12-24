@@ -289,7 +289,7 @@ def test_more_than_eight_options_show_stacks(club, character, player, login, ski
     skills.choice_from = []
     skills.save()
     html = login(player).get(_pick_url(club, character, skills)).content.decode()
-    assert "wm-option-stack" in html
+    assert "wm-stack-group__title" in html
     assert "data-stack-search" in html
 
 

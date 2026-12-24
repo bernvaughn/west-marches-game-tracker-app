@@ -24,7 +24,7 @@ def _open(pw, live_server, session_id, width, path, **options):
 
 
 @pytest.mark.parametrize("width", [390, 1280])
-def test_open_search_pick_across_stacks_and_confirm(
+def test_every_group_shows_search_pick_across_groups_and_confirm(
     width,
     transactional_db,
     live_server,
@@ -45,20 +45,19 @@ def test_open_search_pick_across_stacks_and_confirm(
         try:
             search = page.get_by_label("Search 12 weapons")
             expect(search).to_be_visible()
-            simple = page.get_by_role("button", name="Simple, 5 weapons")
-            martial = page.get_by_role("button", name="Martial, 7 weapons")
-            expect(simple).to_have_attribute("aria-expanded", "true")
-            expect(martial).to_have_attribute("aria-expanded", "false")
-            expect(page.locator("#stack-martial")).to_be_hidden()
+            simple = page.get_by_role("heading", name="Simple, 5 weapons")
+            martial = page.get_by_role("heading", name="Martial, 7 weapons")
+            expect(simple).to_be_visible()
+            expect(martial).to_be_visible()
+            expect(page.locator(".wm-option-stack")).to_have_count(0)
+            expect(_card(page, "Simple 00")).to_be_visible()
+            expect(_card(page, "Martial 01")).to_be_visible()
             _card(page, "Simple 00").click()
-            martial.click()
-            expect(martial).to_have_attribute("aria-expanded", "true")
-            expect(simple).to_have_attribute("aria-expanded", "false")
-            expect(page.locator("#stack-simple")).to_be_hidden()
             _card(page, "Martial 01").click()
             search.fill("simple 0")
             expect(page.locator("#stack-found")).to_have_text("5 found")
             expect(_card(page, "Martial 01")).to_be_hidden()
+            expect(martial).to_be_hidden()
             _card(page, "Simple 03").click()
             search.fill("zzz")
             expect(page.locator("#stack-found")).to_have_text("Nothing found")
@@ -67,7 +66,8 @@ def test_open_search_pick_across_stacks_and_confirm(
             expect(picked).to_have_count(3)
             search.fill("")
             expect(page.locator("#stack-found")).to_have_text("")
-            expect(martial).to_have_attribute("aria-expanded", "true")
+            expect(martial).to_be_visible()
+            expect(_card(page, "Martial 01")).to_be_visible()
             expect(picked).to_have_text(["Simple 00", "Simple 03", "Martial 01"])
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             button = page.locator("[data-hand-submit]")
@@ -135,7 +135,7 @@ def test_seventy_five_feats_have_no_sideways_scroll(
         try:
             expect(page.get_by_label("Search 75 feats")).to_be_visible()
             for name in ("General", "Origin", "Other"):
-                page.get_by_role("button", name=f"{name}, 25 feats").click()
-                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                expect(page.get_by_role("heading", name=f"{name}, 25 feats")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()
