@@ -329,7 +329,7 @@
 .wm-slip h2 { font-size: 18pt; margin: 0.02in 0 0; line-height: 1.05; }
 .wm-slip h2.wm-slip-name--long { font-size: 14pt; overflow-wrap: anywhere; }
 .wm-slip h2.wm-slip-name--xlong { font-size: 11pt; }
-.wm-slip-pronouns, .wm-slip-player { margin: 0; font-size: 8pt; }
+.wm-slip-player { margin: 0; font-size: 8pt; }
 .wm-slip-pills { list-style: none; margin: 0.04in 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.04in; }
 .wm-slip-pills .wm-pill { display: inline-flex; gap: 0.04in; border: 1px solid currentColor; border-radius: 0.1in; padding: 0 0.07in; white-space: nowrap; background: none; }
 .wm-slip .wm-pill-label { font-size: 8pt; }

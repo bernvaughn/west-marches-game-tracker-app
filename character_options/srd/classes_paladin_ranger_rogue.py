@@ -17,6 +17,17 @@ from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 F = SrdFeature
 
 
+def _train(*keys):
+    return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
+
+
+_TRAINING = {
+    "Paladin": ("simple", "martial"),
+    "Ranger": ("simple", "martial"),
+    "Rogue": ("simple", "martial_finesse_or_light"),
+}
+
+
 def _table(columns, *rows):
     return {
         "columns": list(columns),
@@ -34,6 +45,7 @@ def _core(cls, saves, count, skills, text):
         choice_count=count,
         choice_from=skills,
         class_role="first",
+        effects=_train(*_TRAINING[cls]),
     )
 
 

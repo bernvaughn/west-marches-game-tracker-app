@@ -407,3 +407,15 @@ def test_give_text_on_page(login, game_master, url, cast, location):
         "This will give 300 XP each to 2 characters, 2 downtime points each, "
         "coins or items to 1 character, and map credit for 1 location."
     )
+
+
+@pytest.mark.story("U995")
+def test_summary_shows_coins_in_gp(login, game_master, url, cast):
+    client = login(game_master)
+    a = cast[0]
+    client.post(url, post_data(cast, **{f"c{a.pk}-coins_gp": "20"}))
+    resp = client.get(url)
+    html = resp.content.decode()
+    assert "Wrapped up" in html
+    assert "2000 cp" not in html
+    assert ">gp<" in html or "gp</abbr>" in html

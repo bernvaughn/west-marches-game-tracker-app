@@ -33,6 +33,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Plain lines and rule labels on SRD fighting styles and origin feats | 2026-12-23 (U943) | `seed_srd_features --all --apply` | `srd_help_text` |
 | Good first pick on the SRD Human Versatile and Epic Boon choices | 2026-12-23 (U945) | `seed_srd_features --all --apply` | `srd_recommended_picks` |
 | Ranged attack bonus on SRD Archery | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_archery` |
+| Weapon training on 2024 SRD class Core Traits | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2024` |
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | Advantage on initiative for SRD Feral Instinct (2014, 2024) and Remarkable Athlete (2024) | 2026-12-18 (U715) | `seed_srd_features --all --apply` | `srd_initiative_advantage` |
@@ -43,6 +44,8 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Walking speed on SRD species | 2026-12-20 (U831) | `seed_srd_features --all --apply` | `srd_species_speeds` |
 | Size on SRD species | 2026-12-21 (U846) | `seed_srd_features --all --apply` | `srd_species_sizes` |
 | Weapon mastery choices on SRD Weapon Mastery features | 2026-12-21 (U857) | `seed_srd_features --all --apply` | `srd_weapon_mastery` |
+| Weapon training on SRD multiclass traits (both editions) and 2014 Dwarven Combat Training and High Elf weapon training | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_multiclass_weapon_training` |
+| Weapon training on the 2014 SRD class Proficiencies features | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2014` |
 | SRD 5.2.1 spells with their full text and classes | 2026-12-19 (U750) | `seed_srd_spells --all --apply` | `srd_spells` |
 | Spellcasting ability and caster type on the SRD Spellcasting and Pact Magic features (both editions) | 2026-12-19 (U751) | `seed_srd_features --all --apply` | `srd_spellcasting` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |

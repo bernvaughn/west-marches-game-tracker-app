@@ -46,16 +46,29 @@ _ROGUE_SKILLS = (
 )
 
 
-def _multiclass(cls, minimum, gained, tail=_FEATURES, **choice):
+def _train(*keys):
+    return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
+
+
+def _multiclass(cls, minimum, gained, tail=_FEATURES, effects=(), **choice):
     text = f"Needs {minimum}. You gain proficiency with {gained}." + tail
     return SrdClass(
         name=cls,
-        features=(SrdFeature(f"Multiclass {cls} Traits", 1, text, class_role="added", **choice),),
+        features=(
+            SrdFeature(
+                f"Multiclass {cls} Traits", 1, text, class_role="added", effects=effects, **choice
+            ),
+        ),
     )
 
 
 CLASSES = (
-    _multiclass("Barbarian", "Strength 13", "shields, simple weapons and martial weapons"),
+    _multiclass(
+        "Barbarian",
+        "Strength 13",
+        "shields, simple weapons and martial weapons",
+        effects=_train("simple", "martial"),
+    ),
     _multiclass(
         "Bard",
         "Charisma 13",
@@ -74,13 +87,20 @@ CLASSES = (
         "Fighter",
         "Strength 13 or Dexterity 13",
         "light armor, medium armor, shields, simple weapons and martial weapons",
+        effects=_train("simple", "martial"),
     ),
-    _multiclass("Monk", "Dexterity 13 and Wisdom 13", "simple weapons and shortswords"),
+    _multiclass(
+        "Monk",
+        "Dexterity 13 and Wisdom 13",
+        "simple weapons and shortswords",
+        effects=_train("simple", "shortsword"),
+    ),
     _multiclass(
         "Paladin",
         "Strength 13 and Charisma 13",
         "light armor, medium armor, shields, simple weapons and martial weapons",
         _FEATURES + _SLOTS,
+        effects=_train("simple", "martial"),
     ),
     _multiclass(
         "Ranger",
@@ -88,6 +108,7 @@ CLASSES = (
         "light armor, medium armor, shields, simple weapons, martial weapons and one skill "
         "from the Ranger skill list",
         _FEATURES + _SLOTS,
+        effects=_train("simple", "martial"),
         choice_from=_RANGER_SKILLS,
         **_SKILL,
     ),
@@ -109,7 +130,13 @@ CLASSES = (
             ),
         ),
     ),
-    _multiclass("Warlock", "Charisma 13", "light armor and simple weapons", _FEATURES + _SLOTS),
+    _multiclass(
+        "Warlock",
+        "Charisma 13",
+        "light armor and simple weapons",
+        _FEATURES + _SLOTS,
+        effects=_train("simple"),
+    ),
     SrdClass(
         name="Wizard",
         features=(

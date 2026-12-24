@@ -1,0 +1,4 @@
+summary = "An agent that sends a table's update now gets plain refusals, a link to the review page and the shape of each line. The wrap-up summary shows coins in gp."
+audience = "gm"
+stories = ["U995"]
+agent_tools = ["propose_session_update", "describe_mcp"]

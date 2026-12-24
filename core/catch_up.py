@@ -335,10 +335,31 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_multiclass_weapon_training",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Weapon training on SRD multiclass traits and 2014 Dwarven and High Elf weapon features",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_weapon_training_2014",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Weapon training on the 2014 SRD class Proficiencies features",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "srd_archery",
         "seed_srd_features",
         _d("2026-12-24"),
         "Ranged attack bonus on SRD Archery",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_weapon_training_2024",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Weapon training on 2024 SRD class Core Traits",
         "seed_srd_features --club {slug} --apply",
     ),
 )

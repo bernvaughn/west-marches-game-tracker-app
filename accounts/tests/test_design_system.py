@@ -36,6 +36,7 @@ THEMED_H1_ALLOWLIST = [
     ("characters/print.html", "Print page uses print-specific layout"),
     ("characters/print_item_choose.html", "Print page uses print-specific layout"),
     ("characters/slips.html", "Slips picker uses themed header"),
+    ("newsletter/issue.html", "Newsletter issue uses a masthead layout"),
     ("shops/browse/detail.html", "Shop detail uses banner layout"),
     # Modal pages and print variants may not have h1
 ]

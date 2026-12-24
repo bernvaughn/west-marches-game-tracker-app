@@ -3,16 +3,12 @@
 {% block title %}{{ goal.name }}{% endblock %}
 {% block extra_scripts %}<script src="{% static 'js/goal_bar.js' %}" defer></script>{% endblock %}
 {% block content %}
-<header class="wm-page-header">
-  {% url 'goals:index' club.slug as index_url %}{% include "components/back_link.html" with url=index_url label="Back to club goals" %}
-</header>
-{% load accounts_tags %}{% flash_messages %}
+{% url 'goals:index' club.slug as index_url %}{% include "components/page_header.html" with title=goal.name back_url=index_url back_label="Back to club goals" %}
 <div class="wm-goal-layout">
   <div class="wm-goal-main">
     <div class="wm-goal-head">
       <img class="wm-goal-art" src="{% static 'shops/buildings/'|add:art|add:'.svg' %}" alt="">
       <div class="wm-goal-title">
-        <h1>{{ goal.name }}</h1>
         {% include "goals/_progress.html" with part="badge" %}
         <p class="wm-goal-by">Set by {% if goal.created_by and goal.created_by.display_name %}game master {{ goal.created_by.display_name }}{% else %}a game master{% endif %}.</p>
       </div>

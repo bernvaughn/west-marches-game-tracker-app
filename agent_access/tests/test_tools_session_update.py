@@ -6,7 +6,11 @@ from django.utils import timezone
 from accounts.models import Membership, User
 from agent_access.mcp.server import AgentContext, ToolError
 from agent_access.mcp.tools_describe import describe_mcp
-from agent_access.mcp.tools_session_update import SessionCharacterLine, propose_session_update
+from agent_access.mcp.tools_session_update import (
+    SessionCharacterLine,
+    propose_session_update,
+    withdraw_session_update,
+)
 from agent_access.mcp.tools_sessions import get_session
 from agent_access.tokens import create_token
 from items.models import Item
@@ -64,7 +68,9 @@ def test_gm_proposes_for_default_table_and_writes_nothing_else(gm_ctx, session, 
     before = counts()
     out = _propose(gm_ctx, session, hero)
     assert out["created"] is True and out["state"] == "waiting"
-    assert out["status"] == "pending" and out["review_url"].endswith(f"?table={out['table_id']}")
+    assert out["status"] == "pending" and out["review_url"].endswith(
+        f"/sessions/{session.pk}/table-updates/{out['update_id']}/"
+    )
     update = TableUpdate.objects.get()
     assert update.source == "agent" and update.connection == gm_ctx.connection
     assert counts() == before
@@ -204,3 +210,119 @@ def test_dead_and_retired_characters_are_refused(gm_ctx, session, hero):
     with pytest.raises(ToolError, match=r"Hero \(\d+\) is retired, so they cannot be in played"):
         _propose(gm_ctx, session, hero, key="k2")
     assert TableUpdate.objects.count() == 0
+
+
+@pytest.mark.story("U995")
+def test_unknown_keys_are_refused_with_allowed_keys(gm_ctx, session, hero):
+    with pytest.raises(ToolError) as exc:
+        _propose(gm_ctx, session, hero, characters=[{"character_id": hero.pk, "exp": 1, "gold": 2}])
+    assert "unknown keys exp, gold" in str(exc.value)
+    assert "character_id, xp, points, coins_cp, items" in str(exc.value)
+    line = {"character_id": hero.pk, "items": [{"item_id": 1, "qty": 2}]}
+    with pytest.raises(ToolError) as exc:
+        _propose(gm_ctx, session, hero, characters=[line])
+    assert "unknown keys qty" in str(exc.value) and "item_id, quantity" in str(exc.value)
+    assert TableUpdate.objects.count() == 0
+
+
+@pytest.mark.story("U995")
+def test_future_and_cancelled_sessions_are_refused(gm_ctx, session, hero):
+    session.starts_at = timezone.now() + timezone.timedelta(days=3)
+    session.save()
+    with pytest.raises(ToolError, match="has not started yet"):
+        _propose(gm_ctx, session, hero)
+    session.starts_at = timezone.now()
+    session.cancelled = True
+    session.save()
+    with pytest.raises(ToolError, match="cancelled"):
+        _propose(gm_ctx, session, hero)
+
+
+@pytest.mark.story("U995")
+def test_review_url_opens_for_the_gm(client, gm_ctx, game_master, session, hero):
+    out = _propose(gm_ctx, session, hero)
+    client.force_login(game_master)
+    assert client.get(out["review_url"]).status_code == 200
+    assert out["note"] == ""
+
+
+@pytest.mark.story("U995")
+def test_describe_lists_line_keys(gm_ctx):
+    out = describe_mcp(gm_ctx, tool="propose_session_update")
+    tool = out["tool"]
+    field = next(f for f in tool["fields"] if f["name"] == "characters")
+    names = {f["name"]: f for f in field["items_fields"]}
+    assert set(names) == {"character_id", "xp", "points", "coins_cp", "items"}
+    assert names["xp"]["type"] == "integer" and names["character_id"]["required"] is True
+    assert names["xp"]["description"]
+    inner = {f["name"]: f["type"] for f in names["items"]["items_fields"]}
+    assert inner == {"item_id": "integer", "quantity": "integer"}
+
+
+def _other_ctx(game_master, club):
+    return _ctx(game_master, club)
+
+
+def test_replace_own_pending_keeps_the_update_id(gm_ctx, session, hero):
+    first = _propose(gm_ctx, session, hero)
+    again = _propose(
+        gm_ctx,
+        session,
+        hero,
+        key="k2",
+        replace=True,
+        characters=[{"character_id": hero.pk, "xp": 99}],
+        recap="New",
+    )
+    assert again["update_id"] == first["update_id"] and again["replaced"] is True
+    assert again["created"] is False
+    update = TableUpdate.objects.get()
+    assert update.payload["recap"] == "New" and update.idempotency_key == "k2"
+    assert update.payload["characters"][0]["xp"] == 99
+
+
+def test_replace_without_pending_creates(gm_ctx, session, hero):
+    result = _propose(gm_ctx, session, hero, replace=True)
+    assert result["created"] is True and "replaced" not in result
+
+
+def test_pending_refusal_mentions_replace(gm_ctx, session, hero):
+    _propose(gm_ctx, session, hero)
+    with pytest.raises(ToolError, match="replace true"):
+        _propose(gm_ctx, session, hero, key="k2")
+
+
+def test_other_connection_cannot_replace_or_withdraw(gm_ctx, session, hero, game_master, club):
+    first = _propose(gm_ctx, session, hero)
+    other = _other_ctx(game_master, club)
+    with pytest.raises(ToolError, match="sent by someone else"):
+        _propose(other, session, hero, key="x", replace=True, recap="Hijack")
+    with pytest.raises(ToolError, match="No pending update"):
+        withdraw_session_update(other, None, first["update_id"])
+    update = TableUpdate.objects.get()
+    assert update.status == "pending" and update.payload["recap"] == "We won."
+
+
+def test_withdraw_own_pending_then_send_again(gm_ctx, session, hero):
+    first = _propose(gm_ctx, session, hero)
+    result = withdraw_session_update(gm_ctx, None, first["update_id"])
+    assert result["status"] == "withdrawn"
+    update = TableUpdate.objects.get()
+    assert update.status == "withdrawn" and update.decided_at is not None
+    with pytest.raises(ToolError, match="No pending update"):
+        withdraw_session_update(gm_ctx, None, first["update_id"])
+    assert _propose(gm_ctx, session, hero, key="k2")["created"] is True
+
+
+def test_decided_update_cannot_be_withdrawn(gm_ctx, session, hero):
+    first = _propose(gm_ctx, session, hero)
+    TableUpdate.objects.update(status="rejected")
+    with pytest.raises(ToolError, match="No pending update"):
+        withdraw_session_update(gm_ctx, None, first["update_id"])
+
+
+def test_sent_back_update_can_be_sent_again(gm_ctx, session, hero):
+    _propose(gm_ctx, session, hero)
+    TableUpdate.objects.update(status="returned", note="Fix the xp.")
+    again = _propose(gm_ctx, session, hero, key="k2")
+    assert again["created"] is True and TableUpdate.objects.count() == 2

@@ -1,0 +1,85 @@
+"""List, keep and delete the starter pieces of a club."""
+
+from django.db.models import ProtectedError
+from django.urls import reverse
+
+from downtime.models import DowntimeAction
+from goals.models import ClubGoal
+from map import services
+from map.models import HexMap, Location
+from play_sessions.models import Rumour
+from quests.models import Quest
+
+# kind -> (model, label, edit url name)
+KINDS = {
+    "downtime": (DowntimeAction, "Downtime action", "downtime:action_edit"),
+    "adventure": (DowntimeAction, "Mini adventure", "downtime:adventure_builder"),
+    "quest": (Quest, "Quest", "quests:edit"),
+    "map": (HexMap, "Map", "map:map_edit"),
+    "location": (Location, "Map location", "map:location_edit"),
+    "rumour": (Rumour, "Rumour", "play_sessions:rumour_edit"),
+    "goal": (ClubGoal, "Goal", "goals:edit"),
+}
+
+
+def _pieces(club):
+    """Yield (kind, object, name) for every piece that carries the mark."""
+    actions = DowntimeAction.objects.filter(club=club, is_starter=True).order_by("pk")
+    for action in actions:
+        yield ("adventure" if action.is_adventure else "downtime"), action, action.name
+    for quest in Quest.objects.filter(club=club, is_starter=True).order_by("pk"):
+        yield "quest", quest, quest.name
+    for hex_map in HexMap.objects.filter(club=club, is_starter=True).order_by("pk"):
+        yield "map", hex_map, hex_map.name
+    locations = Location.objects.filter(tile__map__club=club, is_starter=True).order_by("pk")
+    for location in locations:
+        yield "location", location, location.name
+    for rumour in Rumour.objects.filter(club=club, is_starter=True).order_by("pk"):
+        yield "rumour", rumour, rumour.text
+    for goal in ClubGoal.objects.filter(club=club, is_starter=True).order_by("pk"):
+        yield "goal", goal, goal.name
+
+
+def starter_rows(club):
+    """Return one dict per piece that still carries the starter mark."""
+    return [
+        {
+            "kind": kind,
+            "pk": obj.pk,
+            "label": KINDS[kind][1],
+            "name": name,
+            "edit_url": reverse(KINDS[kind][2], args=[club.slug, obj.pk]),
+        }
+        for kind, obj, name in _pieces(club)
+    ]
+
+
+def has_starter_marks(club):
+    return any(True for _ in _pieces(club))
+
+
+def get_piece(club, kind, pk):
+    """Return the marked piece of the club, or None."""
+    if kind not in KINDS:
+        return None
+    model = KINDS[kind][0]
+    scope = "tile__map__club" if model is Location else "club"
+    return model.objects.filter(pk=pk, is_starter=True, **{scope: club}).first()
+
+
+def keep(piece):
+    type(piece).objects.filter(pk=piece.pk).update(is_starter=False)
+
+
+def delete(piece):
+    """Delete the piece. Return an error message, or None."""
+    try:
+        if isinstance(piece, Location):
+            tile = piece.tile
+            piece.delete()
+            services.prune_tile(tile)
+        else:
+            piece.delete()
+    except ProtectedError:
+        return "This piece is in use, so it cannot be deleted. Edit it instead."
+    return None

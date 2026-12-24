@@ -327,7 +327,37 @@ def _resolved_subschemas(schema: Any, defs: dict[str, Any]) -> list[dict[str, An
     return resolved
 
 
-def _describe_type(schema: Any, defs: dict[str, Any] | None = None) -> dict[str, Any]:
+def _object_fields(schema: Any, defs: dict[str, Any], depth: int) -> list[dict[str, Any]]:
+    """List the keys of an object schema: name, type, required, description."""
+    for sub in _resolved_subschemas(schema, defs):
+        props = sub.get("properties")
+        if not isinstance(props, dict) or not props:
+            continue
+        required = set(sub.get("required") or [])
+        out = []
+        for key, prop in props.items():
+            entry = {"name": key, **_describe_type(prop, defs, depth + 1)}
+            entry = {
+                k: entry[k] for k in ("name", "type", "items_type", "items_fields") if k in entry
+            }
+            entry["required"] = key in required
+            desc = _resolved_description(prop, defs)
+            if desc:
+                entry["description"] = desc
+            out.append(entry)
+        return out
+    return []
+
+
+def _resolved_description(prop: Any, defs: dict[str, Any]) -> str:
+    if isinstance(prop, dict) and prop.get("description"):
+        return str(prop["description"])
+    return ""
+
+
+def _describe_type(
+    schema: Any, defs: dict[str, Any] | None = None, depth: int = 0
+) -> dict[str, Any]:
     """Describe a JSON schema field's real type(s) for describe_mcp.
 
     Returns:
@@ -364,9 +394,12 @@ def _describe_type(schema: Any, defs: dict[str, Any] | None = None) -> dict[str,
         "nullable": nullable,
     }
     if array_sub is not None:
-        items_info = _describe_type(array_sub["items"], defs)
+        items_info = _describe_type(array_sub["items"], defs, depth + 1)
         info["items_type"] = items_info["type"]
         info["items_nullable"] = items_info["nullable"]
+        fields = _object_fields(array_sub["items"], defs, depth) if depth < 2 else []
+        if fields:
+            info["items_fields"] = fields
     return info
 
 
@@ -1005,7 +1038,12 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
     "sessions": (
         "Play sessions: dates, notes, recap, who played, and propose a table's update.",
         "sessions",
-        ("list_sessions", "get_session", "propose_session_update"),
+        (
+            "list_sessions",
+            "get_session",
+            "propose_session_update",
+            "withdraw_session_update",
+        ),
         (),
     ),
     "map": (
