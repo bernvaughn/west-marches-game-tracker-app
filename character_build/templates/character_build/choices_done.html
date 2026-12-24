@@ -12,7 +12,7 @@
     <ul class="list-unstyled">
       {% for row in group.rows %}
       <li class="d-flex flex-wrap align-items-center gap-2 mb-2">
-        <span>{{ row.text }}{% if row.note %} <span class="text-muted">{{ row.note }}</span>{% endif %}</span>
+        <span class="wm-pick-text">{{ row.text }}{% if row.note %} <span class="text-muted">{{ row.note }}</span>{% endif %}</span>
         {% if row.can_undo %}
         <form method="post" action="{{ row.clear_url }}">
           {% csrf_token %}
