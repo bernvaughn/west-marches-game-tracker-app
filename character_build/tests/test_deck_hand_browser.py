@@ -102,8 +102,9 @@ def test_pick_several_with_countdown_and_keys(
             expect(boxes.nth(3)).to_be_enabled()
             expect(button).to_have_text("Pick 1 more")
             button.click()
-            page.wait_for_url("**/pick/$")
+            page.wait_for_url(re.compile(r"/pick/$"))
             expect(page.get_by_text("Pick 1 more").first).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.get_by_role("button", name="Undo").first.click()
             page.wait_for_url(re.compile(r"/choices/cards/\d+/$"))
         finally:
