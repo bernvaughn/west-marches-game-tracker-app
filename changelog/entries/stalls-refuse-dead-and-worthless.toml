@@ -1,0 +1,3 @@
+summary = "A dead or archived character can no longer sell, and its stall closes. Stalls also refuse items with no value and containers that hold coins or items."
+audience = "everyone"
+stories = ["U1374"]

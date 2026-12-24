@@ -143,7 +143,7 @@ This round adds user stories for pets. It is docs only: it changes no code, no t
 | --- | --- | --- |
 | Pets are not items | Items live in the catalogue with a ledger line (I1, U3) | A separate record and pages (U270) |
 | Selling | Shops buy items at a percentage (S1, U45); stalls (U64) | A separate exchange with its own club percentage; one `sale` ledger entry with no item line (U281, U283) |
-| Death | A dead character can still sell junk (U141) and cannot buy (U140) | A dead character cannot sell a pet, so the game master can reassign it (U285) |
+| Death | A dead character cannot sell junk (U1374) and cannot buy (U140) | A dead character cannot sell a pet, so the game master can reassign it (U285) |
 | Archive | An archived character is hidden from lists (U144) | Its pets are hidden from the shared view (U285) |
 | Awards | Agent awards skip dead and archived characters (U146); game master adjustments (U14) | Direct award only; dead and archived refused (U272) |
 | Feature toggle | Pets is one of nine switches (U225, U236) | Everything follows it (U287) |
