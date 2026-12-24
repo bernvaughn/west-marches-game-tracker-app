@@ -13,6 +13,11 @@ from player_characters.models import Character
 
 pytestmark = [pytest.mark.browser, pytest.mark.story("U1028")]
 
+HEADS = """() => [...document.querySelectorAll('.wm-roster thead th')].map(th => {
+  const s = getComputedStyle(th);
+  return [th.textContent.trim(), s.color, s.backgroundColor, th.scrollWidth > th.clientWidth];
+})"""
+
 
 @pytest.mark.parametrize("paper", ["Letter", "A4"])
 def test_roster_prints_on_one_page(live_server, club, game_master, paper):
@@ -38,6 +43,12 @@ def test_roster_prints_on_one_page(live_server, club, game_master, paper):
             page.emulate_media(media="print")
             page.evaluate("document.fonts.ready")
             assert page.locator(".wm-roster tbody tr").count() == 12
+            heads = page.evaluate(HEADS)
+            assert len(heads) == 12
+            for text, color, background, clipped in heads:
+                assert color == "rgb(0, 0, 0)", text
+                assert background == "rgb(255, 255, 255)", text
+                assert not clipped, text
             pdf = page.pdf(format=paper, landscape=True, prefer_css_page_size=True)
             assert len(re.findall(rb"/Type\s*/Page\b", pdf)) == 1
         finally:

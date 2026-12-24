@@ -47,7 +47,10 @@
   .wm-roster-head * { color: black; }
   .wm-roster { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 9pt; color: black; background: white; }
   .wm-roster, .wm-roster th, .wm-roster td { border: 1px solid black; color: black; background: white; }
-  .wm-roster thead th { font-size: 8pt; padding: 2px 3px; vertical-align: bottom; }
+  .wm-roster.table > thead > tr > th {
+    font-size: 8pt; padding: 2px 3px; vertical-align: bottom; white-space: normal; overflow-wrap: normal;
+    letter-spacing: 0; text-transform: none; color: black; background: white; border-bottom: 1px solid black;
+  }
   .wm-roster tbody tr { height: 0.46in; break-inside: avoid; }
   .wm-roster th, .wm-roster td { padding: 2px 3px; vertical-align: top; line-height: 1.15; }
   /* The tablet layout moves Speed and Perception into the name cell; paper keeps its own columns. */
