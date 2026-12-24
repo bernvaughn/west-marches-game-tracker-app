@@ -4,6 +4,7 @@ import pytest
 
 from scripts.flow_checks.flow_10_admin_message import (
     approvals_count,
+    card_status,
     coins_to_cp,
     detail_pk,
     message_pk,
@@ -82,3 +83,12 @@ def test_coin_reader_ignores_full_unit_name():
     assert expected == 4990
     assert coins_to_cp("49 gpgold pieces 9 spsilver pieces") == expected
     assert coins_to_cp("49 gp\ngold pieces 9 sp\nsilver pieces") == expected
+
+
+@pytest.mark.story("U695")
+def test_card_status_maps_player_words():
+    assert card_status("Waiting for a reply") == "open"
+    assert card_status("  ANSWERED ") == "handled"
+    assert card_status("Closed") == "closed"
+    assert card_status("Other  Thing") == "other thing"
+    assert card_status(None) == ""

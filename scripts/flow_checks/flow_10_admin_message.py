@@ -1,8 +1,8 @@
 """Flow 10: message the admins, then answer it as an admin.
 
 As a player (alice, Aria Windrunner): send a message to the club admins, check
-it shows as Open, then check the admin's answer arrives (Handled status, the
-grant, the dashboard preview and the coins on the sheet).
+it shows as waiting for a reply, then check the admin's answer arrives (Answered on the card,
+Handled on the detail page, the grant, the dashboard preview and the coins on the sheet).
 
 As a club admin (gm): open the inbox from the header, check the Approvals
 badge, use bulk Apply, mark Alice's message Handled and give a 1 gp 5 sp coin
@@ -17,8 +17,8 @@ grant. Those admin actions are partly SETUP and partly checked here:
 * the Handled status and the 1 gp 5 sp grant survive a reload;
 * the player sees the answer on the dashboard card, the detail page and the
   sheet coin total;
-* the player dismisses a seeded notice (HTTP 200, row gone, empty state,
-  survives reload) and Bob sees the empty state;
+* the player opens See reward, dismisses every notice (HTTP 200, rows gone,
+  empty state, card hidden after reload) and Bob does not see her notice;
 * permissions: a player cannot open the inbox or another player's message.
 
 As a site admin (no club membership): opening a message detail returns 200 -
@@ -101,8 +101,7 @@ Message.objects.get_or_create(club=club, sender=bob, character=brin,
 alice = Membership.objects.get(user__email="alice@example.com", club=club)
 aria = Character.objects.get(club=club, owner=alice, name="Aria Windrunner")
 PlayerNotice.objects.get_or_create(club=club, membership=alice, character=aria,
-    kind=PlayerNotice.Kind.GENERIC,
-    defaults={"text": "Flow 10 notice: please dismiss me."})
+    kind=PlayerNotice.Kind.GENERIC, text="Flow 10 notice: please dismiss me.")
 """
 
 
@@ -129,6 +128,14 @@ def rows_matching(texts: list[str], needle: str) -> list[str]:
 def status_of_badge(text: str) -> str:
     """Normalise a status badge's text ("Handled") to its value ("handled")."""
     return (text or "").strip().lower()
+
+
+def card_status(text: str) -> str:
+    """Map the dashboard card's player words to the detail page's status value."""
+    word = " ".join((text or "").lower().split())
+    return {"waiting for a reply": "open", "answered": "handled", "closed": "closed"}.get(
+        word, word
+    )
 
 
 SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
@@ -340,11 +347,17 @@ class Tab:
         """Number of ticked inbox rows currently listed."""
         return self.page.locator("#inbox-list tbody tr:has(input[name=message_ids])").count()
 
-    def badge_of(self, scope) -> str:
+    def card_status_of(self, scope) -> str:
+        """Status value of the dashboard My messages card badge inside ``scope``."""
+        return card_status(self.badge_of(scope, raw=True))
+
+    def badge_of(self, scope, raw: bool = False) -> str:
         """Status value shown by the first badge inside ``scope`` (a locator or selector)."""
         loc = self.page.locator(scope) if isinstance(scope, str) else scope
         badge = loc.locator(".wm-badge, .badge")
-        return status_of_badge(badge.first.inner_text()) if badge.count() else ""
+        if not badge.count():
+            return ""
+        return badge.first.inner_text() if raw else status_of_badge(badge.first.inner_text())
 
     def sheet_coins_cp(self) -> int | None:
         """Open the character sheet from the header (or menu) and read the coin total."""
@@ -537,10 +550,12 @@ def player_before_answer(p: Tab, state: dict) -> None:
     p.goto(f"{CLUB}/")
     item = p.page.locator(".list-group-item", has_text=NEEDLE)
     p.check(
-        "My messages card shows the new message as Open",
-        "one card row, Open badge, no admin preview",
-        f"rows={item.count()} badge={p.badge_of(item)!r}",
-        item.count() == 1 and p.badge_of(item) == "open" and "Admin" not in item.first.inner_text(),
+        "My messages card shows the new message as waiting for a reply",
+        "one card row, 'Waiting for a reply' badge, no admin preview",
+        f"rows={item.count()} badge={p.card_status_of(item)!r}",
+        item.count() == 1
+        and p.card_status_of(item) == "open"
+        and "Admin" not in item.first.inner_text(),
     )
 
     link = item.locator("a", has_text="View response")
@@ -839,10 +854,12 @@ def player_sees_answer(p: Tab, state: dict) -> None:
     item = p.page.locator(".list-group-item", has_text=NEEDLE)
     preview = "Admin response: items/coins granted"
     p.check(
-        "dashboard card shows Handled and the admin preview",
-        f"Handled badge and {preview!r}",
-        f"rows={item.count()} badge={p.badge_of(item)!r}",
-        item.count() == 1 and p.badge_of(item) == "handled" and preview in item.first.inner_text(),
+        "dashboard card shows Answered and the admin preview",
+        f"'Answered' badge and {preview!r}",
+        f"rows={item.count()} badge={p.card_status_of(item)!r}",
+        item.count() == 1
+        and p.card_status_of(item) == "handled"
+        and preview in item.first.inner_text(),
     )
 
     link = item.locator("a", has_text="View response")
@@ -879,8 +896,8 @@ def player_sees_answer(p: Tab, state: dict) -> None:
 # --------------------------------------------------------------------------- dismiss notice
 
 
-def player_dismiss_notice(p: Tab, site: Tab, state: dict) -> None:
-    """Alice dismisses her seeded notice; Bob sees the empty state."""
+def player_dismiss_notice(p: Tab, bob: Tab, state: dict) -> None:
+    """Alice opens a reward, dismisses every notice; Bob does not see her notices."""
     p.goto(f"{CLUB}/", "Alice's club home")
     js = (
         "Array.from(document.querySelectorAll('#dashboard-card-notices li[id^=\"notice-\"]'))"
@@ -917,40 +934,63 @@ def player_dismiss_notice(p: Tab, site: Tab, state: dict) -> None:
         f"rows={p.page.locator(f'#notice-{notice_pk}').count()}",
         p.page.locator(f"#notice-{notice_pk}").count() == 0,
     )
+
+    reward = p.page.locator("#dashboard-card-notices a", has_text="See reward")
+    if reward.count():
+        reward.first.click()
+        opened = p.wait("!!document.querySelector('#app-modal.show .modal-content')")
+        shown = p.page.locator("#app-modal.show .modal-content").inner_text() if opened else ""
+        p.check(
+            "See reward opens the modal with content",
+            "modal open, text shown",
+            f"open={opened} chars={len(shown.strip())}",
+            opened and bool(shown.strip()),
+        )
+        close = p.page.locator("#app-modal.show [data-bs-dismiss='modal']")
+        if close.count():
+            close.first.click()
+        else:
+            p.page.keyboard.press("Escape")
+        closed = p.modal_closed()
+        p.check("reward modal closes", "closed", closed, closed)
+
+    # Dismiss every remaining notice, then the empty state shows.
+    rows_js = "document.querySelectorAll('#dashboard-card-notices li[id^=\"notice-\"]').length"
+    for _ in range(10):
+        left = p.page.locator("#dashboard-card-notices button[aria-label='Dismiss notice']")
+        if not left.count():
+            break
+        before = p.page.evaluate(rows_js)
+        left.first.click()
+        p.wait(f"{rows_js} < {before}")
     empty = p.page.locator("#dashboard-card-notices .wm-notices-empty")
-    empty_ok = empty.count() == 1
-    empty_text = empty.first.inner_text() if empty_ok else ""
+    empty_text = empty.first.inner_text() if empty.count() else ""
     p.check(
         "'No new notices.' empty state shows",
         "visible",
         empty_text,
-        empty_ok and "No new notices" in empty_text,
+        "No new notices" in empty_text,
     )
     status = p.reload()
-    p.check(
-        "dashboard reload after dismiss",
-        "HTTP 200",
-        f"HTTP {status}",
-        status == 200,
-    )
+    p.check("dashboard reload after dismiss", "HTTP 200", f"HTTP {status}", status == 200)
+    rows = p.page.evaluate(rows_js)
+    hidden = p.page.locator("#dashboard-card-notices[hidden]").count()
     p.check(
         "dismissal survives reload",
-        "row still gone, empty state shows",
-        f"rows={p.page.locator(f'#notice-{notice_pk}').count()} empty={empty_text!r}",
-        p.page.locator(f"#notice-{notice_pk}").count() == 0
-        and empty_ok
-        and "No new notices" in empty_text,
+        "no notice rows, card hidden",
+        f"rows={rows} hidden={hidden}",
+        rows == 0 and hidden == 1,
     )
 
-    # Bob (no notices): the Notices card is hidden.
-    lib.login(site.page, site.base, "player2")
-    site.goto(f"{CLUB}/", "Bob's club home")
-    hidden = site.page.locator("#dashboard-card-notices[hidden]").count()
-    site.check(
-        "Bob's Notices card is hidden when empty",
-        "card hidden",
-        hidden,
-        hidden == 1,
+    # Bob has his own notices; he must not see Alice's.
+    lib.login(bob.page, bob.base, "player2")
+    bob.goto(f"{CLUB}/", "Bob's club home")
+    seen = bob.page.locator("#dashboard-card-notices").inner_text()
+    bob.check(
+        "Bob does not see Alice's notice",
+        "Alice's notice text absent",
+        NOTICE_TEXT in seen,
+        NOTICE_TEXT not in seen,
     )
 
 
@@ -959,7 +999,6 @@ def player_dismiss_notice(p: Tab, site: Tab, state: dict) -> None:
 
 def check_permissions(p: Tab, a: Tab, site: Tab, state: dict) -> None:
     """A player cannot open the inbox or another player's message."""
-    lib.login(site.page, site.base, "admin")  # the dismiss section used this tab as Bob
     a.goto(f"{INBOX}?status=all&kind=all")
     bob_rows, bob_pk = a.inbox_find(BOB_NEEDLE)
     a.check("admin finds bob's message in the inbox", "one row", len(bob_rows), bob_pk is not None)
@@ -1036,15 +1075,20 @@ def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
         )
         with lib.run_server(env) as server:
             ctxs = [
-                browser.new_context(viewport={"width": width, "height": height}) for _ in range(3)
+                browser.new_context(viewport={"width": width, "height": height}) for _ in range(4)
             ]
             try:
                 player = Tab(ctxs[0], server.base_url, "player", width)
                 admin = Tab(ctxs[1], server.base_url, "admin", width)
                 site = Tab(ctxs[2], server.base_url, "site admin", width)
+                bob = Tab(ctxs[3], server.base_url, "bob", width)
                 lib.login(player.page, server.base_url, "player")
                 lib.login(admin.page, server.base_url, "gm")
                 lib.login(site.page, server.base_url, "admin")
+                if "/two-factor/setup/" in site.page.url:
+                    lib.pass_two_factor_setup(site.page)
+                    site.page.get_by_role("link", name="Continue", exact=True).click()
+                    site.wait("!window.location.pathname.includes('/two-factor/')")
 
                 state: dict = {}
                 section(player, "player sends", player_send_message, player, state)
@@ -1053,12 +1097,12 @@ def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
                 section(admin, "admin bulk apply", admin_bulk_apply, admin, state)
                 section(admin, "admin answers", admin_answers, admin, state)
                 section(player, "player sees answer", player_sees_answer, player, state)
-                section(player, "player dismiss notice", player_dismiss_notice, player, site, state)
+                section(player, "player dismiss notice", player_dismiss_notice, player, bob, state)
                 section(player, "permissions", check_permissions, player, admin, site, state)
                 if width <= 480:
                     section(player, "layout 390", layout_390, player, admin, state)
 
-                tabs = (player, admin, site)
+                tabs = (player, admin, site, bob)
                 for t in tabs:
                     t.flush()
                 problems = [f"[{t.label}] {x}" for t in tabs for x in t.problems]
