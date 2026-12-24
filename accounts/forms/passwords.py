@@ -39,6 +39,7 @@ class ClearFlagPasswordChangeForm(PasswordChangeForm):
         if not password:
             return
         rules, other_messages, failed = check_password_rules(password, user)
-        self.fields["new_password1"].help_text = rules_html(rules)
+        # The bound field caches help_text, so set it where the template reads it.
+        self["new_password1"].help_text = rules_html(rules)
         if failed:
             self.add_error(password_field_name, rules_failed_message(other_messages))

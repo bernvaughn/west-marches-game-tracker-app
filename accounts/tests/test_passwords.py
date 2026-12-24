@@ -262,7 +262,7 @@ def test_cannot_reuse_previous_password_via_change_form(club, player, login):
     )
     assert r.status_code == 200  # Form error, not redirect
     assert b"Not one of your last 5 passwords." in r.content
-    assert b"Not met" in r.content
+    assert b'<li class="text-danger">' in r.content
     player.refresh_from_db()
     # Password should still be VALID_PASSWORD
     assert player.check_password(VALID_PASSWORD)
@@ -458,11 +458,14 @@ def test_password_rules_keep_errors_with_no_rule():
 @pytest.mark.story("U1375")
 def test_change_page_marks_failed_rules(club, player, login):
     client = login(player)
-    response = _change(client, new="abcdefgh")
+    response = _change(client, new="qwzxkvjh")
     assert response.status_code == 200
     body = response.content.decode()
-    assert "Not met" in body
-    assert "At least one uppercase letter." in body
+    assert '<li class="text-danger">' in body
+    failed = body.split('<li class="text-danger">')[1]
+    assert "At least one uppercase letter." in failed.split("</li>")[0]
+    assert "Not met" in failed.split("</li>")[0]
+    assert '<span class="text-body-secondary">Met</span>' in body
     assert "does not meet the rules marked Not met" in body
 
 

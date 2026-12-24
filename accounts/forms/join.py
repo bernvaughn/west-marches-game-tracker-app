@@ -65,7 +65,8 @@ class JoinSignUpForm(forms.Form):
                 display_name=cleaned_data.get("display_name") or "",
             )
             rules, other_messages, failed = check_password_rules(password1, user, self.validators)
-            self.fields["password1"].help_text = rules_html(rules)
+            # The bound field caches help_text, so set it where the template reads it.
+            self["password1"].help_text = rules_html(rules)
             if failed:
                 self.add_error("password2", rules_failed_message(other_messages))
         return cleaned_data

@@ -895,6 +895,7 @@ def test_reset_weak_password_marks_failed_rules(client, test_user):
         {"password": "abcdefgh", "confirm": "different"},
     )
     body = response.content.decode()
-    assert "Not met" in body
+    assert '<li class="text-danger">' in body
+    assert "<strong>Not met</strong>" in body
     assert "Passwords do not match." in body
     assert 'aria-describedby="id_password_helptext"' in body

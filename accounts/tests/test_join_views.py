@@ -268,7 +268,7 @@ def test_weak_password_errors_look_the_same_for_both_cases(club, club_admin):
         assert response.status_code == 200
         body = response.content.decode()
         assert "At least one special character." in body
-        assert "Not met" in body
+        assert '<li class="text-danger">' in body
         assert "already have an account" not in body.lower().replace(
             "already have an account? sign in", ""
         )
@@ -292,7 +292,7 @@ def test_sign_up_weak_password_and_mismatch(club, club_admin):
     assert response.status_code == 200
     body = response.content.decode()
     assert "At least one special character." in body
-    assert "Not met" in body
+    assert '<li class="text-danger">' in body
     assert not User.objects.filter(email="weak@example.com").exists()
 
     response = client.post(

@@ -960,7 +960,8 @@ def test_welcome_weak_password_marks_failed_rules(client, test_user, test_club):
         {"password": "abcdefgh", "confirm": "abcdefgh"},
     )
     body = response.content.decode()
-    assert "Not met" in body
+    assert '<li class="text-danger">' in body
+    assert "<strong>Not met</strong>" in body
     assert "Met" in body
     assert "does not meet the rules marked Not met" in body
     assert 'aria-describedby="id_password_helptext"' in body
