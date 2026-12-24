@@ -124,3 +124,47 @@ def test_step_is_done_when_no_mark_is_left(club):
     HexMap.objects.update(is_starter=False)
     Location.objects.update(is_starter=False)
     assert {r["key"]: r for r in step_rows(club)}["starter"]["done"] is True
+
+
+@pytest.mark.story("U1064")
+def test_map_row_and_confirm_say_locations_go_too(login):
+    club = _new_club(plans.PLUS, "plus-club")
+    c = _admin(club, login)
+    resp = c.get(_url(club, "starter_review"))
+    text = "Deleting this map also deletes its 3 locations."
+    assert text in resp.content.decode()
+    hex_map = HexMap.objects.get(club=club)
+    confirm = c.get(_url(club, "starter_delete", "map", hex_map.pk))
+    assert text in confirm.content.decode()
+
+
+@pytest.mark.story("U1064")
+def test_rumour_note_after_map_delete(login):
+    club = _new_club(plans.PLUS, "plus-club")
+    c = _admin(club, login)
+    rumour = Rumour.objects.get(club=club)
+    before = c.get(_url(club, "starter_review"))
+    assert "which is gone" not in before.content.decode()
+    hex_map = HexMap.objects.get(club=club)
+    resp = c.post(_url(club, "starter_delete", "map", hex_map.pk), follow=True)
+    assert "Its 3 locations are gone too." in resp.content.decode()
+    html = resp.content.decode()
+    assert "It mentions The Old Watchtower, which is gone." in html
+    edit = reverse("play_sessions:rumour_edit", args=[club.slug, rumour.pk])
+    assert edit in html
+    assert Rumour.objects.filter(pk=rumour.pk).exists()
+
+
+@pytest.mark.story("U1064")
+def test_free_club_rumour_has_no_note(login):
+    club = _new_club(plans.FREE, "free-club")
+    resp = _admin(club, login).get(_url(club, "starter_review"))
+    assert "which is gone" not in resp.content.decode()
+
+
+@pytest.mark.story("U1064")
+def test_downtime_step_needs_a_kept_action(club):
+    seed_starter_content(club)
+    assert {r["key"]: r for r in step_rows(club)}["downtime"]["done"] is False
+    DowntimeAction.objects.update(is_starter=False)
+    assert {r["key"]: r for r in step_rows(club)}["downtime"]["done"] is True
