@@ -795,7 +795,7 @@ def check_year_review(w: Walker) -> None:
     )
     path = w.page.evaluate("location.pathname")
     year = year_from_path(path)
-    title = w.page.locator("h1.wm-year-title").first
+    title = w.page.locator("p.wm-year-title").first
     w.ck(
         "year review: title names the year",
         "title with year",

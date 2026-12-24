@@ -51,6 +51,23 @@ jobs:
       - name: Run tests
         run: uv run pytest -q
 
+  design-system:
+    name: design-system
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run the slow design-system tests
+        run: uv run pytest accounts/tests/test_design_system.py -m slow -q
+
   migrations:
     name: migrations
     runs-on: ubuntu-latest
