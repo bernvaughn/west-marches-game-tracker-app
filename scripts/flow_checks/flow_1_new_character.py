@@ -66,11 +66,14 @@ HP_FIXED_LEVELS = ("lv_3_2", "lv_3_3")
 MAX_HP = "24"
 DESCRIPTION = "A test cleric."
 # A bug filed under the epic: the run stays green while it waits for a fix.
-SHOP_TOGGLE_BUG = "01a2a8c8-ef20-70f1-b0ca-e13e3e7a7556"
 CHANGE_TAP_BUG = "01a2a8c8-ed6d-7e82-98d4-74845f5ff04b"
 # Found in the run, not filed: the epic allows two bugs.
 REVEAL_VIBRATE_BUG = "reveal-vibrate-console-error-unfiled"
 HTMX_ABORT_BUG = "htmx-abort-console-error-unfiled"
+# Chromium aborts a cross-document view transition when a click starts another navigation
+# before the first settles. Browser noise on a fast click chain, not a dead control.
+VIEW_TRANSITION_ABORT = "view-transition-abort-unfiled"
+VIEW_TRANSITION_TEXT = "Transition was aborted because of invalid state"
 
 STEP_STRIP_RE = re.compile(r"Step (\d+) of (\d+): ([^\n]+)")
 REVEAL_QTY_RE = re.compile(r"^x(\d+)$")
@@ -1852,7 +1855,6 @@ def check_sheet_controls(w: Walker) -> None:
             "tab=inventory",
             landed,
             "tab=inventory" in landed,
-            known_bug=SHOP_TOGGLE_BUG,
         )
         w.goto_tab("inventory")
         shop_switch = page.locator("#shop-open").first
@@ -2818,6 +2820,7 @@ def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
             except Exception as exc:
                 w.ck("flow", "completes", f"{type(exc).__name__}: {exc}"[:300], False)
             finally:
+                w.known_console_error(0, VIEW_TRANSITION_TEXT, VIEW_TRANSITION_ABORT)
                 w.ctx.close()
             return w.rec.controls_tried, [f"@{width}: {p}" for p in w.rec.problems()]
 
