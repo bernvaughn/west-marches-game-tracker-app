@@ -70,7 +70,7 @@ def speedy(club, character):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U1137")
+@pytest.mark.story("U1373")
 def test_feat_raises_speed_and_is_named(club, speedy, player, login):
     body = page(login(player), club, speedy)
     assert "40 ft" in body
@@ -80,7 +80,7 @@ def test_feat_raises_speed_and_is_named(club, speedy, player, login):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U1137")
+@pytest.mark.story("U1373")
 def test_speed_adjust_modal_opens(club, speedy, player, login):
     url = reverse("character_build:number_adjust", args=[club.slug, speedy.pk, "speed"])
     assert login(player).get(url, HTTP_HX_REQUEST="true").status_code == 200
