@@ -42,6 +42,11 @@ def mark_printed(*characters):
         Character.objects.filter(pk__in=pks).update(last_printed_at=timezone.now())
 
 
+NOTE_LINES = 5
+MIN_NOTE_LINES = 2
+MAX_PULL_BACK_LINES = 2
+
+
 def _row(box):
     detail = FEATURE_DETAILS.get(box.recharge, box.detail)
     return {"label": box.label, "detail": detail, "count": box.count, "circles": range(box.count)}
@@ -70,6 +75,19 @@ def _feature_pages(groups, budget):
         if split < len(rows):
             more.append((label, rows[split:]))
     return first, more
+
+
+def _pull_back_overflow(first, more):
+    """Move a one or two line overflow back to page 1 and take Notes lines away for it."""
+    # A row costs one line here: the _row_cost estimate is high and Chromium fits the rows.
+    lines = sum(len(rows) for _, rows in more)
+    lines += sum(1 for label, _ in more if label not in {g[0] for g in first})
+    if not more or lines > MAX_PULL_BACK_LINES:
+        return first, more, NOTE_LINES
+    merged = {label: list(rows) for label, rows in first}
+    for label, rows in more:
+        merged.setdefault(label, []).extend(rows)
+    return list(merged.items()), [], max(MIN_NOTE_LINES, NOTE_LINES - lines)
 
 
 def _attack_cost(attacks):
@@ -137,7 +155,7 @@ def page_count(sheet):
         pages += _flow_pages(cost, MORE_FEATURE_CAPACITY)
     cost = len(sheet["inventory"]) + len(sheet["item_blank_lines"]) + (4 if sheet["coins"] else 0)
     pages += _flow_pages(cost, INVENTORY_CAPACITY)
-    if sheet["is_caster"]:
+    if sheet["spell_page"]:
         cost = sum(2 + len(g["rows"]) for g in sheet["spell_groups"]) + bool(sheet["pact"]) * 2
         pages += _flow_pages(cost, SPELL_CAPACITY)
     return pages
@@ -158,6 +176,7 @@ def sheet_context(tracker, printed_on, character=None):
     attacks = list(tracker.attacks)
     budget = PAGE_ONE_ROWS - len(slots) - bool(pact) - _attack_cost(attacks)
     first, more = _feature_pages(groups, budget)
+    first, more, note_lines = _pull_back_overflow(first, more)
     level = tracker.header.get("level")
     items = [b for b in boxes if b.group == "items"]
     inventory = _inventory(character, items)
@@ -185,7 +204,9 @@ def sheet_context(tracker, printed_on, character=None):
         "item_blank_lines": _blank_item_rows(inventory, coins),
         "death": range(3),
         "condition_lines": range(3),
-        "note_lines": range(5),
+        "note_lines": range(note_lines),
     }
+    spell_groups = sheet["spell_groups"]
+    sheet["spell_page"] = sheet["is_caster"] and any(g["rows"] for g in spell_groups)
     sheet["pages"] = page_count(sheet)
     return sheet
