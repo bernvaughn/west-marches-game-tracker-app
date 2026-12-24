@@ -129,7 +129,7 @@ def test_legacy_add_records_session_xp(club, login, player, character, played_se
     assert (row.kind, row.amount, row.session) == ("added", 100, played_session)
 
 
-@pytest.mark.story("U1129")
+@pytest.mark.story("U1133")
 @pytest.mark.parametrize("actor", ["game_master", "club_admin"])
 @pytest.mark.parametrize(
     "action,amount,total",
@@ -152,7 +152,7 @@ def test_staff_adjusts_xp_with_note(
     assert "Note: Fixed" in notice.text
 
 
-@pytest.mark.story("U1129")
+@pytest.mark.story("U1133")
 @pytest.mark.parametrize("actor", ["game_master", "club_admin"])
 def test_staff_blank_note_refused(login, request, character, xp_url, actor):
     Character.objects.filter(pk=character.pk).update(xp=1000, level=2)
@@ -165,14 +165,14 @@ def test_staff_blank_note_refused(login, request, character, xp_url, actor):
     assert not SelfXP.objects.filter(character=character).exists()
 
 
-@pytest.mark.story("U1129")
+@pytest.mark.story("U1133")
 def test_staff_denied_for_dead_character(login, game_master, character, xp_url):
     Character.objects.filter(pk=character.pk).update(xp=1000, died_on="2026-01-01")
     response = login(game_master).post(xp_url, {"action": "set", "amount": 5, "note": "x"})
     assert response.status_code == 403
 
 
-@pytest.mark.story("U1129")
+@pytest.mark.story("U1133")
 def test_owner_note_is_stored_without_notice(login, player, character, xp_url):
     from player_items.models import PlayerNotice
 

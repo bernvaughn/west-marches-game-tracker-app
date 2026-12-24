@@ -273,6 +273,9 @@ def test_every_foreign_key_repointed(club):
         club=club, character=char, item=source, quantity=1, status="pending"
     )
     JunkMark.objects.create(character=char, item=source, quantity=1)
+    from character_ac.models import UnwornGearDismissal
+
+    UnwornGearDismissal.objects.create(character=char, item=source)
 
     from accounts.models import User
     from agent_access.models import AgentConnection, ProposedBatch, ProposedItem, ProposedLine

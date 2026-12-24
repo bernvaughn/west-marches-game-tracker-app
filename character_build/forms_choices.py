@@ -4,6 +4,9 @@ from django import forms
 
 from character_options import effects as effect_rules
 from character_options import rules
+from core.formatting import format_modifier
+
+from . import choices
 
 
 class PickForm(forms.Form):
@@ -61,11 +64,15 @@ class PickForm(forms.Form):
         return self._allowed[self.cleaned_data["value"]].value
 
 
+ORDINALS = ("First", "Second", "Third", "Fourth", "Fifth", "Sixth")
+
+
 class PartsForm:
     """One select per part of each choice effect. Not a Django form: it reads a POST."""
 
     def __init__(self, effects, prefix, data=None):
         self.prefix = prefix
+        self.effects = effects
         self.rows = []
         for effect in effects:
             target = effect_rules.TARGETS[effect["target"]]
@@ -78,13 +85,22 @@ class PartsForm:
             keys = [k for k in order if k in allowed] if order else sorted(allowed)
             options = [("", "Choose")] + [(k, target.key_label(k)) for k in keys]
             count = choose["count"]
+            fixed = target.key == "ability" and effect.get("amount") == "fixed"
+            value = effect.get("value", 0)
+            hint = ""
+            if fixed and count >= 2 and choose.get("same_max", 1) >= 2:
+                hint = f"Pick one ability twice for {format_modifier(value * 2)}."
             for n in range(count):
+                label = f"Part {n + 1} of {count}"
+                if fixed and n < len(ORDINALS):
+                    label = f"{ORDINALS[n]} {format_modifier(value)}"
                 name = f"{prefix}-part-{effect['id']}-{n}"
                 self.rows.append(
                     {
                         "effect_id": effect["id"],
                         "name": name,
-                        "label": f"Part {n + 1} of {count}",
+                        "label": label,
+                        "hint": hint if n == count - 1 else "",
                         "options": options,
                         "selected": (data or {}).get(name, ""),
                         "description": effect_rules.describe(effect) if n == 0 else "",
@@ -98,6 +114,10 @@ class PartsForm:
             if row["selected"]:
                 found.setdefault(row["effect_id"], []).append(row["selected"])
         return found
+
+    def result_text(self):
+        """Return the chosen parts in words, such as "Strength +2, Wisdom +1"."""
+        return choices.effects_parts_text(self.effects, self.parts())
 
     def complete(self):
         return bool(self.rows) and all(row["selected"] for row in self.rows)

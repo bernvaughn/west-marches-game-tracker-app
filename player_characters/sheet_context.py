@@ -10,6 +10,8 @@ from django.urls import reverse
 
 from accounts.features import feature_enabled
 from accounts.permissions import can_view_inventory
+from character_ac import unworn
+from character_build import adjustments
 from character_build.attacks import attack_rows
 from character_build.build import load_build
 from character_options.custom_values import review_states
@@ -120,6 +122,17 @@ def shared_context(request, club, character, *, can_view, is_admin, is_gm, templ
         "show_lock_notice": bool(lock_reason) and not starting_items_marked,
         "show_magic_notice": False,
     }
+    gear = unworn.UnwornGear()
+    panel_only = request.GET.get("panel") == "1"
+    if (
+        can_view
+        and not panel_only
+        and life.can_act(character)
+        and adjustments.can_adjust(request.user, character)
+    ):
+        gear = unworn.unworn_gear(character)
+    ctx["unworn_gear"] = gear
+    ctx["unworn_text"] = unworn.notice_text(gear)
     if can_view:
         ctx["custom_review"] = review_states(character)
         ctx["can_open_magic_step"] = (

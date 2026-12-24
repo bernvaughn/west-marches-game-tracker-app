@@ -195,7 +195,7 @@ def test_sheet_adjustment_previews_and_allows_level_up(
         expect(page.get_by_role("heading", name="Level 2!")).to_be_visible()
 
 
-@pytest.mark.story("U1129")
+@pytest.mark.story("U1133")
 def test_staff_sees_adjust_and_required_note_and_history(login, game_master, player, character):
     from rewards.models import SelfXP
 
@@ -213,7 +213,7 @@ def test_staff_sees_adjust_and_required_note_and_history(login, game_master, pla
     assert "n5" in body and "n0" not in body
 
 
-@pytest.mark.story("U1129")
+@pytest.mark.story("U1133")
 def test_owner_note_is_optional_in_modal(login, player, character):
     Character.objects.filter(pk=character.pk).update(level=1, xp=0)
     body = login(player).get(_url(character, "xp_adjust"), **HTMX).content.decode()

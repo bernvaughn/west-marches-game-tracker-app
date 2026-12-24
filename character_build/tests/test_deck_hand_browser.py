@@ -135,10 +135,10 @@ def test_pick_with_parts_shows_live_status(
             status = page.locator("#hand-status")
             expect(status).to_have_attribute("aria-live", "polite")
             _card(page, "Ability Score Improvement").click()
-            expect(page.get_by_label("Part 1 of 2")).to_be_visible()
+            expect(page.get_by_label("First +1")).to_be_visible()
             expect(status).to_have_text("Choose both parts to see the result")
-            page.get_by_label("Part 1 of 2").select_option("strength")
-            page.get_by_label("Part 2 of 2").select_option("dexterity")
+            page.get_by_label("First +1").select_option("strength")
+            page.get_by_label("Second +1").select_option("dexterity")
             expect(status).to_contain_text("Strength 18 (+4) to 19 (+4)")
         finally:
             browser.close()
