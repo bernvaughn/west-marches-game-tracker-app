@@ -4,7 +4,7 @@ import pytest
 
 from character_options import effects
 
-STORY = "U1373"
+STORY = "U1374"
 pytestmark = pytest.mark.story(STORY)
 
 
