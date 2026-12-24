@@ -247,7 +247,7 @@
   /* Trailing space must not spill onto an empty last page. */
   .wm-main:has(.wm-sheet--page) { padding-bottom: 0; }
   .wm-sheet--page { margin-bottom: 0; padding-bottom: 0; }
-  .wm-themed.wm-sheet--page { border: 0 !important; outline: 1px solid var(--wm-border); }
+  .wm-themed.wm-sheet--page { border: 0 !important; outline: 1px solid currentColor; }
 }
 
 /* U165: hide Weight first, then Value, as the screen narrows. */
