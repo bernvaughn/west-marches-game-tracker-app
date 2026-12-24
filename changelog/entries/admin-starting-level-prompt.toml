@@ -1,0 +1,3 @@
+summary = "Club admins see a one-time notice on the club home when most characters are above the starting level, with a link to the setting."
+audience = "admin"
+stories = ["U1116", "U1117", "U1118"]

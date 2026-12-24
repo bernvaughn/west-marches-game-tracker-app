@@ -1219,6 +1219,11 @@ Next round: 233
 | U1111 | I see the ability result | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1112 | One visible save button | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1113 | Change mode shows the preview | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
+| U1114 | Guided set-up says my starting level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
+| U1115 | Guided set-up says the club sets the level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
+| U1116 | Club admin sees a prompt when characters outgrew the level | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
+| U1117 | The prompt goes away for good | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
+| U1118 | Only club admins see the prompt | [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md) |
 | U1124 | Each score list says how many are left | [round-229-ability-scores-left.md](round-229-ability-scores-left.md) |
 | U1125 | The page refuses a number used too often | [round-229-ability-scores-left.md](round-229-ability-scores-left.md) |
 | U1126 | Save and continue stays in reach on the preview | [round-229-ability-scores-left.md](round-229-ability-scores-left.md) |
@@ -1469,6 +1474,7 @@ Next round: 233
 - [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md): Round 220: Mark everyone ticks a player's only character (2026-12-24)
 - [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md): Round 221: A waiting table update names who can review it (2026-12-24)
 - [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md): Round 226: Clearer choice cards (2026-12-24)
+- [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md): Round 227: Late joiners know their starting level (2026-12-24)
 - [round-229-ability-scores-left.md](round-229-ability-scores-left.md): Round 229: Small set-up points (2026-12-24)
 - [round-230-armour-notice.md](round-230-armour-notice.md): Round 230: Armour you hold but do not wear (2026-12-24)
 - [round-231-gm-admin-xp-correction.md](round-231-gm-admin-xp-correction.md): Round 231: Game masters and club admins correct XP with a note (2026-12-24)
