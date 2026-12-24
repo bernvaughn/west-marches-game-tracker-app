@@ -9,7 +9,7 @@ from accounts.scoping import club_get_object_or_404
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
-from ledger.services import InsufficientFunds, available_coins
+from ledger.services import InsufficientFunds, LedgerError, available_coins
 from player_characters.access import owns_character
 from player_characters.inventory import coin_summary, inventory_rows
 from player_characters.life import (
@@ -25,6 +25,7 @@ from player_characters.player_shop import (
     buy_from,
     has_listing,
     listed_rows,
+    stall_block_reason,
     stall_price,
 )
 from player_characters.selection import selected_character
@@ -71,10 +72,11 @@ def buy(request, club_slug, character_id, item_id):
     seller, is_own = _load_stall(request, character_id)
     item = club_get_object_or_404(request, Item, pk=item_id)
     listed = next((r.quantity for r in listed_rows(seller) if r.item.pk == item.pk), 0)
-    if not is_own and not listed:
+    block = stall_block_reason(item)
+    if not is_own and not listed and not block:
         raise Http404("Not listed.")
     buyer = selected_character(request)
-    error = None
+    error = block or None
     if is_own or (buyer is not None and buyer.owner_id == seller.owner_id):
         error = "This is your shop."
     max_quantity = max(listed, 1)
@@ -96,6 +98,8 @@ def buy(request, club_slug, character_id, item_id):
                 )
             except PlayerShopError as exc:
                 error = str(exc)
+            except LedgerError:
+                error = "This sale could not be recorded."
             except LifeError as exc:
                 if isinstance(exc, InventoryLocked):
                     flash_lock(request, exc)

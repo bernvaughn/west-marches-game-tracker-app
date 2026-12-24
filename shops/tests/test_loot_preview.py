@@ -156,36 +156,18 @@ class TestShopBuyModalLootPreview:
 
 
 @pytest.mark.django_db
-class TestPlayerShopBuyModalLootPreview:
-    """Tests for loot preview in player shop buy modal."""
+class TestPlayerShopRefusesContainers:
+    """A stall does not sell a container with slots, so it shows no preview."""
 
-    def test_player_shop_buy_modal_shows_preview(
+    def test_stall_does_not_list_container(
         self, client, club, player, character, seller_with_container, container_with_preview
     ):
-        """Player shop buy modal shows preview for container."""
         client.force_login(player)
         url = reverse(
             "shops:player_shop_buy",
             args=[club.slug, seller_with_container.pk, container_with_preview.pk],
         )
-        response = client.get(url, **HX)
-        assert response.status_code == 200
-        content = response.content.decode()
-        assert "Parchment" in content
-
-    def test_player_shop_buy_masks_unknown(
-        self, client, club, player, character, seller_with_unknown_container, container_unknown
-    ):
-        """Player shop buy modal masks unknown for player."""
-        client.force_login(player)
-        url = reverse(
-            "shops:player_shop_buy",
-            args=[club.slug, seller_with_unknown_container.pk, container_unknown.pk],
-        )
-        response = client.get(url, **HX)
-        content = response.content.decode()
-        assert "???" in content
-        assert "Secret Item" not in content
+        assert client.get(url, **HX).status_code == 404
 
 
 @pytest.mark.django_db
@@ -285,7 +267,7 @@ class TestShopLootPreviewLeakSweep:
 
 @pytest.mark.django_db
 def test_no_open_url_or_button_on_any_shop_surface(
-    client, club, player, character, shop, always_open, shop_stock, seller_with_container
+    client, club, player, character, shop, always_open, shop_stock
 ):
     """No shop surface links to the open view or shows an Open button."""
     client.force_login(player)
@@ -293,13 +275,6 @@ def test_no_open_url_or_button_on_any_shop_surface(
         (reverse("shops:buy", args=[club.slug, shop.pk, shop_stock.pk]), {}),
         (reverse("shops:buy", args=[club.slug, shop.pk, shop_stock.pk]), HX),
         (reverse("shops:stock_fragment", args=[club.slug, shop.pk]) + "?view=table", {}),
-        (
-            reverse(
-                "shops:player_shop_buy",
-                args=[club.slug, seller_with_container.pk, shop_stock.item.pk],
-            ),
-            HX,
-        ),
     ]
     for url, headers in pages:
         resp = client.get(url, **headers)
