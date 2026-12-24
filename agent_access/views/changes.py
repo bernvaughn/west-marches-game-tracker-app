@@ -6,11 +6,18 @@ import json
 import re
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.features import FEATURES_BY_KEY, feature_enabled
-from accounts.permissions import club_admin_required
+from accounts.permissions import (
+    REFUSAL_CLUB_ADMIN,
+    club_admin_required,
+    is_club_admin,
+    membership_in,
+)
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
 from items.where_used import item_usage
@@ -209,7 +216,9 @@ def diff_versions(change):
     return rows
 
 
-def _detail_context(request, change, edit_errors=None, edit_values=None, posted=None):
+def _detail_context(
+    request, change, edit_errors=None, edit_values=None, posted=None, read_only=False
+):
     try:
         kind = get_kind(change.kind)
         kind_label = kind.label
@@ -222,6 +231,9 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         fields = None
         editable = False
         kind = None
+    if read_only:
+        editable = False
+        fields = None
 
     # Feature off: computed from the request club (no per-row query).
     off_label = None
@@ -290,9 +302,14 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
 
     # Item usage warnings for item_retire and item_update (rename)
     usage = None
-    if change.status == ProposedChange.Status.PENDING and change.kind in (
-        "item_retire",
-        "item_update",
+    if (
+        not read_only
+        and change.status == ProposedChange.Status.PENDING
+        and change.kind
+        in (
+            "item_retire",
+            "item_update",
+        )
     ):
         payload = change.effective_payload or {}
         # For item_update, only show if new_name differs
@@ -364,6 +381,7 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         "rows": rows,
         "fields": fields,
         "editable": editable,
+        "read_only": read_only,
         "edit_errors": edit_errors or {},
         "edit_values": edit_values or {},
         "preview": preview,
@@ -442,8 +460,25 @@ def change_list(request, club_slug):
     )
 
 
-@club_admin_required
+@login_required
 def change_detail(request, club_slug, pk):
+    if not is_club_admin(request.user, request.club):
+        # The proposer reads their own proposal, read only. Everyone else is refused,
+        # also for unknown ids, so ids do not leak.
+        if membership_in(request.user, request.club.pk) is None:
+            raise PermissionDenied(REFUSAL_CLUB_ADMIN)
+        change = (
+            club_queryset(request, ProposedChange)
+            .filter(pk=pk, connection__user=request.user)
+            .first()
+        )
+        if change is None:
+            raise PermissionDenied(REFUSAL_CLUB_ADMIN)
+        return render(
+            request,
+            "agent_access/changes/detail.html",
+            _detail_context(request, change, read_only=True),
+        )
     change = club_get_object_or_404(request, ProposedChange, pk=pk)
     if change.kind == "bundle" or change.parent_id:
         target_pk = change.parent_id if change.parent_id else change.pk

@@ -3,6 +3,7 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from accounts.permissions import membership_in
 from accounts.plan_limits import LimitReached
 
 from ..change_kinds import (
@@ -17,6 +18,7 @@ from ..change_kinds import (
 from ..change_kinds import get as get_kind
 from ..mcp.limits import MAX_NOTE
 from ..models import ProposedChange, TokenAuditLog
+from ..summary import change_summary
 from .audit import write_audit
 from .plan_room import refused_from, require_agent_room
 
@@ -27,6 +29,26 @@ def _refuse_child(change: ProposedChange) -> None:
         raise ChangeNotApplicable(
             "This proposal is part of a bundle; decide it on the bundle page."
         )
+
+
+def _notify_proposer(change: ProposedChange, actor, outcome: str) -> None:
+    """Tell the proposer their change was decided. Skips children and self-decisions."""
+    from player_items.notices import notify_decision
+
+    proposer = change.connection.user
+    if change.parent_id or proposer.pk == actor.pk:
+        return
+    membership = membership_in(proposer, change.club_id)
+    if membership is None:
+        return
+    try:
+        label = get_kind(change.kind).label
+    except ChangeInvalid:
+        label = change.kind
+    text = f'Your proposed {label} "{change_summary(change)}" was {outcome}.'
+    if change.decision_note:
+        text += f" Club admin note: {change.decision_note}"
+    notify_decision(membership, None, text)
 
 
 def propose(
@@ -227,6 +249,7 @@ def approve(
         # Audit the approval
         extra = {"edited": change.edited_payload is not None}
         write_audit(change, actor, TokenAuditLog.Action.APPROVE, extra=extra)
+        _notify_proposer(change, actor, "approved")
 
         return change
 
@@ -293,6 +316,7 @@ def reject(change: ProposedChange, actor, reason: str = "") -> ProposedChange:
     # Audit the rejection
     extra = {"reason": note} if note else None
     write_audit(change, actor, TokenAuditLog.Action.REJECT, extra=extra)
+    _notify_proposer(change, actor, "rejected")
 
     return change
 

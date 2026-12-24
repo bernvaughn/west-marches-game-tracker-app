@@ -344,7 +344,8 @@ def test_request_shows_in_admin_queue(mcp_raw, gm_connection, club_admin, club, 
     client = login(game_master)
     assert client.get(url).status_code == 403
     detail_url = reverse("agent_access:change_detail", args=[club.slug, change_id])
-    assert client.get(detail_url).status_code == 403
+    assert client.get(detail_url).status_code == 200  # the GM proposed it: read only
+    assert b"change_approve" not in client.get(detail_url).content
 
 
 def test_admin_approve_reject_undo(mcp_raw, gm_connection, club_admin, club, login):

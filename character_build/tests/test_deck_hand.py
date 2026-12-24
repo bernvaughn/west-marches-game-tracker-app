@@ -358,3 +358,50 @@ def test_change_swap_and_wrong_count(club, character, player, login, skills):
     assert resp.status_code == 400
     assert CharacterChoiceChange.objects.count() == before
     assert CharacterChoice.objects.count() == 3
+
+
+@pytest.mark.story("U1063")
+def test_change_preview_keeps_saved_picks(club, character, player, login, skills):
+    """Previewing a new set in change mode renders it without saving anything."""
+    _save_all(character, skills, ["athletics", "arcana", "stealth"])
+    resp = login(player).post(
+        _pick_url(club, character, skills),
+        {
+            "change": "1",
+            "preview": f"{skills.pk}-0",
+            _field(skills): ["athletics", "history", "stealth"],
+        },
+    )
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    assert 'value="history" checked' in html
+    rows = CharacterChoice.objects.order_by("slot")
+    assert [(r.slot, r.skill) for r in rows] == [
+        (0, "athletics"),
+        (1, "arcana"),
+        (2, "stealth"),
+    ]
+
+
+@pytest.mark.story("U1063")
+def test_change_preview_wrong_feature_key_is_404(club, character, player, login, skills):
+    _save_all(character, skills, ["athletics", "arcana", "stealth"])
+    cls = CharacterClass.objects.create(club=club, name="Rogue")
+    other = OptionFeature.objects.create(
+        club=club,
+        character_class=cls,
+        name="Tool",
+        level=1,
+        choice_kind="skill",
+        choice_count=1,
+        choice_from=["athletics", "history"],
+    )
+    resp = login(player).post(
+        _pick_url(club, character, skills),
+        {
+            "change": "1",
+            "preview": f"{other.pk}-0",
+            _field(skills): ["athletics", "history", "stealth"],
+        },
+    )
+    assert resp.status_code == 404
