@@ -90,6 +90,7 @@ FIGHTING_STYLES = (
     SrdOption(
         "Archery",
         "+2 bonus to attack rolls with ranged weapons.",
+        effects=({"target": "attack", "key": "ranged", "amount": "fixed", "value": 2},),
         **FIGHTING_STYLE_TEXT["Archery"],
     ),
     SrdOption(

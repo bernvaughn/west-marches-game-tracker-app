@@ -41,6 +41,7 @@ class WrapupData:
     xp: dict[Character, int] = field(default_factory=dict)
     points: dict[Character, int] = field(default_factory=dict)
     map_credits: list[tuple[Location, str]] = field(default_factory=list)
+    also_ids: set[int] = field(default_factory=set)
 
 
 def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> SessionWrapup:
@@ -105,7 +106,7 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
             if data.played:
                 played_pks = {c.pk for c, p in data.played.items() if p}
                 try:
-                    save_table_attendance(table, played_pks, by)
+                    save_table_attendance(table, played_pks, by, also_ids=data.also_ids)
                 except SeatTaken as exc:
                     raise WrapupError(str(exc)) from exc
 

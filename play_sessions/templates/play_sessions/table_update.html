@@ -32,9 +32,16 @@
     {% endif %}
   </div>
 
+  {% if skipped %}
+  <div class="alert alert-warning" role="alert">
+    <p class="mb-1">These characters are in the update but cannot get anything from it:</p>
+    <ul class="mb-0">{% for name, reason in skipped %}<li>{{ name }} {{ reason }}.</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
   {% for row in form.rows %}
   <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}">
-    <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span></legend>
+    <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span>{% if row.not_yes %} <span class="wm-badge wm-badge--warning">Did not say yes</span>{% endif %}</legend>
     <div class="row g-2">
       <div class="col-12">
         <div class="form-check">

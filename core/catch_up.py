@@ -341,6 +341,13 @@ ENTRIES = (
         "Weapon training on SRD multiclass traits and 2014 Dwarven and High Elf weapon features",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_archery",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Ranged attack bonus on SRD Archery",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

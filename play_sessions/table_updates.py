@@ -12,6 +12,7 @@ from accounts.features import feature_enabled
 from accounts.permissions import membership_in
 from items.models import Item
 from ledger.services import Line
+from play_sessions.core import character_is_active
 from play_sessions.models import TableUpdate
 from play_sessions.table_access import can_finalize_table
 from play_sessions.wrapup import WrapupData, save_wrapup
@@ -20,6 +21,7 @@ from player_items.notices import notify_decision
 
 AMOUNT_FIELDS = ("xp", "points", "coins_cp")
 NOT_IN_CLUB = "Character {id} is not a character of this club."
+INACTIVE = "Character {name} ({id}) is {why}, so they cannot be in played."
 ITEM_NOT_OK = "Item {id} is not an item of this club that you can give."
 
 
@@ -29,6 +31,14 @@ class PayloadError(Exception):
     def __init__(self, errors):
         self.errors = list(errors)
         super().__init__("; ".join(self.errors))
+
+
+def _why_inactive(character):
+    if character.is_dead:
+        return "dead"
+    if character.is_archived:
+        return "retired"
+    return "not active (their player left)"
 
 
 def _is_int(value):
@@ -119,6 +129,13 @@ def validate_payload(payload, table, proposer):
     }
     for cid in sorted(ids - set(characters)):
         errors.append(NOT_IN_CLUB.format(id=cid))
+
+    for cid in sorted(characters):
+        character = characters[cid]
+        if not character_is_active(character):
+            errors.append(
+                INACTIVE.format(name=character.name, id=cid, why=_why_inactive(character))
+            )
 
     seen = set()
     for line in lines:
@@ -275,3 +292,18 @@ def reject_update(update, by, note=""):
         _decide(
             _lock_pending(update, by), by, TableUpdate.Status.REJECTED, note=(note or "").strip()
         )
+
+
+CLOSED_BY_WRAPUP = "A GM wrapped up the table directly, so this update was closed."
+CLOSED_ALREADY_DONE = "The table was already wrapped up, so this update was closed."
+
+
+def close_waiting_updates(table, by, note):
+    """Reject every pending update of the table with a reason. The proposer gets a notice."""
+    waiting = (
+        TableUpdate.objects.select_for_update()
+        .select_related("table__session__club", "proposed_by")
+        .filter(table=table, status=TableUpdate.Status.PENDING)
+    )
+    for locked in list(waiting):
+        _decide(locked, by, TableUpdate.Status.REJECTED, note=note)

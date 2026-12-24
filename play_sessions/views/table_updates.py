@@ -14,13 +14,17 @@ from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime.services import DowntimeError
 from ledger.services import LedgerError
+from player_characters.models import Character
 
+from ..core import character_is_active
 from ..models import PlaySession, TableUpdate
 from ..table_access import can_finalize_table
 from ..table_updates import (
+    CLOSED_ALREADY_DONE,
     NoteRequired,
     UpdateDecided,
     approve_update,
+    close_waiting_updates,
     reject_update,
     send_back_update,
 )
@@ -48,8 +52,47 @@ def _proposer(update):
     return "Someone"
 
 
+def _named_ids(payload):
+    ids = list(payload.get("played", []))
+    ids += [line.get("character_id") for line in payload.get("characters", [])]
+    return [pk for pk in dict.fromkeys(ids) if isinstance(pk, int)]
+
+
+def _form(update, session, club, data=None):
+    return WrapupForm(
+        data,
+        session=session,
+        club=club,
+        table=update.table,
+        include_ids=_named_ids(update.payload),
+    )
+
+
+def _skipped(update, form, club):
+    """(name, reason) for each named character the review page cannot show."""
+    missing = [pk for pk in _named_ids(update.payload) if pk not in form.characters]
+    found = {c.pk: c for c in Character.objects.filter(club=club, pk__in=missing)}
+    elsewhere = form._seated_elsewhere()
+    out = []
+    for pk in missing:
+        char = found.get(pk)
+        if char is None:
+            out.append((f"Character {pk}", "is not in this club any more"))
+        elif char.is_dead:
+            out.append((char.name, "has died since the update was sent"))
+        elif char.is_archived:
+            out.append((char.name, "has been retired since the update was sent"))
+        elif not character_is_active(char):
+            out.append((char.name, "is no longer active"))
+        elif pk in elsewhere:
+            out.append((char.name, "played at another table of this session"))
+        else:
+            out.append((char.name, "cannot be shown here"))
+    return out
+
+
 def _filled_form(update, session, club):
-    form = WrapupForm(session=session, club=club, table=update.table)
+    form = _form(update, session, club)
     form.initial_from_payload(update.payload)
     return form
 
@@ -97,7 +140,7 @@ def table_update(request, club_slug, pk, update_pk):
         if action not in ACTIONS:
             return HttpResponseBadRequest("Unknown action.")
         if action == "approve":
-            form = WrapupForm(request.POST, session=session, club=club, table=table)
+            form = _form(update, session, club, request.POST)
             # An agent takes no attendance, so the payload's played list counts as marked.
             played = set(update.payload.get("played", []))
             form.marked = form.marked or bool(played & set(form.characters))
@@ -110,8 +153,13 @@ def table_update(request, club_slug, pk, update_pk):
                     messages.info(request, DUPLICATE_MESSAGE)
                     return redirect(here)
                 except WrapupExists:
-                    messages.info(request, "This table is already wrapped up.")
-                    return redirect(here)
+                    with transaction.atomic():
+                        close_waiting_updates(table, request.user, CLOSED_ALREADY_DONE)
+                    messages.info(
+                        request,
+                        "This table is already wrapped up, so the update was closed.",
+                    )
+                    return redirect(table_link("wrapup", table))
                 except UpdateDecided as exc:
                     messages.info(request, str(exc))
                     return redirect(here)
@@ -147,5 +195,10 @@ def table_update(request, club_slug, pk, update_pk):
 
     if form is None:
         form = _filled_form(update, session, club)
-    context.update(form=form, note_form=note_form, give_text=form.give_text())
+    context.update(
+        form=form,
+        note_form=note_form,
+        skipped=_skipped(update, form, club),
+        give_text=form.give_text(),
+    )
     return render(request, "play_sessions/table_update.html", context)
