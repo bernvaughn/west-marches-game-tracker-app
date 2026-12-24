@@ -35,3 +35,35 @@
   .wm-roster input[type="number"] { width: 3.5rem; padding-inline: 0.25rem; }
   .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 5rem; }
 }
+
+/* Paper: one landscape Letter or A4 page for 8 characters and 4 guest rows. Black on white, 9pt text
+   (never under 8pt), and empty boxes to write in. Inputs do not print (print.css), so the cells draw the boxes. */
+@media print {
+  @page roster { size: landscape; margin: 0.35in; }
+  .wm-roster-page { page: roster; overflow: visible; border-radius: 0; }
+  body:has(.wm-roster-page) { background: white; color: black; }
+  .wm-roster-head .wm-page-header, .wm-roster-head h1 { margin: 0 0 0.1in; font-size: 14pt; color: black; }
+  .wm-roster-head * { color: black; }
+  .wm-roster { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 9pt; color: black; background: white; }
+  .wm-roster, .wm-roster th, .wm-roster td { border: 1px solid black; color: black; background: white; }
+  .wm-roster thead th { font-size: 8pt; padding: 2px 3px; vertical-align: bottom; }
+  .wm-roster tbody tr { height: 0.46in; break-inside: avoid; }
+  .wm-roster th, .wm-roster td { padding: 2px 3px; vertical-align: top; line-height: 1.15; }
+  /* The tablet layout moves Speed and Perception into the name cell; paper keeps its own columns. */
+  .wm-roster th.wm-roster-extra, .wm-roster td.wm-roster-extra { display: table-cell; }
+  .wm-roster .wm-roster-inline { display: none; }
+  .wm-roster details > :not(summary) { display: none; }
+  .wm-roster summary { display: none; }
+  .wm-roster th:nth-child(1) { width: 14%; }
+  .wm-roster th:nth-child(2) { width: 9%; }
+  .wm-roster th:nth-child(3) { width: 11%; }
+  .wm-roster th:nth-child(4) { width: 4%; }
+  .wm-roster th:nth-child(5) { width: 6%; }
+  .wm-roster th:nth-child(6) { width: 5%; }
+  .wm-roster th:nth-child(7) { width: 6%; }
+  .wm-roster th:nth-child(8) { width: 5%; }
+  .wm-roster th:nth-child(9) { width: 7%; }
+  .wm-roster th:nth-child(10) { width: 8%; }
+  .wm-roster th:nth-child(11) { width: 12%; }
+  .wm-roster th:nth-child(12) { width: 13%; }
+}
