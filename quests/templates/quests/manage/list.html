@@ -11,10 +11,10 @@
   {% for row in rows %}
     <tr>
       <td class="d-sm-none wm-req-summary">
-        <div>{{ row.quest.name }}</div>
+        <div>{{ row.quest.name }}{% if can_see_gm and row.quest.is_starter %} {% include "components/starter_badge.html" %}{% endif %}</div>
         <div>{% include "components/status_badge.html" with value=row.status text=row.status|capfirst %}</div>
       </td>
-      <td class="d-none d-sm-table-cell">{{ row.quest.name }}</td>
+      <td class="d-none d-sm-table-cell">{{ row.quest.name }}{% if can_see_gm and row.quest.is_starter %} {% include "components/starter_badge.html" %}{% endif %}</td>
       <td class="wm-date wm-col-optional">{% if row.quest.start_date %}{{ row.quest.start_date|date }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
       <td class="wm-date wm-col-optional">{% if row.quest.end_date %}{{ row.quest.end_date|date }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
       <td class="num wm-col-optional">{{ row.quest.max_completions|default:"No limit" }}</td>

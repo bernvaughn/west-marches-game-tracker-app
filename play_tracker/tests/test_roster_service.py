@@ -250,3 +250,24 @@ def test_constraints(club, player, session):
     RosterRow.objects.create(session=session, guest_slot=1)
     with pytest.raises(IntegrityError), transaction.atomic():
         RosterRow.objects.create(session=session, guest_slot=1)
+
+
+@pytest.mark.story("U1061")
+def test_empty_table_falls_back_to_likely_characters_not_seated_elsewhere(club, rf, game_master):
+    from play_sessions.models import AttendanceHint, PlaySession, SessionAttendance, SessionTable
+    from player_characters.models import Character
+
+    session = PlaySession.objects.create(club=club, title="N", starts_at=timezone.now())
+    owner = Membership.objects.get(user=game_master, club=club)
+    t1 = SessionTable.objects.create(session=session)
+    t2 = SessionTable.objects.create(session=session)
+    seated = Character.objects.create(club=club, owner=owner, name="Seated")
+    free = Character.objects.create(club=club, owner=owner, name="Free")
+    SessionAttendance.objects.create(session=session, character=seated, played=True, table=t1)
+    AttendanceHint.objects.create(session=session, character=free)
+    AttendanceHint.objects.create(session=session, character=seated)
+    request = rf.get("/")
+    request.user = game_master
+    request.club = club
+    request.membership = owner
+    assert {c.name for c in roster.roster_characters(request, session, table=t2)} == {"Free"}

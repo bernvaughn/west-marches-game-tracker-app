@@ -36,8 +36,11 @@ class TableRecapForm(forms.Form):
         help_text="Only game masters and club admins can see this",
     )
 
+    gm_notes_seen = forms.CharField(required=False, strip=False, widget=forms.HiddenInput)
+
     def __init__(self, *args, table, show_notes, **kwargs):
         super().__init__(*args, **kwargs)
         self.initial["table"] = table.pk
         if not show_notes:
             del self.fields["gm_notes"]
+            del self.fields["gm_notes_seen"]

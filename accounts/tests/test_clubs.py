@@ -19,6 +19,7 @@ def _post(client, **over):
         "admin_email": "Boss@Example.com",
         "admin_display_name": "Boss",
         "timezone": "UTC",
+        "sign_in": "password",
     }
     data.update(over)
     return client.post(reverse(NEW), data)

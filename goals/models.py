@@ -46,6 +46,7 @@ class ClubGoal(models.Model):
     created = models.DateTimeField(default=timezone.now, db_default=Now())
     finished_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
+    is_starter = models.BooleanField(default=False, db_default=False)
 
     objects = ClubScopedManager()
 

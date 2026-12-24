@@ -22,6 +22,7 @@
     {% for g in open_goals %}
     <li class="wm-goal-row">
       <a class="wm-goal-row-name" href="{% url 'goals:detail' club.slug g.pk %}">{{ g.name }}</a>
+      {% if show_starter and g.is_starter %}{% include "components/starter_badge.html" %}{% endif %}
       <progress class="wm-goal-bar" max="100" value="{{ g.percent }}" aria-label="{{ g.name }}: {{ g.percent }}% built">{{ g.percent }}%</progress>
       <span class="wm-goal-row-text">{{ g.percent }}% built</span>
     </li>
@@ -36,6 +37,7 @@
     {% for g in finished_goals %}
     <li class="wm-goal-row">
       <a class="wm-goal-row-name" href="{% url 'goals:detail' club.slug g.pk %}">{{ g.name }}</a>
+      {% if show_starter and g.is_starter %}{% include "components/starter_badge.html" %}{% endif %}
       {% include "components/status_badge.html" with value=g.status text="Finished" %}
       {% if g.finished_at %}<span class="wm-goal-row-text">Finished {{ g.finished_at|date }}</span>{% endif %}
     </li>
@@ -50,6 +52,7 @@
     {% for g in closed_goals %}
     <li class="wm-goal-row">
       <a class="wm-goal-row-name" href="{% url 'goals:detail' club.slug g.pk %}">{{ g.name }}</a>
+      {% if show_starter and g.is_starter %}{% include "components/starter_badge.html" %}{% endif %}
       {% include "components/status_badge.html" with value=g.status text="Closed" %}
     </li>
     {% endfor %}

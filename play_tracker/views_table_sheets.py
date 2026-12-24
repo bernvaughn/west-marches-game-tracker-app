@@ -30,6 +30,11 @@ def session_character_ids(session):
     )
     if played:
         return played
+    return likely_character_ids(session)
+
+
+def likely_character_ids(session):
+    """Ids of the characters with a hint or a "yes" RSVP, whether or not they played."""
     hinted = set(
         AttendanceHint.objects.filter(session=session).values_list("character_id", flat=True)
     )
