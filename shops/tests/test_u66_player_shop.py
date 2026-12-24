@@ -342,6 +342,17 @@ def test_toggle_htmx(login, club, character, player):
     assert resp.status_code == 204 and "HX-Redirect" in resp
 
 
+@pytest.mark.story("U823")
+def test_toggle_keeps_inventory_tab(login, club, character, player):
+    url = toggle(club, character) + "?tab=inventory"
+    resp = login(player).post(url, {"shop_open": "on"})
+    assert resp.status_code == 302
+    assert "?tab=inventory" in resp.url
+    resp = login(player).post(url, {"shop_open": "on"}, **HX)
+    assert resp.status_code == 204
+    assert "?tab=inventory" in resp["HX-Redirect"]
+
+
 def test_sheet_shows_listed_line_when_on(login, club, seller, player):
     body = (
         login(player)
