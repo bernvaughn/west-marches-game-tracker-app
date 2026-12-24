@@ -39,7 +39,7 @@
     <tr>
       <td>{{ rew.item_name|default:"—" }}</td>
       <td>{{ rew.quantity|default:"—" }}</td>
-      <td>{% if rew.coins %}{{ rew.coins_formatted }} ({{ rew.coins }} cp){% else %}—{% endif %}</td>
+      <td>{% if rew.coins %}{{ rew.coins_formatted }}{% else %}—{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
@@ -50,5 +50,4 @@
 {% include "components/empty_state.html" with compact=True text="No rewards yet. Players cannot complete this quest until it has rewards." %}
 {% endif %}
 
-<p class="text-muted small">{{ preview.coin_unit_sentence }}</p>
 {% include "components/card_close.html" %}
