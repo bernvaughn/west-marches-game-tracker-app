@@ -135,6 +135,10 @@ def test_granted_spells_print_once_with_their_preparation_mark(login, club, play
 
 def test_batch_keeps_each_characters_parts_together(login, club, player, character):
     wizard = factories.wizard(club, character.owner)
+    spell = Spell.objects.create(club=club, name="Chosen spell", level=1)
+    CharacterSpell.objects.create(
+        character=wizard, spell=spell, source_key=f"class-{wizard.class_option_id}", list="spell"
+    )
     response = login(player).get(printurl(club, character, wizard))
     assert response.status_code == 200
     html = BeautifulSoup(response.content, "html.parser")
