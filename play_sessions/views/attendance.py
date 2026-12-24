@@ -31,17 +31,24 @@ from ..table_access import table_runner_required
 def _mark_all_ids(rows):
     """Return the pks that "Mark everyone who said yes" ticks.
 
-    For each member, tick the listed characters that are hinted or already seated
-    here. A member who named no character gets no tick. Also return the members
-    who have tickable characters but named none.
+    A member who plays at another table, or runs this one as guest GM, is skipped.
+    Otherwise tick the listed characters that are hinted or already seated here.
+    A member who named none but has exactly one living character gets that one
+    ticked. A member with several and no pick is returned in `unnamed`.
     """
     ids = set()
     unnamed = []
     for row in rows:
+        living = [cr for cr in row["characters"] if core.character_is_active(cr["character"])]
+        if any(cr["seat"] is not None or cr["own"] for cr in living):
+            continue
         listed = [cr for cr in row["characters"] if cr["tickable"]]
         named = [cr for cr in listed if cr["checked"]]
-        ids.update(cr["character"].pk for cr in named)
-        if listed and not named:
+        if named:
+            ids.update(cr["character"].pk for cr in named)
+        elif len(living) == 1 and living[0]["tickable"]:
+            ids.add(living[0]["character"].pk)
+        elif any(cr["tickable"] for cr in living):
             unnamed.append(row)
     return ids, unnamed
 
@@ -77,6 +84,7 @@ def attendance(request, club_slug, pk):
     own_pks = {cr["character"].pk for row in rows for cr in row["characters"] if cr["own"]}
 
     posted_ids = None
+    confirm_empty = False
     if request.method == "POST":
         form = AttendanceForm(club, session, request.POST, table=table)
 
@@ -124,15 +132,23 @@ def attendance(request, club_slug, pk):
                     for char in form.cleaned_data.get(name) or []:
                         selected_ids.add(char.pk)
                 selected_ids -= own_pks
-                try:
-                    save_table_attendance(table, selected_ids, request.user)
-                except SeatTaken as error:
-                    messages.error(request, str(error))
+                if (
+                    not selected_ids
+                    and not request.POST.get("confirm_empty")
+                    and any(cr["tickable"] for row in rows for cr in row["characters"])
+                    and not tables.table_characters(table).exists()
+                ):
+                    confirm_empty = True
                 else:
-                    messages.success(request, "Attendance saved.")
-                    return redirect(
-                        "play_sessions:session_detail", club_slug=club.slug, pk=session.pk
-                    )
+                    try:
+                        save_table_attendance(table, selected_ids, request.user)
+                    except SeatTaken as error:
+                        messages.error(request, str(error))
+                    else:
+                        messages.success(request, "Attendance saved.")
+                        return redirect(
+                            "play_sessions:session_detail", club_slug=club.slug, pk=session.pk
+                        )
             else:
                 messages.error(
                     request,
@@ -162,6 +178,7 @@ def attendance(request, club_slug, pk):
         "session_started": session_started,
         "attendance_confirmed": attendance_confirmed,
         "hinted_pks": hinted_pks,
+        "confirm_empty": confirm_empty,
     }
     return render(request, "play_sessions/attendance.html", context)
 
