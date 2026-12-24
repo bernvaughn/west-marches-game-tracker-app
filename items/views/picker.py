@@ -10,8 +10,8 @@ All endpoints live under ``/c/<club_slug>/items/picker/...``, are club scoped
 ``admin_or_gm_required`` (a plain member gets 403).
 
 - ``picker_enchantments`` — GET ``picker/enchantments/`` → JSON
-  ``{"enchantments": [{"pk", "name_pattern", "rarity", "rarity_label",
-  "flat_cp", "choice_label", "choices", "description"}]}``.
+  ``{"enchantments": [{"pk", "name_pattern", "label", "rarity", "rarity_label",
+  "flat_cp", "flat_display", "choice_label", "choices", "description"}]}``.
   Active (not retired) enchantments of the club, ordered by name pattern.
   Optional query params: ``rarity=<value>`` keeps only that rarity;
   ``starting=1`` excludes ``no_starting_equipment`` enchantments.
@@ -48,8 +48,10 @@ from django.views import View
 from accounts.mixins import ClubScopedMixin, PermissionMixin
 from accounts.permissions import admin_or_gm_required
 from accounts.plan_limits import LimitReached
+from ledger.coins import format_coins
 
 from ..enchanting import (
+    BASE_PLACEHOLDER,
     EnchantingError,
     eligible_bases,
     generated_fields,
@@ -100,9 +102,11 @@ def _enchantment_json(enchantment):
     return {
         "pk": enchantment.pk,
         "name_pattern": enchantment.name_pattern,
+        "label": enchantment.name_pattern.replace(BASE_PLACEHOLDER, "…"),
         "rarity": enchantment.rarity,
         "rarity_label": enchantment.get_rarity_display(),
         "flat_cp": enchantment.flat_cp,
+        "flat_display": format_coins(enchantment.flat_cp) if enchantment.flat_cp else "",
         "choice_label": enchantment.choice_label,
         "choices": list(enchantment.choices or []),
         "description": enchantment.description,
