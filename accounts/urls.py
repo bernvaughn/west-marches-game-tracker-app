@@ -20,6 +20,7 @@ from .views import (
     pins,
     review_inbox,
     search,
+    starter_review,
 )
 
 app_name = "accounts"
@@ -128,6 +129,9 @@ urlpatterns = [
         name="message_detail",
     ),
     path("settings/", club_settings.club_settings, name="club_settings"),
+    path("starter/", starter_review.review, name="starter_review"),
+    path("starter/<str:kind>/<int:pk>/keep/", starter_review.keep, name="starter_keep"),
+    path("starter/<str:kind>/<int:pk>/delete/", starter_review.delete, name="starter_delete"),
     path("settings/transfer/", club_transfer.club_transfer, name="club_transfer"),
     path(
         "settings/transfer/<int:pk>/cancel/",

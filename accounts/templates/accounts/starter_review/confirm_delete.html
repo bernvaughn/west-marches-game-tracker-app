@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete starter piece{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'accounts:starter_review' club.slug as back %}
+{% include "components/page_header.html" with title="Delete this piece?" subtitle=name back_url=back back_label="Back to starter content" %}
+<div class="wm-narrow-block">
+<form method="post" class="wm-form-actions">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-danger">Delete</button>
+  <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
+</form>
+</div>
+{% endblock %}

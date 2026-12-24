@@ -11,6 +11,7 @@ STEPS = (
     ("shop", "Look at your shop", "shops:index"),
     ("session", "Schedule the first session", "play_sessions:session_create"),
     ("downtime", "Add a downtime action", "downtime:action_new"),
+    ("starter", "Look over your starter content", "accounts:starter_review"),
 )
 
 
@@ -40,6 +41,9 @@ def step_rows(club):
     from downtime.models import DowntimeAction
     from play_sessions.models import PlaySession
 
+    from .models import StarterPiece
+    from .starter_review import has_starter_marks
+
     done = {
         "settings": club.settings_saved_at is not None,
         "invite": _invited_anyone(club),
@@ -47,6 +51,9 @@ def step_rows(club):
         "session": PlaySession.objects.filter(club=club).exists(),
         "downtime": DowntimeAction.objects.filter(club=club).exists(),
     }
+    has_starter = StarterPiece.objects.filter(club=club).exists()
+    if has_starter:
+        done["starter"] = not has_starter_marks(club)
     return [
         {
             "key": key,
@@ -55,6 +62,7 @@ def step_rows(club):
             "done": done[key],
         }
         for key, label, url_name in STEPS
+        if key != "starter" or has_starter
     ]
 
 
