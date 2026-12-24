@@ -18,7 +18,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U1072")]
 @pytest.fixture
 def session(club):
     return PlaySession.objects.create(
-        club=club, title="Night", starts_at=timezone.now() + timedelta(hours=2)
+        club=club, title="Night", starts_at=timezone.now() + timedelta(minutes=1)
     )
 
 
