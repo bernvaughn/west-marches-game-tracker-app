@@ -56,6 +56,11 @@ def _amount(source, key, label, errors):
     return value
 
 
+LINE_KEY_ORDER = ("character_id", "xp", "points", "coins_cp", "items")
+LINE_KEYS = set(LINE_KEY_ORDER)
+ITEM_KEYS = {"item_id", "quantity"}
+
+
 def _shape(payload):
     """Check the shape. Return the cleaned payload before club checks, and errors."""
     errors = []
@@ -87,6 +92,12 @@ def _shape(payload):
             errors.append("Each line in characters must be an object with a character_id.")
             continue
         cid = raw["character_id"]
+        unknown = sorted(str(k) for k in set(raw) - LINE_KEYS)
+        if unknown:
+            errors.append(
+                f"Character {cid}'s line has unknown keys {', '.join(unknown)}. "
+                f"Allowed keys: {', '.join(LINE_KEY_ORDER)}."
+            )
         line = {"character_id": cid}
         for key in AMOUNT_FIELDS:
             value = _amount(raw, key, f"{key} for character {cid}", errors)
@@ -102,6 +113,12 @@ def _shape(payload):
                 errors.append(f"Each item for character {cid} must have an item_id.")
                 continue
             item_id = item_raw["item_id"]
+            unknown = sorted(str(k) for k in set(item_raw) - ITEM_KEYS)
+            if unknown:
+                errors.append(
+                    f"Item {item_id} for character {cid} has unknown keys "
+                    f"{', '.join(unknown)}. Allowed keys: item_id, quantity."
+                )
             quantity = _amount(item_raw, "quantity", f"quantity of item {item_id}", errors)
             if quantity is None:
                 quantity = 1 if "quantity" not in item_raw else None
