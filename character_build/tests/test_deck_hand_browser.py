@@ -214,8 +214,8 @@ def test_pick_change_on_done_card(
 
     session_id = client.cookies["sessionid"].value
     console_errors = []
-    preview_statuses = []
-    pick_full = live_server.url + _pick_url(club, character, one_pick)
+    bad_responses = []
+    pick_path = _pick_url(club, character, one_pick)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         context = browser.new_context(viewport={"width": width, "height": 844})
@@ -223,30 +223,29 @@ def test_pick_change_on_done_card(
         page = context.new_page()
         page.on(
             "console",
-            lambda message: console_errors.append(message) if message.type == "error" else None,
+            lambda message: (
+                console_errors.append(message.text) if message.type == "error" else None
+            ),
         )
         page.on(
             "response",
             lambda response: (
-                preview_statuses.append(response.status)
-                if response.url.split("?")[0] == pick_full
-                else None
+                bad_responses.append(response.status) if response.status >= 400 else None
             ),
         )
         try:
-            page.goto(pick_full)
-            # Tap another option: the preview POST must not 404 or error.
-            _card(page, "History").click()
-            # Confirm button should be enabled
+            page.goto(live_server.url + pick_path + "?change=1")
+            # Tap another option: the live preview POST must answer 200.
+            with page.expect_response(
+                lambda r: r.request.method == "POST" and r.url.split("?")[0].endswith(pick_path)
+            ) as info:
+                _card(page, "Athletics").click()
+            assert info.value.status == 200
             button = page.locator("[data-hand-submit]")
-            expect(button).to_have_text("Confirm")
             expect(button).to_be_enabled()
         finally:
             browser.close()
     assert not console_errors
     assert not bad_responses
-    # Nothing is saved until Confirm.
-    assert CharacterChoice.objects.get().skill == "history"
-    assert not console_errors
     # Nothing is saved until Confirm.
     assert CharacterChoice.objects.get().skill == "history"
