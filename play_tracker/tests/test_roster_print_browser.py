@@ -19,7 +19,8 @@ HEADS = """() => [...document.querySelectorAll('.wm-roster thead th')].map(th =>
   const r = document.createRange();
   r.selectNodeContents(th);
   const room = th.getBoundingClientRect().right - parseFloat(s.paddingRight);
-  return [th.textContent.trim(), s.color, s.backgroundColor, r.getBoundingClientRect().right > room + 0.5];
+  const spill = r.getBoundingClientRect().right > room + 0.5;
+  return [th.textContent.trim(), s.color, s.backgroundColor, spill];
 })"""
 
 
