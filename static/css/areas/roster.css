@@ -40,7 +40,8 @@
    (never under 8pt), and empty boxes to write in. Inputs do not print (print.css), so the cells draw the boxes. */
 @media print {
   @page roster { size: landscape; margin: 0.35in; }
-  .wm-roster-page { page: roster; overflow: visible; border-radius: 0; }
+  .wm-roster-head, .wm-roster-page { page: roster; }
+  .wm-roster-page { overflow: visible; border-radius: 0; }
   body:has(.wm-roster-page) { background: white; color: black; }
   .wm-roster-head .wm-page-header, .wm-roster-head h1 { margin: 0 0 0.1in; font-size: 14pt; color: black; }
   .wm-roster-head * { color: black; }
