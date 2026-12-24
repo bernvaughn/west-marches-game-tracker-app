@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% load accounts_tags %}
+{% load accounts_tags setup_tags %}
 {% block title %}Swap a spell for {{ character.name }}{% endblock %}
 
 {% block content %}
 {% include "components/page_header.html" with title="Swap a spell" subtitle=character.name back_url=page_url back_label="Back to spells" %}
+{% setup_progress character "spell_swap" %}
 {% flash_messages %}
 <article class="wm-sheet wm-sheet--page wm-spells">
   <p>{{ offer.source_label }}, class level {{ offer.class_level }}. You may swap one spell for another on the same list.</p>

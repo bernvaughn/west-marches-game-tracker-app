@@ -3,6 +3,7 @@
 import pytest
 from django.urls import reverse
 
+from character_build.tests import hp_factories
 from player_characters.models import Character
 from player_characters.xp_adjust import XPError, adjust_xp
 
@@ -387,3 +388,15 @@ def test_non_digit_level_says_what_to_do(club, login, player, character):
     resp2 = client.get(resp.url)
     messages = [m.message for m in resp2.context["messages"]]
     assert "That level did not work. Open your sheet again and try once more." in messages
+
+
+@pytest.mark.story("U1079")
+def test_level_up_goes_to_the_first_open_step(club, login, player, character):
+    owner = hp_factories.member_of(character)
+    fighter = hp_factories.hand_fighter(club, owner, level=4, max_hp=30)
+    _set(fighter, xp=6500)
+    client = login(player)
+    resp = client.post(level_up_url(club, fighter), {"level": 5, "next": detail_url(club, fighter)})
+    assert resp.url == reverse("character_build:hit_points", args=[club.slug, fighter.pk])
+    page = client.get(resp.url).content.decode()
+    assert "Step 1 of 1: Hit points" in page
