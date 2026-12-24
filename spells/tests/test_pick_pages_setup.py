@@ -124,3 +124,23 @@ def test_two_sources_share_one_preview_button(club, owner, player, login):
     }
     body = _post(client, club, character, data).content.decode()
     assert "Wiz One" in body and "Lock One" in body
+
+
+@pytest.mark.story("U1083")
+def test_partial_save_says_how_many_spells_are_owed(club, wizard, player, login):
+    character, key, cantrips, _ = wizard
+    data = {f"pick-{key}-cantrip": [str(cantrips[0].pk)], "action": "confirm"}
+    response = login(player).post(_url(club, character), data, follow=True)
+    assert "You still owe 8 spells" in response.content.decode()
+
+
+@pytest.mark.story("U1083")
+def test_button_says_confirm_in_a_level_up_and_save_in_setup(club, wizard, player, login):
+    character, key, cantrips, _ = wizard
+    data = {f"pick-{key}-cantrip": [str(cantrips[0].pk)], "action": "preview"}
+    client = login(player)
+    assert "Save and continue" in _post(client, club, character, data).content.decode()
+    character.setup_open = False
+    character.save(update_fields=["setup_open"])
+    body = _post(client, club, character, data).content.decode()
+    assert "Confirm" in body and "Save and continue" not in body
