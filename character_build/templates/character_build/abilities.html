@@ -5,6 +5,7 @@
 {% block content %}
 {% include "components/page_header.html" with title="Ability scores" subtitle=subtitle back_url=sheet_url back_label="Back to sheet" %}
 {% setup_progress character "abilities" %}
+{% if not preview %}{% setup_skip character "abilities" %}{% endif %}
 {% flash_messages %}
 <p>Get six numbers by one method, then give each to an ability. You see a preview before you confirm. {% explain "ability_score" %}</p>
 {% include "components/section_open.html" with title="Your scores now" id="abilities-current" %}

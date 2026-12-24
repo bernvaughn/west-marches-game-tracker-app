@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static character_tags life_tags %}
+{% load static character_tags life_tags setup_tags %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% if character %}{% url 'characters:detail' club.slug character.pk as back %}{% else %}{% url 'characters:mine' club.slug as back %}{% endif %}
@@ -127,10 +127,11 @@
         {% include "player_characters/characters/_field_current.html" with field=form.description current=current.description wide=True %}
       </section>
     </div>
+    {% if character %}{% setup_actions character "origin" "Save" back %}{% else %}
     <div class="wm-form-actions">
       <button class="btn btn-primary" type="submit">Save</button>
       <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
-    </div>
+    </div>{% endif %}
   </article>
 </form>
 {% endblock %}

@@ -46,6 +46,18 @@ def setup_actions(context, character, key, submit_label, cancel_url=None):
     }
 
 
+@register.inclusion_tag("components/setup_actions.html", takes_context=True)
+def setup_skip(context, character, key):
+    """Skip for now and Finish later, with no submit button. Nothing outside set-up."""
+    if not _in_setup(context, character):
+        return {}
+    following = setup.step_after(character, key)
+    return {
+        "skip_url": following.url if following else setup.hub_url(character),
+        "sheet_url": setup.sheet_url(character),
+    }
+
+
 @register.simple_tag(takes_context=True)
 def setup_banner(context, character):
     """Setup progress for the owner of a character still in setup, else None."""

@@ -7,6 +7,7 @@
 {% block content %}
 {% include "components/page_header.html" with title="Your choices" back_url=card_url back_label="Back to the card" subtitle=card.feature.name %}
 {% setup_progress character "choices" %}
+{% setup_skip character "choices" %}
 <div class="wm-choices">
   {% if hand %}
   {% include "character_build/_pick_hand.html" %}
