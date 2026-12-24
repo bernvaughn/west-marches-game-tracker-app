@@ -151,3 +151,13 @@ def test_nav_entry_follows_feature(club, player, club_features_off):
     assert "Club goals" in labels()
     club_features_off(club, "goals")
     assert "Club goals" not in labels()
+
+
+@pytest.mark.story("U1287")
+def test_detail_coin_need_reads_plain_text(club, player, character, login, make_goal, make_gift):
+    goal = make_goal(club, coins=500)
+    make_gift(goal, character, coins=200)
+    html = login(player).get(_detail(club, goal)).content.decode()
+    needs = html.split("wm-goal-needs", 1)[1].split("</ul>", 1)[0]
+    assert "2 gp of 5 gp" in strip_tokens(needs) or "2 gp of 5 gp" in needs
+    assert "gold pieces" not in needs

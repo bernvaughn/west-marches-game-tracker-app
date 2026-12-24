@@ -1241,6 +1241,10 @@ Next round: 275
 | U1135 | The proposer reads their own proposed change and hears the decision | [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md) |
 | U1136 | A stall does not list items that cannot be sold | [round-234-stall-item-rules.md](round-234-stall-item-rules.md) |
 | U1137 | A club admin approves a proposed quest from a readable preview | [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md) |
+| U1285 | The goal percent counts the value of what is given | [round-257-goal-percent.md](round-257-goal-percent.md) |
+| U1286 | Every screen shows the same percent | [round-257-goal-percent.md](round-257-goal-percent.md) |
+| U1287 | The coin need reads in plain text | [round-257-goal-percent.md](round-257-goal-percent.md) |
+| U1288 | A helper's share counts value | [round-257-goal-percent.md](round-257-goal-percent.md) |
 | U1370 | Setting a password from a welcome email signs me in | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1371 | A site admin still meets two-factor after the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
@@ -1492,6 +1496,7 @@ Next round: 275
 - [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md): Round 233: A GM reads their own proposed change (2026-12-24)
 - [round-234-stall-item-rules.md](round-234-stall-item-rules.md): Round 234: Stalls refuse items that cannot be sold (2026-12-24)
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
+- [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
