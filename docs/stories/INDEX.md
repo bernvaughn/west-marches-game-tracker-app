@@ -1241,6 +1241,11 @@ Next round: 275
 | U1135 | The proposer reads their own proposed change and hears the decision | [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md) |
 | U1136 | A stall does not list items that cannot be sold | [round-234-stall-item-rules.md](round-234-stall-item-rules.md) |
 | U1137 | A club admin approves a proposed quest from a readable preview | [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md) |
+| U1265 | A new club's catalogue has Potion of Healing and the other SRD Common magic items | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
+| U1266 | A search for "potion" finds Potion of Healing | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
+| U1267 | A level 2 character's magic item step lists Common items | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
+| U1268 | An existing club gets the missing items by one command | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
+| U1269 | The items are in the catalogue only | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
 | U1370 | Setting a password from a welcome email signs me in | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1371 | A site admin still meets two-factor after the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
@@ -1492,6 +1497,7 @@ Next round: 275
 - [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md): Round 233: A GM reads their own proposed change (2026-12-24)
 - [round-234-stall-item-rules.md](round-234-stall-item-rules.md): Round 234: Stalls refuse items that cannot be sold (2026-12-24)
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
+- [round-253-common-magic-items.md](round-253-common-magic-items.md): Round 253: Common magic items in a new club (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

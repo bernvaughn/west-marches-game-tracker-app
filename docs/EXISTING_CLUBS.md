@@ -57,6 +57,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
 | General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` | `shop_departments` |
+| SRD Common magic items: Potion of Healing, Potion of Climbing, Bead of Nourishment | 2026-12-24 (U1265) | `seed_srd_common_magic --all --apply` | `srd_common_magic` |
 | Club owner (every real club has one) | 2026-12-15 (U375) | `assign_club_owners --owner <email> --apply` | `club_owner` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
@@ -315,3 +316,7 @@ Preview each dry run before you apply it.
 ### `seed_subclass_choices (--club <slug> | --all) [--apply]`
 
 Adds the feature "<Class> Subclass" (level 3, subclass choice, one pick, the class's edition) to each class that has no subclass choice. A class with any subclass choice, even a turned-off one, is left alone. A class with an SRD name is left for `seed_srd_features`. Run it after `seed_srd_features --all --apply`. Safe to run twice.
+
+### `seed_srd_common_magic (--club <slug> | --all) [--apply]`
+
+Creates the SRD 5.2.1 Common magic items that the club lacks: Potion of Healing, Potion of Climbing and Bead of Nourishment. A name matches in any case and also matches a retired item. An existing item is never changed. The command adds nothing to a shop and changes no downtime action. Safe to run twice.

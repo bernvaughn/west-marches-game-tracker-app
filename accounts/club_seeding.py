@@ -8,6 +8,7 @@ from character_options.services import seed_default_options
 from character_options.srd_seed import seed_srd_features
 from items.enchantment_seed import seed_club_enchantments
 from items.srd_armor import seed_srd_armor
+from items.srd_common_magic import seed_srd_common_magic
 from items.srd_tags import tag_srd_items
 from items.srd_weapons import seed_srd_weapons
 from items.tags import seed_club_tags
@@ -33,6 +34,7 @@ def seed_new_club(club) -> dict:
        active "2024 D&D Default" starting-equipment template and the inactive
        "2014 D&D Default" template.
     5. ``seed_default_general_store`` - the General Store with Mabel Packwell.
+       ``seed_srd_common_magic`` then adds the SRD Common magic items (catalogue only).
     6. ``seed_club_tags`` then ``tag_srd_items`` - the ten SRD item tags
        and tagged SRD items.
     7. ``seed_club_enchantments`` - example enchantments and their tags.
@@ -58,7 +60,8 @@ def seed_new_club(club) -> dict:
                                "enchantments": <EnchantmentSeedResult>},
                  "general_store_departments": <DepartmentSeedResult>,
                  "item_armor": <ArmorSeedResult>,
-                 "item_weapons": <WeaponSeedResult>}``.
+                 "item_weapons": <WeaponSeedResult>,
+                "item_common_magic": <CommonMagicSeedResult>}``.
     """
     copy_default_xp_table(club)
     options = seed_default_options(club)
@@ -66,6 +69,7 @@ def seed_new_club(club) -> dict:
     srd_spells = seed_srd_spells(club)
     starting_equipment = seed_default_starting_equipment(club)
     general_store = seed_default_general_store(club)
+    common_magic = seed_srd_common_magic(club)
     item_armor = seed_srd_armor(club)
     item_weapons = seed_srd_weapons(club)
     tags_created = seed_club_tags(club)
@@ -89,4 +93,5 @@ def seed_new_club(club) -> dict:
         "general_store_departments": department_result,
         "item_armor": item_armor,
         "item_weapons": item_weapons,
+        "item_common_magic": common_magic,
     }

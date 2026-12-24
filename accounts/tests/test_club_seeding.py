@@ -206,6 +206,7 @@ def test_seed_new_club_return_value(club):
         "general_store_departments",
         "item_armor",
         "item_weapons",
+        "item_common_magic",
     }
     assert result["starting_equipment"].template_created is True
     assert result["general_store"].shop_created is True
@@ -272,7 +273,7 @@ def test_view_seeds_club_creates_item_tags(site_admin, login):
 def test_seed_new_club_item_count_matches_docs(club):
     """README.md and docs/DATA_MODEL.md say "about 175 items". Update them if this fails."""
     seed_new_club(club)
-    assert 150 <= Item.objects.filter(club=club).count() <= 170
+    assert 150 <= Item.objects.filter(club=club).count() <= 175
 
 
 def test_new_club_has_choice_groups():

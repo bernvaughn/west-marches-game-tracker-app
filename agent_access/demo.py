@@ -529,21 +529,20 @@ def seed(club):
                 "temp_id": "$item1",
                 "kind": "item_create",
                 "payload": {
-                    "name": "Potion of Climbing",
-                    "description": "A shimmering silver liquid.",
+                    "name": "Potion of Water Breathing",
+                    "description": "A cloudy green liquid that smells of the sea.",
                     "tags": ["Magical", "Potion"],
                     "details": (
-                        "For 1 hour, you gain a climbing speed equal to your "
-                        "walking speed and advantage on Athletics checks to climb."
+                        "You can breathe underwater for 24 hours after you drink this potion."
                     ),
                     "gm_details": "",
-                    "rarity": "common",
+                    "rarity": "uncommon",
                     "magic_type": "potion",
                     "value_cp": 20000,
                     "weight_lb": 0.5,
                     "is_container": False,
                     "is_stacked": False,
-                    "symbol": "🧗",
+                    "symbol": "🌊",
                 },
             },
             {
