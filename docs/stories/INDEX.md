@@ -1211,6 +1211,7 @@ Next round: 227
 | U1067 | Escape closes the pop-up while its form sends | [round-216-modal-escape-and-focus.md](round-216-modal-escape-and-focus.md) |
 | U1068 | A pop-up opens again after I close it | [round-217-modal-reopens-after-close.md](round-217-modal-reopens-after-close.md) |
 | U1069 | Levelling up does not lock my shop | [round-218-level-up-keeps-the-shop.md](round-218-level-up-keeps-the-shop.md) |
+| U1070 | A refusal says who can open the page | [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md) |
 | U1109 | A card says what I pick | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1110 | The ability rows are labelled | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
 | U1111 | I see the ability result | [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md) |
@@ -1451,6 +1452,7 @@ Next round: 227
 - [round-216-modal-escape-and-focus.md](round-216-modal-escape-and-focus.md): Round 216: Escape and focus in the shared pop-up (2026-12-24)
 - [round-217-modal-reopens-after-close.md](round-217-modal-reopens-after-close.md): Round 217: Shared pop-up opens again after it closes (2026-12-24)
 - [round-218-level-up-keeps-the-shop.md](round-218-level-up-keeps-the-shop.md): Round 218: Levelling up keeps the shop open (2026-12-24)
+- [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md): Round 219: Refusals name who can open the page (2026-12-24)
 - [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md): Round 226: Clearer choice cards (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

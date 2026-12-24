@@ -96,14 +96,21 @@ def password_reset_mode(actor, target):
     return RESET_EMAIL
 
 
-def _club_check(predicate):
+REFUSAL_CLUB_ADMIN = "club_admin_only"
+REFUSAL_GAME_MASTER = "game_master_only"
+REFUSAL_GM_OR_ADMIN = "gm_or_admin_only"
+
+
+def _club_check(predicate, code=None):
+    """Build a decorator. ``code`` tells templates/403.html which sentence to print."""
+
     def decorator(view):
         @wraps(view)
         @login_required
         def wrapper(request, *args, **kwargs):
             club = getattr(request, "club", None)
             if club is None or not predicate(request):
-                raise PermissionDenied
+                raise PermissionDenied(code) if code else PermissionDenied
             return view(request, *args, **kwargs)
 
         return wrapper
@@ -116,10 +123,11 @@ def _is_member(request):
 
 
 club_member_required = _club_check(_is_member)
-club_admin_required = _club_check(lambda r: is_club_admin(r.user, r.club))
-game_master_required = _club_check(lambda r: is_game_master(r.user, r.club))
+club_admin_required = _club_check(lambda r: is_club_admin(r.user, r.club), REFUSAL_CLUB_ADMIN)
+game_master_required = _club_check(lambda r: is_game_master(r.user, r.club), REFUSAL_GAME_MASTER)
 admin_or_gm_required = _club_check(
-    lambda r: is_club_admin(r.user, r.club) or is_game_master(r.user, r.club)
+    lambda r: is_club_admin(r.user, r.club) or is_game_master(r.user, r.club),
+    REFUSAL_GM_OR_ADMIN,
 )
 
 

@@ -1,13 +1,13 @@
 """Hooks for the attendance report feature.
 
-Registers the sheet section and the admin navigation entry.
+Registers the sheet section and the navigation entry for game masters and admins.
 Called from ``PlaySessionsConfig.ready()`` via auto-discovery.
 """
 
 from django.urls import NoReverseMatch, reverse
 
 from accounts import navigation
-from accounts.apps import is_admin
+from accounts.apps import is_gm_or_admin
 from player_characters.sheet_sections import register_sheet_section
 
 from .report import sheet_history
@@ -40,7 +40,7 @@ def register():
         "sessions",
         "Attendance report",
         "play_sessions:report",
-        is_admin,
+        is_gm_or_admin,
         40,
         icon="clipboard-data",
     )

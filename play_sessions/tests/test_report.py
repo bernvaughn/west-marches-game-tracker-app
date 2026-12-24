@@ -214,7 +214,7 @@ def test_report_view_player_403(client):
     assert response.status_code == 403
 
 
-def test_report_view_gm_403(client):
+def test_report_view_gm_200(client):
     club = _make_club()
     gm_user = _make_user("gm@test.com")
     _make_membership(gm_user, club, is_gm=True)
@@ -222,7 +222,28 @@ def test_report_view_gm_403(client):
 
     url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
     response = client.get(url)
-    assert response.status_code == 403
+    assert response.status_code == 200
+
+
+def test_report_csv_gm_200(client):
+    club = _make_club()
+    gm_user = _make_user("gm@test.com")
+    _make_membership(gm_user, club, is_gm=True)
+    client.force_login(gm_user)
+
+    response = client.get(reverse("play_sessions:report_csv", kwargs={"club_slug": club.slug}))
+    assert response.status_code == 200
+
+
+def test_report_link_shown_to_gm(client):
+    club = _make_club()
+    gm_user = _make_user("gm@test.com")
+    _make_membership(gm_user, club, is_gm=True)
+    client.force_login(gm_user)
+
+    url = reverse("play_sessions:report", kwargs={"club_slug": club.slug})
+    response = client.get(reverse("play_sessions:calendar", kwargs={"club_slug": club.slug}))
+    assert f'href="{url}"' in response.content.decode()
 
 
 def test_report_view_anonymous_redirect(client):
