@@ -363,6 +363,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_invocation_counts",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Eldritch Invocation picks by level on the SRD Warlock (both editions)",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "srd_background_tools",
         "seed_srd_features",
         _d("2026-12-24"),

@@ -483,9 +483,10 @@ WARLOCK = SrdClass(
             "Eldritch Invocations",
             2,
             "Gain two invocations. You know more at levels 5, 7, 9, 12, 15 and 18 (3 to 8 "
-            "in total), and can swap one when you gain a level. Record later picks as a note.",
+            "in total), and can swap one when you gain a level.",
             choice_kind="option",
-            choice_count=2,
+            choice_count=0,
+            choice_count_kind="table",
             options=INVOCATION_OPTIONS,
             level_table=_table(
                 ["Invocations Known"],
