@@ -72,7 +72,7 @@ def test_registry_applicability(club, in_setup, is_caster, level, has_template):
         expected += ["hit_points"]
     if is_caster:
         expected += ["spells"]
-    expected += ["about", "ready"]
+    expected += ["about"]
 
     rows = {row.key: row for row in setup.steps(character)}
     assert list(rows) == expected
@@ -94,7 +94,7 @@ def test_registry_applicability(club, in_setup, is_caster, level, has_template):
         assert not rows["magic"].locked and not rows["magic"].done
         character.starting_items_marked_done_at = timezone.now()
         assert {row.key: row for row in setup.steps(character)}["magic"].done
-    assert setup.progress(character).total == before.total == len(rows) - 1
+    assert setup.progress(character).total == before.total == len(rows)
 
 
 @pytest.mark.story("U802")
@@ -120,7 +120,7 @@ def test_redirect_after_save(in_setup, rf):
     _fill_scores(in_setup)
     in_setup.description = "From the coast."
     in_setup.save(update_fields=["description"])
-    assert setup.next_step(in_setup).key == "ready"
+    assert setup.next_step(in_setup) is None
     assert setup.redirect_after_save(request, in_setup, "abilities", fallback).url == setup.hub_url(
         in_setup
     )
@@ -165,7 +165,7 @@ def test_finish_requires_the_required_steps_but_not_about(login, player, in_setu
     assert client.post(url, {"action": "invalid"}).status_code == 400
     blocked = client.post(url, {"action": "ready"})
     assert blocked.url == setup.hub_url(in_setup)
-    assert "Complete the required steps" in str(next(iter(get_messages(blocked.wsgi_request))))
+    assert "Finish Class and origin before" in str(next(iter(get_messages(blocked.wsgi_request))))
     in_setup.refresh_from_db()
     assert in_setup.setup_open
 
@@ -174,7 +174,7 @@ def test_finish_requires_the_required_steps_but_not_about(login, player, in_setu
     assert b'value="ready"' in client.get(setup.hub_url(in_setup)).content
     finished = client.post(url, {"action": "ready"})
     assert finished.url == setup.sheet_url(in_setup)
-    assert "Aria is ready to play." in [
+    assert "Aria is ready to play. Open steps stay on your dashboard." in [
         str(message) for message in get_messages(finished.wsgi_request)
     ]
     in_setup.refresh_from_db()
@@ -211,7 +211,7 @@ def test_progress_tag(rf, player, other_player, in_setup):
     assert 'aria-label="Setup progress"' in html
     assert '<progress max="4" value="3"' in html
     assert setup.hub_url(in_setup) in html
-    assert _render_tag('{% setup_progress character "ready" %}', request, in_setup) == ""
+    assert _render_tag('{% setup_progress character "unknown" %}', request, in_setup) == ""
 
     request.user = other_player
     assert _render_tag(tag, request, in_setup) == ""
@@ -297,3 +297,65 @@ def test_parts_only_step_stays_in_list_after_deferral_and_save(club, in_setup, r
     assert setup.redirect_after_save(rf.post("/"), in_setup, "choices", "/fallback/").url == (
         setup.step_after(in_setup, "choices").url
     )
+
+
+@pytest.mark.story("U1137")
+def test_hub_offers_ready_while_skipped_steps_are_open(login, player, in_setup):
+    _fill_origin(in_setup)
+    client = login(player)
+    html = client.get(setup.hub_url(in_setup)).content.decode()
+    assert 'value="ready"' in html
+    assert "Still open" in html
+    response = client.post(_url(in_setup, "setup_finish"), {"action": "ready"})
+    assert response.url == setup.sheet_url(in_setup)
+    in_setup.refresh_from_db()
+    assert not in_setup.setup_open
+
+
+@pytest.mark.story("U1138")
+def test_still_open_lists_each_step_with_link_and_cost(login, player, in_setup):
+    _fill_origin(in_setup)
+    rows = {row.key: row for row in setup.steps(in_setup)}
+    html = login(player).get(setup.hub_url(in_setup)).content.decode()
+    assert "Still open" in html
+    section = html[html.index("Still open") :]
+    assert f'href="{rows["abilities"].url}"' in section
+    assert rows["abilities"].cost in section
+    assert "Optional" in section
+    assert "stay on your dashboard" in section
+
+
+@pytest.mark.story("U1139")
+def test_hub_names_the_step_that_blocks(login, player, in_setup):
+    client = login(player)
+    html = client.get(setup.hub_url(in_setup)).content.decode()
+    assert "wm-setup-blocker" in html
+    assert 'value="ready"' not in html
+    assert "Still open" not in html
+    assert [row.key for row in setup.blockers(setup.steps(in_setup))] == ["origin"]
+    blocked = client.post(_url(in_setup, "setup_finish"), {"action": "ready"})
+    assert "Class and origin" in str(next(iter(get_messages(blocked.wsgi_request))))
+    in_setup.refresh_from_db()
+    assert in_setup.setup_open
+
+
+@pytest.mark.story("U1140")
+def test_step_list_has_no_ready_row(login, player, in_setup):
+    _fill_origin(in_setup)
+    _fill_scores(in_setup)
+    assert "ready" not in [row.key for row in setup.steps(in_setup)]
+    html = login(player).get(setup.hub_url(in_setup)).content.decode()
+    steps_list = html[html.index('<ol class="wm-setup-steps">') : html.index("</ol>")]
+    assert f'href="{setup.hub_url(in_setup)}"' not in steps_list
+
+
+@pytest.mark.story("U1141")
+def test_finishing_with_open_steps_keeps_them_on_the_dashboard(login, player, in_setup):
+    _fill_origin(in_setup)
+    response = login(player).post(_url(in_setup, "setup_finish"), {"action": "ready"})
+    assert "Open steps stay on your dashboard." in str(
+        next(iter(get_messages(response.wsgi_request)))
+    )
+    in_setup.refresh_from_db()
+    assert not in_setup.setup_open
+    assert setup.progress(in_setup).left > 0

@@ -31,7 +31,8 @@ class SetupStep:
     done: bool
     optional: bool = False
     locked_reason: str = ""
-    counted: bool = True
+    skippable: bool = True
+    cost: str = ""
 
     @property
     def locked(self):
@@ -84,7 +85,12 @@ def _starting_steps(character: Character) -> list[SetupStep]:
     )
     rows = [
         SetupStep(
-            "gear", "Starting gear", equipment_url("starting_equipment:choices"), True, gear_done
+            "gear",
+            "Starting gear",
+            equipment_url("starting_equipment:choices"),
+            True,
+            gear_done,
+            cost="You start without the gear your class gives.",
         )
     ]
     if entitlement_for_level(template, starting_level_of(character)):
@@ -96,6 +102,7 @@ def _starting_steps(character: Character) -> list[SetupStep]:
                 equipment_url("starting_equipment:magic_step"),
                 True,
                 magic_done,
+                cost="You start without your starting magic items.",
                 locked_reason=(
                     "Claim your starting gear first."
                     if not magic_done and not magic_step_open(character, template)
@@ -107,7 +114,7 @@ def _starting_steps(character: Character) -> list[SetupStep]:
 
 
 def steps(character: Character, build: BuildState | None = None) -> list[SetupStep]:
-    """Return applicable steps in order, including the uncounted finish row."""
+    """Return the applicable steps in order."""
     if build is None:
         build = load_build(character)
 
@@ -117,7 +124,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
     hp_levels = hit_points.levels(character, build=build)
     spell_sources = casting.sources(character, build=build)
     rows = [
-        SetupStep("name", "Name", details, True, True),
+        SetupStep("name", "Name", details, True, True, skippable=False),
         SetupStep(
             "origin",
             "Class and origin",
@@ -127,6 +134,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
                 value.strip()
                 for value in (character.char_class, character.species, character.background)
             ),
+            skippable=False,
         ),
         *_starting_steps(character),
         SetupStep(
@@ -135,6 +143,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
             _character_url("character_build:abilities", character),
             True,
             all(getattr(character, ability) is not None for ability, _, _ in ABILITIES),
+            cost="Your sheet shows no ability scores, so its numbers are wrong.",
         ),
     ]
     # A saved parts-only pick keeps its step visible after the last pending choice is done.
@@ -146,6 +155,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
                 _character_url("character_build:choices_deck", character),
                 True,
                 not open_choices,
+                cost="Features and feats you did not pick do not apply.",
             )
         )
     if any(not row.first_level and row.die is not None for row in hp_levels):
@@ -156,6 +166,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
                 _character_url("character_build:hit_points", character),
                 True,
                 not any(row.pending for row in hp_levels),
+                cost="Your hit point total is not final.",
             )
         )
     if spell_sources:
@@ -167,6 +178,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
                 _character_url("spells:choose", character),
                 True,
                 not pick_service.missing(character, counts, build=build),
+                cost="You have not chosen all your spells.",
             )
         )
     rows.extend(
@@ -178,14 +190,6 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
                 True,
                 bool(character.description.strip()),
                 optional=True,
-            ),
-            SetupStep(
-                "ready",
-                "Ready to play",
-                hub_url(character),
-                True,
-                not character.setup_open,
-                counted=False,
             ),
         ]
     )
@@ -213,15 +217,24 @@ def progress(
 def progress_from_steps(rows: list[SetupStep], key: str | None = None) -> Progress:
     """Summarize an already loaded checklist."""
     step = _next(rows) if key is None else next((row for row in rows if row.key == key), None)
-    counted = [row for row in rows if row.counted]
-    position = next((i for i, row in enumerate(counted, 1) if row == step), None)
+    position = next((i for i, row in enumerate(rows, 1) if row == step), None)
     return Progress(
         position=position,
-        total=len(counted),
-        done=sum(row.done for row in counted),
-        left=sum(not row.optional and not row.done for row in counted),
+        total=len(rows),
+        done=sum(row.done for row in rows),
+        left=sum(not row.optional and not row.done for row in rows),
         step=step,
     )
+
+
+def blockers(rows: list[SetupStep]) -> list[SetupStep]:
+    """Return the open steps that stop "Ready to play"."""
+    return [row for row in rows if not row.done and not row.skippable]
+
+
+def still_open(rows: list[SetupStep]) -> list[SetupStep]:
+    """Return the open steps a player can leave for later, optional ones included."""
+    return [row for row in rows if not row.done and row.skippable]
 
 
 def next_step(character: Character, build: BuildState | None = None) -> SetupStep | None:
