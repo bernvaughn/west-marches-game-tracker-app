@@ -8,6 +8,19 @@
 
 <p>Coins in are coins that reach characters, such as awards, quest rewards and sales. Coins out are coins they spend or lose, such as shop purchases. Net is coins in minus coins out.</p>
 
+{% if advice %}
+{% for line in advice %}
+<div class="alert alert-warning mb-2" role="status">
+  {% if line.key == "downtime" %}
+  Downtime paid {{ line.downtime_gp }} gp per player; sessions paid {{ line.session_gp }} gp. <a href="{% url 'downtime:actions' club.slug %}">Review downtime actions</a>.
+  {% else %}
+  Players spent {{ line.percent }}% of what they earned. <a href="{% url 'shops:manage_list' club.slug %}">Shops</a> and <a href="{% url 'downtime:actions' club.slug %}">costly actions</a> give coins a use.
+  {% endif %}
+</div>
+{% endfor %}
+<p class="small text-muted">Based on the last four full weeks.</p>
+{% endif %}
+
 <nav aria-label="Range" class="mb-3 d-flex flex-wrap gap-2">
   {% for r in ranges %}
   <a href="?weeks={{ r }}" class="btn btn-sm {% if r == weeks %}btn-primary{% else %}btn-outline-primary{% endif %}"{% if r == weeks %} aria-current="page"{% endif %}>{{ r }} weeks</a>
