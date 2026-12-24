@@ -67,8 +67,20 @@ def active_template(club) -> StartingEquipmentTemplate | None:
     return StartingEquipmentTemplate.objects.filter(club=club, is_active=True).first()
 
 
+def starting_level_of(character):
+    """Return the level the character was made at, or its level before a play level-up."""
+    starting = getattr(character, "starting_level", None)
+    return starting if starting is not None else character.level
+
+
 @request_memo(
-    lambda character: ("magic_claim_done", character.pk, character.club_id, character.level)
+    lambda character: (
+        "magic_claim_done",
+        character.pk,
+        character.club_id,
+        character.level,
+        character.starting_level,
+    )
 )
 def magic_claim_done(character) -> bool:
     """Return True when the magic starting step is done for this character.
@@ -83,7 +95,7 @@ def magic_claim_done(character) -> bool:
         return not slots.filter(state=MagicStartingSlot.State.OPEN).exists()
 
     template = active_template(character.club_id)
-    entitlement = entitlement_for_level(template, character.level)
+    entitlement = entitlement_for_level(template, starting_level_of(character))
     return not entitlement
 
 
@@ -132,8 +144,8 @@ def ensure_slots(character, template: StartingEquipmentTemplate) -> list[MagicSt
         if existing:
             return existing
 
-        # Get entitlement for the character's current level
-        entitlement = entitlement_for_level(template, locked.level or 1)
+        # Get entitlement for the level the character was made at
+        entitlement = entitlement_for_level(template, starting_level_of(locked) or 1)
         if not entitlement:
             return []
 
