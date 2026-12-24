@@ -19,6 +19,13 @@ from character_options.srd import (
 ASI_FROM = ("origin", "general")
 
 
+def _train(*keys):
+    return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
+
+
+_TRAINING = {"Sorcerer": ("simple",), "Warlock": ("simple",), "Wizard": ("simple",)}
+
+
 def _table(columns, *rows):
     return {
         "columns": list(columns),
@@ -48,6 +55,7 @@ def _core(cls, die, saves, skills, weapons, armor):
         choice_count=2,
         choice_from=skills,
         class_role="first",
+        effects=_train(*_TRAINING[cls]),
     )
 
 
@@ -196,6 +204,7 @@ INVOCATION_OPTIONS = (
         "Level 5+ Warlock. In Dim Light or Darkness, cast Invisibility on yourself without a slot.",
     ),
     SrdOption("Otherworldly Leap", "Level 2+ Warlock. Cast Jump on yourself without a slot."),
+    # Not modelled: Pact of the Blade trains any pact weapon, so it adds no weapon_training.
     SrdOption(
         "Pact of the Blade",
         "Conjure or bond a pact weapon. Use Charisma for its attacks and change its damage "
