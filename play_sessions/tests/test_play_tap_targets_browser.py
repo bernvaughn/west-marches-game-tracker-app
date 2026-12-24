@@ -21,7 +21,7 @@ from play_sessions.models import (
 from play_sessions.tables import default_table
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.browser, pytest.mark.story("U1064")]
+pytestmark = [pytest.mark.browser, pytest.mark.story("U1065")]
 
 MIN = 43.5
 HEIGHTS = """sel => [...document.querySelectorAll(sel)]
