@@ -1,0 +1,3 @@
+summary = "A proposed quest now shows in plain words with Approve and Reject. The edit form opens from \"Edit before approving\"."
+audience = "admin"
+stories = ["U1136"]
