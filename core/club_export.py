@@ -79,6 +79,7 @@ POLICY = {
     "spells.FeatureSpell": Export(),
     "character_ac.AcChange": Export(),
     "character_ac.CharacterAc": Export(),
+    "character_ac.UnwornGearDismissal": Export(),
     "character_ac.WornItem": Export(),
     "character_build.CharacterChoice": Export(),
     "character_build.ClubAbilityRules": Export(),

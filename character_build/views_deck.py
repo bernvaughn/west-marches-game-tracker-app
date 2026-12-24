@@ -78,9 +78,11 @@ def _count_text(card):
         return "Done"
     if total == 0 and card.pending_parts:
         return "Choose the parts"
+    singular, plural = NOUNS.get(card.feature.choice_kind, ("option", "options"))
+    noun = singular if left == 1 else plural
     if left < total:
-        return f"Pick {left} more"
-    return f"Pick {left}"
+        return f"Pick {left} more {noun}"
+    return f"Pick {left} {noun}"
 
 
 def _change_picks(state, current):
@@ -387,7 +389,7 @@ def _render_hand(
         "position": position + 1,
         "total": len(cards),
         "segments": _segments(cards, position),
-        "legend": _count_text(current),
+        "legend": f"{current.feature.name}: {_count_text(current)}",
         "input_type": "radio" if open_count == 1 else "checkbox",
         "pick_count": min(open_count, len(options)),
         "hand_options": [(o, o.key in keys) for o in options],
@@ -579,13 +581,7 @@ def pick(request, club_slug, pk, feature_pk):
         return renderer(request, character, can_pick)
     if request.POST.get("change") == "1" and "preview" in request.POST:
         key = views_choices._parse_key(request.POST.get("preview"))
-        if key is None:
-            return views_choices._refuse(
-                request,
-                "That choice was not found. Open the choices page again and try once more.",
-                400,
-            )
-        if key[0] != feature_pk:
+        if key is None or key[0] != feature_pk:
             raise Http404
         return renderer(request, character, can_pick, posted=request.POST, previewing={key})
     for name in ("defer", "restore", "preview"):

@@ -306,3 +306,29 @@ def test_inbox_give_escape_closes_while_review_sends(transactional_db, live_serv
             )
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1068")
+@pytest.mark.parametrize("width", [1280, 390])
+def test_inbox_give_map_credit_reopens_after_close(transactional_db, live_server, width):
+    """Give map credit opens again after the first pop-up is closed."""
+    _seed_demo()
+    user = User.objects.get(email=DEMO_GM_EMAIL)
+    session_id = session_cookie(user)
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser, page = new_page(pw, live_server, session_id, width=width)
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
+            page.wait_for_load_state("networkidle")
+
+            for _ in range(2):
+                _click_give(page, '[aria-label="Give map credit"]')
+                page.wait_for_selector(MODAL, state="visible", timeout=5000)
+                page.keyboard.press("Escape")
+                _wait_for(page, MODAL_CLOSED)
+        finally:
+            browser.close()

@@ -47,7 +47,7 @@ document.addEventListener("DOMContentLoaded", function () {
   document.body.addEventListener("htmx:beforeSwap", function (evt) {
     var target = evt.detail.target;
     if (!closing || !target || !content.contains(target)) return;
-    var elt = evt.detail.elt || (evt.detail.requestConfig && evt.detail.requestConfig.elt);
+    var elt = evt.detail.requestConfig && evt.detail.requestConfig.elt;
     if (elt && (!elt.isConnected || modalEl.contains(elt))) evt.detail.shouldSwap = false;
   });
   modalEl.addEventListener("show.bs.modal", function () {

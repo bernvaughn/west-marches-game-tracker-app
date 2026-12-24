@@ -68,7 +68,7 @@
     <div class="d-flex align-items-center gap-3">{% include "components/portrait.html" with character=character size="lg" %}<h1 class="text-break">{{ character.name }}</h1></div>
     {% include "player_characters/characters/_life_badge.html" with character=character %}
     <p>{% if character.level %}Level {{ character.level }}{% else %}Level &mdash;{% endif %} {% explain "level" %}{% if character.char_class %} &middot; {{ character.class_summary }}{% if not character.class_option_id %} {% if custom_review.char_class == "pending" %}{% include "components/badge.html" with text="waiting for admin review" status="warning" %}{% else %}{% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% endif %}{% if character.species %} &middot; {{ character.species }}{% if not character.species_option_id %} {% if custom_review.species == "pending" %}{% include "components/badge.html" with text="waiting for admin review" status="warning" %}{% else %}{% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% endif %}{% if character.background %} &middot; {{ character.background }}{% if not character.background_option_id %} {% if custom_review.background == "pending" %}{% include "components/badge.html" with text="waiting for admin review" status="warning" %}{% else %}{% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% endif %}{% if character.pronouns %} &middot; {{ character.pronouns }}{% endif %}{% if character.alignment %} &middot; {{ character.alignment }}{% endif %}</p>
-    <p>Played by {{ owner_name }} &middot; {{ club.name }}</p>
+    <p>Played by {{ owner_name|default:character.owner.user }} &middot; {{ club.name }}</p>
   </header>
   {% flash_messages %}
   {% if can_view %}
@@ -86,6 +86,7 @@
     {% endif %}
     {% build_choices_notice character %}
 {% spell_picks_notice character %}
+    {% if unworn_gear %}{% include "character_ac/_unworn_notice.html" %}{% endif %}
     {% if can_claim_starting_equipment and not starting_items_marked %}
     <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="sheet-notice-starting-equipment" role="alert">
       <h2 class="wm-sheet-box-title" id="sheet-notice-starting-equipment">Starting equipment available</h2>

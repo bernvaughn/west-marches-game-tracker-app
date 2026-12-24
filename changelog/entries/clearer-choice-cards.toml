@@ -1,0 +1,3 @@
+summary = "Choice cards now say what you pick, such as 2 skills. Ability rows say First +1, Second +1, and show the result as you pick. The pick page has one Save button, and the preview works when you change a pick."
+audience = "everyone"
+stories = ["U1109", "U1110", "U1111", "U1112", "U1113"]

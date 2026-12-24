@@ -236,7 +236,7 @@ def test_parts_option_asks_for_parts_then_saves(club, hero, player, login):  # n
     assert resp.status_code == 400
     html = resp.content.decode()
     assert "Choose every part, then confirm." in html
-    assert "Part 1 of 2" in html and "Part 2 of 2" in html
+    assert "First +1" in html and "Second +1" in html
     assert not CharacterChoice.objects.exists()
     preview = client.post(url, {"preview": f"{feature.pk}-0", _field(feature): str(asi.pk)})
     assert preview.status_code == 200

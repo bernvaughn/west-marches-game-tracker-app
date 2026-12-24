@@ -102,7 +102,7 @@ def test_no_target_size_violation(width, scheme):
 @pytest.mark.parametrize("width", WIDTHS)
 def test_feature_help_line_starts_under_label(width):
     def body(page, base):
-        page.goto(f"{base}/c/demo/accounts/settings/", wait_until="networkidle")
+        page.goto(f"{base}/c/demo/accounts/settings/#features", wait_until="networkidle")
         info = page.evaluate(
             """() => {
               const help = document.querySelector('.wm-feature-hides');

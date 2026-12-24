@@ -8,7 +8,15 @@
 
   <div class="card wm-card">
     <div class="card-body">
+      {% if exception == "club_admin_only" %}
+      <p>Only club admins can open this page. Ask a club admin.</p>
+      {% elif exception == "game_master_only" %}
+      <p>Only game masters can open this page. Ask a game master.</p>
+      {% elif exception == "gm_or_admin_only" %}
+      <p>Only game masters and club admins can open this page.</p>
+      {% else %}
       <p>This page is for someone else, such as another player or a game master.</p>
+      {% endif %}
 
       <div class="d-flex flex-wrap gap-2">
         <a href="/" class="btn btn-primary">{% include "components/icon.html" with name="house" %} Back to home</a>
@@ -38,7 +46,7 @@
         {% endif %}
       </div>
 
-      {% if user.is_authenticated %}
+      {% if user.is_authenticated and exception != "club_admin_only" and exception != "game_master_only" and exception != "gm_or_admin_only" %}
       <p class="mb-0 mt-3">If you think you need this page, ask your game master.</p>
       {% endif %}
     </div>

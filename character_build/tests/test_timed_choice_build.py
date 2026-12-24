@@ -77,8 +77,7 @@ def test_timed_option_line_fits_sheet(character, player, login, timed_feature, l
         page.context.add_cookies(
             [{"name": "sessionid", "value": session_id, "url": live_server.url}]
         )
-        assert page.goto(url).ok
-        page.get_by_role("tab", name="Features", exact=True).click()
+        assert page.goto(url + "?tab=features").ok
         line = page.get_by_text("Chosen at each use: Radiant Soul, Heavenly Wings.", exact=True)
         assert line.is_visible()
         assert line.evaluate(

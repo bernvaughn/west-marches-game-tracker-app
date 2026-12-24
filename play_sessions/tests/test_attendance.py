@@ -592,7 +592,7 @@ def test_bringing_view_removed_on_confirm(client):
     attend_url = reverse(
         "play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk}
     )
-    client.post(attend_url, {})
+    client.post(attend_url, {"confirm_empty": "1"})
     assert AttendanceHint.objects.filter(session=session).count() == 0
 
 

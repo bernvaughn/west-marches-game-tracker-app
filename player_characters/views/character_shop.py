@@ -22,4 +22,5 @@ def shop_toggle(request, club_slug, pk):
         f"{character.name}'s shop is {'open' if character.shop_open else 'closed'}.",
     )
     sheet = redirect("characters:detail", club_slug=club_slug, pk=character.pk)
-    return htmx_or_redirect(request, sheet.url)
+    sheet_url = sheet.url + "?tab=inventory#sheet-inventory"
+    return htmx_or_redirect(request, sheet_url)
