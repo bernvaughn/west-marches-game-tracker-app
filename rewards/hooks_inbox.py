@@ -5,7 +5,6 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from accounts.models import Message
-from accounts.permissions import is_club_admin, is_game_master
 from accounts.review_inbox import (
     ALREADY_DECIDED,
     NOT_FOUND,
@@ -22,21 +21,20 @@ KEY = "reward_requests"
 
 
 def _is_admin(request):
-    return bool(request.user.is_superuser or is_club_admin(request.user, request.club))
+    member = getattr(request, "membership", None)
+    return bool(request.user.is_superuser or (member and member.is_club_admin))
 
 
 def _can_see_any(request):
-    club = getattr(request, "club", None)
-    if club is None:
+    if getattr(request, "club", None) is None:
         return False
-    return bool(_is_admin(request) or is_game_master(request.user, club))
+    member = getattr(request, "membership", None)
+    return bool(_is_admin(request) or (member and member.is_game_master))
 
 
 def visible_requests(request):
     """Open requests the viewer answers. Mirrors `can_finalize_table` for a seat's table."""
-    qs = RewardRequest.objects.filter(
-        club=request.club, message__status=Message.Status.OPEN
-    ).select_related("message__sender__user", "character", "session__club")
+    qs = RewardRequest.objects.filter(club=request.club, message__status=Message.Status.OPEN)
     if not _can_see_any(request):
         return qs.none()
     if _is_admin(request):
@@ -51,6 +49,10 @@ def visible_requests(request):
         | (Q(table__gm_is_guest=True) & ~Q(table__gm=user))
     )
     return qs.filter(Q(session__isnull=True) | Exists(seat))
+
+
+def _loaded(qs):
+    return qs.select_related("message__sender__user", "character", "session__club")
 
 
 def back_url(request):
@@ -91,11 +93,11 @@ class RewardRequestSource:
                 quick_approve=False,
                 quick_reject=False,
             )
-            for req in visible_requests(request).order_by("message__created", "pk")
+            for req in _loaded(visible_requests(request)).order_by("message__created", "pk")
         ]
 
     def preview(self, request, item_key):
-        req = visible_requests(request).filter(pk=_pk(item_key)).first()
+        req = _loaded(visible_requests(request)).filter(pk=_pk(item_key)).first()
         if req is None:
             raise InboxDecisionError(NOT_FOUND)
         context = {
