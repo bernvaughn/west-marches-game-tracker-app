@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from character_options import rules
 from core.formatting import MINUS, format_modifier
+from items import weapons
 
 EFFECTS_MAX = 8
 VALUE_MIN = -20
@@ -165,6 +166,25 @@ register_target(
     "resistance", "Damage resistance", keys=rules.DAMAGE_TYPE_KEYS, key_labels=rules.DAMAGE_TYPES
 )
 register_target("temp_hp", "Temp HP")
+register_target(
+    "attack",
+    "Weapon attack",
+    keys={"melee", "ranged"},
+    key_labels={"melee": "Melee weapon attacks", "ranged": "Ranged weapon attacks"},
+)
+_WEAPON_TRAINING_LABELS = {
+    "simple": "Simple weapons",
+    "martial": "Martial weapons",
+    "martial_light": "Martial weapons with Light",
+    "martial_finesse_or_light": "Martial weapons with Finesse or Light",
+    **{weapons.name_key(name): name for name in weapons.WEAPON_NAMES},
+}
+register_target(
+    "weapon_training",
+    "Weapon proficiency",
+    keys=_WEAPON_TRAINING_LABELS,
+    key_labels=_WEAPON_TRAINING_LABELS,
+)
 _TEMP_HP_AMOUNTS = frozenset({"fixed", "proficiency_times"})
 _AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod", "flat_base"})
 _AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield"})
@@ -244,6 +264,9 @@ def effect_errors(effects, *, source_kind, choice_kind="", state_name=""):
     return errors
 
 
+_WEAPON_TARGETS = frozenset({"attack", "weapon_training"})
+
+
 def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""):
     if not isinstance(effect, dict):
         return ["Not a valid effect."]
@@ -289,6 +312,12 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
             )
     if target is not None and target.key == "spellcasting" and condition != "always":
         errors.append("Spellcasting always applies.")
+    if target is not None and target.key in _WEAPON_TARGETS:
+        if condition != "always":
+            errors.append("A weapon effect always applies.")
+        wanted = "fixed" if target.key == "attack" else "proficient"
+        if amount is not None and amount != wanted:
+            errors.append(f"A {target.label.lower()} effect takes the amount {wanted}.")
     if target is not None and target.key == "resistance" and condition != "always":
         errors.append("Damage resistance always applies.")
     if target is not None and target.key == "temp_hp":
@@ -321,7 +350,9 @@ def _key_errors(effect, target, key, choice_kind):
     if not isinstance(key, str):
         return ["The key is not valid."]
     if key == CHOICE:
-        if not target.keys:
+        if target.key in _WEAPON_TARGETS:
+            errors.append("A weapon effect cannot be a player choice.")
+        elif not target.keys:
             errors.append("This target has no choice.")
         elif choice_kind:
             errors.append("A feature with a choice cannot also hold a player choice.")
@@ -411,8 +442,10 @@ def _amount_errors(effect, amount, target, condition="always"):
             errors.append("Caster types are only for spellcasting.")
         if target_key == "spellcasting" and amount not in CASTER_KEYS:
             errors.append("Spellcasting takes a caster type.")
-        if amount == "proficient" and target_key not in ("skill", "save"):
-            errors.append("Proficiency is only for a skill or a saving throw.")
+        if amount == "proficient" and target_key not in ("skill", "save", "weapon_training"):
+            errors.append(
+                "Proficiency is only for a skill or a saving throw, or for weapon training."
+            )
         if amount == "expertise" and target_key != "skill":
             errors.append("Expertise is only for a skill.")
         if amount == "advantage" and target_key == "save" and condition != "while_on":
@@ -470,6 +503,10 @@ def _describe_plain(effect, target, amount, value):
         return f"Temp HP {_temp_hp_text(amount, value)}"
     if target.key == "spellcasting":
         return f"Spellcasting ability {subject}, {_CASTER_TEXT.get(amount, amount)}"
+    if target.key == "weapon_training":
+        return f"Proficiency with {subject}"
+    if target.key == "attack":
+        return f"{format_modifier(value)} to {subject}"
     if amount == "proficient":
         return f"Proficiency in {subject}"
     if amount == "expertise":

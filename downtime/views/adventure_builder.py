@@ -215,6 +215,7 @@ class AdventureDraft:
                         "Someone changed the saved adventure. Discard this draft to reload it."
                     )
                 save_tree(action, self.tree)
+                DowntimeAction.objects.filter(pk=action.pk).update(is_starter=False)
         except ValidationError as error:
             self.problems = [line for message in error.messages for line in message.splitlines()]
             return None

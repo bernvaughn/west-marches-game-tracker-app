@@ -232,7 +232,7 @@ class WrapupForm(forms.Form):
             fresh = WrapupRow(row.character, row.player_name, self)
             fresh.not_yes = row.not_yes
             rebuilt.append(fresh)
-        self.rows = rebuilt
+        self.rows = sorted(rebuilt, key=lambda row: row.character.pk not in played)
 
     def clean(self):
         cleaned = super().clean()

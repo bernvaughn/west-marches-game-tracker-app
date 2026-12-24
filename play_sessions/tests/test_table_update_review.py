@@ -367,3 +367,9 @@ def test_review_lists_a_character_who_cannot_be_applied(club, game_master, login
     assert f'data-wrapup-row="{silent.pk}"' not in body
     assert "Silent has died since the update was sent." in body
     assert response.context["skipped"] == [("Silent", "has died since the update was sent")]
+
+
+def test_proposed_characters_render_first(club, game_master, login, update, chars):
+    body = login(game_master).get(url(club, update)).content.decode()
+    assert body.index("Aria") < body.index("Gus")
+    assert 'data-wm-short="Approve"' in body

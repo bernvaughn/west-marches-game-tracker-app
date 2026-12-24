@@ -228,3 +228,40 @@ def test_session_page_header_button_uses_own_table(club, session, game_master, l
     table = _named_table(session, game_master)
     html = _detail(login(game_master), club, session).content.decode()
     assert f"wrap-up/?table={table.pk}" in html
+
+
+def _guest_table_update(club, session, game_master, guest_user):
+    table = SessionTable.objects.create(
+        session=session, gm=guest_user, gm_is_guest=True, name="Cellar"
+    )
+    update = TableUpdate.objects.create(
+        table=table,
+        source=TableUpdate.Source.GUEST,
+        proposed_by=guest_user,
+        status=TableUpdate.Status.PENDING,
+    )
+    review = reverse("play_sessions:table_update", args=[club.slug, session.pk, update.pk])
+    return table, review
+
+
+def test_waiting_table_links_gm_to_review(club, session, game_master, other_gm, login):
+    _, review = _guest_table_update(club, session, game_master, other_gm)
+    html = _detail(login(game_master), club, session).content.decode()
+    assert "Ready to review" in html
+    assert "Review update" in html
+    assert review in html
+
+
+def test_waiting_table_sender_sees_another_gm(club, session, game_master, other_gm, login):
+    _, review = _guest_table_update(club, session, game_master, other_gm)
+    html = _detail(login(other_gm), club, session).content.decode()
+    assert "Waiting for another GM" in html
+    assert review not in html
+
+
+def test_waiting_table_bystander_keeps_old_label(
+    club, session, game_master, other_gm, player, login
+):
+    _guest_table_update(club, session, game_master, other_gm)
+    html = _detail(login(player), club, session).content.decode()
+    assert "Waiting for a GM" in html
