@@ -565,6 +565,7 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "player_items:dismiss_all_notices": "POST only; dismisses many notices.",
     "rewards:reward_moment": "Needs a notice linked to a reward grant; the dashboard shows it.",
     "spell_admin:turn_off": "POST only.",
     "spell_admin:turn_on": "POST only.",

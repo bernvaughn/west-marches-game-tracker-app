@@ -4,7 +4,7 @@ from .merge import (
     merge_form,
     suggest_matches_view,
 )
-from .notices import dismiss_notice
+from .notices import dismiss_all_notices, dismiss_notice
 
 __all__ = [
     "add_entry",
@@ -14,4 +14,5 @@ __all__ = [
     "merge_confirm",
     "suggest_matches_view",
     "dismiss_notice",
+    "dismiss_all_notices",
 ]
