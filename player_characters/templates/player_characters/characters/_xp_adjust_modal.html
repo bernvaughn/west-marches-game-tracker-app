@@ -63,11 +63,11 @@
 {% if history %}
 <ul class="list-unstyled mb-0">
   {% for change in history %}
-  <li>{{ change.created|date:"d M Y" }}, {{ change.added_by|default:"Unknown" }}: {% if change.amount > 0 %}+{% endif %}{{ change.amount|intcomma }} XP{% if change.note %}. {{ change.note }}{% endif %}</li>
+  <li>{{ change.created|date:"j M Y" }}, {{ change.added_by|default:"Unknown" }}: {% if change.amount > 0 %}+{% endif %}{{ change.amount|intcomma }} XP{% if change.note %}. {{ change.note }}{% endif %}</li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="form-text mb-0">No changes yet.</p>
+{% include "components/empty_state.html" with text="No changes yet." compact=True %}
 {% endif %}
 {% endblock %}
 {% block footer %}
