@@ -490,6 +490,15 @@ class Message(models.Model):
     kind = models.CharField(max_length=20, choices=Kind, default=Kind.MESSAGE)
     status = models.CharField(max_length=10, choices=Status, default=Status.OPEN)
     created = models.DateTimeField(auto_now_add=True)
+    reply = models.TextField(blank=True, default="", db_default="")
+    replied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="message_replies",
+    )
+    replied_at = models.DateTimeField(null=True, blank=True)
 
     objects = ClubScopedManager()
 

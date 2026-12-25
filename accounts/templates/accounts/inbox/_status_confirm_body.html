@@ -4,3 +4,10 @@
 <input type="hidden" name="status" value="{{ status }}">
 <p>{{ action }}: the message from <strong>{{ msg.sender.user.display_name }}</strong>?</p>
 <p class="text-muted mb-0">{{ msg.body|truncatechars:80 }}</p>
+{% if reply_form %}
+<div class="mt-3">
+  <label class="form-label" for="{{ reply_form.reply.id_for_label }}">{{ reply_form.reply.label }}</label>
+  {{ reply_form.reply }}
+  <div class="form-text">The player sees the reply on the message and gets a notice. Leave it empty to send no reply.</div>
+</div>
+{% endif %}

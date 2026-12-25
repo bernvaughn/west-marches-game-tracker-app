@@ -84,7 +84,7 @@ class MessageAdmin(admin.ModelAdmin):
     list_display = ["id", "club", "sender", "character", "kind", "status", "created"]
     list_filter = ["club", "kind", "status"]
     search_fields = ["body", "sender__user__email", "character__name"]
-    autocomplete_fields = ["club", "sender", "character"]
+    autocomplete_fields = ["club", "sender", "character", "replied_by"]
     date_hierarchy = "created"
     ordering = ["-created"]
 

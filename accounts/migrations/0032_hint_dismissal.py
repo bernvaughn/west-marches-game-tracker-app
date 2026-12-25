@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('accounts', '0030_club_starting_level_notice'),
+        ('accounts', '0031_message_reply'),
         ('player_characters', '0030_character_starting_level'),
     ]
 
