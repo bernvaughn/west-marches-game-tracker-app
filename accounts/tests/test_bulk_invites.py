@@ -65,6 +65,10 @@ def test_tick_on_queues_link_wording(club, club_admin, login):
     body = _post(login(club_admin), club, "solo@x.com", link=True).content.decode()
     assert "Sign-in link queued for solo@x.com." in body
     assert EmailMessage.objects.filter(to_address="solo@x.com").exists()
+    user = User.objects.get(email="solo@x.com")
+    assert not user.has_usable_password()
+    assert user.temporary_password_expires_at is None
+    assert "Copy any temporary password" not in body
 
 
 @pytest.mark.story("U1351")
