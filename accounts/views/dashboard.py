@@ -29,7 +29,7 @@ from player_characters.sheet import xp_progress
 
 # Providers whose cards lead the dashboard, after the character card and before
 # the awards. Kept in display order; the rest keep their provider order in the grid.
-LEAD_PROVIDER_KEYS = ("ready", "next_session")
+LEAD_PROVIDER_KEYS = ("ready", "saving", "next_session")
 
 
 def _with_classes(character):
