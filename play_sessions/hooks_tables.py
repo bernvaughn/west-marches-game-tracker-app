@@ -83,9 +83,13 @@ def _context_fn(request, session):
             for t in all_tables
             if not (tables.is_idle_default(t, all_tables) and not can_run_table(request.user, t))
         ]
+    seating_url = None
+    if named and not session.cancelled and core.can_manage_sessions(request.user, request.club):
+        seating_url = reverse("play_sessions:seating", args=[request.club.slug, session.pk])
     return {
         "tables_section": {
             "named": named,
+            "seating_url": seating_url,
             "rows": rows,
             "can_add": can_add,
             "add_form": AddTableForm(session=session, user=request.user),
