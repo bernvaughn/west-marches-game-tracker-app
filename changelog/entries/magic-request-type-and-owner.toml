@@ -1,3 +1,3 @@
 summary = "A player can pick a magic item type when they request an item. When a club admin approves it, they choose whether it is only for that character or offered to every new character."
 audience = "everyone"
-stories = ["U1469"]
+stories = ["U1513"]
