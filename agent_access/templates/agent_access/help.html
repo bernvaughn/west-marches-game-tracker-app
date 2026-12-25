@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}How agent connections work{% endblock %}
+{% block content %}
+{% url 'agent_access:connections' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to connections" %}
+{% include "components/page_header.html" with title="How agent connections work" subtitle="What a connection is, what an agent can do, and what to do when it fails." %}
+
+{% include "components/card_open.html" with title="What a connection is" %}
+  <p>A connection is a token. An assistant app uses it to reach this club's tools, as the game master who made it.</p>
+  <p class="mb-0">Each club has its own address: <code class="text-break">{{ mcp_url }}</code>. Set-up steps are on the <a href="{% url 'agent_access:connections' club.slug %}">connections page</a>.</p>
+{% include "components/card_close.html" %}
+
+{% include "components/card_open.html" with title="What an agent can and cannot do" %}
+  <ul class="mb-0">
+    <li>An agent can read club data that the token's owner can see.</li>
+    <li>An agent can propose new items, changes and ledger batches.</li>
+    <li>Nothing counts until a person approves it on the review pages.</li>
+    <li>An agent cannot approve its own proposals.</li>
+  </ul>
+{% include "components/card_close.html" %}
+
+{% include "components/card_open.html" with title="How to revoke a connection" %}
+  <p>Open the <a href="{% url 'agent_access:connections' club.slug %}">connections page</a> and press Revoke on the token. It stops working at once.</p>
+  <p class="mb-0">A club admin can revoke any live token in the club. A token also stops working when it expires.</p>
+{% include "components/card_close.html" %}
+
+{% include "components/card_open.html" with title="When it fails" %}
+  <ul class="mb-0">
+    <li>Check that the address is the address of this club.</li>
+    <li>Check that the token is not revoked or expired. The connections page shows the status.</li>
+    <li>A "401" error means the token is missing or wrong. Paste it again, with no extra spaces.</li>
+    <li>If you lost the token, make a new one. A token is shown only once.</li>
+  </ul>
+{% include "components/card_close.html" %}
+{% endblock %}

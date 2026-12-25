@@ -1,0 +1,12 @@
+{% autoescape off %}
+{{ asker_name }}{% if asker_email != asker_name %} ({{ asker_email }}){% endif %} asked to join {{ club.name }} on Downtime Market. Approve or decline the request on the Invites page.
+
+See who is waiting: {{ requests_url }}
+
+{{ extra_text }}
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}
