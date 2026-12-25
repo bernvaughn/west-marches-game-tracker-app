@@ -286,3 +286,29 @@ def test_add_form_allows_stacked_item_again(club_admin_client, club, shop, arrow
     form = r.context["form"]
     # Arrows should still be in the queryset
     assert arrows in form.fields["item"].queryset
+
+
+@pytest.mark.story("U1422")
+def test_edit_page_shows_starter_badge_and_save_clears_it(club_admin_client, club, shop):
+    shop.is_starter = True
+    shop.save()
+    url = u("manage_edit", club, shop.pk)
+    assert "Starter" in club_admin_client.get(url).content.decode()
+    r = club_admin_client.post(
+        url,
+        {
+            "name": "Lantern",
+            "description": "",
+            "keeper_name": "Marta",
+            "keeper_description": "",
+            "sell_percent": 100,
+            "buy_percent": 50,
+            "color": "parchment",
+            "silhouette": shop.silhouette,
+            "symbol": shop.symbol,
+            "buy_mode": "everything",
+        },
+    )
+    assert r.status_code == 302
+    shop.refresh_from_db()
+    assert shop.is_starter is False

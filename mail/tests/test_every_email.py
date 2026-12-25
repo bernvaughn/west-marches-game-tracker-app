@@ -73,9 +73,11 @@ def _cancel(w):
 
 
 def _change(w):
-    from mail.builders_sessions import build_changed
+    from mail.builders_sessions import OldSession, build_changed
 
-    return build_changed(w.club, w.session, START - timedelta(days=1), START, membership=w.mem_ms)
+    return build_changed(
+        w.club, w.session, OldSession(START - timedelta(days=1), None, ""), membership=w.mem_ms
+    )
 
 
 def _digest(w):

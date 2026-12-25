@@ -161,6 +161,7 @@ POLICY = {
     "downtime.DowntimePointEntry": Export(),
     "downtime.DowntimePointRequest": Export(),
     "downtime.DowntimeResult": Export(),
+    "downtime.SavingGoal": Export(),
     "goals.ClubGoal": Export(),
     "goals.GoalGift": Export(),
     "goals.GoalGiftItem": Export(),

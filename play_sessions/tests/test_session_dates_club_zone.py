@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 
 from accounts.models import Club, Membership
-from mail.builders_sessions import build_cancelled, build_changed, build_reminder
+from mail.builders_sessions import OldSession, build_cancelled, build_changed, build_reminder
 from mail.tokens import issue
 from play_sessions.models import PlaySession
 
@@ -83,7 +83,7 @@ def test_new_york_evening_session_shows_local_day(
     emails = [
         build_reminder(club, session, 1, gm_membership),
         build_cancelled(club, session),
-        build_changed(club, session, old_start, session.starts_at),
+        build_changed(club, session, OldSession(old_start, session.ends_at, session.location)),
     ]
     for _subject, text, html in emails:
         assert right in text + html
