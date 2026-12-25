@@ -109,7 +109,7 @@ def _newsletter(w):
 def _newsletter_reminder(w):
     from newsletter.builders_reminder import build_reminder_email
 
-    return build_reminder_email(w.session)
+    return build_reminder_email(w.session, w.gm_ms)
 
 
 def _reward_request(w):
@@ -268,7 +268,7 @@ CASES = [
     ("email_change:confirm", _confirm_email, False),
     ("email_change:notice", _email_changed_notice, False),
     ("newsletter", _newsletter, True),
-    ("newsletter_reminder", _newsletter_reminder, False),
+    ("newsletter_reminder", _newsletter_reminder, True),
     ("club_transfer", _club_transfer, False),
     ("calendar_reset", _calendar_reset, False),
     ("reward_request", _reward_request, True),
