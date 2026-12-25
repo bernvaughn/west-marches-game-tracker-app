@@ -20,7 +20,7 @@ class RumourForm(forms.ModelForm):
         model = Rumour
         fields = ["text", "location", "quest"]
         labels = {
-            "text": "Rumour",
+            "text": "Rumor",
             "location": "Map location (optional)",
             "quest": "Quest (optional)",
         }
