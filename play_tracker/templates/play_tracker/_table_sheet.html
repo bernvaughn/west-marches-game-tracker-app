@@ -16,7 +16,7 @@
       <section class="wm-ts-block wm-ts-reference">
         <h3>Numbers</h3>
         <ul class="wm-ts-numbers">
-          <li><span>AC {% explain "ac" %}</span> <strong>{{ ref.ac|default_if_none:"—" }}</strong></li>
+          <li><span>AC {% explain "ac" %}</span> <strong>{{ ref.ac|default_if_none:"—" }}</strong>{% if ref.no_armour_worn %} <small>(no armor worn)</small>{% endif %}</li>
           <li><span>Initiative {% explain "initiative" %}</span> <strong>{{ ref.initiative }}</strong></li>
           <li><span>Proficiency {% explain "proficiency_bonus" %}</span> <strong>{{ sheet.proficiency|default_if_none:"—" }}</strong></li>
           <li><span>Passive Perception {% explain "passive_perception" %}</span> <strong>{{ ref.passive_perception|default_if_none:"—" }}</strong></li>
