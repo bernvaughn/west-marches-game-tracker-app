@@ -30,6 +30,7 @@ from sandbox.conf import demo_mode
 from .. import activity, bulk_invites, invites
 from ..forms.people import BulkInviteForm, DeactivateForm, RolesForm, WhitelistForm
 from ..htmx import hx_response, is_htmx, render_modal_or_page
+from ..memberships import deactivate_membership
 from ..models import Membership, User
 from ..passwords import (
     TEMPORARY_PASSWORD_TTL,
@@ -342,25 +343,6 @@ def send_offer_email(request, offer):
             "Could not send notification: "
             f"{result.message.last_error if result.message else 'Email is disabled'}.",
         )
-
-
-def deactivate_membership(club, membership, *, by, reason, note=""):
-    """End a membership and clear its roles. Return an error text, or None when it worked."""
-    with transaction.atomic():
-        current = Membership.objects.current().select_for_update().filter(club=club)
-        admins = {m.pk for m in current if m.is_club_admin}
-        if admins == {membership.pk}:
-            return "This club needs at least one club admin."
-        current.filter(pk=membership.pk).update(
-            deactivated_at=timezone.now(),
-            deactivated_by=by,
-            deactivated_reason=reason,
-            deactivated_note=note,
-            is_club_admin=False,
-            is_game_master=False,
-        )
-        revoke_for_user_in_club(membership.user, club, "membership_deactivated")
-    return None
 
 
 def _bulk_invite(request):

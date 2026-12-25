@@ -980,8 +980,8 @@ def test_change_email_contains_old_and_new_times():
     payload = message.payload
 
     text = payload.text
-    assert "Old date" in text
-    assert "New date" in text
+    assert "Start changed from" in text
+    assert "Date: " in text
 
 
 # --- Answer awareness tests ---
@@ -1605,8 +1605,8 @@ def test_change_end_time_on_same_line_in_text():
     text = msg.payload.text
 
     lines = text.split("\n")
-    # New date line should have end time on same line
-    new_date_lines = [line for line in lines if line.startswith("New date:")]
+    # The date line should have the end time on the same line
+    new_date_lines = [line for line in lines if line.startswith("Date:")]
     assert len(new_date_lines) == 1
     new_date_line = new_date_lines[0]
     assert "at" in new_date_line
