@@ -1,0 +1,3 @@
+summary = "When you create a club, you can pick the owner's plan on the form, and Plus starter content appears at once."
+audience = "admin"
+stories = ["U1380", "U1381", "U1382", "U1383"]

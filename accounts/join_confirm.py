@@ -47,6 +47,7 @@ def send_confirm(request, user, link):
         "subject": "Confirm your email",
         "user": user,
         "club": link.club,
+        "auto_approve": link.auto_approve,
         "confirm_url": request.build_absolute_uri(reverse("join_confirm", args=[raw])),
         "detail_rows": [{"label": "Club", "value": link.club.name}],
     }
@@ -112,6 +113,7 @@ def email_approved(request, jr):
             {
                 "subject": f"You joined {club.name}",
                 "club": club,
+                "by_admin": jr.decided_by_id is not None,
                 "club_url": request.build_absolute_uri(reverse("club_home", args=[club.slug])),
             },
             club,
