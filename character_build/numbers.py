@@ -291,6 +291,16 @@ def _save(ctx, key):
     return mod + (ctx.bonus if key in profs.saves else 0), "Modifier and proficiency"
 
 
+def _speed(ctx, key):
+    species = getattr(ctx.character, "species_option", None)
+    if species is None:
+        return Base(None, "Species", detail="Choose a species to see a speed.")
+    label = f"Species: {species.name}"
+    if species.speed is None:
+        return Base(None, label, detail="The club has not set a speed for this species.")
+    return Base(species.speed, label)
+
+
 def _stored(field):
     def provider(ctx, key):
         return getattr(ctx.character, field), BY_HAND
@@ -305,6 +315,7 @@ register_base("passive_perception", _passive_perception, kind=COMPUTED)
 register_base("initiative", _initiative, kind=COMPUTED)
 register_base("skill", _skill, kind=COMPUTED)
 register_base("save", _save, kind=COMPUTED)
+register_base("speed", _speed, kind=COMPUTED)
 
 
 def _number_label(target, key, labels=None):
