@@ -1,0 +1,3 @@
+summary = "A downtime action can now have a per-week limit. Set it on the action form, and a character at the limit sees \"Done this week\" until Monday."
+audience = "gm"
+stories = ["U1270", "U1271", "U1272", "U1273", "U1274"]

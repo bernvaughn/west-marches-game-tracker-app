@@ -91,6 +91,12 @@ class DowntimeAction(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     cost = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    per_week_limit = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Leave empty for no limit.",
+    )
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     building = models.CharField(max_length=24, choices=Building.choices, default=Building.INN)
@@ -107,6 +113,10 @@ class DowntimeAction(models.Model):
         ordering = ["name"]
         constraints = [
             models.CheckConstraint(condition=Q(cost__gte=1), name="downtime_action_cost_min"),
+            models.CheckConstraint(
+                condition=Q(per_week_limit__isnull=True) | Q(per_week_limit__gte=1),
+                name="downtime_action_per_week_limit_min",
+            ),
         ]
 
     def __str__(self):
