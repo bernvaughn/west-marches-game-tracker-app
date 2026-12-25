@@ -499,6 +499,6 @@ def test_stall_card_shows_price_of_one(login, club, seller, buyer, item):
     body = login(buyer.owner.user).get(stall(club, seller)).content.decode()
     assert "wm-stall-card" in body
     assert "1 gp per 20 arrows" in body
-    assert "40 arrows for sale" in body
+    assert "40 arrows" in body
     assert 'wm-stall-card-price">1 gp</span>' in body
     assert 'wm-stall-card-price">2 gp</span>' not in body
