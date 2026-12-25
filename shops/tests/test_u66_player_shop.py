@@ -307,8 +307,8 @@ def test_sheet_shows_switch_off_by_default(login, club, character, player):
         .get(reverse("characters:detail", args=[club.slug, character.pk]))
         .content.decode()
     )
-    assert "Sell my junk in my shop" in body
-    assert "Listed in your shop" not in body
+    assert "Open my stall" in body
+    assert "For sale in your stall" not in body
 
 
 @pytest.mark.parametrize("who", ["player", "game_master", "club_admin"])
@@ -330,7 +330,7 @@ def test_other_player_cannot_flip_or_see(login, club, character, other_player):
     assert not character.shop_open
     url = reverse("characters:detail", args=[club.slug, character.pk])
     body = c.get(url).content.decode()
-    assert "Sell my junk in my shop" not in body
+    assert "Open my stall" not in body
 
 
 def test_toggle_get_405(login, club, character, player):
@@ -359,8 +359,8 @@ def test_sheet_shows_listed_line_when_on(login, club, seller, player):
         .get(reverse("characters:detail", args=[club.slug, seller.pk]))
         .content.decode()
     )
-    assert "Listed in your shop" in body
-    assert "3 items" in body
+    assert "For sale in your stall" in body
+    assert "1 item<" in body
     assert stall(club, seller) in body
 
 
