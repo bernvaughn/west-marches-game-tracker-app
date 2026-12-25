@@ -271,9 +271,9 @@ def test_view_seeds_club_creates_item_tags(site_admin, login):
 
 
 def test_seed_new_club_item_count_matches_docs(club):
-    """README.md and docs/DATA_MODEL.md say "about 175 items". Update them if this fails."""
+    """docs/DATA_MODEL.md says "about 190 items". Update it if this fails."""
     seed_new_club(club)
-    assert 150 <= Item.objects.filter(club=club).count() <= 190
+    assert 180 <= Item.objects.filter(club=club).count() <= 210
 
 
 def test_new_club_has_choice_groups():
@@ -476,6 +476,43 @@ def test_seed_srd_armor_failure_rolls_back_club(club, monkeypatch):
         raise StartingEquipmentSeedError("armor failed")
 
     monkeypatch.setattr("accounts.club_seeding.seed_srd_armor", boom)
+    with pytest.raises(StartingEquipmentSeedError):
+        with transaction.atomic():
+            seed_new_club(club)
+    assert Species.objects.filter(club=club).count() == 0
+    assert Item.objects.filter(club=club).count() == 0
+
+
+def test_new_club_has_srd_spells_weapons_magic_and_award_points(club):
+    from play_sessions.models import SessionSettings
+    from spells.models import Spell
+
+    seed_new_club(club)
+    assert Spell.objects.filter(club=club).count() == 339
+    longsword = Item.objects.get(club=club, name="Longsword")
+    assert longsword.damage_dice == "1d8"
+    assert longsword.mastery
+    assert Item.objects.filter(club=club, name="Potion of Healing").exists()
+    assert SessionSettings.objects.get(club=club).award_points == 5
+
+
+def test_second_seed_adds_no_spells(club):
+    from spells.models import Spell
+
+    seed_new_club(club)
+    count = Spell.objects.filter(club=club).count()
+    seed_new_club(club)
+    assert Spell.objects.filter(club=club).count() == count
+
+
+@pytest.mark.parametrize("name", ["seed_srd_spells", "seed_srd_weapons", "seed_srd_common_magic"])
+def test_srd_seeder_failure_rolls_back_club(club, monkeypatch, name):
+    """A failure in each SRD seeder rolls back the whole club seeding."""
+
+    def boom(club, **kwargs):
+        raise StartingEquipmentSeedError("seeder failed")
+
+    monkeypatch.setattr(f"accounts.club_seeding.{name}", boom)
     with pytest.raises(StartingEquipmentSeedError):
         with transaction.atomic():
             seed_new_club(club)

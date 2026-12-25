@@ -847,9 +847,12 @@ def test_no_deactivated_member_in_demo_mode(settings):
 
 
 def _row_counts():
-    from accounts.models import NavPin
+    from accounts.models import ClubInviteLink, NavPin
     from character_ac.models import AcChange, WornItem
-    from character_build.models import NumberAdjustment, ProficiencyMark
+    from character_build.models import HitPointLevel, NumberAdjustment, ProficiencyMark
+    from downtime.models import SavingGoal
+    from play_sessions.models import SessionTable, TableUpdate
+    from play_tracker.models import PlayCopy
     from player_characters.models import CharacterAddedClass
     from shops.models import ShopBuyEntry, ShopBuyTagEntry, ShopEnchantment
 
@@ -866,6 +869,12 @@ def _row_counts():
             ShopBuyTagEntry,
             ShopEnchantment,
             LedgerEntry,
+            PlayCopy,
+            TableUpdate,
+            SessionTable,
+            HitPointLevel,
+            SavingGoal,
+            ClubInviteLink,
         )
     ]
 
@@ -941,3 +950,64 @@ def test_seed_demo_twice_keeps_new_rows():
     assert all(first)
     call_command("seed_demo")
     assert _row_counts() == first
+
+
+def test_demo_tilda_has_one_play_copy():
+    from play_tracker.models import PlayCopy
+
+    call_command("seed_demo")
+    tilda = Character.objects.get(club__slug="demo", name="Tilda Brightwater")
+    copy = PlayCopy.objects.get(character=tilda)
+    assert copy.notes == "Owe Brother Aldous two candles."
+    assert copy.conditions == ["Blessed"]
+
+
+def test_demo_guest_table_has_pending_update_for_aria():
+    from play_sessions.models import SessionTable, TableUpdate
+
+    call_command("seed_demo")
+    table = SessionTable.objects.get(session__title="The Goblin Caves", name="East ford")
+    aria = Character.objects.get(club__slug="demo", name="Aria Windrunner")
+    assert table.gm.email == "bob@example.com"
+    assert table.gm_is_guest
+    update = TableUpdate.objects.get(table=table)
+    assert update.source == TableUpdate.Source.GUEST
+    assert update.status == TableUpdate.Status.PENDING
+    assert update.payload["played"] == [aria.pk]
+    assert SessionAttendance.objects.get(session=table.session, character=aria).table == table
+
+
+def test_demo_wren_has_hit_points_from_levels_and_a_saving_goal():
+    from character_build import hit_points
+    from character_build.models import HitPointLevel
+    from downtime.models import SavingGoal
+
+    call_command("seed_demo")
+    wren = Character.objects.get(club__slug="demo", name="Wren Thistledown")
+    assert wren.max_hp is None
+    assert not hit_points.has_hand_number(wren)
+    assert HitPointLevel.objects.filter(character=wren, method="fixed").exists()
+    assert SavingGoal.objects.get(character=wren).action.name == "Explore the old watchtower"
+
+
+def test_demo_pip_holds_unworn_armor():
+    from character_ac.unworn import unworn_gear
+
+    call_command("seed_demo")
+    pip = Character.objects.get(club__slug="demo", name="Pip Quickfoot")
+    assert unworn_gear(pip).armor.name == "Leather Armor"
+
+
+def test_demo_has_a_handled_message_with_a_reply():
+    call_command("seed_demo")
+    msg = Message.objects.get(body="Can Tilda buy holy water in town?")
+    assert msg.status == Message.Status.HANDLED
+    assert msg.reply.startswith("Yes.")
+    assert msg.replied_by.email == "gm@example.com"
+
+
+def test_demo_has_an_auto_approve_invite_link():
+    from accounts.models import ClubInviteLink
+
+    call_command("seed_demo")
+    assert ClubInviteLink.objects.get(label="Friends of the table").auto_approve

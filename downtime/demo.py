@@ -13,6 +13,7 @@ from .models import (
     DowntimeEntry,
     DowntimeEntryItem,
     DowntimePointRequest,
+    SavingGoal,
 )
 from .services import award
 
@@ -29,6 +30,7 @@ def seed(club):
             award(character, points, "Starting downtime points", by=gm, club=club)
     seed_actions(club)
     seed_adventure(club)
+    seed_saving_goal(club)
     seed_point_request(club)
 
 
@@ -88,6 +90,23 @@ def seed_actions(club):
         )
         for item, quantity in items:
             DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=quantity)
+
+
+def seed_saving_goal(club):
+    """Wren saves points for the watchtower. Skipped when she has a goal or cannot save."""
+    from player_characters.models import Character
+
+    from . import saving
+    from .services import DowntimeError
+
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    action = DowntimeAction.objects.filter(club=club, name="Explore the old watchtower").first()
+    if wren is None or action is None or SavingGoal.objects.filter(character=wren).exists():
+        return
+    try:
+        saving.set_goal(wren, action)
+    except DowntimeError:
+        pass
 
 
 def seed_adventure(club):

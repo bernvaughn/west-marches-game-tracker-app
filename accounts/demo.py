@@ -1,6 +1,7 @@
 import secrets
 
 from django.conf import settings
+from django.utils import timezone
 
 from .models import Club, Membership, Message, NavPin, Plan, SiteFeedback, User, WhitelistEntry
 
@@ -64,6 +65,17 @@ def seed(*, usable_passwords=True, site_admin=True):
         body="I want to be able to buy some super cool armor!",
         defaults={"character": aria},
     )
+    handled, _ = Message.objects.get_or_create(
+        club=club,
+        sender=Membership.objects.get(user__email="bob@example.com", club=club),
+        body="Can Tilda buy holy water in town?",
+        defaults={"status": Message.Status.HANDLED},
+    )
+    if not handled.reply:
+        handled.reply = "Yes. Old Marta keeps two flasks at The Rusty Lantern."
+        handled.replied_by = gm
+        handled.replied_at = timezone.now()
+        handled.save(update_fields=["reply", "replied_by", "replied_at"])
     if msg.character_id is None:
         msg.character = aria
         msg.save(update_fields=["character"])
@@ -139,6 +151,8 @@ def seed_invites(club):
         ClubInviteLink.objects.filter(pk=old.pk).update(
             created_at=now - timedelta(days=9), expires_at=now - timedelta(days=2)
         )
+    if not ClubInviteLink.objects.filter(club=club, label="Friends of the table").exists():
+        create_link(club, created_by=gm, days=7, label="Friends of the table", auto_approve=True)
     rowan = User.objects.filter(email="rowan@example.com").first()
     if rowan is None:
         rowan = User.objects.create_user(
