@@ -4,6 +4,7 @@ This module provides the send_reminders() function that runs periodically
 to send reminders for upcoming play sessions.
 """
 
+from dataclasses import dataclass
 from datetime import timedelta
 
 from django.db import transaction
@@ -21,7 +22,8 @@ from mail.models import (
     default_reminder_days,
 )
 from mail.service import queue_email
-from play_sessions.models import PlayerRSVP, PlaySession
+from play_sessions.models import PlayerRSVP, PlaySession, SessionTable
+from player_characters.models import Character
 
 
 def send_reminders(now=None) -> None:
@@ -30,8 +32,7 @@ def send_reminders(now=None) -> None:
     Runs every minute via run_mail_jobs. For each session that has not started,
     only the tightest due window is sent (the smallest reminder day count whose
     window has opened). Larger windows that were missed are skipped. Deduplicates
-    using NoticeSent. Sends to every member who has not answered "no" (and to
-    not-answered members), whether or not they have a character.
+    using NoticeSent. Recipients come from reminder_recipients().
     """
     now = now or timezone.now()
 
@@ -58,30 +59,69 @@ def _reminder_days(club) -> list[int]:
     return sorted({int(d) for d in days if int(d) > 0})
 
 
-def _send_session_reminder(club, session: PlaySession, days: int) -> None:
-    """Send reminder for a single session to all eligible members."""
-    # Every club member is eligible unless they answered "no";
-    # no character is required.
+@dataclass(frozen=True)
+class ReminderRecipient:
+    """One current member and whether the session reminder goes to them."""
+
+    membership: Membership
+    send: bool
+    variant: str  # "host" or "ask"; empty when the member is skipped
+    reason: str  # why the member is skipped; empty when sent
+
+
+def reminder_recipients(club, session: PlaySession) -> list[ReminderRecipient]:
+    """Return one row per current member with the reminder decision.
+
+    Rules, in order: No skips; a host of a table at this session sends (host);
+    Yes skips; no living character skips; opt-out or a suppressed address skips;
+    anyone else sends (ask). A Maybe answer still gets the reminder.
+    """
     memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
+    answers = dict(PlayerRSVP.objects.filter(session=session).values_list("member_id", "answer"))
+    host_ids = set(
+        SessionTable.objects.filter(session=session, gm__isnull=False).values_list(
+            "gm_id", flat=True
+        )
+    )
+    owner_ids = set(
+        Character.objects.filter(
+            club=club, died_on__isnull=True, archived_at__isnull=True, owner__isnull=False
+        ).values_list("owner_id", flat=True)
+    )
 
+    rows = []
     for membership in memberships:
-        # Skip if the member answered "no"
-        if _member_said_no(membership, session):
-            continue
+        answer = answers.get(membership.id)
+        if answer == PlayerRSVP.Answer.NO:
+            row = ("", "said_no")
+        elif membership.user_id in host_ids:
+            row = ("host", "")
+        elif answer == PlayerRSVP.Answer.YES:
+            row = ("", "said_yes")
+        elif membership.id not in owner_ids:
+            row = ("", "no_character")
+        elif _is_opted_out(membership, EmailPreference.Kind.REMINDER):
+            row = ("", "opted_out")
+        elif _is_suppressed(membership.user.email):
+            row = ("", "suppressed")
+        else:
+            row = ("ask", "")
+        rows.append(ReminderRecipient(membership, bool(row[0]), row[0], row[1]))
+    return rows
 
-        # Skip if opted out of reminders
-        if _is_opted_out(membership, EmailPreference.Kind.REMINDER):
-            continue
 
+def _send_session_reminder(club, session: PlaySession, days: int) -> None:
+    """Send reminder for a single session to the members who should get it."""
+    key = f"{session.id}:{days}"
+
+    for row in reminder_recipients(club, session):
+        if not row.send:
+            continue
+        membership = row.membership
         user = membership.user
-        key = f"{session.id}:{days}"
 
         # Check dedupe
         if NoticeSent.objects.filter(kind=NoticeSent.Kind.REMINDER, key=key, user=user).exists():
-            continue
-
-        # Check if email is suppressed
-        if _is_suppressed(user.email):
             continue
 
         # Build email (per-member context so the one-click token carries the member)
