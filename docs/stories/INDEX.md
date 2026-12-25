@@ -1219,9 +1219,17 @@ Next round: 278
 | U1081 | Swap a spell comes last and is optional | [round-236-level-up-run.md](round-236-level-up-run.md) |
 | U1082 | The run ends on the sheet | [round-236-level-up-run.md](round-236-level-up-run.md) |
 | U1083 | The spells step says what it does | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1089 | The SRD backgrounds grant their tool | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
+| U1090 | A background with no rules data says so in every list | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
+| U1091 | Picking such a background shows what to do | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
+| U1092 | Existing clubs get the tool grants | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
+| U1093 | The Soldier tool pick shows on the sheet | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
 | U1094 | Every group of a long pick shows at once | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1095 | Each group has a heading with its name and count | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1096 | Search still filters across groups | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
+| U1099 | A new club holds every SRD weapon | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
+| U1100 | Weapon Mastery offers the new weapons | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
+| U1101 | An existing club gets the missing weapons from the catch-up | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
 | U1104 | A warlock gets invocation picks by level | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
 | U1105 | An existing club's invocation row follows the table after catch-up | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
 | U1106 | A club's edited invocation row stays as it is | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
@@ -1259,7 +1267,9 @@ Next round: 278
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1373 | A locked character cannot open a stall | [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md) |
 | U1374 | The hub offers "Ready to play" while skipped steps are open | [round-277-setup-hub-still-open.md](round-277-setup-hub-still-open.md) |
+| U1375 | After a failed try, a password form marks each rule that failed | [round-275-password-rules-marked.md](round-275-password-rules-marked.md) |
 | U1375 | "Still open" lists each open step with its link and cost | [round-277-setup-hub-still-open.md](round-277-setup-hub-still-open.md) |
+| U1376 | A person with a temporary password sets a new one without the old one | [round-275-password-rules-marked.md](round-275-password-rules-marked.md) |
 | U1376 | The hub names the step that blocks | [round-277-setup-hub-still-open.md](round-277-setup-hub-still-open.md) |
 | U1377 | The step list has no "Ready to play" row | [round-277-setup-hub-still-open.md](round-277-setup-hub-still-open.md) |
 | U1378 | Finishing with open steps keeps them on the dashboard | [round-277-setup-hub-still-open.md](round-277-setup-hub-still-open.md) |
@@ -1506,7 +1516,9 @@ Next round: 278
 - [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md): Round 219: Refusals name who can open the page (2026-12-24)
 - [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md): Round 220: Mark everyone ticks a player's only character (2026-12-24)
 - [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md): Round 221: A waiting table update names who can review it (2026-12-24)
+- [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md): Round 222: Backgrounds: real tool grants and a "no rules data" label (2026-12-24)
 - [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md): Round 223: The pick hand shows every group (2026-12-24)
+- [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md): Round 224: The SRD weapon catalogue (2026-12-24)
 - [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md): Round 225: Warlock invocations follow the level table (2026-12-24)
 - [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md): Round 226: Clearer choice cards (2026-12-24)
 - [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md): Round 227: Late joiners know their starting level (2026-12-24)
@@ -1520,6 +1532,7 @@ Next round: 278
 - [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
+- [round-275-password-rules-marked.md](round-275-password-rules-marked.md): Round 275: Password forms mark the rule that failed (2026-12-24)
 - [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md): Round 275: The stall switch respects a locked inventory (2026-12-24)
 - [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md): Round 276: The site admin picks the plan on the new club form (2026-12-24)
 - [round-277-club-connections.md](round-277-club-connections.md): Round 277: Club admins see and revoke every agent connection (2026-12-24)
