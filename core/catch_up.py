@@ -300,6 +300,13 @@ ENTRIES = (
         "seed_srd_spells --club {slug} --apply",
     ),
     Entry(
+        "srd_feature_spells",
+        "seed_srd_feature_spells",
+        _d("2026-12-25"),
+        "SRD spell grants on species and subclass features",
+        "seed_srd_feature_spells --club {slug} --apply",
+    ),
+    Entry(
         "srd_spellcasting",
         "seed_srd_features",
         _d("2026-12-19"),
