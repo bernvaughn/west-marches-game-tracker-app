@@ -469,9 +469,9 @@ def test_attendance_view_gm_and_admin_allowed(client):
 
 
 @pytest.mark.story("P19")
-@pytest.mark.parametrize("answer", [None, PlayerRSVP.Answer.MAYBE, PlayerRSVP.Answer.NO])
-def test_attendance_post_adds_unanswered_maybe_no_member(client, answer):
-    """Adding an unanswered, maybe or no member records a yes RSVP by the GM."""
+@pytest.mark.parametrize("answer", [None, PlayerRSVP.Answer.NO])
+def test_attendance_post_adds_unanswered_or_no_member(client, answer):
+    """Adding an unanswered or no member records a yes RSVP by the GM."""
     club, gm, player, session = _make_club_and_session()
     char = Character.objects.create(name="Char", club=club, owner=player)
     if answer is not None:
@@ -820,6 +820,7 @@ def test_attendance_post_added_maybe_member_character_saves_played(client):
     att = SessionAttendance.objects.get(session=session, character=char)
     assert att.played is True
     assert att.confirmed_by == gm.user
+    assert PlayerRSVP.objects.get(session=session, member=player).answer == PlayerRSVP.Answer.MAYBE
 
 
 @pytest.mark.story("P19")

@@ -12,6 +12,10 @@
   <div class="alert alert-warning" role="status">{{ note }}</div>
 {% endif %}
 
+{% if not session_started %}
+  <div class="alert alert-warning" role="status">This session starts on {{ session.starts_at|session_date:club }}. Save attendance only after play.</div>
+{% endif %}
+
 <form method="post" id="seating-form" class="mb-4">
   {% csrf_token %}
   {% for row in rows %}
