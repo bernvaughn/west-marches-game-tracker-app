@@ -56,6 +56,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD Quarterstaff price (2 SP), 13 missing SRD tools and instruments, and the full Bard and Monk kit choices | 2026-12-22 (U366, U367) | `fix_srd_quarterstaff_and_tools --all --apply` (run after `seed_rules_edition_templates --all --apply`) | `srd_quarterstaff_tools` |
 | SRD 5.1 lines on the 2014 Warlock, Ranger, Rogue and Acolyte kits | 2026-12-22 (U366) | `fix_srd_2014_kit_lines --all --apply` (run after `seed_rules_edition_templates --all --apply` and `fix_srd_prices_and_2014_kits --all --apply`) | `srd_2014_kit_lines` |
 | Full SRD kit options on the 2014 Fighter, Paladin, Cleric, Sorcerer, Warlock and Rogue; kit B on the 2024 Fighter | 2026-12-23 (U881) | `fix_srd_kit_options --all --apply` (run after `fix_srd_2014_kit_lines --all --apply`) | `srd_kit_options` |
+| American spelling ("armor") in the 2014 starting equipment template description | 2026-12-25 (U366) | `fix_american_spelling --all --apply` | `american_spelling_2014_kit` |
 | SRD 5.2.1 pack contents; the Bell costs 1 GP | 2026-12-18 (U112) | `fix_srd_pack_contents --all --apply` (run after `rename_seeded_items --apply`) | `srd_pack_contents` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
@@ -120,6 +121,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_item_weights` | Dry run | `--apply` |
 | `seed_coin_bags` | Dry run | `--apply` |
 | `fix_srd_prices_and_2014_kits` | Dry run | `--apply` |
+| `fix_american_spelling` | Dry run | `--apply` |
 | `fix_srd_quarterstaff_and_tools` | Dry run | `--apply` |
 | `fix_srd_2014_kit_lines` | Dry run | `--apply` |
 | `fix_srd_kit_options` | Dry run | `--apply` |
@@ -182,6 +184,12 @@ Fills in the SRD weight on seeded items whose weight is blank. It also corrects 
 Needed for clubs created before 2026-12-18. Run it after `seed_rules_edition_templates`, because that command makes the 2014 template.
 
 Sets the SRD price on ten items: seven artisan's tools, the Lyre, Dice and Playing Cards. It changes an item only when it still holds the old seeded price. On the "2014 D&D Default" template it removes the lines of the 15 non-SRD background kits (it keeps their coins), but only for a kit that still matches the old seeded lines. It changes the Acolyte incense from 5 to 1, and updates the template description if it is still the old text. It never deletes items, so the old non-SRD items stay in the catalogue. Dry run by default; `--apply` writes. `--all` covers every club.
+
+### `fix_american_spelling (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-25.
+
+Changes the description of the "2014 D&D Default" starting equipment template from "armour" to "armor". It changes the text only when it still equals one of the two old site defaults. A description that the club edited stays, and the command reports it as kept. Dry run by default; `--apply` writes. `--all` covers every club.
 
 ### `fix_srd_quarterstaff_and_tools (--club <slug> | --all) [--apply]`
 

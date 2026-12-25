@@ -431,7 +431,7 @@ DEFAULT_TEMPLATE_DESCRIPTION = (
     "so they give 50 GP and no items. Add a kit from your own book if you like."
 )
 LEGACY_TEMPLATE_DESCRIPTION = (
-    "Holds the 2014 style starting kits, with weapon and armour choices and small coin "
+    "Holds the 2014 style starting kits, with weapon and armor choices and small coin "
     "amounts. Only Acolyte, the one SRD 5.1 background, has items. The other backgrounds "
     "give coins only. Set it active to give these kits to new claims."
 )
