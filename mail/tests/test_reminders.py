@@ -1764,3 +1764,72 @@ def test_cancel_notice_deactivated_member_skipped():
     assert data["admin_user"].email in user_emails
     assert data["member1_user"].email in user_emails
     assert data["member2_user"].email not in user_emails
+
+
+def _unsubscribe_tokens(kind):
+    """Return {email: token} for the queued emails of this kind, after checking text and HTML."""
+    import re
+
+    found = {}
+    for msg in EmailMessage.objects.filter(kind=kind):
+        pattern = r"https?://[^\s\"'<>]+/mail/unsubscribe/([^/\s\"'<>]+)/"
+        in_text = re.search(pattern, msg.payload.text)
+        in_html = re.search(pattern, msg.payload.html)
+        assert in_text, "no absolute unsubscribe link in text"
+        assert in_html, "no absolute unsubscribe link in HTML"
+        assert in_text.group(1) == in_html.group(1)
+        found[msg.user.email] = in_text.group(1)
+    return found
+
+
+def _notices_ready(suffix):
+    data = _make_club_and_members(suffix)
+    session = _make_session(data["club"], data["admin_membership"], days_from_now=3)
+    for key in ("member1_membership", "member2_membership"):
+        _enable_notice(data[key])
+    return data, session
+
+
+@pytest.mark.story("E8")
+def test_cancel_email_holds_own_unsubscribe_link_that_turns_notices_off(client):
+    data, session = _notices_ready("e8c")
+    session.cancelled = True
+    session.save()
+
+    tokens = _unsubscribe_tokens(EmailMessage.Kind.CANCEL)
+    email1 = data["member1_user"].email
+    email2 = data["member2_user"].email
+    assert tokens[email1] != tokens[email2]
+
+    url = f"/mail/unsubscribe/{tokens[email1]}/"
+    assert client.get(url).status_code == 200
+    assert client.post(url).status_code == 200
+    pref = EmailPreference.objects.get(
+        membership=data["member1_membership"], kind=EmailPreference.Kind.NOTICE
+    )
+    assert pref.enabled is False
+    other = EmailPreference.objects.get(
+        membership=data["member2_membership"], kind=EmailPreference.Kind.NOTICE
+    )
+    assert other.enabled is True
+
+
+@pytest.mark.story("E8")
+def test_change_email_holds_own_unsubscribe_link_that_turns_notices_off(client):
+    data, session = _notices_ready("e8m")
+    session.starts_at = session.starts_at + timedelta(hours=2)
+    session.ends_at = session.ends_at + timedelta(hours=2)
+    session.save()
+
+    tokens = _unsubscribe_tokens(EmailMessage.Kind.CHANGE)
+    email1 = data["member1_user"].email
+    email2 = data["member2_user"].email
+    assert tokens[email1] != tokens[email2]
+
+    url = f"/mail/unsubscribe/{tokens[email1]}/"
+    assert client.get(url).status_code == 200
+    assert client.post(url).status_code == 200
+    pref = EmailPreference.objects.get(
+        membership=data["member1_membership"], kind=EmailPreference.Kind.NOTICE
+    )
+    assert pref.enabled is False
