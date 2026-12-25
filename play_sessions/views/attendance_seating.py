@@ -29,7 +29,7 @@ def seating(request, club_slug, pk):
     if not core.can_manage_sessions(request.user, club):
         raise PermissionDenied("Only a game master or club admin can seat the session.")
     if session.cancelled:
-        raise Http404("This session is cancelled.")
+        raise Http404("This session is canceled.")
     seating_url = request.path
 
     rows, open_tables = seating_rows(session, club)

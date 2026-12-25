@@ -2,7 +2,7 @@
 
 <h3 class="wm-section-heading">Manage</h3>
 {% if session.cancelled %}
-<p class="text-muted">This session is cancelled.</p>
+<p class="text-muted">This session is canceled.</p>
 <form method="post" action="{{ reason_url }}" class="mb-3">
 {% csrf_token %}
 <label for="cancel-reason" class="form-label">Reason</label>
@@ -11,7 +11,7 @@
 <button type="submit" class="btn btn-sm btn-outline-secondary">Save reason</button>
 </form>
 {% elif played %}
-<p class="text-muted small">This session has attendance or a wrap-up, so it cannot be cancelled.</p>
+<p class="text-muted small">This session has attendance or a wrap-up, so it cannot be canceled.</p>
 {% endif %}
 <a href="{{ edit_url }}" class="btn btn-sm btn-outline-secondary">Edit session</a>
 {% if can_cancel %}

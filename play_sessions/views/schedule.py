@@ -152,7 +152,7 @@ def session_edit(request, club_slug, pk):
     )
 
 
-PLAYED_MESSAGE = "This session has attendance or a wrap-up, so it cannot be cancelled."
+PLAYED_MESSAGE = "This session has attendance or a wrap-up, so it cannot be canceled."
 
 
 @require_POST
@@ -170,7 +170,7 @@ def session_cancel(request, club_slug, pk):
         except SessionAlreadyPlayed:
             messages.error(request, PLAYED_MESSAGE)
         else:
-            messages.success(request, "Session cancelled.")
+            messages.success(request, "Session canceled.")
     return redirect(
         "play_sessions:session_detail",
         club_slug=club.slug,
@@ -191,7 +191,7 @@ def session_cancel_reason(request, club_slug, pk):
         try:
             set_cancel_reason(session, form.cleaned_data["reason"])
         except SessionNotCancelled:
-            messages.error(request, "Only a cancelled session has a reason.")
+            messages.error(request, "Only a canceled session has a reason.")
         else:
             messages.success(request, "Reason saved.")
     return redirect(
