@@ -9,6 +9,7 @@ from accounts.models import Club, Membership, User
 from mail.models import ClubMailSettings, EmailMessage, NoticeSent
 from mail.reminders import send_reminders
 from play_sessions.models import PlaySession
+from player_characters.models import Character
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U442")]
 
@@ -20,7 +21,8 @@ def club():
         user = User.objects.create_user(
             email=f"late{i}@test.com", password="pass12345678", display_name=f"Late {i}"
         )
-        Membership.objects.create(user=user, club=club)
+        membership = Membership.objects.create(user=user, club=club)
+        Character.objects.create(club=club, owner=membership, name=f"Hero {i}")
     return club
 
 

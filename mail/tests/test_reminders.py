@@ -44,6 +44,7 @@ def _make_club_and_members(suffix: str, tz="America/New_York"):
     )
     member2_membership = Membership.objects.create(user=member2_user, club=club)
 
+    Character.objects.create(name=f"Admin Hero {suffix}", club=club, owner=admin_membership)
     char1 = Character.objects.create(name=f"Hero One {suffix}", club=club, owner=member1_membership)
     char2 = Character.objects.create(name=f"Hero Two {suffix}", club=club, owner=member1_membership)
     char3 = Character.objects.create(
@@ -205,8 +206,8 @@ def test_member_who_said_no_is_skipped():
     assert data["member2_user"].email not in user_emails
 
 
-def test_member_with_no_characters_gets_reminder():
-    """Member with no characters gets a reminder if they have not answered 'no'."""
+def test_member_with_no_characters_gets_no_reminder():
+    """Member with no living character gets no reminder; others still do."""
     data = _make_club_and_members("13")
     club = data["club"]
     gm = data["admin_membership"]
@@ -229,12 +230,12 @@ def test_member_with_no_characters_gets_reminder():
     send_reminders()
 
     messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
-    # admin + member1 + member3 (no characters, not answered no) get reminders
-    assert messages.count() == 3
+    # admin + member1 get reminders; member3 has no character
+    assert messages.count() == 2
     user_emails = {msg.user.email for msg in messages}
     assert data["admin_user"].email in user_emails
     assert data["member1_user"].email in user_emails
-    assert member3_user.email in user_emails
+    assert member3_user.email not in user_emails
 
 
 def test_member_who_said_no_with_no_characters_is_skipped():
@@ -986,8 +987,8 @@ def test_change_email_contains_old_and_new_times():
 # --- Answer awareness tests ---
 
 
-def test_reminder_respects_existing_yes_answer():
-    """Member who answered Yes gets 'You answered: Yes' and only Maybe/No buttons."""
+def test_reminder_skips_member_who_answered_yes():
+    """A member who answered Yes gets no reminder."""
     data = _make_club_and_members("ya1")
     club = data["club"]
     gm = data["admin_membership"]
@@ -996,9 +997,8 @@ def test_reminder_respects_existing_yes_answer():
 
     session = _make_session(club, gm, days_from_now=3, title="D&D Night")
     _enable_reminder(member1_mem)
-    _disable_reminder(member2_mem)  # Disable member2 to isolate test
+    _disable_reminder(member2_mem)
 
-    # Member already answered Yes
     PlayerRSVP.objects.create(
         session=session,
         member=member1_mem,
@@ -1009,28 +1009,7 @@ def test_reminder_respects_existing_yes_answer():
     send_reminders()
 
     messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
-    assert messages.count() == 2  # admin + member1
-    msg = messages.get(user=data["member1_user"])
-    payload = msg.payload
-
-    text = payload.text
-    html = payload.html
-
-    # Text shows answer and change options
-    assert "You answered: Yes" in text
-    assert "Change to Maybe" in text
-    assert "Change to No" in text
-    assert "Are you coming?" not in text
-    assert "Yes:" not in text  # No longer offered as a fresh choice
-
-    # HTML shows answer and change options
-    assert "You answered: Yes" in html
-    assert "Change to Maybe" in html
-    assert "Change to No" in html
-    assert "Are you coming?" not in html
-    assert ">Yes<" not in html  # No longer offered as a fresh choice
-    # Only one card
-    assert html.count('<table role="presentation"') == 1
+    assert [m.user for m in messages] == [data["admin_user"]]
 
 
 def test_reminder_respects_existing_maybe_answer():
@@ -1173,27 +1152,15 @@ def test_reminder_answer_changes_reflected_on_rebuild():
     assert "Are you coming?" in msg1.payload.text
     assert "You answered:" not in msg1.payload.text
 
-    # Now answer Yes
+    # Now answer Maybe
     PlayerRSVP.objects.create(
         session=session,
         member=member1_mem,
-        answer=PlayerRSVP.Answer.YES,
+        answer=PlayerRSVP.Answer.MAYBE,
         answered_by=data["member1_user"],
     )
-    # Clear NoticeSent to force resend
     from mail.models import NoticeSent
 
-    NoticeSent.objects.all().delete()
-
-    send_reminders()
-    msg2 = qs.last()
-    assert "You answered: Yes" in msg2.payload.text
-    assert "Are you coming?" not in msg2.payload.text
-
-    # Now change to Maybe
-    PlayerRSVP.objects.filter(session=session, member=member1_mem).update(
-        answer=PlayerRSVP.Answer.MAYBE
-    )
     NoticeSent.objects.all().delete()
 
     send_reminders()
@@ -1273,6 +1240,7 @@ def test_reminder_no_html_entities_in_text():
         email="member@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
+    Character.objects.create(name="Hero", club=club, owner=member_membership)
 
     PlaySession.objects.create(
         club=club,
@@ -1324,6 +1292,7 @@ def test_cancel_email_no_html_entities_in_text():
         email="member2@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
+    Character.objects.create(name="Hero", club=club, owner=member_membership)
 
     session = PlaySession.objects.create(
         club=club,
@@ -1384,6 +1353,7 @@ def test_changed_email_no_html_entities_in_text():
         email="member3@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
+    Character.objects.create(name="Hero", club=club, owner=member_membership)
 
     session = PlaySession.objects.create(
         club=club,
@@ -1488,6 +1458,7 @@ def test_welcome_no_html_entities_in_text():
         email="member5@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
+    Character.objects.create(name="Hero", club=club, owner=member_membership)
 
     from mail.builders import render_email
 

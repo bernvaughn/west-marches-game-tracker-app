@@ -9,6 +9,7 @@ from django.test import RequestFactory
 
 from accounts.models import Club, ClubTransfer, JoinRequest, Membership, User
 from mail.models import EmailMessage
+from player_characters.models import Character
 
 pytestmark = pytest.mark.django_db
 
@@ -32,6 +33,7 @@ def world(settings):
     member = User.objects.create_user(email="mem@example.com", password="pw", display_name="Mem")
     gm_ms = Membership.objects.create(user=gm, club=club, is_game_master=True, is_club_admin=True)
     mem_ms = Membership.objects.create(user=member, club=club)
+    Character.objects.create(club=club, owner=mem_ms, name="Every Hero")
     from play_sessions.models import PlaySession
 
     session = PlaySession.objects.create(
