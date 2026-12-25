@@ -14,7 +14,7 @@
 <form method="post" class="wm-form" id="message-form">
   {% csrf_token %}
   {% if character and not character.is_dead and not character.is_archived %}{% feature_on "shops" %}
-  <p class="wm-sheet-note">To trade with another player, sell it in <a href="{% url 'characters:detail' club.slug character.pk %}?tab=inventory#sheet-stall">your stall</a>.</p>
+  <p class="wm-sheet-note">Want to pass an item to another player? Put it in <a href="{% url 'characters:detail' club.slug character.pk %}?tab=inventory#sheet-stall">your stall</a>, or ask a game master to transfer it.</p>
   {% endfeature_on %}{% endif %}
   <div id="template-buttons" class="mb-3" data-character-name="{{ character.name|default:'' }}">
     <span class="fw-semibold small text-muted me-2">Quick templates:</span>
