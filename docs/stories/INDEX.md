@@ -1318,6 +1318,9 @@ Next round: 300
 | U1321 | An RSVP that pays nothing keeps the old toast | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
 | U1322 | The header points tile updates with no reload | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
 | U1323 | New hides while most members are new | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
+| U1350 | A club admin invites a pasted list of people in one submit | [round-270-bulk-invites.md](round-270-bulk-invites.md) |
+| U1351 | A bad line, a repeat or a full plan stops the whole batch and names the lines | [round-270-bulk-invites.md](round-270-bulk-invites.md) |
+| U1352 | One result list says what happened to each person | [round-270-bulk-invites.md](round-270-bulk-invites.md) |
 | U1353 | The Invites page says what happened to the sign-in link | [round-270-invite-email-truth.md](round-270-invite-email-truth.md) |
 | U1354 | The Invites table marks a failed welcome email | [round-270-invite-email-truth.md](round-270-invite-email-truth.md) |
 | U1365 | Confirming in the browser I signed up in signs me in | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
@@ -1636,6 +1639,7 @@ Next round: 300
 - [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md): Round 261: Two optional to-do rows can be dismissed (2026-12-25)
 - [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md): Round 263: History groups downtime results and has a filter (2026-12-25)
 - [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md): Round 264: The RSVP point shows at once; New waits for a settled club (2026-12-25)
+- [round-270-bulk-invites.md](round-270-bulk-invites.md): Round 270: Bulk invites (2026-12-25)
 - [round-270-invite-email-truth.md](round-270-invite-email-truth.md): Round 270: The Invites page tells the truth about the welcome email (2026-12-25)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
