@@ -106,54 +106,38 @@ def change_notice_skipped(session) -> bool:
 
 
 def _send_cancel_notices(session):
-    """Send session_cancelled notices to reminder recipients + yes RSVPs."""
+    """Send session_cancelled notices to active members who did not answer No and are not opted out of notices."""
     from mail.builders_sessions import build_cancelled
-    from mail.models import EmailMessage, NoticeSent
+    from mail.models import EmailMessage, NoticeSent, EmailPreference
+    from mail.reminders import _is_opted_out, _member_said_no
     from mail.service import queue_email
     from play_sessions.models import PlayerRSVP
+    from accounts.models import Membership
+    from django.contrib.auth import get_user_model
 
     club = session.club
-    key_prefix = f"{session.id}:"
 
-    # Get users who were sent a reminder for this session
-    reminder_users = NoticeSent.objects.filter(
-        kind=NoticeSent.Kind.REMINDER, key__startswith=key_prefix
-    ).values_list("user_id", flat=True)
-
-    # Get users with a "yes" RSVP (per-player answers)
-    yes_rsvp_user_ids = (
-        PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES)
-        .select_related("member__user")
-        .values_list("member__user_id", flat=True)
-    )
-
-    # Combine and deduplicate
-    target_user_ids = set(reminder_users) | set(yes_rsvp_user_ids)
-    from accounts.models import Membership
-
-    target_user_ids -= set(
-        Membership.objects.filter(club=club, deactivated_at__isnull=False).values_list(
-            "user_id", flat=True
-        )
-    )
+    # Loop over all active members in the club
+    memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
     subject, text, html = build_cancelled(club, session)
 
-    for user_id in target_user_ids:
+    for membership in memberships:
+        # Skip if the member said no
+        if _member_said_no(membership, session):
+            continue
+
+        # Skip if opted out of notices
+        if _is_opted_out(membership, EmailPreference.Kind.NOTICE):
+            continue
+
+        user = membership.user
+
         # Check dedupe for cancel
         cancel_key = f"{session.id}"
         if NoticeSent.objects.filter(
-            kind=NoticeSent.Kind.CANCEL, key=cancel_key, user_id=user_id
+            kind=NoticeSent.Kind.CANCEL, key=cancel_key, user=user
         ).exists():
-            continue
-
-        # Get user for email
-        from django.contrib.auth import get_user_model
-
-        User = get_user_model()
-        try:
-            user = User.objects.get(pk=user_id)
-        except User.DoesNotExist:
             continue
 
         # Check if email is suppressed
