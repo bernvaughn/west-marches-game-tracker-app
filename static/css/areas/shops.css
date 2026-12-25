@@ -370,11 +370,11 @@
   .wm-shop-search-field input[type="search"] { min-width: 0; width: 100%; }
   /* Phone: fold "Amount in stock" under the item name; hide the column.
      Child 4 is Amount because Weight's th stays in the DOM at this breakpoint. */
-  .wm-shop-stock:not(.wm-stall-stock) .wm-stock-qty, .wm-shop-stock:not(.wm-stall-stock) thead th:nth-child(4) { display: none; }
+  .wm-shop-stock .wm-stock-qty, .wm-shop-stock thead th:nth-child(4) { display: none; }
   /* Compact stock row on phones: name + info icon on line 1, stock note as small
      muted text on line 2, wish star in a fixed right-hand slot beside the price.
      Desktop rules are untouched; every control keeps a 44 px tap target. */
-  .wm-shop-stock:not(.wm-stall-stock) td:first-child {
+  .wm-shop-stock td:first-child {
     display: grid;
     grid-template-columns: 1fr var(--wm-size-touch);
     column-gap: var(--wm-space-2);
@@ -973,3 +973,25 @@
 .wm-shop-icon-label { display: none; }
 .wm-your-inventory { scroll-margin-top: var(--wm-space-2); }
 .wm-your-inventory:focus:not(:focus-visible) { outline: none; }
+
+/* Stall page: one card per item, Buy beside it, nothing scrolls sideways (U1531) */
+.wm-stall-list { grid-template-columns: 1fr; }
+@media (min-width: 768px) { .wm-stall-list { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); } }
+.wm-stall-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wm-space-2);
+  padding: var(--wm-space-2);
+  background: var(--wm-surface-raised);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-md);
+}
+.wm-stall-card-body { flex: 1 1 8rem; min-width: 0; display: flex; flex-direction: column; gap: var(--wm-space-1); overflow-wrap: anywhere; }
+.wm-stall-card-name { font-weight: 600; }
+.wm-stall-card-note, .wm-stall-card-units { color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
+.wm-stall-card-buy { flex: 0 1 auto; max-width: 100%; }
+.wm-stall-card-buy .btn { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); display: inline-flex; align-items: center; justify-content: center; }
+.wm-stall-change { display: inline-flex; align-items: center; min-height: var(--wm-size-touch); }
+.wm-your-inventory .wm-table-scroll :is(th, td) { overflow-wrap: anywhere; }
+.wm-your-inventory .wm-table-scroll :is(th, td).num { white-space: normal; }

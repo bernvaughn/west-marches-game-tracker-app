@@ -63,7 +63,11 @@ def connection_list(request, club_slug):
                 request.user, request.club, form.cleaned_data["label"]
             )
             # CREATE audit entry is logged in create_token()
-            context.update(new_secret=secret, new_connection=connection)
+            context.update(
+                new_secret=secret,
+                new_header=f"Bearer {secret}",
+                new_connection=connection,
+            )
             form = ConnectionForm()
     else:
         form = ConnectionForm()
