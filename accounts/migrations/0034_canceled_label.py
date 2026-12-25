@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('accounts', '0032_hint_dismissal'),
+        ('accounts', '0033_american_rumor_label'),
     ]
 
     operations = [
