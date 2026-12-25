@@ -138,9 +138,40 @@ class TestSendMessage:
         # Payload should be deleted after final failure
         assert not EmailPayload.objects.filter(message=message).exists()
 
-    def test_send_message_no_key_fails(self, club, settings):
-        """No API key marks message failed with no_key error."""
+    @pytest.mark.story("U1435")
+    def test_send_message_no_key_debug_prints_to_console(self, club, settings, mailoutbox):
+        """With DEBUG on and no key, the email goes to the console and its text stays."""
         settings.RESEND_API_KEY = ""
+        settings.DEBUG = True
+
+        message = EmailMessage.objects.create(
+            club=club,
+            kind="welcome",
+            to_address="to@test.com",
+            subject="Test",
+            status=EmailMessage.Status.QUEUED,
+        )
+        EmailPayload.objects.create(
+            message=message,
+            text="Hello https://x.test/link",
+            expires_at=timezone.now() + timedelta(hours=1),
+        )
+
+        send_message(message)
+
+        message.refresh_from_db()
+        assert message.status == EmailMessage.Status.SENT
+        assert message.provider_id == "console"
+        assert EmailPayload.objects.filter(message=message).exists()
+        assert len(mailoutbox) == 1
+        assert mailoutbox[0].to == ["to@test.com"]
+        assert mailoutbox[0].subject == "Test"
+        assert mailoutbox[0].body == "Hello https://x.test/link"
+
+    def test_send_message_no_key_fails(self, club, settings):
+        """No API key with DEBUG off marks message failed with no_key error."""
+        settings.RESEND_API_KEY = ""
+        settings.DEBUG = False
 
         message = EmailMessage.objects.create(
             club=club,
@@ -615,9 +646,35 @@ class TestSendNow:
         assert message.attempts == 1
         assert message.provider_id == ""
 
-    def test_send_now_no_key(self, club, settings):
-        """Missing API key returns SendResult with no_key error."""
+    @pytest.mark.story("U1435")
+    def test_send_now_no_key_debug_uses_console(self, club, settings, mailoutbox):
+        """With DEBUG on and no key, send_now writes to the console."""
         settings.RESEND_API_KEY = ""
+        settings.DEBUG = True
+
+        message = EmailMessage.objects.create(
+            club=club,
+            kind="welcome",
+            to_address="to@test.com",
+            subject="Test",
+            status=EmailMessage.Status.QUEUED,
+        )
+        EmailPayload.objects.create(
+            message=message,
+            text="Hello",
+            expires_at=timezone.now() + timedelta(hours=1),
+        )
+
+        result = send_now(message)
+
+        assert result.ok is True
+        assert result.provider_id == "console"
+        assert len(mailoutbox) == 1
+
+    def test_send_now_no_key(self, club, settings):
+        """Missing API key with DEBUG off returns SendResult with no_key error."""
+        settings.RESEND_API_KEY = ""
+        settings.DEBUG = False
 
         message = EmailMessage.objects.create(
             club=club,
