@@ -19,7 +19,7 @@ KINDS = {
     "quest": (Quest, "Quest", "quests:edit"),
     "map": (HexMap, "Map", "map:map_edit"),
     "location": (Location, "Map location", "map:location_edit"),
-    "rumour": (Rumour, "Rumour", "play_sessions:rumour_edit"),
+    "rumour": (Rumour, "Rumor", "play_sessions:rumour_edit"),
     "goal": (ClubGoal, "Goal", "goals:edit"),
 }
 
