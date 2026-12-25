@@ -349,7 +349,7 @@ def test_no_preference_defaults_to_on():
 
 
 def test_cancelled_session_sends_cancel_notice():
-    """Cancelled session sends session_cancelled to reminder recipients + yes RSVPs."""
+    """Cancelled session emails every active member who did not answer No."""
     data = _make_club_and_members("6")
     club = data["club"]
     gm = data["admin_membership"]
@@ -763,8 +763,9 @@ def test_settings_page_whats_new_only_change_says_settings_saved():
     assert b"Settings saved." in response.content
 
 
-def test_cancel_notice_no_email_preference_opt_out():
-    """Cancel notice has no EmailPreference opt-out filter (recipients already engaged)."""
+@pytest.mark.story("U1460")
+def test_cancel_notice_respects_notice_opt_out():
+    """Cancel notice respects EmailPreference opt-out (like change notice)."""
     data = _make_club_and_members("17")
     club = data["club"]
     gm = data["admin_membership"]
@@ -773,24 +774,21 @@ def test_cancel_notice_no_email_preference_opt_out():
 
     session = _make_session(club, gm, days_from_now=3)
     _enable_reminder(member1_mem)
-    _disable_reminder(member2_mem)  # Disable member2
-    # No notice preference created (default is on for notices)
-    # But even if disabled, cancel should still go to reminder recipients
+    _disable_reminder(member2_mem)  # Disable member2 reminders
+    _disable_notice(member2_mem)  # Disable member2 notices too
 
     send_reminders()
 
-    # Disable notice preference
+    # Disable notice preference for member1
     _disable_notice(member1_mem)
 
     session.cancelled = True
     session.save()
 
     cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
-    # admin + member1 (cancel has no notice-preference opt-out)
-    assert cancel_messages.count() == 2
-    user_emails = {msg.user.email for msg in cancel_messages}
-    assert data["admin_user"].email in user_emails
-    assert data["member1_user"].email in user_emails
+    # admin only (member1 opted out of notices, member2 opted out of both)
+    assert cancel_messages.count() == 1
+    assert cancel_messages.first().user == data["admin_user"]
 
 
 def test_change_notice_uses_notice_preference():
@@ -1461,10 +1459,10 @@ def test_added_to_club_no_html_entities_in_text():
             "club": club,
             "site_url": "http://testserver",
             "subject": "Welcome!",
-            "inviter": member_user,
+            "inviter_name": "Ann",
             "offer": offer,
             "accept_url": "http://testserver/invitations/1/accept/",
-            "roles": "Player",
+            "join_as": "a player",
         },
         club,
     )
@@ -1642,3 +1640,127 @@ def test_change_end_time_on_same_line_in_text():
     new_date_line = new_date_lines[0]
     assert "at" in new_date_line
     assert "-" in new_date_line
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_member_who_said_no_is_skipped():
+    """Member who answered No is skipped for cancel notice."""
+    data = _make_club_and_members("cn1")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # member2 answers No
+    PlayerRSVP.objects.create(
+        session=session,
+        member=member2_mem,
+        answer=PlayerRSVP.Answer.NO,
+        answered_by=data["member2_user"],
+    )
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 (member2 said No)
+    assert cancel_messages.count() == 2
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email not in user_emails
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_maybe_gets_notice():
+    """Member who answered Maybe still gets cancel notice."""
+    data = _make_club_and_members("cn2")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # member2 answers Maybe
+    PlayerRSVP.objects.create(
+        session=session,
+        member=member2_mem,
+        answer=PlayerRSVP.Answer.MAYBE,
+        answered_by=data["member2_user"],
+    )
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 + member2 (Maybe still gets cancel)
+    assert cancel_messages.count() == 3
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email in user_emails
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_unanswered_gets_notice():
+    """Unanswered member gets cancel notice (days_from_now=10 so no reminder)."""
+    data = _make_club_and_members("cn3")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=10)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # No RSVP answers at all
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 + member2 (unanswered still gets cancel)
+    assert cancel_messages.count() == 3
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email in user_emails
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_deactivated_member_skipped():
+    """Deactivated member is excluded from cancel notices."""
+    data = _make_club_and_members("cn4")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # Deactivate member2
+    member2_mem.deactivated_at = timezone.now()
+    member2_mem.save()
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 only (member2 deactivated)
+    assert cancel_messages.count() == 2
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email not in user_emails

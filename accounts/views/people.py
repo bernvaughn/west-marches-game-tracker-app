@@ -285,13 +285,14 @@ def welcome_refusal_reason(club, email):
 
 def send_offer_email(request, offer):
     """Queue the "invited you to join" email for an offer. Warn when it cannot go out."""
-    roles = []
-    if offer.is_club_admin:
-        roles.append("Club admin")
-    if offer.is_game_master:
-        roles.append("Game master")
-    if not roles:
-        roles.append("Player")
+    if offer.is_club_admin and offer.is_game_master:
+        join_as = "a club admin and game master"
+    elif offer.is_club_admin:
+        join_as = "a club admin"
+    elif offer.is_game_master:
+        join_as = "a game master"
+    else:
+        join_as = "a player"
     user = offer.user
     club = request.club
     subject, text, html = render_email(
@@ -300,10 +301,10 @@ def send_offer_email(request, offer):
         {
             "subject": f"{club.name} invited you to join",
             "club": club,
-            "inviter": request.user,
+            "inviter_name": (request.user.display_name or "").strip(),
             "offer": offer,
             "accept_url": request.build_absolute_uri(reverse("offer_accept", args=[offer.pk])),
-            "roles": ", ".join(roles),
+            "join_as": join_as,
         },
         club,
     )
@@ -364,6 +365,7 @@ def _bulk_invite(request):
             return status, welcome_refusal_reason(club, user.email).rstrip(".")
         if status == "failed":
             return status, (message.last_error if message else "Email is disabled").rstrip(".")
+        discard_temporary_password(user)
         return status, ""
 
     try:
@@ -383,7 +385,12 @@ def _bulk_invite(request):
         return _whitelist_page(
             request, WhitelistForm(), form, plan_notice=refused.plan_notice or None
         )
-    response = _whitelist_page(request, WhitelistForm(), bulk_results=results)
+    response = _whitelist_page(
+        request,
+        WhitelistForm(),
+        bulk_results=results,
+        bulk_has_password=any(r.temp_password for r in results),
+    )
     add_never_cache_headers(response)
     return response
 
