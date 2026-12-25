@@ -77,7 +77,7 @@ def send_existing_notice(request, user, link):
         if not allowed:
             return None
         context = {
-            "subject": "Someone tried to sign up with your email",
+            "subject": subject_line(link.club, "someone tried to sign up with your email"),
             "user": user,
             "club": link.club,
             "sign_in_url": request.build_absolute_uri(reverse("login")),

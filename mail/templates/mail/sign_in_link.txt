@@ -1,7 +1,7 @@
 {% autoescape off %}
-Your new sign-in link
+Here is your new sign-in link.
 
-Click the link below to set your password and sign in:
+Set your password and sign in:
 
 {{ welcome_link }}
 

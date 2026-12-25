@@ -1,6 +1,6 @@
 """Password reset and password-changed notice email builders."""
 
-from mail.builders import register_email_extra, render_email
+from mail.builders import register_email_extra, render_email, subject_line
 
 
 def build_reset_password_email(context: dict) -> tuple[str, str, str]:
@@ -15,7 +15,9 @@ def build_password_changed_notice(context: dict) -> tuple[str, str, str]:
 
 def build_security_upgraded_notice(context: dict) -> tuple[str, str, str]:
     """Build the security-upgraded notice email (no link)."""
-    return render_email("security_upgraded", "security_upgraded", context, context.get("club"))
+    club = context.get("club")
+    context = {"subject": subject_line(club, "your account security was upgraded"), **context}
+    return render_email("security_upgraded", "security_upgraded", context, club)
 
 
 # Register no-op extras for future extension (pattern from builders_welcome.py)
