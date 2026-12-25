@@ -1,0 +1,3 @@
+summary = "Cancel session now asks you to confirm first, and a Cancel session link sits at the top of the session page. You can undo a cancel until the session is played, and the people who got the cancel email get a back-on email."
+audience = "gm"
+stories = ["U1460"]

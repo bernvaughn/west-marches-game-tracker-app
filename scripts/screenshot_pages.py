@@ -565,6 +565,7 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "play_sessions:session_uncancel": "POST only; undoes a cancel.",
     "accounts:member_archive_characters": "Needs a member who left; no demo member has.",
     "rewards:reward_moment": "Needs a notice linked to a reward grant; the dashboard shows it.",
     "spell_admin:turn_off": "POST only.",
@@ -860,6 +861,18 @@ def _c(name, *args):
     return build
 
 
+def _open_session_url(name):
+    """The URL of the upcoming demo session that is not cancelled or played."""
+
+    def build(d):
+        from play_sessions.models import PlaySession
+
+        session = PlaySession.objects.get(club_id=d.club.pk, title="Return to the Wolf Den")
+        return reverse(name, args=[d.slug, session.pk])
+
+    return build
+
+
 def _aria_card(name):
     """The URL of Aria's first deck card, for the page `name`."""
 
@@ -1087,6 +1100,11 @@ def _build_pages() -> list[Page]:
         P("play-sessions-calendar-player", "alice", _c("play_sessions:calendar")),
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
         P("play-sessions-edit", "gm", _c("play_sessions:session_edit", "play_session.pk")),
+        P(
+            "play-sessions-cancel-confirm",
+            "gm",
+            _open_session_url("play_sessions:session_cancel_confirm"),
+        ),
         P("play-sessions-attendance", "gm", _c("play_sessions:attendance", "play_session.pk")),
         P("play-sessions-seating", "gm", _c("play_sessions:seating", "play_session.pk")),
         P("play-sessions-recap-edit", "gm", _c("play_sessions:recap_edit", "wrapped_session.pk")),
