@@ -850,11 +850,13 @@ def _row_counts():
     from accounts.models import ClubInviteLink, NavPin
     from character_ac.models import AcChange, WornItem
     from character_build.models import HitPointLevel, NumberAdjustment, ProficiencyMark
-    from downtime.models import SavingGoal
-    from play_sessions.models import SessionTable, TableUpdate
+    from downtime.models import DowntimeAction, SavingGoal
+    from goals.models import GoalReward
+    from play_sessions.models import SessionRsvpAward, SessionTable, TableUpdate
     from play_tracker.models import PlayCopy
     from player_characters.models import CharacterAddedClass
     from shops.models import ShopBuyEntry, ShopBuyTagEntry, ShopEnchantment
+    from spells.models import SpellSwapOffer
 
     return [
         m.objects.count()
@@ -875,6 +877,11 @@ def _row_counts():
             HitPointLevel,
             SavingGoal,
             ClubInviteLink,
+            SessionRsvpAward,
+            SpellSwapOffer,
+            GoalReward,
+            PlaySession,
+            DowntimeAction,
         )
     ]
 
@@ -1011,3 +1018,48 @@ def test_demo_has_an_auto_approve_invite_link():
 
     call_command("seed_demo")
     assert ClubInviteLink.objects.get(label="Friends of the table").auto_approve
+
+
+def test_demo_rsvp_points_paid_for_next_session():
+    from downtime.services import balance
+    from play_sessions.models import SessionRsvpAward
+
+    call_command("seed_demo")
+    awards = SessionRsvpAward.objects.filter(session__title="The Sunless Cellar")
+    assert awards.exists()
+    aria = Character.objects.get(club__slug="demo", name="Aria Windrunner")
+    assert awards.filter(character=aria).exists()
+    assert balance(aria) >= 3
+
+
+def test_demo_has_canceled_session_with_reason():
+    call_command("seed_demo")
+    session = PlaySession.objects.get(club__slug="demo", title="The Frozen Ford")
+    assert session.cancelled
+    assert session.cancel_reason
+
+
+def test_demo_has_action_with_weekly_limit():
+    from downtime.models import DowntimeAction
+
+    call_command("seed_demo")
+    action = DowntimeAction.objects.get(club__slug="demo", name="Stand a night watch")
+    assert action.per_week_limit == 1
+
+
+def test_demo_goal_has_planned_action_reward():
+    from goals.models import GoalReward
+
+    call_command("seed_demo")
+    reward = GoalReward.objects.get(goal__name="Stock the watch-house for winter")
+    assert reward.opened_at is None
+    assert reward.planned_at is not None
+    assert reward.downtime_action.held_by_goal
+
+
+def test_demo_tilda_has_open_cantrip_swap_offer():
+    from spells.models import SpellSwapOffer
+
+    call_command("seed_demo")
+    offer = SpellSwapOffer.objects.get(character__name="Tilda Brightwater")
+    assert (offer.state, offer.pool) == ("open", "cantrip")

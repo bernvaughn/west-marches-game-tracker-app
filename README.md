@@ -87,6 +87,11 @@ Additional demo data:
 - **Unworn armor**: Pip holds Leather Armor without wearing it, so the wear notice shows.
 - **Message reply**: Bob's handled message about holy water has a reply from the game master.
 - **Auto-approve link**: the "Friends of the table" invite link approves people at once. Rowan's join request still waits.
+- **RSVP points**: Alice's and Bob's characters earned downtime points for their RSVPs to "The Sunless Cellar".
+- **Canceled session**: "The Frozen Ford" is canceled with a reason.
+- **Weekly limit**: the downtime action "Stand a night watch" can be taken once a week.
+- **Planned goal reward**: "Stock the watch-house for winter" has the planned action "Winter feast at the watch-house".
+- **Spell swap**: Tilda is Cleric level 2 and has one open cantrip swap.
 - **GM pins**: the game master has four pinned links on the club home.
 - **Sheet extras**: Aria has a Passive Perception adjustment. Tilda has a History skill mark. Every demo character except Tilda is linked to a species option, so Tilda is the one pending custom value.
 - **Favorites**: Aria favorites her Rope and The Rusty Lantern shop.

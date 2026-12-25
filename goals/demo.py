@@ -1,14 +1,16 @@
 """Demo data for goals: one open goal part way done and one finished goal with a reward."""
 
+from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
+from downtime.models import DowntimeAction, DowntimeEntry
 from items.models import Item
 from player_characters.models import Character
 
 from .giving import give
 from .models import ClubGoal, GoalItemNeed
-from .rewards import open_rewards, waiting_rewards
+from .rewards import open_rewards, plan_new_action, waiting_rewards
 
 
 def _gift(goal, character, **kwargs):
@@ -41,6 +43,21 @@ def seed(club):
     if not open_goal.gifts.exists():
         _gift(open_goal, aria, coins=1000, items={pelt: 2})
         _gift(open_goal, borin, coins=500)
+
+    if not open_goal.rewards.exists():
+        with transaction.atomic():
+            action, _ = DowntimeAction.objects.get_or_create(
+                club=club,
+                name="Winter feast at the watch-house",
+                defaults={
+                    "description": "Help cook for the watch once the larder is full.",
+                    "cost": 1,
+                    "held_by_goal": True,
+                },
+            )
+            if not action.plain_entries().exists():
+                DowntimeEntry.objects.create(action=action, label="A warm meal", weight=1, coins=50)
+            plan_new_action(open_goal, action, gm)
 
     done, _ = ClubGoal.objects.get_or_create(
         club=club,

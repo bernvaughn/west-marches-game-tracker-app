@@ -115,7 +115,9 @@ class Command(BaseCommand):
             # before the goals and the newsletter: it gives Aria the pelts and the issue its loot.
             build_demo.seed(club)
             spells_demo.seed(club)
+            spells_demo.seed_swap_offer(club)
             ac_demo.seed(club)
+            sessions_demo.seed_rsvp_points(club)
             sessions_demo.seed_wrapup(club)
             sessions_demo.seed_guest_table(club)
             sessions_demo.seed_rumours(club)
