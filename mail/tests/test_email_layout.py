@@ -267,9 +267,9 @@ def test_session_cancelled_email_layout():
     # Check for detail block labels
     assert "Date" in html
     assert "Location" in html
-    assert "Session cancelled" in html
+    assert "Session canceled" in html
     # Key sentence from main
-    assert "The following session has been cancelled:" in html
+    assert "The following session has been canceled:" in html
 
 
 def test_session_changed_email_layout():

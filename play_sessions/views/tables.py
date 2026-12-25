@@ -76,7 +76,7 @@ def table_add(request, club_slug, pk):
     if not core.can_manage_sessions(request.user, request.club):
         raise PermissionDenied
     if session.cancelled:
-        messages.error(request, "This session is cancelled. You cannot add a table.")
+        messages.error(request, "This session is canceled. You cannot add a table.")
         return _back(request, session)
     form = AddTableForm(request.POST, session=session, user=request.user)
     runner = request.POST.get("runner") or ME

@@ -151,7 +151,7 @@ def wrapup(request, club_slug, pk):
     mode = "gm" if finalize else "guest" if guest else "read_only"
     here = tables.table_link("wrapup", table)
     if session.cancelled:
-        messages.error(request, "A cancelled session cannot be wrapped up.")
+        messages.error(request, "A canceled session cannot be wrapped up.")
         return redirect("play_sessions:session_detail", club_slug=club_slug, pk=pk)
 
     active = tables.table_wrapup(table)

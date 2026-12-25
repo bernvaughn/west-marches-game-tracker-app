@@ -34,8 +34,8 @@ KIND_CONFIG = {
         "always_on": False,
     },
     "notice": {
-        "label": "Session notices (cancelled/changed)",
-        "description": "Notifications when a session is cancelled or changed.",
+        "label": "Session notices (canceled/changed)",
+        "description": "Notifications when a session is canceled or changed.",
         "always_on": False,
     },
     "digest": {
@@ -172,7 +172,7 @@ def unsubscribe(request, token):
     # Get kind display name (preference kind -> display)
     kind_names = {
         "reminder": "session reminders",
-        "notice": "session notices (cancelled/changed)",
+        "notice": "session notices (canceled/changed)",
         "digest": "what's-new emails",
         "newsletter": "newsletter emails",
     }

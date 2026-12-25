@@ -209,7 +209,7 @@ def propose_session_update(
     if session is None:
         raise ToolError(f"No session with id {session_id} in this club.")
     if session.cancelled:
-        raise ToolError(f"Session {session.pk} is cancelled.")
+        raise ToolError(f"Session {session.pk} is canceled.")
     if session.starts_at > timezone.now():
         raise ToolError(
             f"Session {session.pk} has not started yet. Send the update after it starts."

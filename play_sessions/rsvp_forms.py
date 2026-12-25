@@ -47,7 +47,7 @@ def rsvp_refusal(request, session, member) -> str | None:
 
     # Session must not be cancelled
     if session.cancelled:
-        return "This session is cancelled."
+        return "This session is canceled."
 
     return None
 
