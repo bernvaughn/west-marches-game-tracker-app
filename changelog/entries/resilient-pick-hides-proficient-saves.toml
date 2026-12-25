@@ -1,0 +1,3 @@
+summary = "When you pick the ability for a feat like Resilient, the list only shows abilities where you do not already have save proficiency."
+audience = "everyone"
+stories = ["U1516"]
