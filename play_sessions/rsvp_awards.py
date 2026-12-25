@@ -45,11 +45,13 @@ def _lock_club(club_id):
 
 @transaction.atomic
 def pay_due_rsvp_points(club, *, now=None):
+    """Pay due answers. Return {member id: points paid now}; held points do not count."""
     club = _lock_club(club.pk)
     now = now if now is not None else timezone.now()
     points = rsvp_points_for(club)
+    paid = {}
     if not points or club.archived_at or not feature_enabled(club, "sessions"):
-        return
+        return paid
 
     rsvps = (
         PlayerRSVP.objects.select_for_update(of=("self",))
@@ -72,9 +74,11 @@ def pay_due_rsvp_points(club, *, now=None):
         )
         for character in characters:
             if core.character_is_active(character):
-                _pay_character(club, rsvp, character, points, hold=hold)
+                if _pay_character(club, rsvp, character, points, hold=hold) and not hold:
+                    paid[rsvp.member_id] = paid.get(rsvp.member_id, 0) + points
         rsvp.points_paid_at = now
         rsvp.save(update_fields=["points_paid_at"])
+    return paid
 
 
 def pay_all_due_rsvp_points(now=None):
@@ -120,6 +124,8 @@ def _pay_character(club, rsvp, character, points, *, hold):
     )
     if created and not hold:
         _write_award(club, row, points, rsvp.answered_by)
+        return True
+    return False
 
 
 @transaction.atomic

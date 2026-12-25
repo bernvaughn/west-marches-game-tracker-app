@@ -47,7 +47,14 @@ def test_card_answer_in_place(club, player, live_server, width):
             expect(maybe).to_have_attribute("aria-pressed", "true")
             expect(maybe).to_be_focused()
             assert page.evaluate("window.__marker") == 1
-            expect(page.get_by_text("Your RSVP has been saved.")).to_be_visible()
+            expect(
+                page.get_by_text("Your RSVP is saved. You got 1 downtime point.")
+            ).to_be_visible()
+            expect(
+                page.locator(
+                    "#dashboard-card-header .wm-dashboard-stat", has_text="Downtime Points"
+                )
+            ).to_contain_text("1")
             expect(page.locator("#dashboard-card-ready")).to_contain_text("You said Maybe")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:

@@ -2,6 +2,9 @@
 <section class="wm-card wm-first-steps" id="first-steps" aria-labelledby="first-steps-title">
   <div class="wm-card-body wm-setup-hub">
     <h2 class="h5 mb-1" id="first-steps-title">First steps</h2>
+    {% if all_done %}
+    <p>All first steps are done.</p>
+    {% else %}
     <p class="text-muted small">{{ done_count }} of {{ rows|length }} done</p>
     <ol class="wm-setup-steps">
       {% for row in rows %}
@@ -11,10 +14,11 @@
         </li>
       {% endfor %}
     </ol>
+    {% endif %}
     <form method="post" action="{% url 'accounts:dismiss_home_notice' club.slug 'first_steps' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
-      <button type="submit" class="btn btn-outline-secondary btn-sm">Hide this card</button>
+      <button type="submit" class="btn btn-outline-secondary btn-sm">{% if all_done %}Dismiss{% else %}Hide this card{% endif %}</button>
     </form>
   </div>
 </section>

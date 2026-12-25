@@ -35,11 +35,24 @@ def test_dismissed_hides_card(club, club_admin, login):
     assert b'id="first-steps"' not in login(club_admin).get(_home(club)).content
 
 
-def test_all_done_hides_card(club, club_admin, login, monkeypatch):
+@pytest.mark.story("U1411")
+def test_all_done_shows_dismiss_card(club, club_admin, login, monkeypatch):
     import accounts.templatetags.first_steps_tags as tags
 
     monkeypatch.setattr(tags, "all_done", lambda rows: True)
-    assert b'id="first-steps"' not in login(club_admin).get(_home(club)).content
+    body = login(club_admin).get(_home(club)).content.decode()
+    assert 'id="first-steps"' in body
+    assert "All first steps are done." in body
+    assert ">Dismiss<" in body
+    assert "To do" not in body
+    assert "Hide this card" not in body
+
+
+@pytest.mark.story("U1411")
+def test_open_steps_keep_hide_button(club, club_admin, login):
+    body = login(club_admin).get(_home(club)).content.decode()
+    assert "Hide this card" in body
+    assert "All first steps are done." not in body
 
 
 def test_done_step_and_dismiss_form(club, club_admin, login):

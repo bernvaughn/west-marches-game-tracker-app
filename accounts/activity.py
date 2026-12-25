@@ -100,19 +100,40 @@ def _activity(club):
     return latest, played
 
 
+def _would_be_new(pk, created, played, now):
+    return pk not in played and created > now - NEW_DAYS
+
+
+def _most_are_new(club, starts, played, now):
+    """True when more than half of the active members would show as New."""
+    from accounts.models import Membership
+
+    rows = Membership.objects.for_club(club).filter(deactivated_at__isnull=True)
+    total = new = 0
+    for pk, created in rows.values_list("pk", "created"):
+        total += 1
+        if _would_be_new(pk, created, played, now) and sum(1 for t in starts if t >= created) < 2:
+            new += 1
+    return new * 2 > total
+
+
 def statuses(club, memberships):
-    """Return {membership id: status} for the given memberships of one club."""
+    """Return {membership id: status} for the given memberships of one club.
+
+    New is hidden club-wide while more than half of the active members would be New.
+    """
     starts = completed_session_starts(club)
     cutoff = starts[1] if len(starts) > 1 else None
     latest, played = _activity(club)
     now = timezone.now()
+    hide_new = _most_are_new(club, starts, played, now)
     result = {}
     for m in memberships:
         if m.deactivated_at is not None:
             result[m.pk] = DEACTIVATED
         elif m.pk not in played and sum(1 for start in starts if start >= m.created) >= 2:
             result[m.pk] = INACTIVE
-        elif m.pk not in played and m.created > now - NEW_DAYS:
+        elif not hide_new and _would_be_new(m.pk, m.created, played, now):
             result[m.pk] = NEW
         elif cutoff is None:
             result[m.pk] = ACTIVE
