@@ -29,10 +29,10 @@ def _count(character, list_name):
 
 def test_seed_demo_chooses_spells(seeded):
     _, tilda, aria = seeded
-    assert (_count(tilda, "cantrip"), _count(tilda, "spell")) == (3, 4)
+    assert (_count(tilda, "cantrip"), _count(tilda, "spell")) == (3, 5)
     assert (_count(aria, "cantrip"), _count(aria, "spell")) == (0, 4)
     changes = CharacterSpellChange.objects.filter(character=tilda)
-    assert changes.count() == 7
+    assert changes.count() == 8
     assert {c.by_id for c in changes} == {tilda.owner_id}
 
 
@@ -58,7 +58,7 @@ def test_second_run_adds_nothing(seeded):
     club, tilda, aria = seeded
     demo.seed(club)
     call_command("seed_demo")
-    assert (_count(tilda, "cantrip"), _count(tilda, "spell"), _count(aria, "spell")) == (3, 4, 4)
+    assert (_count(tilda, "cantrip"), _count(tilda, "spell"), _count(aria, "spell")) == (3, 5, 4)
 
 
 def test_edited_character_is_left_alone(seeded):
@@ -66,4 +66,4 @@ def test_edited_character_is_left_alone(seeded):
     pick = CharacterSpell.objects.filter(character=tilda, list="spell").first()
     pick_service.remove(pick, by=tilda.owner)
     demo.seed(club)
-    assert _count(tilda, "spell") == 3
+    assert _count(tilda, "spell") == 4

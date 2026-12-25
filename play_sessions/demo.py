@@ -13,6 +13,7 @@ from play_sessions.models import (
     PlaySession,
     SessionSettings,
 )
+from play_sessions.services import cancel_session
 from play_sessions.services_attendance import save_attendance, set_player_rsvp
 
 
@@ -101,6 +102,19 @@ def seed(club):
         },
     )
 
+    frozen_start = club_local_19(8)
+    frozen, _ = PlaySession.objects.get_or_create(
+        club=club,
+        title="The Frozen Ford",
+        defaults={
+            "starts_at": frozen_start,
+            "ends_at": frozen_start + timedelta(hours=3),
+            "location": "The ford east of the goblin warren",
+            "notes": "Called off for ice.",
+        },
+    )
+    cancel_session(frozen, "The ford is iced over. We play again next week.")
+
     # RSVPs (idempotent via update_or_create)
     if alice and bob:
         set_player_rsvp(session3, alice, PlayerRSVP.Answer.YES, gm_user)
@@ -126,6 +140,13 @@ def seed(club):
     wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
     if wren:
         AttendanceHint.objects.get_or_create(session=session3, character=wren)
+
+
+def seed_rsvp_points(club):
+    """Pay the downtime points due for RSVPs. Call it after the downtime seed."""
+    from . import rsvp_awards
+
+    rsvp_awards.pay_due_rsvp_points(club)
 
 
 def seed_guest_table(club):
