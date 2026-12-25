@@ -109,3 +109,23 @@ def cancel_session(session, reason=""):
     session.cancel_reason = reason
     session.save()
     return session
+
+
+def can_uncancel(session):
+    """True if a cancelled session may still be put back on."""
+    return session.cancelled and not has_been_played(session)
+
+
+def uncancel_session(session):
+    """Put a cancelled session back on and clear its reason. Idempotent.
+
+    Raises SessionAlreadyPlayed if the session has attendance or a wrap-up.
+    """
+    if not session.cancelled:
+        return session
+    if has_been_played(session):
+        raise SessionAlreadyPlayed(session.pk)
+    session.cancelled = False
+    session.cancel_reason = ""
+    session.save()
+    return session

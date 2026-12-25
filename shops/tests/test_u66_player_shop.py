@@ -409,7 +409,7 @@ def owner_rope(character, item):
     return character
 
 
-@pytest.mark.story("U1538")
+@pytest.mark.story("U1539")
 def test_stall_item_form_starts_at_one_and_explains(club, login, player, owner_rope, item):
     body = login(player).get(stall_item_url(club, owner_rope, item)).content.decode()
     assert 'value="1"' in body
@@ -422,7 +422,7 @@ def test_stall_item_form_starts_at_one_and_explains(club, login, player, owner_r
     assert "Put up for sale" in body
 
 
-@pytest.mark.story("U1538")
+@pytest.mark.story("U1539")
 def test_stall_item_post_marks_and_opens_closed_stall(club, login, player, owner_rope, item):
     resp = login(player).post(stall_item_url(club, owner_rope, item), {"quantity": 2})
     assert resp.status_code == 302
@@ -432,7 +432,7 @@ def test_stall_item_post_marks_and_opens_closed_stall(club, login, player, owner
     assert owner_rope.shop_open is True
 
 
-@pytest.mark.story("U1538")
+@pytest.mark.story("U1539")
 def test_stall_item_post_htmx_says_stall_opened(club, login, player, owner_rope, item):
     resp = login(player).post(
         stall_item_url(club, owner_rope, item), {"quantity": 1}, HTTP_HX_REQUEST="true"
@@ -441,7 +441,7 @@ def test_stall_item_post_htmx_says_stall_opened(club, login, player, owner_rope,
     assert "Your stall is now open." in resp["HX-Trigger"]
 
 
-@pytest.mark.story("U1538")
+@pytest.mark.story("U1539")
 def test_stall_item_post_keeps_open_stall_open(club, login, player, owner_rope, item):
     owner_rope.shop_open = True
     owner_rope.save()
@@ -453,7 +453,7 @@ def test_stall_item_post_keeps_open_stall_open(club, login, player, owner_rope, 
     assert owner_rope.shop_open is True
 
 
-@pytest.mark.story("U1538")
+@pytest.mark.story("U1539")
 def test_stall_item_refuses_more_than_available(club, login, player, owner_rope, item):
     login(player).post(stall_item_url(club, owner_rope, item), {"quantity": 6})
     assert not JunkMark.objects.filter(character=owner_rope).exists()
@@ -461,14 +461,14 @@ def test_stall_item_refuses_more_than_available(club, login, player, owner_rope,
     assert owner_rope.shop_open is False
 
 
-@pytest.mark.story("U1538")
+@pytest.mark.story("U1539")
 def test_stall_item_form_keeps_existing_mark(club, login, player, owner_rope, item):
     JunkMark.objects.create(character=owner_rope, item=item, quantity=3)
     body = login(player).get(stall_item_url(club, owner_rope, item)).content.decode()
     assert 'value="3"' in body
 
 
-@pytest.mark.story("U1538")
+@pytest.mark.story("U1539")
 def test_stall_item_stack_form_starts_at_one(club, login, player, character, item):
     item.is_stacked = True
     item.unit_name = "foot"
@@ -541,3 +541,26 @@ def test_stall_card_shows_price_of_one(login, club, seller, buyer, item):
     assert "40 arrows" in body
     assert 'wm-stall-card-price">1 gp</span>' in body
     assert 'wm-stall-card-price">2 gp</span>' not in body
+
+
+@pytest.mark.story("U1538")
+def test_inventory_tab_puts_stall_block_before_the_table(login, club, character, player):
+    url = reverse("characters:detail", args=[club.slug, character.pk])
+    body = login(player).get(url, {"tab": "inventory"}).content.decode()
+    sentence = "Your stall: other players can buy the items you put up for sale"
+    assert sentence in body
+    stall_at = body.index('id="sheet-stall"')
+    assert body.index('id="sheet-items"') < stall_at
+    if "<table" in body[stall_at:]:
+        assert stall_at < body.index("<table", stall_at)
+    block = body[stall_at : body.index('id="shop-open"', stall_at) + 200]
+    assert "data-wm-tooltip" not in block and "title=" not in block
+
+
+@pytest.mark.story("U1538")
+def test_inventory_tab_stall_sentence_for_game_master(login, club, character, club_admin):
+    url = reverse("characters:detail", args=[club.slug, character.pk])
+    body = login(club_admin).get(url, {"tab": "inventory"}).content.decode()
+    assert "This character&#x27;s stall: other players can buy" in body or (
+        "This character's stall: other players can buy" in body
+    )
