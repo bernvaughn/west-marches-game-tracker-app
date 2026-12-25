@@ -11,7 +11,7 @@ from mail.reminders import reminder_recipients, send_reminders
 from play_sessions.models import PlayerRSVP, PlaySession, SessionTable
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1534")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1535")]
 
 
 @pytest.fixture

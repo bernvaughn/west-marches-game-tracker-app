@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Archive characters of {{ who }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Archive characters of "|add:who subtitle="These characters are archived. Their stalls close. You can unarchive a character later from its sheet." back_url=people_url back_label="Back to people" %}
+<ul>
+  {% for c in characters %}<li>{{ c.name }}</li>{% endfor %}
+</ul>
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  <div class="wm-form-actions">
+    <a class="btn btn-outline-secondary" href="{{ people_url }}">Cancel</a>
+    <button class="btn btn-danger" type="submit">Archive {{ characters|length }} character{{ characters|length|pluralize }}</button>
+  </div>
+</form>
+{% endblock %}
