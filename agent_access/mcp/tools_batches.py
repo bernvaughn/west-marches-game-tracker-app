@@ -7,11 +7,13 @@ from datetime import date as date_type
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.utils import timezone
 from mcp.server.mcpserver import Context
 from pydantic import BaseModel, Field
 
-from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY, MAX_INT
+from agent_access.mcp.limits import LIST_STATUS_ALL, MAX_IDEMPOTENCY_KEY, MAX_INT
+from agent_access.mcp.paging import paginate
 from agent_access.models import ProposedBatch, ProposedItem, ProposedLine
 from agent_access.previews import COIN_UNIT_SENTENCE
 from items.enchanting import eligible_for
@@ -232,6 +234,8 @@ def propose_awards(
     it) or explicitly confirms the archived lines.
 
     Units: Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+
+    Call list_batches to find your batches later.
     """
     key = (idempotency_key or "").strip()
     if not key or len(key) > MAX_KEY:
@@ -366,4 +370,61 @@ def get_batch(ctx, mcp_ctx: Context, batch_id: int) -> dict[str, Any]:
     return _serialize(batch, mcp_ctx) | {
         "confirmed_at": batch.confirmed_at.isoformat() if batch.confirmed_at else None,
         "reversed_at": batch.reversed_at.isoformat() if batch.reversed_at else None,
+    }
+
+
+BATCH_STATUSES = set(ProposedBatch.Status.values) | {LIST_STATUS_ALL}
+
+
+@agent_tool(read_only=True)
+def list_batches(
+    ctx, mcp_ctx: Context, status: str = "pending", limit: int = 25, offset: int = 0
+) -> dict[str, Any]:
+    """List the award batches this connection proposed, newest first.
+
+    Only batches from this agent connection in this club are returned. Other
+    connections and other clubs are never included. Use it to find a batch id
+    before you propose the same awards again.
+
+    `status`: pending, confirmed, discarded, reversed, or all (default: pending).
+    `limit`: maximum rows, clamped to 1..100 (default: 25). `offset` defaults to 0.
+    The result has `batches`, `status`, `total`, `has_more`, `offset` and `limit`.
+
+    Each row has batch_id, status, date, idempotency_key, line_count, created,
+    confirmed_at, reversed_at and review_url. Rows have no lines or notes.
+    Call get_batch(batch_id) for the lines.
+    """
+    if status not in BATCH_STATUSES:
+        raise ToolError(f"status must be one of: {', '.join(sorted(BATCH_STATUSES))}.")
+    qs = (
+        ProposedBatch.objects.for_club(ctx.club)
+        .select_related("club")
+        .filter(connection=ctx.connection)
+        .annotate(line_count=Count("lines"))
+        .order_by("-created", "-pk")
+    )
+    if status != LIST_STATUS_ALL:
+        qs = qs.filter(status=status)
+    rows, meta = paginate(qs, limit, offset)
+
+    def iso(value):
+        return value.isoformat() if value else None
+
+    return {
+        "status": status,
+        "batches": [
+            {
+                "batch_id": b.pk,
+                "status": b.status,
+                "date": b.date.isoformat(),
+                "idempotency_key": b.idempotency_key,
+                "line_count": b.line_count,
+                "created": iso(b.created),
+                "confirmed_at": iso(b.confirmed_at),
+                "reversed_at": iso(b.reversed_at),
+                "review_url": absolute_url(mcp_ctx, "agent_access:batch_detail", b.club, b.pk),
+            }
+            for b in rows
+        ],
+        **meta,
     }
