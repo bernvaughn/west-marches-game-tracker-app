@@ -631,7 +631,11 @@ def _desired_lines(club, data: dict, items: dict[str, list[Item]]) -> list[tuple
 
 
 def _sync_lines(
-    line_model, entry_field: str, entry, data: dict, items: dict[str, list[Item]]
+    line_model,
+    entry_field: str,
+    entry,
+    data: dict,
+    items: dict[str, list[Item]] | None = None,
 ) -> None:
     """Make the lines of `entry` match the kit `data` exactly, in order.
 
@@ -644,7 +648,8 @@ def _sync_lines(
 
     Callers only reach this for a new template or a forced run.
     """
-    desired = _desired_lines(entry.template.club, data, items)
+    club = entry.template.club
+    desired = _desired_lines(club, data, items if items is not None else _item_map(club))
     existing = list(line_model.objects.filter(**{entry_field: entry}).order_by("id"))
 
     def shape(row):
