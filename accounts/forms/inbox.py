@@ -34,6 +34,12 @@ class StockRequestForm(MessageForm):
 
 class StatusForm(forms.Form):
     status = forms.ChoiceField(choices=Message.Status.choices)
+    reply = forms.CharField(
+        required=False,
+        max_length=2000,
+        label="Reply to the player",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
 
 
 class BulkStatusForm(forms.Form):
