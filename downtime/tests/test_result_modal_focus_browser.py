@@ -12,7 +12,7 @@ from tests.axe import assert_no_axe_violations
 pytestmark = [pytest.mark.browser, pytest.mark.story("U890")]
 
 BAKERY = "Work at a bakery"
-JOB_BUTTON = f'li.wm-chalk-job:has(h3:has-text("{BAKERY}")) button[type=submit]'
+JOB_BUTTON = f'li.wm-chalk-job:has(h3:has-text("{BAKERY}")) form[hx-post] button[type=submit]'
 IN_MODAL = "document.getElementById('app-modal').contains(document.activeElement)"
 SETTLED = "!!document.querySelector('#app-modal [data-wheel-result]:not([data-result-url])')"
 
@@ -68,7 +68,8 @@ def test_focus_stays_and_returns(demo, live_server):
             _wait_for(page, "!document.querySelector('#app-modal').classList.contains('show')")
             _wait_for(
                 page,
-                "document.activeElement.matches('li.wm-chalk-job button[type=submit]')"
+                "document.activeElement.matches("
+                "'li.wm-chalk-job form[hx-post] button[type=submit]')"
                 " && document.activeElement.closest('li').querySelector('h3')"
                 f".textContent.includes('{BAKERY}')",
             )
