@@ -1227,6 +1227,9 @@ Next round: 278
 | U1094 | Every group of a long pick shows at once | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1095 | Each group has a heading with its name and count | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1096 | Search still filters across groups | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
+| U1099 | A new club holds every SRD weapon | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
+| U1100 | Weapon Mastery offers the new weapons | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
+| U1101 | An existing club gets the missing weapons from the catch-up | [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md) |
 | U1104 | A warlock gets invocation picks by level | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
 | U1105 | An existing club's invocation row follows the table after catch-up | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
 | U1106 | A club's edited invocation row stays as it is | [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md) |
@@ -1508,6 +1511,7 @@ Next round: 278
 - [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md): Round 221: A waiting table update names who can review it (2026-12-24)
 - [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md): Round 222: Backgrounds: real tool grants and a "no rules data" label (2026-12-24)
 - [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md): Round 223: The pick hand shows every group (2026-12-24)
+- [round-224-srd-weapon-catalogue.md](round-224-srd-weapon-catalogue.md): Round 224: The SRD weapon catalogue (2026-12-24)
 - [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md): Round 225: Warlock invocations follow the level table (2026-12-24)
 - [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md): Round 226: Clearer choice cards (2026-12-24)
 - [round-227-late-joiners-starting-level.md](round-227-late-joiners-starting-level.md): Round 227: Late joiners know their starting level (2026-12-24)
