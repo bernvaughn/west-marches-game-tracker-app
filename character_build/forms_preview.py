@@ -4,6 +4,7 @@ from django import forms
 from django.db.models import Q
 
 from character_options import rules
+from character_options.background_notes import NO_RULES_LABEL, no_rules_notes
 from character_options.editions import (
     EDITION_2014,
     EDITION_2024,
@@ -31,8 +32,12 @@ def _rows(model, club, scope):
     return rows.order_by("name")
 
 
-def _options(model, club, scope):
-    return [(str(row.pk), _label(row)) for row in _rows(model, club, scope)]
+def _options(model, club, scope, unruled=None):
+    unruled = unruled or {}
+    return [
+        (str(row.pk), _label(row) + (f" {NO_RULES_LABEL}" if row.name in unruled else ""))
+        for row in _rows(model, club, scope)
+    ]
 
 
 def method_help(club):
@@ -63,7 +68,15 @@ class PreviewForm(forms.Form):
         super().__init__(*args, **kwargs)
         none = [("", "None")]
         self.fields["species"].choices = none + _options(Species, club, scope)
-        self.fields["background"].choices = none + _options(Background, club, scope)
+        unruled = no_rules_notes(club)
+        self.fields["background"].choices = none + _options(Background, club, scope, unruled)
+        name = (
+            Background.objects.for_club(club)
+            .filter(pk=inp.background_id)
+            .values_list("name", flat=True)
+            .first()
+        )
+        self.background_note = unruled.get(name, "")
         club_label = EDITION_LABELS.get(club_edition(club), club_edition(club))
         self.fields["edition"].choices = [("", f"Club edition ({club_label})")]
         if scope is preview.Scope.STAFF:
