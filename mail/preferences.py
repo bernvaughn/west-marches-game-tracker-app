@@ -5,6 +5,7 @@ per-membership email preferences and one-click unsubscribe.
 """
 
 from django.conf import settings
+from django.urls import reverse
 
 from mail.models import EmailPreference
 from mail.tokens import issue
@@ -27,6 +28,14 @@ def wants(membership, kind: str) -> bool:
     except EmailPreference.DoesNotExist:
         # Default: on for reminders and notices.
         return True
+
+
+def _site_url() -> str:
+    site_url = getattr(settings, "SITE_URL", None)
+    if not site_url:
+        allowed = getattr(settings, "ALLOWED_HOSTS", ["localhost"])
+        site_url = f"https://{allowed[0]}" if allowed else "http://localhost"
+    return site_url
 
 
 def unsubscribe_link(user, club, kind: str) -> str:
@@ -63,12 +72,7 @@ def unsubscribe_link(user, club, kind: str) -> str:
     )
 
     # Build absolute URL from SITE_URL
-    site_url = getattr(settings, "SITE_URL", None)
-    if not site_url:
-        allowed = getattr(settings, "ALLOWED_HOSTS", ["localhost"])
-        site_url = f"https://{allowed[0]}" if allowed else "http://localhost"
-
-    return f"{site_url}/mail/unsubscribe/{raw_token}/"
+    return f"{_site_url()}/mail/unsubscribe/{raw_token}/"
 
 
 def unsubscribe_extra(kind: str):
@@ -114,24 +118,30 @@ def unsubscribe_extra(kind: str):
                     membership = Membership.objects.get(user=user, club=club)
                 except Membership.DoesNotExist:
                     pass
-        if membership is None:
-            return "", ""
+        text = ""
+        html = ""
+        if membership is not None and wants(membership, pref_kind):
+            link = unsubscribe_link(membership.user, membership.club, kind)
+            text = f"\n\nTo stop receiving {display}, unsubscribe here: {link}"
+            html = (
+                f'\n\n<p style="color: #6b625a; font-size: 13px;">'
+                f"To stop receiving <strong>{display}</strong>, "
+                f'<a href="{link}" style="color:#b8322e;text-decoration:underline;">'
+                f"unsubscribe here</a>."
+                f"</p>"
+            )
 
-        # Check if this membership wants this kind of email
-        if not wants(membership, pref_kind):
-            return "", ""
-
-        # Build unsubscribe link
-        user = membership.user
-        club = membership.club
-        link = unsubscribe_link(user, club, kind)
-
-        text = f"\n\nTo stop receiving {display}, unsubscribe here: {link}"
-        html = (
+        shown_club = context.get("club")
+        if shown_club is None:
+            return text, html
+        site_url = context.get("site_url") or _site_url()
+        path = reverse("mail:preferences", kwargs={"club_slug": shown_club.slug})
+        manage = f"{site_url}{path}"
+        text += f"\n\nManage all your email settings: {manage}"
+        html += (
             f'\n\n<p style="color: #6b625a; font-size: 13px;">'
-            f"To stop receiving <strong>{display}</strong>, "
-            f'<a href="{link}" style="color:#b8322e;text-decoration:underline;">'
-            f"unsubscribe here</a>."
+            f'<a href="{manage}" style="color:#b8322e;text-decoration:underline;">'
+            f"Manage all your email settings</a>."
             f"</p>"
         )
         return text, html

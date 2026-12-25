@@ -35,7 +35,10 @@ KIND_CONFIG = {
     },
     "notice": {
         "label": "Session notices (canceled/changed)",
-        "description": "Notifications when a session is canceled or changed.",
+        "description": (
+            "Emails when a session is canceled or changed, when your reward request is "
+            "answered and, for club admins, when someone asks to join."
+        ),
         "always_on": False,
     },
     "digest": {
