@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static ui %}
+{% load static ui accounts_tags %}
 {% block title %}Message admins{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block extra_scripts %}
@@ -13,6 +13,9 @@
 <p class="text-muted">Message as <strong>{{ character.name }}</strong></p>
 <form method="post" class="wm-form" id="message-form">
   {% csrf_token %}
+  {% if character and not character.is_dead and not character.is_archived %}{% feature_on "shops" %}
+  <p class="wm-sheet-note">To trade with another player, sell it in <a href="{% url 'characters:detail' club.slug character.pk %}?tab=inventory#sheet-stall">your stall</a>.</p>
+  {% endfeature_on %}{% endif %}
   <div id="template-buttons" class="mb-3" data-character-name="{{ character.name|default:'' }}">
     <span class="fw-semibold small text-muted me-2">Quick templates:</span>
     {% if character and not character.is_dead and not character.is_archived %}

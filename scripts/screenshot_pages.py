@@ -661,6 +661,7 @@ EXCLUDED = {
     "characters:select": "POST only.",
     "characters:todo_badges": "htmx fragment for the character switcher, not a page.",
     "characters:shop_toggle": "POST only.",
+    "characters:stall_item": "POST only; marks an item as junk and opens the stall switch.",
     "characters:preview": "JSON endpoint for tooltip preview, not a page.",
     "items:restore": "POST only.",
     "items:delete": "POST only.",
