@@ -1,0 +1,3 @@
+summary = "When your RSVP pays a downtime point, the message says so and your points total updates at once. The New badge waits until most members are not new."
+audience = "everyone"
+stories = ["U1320", "U1321", "U1322", "U1323"]

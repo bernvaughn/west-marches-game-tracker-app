@@ -157,6 +157,7 @@ class LedgerService(BaseService, ClubScopedService):
                     shop=spec.get("shop"),
                     agent_batch=spec.get("agent_batch"),
                     reverses=spec.get("reverses"),
+                    other_character=spec.get("other_character"),
                     source_message=spec.get("source_message"),
                 )
                 for line in spec["lines"]:
