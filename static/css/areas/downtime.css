@@ -445,3 +445,6 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
     min-height: var(--wm-size-touch);
   }
 }
+
+.wm-entry-more { margin-bottom: 1rem; }
+.wm-entry-more > summary { cursor: pointer; margin-bottom: 0.5rem; }
