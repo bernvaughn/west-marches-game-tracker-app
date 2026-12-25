@@ -51,3 +51,21 @@ def test_favorite_shows_star_mark_and_remove_word(club, login, player, owned, it
     assert 'aria-pressed="true"' in body
     assert 'class="wm-fav-mark"' in body
     assert '<span class="visually-hidden">Favorite</span>' in body
+
+
+@pytest.mark.story("U1459")
+def test_owner_menu_offers_sell_in_your_stall(club, login, player, owned):
+    body = sheet(login, player, club, owned)
+    assert body.index("Mark as junk</a>") < body.index("Sell in your stall</button>")
+
+
+@pytest.mark.story("U1459")
+def test_gm_menu_has_no_sell_in_your_stall(club, login, game_master, owned):
+    assert "Sell in your stall" not in sheet(login, game_master, club, owned)
+
+
+@pytest.mark.story("U1459")
+def test_valueless_item_has_no_sell_in_your_stall(club, login, player, owned, item):
+    item.value_cp = 0
+    item.save()
+    assert "Sell in your stall" not in sheet(login, player, club, owned)
