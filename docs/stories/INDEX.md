@@ -1273,6 +1273,11 @@ Next round: 293
 | U1272 | The card shows how many starts are left | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
 | U1273 | The card says "Done this week" at the limit | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
 | U1274 | The club week starts on Monday in the club time zone | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
+| U1275 | A new club has a cost 3 starter action, Night Watch on the Wall | [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md) |
+| U1276 | A new club has a cost 5 starter action, Guard the Salt Wagons, once a week | [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md) |
+| U1277 | Costly starter actions pay more per point | [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md) |
+| U1278 | Each Bricked-Up Door choice shows four different loot hints | [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md) |
+| U1279 | The Bricked-Up Door is once a week, and the new actions are on the starter review page | [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md) |
 | U1285 | The goal percent counts the value of what is given | [round-257-goal-percent.md](round-257-goal-percent.md) |
 | U1286 | Every screen shows the same percent | [round-257-goal-percent.md](round-257-goal-percent.md) |
 | U1287 | The coin need reads in plain text | [round-257-goal-percent.md](round-257-goal-percent.md) |
@@ -1577,6 +1582,7 @@ Next round: 293
 - [round-250-hint-dismissal.md](round-250-hint-dismissal.md): Round 250: Players can hide a dashboard hint (2026-12-25)
 - [round-253-common-magic-items.md](round-253-common-magic-items.md): Round 253: Common magic items in a new club (2026-12-24)
 - [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
+- [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md): Round 255: costly starter actions (2026-12-25)
 - [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
 - [round-258-goal-finished.md](round-258-goal-finished.md): Round 258: A finished club goal is a club moment (2026-12-25)
 - [round-260-the-story-so-far.md](round-260-the-story-so-far.md): Round 260: The story so far (2026-12-25)
