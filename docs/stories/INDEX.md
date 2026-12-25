@@ -1340,6 +1340,10 @@ Next round: 300
 | U1390 | A new club is created with at most half the queries | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1391 | The Create club button says it is working | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1392 | A dead or archived character cannot sell | [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md) |
+| U1400 | A club admin sees the characters of people who left | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
+| U1401 | The People page lists only people who left, with an archive button | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
+| U1402 | One confirm archives all of a leaver's characters | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
+| U1403 | The Deactivate message links to the archive | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
 | U1410 | Starter downtime actions count for First steps | [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md) |
 | U1411 | The First steps card says when all is done | [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md) |
 | U1450 | Seat every character on one screen after the draw | [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md) |
@@ -1649,6 +1653,7 @@ Next round: 300
 - [round-278-reward-request-routing.md](round-278-reward-request-routing.md): Round 278: A reward request reaches the table's GM (2026-12-24)
 - [round-279-admin-reply-to-a-message.md](round-279-admin-reply-to-a-message.md): Round 279: A club admin replies to a player's message (2026-12-24)
 - [round-279-magic-request-type.md](round-279-magic-request-type.md): Round 279: A magic item request keeps its type (2026-12-24)
+- [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md): Round 280: Archive the characters of people who left (2026-12-25)
 - [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md): Round 280: Dead and archived characters stop selling (2026-12-24)
 - [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md): Round 282: First steps count starter actions and say when all is done (2026-12-25)
 - [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md): Round 290: Session day for game masters (2026-12-24)

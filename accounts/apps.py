@@ -43,7 +43,7 @@ class AccountsConfig(AppConfig):
         from wishlist.providers import WishlistDashboardProvider
 
         from . import approvals, navigation, review_inbox
-        from .approval_providers import open_messages
+        from .approval_providers import left_characters, open_messages
         from .dashboard_providers import (
             ConsumablesDashboardProvider,
             HeaderDashboardProvider,
@@ -65,6 +65,7 @@ class AccountsConfig(AppConfig):
         got_request_exception.connect(file_error_report, dispatch_uid="accounts.error_reports")
         password_set.connect(clear_login_failures, dispatch_uid="accounts.clear_login_failures")
         approvals.register(open_messages)
+        approvals.register(left_characters)
         review_inbox.register(message_inbox_source)
         reg = navigation.register
         reg(
