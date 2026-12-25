@@ -50,6 +50,12 @@ Long tasks stall agents. Keep each task small.
 - Browser tests need Chromium and are off by default. When you change templates, JavaScript or CSS that a browser test covers, run them (`-m browser`, steps in `README.md`). If you cannot, say so in the hand-off comment.
 - CI disables migrations in tests, so a bad migration fails only on a real database.
 
+## Spelling
+
+- Use American spelling in all text a person sees: templates, labels, help text, messages, emails, tool descriptions, seed text and changelog entries.
+- Do not rename existing code names (models, fields, URL names, CSS classes) to change their spelling.
+- `core/tests/test_american_spelling.py` checks this. Run it with `uv run pytest core/tests/test_american_spelling.py`.
+
 ## Migrations
 
 - Use `settings.AUTH_USER_MODEL`, never the string `"AUTH_USER_MODEL"`.

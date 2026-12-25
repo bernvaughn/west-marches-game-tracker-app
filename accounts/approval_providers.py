@@ -1,9 +1,10 @@
-"""Approval provider for the navbar indicator (U26)."""
+"""Approval providers for the navbar indicator and the home card (U26, U1360)."""
 
 from django.urls import reverse
 
 from player_characters.models import Character
 
+from . import invites
 from .models import Message
 from .permissions import is_club_admin
 
@@ -36,3 +37,11 @@ def left_characters(request):
         return None
     url = reverse("accounts:index", args=[club.slug]) + "?status=deactivated"
     return ("Characters of people who left", left_characters_qs(club).count(), url)
+
+
+def waiting_join_requests(request):
+    club = getattr(request, "club", None)
+    if club is None or not is_club_admin(request.user, club):
+        return None
+    count = invites.count_pending_for_club(club)
+    return ("People waiting to join", count, reverse("invites:requests", args=[club.slug]))
