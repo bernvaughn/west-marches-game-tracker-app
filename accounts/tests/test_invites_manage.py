@@ -142,3 +142,75 @@ def test_other_club_and_bad_kind_404(club, club_admin, other_club, login):
 def test_get_is_405(club, club_admin, login):
     offer = _offer(club, club_admin)
     assert login(club_admin).get(_url("invite_remove", club, "offer", offer.pk)).status_code == 405
+
+
+def _welcome(club, user, status, club_=True, **kw):
+    return EmailMessage.objects.create(
+        kind="welcome",
+        status=status,
+        club=club if club_ else None,
+        user=user,
+        to_address=user.email,
+        **kw,
+    )
+
+
+@pytest.mark.story("U1354")
+@pytest.mark.parametrize("status", ["failed", "bounced"])
+def test_failed_welcome_marks_row_and_offers_link(club, club_admin, login, status):
+    membership, _ = _account(club)
+    User.objects.filter(pk=membership.user_id).update(must_change_password=True)
+    msg = _welcome(club, membership.user, status)
+    body = login(club_admin).get(_page(club)).content.decode()
+    assert "Email failed" in body
+    assert reverse("mail:welcome_show_link", args=[club.slug, msg.pk]) in body
+    assert "Show a sign-in link" in body
+    rows = [r for r in invites.invite_rows(club) if r.email == "new@example.com"]
+    assert rows[0].status == "invited" and rows[0].can_resend
+
+
+@pytest.mark.story("U1354")
+def test_later_sent_welcome_clears_the_mark(club, club_admin, login):
+    membership, _ = _account(club)
+    User.objects.filter(pk=membership.user_id).update(must_change_password=True)
+    _welcome(club, membership.user, "failed")
+    _welcome(club, membership.user, "sent", club_=False)
+    body = login(club_admin).get(_page(club)).content.decode()
+    assert "Email failed" not in body
+    assert "Show a sign-in link" not in body
+
+
+@pytest.mark.story("U1354")
+def test_failed_resend_with_no_club_marks_but_has_no_link(club, club_admin, login):
+    membership, _ = _account(club)
+    _welcome(club, membership.user, "failed", club_=False)
+    row = [r for r in invites.invite_rows(club) if r.email == "new@example.com"][0]
+    assert row.email_failed and row.show_link_pk is None
+
+
+@pytest.mark.story("U1354")
+def test_joined_person_never_shows_failed(club, club_admin, login):
+    membership, _ = _account(club)
+    User.objects.filter(pk=membership.user_id).update(
+        last_login=timezone.now(), must_change_password=True
+    )
+    _welcome(club, membership.user, "failed")
+    body = login(club_admin).get(_page(club)).content.decode()
+    assert "Email failed" not in body
+
+
+@pytest.mark.story("U1354")
+def test_failed_marks_do_not_add_queries_per_row(
+    club, club_admin, login, django_assert_max_num_queries
+):
+    client = login(club_admin)
+    m, _ = _account(club, "a0@example.com")
+    _welcome(club, m.user, "failed")
+    with django_assert_max_num_queries(60) as ctx:
+        client.get(_page(club))
+    base = len(ctx.captured_queries)
+    for i in range(1, 4):
+        m, _ = _account(club, f"a{i}@example.com")
+        _welcome(club, m.user, "bounced")
+    with django_assert_max_num_queries(base):
+        client.get(_page(club))

@@ -17,9 +17,10 @@ def test_location_form_says_gm_notes():
 
 
 def test_colour_labels():
-    assert ItemTagForm.base_fields["color"].label == "Colour"
-    assert ShopForm.base_fields["color"].label == "Colour"
-    assert FIELD_HELP["color"][0] == "Colour"
+    assert ItemTagForm.base_fields["color"].label == "Color"
+    assert ShopForm.base_fields["color"].label == "Color"
+    assert FIELD_HELP["color"][0] == "Color"
+    assert dict(LocationForm.base_fields["color"].choices)["grey"] == "Gray"
 
 
 def test_session_and_recap_gm_notes():

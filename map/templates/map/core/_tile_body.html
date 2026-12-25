@@ -9,7 +9,7 @@
 <div class="map-location">
 {% include "components/card_open.html" with title=location.name %}
   {% if location.unexplored or location.target_band %}<p>{% if location.unexplored %}{% include "components/badge.html" with status="warning" text="Unexplored" %}{% endif %} {% if location.target_band %}{% include "components/badge.html" with status="info" text="CR "|add:location.target_band %}{% endif %}</p>{% endif %}
-  <p class="map-location-meta">Colour: {{ location.color|default:"none" }}. Symbol: {{ location.symbol|default:"none" }}.</p>
+  <p class="map-location-meta">Color: {{ location.color|default:"none" }}. Symbol: {{ location.symbol|default:"none" }}.</p>
   {% if show_gm and location.is_starter %}<p>{% include "components/starter_badge.html" %}</p>{% endif %}
   {% if location.player_notes %}<h3>Notes</h3><p>{{ location.player_notes|linebreaksbr }}</p>{% endif %}
   {% if show_gm and location.gm_notes %}<h3>GM notes</h3><p class="map-gm-notes">{{ location.gm_notes|linebreaksbr }}</p>{% endif %}

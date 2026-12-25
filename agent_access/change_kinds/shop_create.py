@@ -480,7 +480,7 @@ def diff(change) -> list[DiffRow]:
         ("description", "Description", lambda v: v),
         ("keeper_name", "Keeper name", lambda v: v),
         ("keeper_description", "Keeper description", lambda v: v),
-        ("color", "Colour", lambda v: color_labels.get(v, v)),
+        ("color", "Color", lambda v: color_labels.get(v, v)),
         ("silhouette", "Silhouette", lambda v: silhouette_labels.get(v, v)),
         ("building", "Building", lambda v: building_labels.get(v, v)),
         ("street_position", "Street position", lambda v: str(v)),
