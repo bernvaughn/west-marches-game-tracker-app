@@ -42,7 +42,7 @@ def test_armour_only(club, character):
     give(character, chain)
     gear = unworn.unworn_gear(character)
     assert gear.armor == chain and gear.shield is None
-    assert unworn.notice_text(gear) == "You have Chain Mail but are not wearing armour."
+    assert unworn.notice_text(gear) == "You have Chain Mail but are not wearing armor."
 
 
 def test_armour_and_shield(club, character):

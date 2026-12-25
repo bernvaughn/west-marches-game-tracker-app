@@ -24,7 +24,7 @@ def test_owner_menu_words_in_order(club, login, player, owned, item):
     assert "Actions</button>" not in body
     assert "three-dots-vertical" in body
     words = [
-        "Favourite</button>",
+        "Favorite</button>",
         "Use up or lose</a>",
         "Mark as junk</a>",
         "Add note</a>",
@@ -44,10 +44,10 @@ def test_non_owner_has_no_owner_actions(club, login, game_master, owned):
     assert "Mark as junk</a>" in body
 
 
-def test_favourite_shows_star_mark_and_remove_word(club, login, player, owned, item):
+def test_favorite_shows_star_mark_and_remove_word(club, login, player, owned, item):
     FavoriteItem.objects.create(character=owned, item=item)
     body = sheet(login, player, club, owned)
-    assert "Remove favourite</button>" in body
+    assert "Remove favorite</button>" in body
     assert 'aria-pressed="true"' in body
     assert 'class="wm-fav-mark"' in body
-    assert '<span class="visually-hidden">Favourite</span>' in body
+    assert '<span class="visually-hidden">Favorite</span>' in body

@@ -166,7 +166,7 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <h3>.wm-check-list--chips</h3>
   <pre tabindex="0">{% verbatim %}widget=CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}){% endverbatim %}</pre>
   <div class="wm-check-list--chips">
-    <div><label><input type="checkbox" checked> Armour</label></div>
+    <div><label><input type="checkbox" checked> Armor</label></div>
     <div><label><input type="checkbox"> Weapon</label></div>
     <div><label><input type="checkbox"> Potion</label></div>
   </div>
@@ -184,7 +184,7 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   {% include "components/tabs.html" with tabs=panel_tabs label="Sample panels" prefix="design-tab" only %}
   {% for tab in panel_tabs %}
     <div role="tabpanel" id="design-tab-{{ tab.key }}-panel"
-         aria-labelledby="design-tab-{{ tab.key }}" tabindex="0" data-wm-tabpanel{% if not tab.active %} hidden{% endif %}>
+         aria-labeledby="design-tab-{{ tab.key }}" tabindex="0" data-wm-tabpanel{% if not tab.active %} hidden{% endif %}>
       <p id="design-tab-{{ tab.key }}-content">{{ tab.label }} panel</p>
     </div>
   {% endfor %}
