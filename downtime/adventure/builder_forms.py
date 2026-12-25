@@ -135,7 +135,7 @@ class RewardForm(forms.Form):
     weight = forms.IntegerField(min_value=1, max_value=MAX_INT, initial=1)
     coins = CoinsField(required=False)
     flavour = forms.CharField(
-        label="Flavour line",
+        label="Flavor line",
         max_length=200,
         required=False,
         widget=forms.Textarea(

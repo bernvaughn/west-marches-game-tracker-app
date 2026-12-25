@@ -16,9 +16,12 @@ from .views import (
     home_notices,
     inbox,
     invites_manage,
+    leave,
     passwords,
     people,
+    people_archive,
     pins,
+    plan_use,
     review_inbox,
     search,
     starter_review,
@@ -27,6 +30,7 @@ from .views import (
 app_name = "accounts"
 urlpatterns = [
     path("", people.member_list, name="index"),
+    path("people/leave/", leave.leave_club, name="leave_club"),
     path("dashboard/", dashboard.player_dashboard, name="player_dashboard"),
     path(
         "dashboard/partial/quick_action_sell_junk/",
@@ -95,6 +99,11 @@ urlpatterns = [
         name="member_roles",
     ),
     path("people/<int:pk>/deactivate/", people.member_deactivate, name="member_deactivate"),
+    path(
+        "people/<int:pk>/archive-characters/",
+        people_archive.member_archive_characters,
+        name="member_archive_characters",
+    ),
     path("people/<int:pk>/reactivate/", people.member_reactivate, name="member_reactivate"),
     path("messages/new/", inbox.message_new, name="message_new"),
     path("messages/stock/new/", inbox.stock_request_new, name="stock_request_new"),
@@ -130,6 +139,7 @@ urlpatterns = [
         name="message_detail",
     ),
     path("settings/", club_settings.club_settings, name="club_settings"),
+    path("settings/plan/", plan_use.plan_use, name="club_plan_use"),
     path("starter/", starter_review.review, name="starter_review"),
     path("starter/<str:kind>/<int:pk>/keep/", starter_review.keep, name="starter_keep"),
     path("starter/<str:kind>/<int:pk>/delete/", starter_review.delete, name="starter_delete"),

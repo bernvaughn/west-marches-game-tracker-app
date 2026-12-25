@@ -41,7 +41,7 @@ def test_dashboard_leads_with_character_ready_then_sessions(club, player, charac
 
     # The lead providers are out of the main grid, in LEAD_PROVIDER_KEYS order.
     lead_keys = [provider["key"] for provider in response.context["lead_providers"]]
-    assert lead_keys == ["ready", "next_session"]
+    assert lead_keys == ["ready", "saving", "next_session"]
     grid_keys = [provider["key"] for provider in response.context["dashboard_providers"]]
     assert "next_session" not in grid_keys
     assert "ready" not in grid_keys

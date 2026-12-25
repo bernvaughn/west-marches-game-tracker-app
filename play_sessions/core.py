@@ -26,6 +26,7 @@ FEATURES = (
     "rumours",
     "lineup",
     "initiative",
+    "story",
 )
 
 # --- Timezone helpers --------------------------------------------------------

@@ -265,7 +265,7 @@ def test_stall_own_shop_refused(club, login, player, character, parchment):
     url = reverse("shops:player_shop_buy", args=[club.slug, character.pk, parchment.pk])
     r = c.post(url, {"quantity": 1})
     assert r.status_code == 200
-    assert "This is your shop" in r.content.decode()
+    assert "This is your stall" in r.content.decode()
 
 
 def test_stall_other_club_404(club, login, player, other_club, character, parchment):

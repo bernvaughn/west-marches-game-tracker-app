@@ -1,0 +1,3 @@
+summary = "The Invited emails table now shows each person's name and role. A person with no display name shows the first part of their email on the People and Invites pages."
+audience = "admin"
+stories = ["U1355", "U1356"]

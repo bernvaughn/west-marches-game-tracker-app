@@ -1,0 +1,3 @@
+summary = "Reminders now skip members who said Yes and members who do not play. A club admin can see on the reminders page who gets the next one."
+audience = "everyone"
+stories = ["U1546"]

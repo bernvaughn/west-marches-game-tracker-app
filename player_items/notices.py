@@ -47,6 +47,30 @@ def decision_text(subject, names, outcome, note=""):
     return text
 
 
+def _gain_parts(lines):
+    parts = []
+    for line in lines:
+        if line.coins and line.coins > 0:
+            parts.append(format_coins(line.coins))
+        elif line.item and line.quantity and line.quantity > 0:
+            if line.quantity == 1:
+                parts.append(line.item.name)
+            else:
+                parts.append(f"{line.quantity} x {line.item.name}")
+    return parts
+
+
+def transfer_text(actor, source, target, lines, note=""):
+    """Build notice text for coins and items moved between characters."""
+    parts = _gain_parts(lines)
+    if not parts:
+        return ""
+    text = f"{actor} moved {', '.join(parts)} from {source.name} to {target.name}"
+    if note:
+        text += f" ({note.rstrip('.')})"
+    return text + "."
+
+
 def award_text(actor, character, lines, note=""):
     """Build notice text for a loot/coins award.
 
@@ -54,15 +78,7 @@ def award_text(actor, character, lines, note=""):
     the bare item name. A note with a trailing period loses it.
     Returns empty string when no gain line.
     """
-    gain_lines = []
-    for line in lines:
-        if line.coins and line.coins > 0:
-            gain_lines.append(format_coins(line.coins))
-        elif line.item and line.quantity and line.quantity > 0:
-            if line.quantity == 1:
-                gain_lines.append(line.item.name)
-            else:
-                gain_lines.append(f"{line.quantity} x {line.item.name}")
+    gain_lines = _gain_parts(lines)
     if not gain_lines:
         return ""
     actor_name = str(actor)

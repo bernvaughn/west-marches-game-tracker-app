@@ -103,7 +103,7 @@ def build_ics(club, now):
             f"DTSTAMP:{session.updated.strftime('%Y%m%dT%H%M%SZ')}",
             f"LAST-MODIFIED:{session.updated.strftime('%Y%m%dT%H%M%SZ')}",
             f"DTSTART:{started}",
-            _line("SUMMARY", f"Cancelled: {session.title}" if session.cancelled else session.title),
+            _line("SUMMARY", f"Canceled: {session.title}" if session.cancelled else session.title),
         ]
         if session.ends_at:
             parts.append(f"DTEND:{session.ends_at.strftime('%Y%m%dT%H%M%SZ')}")

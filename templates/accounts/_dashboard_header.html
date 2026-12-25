@@ -52,34 +52,7 @@
       </div>
     </div>
     <hr class="my-3">
-    <div class="wm-dashboard-stats text-center">
-      <div class="wm-dashboard-stat">
-        <div class="wm-stat-value text-success">{{ coin_summary.available|coins }}</div>
-        <div class="wm-stat-label text-muted small">Coins (available)</div>
-      </div>
-      {% if show_downtime %}
-      <div class="wm-dashboard-stat">
-        <div class="wm-stat-value text-primary">{{ downtime_balance }}</div>
-        <div class="wm-stat-label text-muted small">Downtime Points</div>
-      </div>
-      {% endif %}
-      {% if show_junk %}
-      <div class="wm-dashboard-stat">
-        <div class="wm-stat-value text-warning">{{ junk_count }}</div>
-        <div class="wm-stat-label text-muted small">Junk Items</div>
-      </div>
-      <div class="wm-dashboard-stat">
-        <div class="wm-stat-value text-info">{{ junk_value|coins }}</div>
-        <div class="wm-stat-label text-muted small">Junk Value</div>
-      </div>
-      {% endif %}
-      {% if character.xp %}
-      <div class="wm-dashboard-stat">
-        <div class="wm-stat-value">{{ character.xp|intcomma }}</div>
-        <div class="wm-stat-label text-muted small">XP</div>
-      </div>
-      {% endif %}
-    </div>
+    {% include "accounts/_dashboard_header_stats.html" with provider_context=header_stats %}
 
     {% if inventory_lock_reason %}
     <div class="alert alert-warning mt-3 mb-0" role="alert">
@@ -95,6 +68,14 @@
       </div>
     </div>
     {% endif %}
+
+{% if character.is_dead %}
+<div class="alert alert-secondary mt-3 mb-0 no-print" role="status">
+  <p class="mb-1"><strong>Died on {{ character.died_on|date:"j M Y" }}</strong>{% if character.death_note %}: {{ character.death_note }}{% endif %}</p>
+  <p class="mb-2 small">Coins and gear stay with {{ character.name }} until a game master moves them.</p>
+  <a class="btn btn-sm btn-primary" href="{% url 'characters:guided' club.slug %}">Make a new character</a>
+</div>
+{% endif %}
 
     {% if xp_progress %}
     <div class="wm-xp-section mt-3">

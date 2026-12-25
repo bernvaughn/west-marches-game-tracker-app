@@ -131,7 +131,8 @@ def test_wheel_result_visible_in_modal_body(
 
             # Click "Start" on "Work at a bakery"
             page.locator(
-                'li.wm-chalk-job:has(h3:has-text("Work at a bakery")) button[type=submit]'
+                'li.wm-chalk-job:has(h3:has-text("Work at a bakery")) '
+                "form[hx-post] button[type=submit]"
             ).click()
 
             # Wait for the result modal to appear with the wheel
@@ -241,7 +242,8 @@ def test_win_lands_and_next_job_in_view(transactional_db, live_server, width, mo
             page.goto(f"{live_server.url}/c/demo/downtime/")
             page.wait_for_load_state("networkidle")
             page.locator(
-                'li.wm-chalk-job:has(h3:has-text("Work at a bakery")) button[type=submit]'
+                'li.wm-chalk-job:has(h3:has-text("Work at a bakery")) '
+                "form[hx-post] button[type=submit]"
             ).click()
             fig = "#app-modal [data-downtime-wheel]"
             page.wait_for_selector(fig, state="attached", timeout=10000)

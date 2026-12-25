@@ -19,7 +19,7 @@ def test_admin_hands_over(club, login, request, character, other_player, who):
     before = LedgerEntry.objects.count()
     r = login(request.getfixturevalue(who)).post(
         u("characters:handover", club, character.pk),
-        {"owner": mid(club, other_player)},
+        {"owner": mid(club, other_player), "confirm": "1"},
         follow=True,
     )
     character.refresh_from_db()
@@ -55,3 +55,23 @@ def test_foreign_membership_rejected(
 def test_other_club_character_404(login, club_admin, club, foreign_character):
     r = login(club_admin).get(u("characters:handover", club, foreign_character.pk))
     assert r.status_code == 404
+
+
+@pytest.mark.story("U1456")
+def test_handover_without_confirm_asks_first(club, login, club_admin, character, other_player):
+    r = login(club_admin).post(
+        u("characters:handover", club, character.pk), {"owner": mid(club, other_player)}
+    )
+    assert r.status_code == 200
+    text = r.content.decode()
+    assert "The coins, gear and history go with the character." in text
+    assert character.owner.user.display_name in text
+    assert other_player.display_name in text
+    character.refresh_from_db()
+    assert character.owner.user.email == "player@example.com"
+
+
+@pytest.mark.story("U1456")
+def test_sheet_shows_give_label(club, login, club_admin, character):
+    r = login(club_admin).get(u("characters:detail", club, character.pk))
+    assert "Give this character to another member" in r.content.decode()

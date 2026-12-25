@@ -362,7 +362,7 @@ class Walker:
         card = self.card_named(BAKERY)
         form = card.locator("form").first
         spend_url = form.get_attribute("action") if form.count() else None
-        button = card.locator("form button[type=submit]").first
+        button = card.locator("form[hx-post] button[type=submit]").first
         self.ck(
             f"'Start' button: {BAKERY}",
             "enabled",
@@ -592,7 +592,7 @@ def check_disabled_blocked(w: Walker) -> None:
         card.count() == 1,
     )
     if card.count():
-        button = card.locator("form button[type=submit]").first
+        button = card.locator("form[hx-post] button[type=submit]").first
         reason = button.evaluate("b => (b.nextElementSibling?.textContent || '').trim()")
         w.ck(
             f"high-cost button disabled with reason: {COST_HIGH}",
@@ -919,7 +919,7 @@ def check_out_of_points(w: Walker, state: dict) -> None:
     w.nav_to("Downtime", re.compile(r"/c/demo/downtime/"))
     card = w.card_named(BAKERY)
     if card.count():
-        button = card.locator("form button[type=submit]").first
+        button = card.locator("form[hx-post] button[type=submit]").first
         reason = button.evaluate(
             "b => { const s = b.nextElementSibling; return s ? s.textContent.trim() : ''; }"
         )

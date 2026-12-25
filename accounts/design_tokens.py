@@ -74,7 +74,7 @@ def token_groups():
             ),
         ),
         "colour": (
-            "Colour roles",
+            "Color roles",
             lambda n: n.startswith("--wm-") and tokens[n].startswith("#") and "-coin-" not in n,
         ),
         "coins": ("Coins", lambda n: "-coin-" in n),

@@ -91,7 +91,7 @@ def test_service_buy_from_blocked_for_locked_seller(locked_character, shop, item
     locked_character.save()
     with pytest.raises(PlayerShopError) as exc:
         buy_from(buyer, locked_character, item, 1, actor=player)
-    assert "shop is closed" in str(exc.value).lower()
+    assert "stall is closed" in str(exc.value).lower()
 
 
 def test_service_sell_junk_post_blocked_for_locked(

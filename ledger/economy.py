@@ -9,7 +9,9 @@ from django.utils import timezone
 
 from downtime.models import DowntimeResult
 from items.models import Item
+from play_sessions.models import SessionWrapup
 from player_characters.models import Character, CharacterLevelChange
+from rewards.models import RewardGrant
 
 from .models import LedgerEntry, LedgerLine
 
@@ -18,11 +20,12 @@ DEFAULT_WEEKS = 12
 
 SOURCES = (
     ("downtime", "Downtime"),
+    ("sessions", "Sessions"),
     ("awards", "Awards"),
     ("quests", "Quests"),
     ("purchases", "Shop purchases"),
     ("sales", "Sales"),
-    ("player_shop", "Player shop"),
+    ("player_shop", "Player stall"),
     ("opened", "Containers opened"),
     ("enchanting", "Enchanting"),
     ("goals", "Club goals"),
@@ -46,9 +49,11 @@ _KIND_SOURCE = {
 }
 
 
-def source_for(kind, has_downtime=False):
+def source_for(kind, has_downtime=False, has_session=False):
     if kind == "award" and has_downtime:
         return "downtime"
+    if kind == "award" and has_session:
+        return "sessions"
     return _KIND_SOURCE.get(kind, "corrections")
 
 
@@ -95,8 +100,19 @@ def _source_of_row(row):
         reversed_kind = row["entry__reverses__kind"]
         if reversed_kind is None or reversed_kind == LedgerEntry.Kind.REVERSAL:
             return "corrections"
-        return source_for(reversed_kind, row["rdt"])
-    return source_for(kind, row["dt"])
+        return source_for(reversed_kind, row["rdt"], row["rss"])
+    return source_for(kind, row["dt"], row["ss"])
+
+
+def _session_award(entry_ref):
+    """True when a wrap-up or a grant with a session lists the entry."""
+    return Exists(
+        SessionWrapup.ledger_entries.through.objects.filter(ledgerentry=OuterRef(entry_ref))
+    ) | Exists(
+        RewardGrant.ledger_entries.through.objects.filter(
+            ledgerentry=OuterRef(entry_ref), rewardgrant__session__isnull=False
+        )
+    )
 
 
 def weekly_flows(club, weeks=DEFAULT_WEEKS, today=None):
@@ -113,6 +129,8 @@ def weekly_flows(club, weeks=DEFAULT_WEEKS, today=None):
         .annotate(
             dt=Exists(DowntimeResult.objects.filter(ledger_entry=OuterRef("entry"))),
             rdt=Exists(DowntimeResult.objects.filter(ledger_entry=OuterRef("entry__reverses"))),
+            ss=_session_award("entry"),
+            rss=_session_award("entry__reverses"),
             sum_in=Sum(Case(When(coins__gt=0, then="coins"), default=0)),
             sum_out=Sum(Case(When(coins__lt=0, then="coins"), default=0)),
         )
@@ -147,6 +165,62 @@ def weekly_flows(club, weeks=DEFAULT_WEEKS, today=None):
         coins_in=sum(w.coins_in for w in result),
         coins_out=sum(w.coins_out for w in result),
     )
+
+
+ADVICE_WEEKS = 4
+SPEND_SOURCES = ("purchases", "player_shop", "enchanting", "goals")
+
+
+@dataclass
+class AdviceLine:
+    key: str
+    downtime_gp: int = 0
+    session_gp: int = 0
+    percent: int = 0
+
+
+def advice(weeks, players):
+    """Zero to two advice lines for full weeks (U1281, U1282). No queries."""
+    if players <= 0 or sum(1 for w in weeks if w.sources) < 2:
+        return []
+    in_by = defaultdict(int)
+    out_by = defaultdict(int)
+    for w in weeks:
+        for s in w.sources:
+            in_by[s.key] += s.coins_in
+            out_by[s.key] += s.coins_out
+    lines = []
+    downtime = in_by["downtime"] - out_by["downtime"]
+    sessions = in_by["sessions"] - out_by["sessions"]
+    if downtime > 0 and downtime > 2 * sessions:
+        lines.append(
+            AdviceLine(
+                "downtime",
+                downtime_gp=downtime // players // 100,
+                session_gp=sessions // players // 100,
+            )
+        )
+    earned = sum(v for k, v in in_by.items() if k != "corrections")
+    spent = sum(out_by[k] for k in SPEND_SOURCES)
+    if earned > 0 and spent * 4 < earned:
+        lines.append(AdviceLine("spending", percent=round(spent * 100 / earned)))
+    return lines
+
+
+def economy_advice(club, today=None):
+    """Advice from the last four full weeks, whatever range the page shows."""
+    today = today or timezone.localdate()
+    flows = weekly_flows(club, ADVICE_WEEKS + 1, today=today)
+    monday = today - timedelta(days=today.weekday())
+    first = monday - timedelta(days=ADVICE_WEEKS * 7)
+    last = monday - timedelta(days=1)
+    players = (
+        LedgerEntry.objects.filter(club=club, date__range=(first, last))
+        .values("character")
+        .distinct()
+        .count()
+    )
+    return advice(flows.weeks[1:], players)
 
 
 MAX_SNAPSHOTS = 6

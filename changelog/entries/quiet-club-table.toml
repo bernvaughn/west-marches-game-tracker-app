@@ -1,0 +1,3 @@
+summary = "The spare Club table no longer shows once a session has a real table and nobody sits at the Club table. Your own table is listed first."
+audience = "gm"
+stories = ["U1452"]

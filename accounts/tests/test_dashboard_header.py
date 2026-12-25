@@ -47,7 +47,7 @@ def test_provider_attributes(provider):
     """Provider has the expected key, order and template."""
     assert provider.key == "header"
     assert provider.order == 0
-    assert provider.template == "accounts/_dashboard_header.html"
+    assert provider.template == "accounts/_dashboard_header_stats.html"
 
 
 @pytest.mark.django_db
@@ -273,3 +273,27 @@ def test_dashboard_header_switch_menu_dead_no_count(club, player, dead_char, log
     dead_section = content[content.find("DeadAria") : content.find("DeadAria") + 200]
     assert "Died" in dead_section  # life badge
     assert "to do" not in dead_section
+
+
+@pytest.mark.story("U1322")
+@pytest.mark.django_db
+def test_header_partial_returns_the_stats_row_with_the_balance(client, player, club, character):
+    from downtime.services import award
+
+    award(characters=character, delta=7, note="test", kind="award", club=club)
+    client.force_login(player)
+    response = client.get(reverse("accounts:dashboard_partial", args=[club.slug, "header"]))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'id="dashboard-card-header"' in content
+    assert "Downtime Points" in content
+
+
+@pytest.mark.story("U1322")
+@pytest.mark.django_db
+def test_dashboard_shows_the_refreshable_stats_row(client, player, club, character):
+    client.force_login(player)
+    response = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
+    content = response.content.decode()
+    assert 'id="dashboard-card-header"' in content
+    assert "Coins (available)" in content

@@ -1,0 +1,3 @@
+summary = "On a club goal's page you can make a new downtime action that stays hidden until the goal finishes. Planning a live action now asks you to confirm first."
+audience = "gm"
+stories = ["U1295", "U1298"]

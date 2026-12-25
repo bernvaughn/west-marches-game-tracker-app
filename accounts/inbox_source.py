@@ -6,6 +6,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.text import Truncator
 
+from .messages import set_reply
 from .models import Message
 from .permissions import is_club_admin
 from .review_inbox import (
@@ -66,6 +67,7 @@ class MessageInboxSource:
         qs = (
             Message.objects.for_club(request.club)
             .filter(status=Message.Status.OPEN)
+            .exclude(kind=Message.Kind.REWARD_REQUEST)
             .select_related("sender__user", "character", "reward_request")
             .order_by("created", "pk")
         )
@@ -79,6 +81,10 @@ class MessageInboxSource:
                 open_url=self._open_url(request, msg),
                 quick_approve=msg.kind not in GRANT_KINDS,
                 quick_reject=msg.kind not in GRANT_KINDS,
+                approve_label="Mark handled",
+                reject_label="Close",
+                reason_label="Reply to the player (optional)",
+                reason_on_approve=True,
             )
             for msg in qs
         ]
@@ -104,7 +110,7 @@ class MessageInboxSource:
         )
 
     def decide(self, request, item_key, action, reason):
-        """Approve marks Handled, reject marks Closed. Message has no reason field."""
+        """Approve marks Handled, reject marks Closed. The reason is sent as the reply."""
         pk = _pk(item_key)
         msg = Message.objects.for_club(request.club).select_for_update().filter(pk=pk).first()
         if msg is None:
@@ -120,6 +126,8 @@ class MessageInboxSource:
             msg.status = Message.Status.CLOSED
             text = "Closed."
         msg.save(update_fields=["status"])
+        if set_reply(msg, reason, request.user):
+            text += " Reply sent."
         return text
 
 

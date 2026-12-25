@@ -9,3 +9,11 @@ class RewardsConfig(AppConfig):
         from . import hooks_session
 
         hooks_session.register()
+
+        from accounts import approvals, review_inbox
+
+        from .approvals import pending_reward_requests
+        from .hooks_inbox import SOURCE
+
+        approvals.register(pending_reward_requests)
+        review_inbox.register(SOURCE)

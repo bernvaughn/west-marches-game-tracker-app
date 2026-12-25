@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.features import feature_enabled
+from accounts.permissions import is_club_admin
 from downtime.models import DowntimeAction
 from map.models import Location
 from quests.models import Quest
@@ -208,6 +209,41 @@ def plan_rewards(goal, keys, by, *, today) -> list[GoalReward]:
                 )
             )
         return made
+
+
+def can_make_action(user, goal) -> bool:
+    """Whether this user can make a new downtime action for this goal."""
+    return (
+        goal.status == ClubGoal.Status.OPEN
+        and feature_enabled(goal.club, "downtime")
+        and is_club_admin(user, goal.club)
+    )
+
+
+def plan_new_action(goal, action, by) -> GoalReward:
+    """Plan an action that the form already saved as held. Call inside its transaction."""
+    locked = ClubGoal.objects.select_for_update().get(pk=goal.pk)
+    if locked.status != ClubGoal.Status.OPEN:
+        raise RewardError("Only an open goal can plan rewards.")
+    now = timezone.now()
+    return GoalReward.objects.create(
+        goal=locked,
+        kind=Kind.DOWNTIME,
+        opened_at=None,
+        planned_at=now,
+        planned_by=by,
+        downtime_action=action,
+    )
+
+
+def live_action_picks(goal, keys, today) -> list[WaitingReward]:
+    """Picked downtime actions that players can start today."""
+    wanted = set(keys)
+    return [
+        w
+        for w in plannable_rewards(goal, today)
+        if w.key in wanted and w.kind == Kind.DOWNTIME and w.target.is_live_on(today)
+    ]
 
 
 def unplan_reward(goal, reward_id) -> None:

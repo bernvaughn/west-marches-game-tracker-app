@@ -11,6 +11,7 @@ from accounts.htmx import htmx_or_redirect, is_htmx
 from accounts.permissions import club_member_required
 from accounts.plan_limits import LimitReached
 from accounts.scoping import club_get_object_or_404
+from core.redirects import safe_next_url
 
 from ..character_death_forms import DeathForm
 from ..death_permissions import can_mark_dead, can_undo_death
@@ -28,6 +29,7 @@ def death(request, club_slug, pk):
         raise PermissionDenied
 
     sheet_url = redirect("characters:detail", club_slug=club_slug, pk=character.pk).url
+    next_url = safe_next_url(request, request.POST.get("next") or request.GET.get("next"))
 
     # Already dead - refuse with message
     if character.is_dead:
@@ -41,7 +43,7 @@ def death(request, club_slug, pk):
             return render(
                 request,
                 "player_characters/characters/_death_modal.html",
-                {"character": character, "form": form},
+                {"character": character, "form": form, "next_url": next_url},
             )
         # Non-HTMX GET redirects to sheet
         messages.error(request, f"{character.name} is already dead.")
@@ -61,14 +63,14 @@ def death(request, club_slug, pk):
                 form.add_error(None, str(exc))
             else:
                 messages.success(request, f"{character.name} is marked as dead.")
-                return htmx_or_redirect(request, sheet_url)
+                return htmx_or_redirect(request, next_url or sheet_url)
 
         # Form invalid - re-render modal for HTMX, redirect for non-HTMX
         if is_htmx(request):
             return render(
                 request,
                 "player_characters/characters/_death_modal.html",
-                {"character": character, "form": form},
+                {"character": character, "form": form, "next_url": next_url},
             )
         messages.error(request, "That did not save. Check the form and try again.")
         return redirect(sheet_url)
@@ -79,7 +81,7 @@ def death(request, club_slug, pk):
         return render(
             request,
             "player_characters/characters/_death_modal.html",
-            {"character": character, "form": form},
+            {"character": character, "form": form, "next_url": next_url},
         )
     return redirect(sheet_url)
 

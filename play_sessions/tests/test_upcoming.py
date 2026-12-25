@@ -395,7 +395,7 @@ def test_partial_renders_rows_and_empty_state():
     assert "Next" in html
     assert "today" in html
     assert "Cancelled session" in html
-    assert "Cancelled" in html
+    assert "Canceled" in html
     assert "You: Yes" in html
 
     # Empty state.

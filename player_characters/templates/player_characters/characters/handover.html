@@ -1,8 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Hand over {{ character.name }}{% endblock %}
+{% block title %}Give {{ character.name }} to another member{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Hand over "|add:character.name subtitle="Current owner: "|add:character.owner.user.display_name %}
+{% include "components/page_header.html" with title="Give "|add:character.name|add:" to another member" subtitle="Current owner: "|add:character.owner.user.display_name %}
 {% url 'characters:detail' club.slug character.pk as back %}
-{% include "components/form_layout.html" with form=form submit_label="Hand over" cancel_url=back %}
+{% if confirm %}
+<div class="card"><div class="card-body">
+  <p>{{ character.name }} belongs to {{ character.owner.user.display_name }} now. It will belong to {{ new_owner.user.display_name }}.</p>
+  <p>The coins, gear and history go with the character.</p>
+  <form method="post" class="wm-form d-flex flex-wrap gap-2">
+    {% csrf_token %}
+    <input type="hidden" name="owner" value="{{ new_owner.pk }}">
+    <input type="hidden" name="confirm" value="1">
+    <button type="submit" class="btn btn-primary">Give the character</button>
+    <a class="btn btn-outline-secondary" href="{% url 'characters:handover' club.slug character.pk %}">Back</a>
+  </form>
+</div></div>
+{% else %}
+{% include "components/form_layout.html" with form=form submit_label="Continue" cancel_url=back %}
+{% endif %}
 {% endblock %}

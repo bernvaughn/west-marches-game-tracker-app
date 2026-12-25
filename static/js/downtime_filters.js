@@ -16,7 +16,20 @@
     form.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
       box.checked = params.getAll(box.name).indexOf(box.value) !== -1;
     });
+    var sort = params.get("sort") === "cost" ? "cost" : "name";
+    form.querySelectorAll('input[type="radio"][name="sort"]').forEach(function (radio) {
+      radio.checked = radio.value === sort;
+    });
   }
+
+  // The default sort adds nothing to the URL, so old links and pages stay the same.
+  document.addEventListener("htmx:configRequest", function (event) {
+    var form = document.getElementById("downtime-filters");
+    var params = event.detail.parameters;
+    if (form && event.detail.elt && form.contains(event.detail.elt) && params.sort === "name") {
+      delete params.sort;
+    }
+  });
 
   document.addEventListener("htmx:historyRestore", syncFilters);
 })();

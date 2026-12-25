@@ -59,13 +59,13 @@ def test_sheet_notice_is_gone_after_wearing(club, character, player, login):
     assert "sheet-notice-unworn-gear" not in client.get(sheet(club, character)).content.decode()
 
 
-def test_dismiss_hides_the_notice_and_a_new_armour_shows_it(club, character, player, login):
+def test_dismiss_hides_the_notice_and_a_new_armor_shows_it(club, character, player, login):
     client = login(player)
     assert client.post(dismiss_url(club, character)).status_code == 302
     assert UnwornGearDismissal.objects.count() == 2
     assert "sheet-notice-unworn-gear" not in client.get(sheet(club, character)).content.decode()
     give(character, make_armor(club, "Plate", 18, "none"))
-    assert "You have Plate but are not wearing armour." in (
+    assert "You have Plate but are not wearing armor." in (
         client.get(sheet(club, character)).content.decode()
     )
 

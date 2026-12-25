@@ -14,6 +14,7 @@ from accounts.models import Club, Membership, User
 from mail.models import ClubMailSettings, EmailMessage, EmailPreference
 from mail.reminders import send_reminders
 from play_sessions.models import PlaySession
+from player_characters.models import Character
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U234")]
 
@@ -36,6 +37,7 @@ def _make_members(club):
         EmailPreference.objects.create(
             membership=membership, kind=EmailPreference.Kind.REMINDER, enabled=True
         )
+        Character.objects.create(club=club, owner=membership, name=f"Hero {i}")
         memberships.append(membership)
     return memberships
 

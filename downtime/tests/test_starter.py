@@ -57,7 +57,12 @@ def test_new_club_seeding_creates_the_action(club):
     names = set(
         DowntimeAction.objects.filter(club=club, is_starter=True).values_list("name", flat=True)
     )
-    assert names == {"Odd Jobs Around Town", "The Bricked-Up Door"}
+    assert names == {
+        "Odd Jobs Around Town",
+        "The Bricked-Up Door",
+        "Night Watch on the Wall",
+        "Guard the Salt Wagons",
+    }
 
 
 def test_gm_list_shows_badge_and_player_pages_do_not(login, club, club_admin, player, seeded):

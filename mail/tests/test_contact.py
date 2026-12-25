@@ -7,6 +7,7 @@ from accounts.models import Club
 from mail.models import ClubMailSettings
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("E10")]
+HX = {"HTTP_HX_REQUEST": "true"}
 
 
 def _login(client, user):
@@ -45,7 +46,7 @@ def test_contact_email_post_shows_saved_confirmation(club_admin, login, club):
     """POST save shows a saved confirmation and updates the DB."""
     c = _login(login(club_admin), club_admin)
     url = reverse("mail:contact_email", args=[club.slug])
-    r = c.post(url, {"contact_email": "contact@club.com"})
+    r = c.post(url, {"contact_email": "contact@club.com"}, **HX)
     assert r.status_code == 200
     body = r.content.decode()
     assert "Contact email saved" in body
@@ -56,19 +57,18 @@ def test_contact_email_post_shows_saved_confirmation(club_admin, login, club):
     assert settings.contact_email == "contact@club.com"
 
 
-def test_contact_email_post_blank_shows_cleared_confirmation(club_admin, login, club):
-    """POST blank shows a cleared confirmation and clears the DB."""
+@pytest.mark.story("U1438")
+def test_contact_email_remove_shows_removed_confirmation(club_admin, login, club):
+    """HTMX remove clears the email and shows one removed alert."""
     ClubMailSettings.objects.create(club=club, contact_email="old@club.com")
 
     c = _login(login(club_admin), club_admin)
     url = reverse("mail:contact_email", args=[club.slug])
-    r = c.post(url, {"contact_email": ""})
+    r = c.post(url, {"action": "remove"}, **HX)
     assert r.status_code == 200
-    body = r.content.decode()
-    assert "Contact email cleared" in body
-
-    settings = ClubMailSettings.objects.get(club=club)
-    assert settings.contact_email == ""
+    assert "Contact email removed" in r.content.decode()
+    assert ClubMailSettings.objects.get(club=club).contact_email == ""
+    assert list(r.wsgi_request._messages) == []
 
 
 def test_contact_email_card_no_db_table_label(club_admin, login, club):
@@ -94,32 +94,70 @@ def test_contact_email_post_valid_email(club_admin, login, club):
     """Club admin can set a valid contact email."""
     c = _login(login(club_admin), club_admin)
     url = reverse("mail:contact_email", args=[club.slug])
-    r = c.post(url, {"contact_email": "contact@club.com"})
+    r = c.post(url, {"contact_email": "contact@club.com"}, **HX)
     assert r.status_code == 200
 
     settings = ClubMailSettings.objects.get(club=club)
     assert settings.contact_email == "contact@club.com"
 
 
-def test_contact_email_post_blank_clears(club_admin, login, club):
-    """Club admin can clear the contact email by submitting blank."""
-    # First set an email
+@pytest.mark.story("U1437")
+def test_contact_email_blank_save_is_refused(club_admin, login, club):
+    """A blank save changes nothing and says what to do."""
     ClubMailSettings.objects.create(club=club, contact_email="old@club.com")
 
     c = _login(login(club_admin), club_admin)
     url = reverse("mail:contact_email", args=[club.slug])
-    r = c.post(url, {"contact_email": ""})
-    assert r.status_code == 200
+    r = c.post(url, {"contact_email": ""}, **HX)
+    assert r.status_code == 400
+    assert "Enter an email, or use Remove." in r.content.decode()
+    assert ClubMailSettings.objects.get(club=club).contact_email == "old@club.com"
 
-    settings = ClubMailSettings.objects.get(club=club)
-    assert settings.contact_email == ""
+
+@pytest.mark.story("U1438")
+def test_contact_email_no_js_save_redirects_with_one_message(club_admin, login, club):
+    """A POST with no JavaScript returns to the settings page with one message."""
+    c = _login(login(club_admin), club_admin)
+    url = reverse("mail:contact_email", args=[club.slug])
+    r = c.post(url, {"contact_email": "contact@club.com"}, follow=True)
+    assert r.redirect_chain[-1][0].endswith("#email")
+    texts = [str(m) for m in r.context["messages"]]
+    assert texts == ["Contact email saved."]
+    assert ClubMailSettings.objects.get(club=club).contact_email == "contact@club.com"
+
+
+@pytest.mark.story("U1438")
+def test_contact_email_no_js_remove_needs_confirm(club_admin, login, club):
+    """A no-JS remove changes nothing until the Yes step is posted."""
+    ClubMailSettings.objects.create(club=club, contact_email="old@club.com")
+    c = _login(login(club_admin), club_admin)
+    url = reverse("mail:contact_email", args=[club.slug])
+
+    r = c.post(url, {"action": "remove"}, follow=True)
+    assert "remove_contact=1" in r.redirect_chain[-1][0]
+    assert "Yes, remove" in r.content.decode()
+    assert ClubMailSettings.objects.get(club=club).contact_email == "old@club.com"
+
+    r = c.post(url, {"action": "remove", "confirmed": "yes"}, follow=True)
+    assert [str(m) for m in r.context["messages"]] == ["Contact email removed."]
+    assert ClubMailSettings.objects.get(club=club).contact_email == ""
+
+
+@pytest.mark.story("U1438")
+def test_contact_email_htmx_save_adds_no_message(club_admin, login, club):
+    """An HTMX save shows the inline alert only, with no queued message."""
+    c = _login(login(club_admin), club_admin)
+    url = reverse("mail:contact_email", args=[club.slug])
+    r = c.post(url, {"contact_email": "contact@club.com"}, **HX)
+    assert list(r.wsgi_request._messages) == []
+    assert r.content.decode().count("Contact email saved.") == 1
 
 
 def test_contact_email_post_invalid_email_rejected(club_admin, login, club):
     """Invalid email address is rejected."""
     c = _login(login(club_admin), club_admin)
     url = reverse("mail:contact_email", args=[club.slug])
-    r = c.post(url, {"contact_email": "not-an-email"})
+    r = c.post(url, {"contact_email": "not-an-email"}, **HX)
     assert r.status_code == 400
     assert "valid email" in r.content.decode()
 
@@ -131,7 +169,7 @@ def test_contact_email_htmx_returns_partial(club_admin, login, club):
     """HTMX requests return the card partial."""
     c = _login(login(club_admin), club_admin)
     url = reverse("mail:contact_email", args=[club.slug])
-    r = c.post(url, {"contact_email": "contact@club.com"}, HTTP_HX_REQUEST="true")
+    r = c.post(url, {"contact_email": "contact@club.com"}, **HX)
     assert r.status_code == 200
     body = r.content.decode()
     assert "Contact email" in body

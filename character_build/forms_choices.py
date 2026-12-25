@@ -70,7 +70,7 @@ ORDINALS = ("First", "Second", "Third", "Fourth", "Fifth", "Sixth")
 class PartsForm:
     """One select per part of each choice effect. Not a Django form: it reads a POST."""
 
-    def __init__(self, effects, prefix, data=None):
+    def __init__(self, effects, prefix, data=None, blocked=None):
         self.prefix = prefix
         self.effects = effects
         self.rows = []
@@ -83,6 +83,9 @@ class PartsForm:
                 "skill": [k for k, _label, _ability in rules.SKILLS],
             }.get(target.key)
             keys = [k for k in order if k in allowed] if order else sorted(allowed)
+            gone = (blocked or {}).get(effect["id"], ())
+            emptied = bool(gone) and bool(keys) and all(k in gone for k in keys)
+            keys = [k for k in keys if k not in gone]
             options = [("", "Choose")] + [(k, target.key_label(k)) for k in keys]
             count = choose["count"]
             fixed = target.key == "ability" and effect.get("amount") == "fixed"
@@ -90,6 +93,8 @@ class PartsForm:
             hint = ""
             if fixed and count >= 2 and choose.get("same_max", 1) >= 2:
                 hint = f"Pick one ability twice for {format_modifier(value * 2)}."
+            if emptied:
+                hint = "You already have proficiency in every save."
             for n in range(count):
                 label = f"Part {n + 1} of {count}"
                 if fixed and n < len(ORDINALS):
@@ -100,7 +105,7 @@ class PartsForm:
                         "effect_id": effect["id"],
                         "name": name,
                         "label": label,
-                        "hint": hint if n == count - 1 else "",
+                        "hint": hint if n == count - 1 or emptied else "",
                         "options": options,
                         "selected": (data or {}).get(name, ""),
                         "description": effect_rules.describe(effect) if n == 0 else "",

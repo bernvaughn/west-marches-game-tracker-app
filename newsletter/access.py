@@ -67,7 +67,7 @@ def get_or_create_draft(session, kind):
     if kind not in NewsletterIssue.Kind.values:
         raise ValueError(f"Unknown newsletter kind: {kind!r}")
     if session.cancelled:
-        raise ValueError("Cannot create a newsletter issue for a cancelled session")
+        raise ValueError("Cannot create a newsletter issue for a canceled session")
 
     defaults = {
         "club": session.club,

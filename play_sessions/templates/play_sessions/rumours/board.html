@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Rumour board - {{ club.name }}{% endblock %}
+{% block title %}Rumor board - {{ club.name }}{% endblock %}
 {% block content %}
 {% if can_manage %}
-{% include "components/page_header.html" with title="Rumour board" subtitle="Hooks from your game masters" back_url=calendar_url back_label="Back to Sessions" action_url=create_url action_label="Post a rumour" action_icon="plus-lg" %}
+{% include "components/page_header.html" with title="Rumor board" subtitle="Hooks from your game masters" back_url=calendar_url back_label="Back to Sessions" action_url=create_url action_label="Post a rumor" action_icon="plus-lg" %}
 {% else %}
-{% include "components/page_header.html" with title="Rumour board" subtitle="Hooks from your game masters" back_url=calendar_url back_label="Back to Sessions" %}
+{% include "components/page_header.html" with title="Rumor board" subtitle="Hooks from your game masters" back_url=calendar_url back_label="Back to Sessions" %}
 {% endif %}
 {% if open_rows %}
 <ul class="list-group mb-4">
@@ -13,13 +13,13 @@
 </ul>
 {% else %}
 {% if can_manage %}
-{% include "components/empty_state.html" with icon="megaphone" text="Rumours are short hooks that game masters post between sessions. New ones appear here." action_url=create_url action_label="Post a rumour" action_class="btn-outline-primary" %}
+{% include "components/empty_state.html" with icon="megaphone" text="Rumors are short hooks that game masters post between sessions. New ones appear here." action_url=create_url action_label="Post a rumor" action_class="btn-outline-primary" %}
 {% else %}
-{% include "components/empty_state.html" with icon="megaphone" text="Rumours are short hooks that game masters post between sessions. New ones appear here." action_url=calendar_url action_label="See upcoming sessions" %}
+{% include "components/empty_state.html" with icon="megaphone" text="Rumors are short hooks that game masters post between sessions. New ones appear here." action_url=calendar_url action_label="See upcoming sessions" %}
 {% endif %}
 {% endif %}
 {% if can_manage and closed_rows %}
-<h2 class="h5">Closed rumours</h2>
+<h2 class="h5">Closed rumors</h2>
 <ul class="list-group mb-4">
   {% for r in closed_rows %}{% include "play_sessions/rumours/_rumour_row.html" %}{% endfor %}
 </ul>

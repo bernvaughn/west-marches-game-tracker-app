@@ -9,25 +9,35 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
+from django.utils.html import format_html
 from django.views.decorators.http import require_http_methods
 
 from agent_access.revocation import revoke_for_user_in_club
 from core.sorting import sort_from_request
 from downtime.models import DowntimePointEntry
 from mail.builders import render_email
-from mail.models import OneTimeToken
+from mail.feature_gate import blocked_feature
+from mail.models import EmailMessage, OneTimeToken
 from mail.service import queue_email
+from mail.suppression import is_suppressed
 from mail.tokens import issue, revoke_older
 from play_sessions.models import SessionAttendance
 from play_sessions.new_character_points import grant_new_character_points
 from player_characters.models import Character
 from player_characters.xp_levels import base_xp
+from sandbox.conf import demo_mode
 
-from .. import activity, invites
-from ..forms.people import DeactivateForm, RolesForm, WhitelistForm
+from .. import activity, bulk_invites, invites
+from ..forms.people import BulkInviteForm, DeactivateForm, RolesForm, WhitelistForm
 from ..htmx import hx_response, is_htmx, render_modal_or_page
+from ..memberships import deactivate_membership
 from ..models import Membership, User
-from ..passwords import get_or_create_member, temporary_password_expired
+from ..passwords import (
+    TEMPORARY_PASSWORD_TTL,
+    discard_temporary_password,
+    get_or_create_member,
+    temporary_password_expired,
+)
 from ..permissions import (
     RESET_EMAIL,
     RESET_TEMPORARY,
@@ -84,6 +94,26 @@ def _set_reset_modes(actor, members):
     return members
 
 
+HIDDEN_PASSWORD_GRACE = datetime.timedelta(minutes=2)
+
+
+def _temp_password_state(m, now):
+    """None, "active" or "expired": the state of a temporary password an admin saw."""
+    user = m.user
+    if not user.has_usable_password():
+        return None
+    first_welcome = getattr(m, "first_welcome_at", None)
+    expires = user.temporary_password_expires_at
+    if (
+        first_welcome is not None
+        and first_welcome <= user.date_joined + HIDDEN_PASSWORD_GRACE
+        and expires is not None
+        and expires <= user.date_joined + TEMPORARY_PASSWORD_TTL + HIDDEN_PASSWORD_GRACE
+    ):
+        return None  # an old link-path row: the password was never shown
+    return "expired" if temporary_password_expired(user, now) else "active"
+
+
 def _sign_in_state(m, now):
     """Sign-in state of a member who has no password yet, else None. Runs no query."""
     user = m.user
@@ -96,7 +126,7 @@ def _sign_in_state(m, now):
     else:
         link = "expired"
     return {
-        "password_expired": temporary_password_expired(user, now),
+        "temp_password": _temp_password_state(m, now),
         "link": link,
         "link_expires_at": m.link_expires_at,
     }
@@ -150,8 +180,14 @@ def member_list(request, club_slug):
         latest = OneTimeToken.objects.filter(
             Q(club=request.club) | Q(club__isnull=True), purpose="welcome", user=OuterRef("user")
         ).order_by("-created", "-pk")
+        first_welcome = (
+            EmailMessage.objects.filter(user=OuterRef("user"), kind="welcome")
+            .exclude(status="failed")
+            .order_by("created", "pk")
+        )
         members = list(
             members.annotate(
+                first_welcome_at=Subquery(first_welcome.values("created")[:1]),
                 link_expires_at=Subquery(latest.values("expires_at")[:1]),
                 link_used_at=Subquery(latest.values("used_at")[:1]),
             )
@@ -169,7 +205,18 @@ def member_list(request, club_slug):
         members = activity.mark(request.club, members)  # stable: names stay in order
     if not admin:
         members = [m for m in members if m.status != activity.DEACTIVATED]
+    status_filter = ""
+    if admin and request.GET.get("status") == "deactivated":
+        status_filter = "deactivated"
+        members = [m for m in members if m.status == activity.DEACTIVATED]
+    if admin:
+        for m in members:
+            if m.status == activity.DEACTIVATED:
+                m.left_characters = [
+                    c for c in m.characters.all() if c.died_on is None and c.archived_at is None
+                ]
     ctx = {
+        "status_filter": status_filter,
         "members": members,
         "show_email": show_email,
         "show_inactive": staff,
@@ -182,8 +229,13 @@ def member_list(request, club_slug):
     return render(request, "accounts/people/member_list.html", ctx)
 
 
-def _whitelist_page(request, form, **extra):
-    ctx = {"form": form, "rows": invites.invite_rows(request.club), **extra}
+def _whitelist_page(request, form, bulk_form=None, **extra):
+    ctx = {
+        "form": form,
+        "bulk_form": bulk_form or BulkInviteForm(),
+        "rows": invites.invite_rows(request.club),
+        **extra,
+    }
     return render(request, "accounts/people/whitelist.html", ctx)
 
 
@@ -232,15 +284,28 @@ def _queue_welcome_email(club, user, request_user):
     return result.status, result.message, raw_token if result.status == "queued" else None
 
 
+def welcome_refusal_reason(club, email):
+    """Say in plain words why `queue_email` refused a welcome email. Same order as the service."""
+    if demo_mode():
+        return "Email is off in the demo"
+    if is_suppressed(email.strip().lower()):
+        return "That address cannot get email"
+    feature = blocked_feature("welcome", club)
+    if feature:
+        return "Email of this kind is switched off for this club"
+    return "The email was not sent"
+
+
 def send_offer_email(request, offer):
     """Queue the "invited you to join" email for an offer. Warn when it cannot go out."""
-    roles = []
-    if offer.is_club_admin:
-        roles.append("Club admin")
-    if offer.is_game_master:
-        roles.append("Game master")
-    if not roles:
-        roles.append("Player")
+    if offer.is_club_admin and offer.is_game_master:
+        join_as = "a club admin and game master"
+    elif offer.is_club_admin:
+        join_as = "a club admin"
+    elif offer.is_game_master:
+        join_as = "a game master"
+    else:
+        join_as = "a player"
     user = offer.user
     club = request.club
     subject, text, html = render_email(
@@ -249,10 +314,10 @@ def send_offer_email(request, offer):
         {
             "subject": f"{club.name} invited you to join",
             "club": club,
-            "inviter": request.user,
+            "inviter_name": (request.user.display_name or "").strip(),
             "offer": offer,
             "accept_url": request.build_absolute_uri(reverse("offer_accept", args=[offer.pk])),
-            "roles": ", ".join(roles),
+            "join_as": join_as,
         },
         club,
     )
@@ -280,23 +345,48 @@ def send_offer_email(request, offer):
         )
 
 
-def deactivate_membership(club, membership, *, by, reason, note=""):
-    """End a membership and clear its roles. Return an error text, or None when it worked."""
-    with transaction.atomic():
-        current = Membership.objects.current().select_for_update().filter(club=club)
-        admins = {m.pk for m in current if m.is_club_admin}
-        if admins == {membership.pk}:
-            return "This club needs at least one club admin."
-        current.filter(pk=membership.pk).update(
-            deactivated_at=timezone.now(),
-            deactivated_by=by,
-            deactivated_reason=reason,
-            deactivated_note=note,
-            is_club_admin=False,
-            is_game_master=False,
+def _bulk_invite(request):
+    """Invite a pasted list. A bad line, a repeat or a full plan stops the whole batch."""
+    form = BulkInviteForm(request.POST)
+    if not form.is_valid():
+        return _whitelist_page(request, WhitelistForm(), form)
+    club = request.club
+    data = form.cleaned_data
+
+    def queue_welcome(user):
+        status, message, _token = _queue_welcome_email(club, user, request)
+        if status == "refused":
+            return status, welcome_refusal_reason(club, user.email).rstrip(".")
+        if status == "failed":
+            return status, (message.last_error if message else "Email is disabled").rstrip(".")
+        discard_temporary_password(user)
+        return status, ""
+
+    try:
+        parsed = bulk_invites.check(club, data["lines"])
+        results = bulk_invites.run(
+            club,
+            parsed,
+            role=data["role"],
+            created_by=request.user,
+            send_welcome=data["send_welcome_link"],
+            queue_welcome=queue_welcome,
+            send_offer=lambda offer: send_offer_email(request, offer),
         )
-        revoke_for_user_in_club(membership.user, club, "membership_deactivated")
-    return None
+    except bulk_invites.BatchRefused as refused:
+        for number, text in refused.errors:
+            form.add_error("lines", f"Line {number}: {text}" if number else text)
+        return _whitelist_page(
+            request, WhitelistForm(), form, plan_notice=refused.plan_notice or None
+        )
+    response = _whitelist_page(
+        request,
+        WhitelistForm(),
+        bulk_results=results,
+        bulk_has_password=any(r.temp_password for r in results),
+    )
+    add_never_cache_headers(response)
+    return response
 
 
 @club_admin_required
@@ -311,6 +401,8 @@ def deactivate_membership(club, membership, *, by, reason, note=""):
 def whitelist(request, club_slug):
     if request.method != "POST":
         return _whitelist_page(request, WhitelistForm())
+    if "bulk-lines" in request.POST:
+        return _bulk_invite(request)
     form = WhitelistForm(request.POST)
     if not form.is_valid():
         return _whitelist_page(request, form)
@@ -374,26 +466,24 @@ def whitelist(request, club_slug):
     if send_welcome_link:
         status, message, token = _queue_welcome_email(request.club, membership.user, request)
         if status == "queued":
+            discard_temporary_password(membership.user)
             messages.success(
                 request,
-                "Welcome email sent to "
-                f"{email} with a 7-day sign-in link. "
-                "No temporary password was shown.",
+                f"Sign-in link queued for {email}. "
+                "The link works for 7 days. No temporary password was shown.",
             )
             return redirect("accounts:whitelist", club_slug=request.club.slug)
         elif status == "refused":
+            reason = welcome_refusal_reason(request.club, email).rstrip(".")
             messages.warning(
                 request,
-                "Could not send welcome email: "
-                f"{message.last_error if message else 'Address is suppressed'}. "
-                f"Temporary password shown below.",
+                f"Could not send welcome email: {reason}. Temporary password shown below.",
             )
         elif status == "failed":
+            reason = (message.last_error if message else "Email is disabled").rstrip(".")
             messages.warning(
                 request,
-                "Could not send welcome email: "
-                f"{message.last_error if message else 'Email is disabled'}. "
-                f"Temporary password shown below.",
+                f"Could not send welcome email: {reason}. Temporary password shown below.",
             )
         # Fall through to show temporary password
 
@@ -547,7 +637,20 @@ def member_deactivate(request, club_slug, pk):
             note=form.cleaned_data["note"],
         )
         if not error:
-            messages.success(request, f"{who} was deactivated.")
+            living = Character.objects.filter(owner=membership).living().not_archived().count()
+            if living:
+                url = reverse("accounts:member_archive_characters", args=[club_slug, membership.pk])
+                messages.success(
+                    request,
+                    format_html(
+                        '{} was deactivated. <a href="{}">Archive their characters ({})</a>',
+                        who,
+                        url,
+                        living,
+                    ),
+                )
+            else:
+                messages.success(request, f"{who} was deactivated.")
             return redirect("accounts:index", club_slug=request.club.slug)
     ctx = {"form": form, "who": who, "error": error}
     return render(request, "accounts/people/deactivate.html", ctx)

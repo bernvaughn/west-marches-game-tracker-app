@@ -1,0 +1,3 @@
+summary = "The what's new and newsletter emails now say what is new in plain lines, and the newsletter no longer shows empty headings or nameless members."
+audience = "everyone"
+stories = ["U1540"]

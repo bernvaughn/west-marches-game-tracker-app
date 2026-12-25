@@ -169,10 +169,19 @@ def test_builder_joins_newlines(login, club_admin, action):
 
 def test_demo_outcomes_have_flavour():
     call_command("seed_demo", verbosity=0)
-    burnt = DowntimeEntry.objects.get(action__name="Work at a bakery", label="Burnt loaf, no pay")
+    burnt = DowntimeEntry.objects.get(action__name="Work at a bakery", label="Burned loaf, no pay")
     assert burnt.coins == 0 and burnt.flavour
     crossing = DowntimeEntry.objects.get(
         action__name="Explore the old watchtower", label="A safe crossing"
     )
     assert crossing.coins == 0 and crossing.flavour
     assert DowntimeAction.objects.filter(name="Work at a bakery").exists()
+
+
+def test_flavor_labels_use_american_spelling():
+    from downtime.adventure.builder_forms import RewardForm
+    from downtime.forms import EntryForm
+
+    assert RewardForm.base_fields["flavour"].label == "Flavor line"
+    assert EntryForm.base_fields["flavour"].label == "Flavor line"
+    assert DowntimeEntry._meta.get_field("flavour").verbose_name == "flavor"

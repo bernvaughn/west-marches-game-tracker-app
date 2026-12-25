@@ -3,13 +3,13 @@
 
 {{ document.recap }}
 
-{% for section in document.sections %}
+{% for section in document.sections %}{% if section.items %}
 {{ section.heading }}
 {% for item in section.items %}
 - {{ item.title }}{% if item.detail %}: {{ item.detail }}{% endif %}
 {% endfor %}
 
-{% endfor %}
+{% endif %}{% endfor %}
 
 View online: {{ issue_url }}
 

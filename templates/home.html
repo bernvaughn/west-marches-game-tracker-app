@@ -44,6 +44,7 @@
         <div><dt>My characters</dt><dd>{% if card.characters %}{{ card.characters|join:", " }}{% else %}None{% endif %}</dd></div>
       </dl>
       <p class="wm-club-open">Open club {% include "components/icon.html" with name="arrow-right" %}</p>
+      {% if card.roles %}<p class="small mb-0 position-relative"><a href="{% url 'accounts:leave_club' card.club.slug %}">Leave this club</a></p>{% endif %}
     </div></div>
   </div>
   {% endfor %}

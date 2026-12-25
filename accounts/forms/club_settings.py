@@ -34,8 +34,8 @@ class ClubSettingsForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # timezone_choices returns (iana, friendly_label) pairs; stored value stays IANA
-        self.fields["timezone"].choices = ps_timezone_choices()
+        # Grouped choices; the saved zone stays selectable even when it is not listed.
+        self.fields["timezone"].choices = ps_timezone_choices(extra=self.instance.timezone)
         self.fields["timezone"].initial = self.instance.timezone
 
 

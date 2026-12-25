@@ -1,0 +1,12 @@
+{% if saving %}
+<form method="post" action="{% url 'downtime:saving_stop' club.slug %}" class="d-flex flex-wrap align-items-center gap-2 mt-2">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <span class="text-muted" role="status">Saving for this.</span>
+  <button class="btn btn-sm wm-chalk-button" type="submit">Stop saving<span class="visually-hidden"> {{ action.name }}</span></button>
+</form>
+{% elif can_save %}
+<form method="post" action="{% url 'downtime:saving_set' club.slug action.pk %}" class="mt-2">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button class="btn btn-sm wm-chalk-button" type="submit">Save for this<span class="visually-hidden"> {{ action.name }}</span></button>
+</form>
+{% endif %}

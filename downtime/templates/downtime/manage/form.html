@@ -4,7 +4,9 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/areas/downtime.css' %}">
 {% url 'downtime:actions' club.slug as back_url %}
-{% if action %}{% include "components/page_header.html" with title="Edit "|add:action.name back_url=back_url back_label="Back to downtime actions" %}{% else %}{% include "components/page_header.html" with title="New downtime action" back_url=back_url back_label="Back to downtime actions" %}{% endif %}
+{% if goal_hold %}{% include "components/page_header.html" with title="New downtime action" back_url=goal_hold.return_url back_label="Back to "|add:goal_hold.goal_name %}
+<p class="alert alert-info">This action is for the goal {{ goal_hold.goal_name }}. Players do not see it until the goal finishes. Then it starts on that day, or on its start date if that is earlier.</p>
+{% elif action %}{% include "components/page_header.html" with title="Edit "|add:action.name back_url=back_url back_label="Back to downtime actions" %}{% else %}{% include "components/page_header.html" with title="New downtime action" back_url=back_url back_label="Back to downtime actions" %}{% endif %}
 {% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% endif %}
 <section class="mb-4" aria-labelledby="adventure-heading">
   <h2 id="adventure-heading" class="h5">Adventure</h2>
@@ -20,7 +22,7 @@
   {{ form }}
   {% if entries %}
   <h2>Reward table</h2>
-  <p class="text-muted">Each entry's chance is its weight divided by the total weight. Leave all entries out to hide the action from players.</p>
+  <p class="text-muted">Each entry's chance is its weight divided by the total weight. Weight is under More options. Leave all entries out to hide the action from players.</p>
   {{ entries.management_form }}
   {{ entries.non_form_errors }}
   <div data-entry-list>
@@ -32,7 +34,7 @@
     <div class="wm-reward-ev text-muted small mt-2">Expected value: {{ entries|expected_value_total }}</div>
   {% endif %}
   {% endif %}
-  {% include "components/save_bar_open.html" %}<button class="btn btn-primary" type="submit">Save</button><a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>{% include "components/save_bar_close.html" %}
+  {% include "components/save_bar_open.html" %}<button class="btn btn-primary" type="submit">Save</button><a class="btn btn-outline-secondary" href="{% if goal_hold %}{{ goal_hold.return_url }}{% else %}{{ back_url }}{% endif %}">Cancel</a>{% include "components/save_bar_close.html" %}
 </form>
 {% if entries %}<script src="{% static 'js/downtime_chances.js' %}" defer></script>
 <script src="{% static 'js/downtime_entries.js' %}" defer></script>{% endif %}

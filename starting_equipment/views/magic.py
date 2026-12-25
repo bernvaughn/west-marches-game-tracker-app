@@ -382,7 +382,9 @@ def magic_request(request, club_slug, character_pk, slot_pk):
             name = form.cleaned_data["name"]
             description = form.cleaned_data["description"]
             try:
-                request_item_for_slot(slot, name, description, request.user)
+                request_item_for_slot(
+                    slot, name, description, request.user, form.cleaned_data["magic_type"]
+                )
             except RequestPending as exc:
                 flash.error(request, str(exc))
                 if is_htmx(request):

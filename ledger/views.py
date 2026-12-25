@@ -2,14 +2,17 @@ from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.apps import is_gm_or_admin
 from accounts.permissions import can_see_email, club_member_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimeResult
+from play_sessions.models import SessionWrapup
 from player_characters.access import require_inventory_access
 from player_characters.models import Character, CharacterStatusChange
 from player_characters.selection import selected_character
+from rewards.models import RewardGrant
 
 from .filters import LedgerFilterForm
 from .models import LedgerEntry, LedgerLine
@@ -125,7 +128,7 @@ def _result_lines(result):
         return lines
     if entry.coins:
         lines.append({"coins": entry.coins, "item": None, "quantity": 0, "signed_units": ""})
-    for ei in entry.items.select_related("item"):
+    for ei in entry.items.all():
         lines.append(
             {
                 "item": ei.item,
@@ -137,19 +140,155 @@ def _result_lines(result):
     return lines
 
 
+HISTORY_FILTERS = (
+    ("all", "All"),
+    ("coins", "Coins"),
+    ("items", "Items"),
+    ("downtime", "Downtime"),
+    ("sessions", "Sessions"),
+)
+
+
+def _session_entry_ids(character):
+    """Ids of this character's ledger entries made by a session wrap-up or a session grant."""
+    wrapup = SessionWrapup.ledger_entries.through.objects.filter(
+        ledgerentry__character=character
+    ).values_list("ledgerentry_id", flat=True)
+    grants = RewardGrant.ledger_entries.through.objects.filter(
+        ledgerentry__character=character, rewardgrant__session__isnull=False
+    ).values_list("ledgerentry_id", flat=True)
+    return set(wrapup) | set(grants)
+
+
+def _result_of(entry):
+    """The downtime result behind a ledger entry, or None (a reverse one-to-one raises)."""
+    return getattr(entry, "downtime_result", None)
+
+
+def _is_downtime_row(row):
+    if row["kind"] == "result":
+        return True
+    entry = row["entry"]
+    if _result_of(entry) is not None:
+        return True
+    return entry.reverses is not None and _result_of(entry.reverses) is not None
+
+
+def _filter_rows(rows, kind, character):
+    if kind == "coins":
+        return [r for r in rows if any(line.coins for line in _lines(r))]
+    if kind == "items":
+        return [r for r in rows if any(_line_item(line) for line in _lines(r))]
+    if kind == "downtime":
+        return [r for r in rows if _is_downtime_row(r)]
+    if kind == "sessions":
+        ids = _session_entry_ids(character)
+        return [
+            r for r in rows if r["kind"] == "ledger" and (r["id"] in ids or r["reverses_id"] in ids)
+        ]
+    return rows
+
+
+def _lines(row):
+    return [_LineView(line) for line in row["lines"]]
+
+
+def _line_item(line):
+    return line.item
+
+
+class _LineView:
+    """Read coins and item the same way for a ledger line and a result line dict."""
+
+    def __init__(self, line):
+        if isinstance(line, dict):
+            self.coins, self.item, self.quantity = line["coins"], line["item"], line["quantity"]
+        else:
+            self.coins, self.item, self.quantity = line.coins, line.item, line.quantity
+
+
+def _group_action(row):
+    """The action of a plain downtime result row, or None when the row cannot join a run."""
+    if row["kind"] == "result":
+        return row["action"]
+    entry = row["entry"]
+    result = _result_of(entry)
+    if entry.kind == LedgerEntry.Kind.AWARD and result is not None:
+        return result.action
+    return None
+
+
+def _group_rows(rows):
+    out = []
+    run = []
+
+    def flush():
+        if len(run) >= 2:
+            views = [_LineView(line) for m in run for line in m["lines"]]
+            out.append(
+                {
+                    "kind": "group",
+                    "date": run[0]["date"],
+                    "action": run[0]["_action"],
+                    "count": len(run),
+                    "rows": list(run),
+                    "total_coins": sum(v.coins for v in views),
+                    "total_items": sum(v.quantity for v in views if v.item),
+                }
+            )
+        else:
+            out.extend(run)
+        run.clear()
+
+    for row in rows:
+        action = _group_action(row)
+        if action is not None and run and run[0]["_action"].pk == action.pk:
+            row["_action"] = action
+            run.append(row)
+            continue
+        flush()
+        if action is not None:
+            row["_action"] = action
+            run.append(row)
+        else:
+            out.append(row)
+    flush()
+    return out
+
+
+def _history_filters(request, kind):
+    base = request.GET.copy()
+    base.pop("page", None)
+    base.pop("kind", None)
+    out = []
+    for key, label in HISTORY_FILTERS:
+        params = base.copy()
+        if key != "all":
+            params["kind"] = key
+        qs = params.urlencode()
+        out.append({"label": label, "url": f"?{qs}" if qs else "?", "active": key == kind})
+    return out
+
+
 @club_member_required
 def character_history(request, club_slug, pk):
     character = club_get_object_or_404(request, Character, pk=pk)
     require_inventory_access(request.user, character)
+    kind = request.GET.get("kind")
+    if kind not in {k for k, _ in HISTORY_FILTERS}:
+        kind = "all"
     entries = (
         LedgerEntry.objects.filter(character=character)
         .select_related(
-            "created_by", "reverses", "downtime_result__action", "downtime_result__entry"
+            "created_by",
+            "reverses__downtime_result",
+            "other_character",
+            "downtime_result__action",
+            "downtime_result__entry",
         )
         .prefetch_related(
             Prefetch("lines", queryset=LedgerLine.objects.select_related("item").order_by("id"))
         )
-        .order_by("-date", "-id")
     )
     # Completed adventure results with a saved path but no ledger award are
     # paged into the character's history so the saved choices are recorded.
@@ -157,18 +296,23 @@ def character_history(request, club_slug, pk):
         r
         for r in DowntimeResult.objects.filter(character=character, ledger_entry__isnull=True)
         .select_related("action", "entry")
-        .order_by("-created", "-id")
+        .prefetch_related("entry__items__item")
         if r.path
     ]
 
     timeline = []
     for e in entries:
+        kind_display = e.get_kind_display()
+        if e.kind == LedgerEntry.Kind.TRANSFER and e.other_character_id:
+            moved_out = any((ln.coins or 0) < 0 or (ln.quantity or 0) < 0 for ln in e.lines.all())
+            direction = "to" if moved_out else "from"
+            kind_display = f"Moved {direction} {e.other_character.name}"
         timeline.append(
             {
                 "kind": "ledger",
                 "date": e.date,
                 "id": e.pk,
-                "kind_display": e.get_kind_display(),
+                "kind_display": kind_display,
                 "reverses_id": e.reverses_id,
                 "entry": e,
                 "lines": list(e.lines.all()),
@@ -180,7 +324,7 @@ def character_history(request, club_slug, pk):
         timeline.append(
             {
                 "kind": "result",
-                "date": r.created,
+                "date": timezone.localdate(r.created),
                 "id": r.pk,
                 "kind_display": "Downtime",
                 "reverses_id": None,
@@ -192,7 +336,8 @@ def character_history(request, club_slug, pk):
                 "action": r.action,
             }
         )
-    timeline.sort(key=lambda row: row["date"], reverse=True)
+    timeline.sort(key=lambda row: (row["date"], row["kind"] == "ledger", row["id"]), reverse=True)
+    timeline = _group_rows(_filter_rows(timeline, kind, character))
     page_obj = Paginator(timeline, PAGE_SIZE).get_page(request.GET.get("page"))
 
     # Status changes for this character (separate pagination)
@@ -218,5 +363,7 @@ def character_history(request, club_slug, pk):
             "back_url": back_url,
             "back_label": back_label,
             "status_changes": status_page_obj,
+            "filters": _history_filters(request, kind),
+            "kind": kind,
         },
     )

@@ -11,13 +11,15 @@ EXPECTED = {
     "Edit": EDIT,
     "Adjust": "Add or remove coins and items, for example loot from a session or a correction.",
     "Consume": "Mark items as lost or used up, based on what happened during the session.",
-    "Hand over": "Give this character to another player.",
+    "Give this character to another member": (
+        "Change which member owns this character. The coins, gear and history go with it."
+    ),
     "History": HISTORY,
     "Print item cards": "Print cards for all items, nine to a page, to bring to the table.",
     "Table sheet": "Print a sheet with empty boxes to track play in pencil.",
     "See all history": HISTORY,
 }
-SWITCH = "List your junk in your own stall on the street for other players to buy."
+SWITCH = "Other players can buy your junk items from your stall at full value."
 
 
 class Collector(HTMLParser):
@@ -89,9 +91,8 @@ def test_row_menu_has_label_and_no_tooltips(page):
 
 
 @pytest.mark.story("U71")
-def test_shop_switch_has_tooltip_and_label(page):
-    wrap = [e for e in page.els if e[1].get("title") == SWITCH]
-    assert wrap and "data-wm-tooltip" in wrap[0][1]
+def test_shop_switch_has_label_and_no_tooltip(page):
+    assert not [e for e in page.els if e[1].get("title") == SWITCH]
     assert "shop-open" in page.label_for
 
 

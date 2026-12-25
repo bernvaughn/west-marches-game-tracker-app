@@ -390,6 +390,13 @@ ENTRIES = (
         "Tool proficiency on the SRD Acolyte, Criminal, Sage and Soldier backgrounds",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "american_spelling_2014_kit",
+        "fix_american_spelling",
+        _d("2026-12-25"),
+        'American spelling ("armor") in the 2014 starting equipment template description',
+        "fix_american_spelling --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

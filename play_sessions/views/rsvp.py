@@ -65,7 +65,10 @@ def rsvp_set(request, club_slug, pk):
         defaults={"answer": answer, "answered_by": request.user, "answered_at": timezone.now()},
     )
 
-    pay_due_rsvp_points(session.club)
+    paid = pay_due_rsvp_points(session.club).get(target_member.pk)
+    saved = "Your RSVP has been saved."
+    if paid and target_member == membership:
+        saved = f"Your RSVP is saved. You got {paid} downtime {'point' if paid == 1 else 'points'}."
 
     # Success handling
     next_url = safe_next_url(request, form.cleaned_data.get("next"))
@@ -74,7 +77,7 @@ def rsvp_set(request, club_slug, pk):
         # `next` only drives non-HTMX redirects. The dashboard card names its
         # own wrapper as the target; every other HTMX post gets the section.
         trigger = {
-            "toast": {"message": "Your RSVP has been saved.", "type": "success"},
+            "toast": {"message": saved, "type": "success"},
             "rsvpChanged": True,
         }
         card_id = f"coming-up-rsvp-{session.pk}"
@@ -99,9 +102,9 @@ def rsvp_set(request, club_slug, pk):
     # Use a toast when the redirect has an anchor so the confirmation
     # stays in view after the browser jumps to the card.
     if next_url and "#" in next_url:
-        messages.success(request, "Your RSVP has been saved.", extra_tags="toast-success")
+        messages.success(request, saved, extra_tags="toast-success")
     else:
-        messages.success(request, "Your RSVP has been saved.")
+        messages.success(request, saved)
     if next_url:
         return redirect(next_url)
     return redirect("play_sessions:session_detail", club_slug=club_slug, pk=session.pk)

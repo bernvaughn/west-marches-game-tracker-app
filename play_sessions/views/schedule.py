@@ -8,7 +8,7 @@ from django.db.models import Count, Prefetch, Q
 from django.shortcuts import redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
@@ -19,9 +19,11 @@ from ..models import PlaySession, Rumour, RumourInterest
 from ..services import (
     SessionAlreadyPlayed,
     SessionNotCancelled,
+    can_cancel,
     cancel_session,
     create_sessions,
     set_cancel_reason,
+    uncancel_session,
     update_session,
 )
 
@@ -152,7 +154,41 @@ def session_edit(request, club_slug, pk):
     )
 
 
-PLAYED_MESSAGE = "This session has attendance or a wrap-up, so it cannot be cancelled."
+PLAYED_MESSAGE = "This session has attendance or a wrap-up, so it cannot be canceled."
+
+
+@require_GET
+@admin_or_gm_required
+def session_cancel_confirm(request, club_slug, pk):
+    """Ask the GM to confirm a cancel and give a reason (GET only; cancels nothing)."""
+    club = request.club
+    session = club_get_object_or_404(request, PlaySession, pk=pk)
+    if not can_cancel(session):
+        if session.cancelled:
+            messages.error(request, "This session is already canceled.")
+        else:
+            messages.error(request, PLAYED_MESSAGE)
+        return redirect("play_sessions:session_detail", club_slug=club.slug, pk=session.pk)
+    return render(
+        request,
+        "play_sessions/session_cancel_confirm.html",
+        {"club": club, "session": session, "form": CancelReasonForm()},
+    )
+
+
+@require_POST
+@admin_or_gm_required
+def session_uncancel(request, club_slug, pk):
+    """Put a canceled session back on (POST only). Emails the people who got the cancel email."""
+    club = request.club
+    session = club_get_object_or_404(request, PlaySession, pk=pk)
+    try:
+        uncancel_session(session)
+    except SessionAlreadyPlayed:
+        messages.error(request, "This session has attendance or a wrap-up, so it stays as it is.")
+    else:
+        messages.success(request, "Session is back on.")
+    return redirect("play_sessions:session_detail", club_slug=club.slug, pk=session.pk)
 
 
 @require_POST
@@ -170,7 +206,7 @@ def session_cancel(request, club_slug, pk):
         except SessionAlreadyPlayed:
             messages.error(request, PLAYED_MESSAGE)
         else:
-            messages.success(request, "Session cancelled.")
+            messages.success(request, "Session canceled.")
     return redirect(
         "play_sessions:session_detail",
         club_slug=club.slug,
@@ -191,7 +227,7 @@ def session_cancel_reason(request, club_slug, pk):
         try:
             set_cancel_reason(session, form.cleaned_data["reason"])
         except SessionNotCancelled:
-            messages.error(request, "Only a cancelled session has a reason.")
+            messages.error(request, "Only a canceled session has a reason.")
         else:
             messages.success(request, "Reason saved.")
     return redirect(

@@ -24,6 +24,7 @@ from play_sessions.tables import DRAFT, table_state
 from play_sessions.wrapup import WrapupData, WrapupError
 from player_characters.models import Character
 from player_items.models import PlayerNotice
+from tests.html_utils import strip_tokens
 
 pytestmark = [
     pytest.mark.django_db,
@@ -370,7 +371,7 @@ def test_review_lists_a_character_who_cannot_be_applied(club, game_master, login
 
 
 def test_proposed_characters_render_first(club, game_master, login, update, chars):
-    body = login(game_master).get(url(club, update)).content.decode()
+    body = strip_tokens(login(game_master).get(url(club, update)).content.decode())
     assert body.index("Aria") < body.index("Gus")
     assert 'data-wm-short="Approve"' in body
 
@@ -388,3 +389,22 @@ def test_preview_counts_items_with_the_right_plural(
     request.user = game_master
     assert f"{n} {word}" in SOURCE.preview(request, str(update.pk))
     assert f"{n} {word}s" not in SOURCE.preview(request, str(update.pk))
+
+
+@pytest.mark.story("U1456")
+def test_review_note_sits_in_the_save_bar_with_send_back(club, game_master, login, update):
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(login(game_master).get(url(club, update)).content, "html.parser")
+    bar = soup.select_one(".wm-save-bar")
+    assert bar.select_one("textarea[name=note]")
+    assert bar.select_one("button[value=send_back]")
+
+
+@pytest.mark.story("U1456")
+def test_blank_send_back_error_shows_in_the_save_bar(club, game_master, login, update):
+    from bs4 import BeautifulSoup
+
+    response = login(game_master).post(url(club, update), {"action": "send_back", "note": " "})
+    bar = BeautifulSoup(response.content, "html.parser").select_one(".wm-save-bar")
+    assert "Write a note that says what to fix." in bar.get_text()

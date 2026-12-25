@@ -2,6 +2,7 @@
 
 from django.urls import reverse
 
+from accounts.names import person_name
 from accounts.permissions import is_game_master
 
 from . import core, tables
@@ -53,7 +54,7 @@ def _row(user, table):
             "play_sessions:table_guest",
             args=[table.session.club.slug, table.session_id, table.pk],
         )
-    gm_name = "Any GM" if table.gm is None else table.gm.display_name or "A GM"
+    gm_name = "Any GM" if table.gm is None else person_name(table.gm)
     if table.gm_is_guest:
         gm_name += " (guest GM)"
     return {
@@ -62,6 +63,7 @@ def _row(user, table):
         "table": table,
         "label": table.label,
         "gm_name": gm_name,
+        "gm_line": tables.gm_line(table),
         "characters": list(tables.table_characters(table)),
         "state": state,
         "show_state": can_run or is_game_master(user, table.session.club),
@@ -77,15 +79,14 @@ def _context_fn(request, session):
     can_add = can_add_table(request.user, session)
     rows = []
     if named:
-        all_tables = list(tables.tables_for(session))
-        rows = [
-            _row(request.user, t)
-            for t in all_tables
-            if not (tables.is_idle_default(t, all_tables) and not can_run_table(request.user, t))
-        ]
+        rows = [_row(request.user, t) for t in tables.shown_tables(request.user, session)]
+    seating_url = None
+    if named and not session.cancelled and core.can_manage_sessions(request.user, request.club):
+        seating_url = reverse("play_sessions:seating", args=[request.club.slug, session.pk])
     return {
         "tables_section": {
             "named": named,
+            "seating_url": seating_url,
             "rows": rows,
             "can_add": can_add,
             "add_form": AddTableForm(session=session, user=request.user),

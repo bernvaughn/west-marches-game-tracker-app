@@ -116,8 +116,8 @@ def test_empty_state_and_board_link(club, game_master, login):
 
     with mock.patch.object(schedule, "reverse", side_effect=fake_missing):
         html = client.get(url).content.decode()
-    assert "No rumours yet." in html
-    assert "Open the rumour board" not in html
+    assert "No rumors yet." in html
+    assert "Open the rumor board" not in html
 
     def fake_with(name, *a, **k):
         if name == "play_sessions:rumours":

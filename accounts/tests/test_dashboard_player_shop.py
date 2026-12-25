@@ -171,5 +171,5 @@ def test_player_shop_provider_manage_url_points_to_character_detail(player, club
 
     ctx = provider.get_context(request, club, character, membership)
 
-    expected_url = f"/c/{club.slug}/characters/{character.pk}/"
+    expected_url = f"/c/{club.slug}/characters/{character.pk}/?tab=inventory#sheet-stall"
     assert ctx["manage_url"] == expected_url

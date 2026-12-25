@@ -1,0 +1,32 @@
+{% load coins humanize %}
+<div id="dashboard-card-header"
+     data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'header' %}">
+<div class="wm-dashboard-stats text-center">
+  <div class="wm-dashboard-stat">
+    <div class="wm-stat-value text-success">{{ provider_context.coin_summary.available|coins }}</div>
+    <div class="wm-stat-label text-muted small">Coins (available)</div>
+  </div>
+  {% if provider_context.show_downtime %}
+  <div class="wm-dashboard-stat">
+    <div class="wm-stat-value text-primary">{{ provider_context.downtime_balance }}</div>
+    <div class="wm-stat-label text-muted small">Downtime Points</div>
+  </div>
+  {% endif %}
+  {% if provider_context.show_junk %}
+  <div class="wm-dashboard-stat">
+    <div class="wm-stat-value text-warning">{{ provider_context.junk_count }}</div>
+    <div class="wm-stat-label text-muted small">Junk Items</div>
+  </div>
+  <div class="wm-dashboard-stat">
+    <div class="wm-stat-value text-info">{{ provider_context.junk_value|coins }}</div>
+    <div class="wm-stat-label text-muted small">Junk Value</div>
+  </div>
+  {% endif %}
+  {% if provider_context.character.xp %}
+  <div class="wm-dashboard-stat">
+    <div class="wm-stat-value">{{ provider_context.character.xp|intcomma }}</div>
+    <div class="wm-stat-label text-muted small">XP</div>
+  </div>
+  {% endif %}
+</div>
+</div>
