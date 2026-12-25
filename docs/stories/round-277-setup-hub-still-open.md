@@ -1,4 +1,4 @@
-## Round 276: The set-up hub lists what is still open (2026-12-24)
+## Round 277: The set-up hub lists what is still open (2026-12-24)
 
 After "Skip for now" on Magic items the hub had no "Ready to play" button and no message.
 
