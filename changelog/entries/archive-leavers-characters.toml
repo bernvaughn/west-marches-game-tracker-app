@@ -1,0 +1,3 @@
+summary = "Club admins see a prompt to archive the characters of people who left. They can archive all of one person's characters from the People page."
+audience = "admin"
+stories = ["U1400", "U1401", "U1402", "U1403"]

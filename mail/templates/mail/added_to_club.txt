@@ -1,9 +1,9 @@
 {% autoescape off %}
-{{ inviter }} invited you to join {{ club.name }} on Downtime Market.
-{% if roles %}Roles: {{ roles }}.{% endif %}
+{% if inviter_name %}{{ inviter_name }} invited you to join {{ club.name }} on Downtime Market.{% else %}{{ club.name }} invited you to join the club on Downtime Market.{% endif %}
+You'll join as {{ join_as }}.
 {% if offer.character_name %}Character: {{ offer.character_name }}.{% endif %}
 The invitation stays open until {{ offer.expires_at|date:"j M Y" }}.
-{{ accept_url }}
+See the invitation: {{ accept_url }}
 
 If you did not expect this, you can safely ignore this email.
 
