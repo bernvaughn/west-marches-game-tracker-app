@@ -99,6 +99,33 @@ def _members_and_characters(club, session=None):
     return members, owner_to_chars
 
 
+def answer_card_members(session):
+    """Return the current members the manager "Answers" card lists.
+
+    The session page "Answers" card and the club home "Before the next
+    session" counts both use this one set: every current member of the club,
+    whether or not they own a character.
+    """
+    return (
+        Membership.objects.for_club(session.club)
+        .current()
+        .select_related("user")
+        .order_by("user__display_name", "user__email")
+    )
+
+
+def answer_counts(session):
+    """Count yes, maybe, no and not answered over `answer_card_members`."""
+    from .rsvp_forms import rsvp_answers
+
+    members = list(answer_card_members(session))
+    answers = rsvp_answers(session, members)
+    counts = {"yes": 0, "maybe": 0, "no": 0, "not_answered": 0}
+    for member in members:
+        counts[answers.get(member.id) or "not_answered"] += 1
+    return counts
+
+
 def who_is_coming(session):
     """Return grouped RSVP data for the "Who is coming" section.
 
