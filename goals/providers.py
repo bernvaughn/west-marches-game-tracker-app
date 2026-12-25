@@ -6,7 +6,7 @@ from accounts.dashboard_providers import BaseDashboardProvider, register_provide
 from core.request_memo import memo
 
 from .models import ClubGoal
-from .progress import goal_helpers, goal_needs_many, goal_percent
+from .progress import built_share, goal_helpers, goal_needs_many, goal_percent
 
 
 def nearest_open_goal(club):
@@ -29,19 +29,17 @@ def nearest_open_goal(club):
 
 
 def helper_share(helper, needs) -> float:
-    """Percent of the goal this helper built, with the same formula as `goal_percent`."""
-    if not needs:
-        return 0.0
-    total = 0.0
-    for need in needs:
+    """Percent of the goal this helper built, with the same weights as `goal_percent`."""
+
+    def amount_of(need):
         if need.kind == "coins":
-            part = helper.coins
-        elif need.kind == "points":
-            part = helper.points
-        else:
-            part = sum(q for item, q in helper.items if item.pk == need.item.pk)
-        total += min(1.0, part / need.needed)
-    return total / len(needs) * 100
+            return helper.coins
+        if need.kind == "points":
+            return helper.points
+        return sum(q for item, q in helper.items if item.pk == need.item.pk)
+
+    built, total = built_share(needs, amount_of)
+    return built / total * 100 if total else 0.0
 
 
 def share_text(share) -> str:

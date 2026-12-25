@@ -9,7 +9,7 @@
       <li class="wm-goal-need" data-goal-need>
         <div class="wm-goal-need-line">
           <span class="wm-goal-need-label">{{ need.label }}{% if need.met %} <span class="wm-goal-need-met">{% include "components/icon.html" with name="check-circle-fill" label="Met" %}</span>{% endif %}</span>
-          <span class="wm-goal-need-count">{% if need.kind == "coins" %}{{ need.given|coins }} of {{ need.needed|coins }}{% else %}{{ need.given }} of {{ need.needed }}{% endif %}</span>
+          <span class="wm-goal-need-count">{% if need.kind == "coins" %}{{ need.given|coins_text }} of {{ need.needed|coins_text }}{% else %}{{ need.given }} of {{ need.needed }}{% endif %}</span>
         </div>
         <div class="wm-goal-track" data-goal-bar{% if row.from_pct is not None %} data-goal-from="{{ row.from_pct }}"{% endif %} data-goal-to="{{ row.pct }}">
           <progress class="wm-goal-bar{% if need.met %} wm-goal-bar--met{% endif %}" max="100" value="{{ row.pct }}" aria-label="{{ need.label }}: {{ row.pct }}%">{{ row.pct }}%</progress>
