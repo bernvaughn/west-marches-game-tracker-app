@@ -1,5 +1,8 @@
 """Builders for session reminder, cancel, and change emails (E5)."""
 
+from dataclasses import dataclass
+from datetime import datetime
+
 from django.utils.formats import date_format
 
 from mail.builders import render_email, subject_line
@@ -151,49 +154,95 @@ def build_back_on(club, session, membership=None) -> tuple[str, str, str]:
     return render_email("change", "session_back_on", context, club)
 
 
-def build_changed(club, session, old_start, new_start, membership=None) -> tuple[str, str, str]:
+@dataclass(frozen=True)
+class OldSession:
+    """The start, end and location a session had before an edit."""
+
+    starts_at: datetime
+    ends_at: datetime | None
+    location: str
+
+
+def _day_and_time(club, moment) -> str:
+    local = to_club_local(club, moment)
+    return f"{date_format(local, 'l, j M Y')} at {format_session_time(moment, club)}"
+
+
+def _end_text(club, moment, start) -> str:
+    """Return an end time, with its date when the day differs from the start."""
+    clock = format_session_time(moment, club)
+    if to_club_local(club, moment).date() == to_club_local(club, start).date():
+        return clock
+    return _day_and_time(club, moment)
+
+
+def change_lines(club, session, old) -> list[str]:
+    """Return one sentence for each change of start, end and location."""
+    lines = []
+    if session.starts_at != old.starts_at:
+        lines.append(
+            f"Start changed from {_day_and_time(club, old.starts_at)} "
+            f"to {_day_and_time(club, session.starts_at)}."
+        )
+    if session.ends_at != old.ends_at:
+        if old.ends_at is None:
+            lines.append(f"End time added: {_end_text(club, session.ends_at, session.starts_at)}.")
+        elif session.ends_at is None:
+            lines.append("End time removed.")
+        else:
+            lines.append(
+                f"End changed from {_end_text(club, old.ends_at, old.starts_at)} "
+                f"to {_end_text(club, session.ends_at, session.starts_at)}."
+            )
+    old_location = (old.location or "").strip()
+    new_location = (session.location or "").strip()
+    if old_location != new_location:
+        if not old_location:
+            lines.append(f"Location added: {new_location}.")
+        elif not new_location:
+            lines.append(f"Location removed (was {old_location}).")
+        else:
+            lines.append(f"Location changed from {old_location} to {new_location}.")
+    return lines
+
+
+def build_changed(club, session, old, membership=None) -> tuple[str, str, str]:
     """Build the session changed email content.
 
     Args:
         club: Club instance.
-        session: PlaySession instance.
-        old_start: Old starts_at datetime (UTC).
-        new_start: New starts_at datetime (UTC).
+        session: PlaySession instance, as it is now.
+        old: OldSession with the start, end and location before the edit.
         membership: Membership the email is addressed to (adds the unsubscribe link).
 
     Returns:
         Tuple of (subject, text, html).
     """
-    local_old_start = to_club_local(club, old_start)
-    local_new_start = to_club_local(club, new_start)
-    local_new_end = to_club_local(club, session.ends_at) if session.ends_at else None
-
-    old_time_str = format_session_time(old_start, club)
-    old_date_str = date_format(local_old_start, "l, j M Y")
-    new_time_str = format_session_time(new_start, club)
-    if local_new_end:
-        new_time_str = f"{new_time_str} - {format_session_time(session.ends_at, club)}"
-    new_date_str = date_format(local_new_start, "l, j M Y")
+    local_start = to_club_local(club, session.starts_at)
+    time_str = format_session_time(session.starts_at, club)
+    if session.ends_at:
+        time_str = f"{time_str} - {format_session_time(session.ends_at, club)}"
+    date_str = date_format(local_start, "l, j M Y")
 
     detail_rows = [
-        {"label": "Old date", "value": f"{old_date_str} at {old_time_str}"},
-        {"label": "New date", "value": f"{new_date_str} at {new_time_str}"},
+        {"label": "Session", "value": session.title},
+        {"label": "Date", "value": f"{date_str} at {time_str}"},
     ]
     if session.location:
         detail_rows.append({"label": "Location", "value": session.location})
+
+    if session.starts_at != old.starts_at:
+        summary = f"session moved to {short_when(club, session.starts_at)}"
+    else:
+        summary = "session changed"
 
     context = {
         "club": club,
         "session": session,
         "membership": membership,
         "user": membership.user if membership is not None else None,
-        "local_old_start": local_old_start,
-        "old_date_str": old_date_str,
-        "new_date_str": new_date_str,
-        "local_new_start": local_new_start,
-        "local_new_end": local_new_end,
-        "location": session.location,
-        "subject": subject_line(club, f"session moved to {short_when(club, new_start)}"),
+        "changes": change_lines(club, session, old),
+        "subject": subject_line(club, summary),
         "detail_rows": detail_rows,
     }
 

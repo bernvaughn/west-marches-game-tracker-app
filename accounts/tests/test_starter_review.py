@@ -13,6 +13,7 @@ from goals.models import ClubGoal
 from map.models import HexMap, Location
 from play_sessions.models import Rumour
 from quests.models import Quest
+from shops.models import Shop
 
 pytestmark = pytest.mark.django_db
 
@@ -63,7 +64,9 @@ def test_review_lists_every_piece_with_keep_edit_delete(login):
     assert resp.status_code == 200
     rows = resp.context["rows"]
     assert sorted(r["kind"] for r in rows) == sorted(
-        ["downtime"] * 3 + ["adventure", "quest", "map", "rumour", "goal"] + ["location"] * 3
+        ["downtime"] * 3
+        + ["adventure", "quest", "map", "rumour", "goal", "shop"]
+        + ["location"] * 3
     )
     html = resp.content.decode()
     for word in ("Keep", "Edit", "Delete", "The Old Watchtower", "The Mill", "Barrow Hill"):
@@ -175,3 +178,43 @@ def test_review_lists_the_costly_starter_actions(login):
     html = _admin(club, login).get(_url(club, "starter_review")).content.decode()
     assert "Night Watch on the Wall" in html
     assert "Guard the Salt Wagons" in html
+
+
+def _shop_rows(club, login):
+    c = _admin(club, login)
+    return c, c.get(_url(club, "starter_review")).content.decode()
+
+
+@pytest.mark.story("U1421")
+def test_general_store_is_listed_with_keep_and_no_delete(login):
+    club = _new_club(plans.FREE, "free-club")
+    shop = Shop.objects.get(club=club)
+    c, html = _shop_rows(club, login)
+    assert "General Store" in html
+    assert _url(club, "starter_keep", "shop", shop.pk) in html
+    assert _url(club, "starter_delete", "shop", shop.pk) not in html
+    assert c.get(_url(club, "starter_delete", "shop", shop.pk)).status_code == 404
+    assert c.post(_url(club, "starter_delete", "shop", shop.pk)).status_code == 404
+    assert Shop.objects.filter(pk=shop.pk).exists()
+
+
+@pytest.mark.story("U1421")
+def test_keep_clears_the_general_store_mark(login):
+    club = _new_club(plans.FREE, "free-club")
+    shop = Shop.objects.get(club=club)
+    c, _ = _shop_rows(club, login)
+    assert c.post(_url(club, "starter_keep", "shop", shop.pk)).status_code == 302
+    shop.refresh_from_db()
+    assert shop.is_starter is False
+    assert (
+        _url(club, "starter_keep", "shop", shop.pk)
+        not in c.get(_url(club, "starter_review")).content.decode()
+    )
+
+
+@pytest.mark.story("U1421")
+def test_old_club_shop_is_not_listed(login):
+    club = _new_club(plans.FREE, "free-club")
+    Shop.objects.filter(club=club).update(is_starter=False)
+    _, html = _shop_rows(club, login)
+    assert "General Store" not in html

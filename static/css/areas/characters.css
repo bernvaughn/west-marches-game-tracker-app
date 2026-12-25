@@ -212,7 +212,10 @@
 .wm-sheet-stats dd .wm-sheet-help { font-weight: 400; margin-top: var(--wm-space-1); }
 .wm-sheet-shop form { justify-content: flex-start; }
 .wm-sheet-shop .form-switch { margin: 0; }
-@media (max-width: 575.98px) { .wm-sheet-shop .form-switch { padding-left: 0; } }
+@media (max-width: 575.98px) {
+  .wm-sheet-shop .form-switch { padding-left: 0; }
+  .wm-sheet-shop .wm-sheet-note a { display: inline-flex; align-items: center; min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); }
+}
 
 /* Slips picker (U84): 44 px tick targets. */
 .wm-slips-picker td.wm-slips-tick { padding: 0; width: var(--wm-size-touch); }
