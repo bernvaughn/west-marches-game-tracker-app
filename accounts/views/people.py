@@ -364,6 +364,7 @@ def _bulk_invite(request):
             return status, welcome_refusal_reason(club, user.email).rstrip(".")
         if status == "failed":
             return status, (message.last_error if message else "Email is disabled").rstrip(".")
+        discard_temporary_password(user)
         return status, ""
 
     try:
@@ -383,7 +384,12 @@ def _bulk_invite(request):
         return _whitelist_page(
             request, WhitelistForm(), form, plan_notice=refused.plan_notice or None
         )
-    response = _whitelist_page(request, WhitelistForm(), bulk_results=results)
+    response = _whitelist_page(
+        request,
+        WhitelistForm(),
+        bulk_results=results,
+        bulk_has_password=any(r.temp_password for r in results),
+    )
     add_never_cache_headers(response)
     return response
 
