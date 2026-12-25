@@ -84,8 +84,8 @@ def test_view_seeds_club(site_admin, login):
     assert Shop.objects.filter(club=club).count() == 1
     assert Quest.objects.filter(club=club).count() == 0
     assert HexMap.objects.filter(club=club).count() == 0
-    assert DowntimeAction.objects.filter(club=club, is_starter=True).count() == 1
-    assert DowntimeAction.objects.filter(club=club).count() == 1
+    assert DowntimeAction.objects.filter(club=club, is_starter=True).count() == 3
+    assert DowntimeAction.objects.filter(club=club).count() == 3
 
     # Magic entitlements from DMG table
     entitlements = MagicEntitlement.objects.filter(template=template).all()

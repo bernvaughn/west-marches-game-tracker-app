@@ -31,6 +31,7 @@ class Step:
     url: str
     done: bool
     optional: bool = False
+    detail: str = ""
 
 
 @dataclass(frozen=True)
@@ -57,28 +58,35 @@ def steps(character: Character, build: BuildState | None = None) -> list[Step]:
                 "Level choices",
                 _url("character_build:choices_deck", character),
                 not open_choices,
+                detail=f"{len(open_choices)} choice{'s' if len(open_choices) != 1 else ''} open"
+                if open_choices
+                else "",
             )
         )
     if any(
         not row.first_level and row.die is not None
         for row in hit_points.levels(character, build=build)
     ):
+        pending = hit_points.pending_levels(character, build=build)
         rows.append(
             Step(
                 "hit_points",
                 "Hit points",
                 _url("character_build:hit_points", character),
-                not hit_points.pending_levels(character, build=build),
+                not pending,
+                detail=", ".join(f"{lv.class_name} {lv.class_level}" for lv in pending),
             )
         )
     if casting.sources(character, build=build):
         counts = spell_picks.counts_for([character])
+        missing = pick_service.missing(character, counts, build=build)
         rows.append(
             Step(
                 "spells",
                 "Spells",
                 _url("spells:choose", character),
-                not pick_service.missing(character, counts, build=build),
+                not missing,
+                detail=", ".join(missing),
             )
         )
         offer = swaps.open_offers(character).first()
@@ -90,6 +98,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[Step]:
                     _url("spells:swap", character, offer.pk),
                     False,
                     optional=True,
+                    detail=f"{offer.source_label} level {offer.class_level}",
                 )
             )
     return rows

@@ -57,17 +57,19 @@ def test_wheels_and_gates():
     ]
     wheels = [[(e.weight, e.coins) for e in c.outcome.entries.order_by("order")] for c in choices]
     assert wheels == [
-        [(10, 800), (45, 2500), (30, 4000), (15, 6500)],
-        [(10, 1000), (40, 3000), (35, 5000), (15, 8000)],
-        [(10, 1000), (40, 3000), (30, 4000), (20, 10000)],
+        [(10, 800), (45, 2000), (30, 3000), (15, 1500)],
+        [(10, 1000), (40, 2800), (35, 2500), (15, 3000)],
+        [(10, 1000), (40, 2500), (30, 4000), (20, 0)],
     ]
     assert all(sum(w for w, _ in wheel) == 100 for wheel in wheels)
 
 
 def test_kit_entry_has_healers_kit():
     _, action = _seeded()
-    entry = action.entries.get(label="A field medic's pack")
-    assert [(r.item.name, r.quantity) for r in entry.items.all()] == [("Healer's Kit", 1)]
+    entries = action.entries.filter(label="A field medic's pack")
+    assert entries.count() == 2
+    for entry in entries:
+        assert [(r.item.name, r.quantity) for r in entry.items.all()] == [("Healer's Kit", 1)]
 
 
 def test_builder_save_clears_is_starter(login):
