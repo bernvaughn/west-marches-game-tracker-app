@@ -362,3 +362,4 @@
     min-height: var(--wm-size-touch);
   }
 }
+.story-so-far { overflow-wrap: anywhere; }

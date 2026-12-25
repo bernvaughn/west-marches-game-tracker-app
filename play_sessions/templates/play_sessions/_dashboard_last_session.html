@@ -33,6 +33,7 @@
       {% empty %}
         {% include "components/empty_state.html" with compact=True icon="journal-text" text="No recap yet. The game master writes one after the session." %}
       {% endfor %}
+      <p class="small mb-0"><a href="{% url 'play_sessions:story' club.slug %}">The story so far</a></p>
     </div>
 
     <div class="last-session-played mb-2">
