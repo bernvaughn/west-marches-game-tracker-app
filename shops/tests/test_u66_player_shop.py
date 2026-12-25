@@ -1,4 +1,5 @@
 import pytest
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
@@ -470,3 +471,19 @@ def test_inventory_tab_points_to_town(club, login, player, owner_rope):
     assert 'id="sheet-stall"' in body
     assert "Other players find your stall in the" in body
     assert reverse("shops:index", args=[club.slug]) in body
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_owner_ids_differ_from_user_ids(club, login, item):
+    """Membership ids and user ids must not be mixed up."""
+    user_model = get_user_model()
+    for n in range(5):
+        user_model.objects.create_user(email=f"filler{n}@x.test", password="x")
+    user = user_model.objects.create_user(email="drifter@x.test", password="x")
+    membership = Membership.objects.create(user=user, club=club)
+    hero = Character.objects.create(club=club, owner=membership, name="Drift")
+    record(hero, "award", [Line(item=item, quantity=2)])
+    assert hero.owner_id != user.pk
+    resp = login(user).post(stall_item_url(club, hero, item))
+    assert resp.status_code == 302
+    assert JunkMark.objects.filter(character=hero, item=item).exists()

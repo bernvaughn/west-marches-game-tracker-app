@@ -12,7 +12,7 @@ from accounts.scoping import club_get_object_or_404
 from items.models import Item
 from ledger.services import held_items, item_quantities
 
-from ..access import require_inventory_access
+from ..access import owns_character, require_inventory_access
 from ..forms_junk import JunkForm
 from ..junk import JunkError, set_junk
 from ..life import (
@@ -87,7 +87,7 @@ def stall_item(request, club_slug, pk, item_pk):
     character = club_get_object_or_404(request, Character, pk=pk)
     item = club_get_object_or_404(request, Item, pk=item_pk)
     require_inventory_access(request.user, character)
-    if character.owner_id != request.user.pk:
+    if not owns_character(request.user, character):
         raise PermissionDenied
     if not feature_enabled(request.club, "shops"):
         raise Http404("Shops are off.")
