@@ -661,7 +661,6 @@ EXCLUDED = {
     "characters:select": "POST only.",
     "characters:todo_badges": "htmx fragment for the character switcher, not a page.",
     "characters:shop_toggle": "POST only.",
-    "characters:stall_item": "POST only; marks an item as junk and opens the stall switch.",
     "characters:preview": "JSON endpoint for tooltip preview, not a page.",
     "items:restore": "POST only.",
     "items:delete": "POST only.",
@@ -1514,6 +1513,7 @@ def _build_pages() -> list[Page]:
             ),
         ),
         P("characters-junk", "alice", _c("characters:junk", "aria.pk", "torch.pk")),
+        P("characters-stall-sale", "alice", _c("characters:stall_item", "aria.pk", "torch.pk")),
         P(
             "characters-junk-modal",
             "alice",
