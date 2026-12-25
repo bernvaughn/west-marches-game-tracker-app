@@ -686,6 +686,8 @@ EXCLUDED = {
     "quests:turn_in": "POST only; turn-in is an inline form on `quests-detail`.",
     "quests:turn_in_all": "POST only; turn-in-all is a button on `quests-index`.",
     "quests:delete": "POST only.",
+    "downtime:saving_set": "POST only.",
+    "downtime:saving_stop": "POST only.",
     "downtime:spend": "POST only.",
     "downtime:request_approve": "POST only.",
     "downtime:request_decline": "POST only.",
