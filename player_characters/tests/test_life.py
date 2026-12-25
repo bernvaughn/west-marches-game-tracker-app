@@ -143,10 +143,10 @@ def test_can_buy_living_not_archived(character):
 
 
 def test_can_sell_dead(character):
-    """Dead characters can sell."""
+    """Dead characters cannot sell."""
     character.died_on = timezone.localdate()
     character.save()
-    assert can_sell(character) is True
+    assert can_sell(character) is False
 
 
 def test_can_sell_archived(character):
@@ -227,12 +227,11 @@ def test_sell_block_reason_archived(character):
     assert reason == "Aria is archived"
 
 
-def test_sell_block_reason_dead_returns_empty(character):
-    """sell_block_reason returns empty for dead (not archived) character."""
+def test_sell_block_reason_dead_names_death(character):
+    """sell_block_reason names the death for a dead character."""
     character.died_on = timezone.localdate()
     character.save()
-    reason = sell_block_reason(character)
-    assert reason == ""
+    assert "died on" in sell_block_reason(character)
 
 
 def test_sell_block_reason_none_returns_empty():
@@ -267,11 +266,12 @@ def test_require_can_sell_raises_on_archived(character):
     assert "archived" in str(exc.value)
 
 
-def test_require_can_sell_allows_dead(character):
-    """require_can_sell does not raise for dead character."""
+def test_require_can_sell_raises_on_dead(character):
+    """require_can_sell raises LifeError for dead character."""
     character.died_on = timezone.localdate()
     character.save()
-    require_can_sell(character)  # should not raise
+    with pytest.raises(LifeError):
+        require_can_sell(character)
 
 
 # --- Services ---

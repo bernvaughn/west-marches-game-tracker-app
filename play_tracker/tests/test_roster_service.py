@@ -271,3 +271,18 @@ def test_empty_table_falls_back_to_likely_characters_not_seated_elsewhere(club, 
     request.club = club
     request.membership = owner
     assert {c.name for c in roster.roster_characters(request, session, table=t2)} == {"Free"}
+
+
+from character_build.tests import test_panel_speed  # noqa: E402
+
+speedy = test_panel_speed.speedy
+
+
+@pytest.mark.story("U1374")
+def test_roster_row_shows_worked_speed(speedy, session, request_for, memo):
+    assert roster.roster_rows(request_for(), session, [speedy])[0]["speed"] == 40
+
+
+@pytest.mark.story("U1374")
+def test_roster_row_without_species_has_no_speed(character, session, request_for, memo):
+    assert roster.roster_rows(request_for(), session, [character])[0]["speed"] is None

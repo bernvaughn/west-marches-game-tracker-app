@@ -47,7 +47,7 @@ _NEEDS = {
     "no_armor_no_shield": "Needs no armor and no shield",
     "while_on": "Needs the feature on",
 }
-_PROFICIENCY_AMOUNTS = frozenset({"proficient", "expertise"})
+_PROFICIENCY_AMOUNTS = frozenset({"proficient", "expertise", "proficient_or_expertise"})
 _ORDER = ["ability", "skill", "save", "initiative", "passive_perception", "ac", "max_hp"]
 
 

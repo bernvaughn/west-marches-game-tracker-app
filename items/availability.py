@@ -54,7 +54,12 @@ def _stall_quantities(club, item=None, item_ids=None):
     number of queries however many characters there are.
     """
     marks = JunkMark.objects.filter(
-        character__club=club, character__shop_open=True, item__retired=False
+        character__club=club,
+        character__shop_open=True,
+        character__died_on__isnull=True,
+        character__archived_at__isnull=True,
+        character__owner__deactivated_at__isnull=True,
+        item__retired=False,
     ).select_related("character__owner", "item")
     holds_contents = Exists(ContainerSlot.objects.filter(container=OuterRef("item_id"))) | Q(
         item__coins_min_cp__isnull=False, item__coins_max_cp__isnull=False
