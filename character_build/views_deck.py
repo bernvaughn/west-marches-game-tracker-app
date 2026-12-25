@@ -274,7 +274,12 @@ def _hand_blocks(character, state, current, keys, posted, previewing):
         effects = effect_rules.choice_effects(source.effects) if source else []
         prefix = views_choices._prefix(feature, item.slot)
         fresh = posted is not None and posted.get(f"{prefix}-parts-for", key) == key
-        parts_form = PartsForm(effects, prefix, posted if fresh else None)
+        parts_form = PartsForm(
+            effects,
+            prefix,
+            posted if fresh else None,
+            views_choices._blocked(character, source, state),
+        )
         preview = None
         if previewing:
             preview = views_choices._preview_block(
