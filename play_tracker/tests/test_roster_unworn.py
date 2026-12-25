@@ -50,7 +50,7 @@ def _roster_page(login, game_master, club, session, character):
     return login(game_master).get(f"{url}?characters={character.pk}").content.decode()
 
 
-@pytest.mark.story("U1469")
+@pytest.mark.story("U1513")
 def test_badge_shows_for_unworn_armour_and_clears_when_worn(
     login, game_master, club, session, character, armor, gm_request
 ):
@@ -61,7 +61,7 @@ def test_badge_shows_for_unworn_armour_and_clears_when_worn(
     assert BADGE not in _roster_page(login, game_master, club, session, character)
 
 
-@pytest.mark.story("U1469")
+@pytest.mark.story("U1513")
 def test_dismissed_item_shows_no_badge(
     login, game_master, club, session, character, armor, gm_request
 ):
@@ -70,7 +70,7 @@ def test_dismissed_item_shows_no_badge(
     assert BADGE not in _roster_page(login, game_master, club, session, character)
 
 
-@pytest.mark.story("U1469")
+@pytest.mark.story("U1513")
 def test_roster_query_count_does_not_grow_with_characters(
     club, session, character, armor, gm_request
 ):
@@ -93,7 +93,7 @@ def test_roster_query_count_does_not_grow_with_characters(
     assert four == one
 
 
-@pytest.mark.story("U1470")
+@pytest.mark.story("U1514")
 def test_table_sheet_marks_ac_until_worn(login, player, club, character, armor):
     url = reverse("play_tracker:table_sheet", args=[club.slug, character.pk])
     assert NO_ARMOUR in login(player).get(url).content.decode()

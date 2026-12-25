@@ -753,6 +753,8 @@ SITES: dict[str, str] = {
     "items/opening::open_container": "blocked:open_container",
     "player_characters/views/character_consume::player_consume": "blocked:player_consume",
     # Exempt: admin/GM, system, claim steps, etc.
+    "ledger/transfers::transfer": "exempt:GM move between characters",
+    "ledger/transfers::remove": "exempt:GM remove on pass on",
     "accounts/views/inbox::_apply_grant": "exempt:admin grant via inbox",
     "play_sessions/wrapup::save_wrapup": "exempt:GM wrap-up awards",
     "play_sessions/wrapup::undo_wrapup": "exempt:GM wrap-up undo",
