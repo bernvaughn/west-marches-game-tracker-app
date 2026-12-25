@@ -90,13 +90,13 @@ A character can be **dead**, which is part of its story and keeps it visible. A 
 - The server refuses these actions even if someone sends the request by hand, and nothing changes.
 - A game master or club admin can still give and take items and coins by manual adjustment (U14), for example to settle an estate.
 
-**U141 A dead character can still sell.** *(Superseded by U1374: dead characters no longer sell.)* As a player, I want my dead character to keep selling its junk, so its things still earn coins for the club's economy. *(shops, player_characters)*
+**U141 A dead character can still sell.** *(Superseded by U1392: dead characters no longer sell.)* As a player, I want my dead character to keep selling its junk, so its things still earn coins for the club's economy. *(shops, player_characters)*
 - A dead character can set items aside as junk (U45), sell junk to club shops, and keep its player stall open (U64), including receiving payment when others buy.
 - A dead character's coins and items stay on its sheet and in reports.
 - Coins that a dead character earns, from junk sales or from its stall, keep going to that character. They collect on its sheet and cannot be spent, because a dead character cannot buy (U140). A game master or club admin can still adjust them (U14).
 - A dead character cannot make new claims, such as starting equipment or map credit requests (M12), and cannot be sent into a party for a new session (P6).
 
-**U142 Show the death on the shop.** *(Superseded by U1374: a dead character's stall is closed and not found.)* As a player browsing the street, I want a dead character's stall to show clearly that its owner has died, so I understand why it is still there. *(shops, player_characters)*
+**U142 Show the death on the shop.** *(Superseded by U1392: a dead character's stall is closed and not found.)* As a player browsing the street, I want a dead character's stall to show clearly that its owner has died, so I understand why it is still there. *(shops, player_characters)*
 - The stall's banner shows a marker such as a tombstone, "In memory of <name>", and the date it died. The shopkeeper silhouette gets a sombre look.
 - The stall otherwise works as before for buyers (U64, U65).
 - The marker shows wherever the stall appears: the street, the shop page, and any list of player shops.

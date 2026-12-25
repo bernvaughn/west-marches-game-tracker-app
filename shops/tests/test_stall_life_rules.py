@@ -1,4 +1,4 @@
-"""A dead or archived character cannot sell, and its stall closes (U1374)."""
+"""A dead or archived character cannot sell, and its stall closes (U1392)."""
 
 import pytest
 from django.urls import reverse
@@ -8,7 +8,7 @@ from ledger.services import Line, record
 from player_characters import life
 from player_characters.models import Character, JunkMark
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1374")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1392")]
 
 
 @pytest.fixture
