@@ -1295,6 +1295,9 @@ Next round: 296
 | U1296 | The new action stays hidden until the goal finishes | [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md) |
 | U1297 | Only a club admin on an open goal can make one | [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md) |
 | U1298 | Planning a live action asks to confirm first | [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md) |
+| U1300 | I read every session recap on one page, oldest first | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
+| U1301 | Finished goals and The Fallen show on their dates in the story | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
+| U1302 | The last-session card and the sessions page link to the story | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1303 | The wrap-up list shows the newsletter only after the club has published one | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1304 | The newsletter row is optional and says what it is for | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1305 | "Not now" hides the rumour row for me | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
