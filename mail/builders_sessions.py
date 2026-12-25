@@ -65,12 +65,13 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
     return render_email("reminder", "session_reminder", context, club)
 
 
-def build_cancelled(club, session) -> tuple[str, str, str]:
+def build_cancelled(club, session, membership=None) -> tuple[str, str, str]:
     """Build the session cancelled email content.
 
     Args:
         club: Club instance.
         session: PlaySession instance.
+        membership: Membership the email is addressed to (adds the unsubscribe link).
 
     Returns:
         Tuple of (subject, text, html).
@@ -92,6 +93,8 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
     context = {
         "club": club,
         "session": session,
+        "membership": membership,
+        "user": membership.user if membership is not None else None,
         "local_start": local_start,
         "date_str": date_str,
         "local_end": local_end,
@@ -105,12 +108,13 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
     return render_email("cancel", "session_cancelled", context, club)
 
 
-def build_back_on(club, session) -> tuple[str, str, str]:
+def build_back_on(club, session, membership=None) -> tuple[str, str, str]:
     """Build the session back on email content.
 
     Args:
         club: Club instance.
         session: PlaySession instance.
+        membership: Membership the email is addressed to (adds the unsubscribe link).
 
     Returns:
         Tuple of (subject, text, html).
@@ -132,6 +136,8 @@ def build_back_on(club, session) -> tuple[str, str, str]:
     context = {
         "club": club,
         "session": session,
+        "membership": membership,
+        "user": membership.user if membership is not None else None,
         "local_start": local_start,
         "date_str": date_str,
         "local_end": local_end,
@@ -145,7 +151,7 @@ def build_back_on(club, session) -> tuple[str, str, str]:
     return render_email("change", "session_back_on", context, club)
 
 
-def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
+def build_changed(club, session, old_start, new_start, membership=None) -> tuple[str, str, str]:
     """Build the session changed email content.
 
     Args:
@@ -153,6 +159,7 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
         session: PlaySession instance.
         old_start: Old starts_at datetime (UTC).
         new_start: New starts_at datetime (UTC).
+        membership: Membership the email is addressed to (adds the unsubscribe link).
 
     Returns:
         Tuple of (subject, text, html).
@@ -178,6 +185,8 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
     context = {
         "club": club,
         "session": session,
+        "membership": membership,
+        "user": membership.user if membership is not None else None,
         "local_old_start": local_old_start,
         "old_date_str": old_date_str,
         "new_date_str": new_date_str,

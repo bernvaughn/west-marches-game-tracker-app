@@ -122,8 +122,6 @@ def _send_cancel_notices(session):
     # Same eligibility as reminders: every member unless they answered "no"
     memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
-    subject, text, html = build_cancelled(club, session)
-
     for membership in memberships:
         # Skip if the member said no
         if _member_said_no(membership, session):
@@ -146,6 +144,7 @@ def _send_cancel_notices(session):
         if _is_suppressed(user.email):
             continue
 
+        subject, text, html = build_cancelled(club, session, membership=membership)
         result = queue_email(
             kind=EmailMessage.Kind.CANCEL,
             to=user.email,
@@ -185,14 +184,13 @@ def _send_back_on_notices(session):
         .select_related("user")
     )
 
-    subject, text, html = build_back_on(club, session)
-
     for membership in memberships:
         if _is_opted_out(membership, EmailPreference.Kind.NOTICE):
             continue
         user = membership.user
         if _is_suppressed(user.email):
             continue
+        subject, text, html = build_back_on(club, session, membership=membership)
         queue_email(
             kind=EmailMessage.Kind.CHANGE,
             to=user.email,
@@ -219,8 +217,6 @@ def _send_change_notices(session, old_start, new_start):
     # Same eligibility as reminders: every member unless they answered "no"
     memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
-    subject, text, html = build_changed(club, session, old_start, new_start)
-
     for membership in memberships:
         # Skip if the member said no
         if _member_said_no(membership, session):
@@ -242,6 +238,9 @@ def _send_change_notices(session, old_start, new_start):
         if _is_suppressed(user.email):
             continue
 
+        subject, text, html = build_changed(
+            club, session, old_start, new_start, membership=membership
+        )
         result = queue_email(
             kind=EmailMessage.Kind.CHANGE,
             to=user.email,
