@@ -504,3 +504,37 @@ def test_admin_nav_hides_club_settings_for_player(player, login, club):
     body = r.content.decode()
     # Player dashboard should not have Club settings
     assert "Club settings" not in body
+
+
+@pytest.mark.story("U1425")
+def test_settings_and_new_club_group_time_zones(club_admin, login, club, site_admin):
+    c = _login(login(club_admin), club_admin)
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    assert body.index('<optgroup label="Common">') < body.index('<optgroup label="All time zones">')
+    assert 'value="Factory"' not in body
+    c = _login(login(site_admin), site_admin)
+    body = c.get(reverse(CLUB_NEW)).content.decode()
+    assert body.index('<optgroup label="Common">') < body.index('<optgroup label="All time zones">')
+    assert 'value="Factory"' not in body
+
+
+@pytest.mark.story("U1427")
+def test_unlisted_saved_zone_stays_valid(club_admin, login, club):
+    Club.objects.filter(pk=club.pk).update(timezone="GMT")
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+    body = c.get(url).content.decode()
+    assert re.search(r'<option value="GMT"[^>]*selected', body)
+    r = c.post(url, {"timezone": "GMT"})
+    assert r.status_code == 302
+    club.refresh_from_db()
+    assert club.timezone == "GMT"
+
+
+@pytest.mark.story("U1426")
+def test_factory_zone_is_refused(club_admin, login, club):
+    c = _login(login(club_admin), club_admin)
+    r = c.post(reverse(CLUB_SETTINGS, args=[club.slug]), {"timezone": "Factory"})
+    assert r.status_code == 200
+    club.refresh_from_db()
+    assert club.timezone != "Factory"

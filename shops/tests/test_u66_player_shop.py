@@ -309,8 +309,8 @@ def test_sheet_shows_switch_off_by_default(login, club, character, player):
         .get(reverse("characters:detail", args=[club.slug, character.pk]))
         .content.decode()
     )
-    assert "Sell my junk in my shop" in body
-    assert "Listed in your shop" not in body
+    assert "Open my stall" in body
+    assert "For sale in your stall" not in body
 
 
 @pytest.mark.parametrize("who", ["player", "game_master", "club_admin"])
@@ -332,7 +332,7 @@ def test_other_player_cannot_flip_or_see(login, club, character, other_player):
     assert not character.shop_open
     url = reverse("characters:detail", args=[club.slug, character.pk])
     body = c.get(url).content.decode()
-    assert "Sell my junk in my shop" not in body
+    assert "Open my stall" not in body
 
 
 def test_toggle_get_405(login, club, character, player):
@@ -361,8 +361,8 @@ def test_sheet_shows_listed_line_when_on(login, club, seller, player):
         .get(reverse("characters:detail", args=[club.slug, seller.pk]))
         .content.decode()
     )
-    assert "Listed in your shop" in body
-    assert "3 items" in body
+    assert "For sale in your stall" in body
+    assert "1 item<" in body
     assert stall(club, seller) in body
 
 
@@ -409,7 +409,7 @@ def owner_rope(character, item):
     return character
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1537")
 def test_stall_item_form_starts_at_one_and_explains(club, login, player, owner_rope, item):
     body = login(player).get(stall_item_url(club, owner_rope, item)).content.decode()
     assert 'value="1"' in body
@@ -422,7 +422,7 @@ def test_stall_item_form_starts_at_one_and_explains(club, login, player, owner_r
     assert "Put up for sale" in body
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1537")
 def test_stall_item_post_marks_and_opens_closed_stall(club, login, player, owner_rope, item):
     resp = login(player).post(stall_item_url(club, owner_rope, item), {"quantity": 2})
     assert resp.status_code == 302
@@ -432,7 +432,7 @@ def test_stall_item_post_marks_and_opens_closed_stall(club, login, player, owner
     assert owner_rope.shop_open is True
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1537")
 def test_stall_item_post_htmx_says_stall_opened(club, login, player, owner_rope, item):
     resp = login(player).post(
         stall_item_url(club, owner_rope, item), {"quantity": 1}, HTTP_HX_REQUEST="true"
@@ -441,7 +441,7 @@ def test_stall_item_post_htmx_says_stall_opened(club, login, player, owner_rope,
     assert "Your stall is now open." in resp["HX-Trigger"]
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1537")
 def test_stall_item_post_keeps_open_stall_open(club, login, player, owner_rope, item):
     owner_rope.shop_open = True
     owner_rope.save()
@@ -453,7 +453,7 @@ def test_stall_item_post_keeps_open_stall_open(club, login, player, owner_rope, 
     assert owner_rope.shop_open is True
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1537")
 def test_stall_item_refuses_more_than_available(club, login, player, owner_rope, item):
     login(player).post(stall_item_url(club, owner_rope, item), {"quantity": 6})
     assert not JunkMark.objects.filter(character=owner_rope).exists()
@@ -461,14 +461,14 @@ def test_stall_item_refuses_more_than_available(club, login, player, owner_rope,
     assert owner_rope.shop_open is False
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1537")
 def test_stall_item_form_keeps_existing_mark(club, login, player, owner_rope, item):
     JunkMark.objects.create(character=owner_rope, item=item, quantity=3)
     body = login(player).get(stall_item_url(club, owner_rope, item)).content.decode()
     assert 'value="3"' in body
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1537")
 def test_stall_item_stack_form_starts_at_one(club, login, player, character, item):
     item.is_stacked = True
     item.unit_name = "foot"
@@ -528,7 +528,7 @@ def test_stall_item_owner_ids_differ_from_user_ids(club, login, item):
     assert JunkMark.objects.filter(character=hero, item=item).exists()
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1533")
 def test_stall_card_shows_price_of_one(login, club, seller, buyer, item):
     stacked = Item.objects.create(
         club=club, name="Arrows", value_cp=100, value_units=20, unit_name="arrows", is_stacked=True

@@ -69,13 +69,13 @@ def _reminder(w):
 def _cancel(w):
     from mail.builders_sessions import build_cancelled
 
-    return build_cancelled(w.club, w.session)
+    return build_cancelled(w.club, w.session, membership=w.mem_ms)
 
 
 def _change(w):
     from mail.builders_sessions import build_changed
 
-    return build_changed(w.club, w.session, START - timedelta(days=1), START)
+    return build_changed(w.club, w.session, START - timedelta(days=1), START, membership=w.mem_ms)
 
 
 def _digest(w):
@@ -253,14 +253,13 @@ def _join_request(w):
 
 
 # kind (or kind:variant), builder returning (subject, text, html), can be turned off.
-# "added by part 2": cancel and change get an unsubscribe link in part 2 of the email faults.
 CASES = [
     ("welcome", _welcome, False),
     ("welcome:sign_in", _sign_in_link, False),
     ("password_reset", _password_reset, False),
     ("reminder", _reminder, True),
-    ("cancel", _cancel, "added by part 2"),
-    ("change", _change, "added by part 2"),
+    ("cancel", _cancel, True),
+    ("change", _change, True),
     ("digest", _digest, True),
     ("email_change:confirm", _confirm_email, False),
     ("email_change:notice", _email_changed_notice, False),
@@ -319,7 +318,6 @@ def test_no_empty_brackets(rendered):
 def test_can_be_turned_off_has_unsubscribe(rendered):
     name, off, text, html = rendered
     if off is not True:
-        # "added by part 2": cancel and change get the link there, and part 2 turns this on.
         return
     assert "/mail/unsubscribe/" in text, f"{name}: no unsubscribe link in text"
     assert "/mail/unsubscribe/" in html, f"{name}: no unsubscribe link in HTML"
