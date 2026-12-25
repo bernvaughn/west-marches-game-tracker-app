@@ -56,6 +56,7 @@ All live in `templates/components/`. Each file starts with a `{% comment %}` blo
 - **pager** (`_pager.html`): page links with a "Showing X-Y of Z" count. Do: pass `noun`. Don't: render it for a single page.
 - **shop_switcher** (`_shop_switcher.html`): a dropdown to move between open shops. Do: mark the current shop. Don't: show it when no shop is open.
 - **form_error_summary** (`form_error_summary.html`): a box that lists every form error with a link to its field. Do: put it above the form. Don't: show it when the form has no errors.
+- **password_rules** (`password_rules.html`): the password rules as a checklist with a cross and "Not met" on a failed rule. Do: pass `rules` from `password_rules()`. Don't: rely on color alone.
 - **item_picker** (`item_picker.html`): the shared search picker for one or many items. Do: reuse it for every item field. Don't: build a second picker.
 - **loot_rows** (`loot_rows.html`): preview rows for loot before it is given out. Do: pass the rows from `loot_preview()`. Don't: format loot by hand.
 - **member_status** (`member_status.html`): an inline badge for a new or inactive member. Do: use it next to a name. Don't: add a newline, because it renders inline.
