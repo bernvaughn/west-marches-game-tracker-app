@@ -1266,6 +1266,8 @@ Next round: 278
 | U1371 | A site admin still meets two-factor after the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1373 | A locked character cannot open a stall | [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md) |
+| U1375 | After a failed try, a password form marks each rule that failed | [round-275-password-rules-marked.md](round-275-password-rules-marked.md) |
+| U1376 | A person with a temporary password sets a new one without the old one | [round-275-password-rules-marked.md](round-275-password-rules-marked.md) |
 | U1380 | The new club form has a Plan choice | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
 | U1381 | An existing owner's plan starts in the field and can change | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
 | U1382 | The plan is set before starter content | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
@@ -1525,6 +1527,7 @@ Next round: 278
 - [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
+- [round-275-password-rules-marked.md](round-275-password-rules-marked.md): Round 275: Password forms mark the rule that failed (2026-12-24)
 - [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md): Round 275: The stall switch respects a locked inventory (2026-12-24)
 - [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md): Round 276: The site admin picks the plan on the new club form (2026-12-24)
 - [round-277-club-connections.md](round-277-club-connections.md): Round 277: Club admins see and revoke every agent connection (2026-12-24)
