@@ -1,0 +1,15 @@
+{% extends "mail/base.html" %}
+{% load play_sessions_tags %}
+
+{% block heading %}
+<h1 class="wm-email-heading" style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;line-height:1.3;color:#2b2622;margin:0 0 16px 0;">
+  Session back on: {{ session.title }}
+</h1>
+{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">{{ session.title }} on {{ date_str }} at {{ local_start|session_time:club }} is back on. It was canceled by mistake or is planned again.</p>
+
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+
+{% endblock %}
