@@ -79,12 +79,35 @@ def goal_needs(goal) -> list[Need]:
     return goal_needs_many([goal])[goal.pk]
 
 
+POINT_VALUE_CP = 1000
+ITEM_FALLBACK_CP = 100
+
+
+def need_unit_cp(need) -> int:
+    """Copper value of one unit of a need: a coin 1, a point 10 gp, an item its cost or 1 gp."""
+    if need.kind == "coins":
+        return 1
+    if need.kind == "points":
+        return POINT_VALUE_CP
+    return need.item.value_cp or ITEM_FALLBACK_CP
+
+
+def built_share(needs, amount_of=None) -> tuple[int, int]:
+    """(built, total) in copper. Each amount counts up to what the need asks for."""
+    built = total = 0
+    for need in needs:
+        amount = need.given if amount_of is None else amount_of(need)
+        unit = need_unit_cp(need)
+        built += min(amount, need.needed) * unit
+        total += need.needed * unit
+    return built, total
+
+
 def goal_percent(goal, needs=None) -> int:
-    """Mean of each need's percent, each capped at 100 and rounded down."""
+    """Percent of the goal's copper value given, rounded down so it stays below 100 until full."""
     needs = goal_needs(goal) if needs is None else needs
-    if not needs:
-        return 0
-    return sum(min(100, n.given * 100 // n.needed) for n in needs) // len(needs)
+    built, total = built_share(needs)
+    return built * 100 // total if total else 0
 
 
 def goal_is_full(goal, needs=None) -> bool:
