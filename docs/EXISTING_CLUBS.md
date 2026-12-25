@@ -34,6 +34,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Good first pick on the SRD Human Versatile and Epic Boon choices | 2026-12-23 (U945) | `seed_srd_features --all --apply` | `srd_recommended_picks` |
 | Ranged attack bonus on SRD Archery | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_archery` |
 | Weapon training on 2024 SRD class Core Traits | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2024` |
+| Eldritch Invocation picks by level on the SRD Warlock (both editions); a warlock above level 1 gets open invocation picks | 2026-12-24 (U1105) | `seed_srd_features --all --apply` | `srd_invocation_counts` |
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | Advantage on initiative for SRD Feral Instinct (2014, 2024) and Remarkable Athlete (2024) | 2026-12-18 (U715) | `seed_srd_features --all --apply` | `srd_initiative_advantage` |

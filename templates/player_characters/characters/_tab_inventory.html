@@ -69,12 +69,13 @@
         <form method="post" action="{{ toggle_url }}" hx-post="{{ toggle_url }}" hx-trigger="change" class="d-flex flex-wrap align-items-center gap-2">
           {% csrf_token %}
           <div class="form-check form-switch" data-wm-tooltip title="List your junk in your own stall on the street for other players to buy.">
-            <input class="form-check-input" type="checkbox" role="switch" name="shop_open" id="shop-open"{% if character.shop_open %} checked{% endif %}>
+            <input class="form-check-input" type="checkbox" role="switch" name="shop_open" id="shop-open"{% if character.shop_open and not shop_block_reason %} checked{% endif %}{% if shop_block_reason %} disabled{% endif %}>
             <label class="form-check-label" for="shop-open">Sell my junk in my shop</label>
           </div>
           <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Save</button></noscript>
         </form>
-        {% if character.shop_open %}<p class="wm-sheet-note">Listed in your shop: <a href="{% url 'shops:player_shop' club.slug character.pk %}">{{ shop_listed }} item{{ shop_listed|pluralize }}</a></p>{% endif %}
+        {% if shop_block_reason %}<p class="wm-sheet-note" id="shop-block-reason">{{ shop_block_reason }}{% if lock_reason and lock_url and not show_lock_notice %} <a href="{{ lock_url }}">Claim your starting equipment</a>{% endif %}</p>{% endif %}
+        {% if character.shop_open and not shop_block_reason %}<p class="wm-sheet-note">Listed in your shop: <a href="{% url 'shops:player_shop' club.slug character.pk %}">{{ shop_listed }} item{{ shop_listed|pluralize }}</a></p>{% endif %}
         {% if junk and can_sell_junk %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'shops:sell_junk_pick' club.slug %}" hx-get="{% url 'shops:sell_junk_pick' club.slug %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-focus-key="sell-junk" data-wm-tooltip title="Sell your marked junk items to an open shop" aria-label="Sell junk">{% include "components/icon.html" with name="bag" %} Sell junk</a>{% endif %}
       </div>
       {% endfeature_on %}
