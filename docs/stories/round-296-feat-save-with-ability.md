@@ -1,4 +1,4 @@
-## Round 295: A feat can give the save of the ability it raises (2026-12-25)
+## Round 296: A feat can give the save of the ability it raises (2026-12-25)
 
 A feat like Resilient raises one chosen ability by 1 and gives proficiency in the save of that same ability.
 

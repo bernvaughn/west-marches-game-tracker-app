@@ -1,19 +1,30 @@
 """Rewards page (slice S4): the GM picks what a finished goal opens."""
 
 from django.contrib import messages
-from django.shortcuts import redirect
+from django.http import Http404
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.permissions import admin_or_gm_required, is_club_admin, is_game_master
+from accounts.features import feature_enabled
+from accounts.permissions import (
+    admin_or_gm_required,
+    club_admin_required,
+    is_club_admin,
+    is_game_master,
+)
 from accounts.scoping import club_get_object_or_404
+from downtime.views.actions import GoalHold, new_action_for_goal
 
 from ..models import ClubGoal
 from ..rewards import (
     RewardError,
+    can_make_action,
+    live_action_picks,
     open_rewards,
     opened_rewards,
+    plan_new_action,
     plannable_rewards,
     planned_rewards,
     waiting_rewards,
@@ -42,14 +53,42 @@ def rewards(request, club_slug, goal_id):
 @require_POST
 def plan_rewards(request, club_slug, goal_id):
     goal = club_get_object_or_404(request, ClubGoal, pk=goal_id)
+    today = timezone.localdate()
+    picks = request.POST.getlist("pick")
+    if request.POST.get("confirm") != "1":
+        live = live_action_picks(goal, picks, today)
+        if live:
+            context = {"goal": goal, "live": live, "picks": picks}
+            return render(request, "goals/plan_confirm.html", context)
     try:
-        made = plan(goal, request.POST.getlist("pick"), request.user, today=timezone.localdate())
+        made = plan(goal, picks, request.user, today=today)
     except RewardError as exc:
         messages.error(request, str(exc))
     else:
         noun = "reward" if len(made) == 1 else "rewards"
         messages.success(request, f"Planned {len(made)} {noun}. They open when the goal finishes.")
     return redirect("goals:detail", club_slug, goal.pk)
+
+
+@club_admin_required
+def new_reward_action(request, club_slug, goal_id):
+    goal = club_get_object_or_404(request, ClubGoal, pk=goal_id)
+    if not feature_enabled(goal.club, "downtime"):
+        raise Http404
+    detail = reverse("goals:detail", args=[goal.club.slug, goal.pk])
+    if goal.status != ClubGoal.Status.OPEN:
+        messages.error(request, "Only an open goal can plan rewards.")
+        return redirect(detail)
+    hold = GoalHold(
+        goal_name=goal.name,
+        return_url=detail,
+        after_save=lambda action: plan_new_action(goal, action, request.user),
+    )
+    try:
+        return new_action_for_goal(request, hold)
+    except RewardError as exc:
+        messages.error(request, str(exc))
+        return redirect(detail)
 
 
 @admin_or_gm_required
@@ -76,6 +115,8 @@ def reward_context(request, goal) -> dict:
         "reward_planned": planned_rewards(goal) if can_unplan else [],
         "reward_plannable": plannable_rewards(goal, today) if can_plan else [],
         "reward_can_plan": can_plan,
+        "reward_can_make_action": can_make_action(request.user, goal),
+        "reward_new_action_url": reverse("goals:new_reward_action", args=[goal.club.slug, goal.pk]),
         "reward_can_unplan": can_unplan,
         "reward_plan_url": reverse("goals:plan_rewards", args=[goal.club.slug, goal.pk]),
         "reward_opened": opened_rewards(goal),
