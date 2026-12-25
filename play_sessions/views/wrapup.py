@@ -197,6 +197,7 @@ def wrapup(request, club_slug, pk):
         form = WrapupForm(request.POST, **kwargs)
         ticked = ticked_pks(request.POST) if mode == "gm" else ()
         if form.is_valid() and mode == "guest":
+            odd = form.odd_amounts()
             try:
                 with transaction.atomic():
                     use_once_token(request)
@@ -214,6 +215,8 @@ def wrapup(request, club_slug, pk):
                             payload=cleaned,
                         )
                         messages.success(request, "Sent. Waiting for a GM to approve it.")
+                        for sentence in odd:
+                            messages.warning(request, sentence)
                         return redirect(here)
             except DuplicateSubmit:
                 messages.info(request, DUPLICATE_MESSAGE)
@@ -222,6 +225,7 @@ def wrapup(request, club_slug, pk):
                 messages.info(request, "Waiting for another GM.")
                 return redirect(here)
         elif form.is_valid():
+            odd = form.odd_amounts()
             try:
                 with transaction.atomic():
                     use_once_token(request)
@@ -243,6 +247,8 @@ def wrapup(request, club_slug, pk):
                     messages.success(request, f"{table.label} wrapped up.")
                 else:
                     messages.success(request, "Session wrapped up.")
+                for sentence in odd:
+                    messages.warning(request, sentence)
                 return redirect(here)
     else:
         form = WrapupForm(parcel=parcel, **kwargs)

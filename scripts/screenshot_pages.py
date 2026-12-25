@@ -1002,6 +1002,8 @@ def _build_pages() -> list[Page]:
         P("characters-handover", "gm", _c("characters:handover", "aria.pk")),
         P("characters-adjust", "gm", _c("characters:adjust", "aria.pk")),
         P("characters-consume", "gm", _c("characters:consume", "aria.pk")),
+        P("characters-transfer", "gm", _c("characters:transfer", "aria.pk")),
+        P("characters-transfer-dead", "gm", _c("characters:transfer", "old_brannoc.pk")),
         P(
             "characters-consume-player",
             "alice",
@@ -1081,6 +1083,7 @@ def _build_pages() -> list[Page]:
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
         P("play-sessions-edit", "gm", _c("play_sessions:session_edit", "play_session.pk")),
         P("play-sessions-attendance", "gm", _c("play_sessions:attendance", "play_session.pk")),
+        P("play-sessions-seating", "gm", _c("play_sessions:seating", "play_session.pk")),
         P("play-sessions-recap-edit", "gm", _c("play_sessions:recap_edit", "wrapped_session.pk")),
         P("rumour-create", "gm", _c("play_sessions:rumour_create")),
         P("rumour-edit", "gm", _c("play_sessions:rumour_edit", "rumour.pk")),

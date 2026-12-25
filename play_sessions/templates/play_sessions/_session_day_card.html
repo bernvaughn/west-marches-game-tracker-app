@@ -5,6 +5,7 @@
 <section class="wm-session-desk__session-day wm-card p-3 mb-3" aria-label="Session day">
   <h3 class="h5 mb-1">Session day</h3>
   <p class="mb-2"><a href="{{ day.session_url }}">{{ day.session.title }}</a></p>
+  {% if day.seating_url %}<p class="mb-2"><a href="{{ day.seating_url }}">Seat everyone</a></p>{% endif %}
   {% if day.mine %}
   <h4 class="h6">{{ day.mine.table.label }} <span class="text-muted">· {{ day.mine.state_label }}</span></h4>
   <ol class="wm-session-desk__list list-unstyled mb-3">
