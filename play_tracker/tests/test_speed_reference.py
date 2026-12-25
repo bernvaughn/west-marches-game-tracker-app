@@ -45,3 +45,27 @@ def test_old_copy_without_speed_renders(login, club, player, character, drop_key
     copy.save()
     url = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
     assert login(player).get(url).status_code == 200
+
+
+from character_build.tests import test_panel_speed  # noqa: E402
+
+speedy = test_panel_speed.speedy
+
+
+@pytest.mark.story("U1374")
+def test_new_copy_stores_worked_speed(speedy):
+    reference = factories.make_play_copy(speedy).snapshot["reference"]
+    assert reference["speed"] == 40
+    assert reference["speeds"] == [{"label": "Swim", "feet": 40}]
+
+
+@pytest.mark.story("U1374")
+def test_table_sheet_prints_worked_speed(login, club, player, speedy):
+    body = _sheet(login, player, club, speedy)
+    assert "40 ft" in body and "30 ft" not in body
+
+
+@pytest.mark.story("U1374")
+def test_no_species_has_no_speed(login, club, player, character):
+    reference = factories.make_play_copy(character).snapshot["reference"]
+    assert reference["speed"] is None and reference["speeds"] == []

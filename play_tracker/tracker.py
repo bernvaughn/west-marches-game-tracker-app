@@ -370,6 +370,7 @@ def _reference(character, state, shown):
     species = character.species_option
     size = movement.character_size(character)
     speeds = movement.speed_rows(species) if species else []
+    walk = _total(shown.get(("speed", "")))
     features = []
     active = []
     for row in build_module.active_features(character, build=state):
@@ -393,9 +394,12 @@ def _reference(character, state, shown):
         "ac": shown[("ac", "")].total,
         "initiative": format_modifier(shown[("initiative", "")].total),
         "passive_perception": shown[("passive_perception", "")].total,
-        "speed": species.speed if species is not None else None,
+        "speed": walk,
         "size": None if size["needs_pick"] else size["text"] or None,
-        "speeds": [{"label": row["label"], "feet": row["feet"]} for row in speeds],
+        "speeds": [
+            {"label": row["label"], "feet": walk if row["equals_walk"] else row["feet"]}
+            for row in speeds
+        ],
         "abilities": abilities,
         "features": features,
         "active_features": active,
