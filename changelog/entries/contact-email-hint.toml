@@ -1,0 +1,3 @@
+summary = "The contact email card in club settings now says that a contact email lets members reply to club emails."
+audience = "admin"
+stories = ["U1551"]
