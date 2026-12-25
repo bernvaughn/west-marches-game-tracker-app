@@ -7,7 +7,7 @@ from django.conf import settings
 from django.urls import reverse
 
 from mail import tokens
-from mail.builders import render_email
+from mail.builders import render_email, subject_line
 from mail.service import queue_email
 
 from .models import User
@@ -44,7 +44,7 @@ def send_confirm(request, user, link):
     tokens.revoke_all(PURPOSE, user)
     raw = tokens.issue(PURPOSE, user, club=link.club, ttl=TTL, extra={"link": link.token})
     context = {
-        "subject": "Confirm your email",
+        "subject": subject_line(link.club, "confirm your email"),
         "user": user,
         "club": link.club,
         "auto_approve": link.auto_approve,

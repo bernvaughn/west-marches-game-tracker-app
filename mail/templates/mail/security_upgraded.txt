@@ -1,8 +1,7 @@
 {% autoescape off %}
-Your account security was upgraded
+Your Downtime Market account security was upgraded when you signed in.
 
-Your account security was upgraded when you signed in. Your password is the
-same - nothing changed for you and there is nothing for you to do.
+Your password is the same - nothing changed for you, and there is nothing for you to do.
 
 If you did not sign in recently, please contact a club admin right away.
 

@@ -4,7 +4,7 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from accounts.ratelimit import check_rate_limit, client_limit_key, get_rate_limit_key
-from mail.builders import render_email
+from mail.builders import render_email, subject_line
 from mail.service import email_enabled, queue_email
 from mail.suppression import is_suppressed
 from mail.tokens import issue, revoke_all, revoke_older
@@ -29,7 +29,7 @@ def send_sign_in_link(request, user, club=None):
         "welcome",
         "sign_in_link",
         {
-            "subject": "Your new sign-in link",
+            "subject": subject_line(None, "your new sign-in link"),
             "user": user,
             "club": None,
             "welcome_link": welcome_link,
@@ -61,7 +61,7 @@ def send_password_reset_link(request, user) -> bool:
         "password_reset",
         "password_reset",
         {
-            "subject": "Reset your password",
+            "subject": subject_line(None, "reset your password"),
             "user": user,
             "club": None,
             "reset_link": reset_link,

@@ -4,7 +4,7 @@ from django.contrib.auth.hashers import get_hasher, identify_hasher
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
-from mail.builders import render_email
+from mail.builders import render_email, subject_line
 from mail.service import queue_email
 
 
@@ -126,7 +126,7 @@ def _user_post_save_password_notice(sender, instance, created, **kwargs):
             "security_upgraded",
             "security_upgraded",
             {
-                "subject": "Your account security was upgraded",
+                "subject": subject_line(None, "your account security was upgraded"),
                 "user": instance,
                 "club": None,
             },
@@ -138,7 +138,7 @@ def _user_post_save_password_notice(sender, instance, created, **kwargs):
             "password_changed",
             "password_changed",
             {
-                "subject": "Your password was changed",
+                "subject": subject_line(None, "your password was changed"),
                 "user": instance,
                 "club": None,
             },

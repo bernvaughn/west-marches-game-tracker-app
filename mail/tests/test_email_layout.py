@@ -112,7 +112,7 @@ def _assert_no_external_assets(html: str):
 def _assert_has_shared_layout(html: str):
     """Assert the email uses the shared layout."""
     # Check for kicker
-    assert "Adventurer" in html
+    assert "Downtime Market" in html
     # Check for card
     assert "fbf8f3" in html or "f3ede3" in html
     # Check for ink border
@@ -349,7 +349,7 @@ def test_password_changed_email_layout():
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
     _assert_contrast_pairs()
-    assert "Your password has been successfully changed" in html
+    assert "Your Downtime Market password has been changed" in html
 
 
 def test_security_upgraded_email_layout():
