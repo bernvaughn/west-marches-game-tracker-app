@@ -428,7 +428,7 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 2. Bundle size lives on the shop line (`ShopStock.bundle_units`), not on the item, so one shop can stock several bundle sizes with separate stock.
 3. Buying uses `bundle_price`: `ceil(value_cp * bundle_units * sell_pct / (100 * value_units))`, integer math, no 1 cp minimum.
 4. Selling uses `sale_price`: `floor(value_cp * units * buy_pct / (100 * value_units))`, integer math once from the total units sold, never per unit; a 0 cp sale is refused by slices (the function itself returns 0).
-5. Unit names are never pluralised: "bundle of 100 arrow", "40 ft Rope", "1 sheet Parchment", "105 arrow Arrows".
+5. Unit names are never pluralised: "bundle of 10 sheet", "40 ft Rope", "1 sheet Parchment"; when the item name holds the unit the label leaves it out: "105 Arrows", "bundle of 100".
 6. `value_cp` keeps its name: it is the value that `value_units` units cover (1 for normal items).
 7. `bundle_price` uses ceil with no 1 cp minimum; `percent_price` for normal items is unchanged and keeps its 1 cp minimum.
 8. Non-stacked items keep `bundle_units = 1` on shop lines; a non-stacked item with `bundle_units > 1` is not enforced in the DB (forms/services enforce it).

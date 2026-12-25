@@ -1,0 +1,9 @@
+{% load coins %}
+<p>Your stall is your own small shop in the Town. Items you put up for sale show there, and other players can buy them.</p>
+<p><strong>{{ item.name }}</strong>: you have {{ available }} free to sell.</p>
+{% if form.non_field_errors %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert"><div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+{% include "components/qty_stepper.html" with id=form.quantity.id_for_label name="quantity" value=form.quantity.value min=1 max=available label="How many" %}
+{% if form.quantity.errors %}<span class="error text-danger d-block" role="alert">{{ form.quantity.errors|join:" " }}</span>{% endif %}
+<p class="mt-3">{% if item.is_stacked %}Buyers pay the catalog price for the amount they buy. You get all of it.{% else %}Buyers pay {{ item.value_cp|coins }} each. You get all of it.{% endif %}</p>
+{% if not character.shop_open %}<p>This also opens your stall.</p>{% endif %}
+<p class="form-text">You cannot sell coins, items with no value, or a container that holds something. Their price cannot be checked.</p>
