@@ -126,7 +126,7 @@ def unsubscribe_extra(kind: str):
         club = membership.club
         link = unsubscribe_link(user, club, kind)
 
-        text = f"\n\nTo stop receiving {display}, visit: {link}"
+        text = f"\n\nTo stop receiving {display}, unsubscribe here: {link}"
         html = (
             f'\n\n<p style="color: #6b625a; font-size: 13px;">'
             f"To stop receiving <strong>{display}</strong>, "

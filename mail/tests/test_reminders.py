@@ -149,7 +149,8 @@ def test_default_reminder_3_days_before():
 
     # Check subject
     for msg in messages:
-        assert msg.subject == "Reminder: Test Session"
+        assert msg.subject.endswith(" – are you coming?")
+        assert msg.subject.startswith(club.name)
         assert msg.club == club
 
 
@@ -840,7 +841,7 @@ def test_reminder_email_contains_session_details():
     text = payload.text
     assert "My Adventure" in text
     assert "The Tavern" in text
-    assert "3 days before" in text
+    assert "days before" not in text
 
 
 def test_cancel_email_contains_session_details():
@@ -1017,14 +1018,14 @@ def test_reminder_respects_existing_yes_answer():
     assert "You answered: Yes" in text
     assert "Change to Maybe" in text
     assert "Change to No" in text
-    assert "Will you come?" not in text
+    assert "Are you coming?" not in text
     assert "Yes:" not in text  # No longer offered as a fresh choice
 
     # HTML shows answer and change options
     assert "You answered: Yes" in html
     assert "Change to Maybe" in html
     assert "Change to No" in html
-    assert "Will you come?" not in html
+    assert "Are you coming?" not in html
     assert ">Yes<" not in html  # No longer offered as a fresh choice
     # Only one card
     assert html.count('<table role="presentation"') == 1
@@ -1064,14 +1065,14 @@ def test_reminder_respects_existing_maybe_answer():
     assert "You answered: Maybe" in text
     assert "Change to Yes" in text
     assert "Change to No" in text
-    assert "Will you come?" not in text
+    assert "Are you coming?" not in text
     assert "Maybe:" not in text  # No longer offered as a fresh choice
 
     # HTML shows answer and change options
     assert "You answered: Maybe" in html
     assert "Change to Yes" in html
     assert "Change to No" in html
-    assert "Will you come?" not in html
+    assert "Are you coming?" not in html
     assert ">Maybe<" not in html  # No longer offered as a fresh choice
     # Only one card
     assert html.count('<table role="presentation"') == 1
@@ -1102,14 +1103,14 @@ def test_reminder_no_answer_shows_three_buttons():
     html = payload.html
 
     # Text shows three options
-    assert "Will you come?" in text
+    assert "Are you coming?" in text
     assert "Yes:" in text
     assert "Maybe:" in text
     assert "No:" in text
     assert "You answered:" not in text
 
     # HTML shows three buttons
-    assert "Will you come?" in html
+    assert "Are you coming?" in html
     assert ">Yes<" in html
     assert ">Maybe<" in html
     assert ">No<" in html
@@ -1167,7 +1168,7 @@ def test_reminder_answer_changes_reflected_on_rebuild():
         kind=EmailMessage.Kind.REMINDER, user=data["member1_user"]
     ).order_by("created")
     msg1 = qs.first()
-    assert "Will you come?" in msg1.payload.text
+    assert "Are you coming?" in msg1.payload.text
     assert "You answered:" not in msg1.payload.text
 
     # Now answer Yes
@@ -1185,7 +1186,7 @@ def test_reminder_answer_changes_reflected_on_rebuild():
     send_reminders()
     msg2 = qs.last()
     assert "You answered: Yes" in msg2.payload.text
-    assert "Will you come?" not in msg2.payload.text
+    assert "Are you coming?" not in msg2.payload.text
 
     # Now change to Maybe
     PlayerRSVP.objects.filter(session=session, member=member1_mem).update(
@@ -1242,12 +1243,12 @@ def test_reminder_unsubscribe_after_rsvp_buttons():
     html = msg.payload.html
 
     # In text, RSVP buttons come before unsubscribe
-    rsvp_idx = text.index("Will you come?")
+    rsvp_idx = text.index("Are you coming?")
     unsub_idx = text.index("To stop receiving session reminders")
     assert rsvp_idx < unsub_idx
 
     # In HTML, RSVP card comes before unsubscribe link
-    rsvp_idx = html.index("Will you come?")
+    rsvp_idx = html.index("Are you coming?")
     unsub_idx = html.index("session reminders")
     assert rsvp_idx < unsub_idx
 

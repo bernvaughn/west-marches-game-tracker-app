@@ -77,7 +77,7 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
             label = f"Change to {answer.capitalize()}"
             text_parts.append(f"  {label}: {tokens[answer]}")
     else:
-        text_parts.append("\nWill you come?")
+        text_parts.append("\nAre you coming?")
         for answer in answers_to_offer:
             label = answer.capitalize()
             text_parts.append(f"  {label}: {tokens[answer]}")
@@ -112,7 +112,7 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     else:
         html_parts.append(f'<tr><td style="{header_style}">')
         html_parts.append(
-            "<strong style=\"font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;color:#2b2622;\">Will you come?</strong>"  # noqa: E501
+            "<strong style=\"font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;color:#2b2622;\">Are you coming?</strong>"  # noqa: E501
         )
         html_parts.append("</td></tr>")
 
@@ -150,6 +150,10 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     html_parts.append("</table>")
     html_parts.append("</td></tr>")
     html_parts.append("</table>")
+
+    note = "These links work until the session starts."
+    text_parts.append(f"\n{note}")
+    html_parts.append('<p style="margin:0 0 16px 0;font-size:14px;color:#6b625a;">' + note + "</p>")
 
     return "\n".join(text_parts), "\n".join(html_parts)
 
