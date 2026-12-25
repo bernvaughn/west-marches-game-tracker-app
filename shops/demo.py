@@ -140,7 +140,7 @@ def _seed_keeper_lines(club):
         return
     changed = []
     if not shop.lines_first:
-        shop.lines_first = "Mind the step, traveller. {keeper} keeps the fire lit."
+        shop.lines_first = "Mind the step, traveler. {keeper} keeps the fire lit."
         changed.append("lines_first")
     if not shop.lines_return:
         shop.lines_return = "You again! Sit down, the stew is hot."

@@ -699,13 +699,13 @@ def validate_parts(character, source, parts, *, build=None):
     """
     messages = []
     choices = effect_rules.choice_effects(source.effects)
+    state = build if build is not None else _state_of(character)
+    blocked = blocked_part_keys(character, source, build=state)
     known = {effect["id"] for effect in choices}
     for extra in sorted(set(parts or {}) - known):
         messages.append(f"Unknown choice {extra}.")
     cleaned = {}
-    state = build if build is not None else _state_of(character)
     numbers = sheet_numbers(character, build=state)
-    saves = None
     for effect in choices:
         keys = effect_rules.chosen_keys(effect, parts)
         label = effect_rules.describe(effect)
@@ -713,10 +713,7 @@ def validate_parts(character, source, parts, *, build=None):
             messages.append(f"{label}: the choice is not complete.")
             continue
         cleaned[effect["id"]] = keys
-        if effect.get("with_save") is True:
-            if saves is None:
-                saves = build_module.proficiencies(character, build=state).saves
-            messages.extend(_save_taken_messages(keys, saves, source.name))
+        messages.extend(_save_taken_messages(keys, blocked.get(effect["id"], ())))
         cap = effect.get("cap")
         if effect["target"] != "ability" or not cap or effect.get("amount") != "fixed":
             continue
@@ -737,12 +734,30 @@ def validate_parts(character, source, parts, *, build=None):
     return cleaned
 
 
-def _save_taken_messages(keys, saves, own_name):
+def blocked_part_keys(character, source, *, build=None):
+    """Return ``{effect id: set of ability keys}`` a ``with_save`` choice may not pick.
+
+    A key is blocked when another source already gives proficiency in that save.
+    The pick screen and ``validate_parts`` both use this.
+    """
+    ids = [
+        effect["id"]
+        for effect in effect_rules.choice_effects(source.effects)
+        if effect.get("with_save") is True
+    ]
+    if not ids:
+        return {}
+    saves = build_module.proficiencies(character, build=build).saves
+    taken = {key for key, names in saves.items() if any(name != source.name for name in names)}
+    return {effect_id: set(taken) for effect_id in ids}
+
+
+def _save_taken_messages(keys, taken):
     labels = {key: label for key, _short, label in rules.ABILITIES}
     return [
         f"You already have proficiency in {labels.get(key, key)} saves. Choose another ability."
         for key in dict.fromkeys(keys)
-        if any(name != own_name for name in saves.get(key, ()))
+        if key in taken
     ]
 
 

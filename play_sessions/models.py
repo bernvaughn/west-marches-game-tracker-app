@@ -323,6 +323,8 @@ class Rumour(models.Model):
 
     class Meta:
         ordering = ["-created", "-pk"]
+        verbose_name = "rumor"
+        verbose_name_plural = "rumors"
 
     def __str__(self):
         return self.text
@@ -352,6 +354,8 @@ class RumourInterest(models.Model):
     objects = ClubScopedManager()
 
     class Meta:
+        verbose_name = "rumor interest"
+        verbose_name_plural = "rumor interests"
         constraints = [
             models.UniqueConstraint(fields=["rumour", "membership"], name="unique_rumour_interest"),
         ]
