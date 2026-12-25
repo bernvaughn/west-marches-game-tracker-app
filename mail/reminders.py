@@ -65,17 +65,12 @@ class ReminderRecipient:
 
     membership: Membership
     send: bool
-    variant: str  # "host" or "ask"; empty when the member is skipped
+    variant: str  # "host", "ask" or "note"; empty when the member is skipped
     reason: str  # why the member is skipped; empty when sent
 
 
-def reminder_recipients(club, session: PlaySession) -> list[ReminderRecipient]:
-    """Return one row per current member with the reminder decision.
-
-    Rules, in order: No skips; opt-out or a suppressed address skips; a host of a
-    table at this session sends (host); Yes skips; no living character skips;
-    anyone else sends (ask). A Maybe answer still gets the reminder.
-    """
+def _reminder_facts(club, session: PlaySession):
+    """Return current memberships, answers by member id, host user ids, living-owner ids."""
     memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
     answers = dict(PlayerRSVP.objects.filter(session=session).values_list("member_id", "answer"))
     host_ids = set(
@@ -88,6 +83,31 @@ def reminder_recipients(club, session: PlaySession) -> list[ReminderRecipient]:
             club=club, died_on__isnull=True, archived_at__isnull=True, owner__isnull=False
         ).values_list("owner_id", flat=True)
     )
+    return memberships, answers, host_ids, owner_ids
+
+
+def reminder_counts(club, session: PlaySession) -> dict[str, int]:
+    """Count answers of players: current members with a living character who run no table."""
+    memberships, answers, host_ids, owner_ids = _reminder_facts(club, session)
+    counts = {"yes": 0, "maybe": 0, "no": 0, "none": 0}
+    for membership in memberships:
+        if membership.user_id in host_ids or membership.id not in owner_ids:
+            continue
+        counts[answers.get(membership.id) or "none"] += 1
+    return counts
+
+
+def reminder_recipients(club, session: PlaySession) -> list[ReminderRecipient]:
+    """Return one row per current member with the reminder decision.
+
+    Rules, in order: No skips; opt-out or a suppressed address skips; a host of a
+    table at this session sends (host); Yes skips, or sends a short note (note) when the
+    club turned on yes_note and the member has a living character; no living character
+    skips; anyone else sends (ask). A Maybe answer still gets the reminder.
+    """
+    memberships, answers, host_ids, owner_ids = _reminder_facts(club, session)
+    mail_settings = ClubMailSettings.objects.filter(club=club).first()
+    yes_note = bool(mail_settings and mail_settings.yes_note)
 
     rows = []
     for membership in memberships:
@@ -101,7 +121,10 @@ def reminder_recipients(club, session: PlaySession) -> list[ReminderRecipient]:
         elif membership.user_id in host_ids:
             row = ("host", "")
         elif answer == PlayerRSVP.Answer.YES:
-            row = ("", "said_yes")
+            if yes_note and membership.id in owner_ids:
+                row = ("note", "")
+            else:
+                row = ("", "said_yes")
         elif membership.id not in owner_ids:
             row = ("", "no_character")
         else:
@@ -113,6 +136,7 @@ def reminder_recipients(club, session: PlaySession) -> list[ReminderRecipient]:
 def _send_session_reminder(club, session: PlaySession, days: int) -> None:
     """Send reminder for a single session to the members who should get it."""
     key = f"{session.id}:{days}"
+    counts = None
 
     for row in reminder_recipients(club, session):
         if not row.send:
@@ -125,7 +149,11 @@ def _send_session_reminder(club, session: PlaySession, days: int) -> None:
             continue
 
         # Build email (per-member context so the one-click token carries the member)
-        subject, text, html = build_reminder(club, session, days, membership=membership)
+        if row.variant == "host" and counts is None:
+            counts = reminder_counts(club, session)
+        subject, text, html = build_reminder(
+            club, session, days, membership=membership, variant=row.variant, counts=counts
+        )
 
         # Queue the email
         result = queue_email(
