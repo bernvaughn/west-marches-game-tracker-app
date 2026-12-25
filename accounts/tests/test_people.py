@@ -237,3 +237,62 @@ def test_whitelist_rate_limit_rejects_over_limit(club, club_admin, login):
     assert resp.status_code == 429
     assert resp["Retry-After"]
     assert not User.objects.filter(email="rate-overflow@example.com").exists()
+
+
+def _welcome_post(login, club, club_admin, email):
+    return login(club_admin).post(
+        wl(club),
+        {
+            "email": email,
+            "display_name": "P",
+            "character_name": "",
+            "send_welcome_link": "on",
+        },
+        follow=True,
+    )
+
+
+def _page_text(resp):
+    return " ".join(str(m) for m in resp.context["messages"])
+
+
+@pytest.mark.story("U1353")
+@override_settings(MAIL_ENABLED=True)
+def test_queued_welcome_says_link_queued(club, club_admin, login):
+    resp = _welcome_post(login, club, club_admin, "q@example.com")
+    text = _page_text(resp)
+    assert "Sign-in link queued for q@example.com." in text
+    assert "7 days" in text
+    assert "Welcome email sent" not in resp.content.decode()
+
+
+@pytest.mark.story("U1353")
+@override_settings(MAIL_ENABLED=True)
+def test_suppressed_welcome_gives_the_reason(club, club_admin, login):
+    resp = _welcome_post(login, club, club_admin, "s@example.invalid")
+    text = _page_text(resp)
+    assert "Could not send welcome email: That address cannot get email." in text
+    assert ".." not in text
+    assert "Welcome email sent" not in resp.content.decode()
+
+
+@pytest.mark.story("U1353")
+@override_settings(MAIL_ENABLED=False)
+def test_failed_welcome_has_no_double_period(club, club_admin, login):
+    resp = _welcome_post(login, club, club_admin, "f@example.com")
+    text = _page_text(resp)
+    assert "Could not send welcome email:" in text
+    assert ".." not in text
+    assert "Temporary password shown below." in text
+
+
+@pytest.mark.story("U1353")
+def test_welcome_refusal_reasons(club, settings, monkeypatch):
+    from accounts.views import people
+
+    assert people.welcome_refusal_reason(club, "a@example.com") == "The email was not sent"
+    settings.DEMO_MODE = True
+    assert "demo" in people.welcome_refusal_reason(club, "a@example.com")
+    settings.DEMO_MODE = False
+    monkeypatch.setattr(people, "blocked_feature", lambda kind, club: "mail")
+    assert "switched off" in people.welcome_refusal_reason(club, "a@example.com")
