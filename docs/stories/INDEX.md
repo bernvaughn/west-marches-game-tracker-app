@@ -1359,6 +1359,9 @@ Next round: 304
 | U1411 | The First steps card says when all is done | [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md) |
 | U1415 | A downtime entry asks for a label, a result and gp first | [round-283-entry-more-options.md](round-283-entry-more-options.md) |
 | U1416 | More options opens when it holds something | [round-283-entry-more-options.md](round-283-entry-more-options.md) |
+| U1420 | A new club's General Store carries the Starter mark | [round-284-general-store-starter.md](round-284-general-store-starter.md) |
+| U1421 | The General Store is on the review page | [round-284-general-store-starter.md](round-284-general-store-starter.md) |
+| U1422 | The shop's manage page shows the Starter badge | [round-284-general-store-starter.md](round-284-general-store-starter.md) |
 | U1425 | The time zone list starts with common zones | [round-285-common-time-zones.md](round-285-common-time-zones.md) |
 | U1426 | The time zone list has no odd names | [round-285-common-time-zones.md](round-285-common-time-zones.md) |
 | U1427 | A saved zone that is not listed stays valid | [round-285-common-time-zones.md](round-285-common-time-zones.md) |
@@ -1683,6 +1686,7 @@ Next round: 304
 - [round-281-connector-help.md](round-281-connector-help.md): Round 281: Agent connections page has plain steps and a help page (2026-12-25)
 - [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md): Round 282: First steps count starter actions and say when all is done (2026-12-25)
 - [round-283-entry-more-options.md](round-283-entry-more-options.md): Round 283: Downtime entry form (2026-12-25)
+- [round-284-general-store-starter.md](round-284-general-store-starter.md): Round 284: The General Store is on the starter review page (2026-12-25)
 - [round-285-common-time-zones.md](round-285-common-time-zones.md): Round 285: Common time zones first (2026-12-25)
 - [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md): Round 290: Session day for game masters (2026-12-24)
 - [round-291-skill-effects.md](round-291-skill-effects.md): Round 291: A feat can give all skills, or proficiency or Expertise (2026-12-25)
