@@ -26,8 +26,8 @@ from player_characters.models import Character
 from player_characters.xp_levels import base_xp
 from sandbox.conf import demo_mode
 
-from .. import activity, invites
-from ..forms.people import DeactivateForm, RolesForm, WhitelistForm
+from .. import activity, bulk_invites, invites
+from ..forms.people import BulkInviteForm, DeactivateForm, RolesForm, WhitelistForm
 from ..htmx import hx_response, is_htmx, render_modal_or_page
 from ..models import Membership, User
 from ..passwords import (
@@ -216,8 +216,13 @@ def member_list(request, club_slug):
     return render(request, "accounts/people/member_list.html", ctx)
 
 
-def _whitelist_page(request, form, **extra):
-    ctx = {"form": form, "rows": invites.invite_rows(request.club), **extra}
+def _whitelist_page(request, form, bulk_form=None, **extra):
+    ctx = {
+        "form": form,
+        "bulk_form": bulk_form or BulkInviteForm(),
+        "rows": invites.invite_rows(request.club),
+        **extra,
+    }
     return render(request, "accounts/people/whitelist.html", ctx)
 
 
@@ -345,6 +350,44 @@ def deactivate_membership(club, membership, *, by, reason, note=""):
     return None
 
 
+def _bulk_invite(request):
+    """Invite a pasted list. A bad line, a repeat or a full plan stops the whole batch."""
+    form = BulkInviteForm(request.POST)
+    if not form.is_valid():
+        return _whitelist_page(request, WhitelistForm(), form)
+    club = request.club
+    data = form.cleaned_data
+
+    def queue_welcome(user):
+        status, message, _token = _queue_welcome_email(club, user, request)
+        if status == "refused":
+            return status, welcome_refusal_reason(club, user.email).rstrip(".")
+        if status == "failed":
+            return status, (message.last_error if message else "Email is disabled").rstrip(".")
+        return status, ""
+
+    try:
+        parsed = bulk_invites.check(club, data["lines"])
+        results = bulk_invites.run(
+            club,
+            parsed,
+            role=data["role"],
+            created_by=request.user,
+            send_welcome=data["send_welcome_link"],
+            queue_welcome=queue_welcome,
+            send_offer=lambda offer: send_offer_email(request, offer),
+        )
+    except bulk_invites.BatchRefused as refused:
+        for number, text in refused.errors:
+            form.add_error("lines", f"Line {number}: {text}" if number else text)
+        return _whitelist_page(
+            request, WhitelistForm(), form, plan_notice=refused.plan_notice or None
+        )
+    response = _whitelist_page(request, WhitelistForm(), bulk_results=results)
+    add_never_cache_headers(response)
+    return response
+
+
 @club_admin_required
 @rate_limit(
     prefix="whitelist",
@@ -357,6 +400,8 @@ def deactivate_membership(club, membership, *, by, reason, note=""):
 def whitelist(request, club_slug):
     if request.method != "POST":
         return _whitelist_page(request, WhitelistForm())
+    if "bulk-lines" in request.POST:
+        return _bulk_invite(request)
     form = WhitelistForm(request.POST)
     if not form.is_valid():
         return _whitelist_page(request, form)
