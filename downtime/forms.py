@@ -109,7 +109,7 @@ class EntryForm(forms.ModelForm):
     class Meta:
         model = DowntimeEntry
         fields = ["label", "weight", "order", "flavour"]
-        labels = {"flavour": "Flavour line"}
+        labels = {"flavour": "Flavor line"}
         widgets = {
             "flavour": forms.Textarea(
                 attrs={

@@ -8,6 +8,10 @@
 {% include "components/page_header.html" with title=page_title back_url=detail_url back_label=back %}
 {% endwith %}
 
+{% if not session_started %}
+  <div class="alert alert-warning" role="status">This session starts on {{ session.starts_at|session_date:club }}. Save attendance only after play.</div>
+{% endif %}
+
 <form method="post" id="attendance-form" class="mb-4">
   {% csrf_token %}
   <input type="hidden" name="table" value="{{ table.pk }}">

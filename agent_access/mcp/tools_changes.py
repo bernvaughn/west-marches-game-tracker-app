@@ -83,7 +83,7 @@ def list_proposed_changes(
     to 1; example: arrows sell 20 for 1 gp, so value_cp=100, value_units=20).
     Their weight in `payload`/`before`/`after` is `weight_lb`, a two-decimal
     string in pounds for `weight_units` units (not `weight_hundredth_lb`,
-    which is only accepted when normalising a saved payload back to raw form).
+    which is only accepted when normalizing a saved payload back to raw form).
     """
     if status != "all" and status not in VALID_STATUSES:
         raise ToolError(f"status must be one of: {', '.join(sorted(VALID_STATUSES))}.")

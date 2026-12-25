@@ -27,7 +27,7 @@ class EmailMessage(models.Model):
         PASSWORD_RESET = "password_reset", "Password reset"
         RSVP = "rsvp", "RSVP"
         REMINDER = "reminder", "Reminder"
-        CANCEL = "cancel", "Cancelled"
+        CANCEL = "cancel", "Canceled"
         CHANGE = "change", "Changed"
         DIGEST = "digest", "Digest"
         UNSUBSCRIBE = "unsubscribe", "Unsubscribe"
@@ -209,7 +209,7 @@ class NoticeSent(models.Model):
 
     class Kind(models.TextChoices):
         REMINDER = "reminder", "Reminder"
-        CANCEL = "cancel", "Cancelled"
+        CANCEL = "cancel", "Canceled"
         CHANGE = "change", "Changed"
         NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
         DIGEST = "digest", "What's new"

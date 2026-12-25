@@ -185,7 +185,7 @@ class ClubTransfer(models.Model):
         PENDING = "pending", "Pending"
         ACCEPTED = "accepted", "Accepted"
         DECLINED = "declined", "Declined"
-        CANCELLED = "cancelled", "Cancelled"
+        CANCELLED = "cancelled", "Canceled"
         EXPIRED = "expired", "Expired"
 
     club = models.ForeignKey(
