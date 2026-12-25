@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
 
-from accounts.models import Membership, User
+from accounts.models import Membership, PasswordHistory, User
 from accounts.passwords import ComplexityValidator, PasswordHistoryValidator, save_password_history
 from mail.models import DoNotEmail, EmailMessage, OneTimeToken
 
@@ -261,7 +261,8 @@ def test_cannot_reuse_previous_password_via_change_form(club, player, login):
         {"old_password": VALID_PASSWORD, "new_password1": "pw", "new_password2": "pw"},
     )
     assert r.status_code == 200  # Form error, not redirect
-    assert b"used recently" in r.content or b"Password cannot be" in r.content
+    assert b"Not one of your last 5 passwords." in r.content
+    assert b'<li class="text-danger">' in r.content
     player.refresh_from_db()
     # Password should still be VALID_PASSWORD
     assert player.check_password(VALID_PASSWORD)
@@ -426,3 +427,69 @@ def test_member_list_button_names_the_action(club, club_admin, player, login):
 def test_password_change_page_keeps_history_rule(player, login):
     body = login(player).get(reverse("password_change")).content.decode()
     assert "last 5 passwords" in body
+
+
+@pytest.mark.story("U1375")
+def test_password_rules_mark_each_failed_code():
+    from accounts.passwords import password_rules
+
+    rules, other = password_rules()
+    assert len(rules) == 9
+    assert all(r["met"] is None for r in rules)
+    with pytest.raises(ValidationError) as exc:
+        validate_password("abcdefgh")
+    rules, other = password_rules(exc.value)
+    failed = {r["code"] for r in rules if r["met"] is False}
+    assert {"password_no_upper", "password_no_number", "password_no_symbol"} <= failed
+    assert "password_no_lower" not in failed
+    assert other == []
+
+
+@pytest.mark.story("U1375")
+def test_password_rules_keep_errors_with_no_rule():
+    from accounts.passwords import password_rules
+
+    error = ValidationError([ValidationError("Odd problem.", code="odd")])
+    rules, other = password_rules(error)
+    assert other == ["Odd problem."]
+    assert all(r["met"] is True for r in rules)
+
+
+@pytest.mark.story("U1375")
+def test_change_page_marks_failed_rules(club, player, login):
+    client = login(player)
+    response = _change(client, new="qwzxkvjh")
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert '<li class="text-danger">' in body
+    failed = body.split('<li class="text-danger">')[1]
+    assert "At least one uppercase letter." in failed.split("</li>")[0]
+    assert "Not met" in failed.split("</li>")[0]
+    assert '<span class="text-body-secondary">Met</span>' in body
+    assert "does not meet the rules marked Not met" in body
+
+
+@pytest.mark.story("U1376")
+def test_forced_change_has_no_old_password_field(club, player, login):
+    _flag(player)
+    client = login(player)
+    page = client.get(reverse("password_change"))
+    assert 'name="old_password"' not in page.content.decode()
+    response = client.post(
+        reverse("password_change"),
+        {"new_password1": NEW_PW, "new_password2": NEW_PW},
+    )
+    assert response.status_code == 302
+    player.refresh_from_db()
+    assert player.must_change_password is False
+    assert PasswordHistory.objects.filter(user=player).exists()
+
+
+@pytest.mark.story("U1376")
+def test_normal_change_still_asks_for_old_password(club, player, login):
+    client = login(player)
+    page = client.get(reverse("password_change"))
+    assert 'name="old_password"' in page.content.decode()
+    response = _change(client, old="wrong")
+    assert response.status_code == 200
+    assert 'name="old_password"' in response.content.decode()

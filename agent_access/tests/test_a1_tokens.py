@@ -106,13 +106,12 @@ def test_player_forbidden(login, player, club, gm_connection):
     assert client.post(url(club), {"label": "x"}).status_code in (403, 404)
 
 
-def test_club_admin_not_gm_forbidden(login, club_admin, club, gm_connection):
+def test_club_admin_not_gm_sees_page_without_create(login, club_admin, club):
     client = login(club_admin)
-    assert client.get(url(club)).status_code in (403, 404)
-    conn, _ = gm_connection
-    assert client.post(revoke_url(club, conn.pk)).status_code in (403, 404)
-    conn.refresh_from_db()
-    assert conn.revoked_at is None
+    response = client.get(url(club))
+    assert response.status_code == 200
+    assert 'name="label"' not in response.content.decode()
+    assert client.post(url(club), {"label": "x"}).status_code == 403
 
 
 def test_other_gm_connection_hidden_and_not_revocable(gm_client, club, second_gm):

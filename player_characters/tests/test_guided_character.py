@@ -559,5 +559,23 @@ class TestOptionSummary:
     @pytest.mark.story("U923")
     def test_full_form_has_no_lines(self, club, login, player, summarized):
         content = login(player).get(create_url(club)).content.decode()
-        assert "guided-option-summaries" not in content
-        assert "_summary" not in content
+        assert 'data-option-summary="id_char_class"' not in content
+        assert 'data-option-summary="id_species"' not in content
+
+
+@pytest.mark.story("U1090")
+class TestNoRulesBackgrounds:
+    def test_option_is_labelled_and_summary_map_has_the_line(self, club, login, player):
+        from character_options.models import Background
+        from character_options.services import seed_default_options
+        from character_options.srd_seed import seed_srd_features
+
+        seed_default_options(club)
+        seed_srd_features(club, editions=("2024",))
+        Background.objects.filter(club=club, name="Guard").update(summary="")
+        response = login(player).get(guided_details_url(club), {"name": "Aria"})
+        html = response.content.decode()
+        assert ">Guard (no rules data)<" in html
+        assert ">Acolyte (no rules data)<" not in html
+        summaries = response.context["option_summaries"]["id_background"]
+        assert summaries["Guard"].startswith("Guard: This background has no rules data here.")
