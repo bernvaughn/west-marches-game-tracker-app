@@ -51,13 +51,13 @@
     <ul class="wm-session-desk__list wm-session-desk__wrapup-list">
       {% for row in session_desk.wrapup.rows %}
       <li class="wm-session-desk__item wm-session-desk__wrapup-row">
-        <div class="wm-wrapup__label">{{ row.label }}</div>
+        <div class="wm-wrapup__label">{{ row.label }}{% if row.help %}<div class="small text-muted">{{ row.help }}</div>{% endif %}</div>
         <div class="wm-wrapup__status">
           {% if row.done %}
             {% include "components/badge.html" with status="success" text="Done" %}
             <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_done }}</a>
           {% else %}
-            {% include "components/badge.html" with status="neutral" text="Not done" %}
+            {% include "components/badge.html" with status="neutral" text=row.optional|yesno:"Optional,Not done" %}
             <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_todo }}</a>
           {% endif %}
         </div>
