@@ -518,6 +518,12 @@ class HandoverView(ClubScopedMixin, ClubContextMixin, View):
         form = HandoverForm(request.POST, character=character)
         if form.is_valid():
             new_owner = form.cleaned_data["owner"]
+            if request.POST.get("confirm") != "1":
+                return render(
+                    request,
+                    "player_characters/characters/handover.html",
+                    {"form": form, "character": character, "confirm": True, "new_owner": new_owner},
+                )
             character.owner = new_owner
             character.save(update_fields=["owner"])
             messages.success(

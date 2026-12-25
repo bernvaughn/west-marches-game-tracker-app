@@ -447,7 +447,7 @@ def undo(change, actor) -> None:
     # 6. Refuse if the shop is a favourite.
     shop_ct = ContentType.objects.get_for_model(Shop)
     if FavoriteShop.objects.filter(content_type=shop_ct, object_id=shop.pk).exists():
-        raise ChangeNotUndoable("The shop is a favourite")
+        raise ChangeNotUndoable("The shop is a favorite")
 
     # 7. Refuse if the shop has ledger history (its FK is PROTECT; check first).
     if LedgerEntry.objects.filter(shop=shop).exists():
@@ -480,7 +480,7 @@ def diff(change) -> list[DiffRow]:
         ("description", "Description", lambda v: v),
         ("keeper_name", "Keeper name", lambda v: v),
         ("keeper_description", "Keeper description", lambda v: v),
-        ("color", "Colour", lambda v: color_labels.get(v, v)),
+        ("color", "Color", lambda v: color_labels.get(v, v)),
         ("silhouette", "Silhouette", lambda v: silhouette_labels.get(v, v)),
         ("building", "Building", lambda v: building_labels.get(v, v)),
         ("street_position", "Street position", lambda v: str(v)),

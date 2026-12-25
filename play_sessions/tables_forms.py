@@ -1,9 +1,11 @@
 """Forms for session tables."""
 
 from django import forms
+from django.db import models
 
 from accounts import activity
 from accounts.models import Membership
+from accounts.names import person_name
 
 ME = "me"
 
@@ -32,8 +34,23 @@ def guest_candidates(session):
     return users
 
 
+def gm_candidates(session, user=None):
+    """Return current GMs and club admins with no table in the session, without `user`."""
+    taken = session.tables.filter(gm__isnull=False).values("gm_id")
+    members = (
+        Membership.objects.current()
+        .filter(club=session.club, user__is_superuser=False)
+        .filter(models.Q(is_game_master=True) | models.Q(is_club_admin=True))
+        .exclude(user_id__in=taken)
+        .select_related("user")
+    )
+    users = [m.user for m in members if user is None or m.user_id != user.pk]
+    users.sort(key=lambda u: (person_name(u).lower(), u.pk))
+    return users
+
+
 def _label(user):
-    return activity.label(str(user), getattr(user, "activity_status", None))
+    return activity.label(person_name(user), getattr(user, "activity_status", None))
 
 
 class AddTableForm(forms.Form):
@@ -53,22 +70,41 @@ class AddTableForm(forms.Form):
     def __init__(self, *args, session=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.candidates = guest_candidates(session) if session is not None else []
-        choices = []
+        self.gms = gm_candidates(session, user) if session is not None else []
+        self.runner_is_guest = False
+        me = []
         if session is not None and user is not None and not session.tables.filter(gm=user).exists():
-            choices.append((ME, "Me"))
-        choices += [(str(u.pk), f"{_label(u)} (guest GM)") for u in self.candidates]
-        self.fields["runner"].choices = choices
-        self.has_choice = bool(choices)
-        self.has_guests = bool(self.candidates)
+            me = [(ME, "Me")]
+        gm_choices = [(str(u.pk), _label(u)) for u in self.gms]
+        guest_choices = [(str(u.pk), f"{_label(u)} (guest GM)") for u in self.candidates]
+        groups = []
+        if gm_choices:
+            groups.append(("Game masters", gm_choices))
+        if guest_choices:
+            groups.append(("Players", guest_choices))
+        self.fields["runner"].choices = me + groups
+        self.me_choices = me
+        self.runner_groups = groups
+        self.has_choice = bool(me or groups)
+        self.has_others = bool(groups)
+        if self.gms:
+            self.fields[
+                "runner"
+            ].help_text = "A club admin who is not a game master can also run a table."
 
     def clean_runner(self):
         value = self.cleaned_data.get("runner") or ME
         if value == ME:
             return ME
+        for user in self.gms:
+            if str(user.pk) == value:
+                self.runner_is_guest = False
+                return user
         for user in self.candidates:
             if str(user.pk) == value:
+                self.runner_is_guest = True
                 return user
-        raise forms.ValidationError("Pick a player of the club.")
+        raise forms.ValidationError("Pick a member of the club.")
 
 
 class GuestForm(forms.Form):

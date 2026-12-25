@@ -77,9 +77,7 @@ def _page(login, player, club, character, feature):
 def test_mastery_renders_two_stacks(club, character, player, login, mastery):  # noqa: F811
     _mastery_feature(mastery, character)
     html = _page(login, player, club, character, mastery)
-    assert len(re.findall(r'class="wm-option-stack"', html)) == 2
-    assert 'aria-controls="stack-simple"' in html and 'aria-controls="stack-martial"' in html
-    assert html.count('aria-expanded="false"') == 2
+    assert "wm-option-stack" not in html and "data-stack-bar" not in html
     assert "Simple, 5 weapons" in html and "Martial, 7 weapons" in html
     assert '<label for="stack-search" class="form-label">Search 12 weapons</label>' in html
     assert re.search(r"<div class=\"wm-stack-search\" data-stack-search hidden>", html)
@@ -95,6 +93,39 @@ def test_skill_stacks_are_by_ability(club, character, player, login, skills):  #
     assert "Search 18 skills" in html
     assert html.count("wm-stack-group__title") == 5
     assert html.index("Strength, 1 skill") < html.index("Dexterity, 3 skills")
+
+
+@pytest.mark.story("U1094")
+def test_skillful_shows_every_skill_under_five_headings(
+    club,
+    character,
+    player,
+    login,
+    skills,  # noqa: F811
+):
+    skills.choice_from = []
+    skills.save()
+    html = _page(login, player, club, character, skills)
+    assert html.count("data-stack-card ") == 18
+    assert html.count("wm-stack-group__title") == 5
+    assert "wm-option-stack" not in html
+
+
+@pytest.mark.story("U1095")
+def test_each_group_heading_names_the_group_and_count(
+    club,
+    character,
+    player,
+    login,
+    mastery,  # noqa: F811
+):
+    _mastery_feature(mastery, character)
+    html = _page(login, player, club, character, mastery)
+    assert re.search(
+        r'<h3 class="h6 wm-stack-group__title" id="stack-simple-title">Simple, 5 weapons</h3>',
+        html,
+    )
+    assert 'aria-labelledby="stack-martial-title"' in html
 
 
 def test_tools_are_one_searchable_list(club, character, player, login, skills):  # noqa: F811

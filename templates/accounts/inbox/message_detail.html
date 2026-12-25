@@ -28,8 +28,13 @@
     {{ msg.body|linebreaks }}
   </div>
 
-  {% if msg.status in "handled closed" or msg.granted_entries.exists or msg.granted_visits.exists or msg.granted_credits.exists or msg.granted_found_marks.exists %}
+  {% if msg.status in "handled closed" or msg.reply or msg.granted_entries.exists or msg.granted_visits.exists or msg.granted_credits.exists or msg.granted_found_marks.exists %}
   {% include "components/section_open.html" with title="Admin Response" %}
+
+    {% if msg.reply %}
+      <h6 class="mt-3">Reply from a club admin</h6>
+      <div class="mb-3">{{ msg.reply|linebreaks }}{% if msg.replied_at %}<small class="text-muted">{{ msg.replied_at|date:"j M Y" }}</small>{% endif %}</div>
+    {% endif %}
 
     {% if msg.granted_entries.exists %}
       <h6 class="mt-3">Items & Coins Granted</h6>
@@ -77,9 +82,9 @@
       </dl>
     {% endif %}
 
-    {% if not msg.granted_entries.exists and not msg.granted_visits.exists and not msg.granted_credits.exists and not msg.granted_found_marks.exists %}
+    {% if not msg.reply and not msg.granted_entries.exists and not msg.granted_visits.exists and not msg.granted_credits.exists and not msg.granted_found_marks.exists %}
       <div class="text-muted fst-italic">
-        This message was marked as {{ msg.get_status_display|lower }} by a club admin without additional grants.
+        {% if msg.status == "closed" %}Closed by a club admin.{% else %}A club admin marked this message as handled.{% endif %}
       </div>
     {% endif %}
   {% include "components/section_close.html" %}

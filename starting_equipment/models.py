@@ -3,6 +3,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from accounts.scoping import ClubScopedManager
+from items.magic_types import MagicType
 from items.rarity import Rarity
 
 MAGIC_CHOICES = [
@@ -419,6 +420,13 @@ class MagicItemRequest(models.Model):
     )
     name = models.CharField(max_length=200)
     description = models.TextField()
+    magic_type = models.CharField(
+        max_length=16,
+        choices=MagicType.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
     status = models.CharField(
         max_length=10,
         choices=Status.choices,

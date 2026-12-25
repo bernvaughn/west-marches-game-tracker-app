@@ -491,3 +491,48 @@ def test_post_error_rerenders_modal_htmx(login, player, character):
     body = r.content.decode()
     assert "The death date cannot be in the future" in body
     assert "modal-header" in body
+
+
+@pytest.mark.story("U1457")
+def test_death_dialog_says_game_master_moves_coins_and_gear(login, player, character):
+    """The dialog says a game master moves the coins and gear, and offers no selling."""
+    c = login(player)
+    r = c.get(death_url(character.club, character), HTTP_HX_REQUEST="true")
+    body = r.content.decode()
+    assert "until a game master moves them" in body
+    assert "junk" not in body.lower()
+
+
+@pytest.mark.story("U1455")
+def test_post_with_safe_next_goes_there(login, player, character):
+    nxt = "/c/x/sessions/1/wrap-up/?table=2"
+    data = {"died_on": timezone.localdate().isoformat(), "note": "", "next": nxt}
+    r = login(player).post(death_url(character.club, character), data, HTTP_HX_REQUEST="true")
+    assert r.headers.get("HX-Redirect") == nxt
+
+
+@pytest.mark.story("U1455")
+def test_plain_post_with_safe_next_redirects_there(login, player, character):
+    nxt = "/c/x/sessions/1/wrap-up/"
+    data = {"died_on": timezone.localdate().isoformat(), "note": "", "next": nxt}
+    r = login(player).post(death_url(character.club, character), data)
+    assert r.status_code == 302 and r.url == nxt
+
+
+@pytest.mark.story("U1455")
+def test_post_with_unsafe_next_goes_to_sheet(login, player, character):
+    data = {
+        "died_on": timezone.localdate().isoformat(),
+        "note": "",
+        "next": "https://evil.example/",
+    }
+    r = login(player).post(death_url(character.club, character), data)
+    assert r.status_code == 302 and r.url == detail_url(character.club, character)
+
+
+@pytest.mark.story("U1455")
+def test_htmx_get_with_next_renders_hidden_input(login, player, character):
+    r = login(player).get(
+        death_url(character.club, character) + "?next=/c/x/wrap-up/", HTTP_HX_REQUEST="true"
+    )
+    assert 'name="next" value="/c/x/wrap-up/"' in r.content.decode()

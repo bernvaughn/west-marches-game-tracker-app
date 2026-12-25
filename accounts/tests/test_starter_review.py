@@ -13,6 +13,7 @@ from goals.models import ClubGoal
 from map.models import HexMap, Location
 from play_sessions.models import Rumour
 from quests.models import Quest
+from shops.models import Shop
 
 pytestmark = pytest.mark.django_db
 
@@ -43,12 +44,12 @@ def _admin(club, login):
 def test_free_club_gets_three_pieces_and_plus_club_gets_six():
     free = _new_club(plans.FREE, "free-club")
     plus = _new_club(plans.PLUS, "plus-club")
-    assert DowntimeAction.objects.filter(club=free).count() == 1
+    assert DowntimeAction.objects.filter(club=free).count() == 3
     assert Rumour.objects.filter(club=free).count() == 1
     assert ClubGoal.objects.filter(club=free).count() == 1
     assert not Quest.objects.filter(club=free).exists()
     assert not HexMap.objects.filter(club=free).exists()
-    assert DowntimeAction.objects.filter(club=plus).count() == 2
+    assert DowntimeAction.objects.filter(club=plus).count() == 4
     assert Quest.objects.filter(club=plus).count() == 1
     assert HexMap.objects.filter(club=plus).count() == 1
     assert Rumour.objects.filter(club=plus).count() == 1
@@ -63,7 +64,9 @@ def test_review_lists_every_piece_with_keep_edit_delete(login):
     assert resp.status_code == 200
     rows = resp.context["rows"]
     assert sorted(r["kind"] for r in rows) == sorted(
-        ["downtime", "adventure", "quest", "map", "rumour", "goal"] + ["location"] * 3
+        ["downtime"] * 3
+        + ["adventure", "quest", "map", "rumour", "goal", "shop"]
+        + ["location"] * 3
     )
     html = resp.content.decode()
     for word in ("Keep", "Edit", "Delete", "The Old Watchtower", "The Mill", "Barrow Hill"):
@@ -162,9 +165,56 @@ def test_free_club_rumour_has_no_note(login):
     assert "which is gone" not in resp.content.decode()
 
 
-@pytest.mark.story("U1064")
-def test_downtime_step_needs_a_kept_action(club):
+@pytest.mark.story("U1410")
+def test_downtime_step_counts_starter_actions(club):
     seed_starter_content(club)
-    assert {r["key"]: r for r in step_rows(club)}["downtime"]["done"] is False
-    DowntimeAction.objects.update(is_starter=False)
+    assert DowntimeAction.objects.filter(club=club, is_starter=True).exists()
     assert {r["key"]: r for r in step_rows(club)}["downtime"]["done"] is True
+
+
+@pytest.mark.story("U1279")
+def test_review_lists_the_costly_starter_actions(login):
+    club = _new_club(plans.PLUS, "costly-club")
+    html = _admin(club, login).get(_url(club, "starter_review")).content.decode()
+    assert "Night Watch on the Wall" in html
+    assert "Guard the Salt Wagons" in html
+
+
+def _shop_rows(club, login):
+    c = _admin(club, login)
+    return c, c.get(_url(club, "starter_review")).content.decode()
+
+
+@pytest.mark.story("U1421")
+def test_general_store_is_listed_with_keep_and_no_delete(login):
+    club = _new_club(plans.FREE, "free-club")
+    shop = Shop.objects.get(club=club)
+    c, html = _shop_rows(club, login)
+    assert "General Store" in html
+    assert _url(club, "starter_keep", "shop", shop.pk) in html
+    assert _url(club, "starter_delete", "shop", shop.pk) not in html
+    assert c.get(_url(club, "starter_delete", "shop", shop.pk)).status_code == 404
+    assert c.post(_url(club, "starter_delete", "shop", shop.pk)).status_code == 404
+    assert Shop.objects.filter(pk=shop.pk).exists()
+
+
+@pytest.mark.story("U1421")
+def test_keep_clears_the_general_store_mark(login):
+    club = _new_club(plans.FREE, "free-club")
+    shop = Shop.objects.get(club=club)
+    c, _ = _shop_rows(club, login)
+    assert c.post(_url(club, "starter_keep", "shop", shop.pk)).status_code == 302
+    shop.refresh_from_db()
+    assert shop.is_starter is False
+    assert (
+        _url(club, "starter_keep", "shop", shop.pk)
+        not in c.get(_url(club, "starter_review")).content.decode()
+    )
+
+
+@pytest.mark.story("U1421")
+def test_old_club_shop_is_not_listed(login):
+    club = _new_club(plans.FREE, "free-club")
+    Shop.objects.filter(club=club).update(is_starter=False)
+    _, html = _shop_rows(club, login)
+    assert "General Store" not in html

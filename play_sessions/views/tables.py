@@ -9,6 +9,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from accounts.names import person_name
 from accounts.permissions import club_member_required, is_club_admin
 from accounts.scoping import club_get_object_or_404
 
@@ -17,7 +18,7 @@ from ..models import PlaySession, SessionTable, TableUpdate
 from ..tables_forms import ME, AddTableForm, GuestForm
 
 HAS_TABLE = "You already have a table in this session."
-GUEST_HAS_TABLE = "That player already has a table in this session."
+GUEST_HAS_TABLE = "That person already has a table in this session."
 NOT_REMOVABLE = "Take the seats off first. A table with seats, a wrap-up or a pending update stays."
 
 
@@ -75,7 +76,7 @@ def table_add(request, club_slug, pk):
     if not core.can_manage_sessions(request.user, request.club):
         raise PermissionDenied
     if session.cancelled:
-        messages.error(request, "This session is cancelled. You cannot add a table.")
+        messages.error(request, "This session is canceled. You cannot add a table.")
         return _back(request, session)
     form = AddTableForm(request.POST, session=session, user=request.user)
     runner = request.POST.get("runner") or ME
@@ -86,21 +87,24 @@ def table_add(request, club_slug, pk):
         messages.error(request, "That table name or runner is not valid.")
         return _back(request, session)
     who = form.cleaned_data["runner"]
-    guest = who != ME
+    other = who != ME
+    guest = other and form.runner_is_guest
     try:
         with transaction.atomic():
             SessionTable.objects.create(
                 session=session,
-                gm=who if guest else request.user,
+                gm=who if other else request.user,
                 gm_is_guest=guest,
                 name=form.cleaned_data["name"],
                 created_by=request.user,
             )
     except IntegrityError:
-        messages.error(request, GUEST_HAS_TABLE if guest else HAS_TABLE)
+        messages.error(request, GUEST_HAS_TABLE if other else HAS_TABLE)
         return _back(request, session)
     if guest:
-        messages.success(request, f"{who.display_name or who.email} runs this table as a guest GM.")
+        messages.success(request, f"{person_name(who)} runs this table as a guest GM.")
+    elif other:
+        messages.success(request, f"{person_name(who)} runs this table.")
     else:
         messages.success(request, "Your table is added.")
     return _back(request, session)

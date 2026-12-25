@@ -336,9 +336,9 @@ def seed(club):
             idempotency_key="demo-shop-create-wandering-flask",
             payload={
                 "name": "The Wandering Flask",
-                "description": "A new shop for travellers.",
+                "description": "A new shop for travelers.",
                 "keeper_name": "Marin",
-                "keeper_description": "Greets every traveller with a warm smile.",
+                "keeper_description": "Greets every traveler with a warm smile.",
                 "color": "parchment",
                 "silhouette": "hooded_trader",
                 "building": "general_store",
@@ -423,7 +423,7 @@ def seed(club):
         "item_update",
         {
             "name": "Wolf pelt",
-            "description": "A thick grey wolf pelt, prized by tanners.",
+            "description": "A thick gray wolf pelt, prized by tanners.",
             "no_starting_equipment": False,
         },
         "item-update-pelt",
@@ -529,21 +529,20 @@ def seed(club):
                 "temp_id": "$item1",
                 "kind": "item_create",
                 "payload": {
-                    "name": "Potion of Climbing",
-                    "description": "A shimmering silver liquid.",
+                    "name": "Potion of Water Breathing",
+                    "description": "A cloudy green liquid that smells of the sea.",
                     "tags": ["Magical", "Potion"],
                     "details": (
-                        "For 1 hour, you gain a climbing speed equal to your "
-                        "walking speed and advantage on Athletics checks to climb."
+                        "You can breathe underwater for 24 hours after you drink this potion."
                     ),
                     "gm_details": "",
-                    "rarity": "common",
+                    "rarity": "uncommon",
                     "magic_type": "potion",
                     "value_cp": 20000,
                     "weight_lb": 0.5,
                     "is_container": False,
                     "is_stacked": False,
-                    "symbol": "🧗",
+                    "symbol": "🌊",
                 },
             },
             {
@@ -551,9 +550,9 @@ def seed(club):
                 "kind": "shop_create",
                 "payload": {
                     "name": "The Wandering Flask",
-                    "description": "A new shop for travellers.",
+                    "description": "A new shop for travelers.",
                     "keeper_name": "Marin",
-                    "keeper_description": "Greets every traveller with a warm smile.",
+                    "keeper_description": "Greets every traveler with a warm smile.",
                     "color": "parchment",
                     "silhouette": "hooded_trader",
                     "building": "general_store",

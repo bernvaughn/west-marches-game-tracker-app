@@ -665,6 +665,15 @@ def proficiencies(character, *, build=None):
             add_skill(mark.key, mark.level, MARKED_BY_HAND)
         else:
             add_save(mark.key, MARKED_BY_HAND)
+    for obj, parts in _effect_sources(state):
+        for effect in obj.effects:
+            if (
+                effect.get("amount") == "proficient_or_expertise"
+                and effect.get("target") == "skill"
+            ):
+                for key in _skill_keys(effect, parts):
+                    level = "expertise" if key in skills else "proficient"
+                    add_skill(key, level, obj.name)
     return Proficiencies(
         skills={k: SkillProficiency(lvl, tuple(src)) for k, (lvl, src) in skills.items()},
         saves={k: tuple(v) for k, v in saves.items()},
@@ -686,16 +695,25 @@ def _effect_sources(state):
     return found
 
 
+def _skill_keys(effect, parts):
+    """Return the keys an effect names: one key, the player's choice, or every skill."""
+    key = effect.get("key")
+    if key == effect_rules.CHOICE:
+        return effect_rules.chosen_keys(effect, parts) or []
+    if key == effect_rules.ALL_SKILLS and effect.get("target") == "skill":
+        return [skill_key for skill_key, _label, _ability in rules.SKILLS]
+    return [key]
+
+
 def _add_proficiency_effect(effect, parts, name, add_skill, add_save):
     """Add the proficiency or expertise an effect grants. Other effects add nothing here."""
     amount = effect.get("amount")
+    if effect.get("with_save") is True:
+        for one in _skill_keys(effect, parts):
+            add_save(one, name)
     if amount not in ("proficient", "expertise"):
         return
-    key = effect.get("key")
-    keys = [key]
-    if key == effect_rules.CHOICE:
-        keys = effect_rules.chosen_keys(effect, parts) or []
-    for one in keys:
+    for one in _skill_keys(effect, parts):
         if effect.get("target") == "skill":
             add_skill(one, "expertise" if amount == "expertise" else "proficient", name)
         elif effect.get("target") == "save" and amount == "proficient":

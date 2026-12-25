@@ -1,41 +1,58 @@
 {% extends "base.html" %}
+{% load club_time %}
 {% block title %}Agent connections{% endblock %}
 {% block content %}
 {% url 'agent_access:index' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to agent access" %}
-{% include "components/page_header.html" with title="Agent connections" subtitle="Tokens that let an agent propose changes for this club." %}
+{% if show_owner %}{% include "components/page_header.html" with title="Agent connections" subtitle="Tokens that let an agent propose changes for this club. Club admins see every live token." %}{% else %}{% include "components/page_header.html" with title="Agent connections" subtitle="Tokens that let an agent propose changes for this club." %}{% endif %}
 {% if new_secret %}
-<div class="alert alert-warning wm-alert wm-alert--warning wm-code-wrap" role="alert">
+<div class="alert alert-warning wm-alert wm-alert--warning" role="alert">
   {% include "components/icon.html" with name="exclamation-triangle-fill" %}
   <div>
     <span class="wm-alert-title">Copy this token now. It will not be shown again.</span>
-    <p><code id="new-secret">{{ new_secret }}</code></p>
-    <p>Send it as the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+    <label class="form-label mt-2 mb-1" for="new-secret">Token</label>
+    <textarea class="form-control form-control-sm font-monospace text-break mb-2" rows="2" readonly id="new-secret" aria-label="Token" data-select-on-focus>{{ new_secret }}</textarea>
+    <button class="btn btn-sm btn-outline-secondary mb-3" type="button" data-wm-copy-target="#new-secret">Copy token</button>
+    <label class="form-label d-block mb-1" for="new-header">Authorization header value</label>
+    <textarea class="form-control form-control-sm font-monospace text-break mb-2" rows="2" readonly id="new-header" aria-label="Authorization header value" data-select-on-focus>{{ new_header }}</textarea>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-copy-target="#new-header">Copy header value</button>
+    <p class="form-text mb-0">If your app asks for a header name, use Authorization.</p>
   </div>
 </div>
 {% endif %}
 
-{% include "components/card_open.html" with title="MCP URL" %}
-  <p class="wm-code-wrap m-0"><code>{{ mcp_url }}</code></p>
-  <p class="form-text mb-0">Use this URL for this club. Each club has its own URL.</p>
+{% include "components/card_open.html" with title="Connect an assistant app" %}
+  <ol>
+    <li>Make a token below. Give it a name you will recognize.</li>
+    <li>In your assistant app's connector or MCP settings, add a new connector.</li>
+    <li>Paste the address.</li>
+    <li>Paste the header value as the Authorization header. Some apps ask only for the token. Then paste the token.</li>
+    <li>Save. Then ask the assistant "who am I" to check the connection.</li>
+  </ol>
+  <label class="form-label mb-1" for="mcp-url">Address</label>
+  <textarea class="form-control form-control-sm font-monospace text-break mb-2" rows="2" readonly id="mcp-url" aria-label="Address" data-select-on-focus>{{ mcp_url }}</textarea>
+  <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-copy-target="#mcp-url">Copy address</button>
+  <p class="form-text">Each club has its own address.</p>
+  <p class="mb-0"><a href="{% url 'agent_access:help' club.slug %}">How agent connections work</a></p>
 {% include "components/card_close.html" %}
 
 {% include "components/card_open.html" with title="Connections" %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-agent-table wm-stack-table">
   <thead>
-    <tr><th>Label</th><th>Kind</th><th>Prefix</th><th>Created</th><th>Expires</th><th>Last used</th><th>Status</th><th></th></tr>
+    <tr><th>Label</th>{% if show_owner %}<th>Owner</th>{% endif %}<th>Kind</th><th>Prefix</th><th>Created</th><th>Expires</th><th>Last used</th><th>Status</th><th></th></tr>
   </thead>
   <tbody>
   {% for c in connections %}
     <tr>
       <td class="wm-agent-head">{{ c.label }}</td>
+      {% if show_owner %}<td data-label="Owner">{{ c.user.display_name }}</td>{% endif %}
       <td data-label="Kind">{{ c.get_kind_display }}</td>
       <td data-label="Prefix"{% if not c.token_prefix %} class="wm-stack-blank"{% endif %}>{% if c.token_prefix %}<code>{{ c.token_prefix }}…</code>{% endif %}</td>
-      <td data-label="Created">{{ c.created|date:"DATETIME_FORMAT" }}</td>
-      <td data-label="Expires">{% if c.expires_at %}{{ c.expires_at|date:"DATETIME_FORMAT" }}{% else %}never{% endif %}</td>
-      <td data-label="Last used">{{ c.last_used_at|date:"DATETIME_FORMAT"|default:"never" }}</td>
+      <td data-label="Created">{{ c.created|club_datetime:club }}</td>
+      <td data-label="Expires">{% if c.expires_at %}{{ c.expires_at|club_datetime:club }}{% else %}never{% endif %}</td>
+      <td data-label="Last used">{{ c.last_used_at|club_datetime:club|default:"never" }}</td>
       <td data-label="Status">
         {% if c.revoked_at %}
-          {% include "components/badge.html" with status="neutral" text="Revoked" %} <span class="text-muted">{{ c.revoked_at|date }}</span>
+          {% include "components/badge.html" with status="neutral" text="Revoked" %} <span class="text-muted">{{ c.revoked_at|club_date:club|date }}</span>
         {% elif c.is_expired %}
           {% include "components/badge.html" with status="danger" text="Expired" %}
         {% else %}
@@ -52,13 +69,17 @@
       </td>
     </tr>
   {% empty %}
-    {% include "components/data_table_empty.html" with cols=8 text="No connections yet." %}
+    {% include "components/data_table_empty.html" with cols=empty_cols text="No connections yet." %}
   {% endfor %}
   </tbody>
 </table></div>
 {% include "components/card_close.html" %}
 
 {% include "components/card_open.html" with title="New token" %}
+  {% if can_create %}
   {% include "components/form_layout.html" with form=form submit_label="Create token" %}
+  {% else %}
+  <p class="mb-0">Only game masters can create a token.</p>
+  {% endif %}
 {% include "components/card_close.html" %}
 {% endblock %}

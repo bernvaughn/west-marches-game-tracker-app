@@ -1,0 +1,3 @@
+summary = "If you run a table, your session reminder now shows how many players said Yes, Maybe and No, and how many have not answered. It links to the session page and has no answer buttons."
+audience = "gm"
+stories = ["U1543"]

@@ -362,6 +362,41 @@ ENTRIES = (
         "Weapon training on 2024 SRD class Core Traits",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_common_magic",
+        "seed_srd_common_magic",
+        _d("2026-12-24"),
+        "SRD Common magic items (Potion of Healing, Potion of Climbing, Bead of Nourishment)",
+        "seed_srd_common_magic --club {slug} --apply",
+    ),
+    Entry(
+        "srd_weapon_catalogue",
+        "seed_item_weapons",
+        _d("2026-12-24"),
+        "The 17 SRD weapons that no starting kit holds",
+        "seed_item_weapons --club {slug} --apply",
+    ),
+    Entry(
+        "srd_invocation_counts",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Eldritch Invocation picks by level on the SRD Warlock (both editions)",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_background_tools",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Tool proficiency on the SRD Acolyte, Criminal, Sage and Soldier backgrounds",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "american_spelling_2014_kit",
+        "fix_american_spelling",
+        _d("2026-12-25"),
+        'American spelling ("armor") in the 2014 starting equipment template description',
+        "fix_american_spelling --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

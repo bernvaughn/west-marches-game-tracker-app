@@ -381,7 +381,7 @@ SPECIES = (
 _ABILITY_RULE = "Increase one by 2 and another by 1, or all three by 1 (max 20)."
 
 
-def _background(name, abilities, feat, skills, tool, equipment):
+def _background(name, abilities, feat, skills, tool, equipment, **tool_fields):
     return SrdBackground(
         name,
         (
@@ -403,7 +403,7 @@ def _background(name, abilities, feat, skills, tool, equipment):
                 "You have proficiency in " + " and ".join(s[1] for s in skills) + ".",
                 grants_skills=tuple(s[0] for s in skills),
             ),
-            _f("Tool Proficiency", tool),
+            _f("Tool Proficiency", tool, **tool_fields),
             _f("Equipment", equipment),
         ),
     )
@@ -418,6 +418,7 @@ BACKGROUNDS = (
         "Calligrapher's Supplies",
         "Choose A or B. (A) Calligrapher's Supplies, Book (prayers), Holy Symbol, "
         "Parchment (10 sheets), Robe, 8 GP; or (B) 50 GP.",
+        grants_tools=("calligraphers_supplies",),
     ),
     _background(
         "Criminal",
@@ -427,6 +428,7 @@ BACKGROUNDS = (
         "Thieves' Tools",
         "Choose A or B. (A) 2 Daggers, Thieves' Tools, Crowbar, 2 Pouches, Traveler's "
         "Clothes, 16 GP; or (B) 50 GP.",
+        grants_tools=("thieves_tools",),
     ),
     _background(
         "Sage",
@@ -436,6 +438,7 @@ BACKGROUNDS = (
         "Calligrapher's Supplies",
         "Choose A or B. (A) Quarterstaff, Calligrapher's Supplies, Book (history), "
         "Parchment (8 sheets), Robe, 8 GP; or (B) 50 GP.",
+        grants_tools=("calligraphers_supplies",),
     ),
     _background(
         "Soldier",
@@ -445,6 +448,9 @@ BACKGROUNDS = (
         "Choose one kind of Gaming Set.",
         "Choose A or B. (A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), "
         "Healer's Kit, Quiver, Traveler's Clothes, 14 GP; or (B) 50 GP.",
+        choice_kind="tool",
+        choice_count=1,
+        choice_from=("dice_set", "dragonchess_set", "playing_card_set", "three_dragon_ante_set"),
     ),
 )
 

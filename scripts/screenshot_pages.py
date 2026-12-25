@@ -565,12 +565,16 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "play_sessions:session_uncancel": "POST only; undoes a cancel.",
+    "accounts:member_archive_characters": "Needs a member who left; no demo member has.",
     "rewards:reward_moment": "Needs a notice linked to a reward grant; the dashboard shows it.",
     "spell_admin:turn_off": "POST only.",
     "spell_admin:turn_on": "POST only.",
     "spell_admin:grant_add": "POST only.",
     "spell_admin:grant_remove": "POST only.",
     "spells:remove": "POST only.",
+    "character_ac:wear_suggested": "POST only; redirects to the sheet.",
+    "character_ac:dismiss_unworn": "POST only; redirects to the sheet.",
     "spells:swap": "Needs a spell swap offer; part 3 adds the screenshot.",
     "play_tracker:act": "POST only.",
     "play_tracker:notes": "POST only.",
@@ -590,6 +594,7 @@ EXCLUDED = {
     "accounts:home_unpin": "POST only.",
     "accounts:home_pin_move": "POST only.",
     "accounts:dismiss_home_notice": "POST only.",
+    "accounts:dismiss_hint": "POST only.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
     "achievements_year:current": "Redirects to the year review page.",
     "sandbox:landing": "Demo instance only; 404 on the live site.",
@@ -681,6 +686,8 @@ EXCLUDED = {
     "quests:turn_in": "POST only; turn-in is an inline form on `quests-detail`.",
     "quests:turn_in_all": "POST only; turn-in-all is a button on `quests-index`.",
     "quests:delete": "POST only.",
+    "downtime:saving_set": "POST only.",
+    "downtime:saving_stop": "POST only.",
     "downtime:spend": "POST only.",
     "downtime:request_approve": "POST only.",
     "downtime:request_decline": "POST only.",
@@ -853,6 +860,18 @@ def _c(name, *args):
     return build
 
 
+def _open_session_url(name):
+    """The URL of the upcoming demo session that is not cancelled or played."""
+
+    def build(d):
+        from play_sessions.models import PlaySession
+
+        session = PlaySession.objects.get(club_id=d.club.pk, title="Return to the Wolf Den")
+        return reverse(name, args=[d.slug, session.pk])
+
+    return build
+
+
 def _aria_card(name):
     """The URL of Aria's first deck card, for the page `name`."""
 
@@ -938,6 +957,7 @@ def _build_pages() -> list[Page]:
         ),
         # accounts
         P("accounts-index", "gm", _c("accounts:index")),
+        P("accounts-leave-club", "alice", _c("accounts:leave_club")),
         P("accounts-search", "alice", _c("accounts:search")),
         P("accounts-whitelist", "gm", _c("accounts:whitelist")),
         P("accounts-reset-password", "gm", _c("accounts:reset_password", "alice_membership.pk")),
@@ -968,6 +988,7 @@ def _build_pages() -> list[Page]:
         P("site-feedback-new", "alice", lambda d: reverse("feedback_new")),
         # accounts club settings
         P("accounts-club-settings", "gm", _c("accounts:club_settings")),
+        P("accounts-plan-use", "gm", _c("accounts:club_plan_use")),
         # Mail preferences (E8)
         P("mail:preferences", "alice", _c("mail:preferences"), widths=BOTH),
         # characters
@@ -998,6 +1019,8 @@ def _build_pages() -> list[Page]:
         P("characters-handover", "gm", _c("characters:handover", "aria.pk")),
         P("characters-adjust", "gm", _c("characters:adjust", "aria.pk")),
         P("characters-consume", "gm", _c("characters:consume", "aria.pk")),
+        P("characters-transfer", "gm", _c("characters:transfer", "aria.pk")),
+        P("characters-transfer-dead", "gm", _c("characters:transfer", "old_brannoc.pk")),
         P(
             "characters-consume-player",
             "alice",
@@ -1072,10 +1095,17 @@ def _build_pages() -> list[Page]:
         P("options-spell-edit", "club_admin", _c("spell_admin:edit", "spell.pk")),
         P("options-spell-delete", "club_admin", _c("spell_admin:delete", "spell.pk")),
         P("play-sessions-calendar", "gm", _c("play_sessions:calendar")),
+        P("play-sessions-story", "alice", _c("play_sessions:story")),
         P("play-sessions-calendar-player", "alice", _c("play_sessions:calendar")),
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
         P("play-sessions-edit", "gm", _c("play_sessions:session_edit", "play_session.pk")),
+        P(
+            "play-sessions-cancel-confirm",
+            "gm",
+            _open_session_url("play_sessions:session_cancel_confirm"),
+        ),
         P("play-sessions-attendance", "gm", _c("play_sessions:attendance", "play_session.pk")),
+        P("play-sessions-seating", "gm", _c("play_sessions:seating", "play_session.pk")),
         P("play-sessions-recap-edit", "gm", _c("play_sessions:recap_edit", "wrapped_session.pk")),
         P("rumour-create", "gm", _c("play_sessions:rumour_create")),
         P("rumour-edit", "gm", _c("play_sessions:rumour_edit", "rumour.pk")),
@@ -1432,6 +1462,7 @@ def _build_pages() -> list[Page]:
         # agent access
         P("agent-index", "gm", _c("agent_access:index")),
         P("agent-connections", "gm", _c("agent_access:connections")),
+        P("agent-help", "gm", _c("agent_access:help")),
         P("agent-batches", "gm", _c("agent_access:batches")),
         P("agent-batch-detail", "gm", _c("agent_access:batch_detail", "batch.pk")),
         P("agent-proposed-items", "club_admin", _c("agent_access:proposed_items")),
@@ -1505,6 +1536,7 @@ def _build_pages() -> list[Page]:
             ),
         ),
         P("characters-junk", "alice", _c("characters:junk", "aria.pk", "torch.pk")),
+        P("characters-stall-sale", "alice", _c("characters:stall_item", "aria.pk", "torch.pk")),
         P(
             "characters-junk-modal",
             "alice",
@@ -1692,6 +1724,7 @@ def _build_pages() -> list[Page]:
         ),
         P("goals-index", "alice", _c("goals:index")),
         P("goals-detail", "alice", _c("goals:detail", "goal.pk")),
+        P("goals-new-reward-action", "gm", _c("goals:new_reward_action", "goal.pk")),
         P("goals-create", "gm", _c("goals:create")),
         P("goals-edit", "gm", _c("goals:edit", "goal.pk")),
         P("goals-close", "gm", _c("goals:close", "goal.pk")),

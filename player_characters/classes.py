@@ -189,7 +189,7 @@ def level_up(character, *, to_level, classes, by):
     with transaction.atomic():
         locked = _lock(character)
         if locked.level is None:
-            raise ClassLevelError("Set a level before levelling up.")
+            raise ClassLevelError("Set a level before leveling up.")
         if not isinstance(to_level, int) or not locked.level < to_level <= MAX_LEVEL:
             raise ClassLevelError(f"The new level must be from {locked.level + 1} to {MAX_LEVEL}.")
         if len(classes) != to_level - locked.level:
@@ -226,8 +226,10 @@ def level_up(character, *, to_level, classes, by):
                     levels=1,
                     position=position,
                 )
+        if locked.starting_level is None:
+            locked.starting_level = locked.level
         locked.level = to_level
-        locked.save(update_fields=["level"])
+        locked.save(update_fields=["level", "starting_level"])
         locked.__dict__.pop("_prefetched_objects_cache", None)
         row = _history(
             locked,
@@ -239,6 +241,7 @@ def level_up(character, *, to_level, classes, by):
         )
         _run_hooks(locked, before_levels, _level_map(locked, _added(locked)), by, row)
     character.level = to_level
+    character.starting_level = locked.starting_level
     character.__dict__.pop("_prefetched_objects_cache", None)
     return row
 

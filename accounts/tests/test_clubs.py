@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+from mail.models import EmailMessage
 from map.models import XPLevel
 from map.xp import DEFAULT_XP_TABLE
 
@@ -160,3 +161,52 @@ def test_unconfirmed_owner_email_refused(site_admin, login):
     r = _post(login(site_admin), admin_email="new@example.com", owner_email="own@example.com")
     assert "not confirmed yet" in r.content.decode()
     assert not Club.objects.filter(slug="club-c").exists()
+
+
+@pytest.mark.story("U1380")
+def test_new_form_has_plan_select_with_help(site_admin, login):
+    r = login(site_admin).get(reverse(NEW))
+    html = r.content.decode()
+    assert 'name="plan"' in html
+    assert '<option value="free" selected>' in html
+    assert "The plan belongs to the owner&#x27;s account and covers all of their clubs." in html
+
+
+@pytest.mark.story("U1383")
+def test_created_page_names_plan_and_links_accounts(site_admin, login):
+    r = _post(login(site_admin), plan="plus")
+    html = r.content.decode()
+    assert r.context["plan_name"] == "Plus"
+    assert reverse("site_accounts") + "?q=boss%40example.com" in html
+    assert User.objects.get(email="boss@example.com").plan == "plus"
+
+
+@pytest.mark.story("U1383")
+def test_room_refusal_links_to_accounts(site_admin, login):
+    owner = User.objects.create_user("boss@example.com", password="pw", display_name="B")
+    Club.objects.create(name="Old", slug="old", owner=owner)
+    c = login(site_admin)
+    r = _post(c, confirm_existing="1", plan="free", confirm_plan="1")
+    assert Club.objects.filter(owner=owner).count() == 1
+    assert reverse("site_accounts") + "?q=boss%40example.com" in r.content.decode()
+
+
+@pytest.mark.story("U1397")
+def test_switcher_hides_club_after_leaving(player, login, club, other_club):
+    Membership.objects.create(user=player, club=other_club)
+    c = login(player)
+    assert reverse("club_home", args=["club-b"]) in c.get(reverse("home")).content.decode()
+    c.post(reverse("accounts:leave_club", args=["club-b"]))
+    body = c.get(reverse("club_home", args=["club-a"]), follow=True).content.decode()
+    assert reverse("club_home", args=["club-b"]) not in body
+
+
+@pytest.mark.story("E13")
+@pytest.mark.parametrize("mail_on", [True, False])
+def test_new_club_link_discards_hidden_password(site_admin, login, settings, mail_on):
+    settings.MAIL_ENABLED = mail_on
+    _post(login(site_admin), sign_in="link")
+    user = User.objects.get(email="boss@example.com")
+    assert user.has_usable_password() is not mail_on
+    assert not EmailMessage.objects.filter(user=user, kind="password_changed").exists()
+    assert user.must_change_password

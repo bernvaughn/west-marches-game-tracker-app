@@ -13,11 +13,12 @@
 <div class="wm-email-body" style="font-size:14px;line-height:1.6;color:#2b2622;">
   <p style="margin:0 0 16px 0;">{{ document.recap|linebreaksbr }}</p>
 
-  {% for section in document.sections %}
+  {% for section in document.sections %}{% if section.items %}
   <h2 style="font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:600;color:#2b2622;margin:24px 0 12px 0;">{{ section.heading }}</h2>
   {% for item in section.items %}
   <p style="margin:0 0 8px 0;"><strong>{{ item.title }}</strong>{% if item.detail %}: {{ item.detail }}{% endif %}</p>
   {% endfor %}
+  {% endif %}
   {% endfor %}
 
   <p style="margin:24px 0 0 0;">

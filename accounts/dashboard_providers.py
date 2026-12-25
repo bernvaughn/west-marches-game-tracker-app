@@ -23,7 +23,7 @@ from map.services import get_uncredited_tiles
 from player_characters import life
 from player_characters.junk import get_junk_summary
 from player_characters.life import inventory_lock_reason, inventory_lock_url
-from player_characters.player_shop import listed_rows
+from player_characters.player_shop import for_sale_count
 from player_characters.sheet import coin_summary
 from player_items.models import PlayerNotice
 
@@ -126,10 +126,10 @@ class HeaderDashboardProvider(BaseDashboardProvider):
 
     key = "header"
     order = 0
-    template = "accounts/_dashboard_header.html"
+    template = "accounts/_dashboard_header_stats.html"
 
     def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        return build_header_stats(character, club=club)
+        return {**build_header_stats(character, club=club), "character": character}
 
 
 # =============================================================================
@@ -368,7 +368,7 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
 
             # Admin note preview (if handled/closed)
             admin_note_preview = None
-            if msg.status in (Message.Status.HANDLED, Message.Status.CLOSED):
+            if msg.reply or msg.status in (Message.Status.HANDLED, Message.Status.CLOSED):
                 admin_note_preview = self._get_admin_note_preview(msg)
 
             message_rows.append(
@@ -405,7 +405,8 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
 
     def _get_admin_note_preview(self, message):
         """Get a preview of admin response from the message."""
-        # Check if there are granted entries (admin responses)
+        if message.reply:
+            return f"Reply: {Truncator(message.reply).chars(80)}"
         if message.granted_entries.exists():
             return "Admin response: items/coins granted"
         if message.granted_visits.exists():
@@ -414,6 +415,8 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
             return "Admin response: map credit granted"
         if message.granted_found_marks.exists():
             return "Admin response: map discovery granted"
+        if message.status == Message.Status.CLOSED:
+            return "Closed by a club admin"
         return "Admin handled this message"
 
 
@@ -435,8 +438,7 @@ class PlayerShopDashboardProvider(BaseDashboardProvider):
             return {"shop_open": False}
 
         # Count listed items
-        listed = listed_rows(character)
-        listed_count = len(listed)
+        listed_count = for_sale_count(character)
 
         # Count today's sales (player_shop ledger entries where character is the seller)
         today = timezone.localdate()
@@ -451,7 +453,10 @@ class PlayerShopDashboardProvider(BaseDashboardProvider):
         )
 
         # Manage link goes to character detail (where shop toggle lives)
-        manage_url = reverse("characters:detail", args=[club.slug, character.pk])
+        manage_url = (
+            reverse("characters:detail", args=[club.slug, character.pk])
+            + "?tab=inventory#sheet-stall"
+        )
 
         return {
             "shop_open": True,

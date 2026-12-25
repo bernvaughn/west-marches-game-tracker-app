@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from django.urls import reverse
-from django.utils import formats
+from django.utils import formats, timezone
 
 from accounts.models import Membership, Message
 
@@ -89,3 +89,20 @@ def test_no_inline_script_or_handler(club, player, login):
     assert not inline_scripts, f"Found inline scripts: {inline_scripts}"
     # No onclick handlers
     assert "onclick=" not in page
+
+
+@pytest.mark.story("U1538")
+def test_message_form_points_to_stall(club, player, character, login):
+    page = login(player).get(reverse("accounts:message_new", args=[club.slug])).content.decode()
+    assert "Want to pass an item to another player? Put it in" in page
+    assert "or ask a game master to transfer it." in page
+    link = reverse("characters:detail", args=[club.slug, character.pk])
+    assert f"{link}?tab=inventory#sheet-stall" in page
+
+
+@pytest.mark.story("U1459")
+def test_message_form_no_stall_line_for_dead_character(club, player, character, login):
+    character.died_on = timezone.localdate()
+    character.save()
+    page = login(player).get(reverse("accounts:message_new", args=[club.slug])).content.decode()
+    assert "Want to pass an item to another player?" not in page

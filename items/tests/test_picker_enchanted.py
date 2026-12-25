@@ -362,3 +362,16 @@ def test_resolve_response_is_json_content_type(login, club_admin, club):
     r = c.post(url("picker_enchantment_resolve", club, ench.pk), {"base": base.pk})
     assert r.headers["Content-Type"].startswith("application/json")
     json.loads(r.content)  # valid JSON
+
+
+@pytest.mark.story("U1516")
+def test_enchantment_json_has_plain_label_and_gp_cost(login, club, club_admin):
+    make_enchantment(club, name_pattern="{base} +1", flat_cp=40000)
+    make_enchantment(club, name_pattern="Flame Tongue {base}", flat_cp=0)
+
+    data = login(club_admin).get(url("picker_enchantments", club)).json()
+    by_pattern = {e["name_pattern"]: e for e in data["enchantments"]}
+    assert by_pattern["{base} +1"]["label"] == "… +1"
+    assert by_pattern["{base} +1"]["flat_display"] == "400 gp"
+    assert by_pattern["Flame Tongue {base}"]["label"] == "Flame Tongue …"
+    assert by_pattern["Flame Tongue {base}"]["flat_display"] == ""

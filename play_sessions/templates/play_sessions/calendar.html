@@ -3,7 +3,7 @@
 {% block title %}Sessions - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Sessions" subtitle="Club calendar" action_url=add_session_url action_label="Add session" action_icon="plus-lg" %}
-<p><a class="btn btn-sm btn-outline-secondary" href="{% url 'play_sessions:rumour_board' club.slug %}">Rumours</a></p>
+<p class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'play_sessions:rumour_board' club.slug %}">Rumors</a><a class="btn btn-sm btn-outline-secondary" href="{% url 'play_sessions:story' club.slug %}">The story so far</a></p>
 <div class="wm-themed wm-theme-sessions wm-campaign-table">
 <span class="wm-themed-decor wm-campaign-candle" aria-hidden="true"></span>
 <div class="sessions-nav">

@@ -1,13 +1,33 @@
 {% extends "base.html" %}
+{% load club_time coins %}
 {% block title %}Rewards for {{ character.name }}{% endblock %}
 {% block content %}
 {% url "characters:detail" request.club.slug character.pk as back_url %}
 {% include "components/page_header.html" with title="Rewards for "|add:character.name back_url=back_url back_label="Back to "|add:character.name %}
 
+{% if open_requests %}
+  {% include "components/card_open.html" %}
+  <h2 class="h5">Waiting for an answer</h2>
+  <p class="text-muted small">Your game master and the club admins can answer these requests.</p>
+  {% for item in open_requests %}
+    <div class="py-2 border-top">
+      <strong>{{ item.label|capfirst }}</strong>
+      <span class="text-muted small">Asked {{ item.rr.created|club_date:club|date }}</span>
+      <ul class="mb-0">
+        {% for l in item.rr.lines.all %}<li>{{ l.quantity }} × {% if l.item %}{{ l.item.name }}{% else %}{{ l.text }}{% endif %}</li>{% endfor %}
+        {% if item.rr.coins %}<li>{{ item.rr.coins|coins }}</li>{% endif %}
+        {% if item.rr.ask_xp %}<li>{% if item.rr.xp %}{{ item.rr.xp }} XP{% else %}XP{% endif %}</li>{% endif %}
+        {% if item.rr.ask_points %}<li>{% if item.rr.points %}{{ item.rr.points }} downtime points{% else %}Downtime points{% endif %}</li>{% endif %}
+      </ul>
+    </div>
+  {% endfor %}
+  {% include "components/card_close.html" %}
+{% endif %}
+
 {% if top %}
   {% include "components/card_open.html" %}
   <h2 class="h5">Last session: {{ top.session.title }}</h2>
-  <p class="text-muted small">{{ top.session.starts_at|date }}</p>
+  <p class="text-muted small">{{ top.session.starts_at|club_date:club|date }}</p>
   {% include "rewards/_states.html" with rows=top.rows session=top.session with_actions=True %}
   <div class="d-flex flex-wrap gap-2">
     {% if acting %}
@@ -30,7 +50,7 @@
     <div class="py-2 border-top">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <strong>{{ row.session.title }}</strong>
-        <span class="text-muted small">{{ row.session.starts_at|date }}</span>
+        <span class="text-muted small">{{ row.session.starts_at|club_date:club|date }}</span>
       </div>
       {% include "rewards/_states.html" with rows=row.rows session=row.session with_actions=False %}
       {% if acting %}
@@ -48,7 +68,7 @@
   {% include "components/card_close.html" %}
 {% endif %}
 
-{% if not top and not past_rows %}
+{% if not top and not past_rows and not open_requests %}
   <p class="text-muted">{{ character.name }} has not played a session yet.</p>
 {% endif %}
 

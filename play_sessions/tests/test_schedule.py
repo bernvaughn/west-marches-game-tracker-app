@@ -431,7 +431,7 @@ def test_cancel_keeps_row_and_marks_cancelled(client):
         "play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk}
     )
     response = client.get(detail_url)
-    assert b"Cancelled" in response.content
+    assert b"Canceled" in response.content
 
 
 # ---------------------------------------------------------------------------
@@ -675,7 +675,7 @@ def test_edit_and_cancel_banners_have_no_link(client):
         follow=True,
     )
     cancel = client.post(reverse("play_sessions:session_cancel", kwargs=kwargs), follow=True)
-    for resp, text in ((edit, "Session updated."), (cancel, "Session cancelled.")):
+    for resp, text in ((edit, "Session updated."), (cancel, "Session canceled.")):
         alert = next(a for a in _alerts(resp) if text in a.get_text())
         assert alert.find("a") is None
 
@@ -766,12 +766,12 @@ def test_cancel_hidden_and_refused_with_attendance(client):
     session, _gm, detail, cancel = _played_setup(client)
     html = client.get(detail).content.decode()
     assert "Cancel session" not in html
-    assert "cannot be cancelled" in html
+    assert "cannot be canceled" in html
     assert "Edit session" in html
     response = client.post(cancel, follow=True)
     session.refresh_from_db()
     assert not session.cancelled
-    assert "cannot be cancelled" in response.content.decode()
+    assert "cannot be canceled" in response.content.decode()
 
 
 def test_cancel_hidden_and_refused_with_active_wrapup(client):

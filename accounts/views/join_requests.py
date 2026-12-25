@@ -9,6 +9,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from .. import invites
 from ..join_confirm import SEND_FAILED, email_approved, send_confirm, send_failed, take_resend_slot
 from ..models import JoinRequest
+from ..names import person_label
 from ..permissions import club_admin_required
 from ..plan_limits import LimitReached
 from ..scoping import club_get_object_or_404
@@ -30,7 +31,7 @@ def _page(request, plan_notice=None):
 
 
 def _name(jr):
-    return jr.user.display_name or jr.user.email
+    return person_label(jr.user, True)
 
 
 @club_admin_required

@@ -13,7 +13,7 @@ from django.urls import reverse
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from character_options import effects as effect_rules
-from player_characters import life, setup
+from player_characters import levelup, life, setup
 from player_characters.access import can_edit_character, require_inventory_access
 from player_characters.models import Character
 
@@ -54,6 +54,16 @@ def _setup(request, character):
     }
 
 
+def _run_next_url(request, character):
+    """Return where a level-up run goes after the level choices, or None outside a run."""
+    if character.setup_open or not can_edit_character(request.user, character):
+        return None
+    rows = levelup.steps(character)
+    if not any(row.key == "level_choices" and row.done for row in rows):
+        return None
+    return levelup.next_url(request, character, "level_choices", rows=rows)
+
+
 def _deck(character, without=None):
     """Return (state, cards in progress order): done, then open, then set aside.
 
@@ -78,9 +88,11 @@ def _count_text(card):
         return "Done"
     if total == 0 and card.pending_parts:
         return "Choose the parts"
+    singular, plural = NOUNS.get(card.feature.choice_kind, ("option", "options"))
+    noun = singular if left == 1 else plural
     if left < total:
-        return f"Pick {left} more"
-    return f"Pick {left}"
+        return f"Pick {left} more {noun}"
+    return f"Pick {left} {noun}"
 
 
 def _change_picks(state, current):
@@ -262,7 +274,12 @@ def _hand_blocks(character, state, current, keys, posted, previewing):
         effects = effect_rules.choice_effects(source.effects) if source else []
         prefix = views_choices._prefix(feature, item.slot)
         fresh = posted is not None and posted.get(f"{prefix}-parts-for", key) == key
-        parts_form = PartsForm(effects, prefix, posted if fresh else None)
+        parts_form = PartsForm(
+            effects,
+            prefix,
+            posted if fresh else None,
+            views_choices._blocked(character, source, state),
+        )
         preview = None
         if previewing:
             preview = views_choices._preview_block(
@@ -387,7 +404,7 @@ def _render_hand(
         "position": position + 1,
         "total": len(cards),
         "segments": _segments(cards, position),
-        "legend": _count_text(current),
+        "legend": f"{current.feature.name}: {_count_text(current)}",
         "input_type": "radio" if open_count == 1 else "checkbox",
         "pick_count": min(open_count, len(options)),
         "hand_options": [(o, o.key in keys) for o in options],
@@ -577,6 +594,11 @@ def pick(request, club_slug, pk, feature_pk):
     renderer = partial(_render_pick, feature_pk=feature_pk)
     if request.method != "POST":
         return renderer(request, character, can_pick)
+    if request.POST.get("change") == "1" and "preview" in request.POST:
+        key = views_choices._parse_key(request.POST.get("preview"))
+        if key is None or key[0] != feature_pk:
+            raise Http404
+        return renderer(request, character, can_pick, posted=request.POST, previewing={key})
     for name in ("defer", "restore", "preview"):
         if name in request.POST:
             key = views_choices._parse_key(request.POST.get(name))
@@ -637,5 +659,6 @@ def done(request, club_slug, pk):
             else ""
         ),
         **_setup(request, character),
+        "run_next_url": _run_next_url(request, character),
     }
     return render(request, "character_build/choices_done.html", ctx)

@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from accounts.mixins import CharacterContextMixin, ClubContextMixin
 from accounts.permissions import club_member_required
 from accounts.plan_gate import plan_required
-from downtime import services
+from downtime import saving, services
 from downtime.adventure.awards import action_awards, choice_awards, loot_hints
 from downtime.adventure.gates import HIDDEN, gate_state
 from downtime.models import AdventureChoice, AdventureRun, DowntimeAction
@@ -76,9 +76,12 @@ class StartAdventureView(ClubContextMixin, CharacterContextMixin, View):
         holdings = item_quantities(character)
         awards_summary = action_awards(action, character, holdings=holdings)
 
+        goal = saving.current_goal(character)
         context = {
             "action": action,
             "cost": cost,
+            "saving": goal is not None and goal.action_id == action.pk,
+            "can_save": saving.can_save_for(character, action),
             "awards_summary": awards_summary,
             "character": character,
         }

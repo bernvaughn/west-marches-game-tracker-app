@@ -1,0 +1,3 @@
+summary = "When you assign rolled scores, each list shows how many of each number are left. On a phone the Save button stays in view on the preview."
+audience = "everyone"
+stories = ["U1124", "U1126"]

@@ -46,3 +46,14 @@ def test_safe_next(club, club_admin, login):
 def test_unsafe_next(club, club_admin, login):
     resp = login(club_admin).post(url("timezone"), {"next": "https://evil.example/"})
     assert resp["Location"] == "/c/club-a/"
+
+
+@pytest.mark.story("U1411")
+def test_all_done_card_gone_after_dismiss(club, club_admin, login, monkeypatch):
+    import accounts.templatetags.first_steps_tags as tags
+
+    monkeypatch.setattr(tags, "all_done", lambda rows: True)
+    client = login(club_admin)
+    assert b'id="first-steps"' in client.get("/c/club-a/").content
+    client.post(url("first_steps"))
+    assert b'id="first-steps"' not in client.get("/c/club-a/").content

@@ -93,5 +93,6 @@ def test_ready_partial_is_200_for_a_character(club, player, character, login):
 
 def test_refresh_events_map_to_ready():
     js = (Path(__file__).resolve().parents[2] / "static/js/dashboard.js").read_text()
-    for event in ("questCompleted", "junkChanged", "downtimeSpent"):
+    for event in ("questCompleted", "junkChanged"):
         assert f'{event}: ["ready"]' in js
+    assert 'downtimeSpent: ["ready", "saving"]' in js

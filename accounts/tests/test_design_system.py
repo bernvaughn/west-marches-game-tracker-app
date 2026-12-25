@@ -242,6 +242,35 @@ def test_every_full_page_sets_a_title():
     assert not problems, "\n".join(problems)
 
 
+def _title_joins_super_without_separator(title_text):
+    """True when a title puts text right before ``block.super`` with no " - "."""
+    before, found, _ = title_text.partition("{{ block.super }}")
+    return bool(found) and before.strip() != "" and not before.endswith(" - ")
+
+
+@pytest.mark.story("U1442")
+def test_title_separator_rule_catches_missing_separator():
+    assert _title_joins_super_without_separator("Adventure{{ block.super }}")
+    assert not _title_joins_super_without_separator("Adventure - {{ block.super }}")
+    assert not _title_joins_super_without_separator("{{ block.super }}")
+
+
+@pytest.mark.story("U1442")
+def test_title_block_super_has_separator():
+    """A title that joins block.super has " - " before it."""
+    problems = []
+    for template in _all_template_paths():
+        if _is_skipped_template(template) or template.name == "base.html":
+            continue
+        content = template.read_text()
+        title_match = re.search(
+            r"{%\s*block\s+title\s*%}(.*?){%\s*endblock\s*%}", content, re.DOTALL
+        )
+        if title_match and _title_joins_super_without_separator(title_match.group(1)):
+            problems.append(f"{template.relative_to(ROOT)}: put ' - ' before block.super")
+    assert not problems, "\n".join(problems)
+
+
 def test_page_titles_use_plain_hyphen():
     """Page titles in base.html templates use plain hyphen, not en dash or em dash."""
     problems = []

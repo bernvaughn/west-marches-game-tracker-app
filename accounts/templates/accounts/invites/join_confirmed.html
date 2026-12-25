@@ -7,9 +7,10 @@
     {% include "components/page_header.html" with title="Email confirmed" %}
     {% if joined_club %}
     <div class="alert alert-success" role="status">Email confirmed. You joined {{ joined_club.name }} as a player.</div>
-    <p><a class="btn btn-primary w-100" href="{% url 'club_home' joined_club.slug %}">Open {{ joined_club.name }}</a></p>
+    {% url 'club_home' joined_club.slug as home_url %}
+    <p><a class="btn btn-primary w-100" href="{% url 'login' %}?next={{ home_url|urlencode }}">Sign in to open {{ joined_club.name }}</a></p>
     {% else %}
-    <div class="alert alert-success" role="status">Email confirmed. A club admin can now see your request.</div>
+    <div class="alert alert-success" role="status">{% if waiting_on_auto %}Email confirmed. Your request is waiting for a club admin. The link could not add you automatically.{% else %}Email confirmed. A club admin can now see your request.{% endif %}</div>
     {% if link_token %}<p><a class="btn btn-primary w-100" href="{% url 'join' token=link_token %}">Back to the join page</a></p>{% endif %}
     {% endif %}
   {% else %}

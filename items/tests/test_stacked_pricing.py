@@ -182,7 +182,7 @@ def test_unit_label_one_sheet_parchment():
 @pytest.mark.story("U127")
 def test_unit_label_many_arrows():
     arrows = item(100, 20, "Arrows", "arrow")
-    assert StackedPricingService.unit_label(arrows, 105) == "105 arrow Arrows"
+    assert StackedPricingService.unit_label(arrows, 105) == "105 Arrows"
 
 
 @pytest.mark.story("U127")
@@ -194,10 +194,26 @@ def test_unit_label_normal_item():
 @pytest.mark.story("U125")
 def test_bundle_label_stacked():
     arrows = item(100, 20, "Arrows", "arrow")
-    assert StackedPricingService.bundle_label(arrows, 100) == "bundle of 100 arrow"
+    assert StackedPricingService.bundle_label(arrows, 100) == "bundle of 100"
 
 
 @pytest.mark.story("U125")
 def test_bundle_label_normal_item_returns_name():
     rope = item(100, 1, "Rope", "ft", stacked=False)
     assert StackedPricingService.bundle_label(rope, 1) == "Rope"
+
+
+@pytest.mark.story("U1440")
+def test_unit_label_leaves_out_unit_the_name_holds():
+    spikes = item(100, 10, "Spikes, Iron", "spike")
+    bolts = item(100, 20, "Crossbow Bolts", "BOLT")
+    assert StackedPricingService.unit_label(spikes, 10) == "10 Spikes, Iron"
+    assert StackedPricingService.unit_label(bolts, 20) == "20 Crossbow Bolts"
+
+
+@pytest.mark.story("U1441")
+def test_bundle_label_unit_rule():
+    parchment = item(100, 10, "Parchment", "sheet")
+    spikes = item(100, 10, "Spikes, Iron", "spike")
+    assert StackedPricingService.bundle_label(parchment, 10) == "bundle of 10 sheet"
+    assert StackedPricingService.bundle_label(spikes, 10) == "bundle of 10"

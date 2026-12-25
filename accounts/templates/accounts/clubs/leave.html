@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Leave {{ club.name }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Leave "|add:club.name|add:"?" %}
+{% if is_owner %}
+<h2 class="h5">Transfer the club first</h2>
+<p>The owner cannot leave. Give the club to another person first.</p>
+<p><a class="btn btn-primary" href="{% url 'accounts:club_transfer' club.slug %}">Transfer the club</a></p>
+{% elif last_admin %}
+<p>You are the last club admin. Make another member a club admin first.</p>
+<p><a class="btn btn-primary" href="{% url 'accounts:index' club.slug %}">People</a></p>
+{% else %}
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<p>Your characters and their history stay in the club. A club admin can add you back. You lose access now.</p>
+<form method="post">{% csrf_token %}
+  <button type="submit" class="btn btn-danger">Leave this club</button>
+  <a class="btn btn-outline-secondary" href="{% url 'club_home' club.slug %}">Cancel</a>
+</form>
+{% endif %}
+{% endblock %}

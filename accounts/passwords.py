@@ -2,6 +2,7 @@ import secrets
 import string
 from datetime import timedelta
 
+from django.contrib.auth import password_validation
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -23,6 +24,14 @@ def temporary_password_expired(user, now=None):
     if not user.must_change_password or user.temporary_password_expires_at is None:
         return False
     return (now or timezone.now()) >= user.temporary_password_expires_at
+
+
+def discard_temporary_password(user):
+    """Drop a temporary password that nobody saw. The person signs in by link."""
+    user._mail_skip_password_notice = True  # no "password changed" email for a new person
+    user.set_unusable_password()
+    user.temporary_password_expires_at = None
+    user.save(update_fields=["password", "temporary_password_expires_at"])
 
 
 def set_temporary_password(user):
@@ -84,13 +93,32 @@ class ComplexityValidator:
     def validate(self, password, user=None):
         errors = []
         if not any(c.isupper() for c in password):
-            errors.append(_("Password must contain at least one uppercase letter."))
+            errors.append(
+                ValidationError(
+                    _("Password must contain at least one uppercase letter."),
+                    code="password_no_upper",
+                )
+            )
         if not any(c.islower() for c in password):
-            errors.append(_("Password must contain at least one lowercase letter."))
+            errors.append(
+                ValidationError(
+                    _("Password must contain at least one lowercase letter."),
+                    code="password_no_lower",
+                )
+            )
         if not any(c.isdigit() for c in password):
-            errors.append(_("Password must contain at least one number."))
+            errors.append(
+                ValidationError(
+                    _("Password must contain at least one number."), code="password_no_number"
+                )
+            )
         if not any(c in self.special_chars for c in password):
-            errors.append(_("Password must contain at least one special character."))
+            errors.append(
+                ValidationError(
+                    _("Password must contain at least one special character."),
+                    code="password_no_symbol",
+                )
+            )
         if errors:
             raise ValidationError(errors)
 
@@ -134,3 +162,90 @@ def save_password_history(user, password):
         .values_list("pk", flat=True)[:5]
     )
     PasswordHistory.objects.filter(user=user).exclude(pk__in=ids_to_keep).delete()
+
+
+RULES_FAILED_MESSAGE = "Your password does not meet the rules marked Not met."
+
+
+def _rules_for_validator(validator):
+    """Return (code, text) pairs for one validator, in display order."""
+    name = type(validator).__name__
+    if name == "UserAttributeSimilarityValidator":
+        return [("password_too_similar", _("Not too close to your email or name."))]
+    if name == "MinimumLengthValidator":
+        return [
+            (
+                "password_too_short",
+                _("At least %(n)d characters.") % {"n": validator.min_length},
+            )
+        ]
+    if name == "CommonPasswordValidator":
+        return [("password_too_common", _("Not a common password."))]
+    if name == "NumericPasswordValidator":
+        return [("password_entirely_numeric", _("Not only numbers."))]
+    if isinstance(validator, ComplexityValidator):
+        return [
+            ("password_no_upper", _("At least one uppercase letter.")),
+            ("password_no_lower", _("At least one lowercase letter.")),
+            ("password_no_number", _("At least one number.")),
+            ("password_no_symbol", _("At least one special character.")),
+        ]
+    if isinstance(validator, PasswordHistoryValidator):
+        return [
+            (
+                "password_reused",
+                _("Not one of your last %(n)d passwords.") % {"n": validator.history_count},
+            )
+        ]
+    return []
+
+
+def password_rules(error=None, validators=None):
+    """Return (rules, other_messages) for the password checklist.
+
+    Each rule is a dict with `code`, `text` and `met`. `met` is None before a
+    submit, else True or False. `error` is the ValidationError from a failed
+    check. Messages of errors that match no rule come back in `other_messages`.
+    """
+    if validators is None:
+        validators = password_validation.get_default_password_validators()
+    rules = []
+    for validator in validators:
+        for code, text in _rules_for_validator(validator):
+            rules.append({"code": code, "text": text, "met": None})
+    other_messages = []
+    if error is not None:
+        failed = set()
+        known = {r["code"] for r in rules}
+        for item in error.error_list:
+            if item.code in known:
+                failed.add(item.code)
+            else:
+                other_messages.extend(item.messages)
+        for rule in rules:
+            rule["met"] = rule["code"] not in failed
+        other_messages = list(dict.fromkeys(other_messages))
+    return rules, other_messages
+
+
+def check_password_rules(password, user=None, validators=None):
+    """Run the validators on a submitted password. Return (rules, other_messages, failed)."""
+    error = None
+    try:
+        password_validation.validate_password(password, user, validators)
+    except ValidationError as exc:
+        error = exc
+    rules, other = password_rules(error, validators)
+    return rules, other, error is not None
+
+
+def rules_failed_message(other_messages=()):
+    """The one summary line shown when a password fails the rules."""
+    return " ".join([RULES_FAILED_MESSAGE, *other_messages])
+
+
+def rules_html(rules):
+    """Render the checklist partial to safe HTML for a form field's help text."""
+    from django.template.loader import render_to_string
+
+    return render_to_string("components/password_rules.html", {"rules": rules})

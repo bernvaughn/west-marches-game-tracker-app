@@ -186,7 +186,7 @@ def test_content_and_unsubscribe(town, client):
     town_path = reverse("shops:index", kwargs={"club_slug": town.slug})
     assert text.count(town_path) == 1
     assert html.count('href="http') >= 2 and html.count(town_path) == 1
-    assert html.count("Open the Town") == 1
+    assert html.count("See what&#x27;s new") + html.count("See what's new") == 1
     link = re.search(r"https?://\S*?(/mail/unsubscribe/[^\s\"<]+)", text).group(1)
     page = client.get(link)
     assert "what's-new emails" in page.content.decode().replace("&#x27;", "'")

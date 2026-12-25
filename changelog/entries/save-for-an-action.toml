@@ -1,0 +1,3 @@
+summary = "You can pick one downtime action to save for. Your dashboard shows how many points you have toward it, and a Start button when you have enough."
+audience = "everyone"
+stories = ["U1255", "U1257"]

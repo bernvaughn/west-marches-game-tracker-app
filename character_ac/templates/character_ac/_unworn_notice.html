@@ -1,0 +1,14 @@
+<section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" id="sheet-notice-unworn-gear" aria-labelledby="sheet-notice-unworn-gear-title" role="status">
+  <h2 class="wm-sheet-box-title" id="sheet-notice-unworn-gear-title">Armor not worn</h2>
+  <p class="wm-sheet-notice-text">{{ unworn_text }}</p>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="{% url 'character_ac:wear_suggested' club.slug character.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">Wear it</button>
+    </form>
+    <form method="post" action="{% url 'character_ac:dismiss_unworn' club.slug character.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-link">I'm not wearing it</button>
+    </form>
+  </div>
+</section>

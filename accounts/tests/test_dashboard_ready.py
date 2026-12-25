@@ -424,7 +424,7 @@ def test_junk_row_done_when_open_stall_lists_all_junk(club, player, character, i
     row = next((row for row in result["rows"] if row["key"] == "junk"), None)
     assert row is not None
     assert row["done"] is True
-    assert row["label"] == "Listed 3 junk items in your stall"
+    assert row["label"] == "3 items for sale in your stall"
     # Parity: label count equals listed_quantity
     assert listed_quantity(character) == 3
 
@@ -492,7 +492,7 @@ def test_junk_row_done_when_some_sold_rest_listed(club, player, character, item,
     row = next((row for row in result["rows"] if row["key"] == "junk"), None)
     assert row is not None
     assert row["done"] is True
-    assert row["label"] == "Listed 5 junk items in your stall"
+    assert row["label"] == "5 items for sale in your stall"
 
 
 @pytest.mark.django_db
@@ -535,7 +535,7 @@ def test_junk_row_back_to_todo_when_stall_closed_after_done(club, player, charac
     result = _ready_result(club, player, character)
     row = next((row for row in result["rows"] if row["key"] == "junk"), None)
     assert row["done"] is True
-    assert row["label"] == "Listed 3 junk items in your stall"
+    assert row["label"] == "3 items for sale in your stall"
 
     # Close stall
     character.shop_open = False
@@ -582,7 +582,7 @@ def test_junk_row_done_without_ended_session(club, player, character, item, give
     row = next((row for row in result["rows"] if row["key"] == "junk"), None)
     assert row is not None
     assert row["done"] is True
-    assert row["label"] == "Listed 3 junk items in your stall"
+    assert row["label"] == "3 items for sale in your stall"
 
 
 @pytest.mark.django_db
@@ -599,7 +599,7 @@ def test_query_count_no_query_per_row_with_stall(club, player, character, item, 
     character.save(update_fields=["char_class"])
     StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
 
-    bound = 40
+    bound = 42  # the unworn armour row adds a worn-state read and an item read
     with CaptureQueriesContext(connection) as ctx:
         _ready_result(club, player, character)
     assert len(ctx.captured_queries) <= bound, f"too many queries: {len(ctx.captured_queries)}"
@@ -1321,7 +1321,7 @@ def test_rumour_row_states(club, other_club, player, character):
     assert _row(club, player, character, "rumours") is None
     other = Rumour.objects.create(club=club, text="Strange lights")
     row = _row(club, player, character, "rumours")
-    assert row["label"] == "Pick a rumour to chase"
+    assert row["label"] == "Pick a rumor to chase"
     assert row["done"] is False
     assert row["url"] == reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug})
     gm = User.objects.create_user(email="gm2@example.com", password="x")
@@ -1330,7 +1330,7 @@ def test_rumour_row_states(club, other_club, player, character):
     assert _row(club, player, character, "rumours")["done"] is False
     RumourInterest.objects.create(rumour=other, membership=_membership(player, club))
     row = _row(club, player, character, "rumours")
-    assert row["label"] == "Picked a rumour to chase"
+    assert row["label"] == "Picked a rumor to chase"
     assert row["done"] is True
 
 
@@ -1582,3 +1582,83 @@ def test_town_row_coin_amount_has_unit_markup(club, player, character):
     (row,) = _ready_result(club, player, character)["pointer_rows"]
     assert row["detail"].startswith("You have ")
     assert "wm-coin-unit" in row["detail"]
+
+
+# ---------------------------------------------------------------------------
+# Rumour row can be dismissed (U1305-U1306, U1309)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1305")
+def test_rumour_not_now_hides_row_for_that_member(club, player, character, game_master):
+    from accounts import hints
+    from play_sessions.models import Rumour
+
+    Rumour.objects.create(club=club, text="Strange lights")
+    row = _row(club, player, character, "rumours")
+    assert row["dismiss_key"] == "todo:rumours"
+    assert row["dismiss_label"] == "Not now"
+    hints.dismiss(_membership(player, club), "todo:rumours")
+    assert _row(club, player, character, "rumours") is None
+    assert hints.dismissed_at(_membership(game_master, club), "todo:rumours") is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1305")
+def test_done_rumour_row_has_no_dismiss(club, player, character):
+    from accounts import hints
+    from play_sessions.models import Rumour, RumourInterest
+
+    rumour = Rumour.objects.create(club=club, text="Strange lights")
+    RumourInterest.objects.create(rumour=rumour, membership=_membership(player, club))
+    hints.dismiss(_membership(player, club), "todo:rumours")
+    row = _row(club, player, character, "rumours")
+    assert row["done"] is True
+    assert "dismiss_key" not in row
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1306")
+def test_new_rumour_brings_row_back(club, player, character):
+    from accounts import hints
+    from accounts.models import HintDismissal
+    from play_sessions.models import Rumour
+
+    Rumour.objects.create(club=club, text="Old")
+    hints.dismiss(_membership(player, club), "todo:rumours")
+    HintDismissal.objects.update(dismissed_at=timezone.now() + timedelta(hours=1))
+    assert _row(club, player, character, "rumours") is None
+    HintDismissal.objects.update(dismissed_at=timezone.now() - timedelta(hours=1))
+    assert _row(club, player, character, "rumours") is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1309")
+def test_rumour_row_renders_dismiss_and_list_can_finish(club, player, character, login):
+    from accounts import hints
+    from play_sessions.models import Rumour
+
+    session = _upcoming_session(club)
+    PlayerRSVP.objects.create(session=session, member=_membership(player, club), answer="yes")
+    Rumour.objects.create(club=club, text="Strange lights")
+    html = _dashboard_partial_html(club, player)
+    assert 'data-hint="todo:rumours"' in html
+    assert 'name="key" value="todo:rumours"' in html
+    assert "Not now" in html
+    hints.dismiss(_membership(player, club), "todo:rumours")
+    assert _ready_result(club, player, character)["all_done"] is True
+    assert 'class="wm-ready-banner"' in _dashboard_partial_html(club, player)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1309")
+def test_dismiss_hint_htmx_triggers_todo_reload(club, player, login):
+    c = login(player)
+    resp = c.post(
+        reverse("accounts:dismiss_hint", args=[club.slug]),
+        {"key": "todo:rumours"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp.status_code == 200
+    assert resp["HX-Trigger"] == "todoChanged"

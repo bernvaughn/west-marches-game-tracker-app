@@ -21,6 +21,13 @@
 </div>
 
 <div class="mb-3">
+    {{ form.magic_type.errors }}
+    <label for="id_magic_type" class="form-label">Magic item type</label>
+    {{ form.magic_type }}
+    <div class="form-text">Optional. A club admin can change it.</div>
+</div>
+
+<div class="mb-3">
     {{ form.description.errors }}
     <label for="id_description" class="form-label">Description</label>
     <textarea

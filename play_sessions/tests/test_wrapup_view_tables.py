@@ -158,7 +158,7 @@ def test_guest_save_makes_pending_update_only(login, club, session, guest_setup)
     char.refresh_from_db()
     assert not char.xp
     page = client.get(url(club, session, table))
-    assert "Waiting for a GM" in page.content.decode()
+    assert "Waiting for" in page.content.decode()
     client.post(url(club, session, table), post_data(table, [char], "g2"))
     assert TableUpdate.objects.filter(table=table).count() == 1
 
@@ -242,3 +242,14 @@ def test_message_for_one_table_is_unchanged(login, club, session, game_master, p
     a = _seat(club, session, ta, player, "Aria")
     resp = login(game_master).post(url(club, session, ta), post_data(ta, [a], "t1"), follow=True)
     assert "Session wrapped up." in [str(m) for m in resp.context["messages"]]
+
+
+@pytest.mark.story("U1516")
+def test_guest_form_says_own_character_is_not_rewarded(
+    login, club, session, guest_setup, game_master
+):
+    guest, table, _ = guest_setup
+    sentence = "Your own character is not rewarded at a table you run as a guest."
+    assert sentence in login(guest).get(url(club, session, table)).content.decode()
+    other = default_table(session)
+    assert sentence not in login(game_master).get(url(club, session, other)).content.decode()

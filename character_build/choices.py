@@ -253,8 +253,13 @@ def parts_text(parts, source):
     """Return the parts of a pick in words, such as "Strength +1, Dexterity +1"."""
     if source is None or not parts:
         return ""
+    return effects_parts_text(source.effects, parts)
+
+
+def effects_parts_text(effects, parts):
+    """Return the chosen parts of some effects in words, summed per key."""
     texts = []
-    for effect in effect_rules.choice_effects(source.effects):
+    for effect in effect_rules.choice_effects(effects):
         keys = effect_rules.chosen_keys(effect, parts)
         target = effect_rules.TARGETS.get(effect.get("target"))
         if not keys or target is None:

@@ -10,6 +10,7 @@ from accounts.models import Membership, Message
 from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
 from core.request_memo import request_memo
 from items.enchanting import EnchantingError, eligible_bases, get_or_create_generated_item
+from items.magic_types import MagicType
 from items.models import Enchantment, Item
 from items.rarity import Rarity
 from starting_equipment.models import (
@@ -67,8 +68,20 @@ def active_template(club) -> StartingEquipmentTemplate | None:
     return StartingEquipmentTemplate.objects.filter(club=club, is_active=True).first()
 
 
+def starting_level_of(character):
+    """Return the level the character was made at, or its level before a play level-up."""
+    starting = getattr(character, "starting_level", None)
+    return starting if starting is not None else character.level
+
+
 @request_memo(
-    lambda character: ("magic_claim_done", character.pk, character.club_id, character.level)
+    lambda character: (
+        "magic_claim_done",
+        character.pk,
+        character.club_id,
+        character.level,
+        character.starting_level,
+    )
 )
 def magic_claim_done(character) -> bool:
     """Return True when the magic starting step is done for this character.
@@ -83,7 +96,7 @@ def magic_claim_done(character) -> bool:
         return not slots.filter(state=MagicStartingSlot.State.OPEN).exists()
 
     template = active_template(character.club_id)
-    entitlement = entitlement_for_level(template, character.level)
+    entitlement = entitlement_for_level(template, starting_level_of(character))
     return not entitlement
 
 
@@ -132,8 +145,8 @@ def ensure_slots(character, template: StartingEquipmentTemplate) -> list[MagicSt
         if existing:
             return existing
 
-        # Get entitlement for the character's current level
-        entitlement = entitlement_for_level(template, locked.level or 1)
+        # Get entitlement for the level the character was made at
+        entitlement = entitlement_for_level(template, starting_level_of(locked) or 1)
         if not entitlement:
             return []
 
@@ -304,14 +317,17 @@ class InvalidRequestText(MagicStartingError):
 
 
 def request_item_for_slot(
-    slot: MagicStartingSlot, name: str, description: str, actor
+    slot: MagicStartingSlot, name: str, description: str, actor, magic_type: str = ""
 ) -> MagicItemRequest:
     """Request a new magic item for an open slot.
 
     Enforces one pending request per slot. Creates the inbox message
     (Kind=MAGIC_ITEM_REQUEST). Owned by slice S4.
+    magic_type is optional; a value outside MagicType is stored as "".
     """
     name = name.strip()
+    if magic_type not in MagicType.values:
+        magic_type = ""
     description = description.strip()
 
     errors: dict[str, str] = {}
@@ -347,6 +363,7 @@ def request_item_for_slot(
                 slot=locked_slot,
                 name=name,
                 description=description,
+                magic_type=magic_type,
                 status=MagicItemRequest.Status.PENDING,
             )
 
@@ -511,6 +528,7 @@ def decide_request(
     base=None,
     enchantment=None,
     choice: str = "",
+    personal_item: bool = False,
 ) -> MagicItemRequest:
     """Decide a pending magic item request.
 
@@ -522,6 +540,8 @@ def decide_request(
     or slot.request_id != request.pk. Raises StaleDecision.
     Club admin only: raises PermissionDenied if actor is not a club admin.
     Marks the linked inbox message handled.
+    personal_item=True allows an item flagged no_starting_equipment: it is made
+    for this character only. Club, rarity and retired checks still apply.
     """
     from django.core.exceptions import PermissionDenied
     from django.db import transaction
@@ -581,7 +601,7 @@ def decide_request(
                 if item.retired:
                     raise ItemNotPickable("Item is retired")
                 # Validate item is not flagged as no_starting_equipment
-                if item.no_starting_equipment:
+                if item.no_starting_equipment and not personal_item:
                     raise ItemNotPickable("Item is flagged as not allowed for starting equipment")
 
                 # Grant the item into the slot

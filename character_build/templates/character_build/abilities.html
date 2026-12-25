@@ -1,6 +1,8 @@
 {% extends "base.html" %}
-{% load accounts_tags setup_tags explain %}
+{% load static accounts_tags setup_tags explain %}
 {% block title %}Ability scores of {{ character.name }}{% endblock %}
+
+{% block extra_scripts %}<script src="{% static 'js/ability_counts.js' %}" defer></script>{% endblock %}
 
 {% block content %}
 {% include "components/page_header.html" with title="Ability scores" subtitle=subtitle back_url=sheet_url back_label="Back to sheet" %}

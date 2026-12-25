@@ -22,5 +22,7 @@
   </ul>
   {% endif %}
   <input type="hidden" name="confirm" value="1">
+  {% include "components/save_bar_open.html" %}
   {% setup_actions character "abilities" confirm_label %}
+  {% include "components/save_bar_close.html" %}
 </div>

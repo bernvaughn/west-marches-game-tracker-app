@@ -34,11 +34,14 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Good first pick on the SRD Human Versatile and Epic Boon choices | 2026-12-23 (U945) | `seed_srd_features --all --apply` | `srd_recommended_picks` |
 | Ranged attack bonus on SRD Archery | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_archery` |
 | Weapon training on 2024 SRD class Core Traits | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2024` |
+| Eldritch Invocation picks by level on the SRD Warlock (both editions); a warlock above level 1 gets open invocation picks | 2026-12-24 (U1105) | `seed_srd_features --all --apply` | `srd_invocation_counts` |
+| Tool proficiency on the SRD Acolyte, Criminal, Sage and Soldier backgrounds. A Soldier character gets one open tool pick (a gaming set) | 2026-12-24 (U1089) | `seed_srd_features --all --apply` | `srd_background_tools` |
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | Advantage on initiative for SRD Feral Instinct (2014, 2024) and Remarkable Athlete (2024) | 2026-12-18 (U715) | `seed_srd_features --all --apply` | `srd_initiative_advantage` |
 | SRD armor and shield AC numbers | 2026-12-18 (U732) | `seed_item_armor --all --apply` | `srd_item_armor` |
 | SRD weapon damage, properties, range and category | 2026-12-20 (U836) | `seed_item_weapons --all --apply` | `srd_item_weapons` |
+| The 17 SRD weapons that no starting kit holds (Glaive, Halberd, Maul and more). It creates only names the club lacks and ignores the plan item limit | 2026-12-24 (U1099) | `seed_item_weapons --all --apply` | `srd_weapon_catalogue` |
 | AC formulas for SRD Unarmored Defense (both editions) and Draconic Resilience (both editions) | 2026-12-18 (U732) | `seed_srd_features --all --apply` | `srd_ac_formulas` |
 | Hit die on the twelve SRD classes | 2026-12-18 (U740) | `seed_srd_features --all --apply` | `srd_hit_dice` |
 | Walking speed on SRD species | 2026-12-20 (U831) | `seed_srd_features --all --apply` | `srd_species_speeds` |
@@ -53,10 +56,12 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD Quarterstaff price (2 SP), 13 missing SRD tools and instruments, and the full Bard and Monk kit choices | 2026-12-22 (U366, U367) | `fix_srd_quarterstaff_and_tools --all --apply` (run after `seed_rules_edition_templates --all --apply`) | `srd_quarterstaff_tools` |
 | SRD 5.1 lines on the 2014 Warlock, Ranger, Rogue and Acolyte kits | 2026-12-22 (U366) | `fix_srd_2014_kit_lines --all --apply` (run after `seed_rules_edition_templates --all --apply` and `fix_srd_prices_and_2014_kits --all --apply`) | `srd_2014_kit_lines` |
 | Full SRD kit options on the 2014 Fighter, Paladin, Cleric, Sorcerer, Warlock and Rogue; kit B on the 2024 Fighter | 2026-12-23 (U881) | `fix_srd_kit_options --all --apply` (run after `fix_srd_2014_kit_lines --all --apply`) | `srd_kit_options` |
+| American spelling ("armor") in the 2014 starting equipment template description | 2026-12-25 (U366) | `fix_american_spelling --all --apply` | `american_spelling_2014_kit` |
 | SRD 5.2.1 pack contents; the Bell costs 1 GP | 2026-12-18 (U112) | `fix_srd_pack_contents --all --apply` (run after `rename_seeded_items --apply`) | `srd_pack_contents` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
 | General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` | `shop_departments` |
+| SRD Common magic items: Potion of Healing, Potion of Climbing, Bead of Nourishment | 2026-12-24 (U1265) | `seed_srd_common_magic --all --apply` | `srd_common_magic` |
 | Club owner (every real club has one) | 2026-12-15 (U375) | `assign_club_owners --owner <email> --apply` | `club_owner` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
@@ -116,6 +121,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_item_weights` | Dry run | `--apply` |
 | `seed_coin_bags` | Dry run | `--apply` |
 | `fix_srd_prices_and_2014_kits` | Dry run | `--apply` |
+| `fix_american_spelling` | Dry run | `--apply` |
 | `fix_srd_quarterstaff_and_tools` | Dry run | `--apply` |
 | `fix_srd_2014_kit_lines` | Dry run | `--apply` |
 | `fix_srd_kit_options` | Dry run | `--apply` |
@@ -178,6 +184,12 @@ Fills in the SRD weight on seeded items whose weight is blank. It also corrects 
 Needed for clubs created before 2026-12-18. Run it after `seed_rules_edition_templates`, because that command makes the 2014 template.
 
 Sets the SRD price on ten items: seven artisan's tools, the Lyre, Dice and Playing Cards. It changes an item only when it still holds the old seeded price. On the "2014 D&D Default" template it removes the lines of the 15 non-SRD background kits (it keeps their coins), but only for a kit that still matches the old seeded lines. It changes the Acolyte incense from 5 to 1, and updates the template description if it is still the old text. It never deletes items, so the old non-SRD items stay in the catalogue. Dry run by default; `--apply` writes. `--all` covers every club.
+
+### `fix_american_spelling (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-25.
+
+Changes the description of the "2014 D&D Default" starting equipment template from "armour" to "armor". It changes the text only when it still equals one of the two old site defaults. A description that the club edited stays, and the command reports it as kept. Dry run by default; `--apply` writes. `--all` covers every club.
 
 ### `fix_srd_quarterstaff_and_tools (--club <slug> | --all) [--apply]`
 
@@ -315,3 +327,7 @@ Preview each dry run before you apply it.
 ### `seed_subclass_choices (--club <slug> | --all) [--apply]`
 
 Adds the feature "<Class> Subclass" (level 3, subclass choice, one pick, the class's edition) to each class that has no subclass choice. A class with any subclass choice, even a turned-off one, is left alone. A class with an SRD name is left for `seed_srd_features`. Run it after `seed_srd_features --all --apply`. Safe to run twice.
+
+### `seed_srd_common_magic (--club <slug> | --all) [--apply]`
+
+Creates the SRD 5.2.1 Common magic items that the club lacks: Potion of Healing, Potion of Climbing and Bead of Nourishment. A name matches in any case and also matches a retired item. An existing item is never changed. The command adds nothing to a shop and changes no downtime action. Safe to run twice.

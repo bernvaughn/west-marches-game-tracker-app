@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load coins static %}
-{% block title %}Start adventure{{ block.super }}{% endblock %}
+{% block title %}Start adventure - {{ block.super }}{% endblock %}
 {% block content %}
 {% url 'downtime:play' club.slug as play_url %}
 {% include "components/page_header.html" with title="Start adventure" subtitle=action.name back_url=play_url back_label="Back to Downtime" %}
@@ -15,5 +15,6 @@
     <button type="submit" class="btn wm-chalk-button wm-chalk-button--primary">Start adventure<span class="visually-hidden"> {{ action.name }}</span></button>
     <a href="{% url 'downtime:play' club.slug %}" class="btn wm-chalk-button">Cancel</a>
   </form>
+  {% include "downtime/play/_saving_buttons.html" %}
 </div>
 {% endblock %}

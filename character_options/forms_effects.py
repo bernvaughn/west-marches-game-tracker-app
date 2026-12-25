@@ -24,7 +24,7 @@ _KEY_CHOICES = [
     ("", "No key"),
     (effect_rules.CHOICE, "Player choice"),
     ("Ability or save", _ABILITY_CHOICES),
-    ("Skill", _SKILL_CHOICES),
+    ("Skill", [(effect_rules.ALL_SKILLS, "All skills")] + _SKILL_CHOICES),
     ("Damage type", rules.DAMAGE_TYPES),
     ("Weapon attack", list(effect_rules.TARGETS["attack"].key_labels.items())),
     ("Weapon proficiency", list(effect_rules.TARGETS["weapon_training"].key_labels.items())),
@@ -76,6 +76,11 @@ class EffectRowForm(forms.Form):
         choices=effect_rules.CONDITIONS,
         widget=forms.Select(attrs=_TEXT),
     )
+    with_save = forms.BooleanField(
+        required=False,
+        label="Also give save proficiency",
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
 
 
 def effect_rows(effects):
@@ -96,6 +101,7 @@ def effect_rows(effects):
                 "ability": effect.get("ability", ""),
                 "cap": effect.get("cap"),
                 "condition": effect.get("condition", "always"),
+                "with_save": bool(effect.get("with_save")),
             }
         )
     return rows
@@ -103,7 +109,7 @@ def effect_rows(effects):
 
 def _is_blank(data):
     keys = ("target", "key", "value", "cap", "choose_count", "choose_from", "same_max", "ability")
-    return all(data.get(key) in _EMPTY for key in keys)
+    return all(data.get(key) in _EMPTY for key in keys) and not data.get("with_save")
 
 
 def _fresh_id(taken):
@@ -170,6 +176,8 @@ class BaseEffectFormSet(forms.BaseFormSet):
                 "from": list(data.get("choose_from") or []),
                 "same_max": data.get("same_max") or 1,
             }
+        if data.get("with_save"):
+            effect["with_save"] = True
         return effect
 
     def _ids(self, kept):

@@ -1,6 +1,7 @@
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models.functions import Now
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
@@ -91,6 +92,12 @@ class DowntimeAction(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     cost = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    per_week_limit = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Leave empty for no limit.",
+    )
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     building = models.CharField(max_length=24, choices=Building.choices, default=Building.INN)
@@ -107,6 +114,10 @@ class DowntimeAction(models.Model):
         ordering = ["name"]
         constraints = [
             models.CheckConstraint(condition=Q(cost__gte=1), name="downtime_action_cost_min"),
+            models.CheckConstraint(
+                condition=Q(per_week_limit__isnull=True) | Q(per_week_limit__gte=1),
+                name="downtime_action_per_week_limit_min",
+            ),
         ]
 
     def __str__(self):
@@ -158,7 +169,7 @@ class DowntimeEntry(models.Model):
     weight = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     coins = models.IntegerField(default=0, validators=[MinValueValidator(0)])
     order = models.PositiveIntegerField(default=0)
-    flavour = models.CharField(max_length=200, blank=True, default="", db_default="")
+    flavour = models.CharField("flavor", max_length=200, blank=True, default="", db_default="")
 
     objects = ClubScopedManager()
 
@@ -441,3 +452,21 @@ class AdventureRunStep(models.Model):
 
     def __str__(self):
         return f"Step {self.order} for {self.run}"
+
+
+class SavingGoal(models.Model):
+    club_path = "club"
+
+    club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="saving_goals")
+    character = models.OneToOneField(
+        "player_characters.Character", on_delete=models.CASCADE, related_name="saving_goal"
+    )
+    action = models.ForeignKey(
+        DowntimeAction, on_delete=models.CASCADE, related_name="saving_goals"
+    )
+    set_at = models.DateTimeField(default=timezone.now, db_default=Now())
+
+    objects = ClubScopedManager()
+
+    def __str__(self):
+        return f"{self.character} saves for {self.action}"

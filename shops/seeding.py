@@ -120,7 +120,7 @@ def _get_or_create_gear_item(
     return item, True
 
 
-def seed_default_general_store(club: Club) -> GeneralStoreSummary:
+def seed_default_general_store(club: Club, starter: bool = False) -> GeneralStoreSummary:
     """Seed the default General Store for a club.
 
     Idempotent: if a shop named "General Store" already exists (case-insensitive),
@@ -147,6 +147,11 @@ def seed_default_general_store(club: Club) -> GeneralStoreSummary:
         # Create or get gear items
         items_created = 0
         gear_items_with_bundle = []  # list of (item, bundle_units)
+        # One read finds the items that exist. Same pick rule as the per-item lookup:
+        # active before retired, then the lowest pk.
+        known: dict[str, Item] = {}
+        for row in Item.objects.filter(club=club).order_by("retired", "pk"):
+            known.setdefault(row.name.lower(), row)
         for gear in GENERAL_STORE_GEAR:
             coin_fields = coin_range_fields(
                 {
@@ -155,18 +160,22 @@ def seed_default_general_store(club: Club) -> GeneralStoreSummary:
                     "coins_round_cp": gear.coins_round_cp,
                 }
             )
-            item, created = _get_or_create_gear_item(
-                club,
-                gear.name,
-                gear.value_cp,
-                gear.icon,
-                gear.unit_name,
-                gear.value_units,
-                gear.description,
-                weight_lb=gear.weight_lb,
-                weight_units=gear.weight_units,
-                **coin_fields,
-            )
+            match = known.get(gear.name.lower())
+            if match is not None:
+                item, created = (None if match.retired else match), False
+            else:
+                item, created = _get_or_create_gear_item(
+                    club,
+                    gear.name,
+                    gear.value_cp,
+                    gear.icon,
+                    gear.unit_name,
+                    gear.value_units,
+                    gear.description,
+                    weight_lb=gear.weight_lb,
+                    weight_units=gear.weight_units,
+                    **coin_fields,
+                )
             if item is not None:
                 bundle_units = gear.value_units if gear.unit_name else 1
                 gear_items_with_bundle.append((item, bundle_units))
@@ -177,6 +186,7 @@ def seed_default_general_store(club: Club) -> GeneralStoreSummary:
         # Create the shop
         shop = Shop.objects.create(
             club=club,
+            is_starter=starter,
             name=SHOP_NAME,
             description=SHOP_DESCRIPTION,
             keeper_name=KEEPER_NAME,

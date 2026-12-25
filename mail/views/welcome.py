@@ -1,23 +1,28 @@
 """Welcome email views: public set-password and club admin show-link."""
 
 from django.contrib import messages
-from django.contrib.auth.password_validation import (
-    password_validators_help_text_html,
-    validate_password,
-)
-from django.core.exceptions import ValidationError
+from django.contrib.auth import login
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
-from accounts.passwords import save_password_history
+from accounts.models import Membership
+from accounts.passwords import (
+    check_password_rules,
+    password_rules,
+    rules_failed_message,
+    save_password_history,
+)
 from accounts.permissions import can_reset_password, club_admin_required
 from accounts.ratelimit import check_rate_limit, get_rate_limit_key
 from accounts.signals import WELCOME, send_password_set
+from accounts.views.core import after_sign_in_url, set_known_device
 from mail.builders import render_email
 from mail.models import EmailMessage
 from mail.service import queue_email
+from mail.sessions import end_all_sessions
 from mail.sign_in_links import (
     NEW_LINK_MESSAGE,
     NO_EMAIL_MESSAGE,
@@ -64,7 +69,7 @@ def welcome_set_password(request, token):
     if request.method == "GET":
         ctx = {
             "valid": True,
-            "password_rules": password_validators_help_text_html(),
+            "rules": password_rules()[0],
             "token": token,
             "club": club,
         }
@@ -76,29 +81,19 @@ def welcome_set_password(request, token):
     password = request.POST.get("password", "")
     confirm = request.POST.get("confirm", "")
 
+    # Check the rules on every submit, so one try reports every problem.
+    rules, other_messages, rules_failed = check_password_rules(password, peeked.user)
+    problems = []
+    if rules_failed or other_messages:
+        problems.append(rules_failed_message(other_messages))
     if password != confirm:
+        problems.append("Passwords do not match.")
+    if problems:
         ctx = {
             "valid": True,
-            "password_rules": password_validators_help_text_html(),
+            "rules": rules,
             "token": token,
-            "error": "Passwords do not match.",
-            "club": club,
-        }
-        response = render(request, "mail/welcome_set_password.html", ctx)
-        add_never_cache_headers(response)
-        return response
-
-    # Validate password using all configured validators
-    try:
-        validate_password(password, peeked.user)
-    except ValidationError as e:
-        # Deduplicate messages while preserving order
-        error = " ".join(dict.fromkeys(e.messages))
-        ctx = {
-            "valid": True,
-            "password_rules": password_validators_help_text_html(),
-            "token": token,
-            "error": error,
+            "error": " ".join(problems),
             "club": club,
         }
         response = render(request, "mail/welcome_set_password.html", ctx)
@@ -129,12 +124,28 @@ def welcome_set_password(request, token):
 
     send_password_set(user, WELCOME)
 
-    # Sign out all other sessions by rotating the session key
-    # This is done by the update_session_auth_hash call on the current session
-    # and the password change invalidates other sessions automatically in Django
+    # The password changed, so every older session of the person ends.
+    end_all_sessions(user)
+    if not user.is_active:
+        messages.info(
+            request,
+            "Your password is set, but this account is deactivated. Ask a club admin for help.",
+        )
+        return redirect("login")
 
-    messages.success(request, "Your password has been set. You can now sign in.")
-    return redirect("login")
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    messages.success(request, "Your password is set. You are signed in.")
+    if (
+        club is not None
+        and club.archived_at is None
+        and Membership.objects.current().filter(user=user, club=club).exists()
+    ):
+        target = reverse("club_home", args=[club.slug])
+    else:
+        target = after_sign_in_url(user)
+    response = redirect(target)
+    set_known_device(request, response, user)
+    return response
 
 
 @require_http_methods(["POST"])
@@ -285,7 +296,7 @@ def welcome_resend(request, club_slug):
 
     result = send_sign_in_link(request, user, club=request.club)
     if result.status == "queued":
-        messages.success(request, f"New sign-in link emailed to {user.email}. It works for 7 days.")
+        messages.success(request, f"New sign-in link queued for {user.email}. It works for 7 days.")
     else:
         messages.warning(request, use_reset)
     return home

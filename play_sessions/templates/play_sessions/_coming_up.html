@@ -23,7 +23,7 @@
     <li class="coming-up-row{% if session.cancelled %} coming-up-row--cancelled{% endif %}{% if session.is_next %} coming-up-row--next{% endif %}">
       <a class="coming-up-title" href="{{ session.detail_url }}">{{ session.title }}</a>
       <span class="coming-up-when">
-        {{ session.local_start|date:"l, j M Y" }} at {{ session.local_start|session_time_html:club }}
+        {{ session.local_start|session_when:club }}
         {% if session.is_next %}
           <span class="coming-up-badge coming-up-badge--next">Next</span>
           <span class="coming-up-when-text">{{ session.when_text }}</span>
@@ -42,7 +42,7 @@
       {% endif %}
       {% endif %}
       {% if session.cancelled %}
-      {% include "components/badge.html" with status="danger" text="Cancelled" %}
+      {% include "components/badge.html" with status="danger" text="Canceled" %}
       {% if session.cancel_reason %}<span class="small text-muted">{{ session.cancel_reason }}</span>{% endif %}
       {% endif %}
     </li>

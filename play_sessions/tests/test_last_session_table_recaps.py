@@ -37,7 +37,7 @@ def _card(club, member, char, now):
     ctx = last_session.build(club, member, char, now)
     return ctx, render_to_string(
         "play_sessions/_dashboard_last_session.html",
-        {"provider_context": {"last_session": ctx}, "club": club},
+        {"provider_context": {"last_session": ctx, "club": club}, "club": club},
     )
 
 
@@ -49,7 +49,7 @@ def test_two_tables_in_order_with_gm_names(setup):
     assert [r["text"] for r in recaps] == ["Club recap.", "Second recap."]
     assert recaps[1]["gm_name"] == "Guest GM"
     assert html.index("Club recap.") < html.index("Second recap.")
-    assert "Guest GM" in html
+    assert "Guest GM&#x27;s table" in html
     assert "SECRET NOTE" not in html
 
 

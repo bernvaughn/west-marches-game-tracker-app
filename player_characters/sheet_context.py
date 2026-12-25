@@ -10,6 +10,8 @@ from django.urls import reverse
 
 from accounts.features import feature_enabled
 from accounts.permissions import can_view_inventory
+from character_ac import unworn
+from character_build import adjustments
 from character_build.attacks import attack_rows
 from character_build.build import load_build
 from character_options.custom_values import review_states
@@ -32,7 +34,7 @@ from .favorites import favorite_item_ids
 from .junk import get_junk_summary
 from .life import can_act, inventory_lock_reason, inventory_lock_url, sell_block_reason
 from .notes import item_notes
-from .player_shop import listed_quantity
+from .player_shop import for_sale_count, stall_block_reason
 from .selection import selected_character
 from .sheet import (
     ability_groups,
@@ -106,6 +108,7 @@ def shared_context(request, club, character, *, can_view, is_admin, is_gm, templ
             and feature_enabled(character.club, "shops")
             and not sell_block_reason(character)
         ),
+        "shop_block_reason": sell_block_reason(character),
         "can_handover": is_admin,
         "show_starting_animation": request.GET.get("starting_equipment") == "1",
         "can_request_starting_equipment": is_owner or is_admin or is_gm,
@@ -120,6 +123,17 @@ def shared_context(request, club, character, *, can_view, is_admin, is_gm, templ
         "show_lock_notice": bool(lock_reason) and not starting_items_marked,
         "show_magic_notice": False,
     }
+    gear = unworn.UnwornGear()
+    panel_only = request.GET.get("panel") == "1"
+    if (
+        can_view
+        and not panel_only
+        and life.can_act(character)
+        and adjustments.can_adjust(request.user, character)
+    ):
+        gear = unworn.unworn_gear(character)
+    ctx["unworn_gear"] = gear
+    ctx["unworn_text"] = unworn.notice_text(gear)
     if can_view:
         ctx["custom_review"] = review_states(character)
         ctx["can_open_magic_step"] = (
@@ -169,13 +183,15 @@ def spells_context(request, character, shared):
     return {}
 
 
-def _inventory_row_dicts(character, rows, can_open_containers):
+def _inventory_row_dicts(character, rows, can_open_containers, shops_on=False):
     row_values = inventory_values(rows)
     favorite_ids = favorite_item_ids(character)
     prefetch_related_objects([r.item for r in rows], "tags")
     containers_with_slots = set()
-    if can_open_containers:
-        container_ids = [r.item.pk for r in rows if r.item.is_container and r.available > 0]
+    if can_open_containers or shops_on:
+        container_ids = [
+            r.item.pk for r in rows if r.item.is_container and (shops_on or r.available > 0)
+        ]
         containers_with_slots = set(
             ContainerSlot.objects.filter(container_id__in=container_ids)
             .order_by()
@@ -197,6 +213,11 @@ def _inventory_row_dicts(character, rows, can_open_containers):
                 "weight_hundredths": v["weight_hundredths"],
                 "weight_rate_text": v["weight_rate_text"],
                 "is_favorite": r.item.pk in favorite_ids,
+                "stall_reason": (
+                    stall_block_reason(r.item, has_slots=r.item.pk in containers_with_slots)
+                    if shops_on
+                    else ""
+                ),
                 "is_openable": (
                     can_open_containers
                     and r.item.is_container
@@ -265,7 +286,10 @@ def inventory_context(request, character, shared):
     """Return the keys of the inventory tab."""
     club = request.club
     rows = inventory_rows(character)
-    row_dicts = _inventory_row_dicts(character, rows, shared["can_open_containers"])
+    shops_on = feature_enabled(club, "shops")
+    row_dicts = _inventory_row_dicts(
+        character, rows, shared["can_open_containers"], shops_on=shops_on
+    )
     junk_summary = get_junk_summary(character)
     weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=character.club)
     total_hundredths, unweighted_count, unweighted_names = calculate_carried_weight(
@@ -279,7 +303,7 @@ def inventory_context(request, character, shared):
     else:
         quest_needs = {}
     if feature_enabled(club, "shops") and character.shop_open:
-        shop_listed = listed_quantity(character)
+        shop_listed = for_sale_count(character)
     else:
         shop_listed = 0
     ctx = {

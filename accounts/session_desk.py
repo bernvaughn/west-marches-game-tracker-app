@@ -17,9 +17,12 @@ def _is_gm_or_admin(request):
 
 
 def _has_open_table(session):
-    from play_sessions.tables import DONE, table_state, tables_for
+    from play_sessions.tables import DONE, is_idle_default, table_state, tables_for
 
-    return any(table_state(table) != DONE for table in tables_for(session))
+    all_tables = list(tables_for(session))
+    return any(
+        table_state(table) != DONE for table in all_tables if not is_idle_default(table, all_tables)
+    )
 
 
 def session_day_session(club, now, sessions=None):
@@ -63,18 +66,19 @@ def build_session_day(user, club, now, sessions=None):
     session = session_day_session(club, now, sessions)
     if session is None:
         return None
+    from play_sessions.table_access import state_label
     from play_sessions.tables import (
         DONE,
-        STATE_LABELS,
+        gm_line,
         my_table,
+        shown_tables,
         table_characters,
         table_link,
         table_state,
-        tables_for,
     )
 
     session_url = reverse("play_sessions:session_detail", args=[club.slug, session.pk])
-    tables = list(tables_for(session))
+    tables = shown_tables(user, session)
     mine_table = my_table(user, session)
     mine = None
     others = []
@@ -88,7 +92,7 @@ def build_session_day(user, club, now, sessions=None):
             ]
             mine = {
                 "table": table,
-                "state_label": STATE_LABELS[state],
+                "state_label": state_label(user, table, state),
                 "steps": [
                     {"label": label, "url": table_link(name, table), "done": done}
                     for label, name, done in steps
@@ -98,13 +102,20 @@ def build_session_day(user, club, now, sessions=None):
             others.append(
                 {
                     "label": table.label,
-                    "gm_name": table.gm.display_name if table.gm else "",
-                    "state_label": STATE_LABELS[state],
+                    "gm_name": table.gm.display_name if table.gm else (gm_line(table) or ""),
+                    "state_label": state_label(user, table, state),
                 }
             )
+    from play_sessions.core import can_manage_sessions
+
+    seating_url = None
+    if not session.cancelled and can_manage_sessions(user, club):
+        if any(not table.is_default for table in tables):
+            seating_url = reverse("play_sessions:seating", args=[club.slug, session.pk])
     return {
         "session": session,
         "session_url": session_url,
+        "seating_url": seating_url,
         "mine": mine,
         "others": others,
         "add_table_url": session_url if mine is None else None,

@@ -401,3 +401,18 @@ def test_demo_seed_idempotent(club):
 
     assert Shop.objects.filter(club=club, name="General Store").count() == 1
     assert Shop.objects.for_club(club).count() == 3
+
+
+@pytest.mark.story("U1420")
+def test_general_store_is_starter_only_when_asked(club):
+    seed_default_general_store(club)
+    assert Shop.objects.get(club=club).is_starter is False
+    Shop.objects.filter(club=club).delete()
+    seed_default_general_store(club, starter=True)
+    assert Shop.objects.get(club=club).is_starter is True
+
+
+@pytest.mark.story("U1420")
+def test_new_club_seeding_marks_the_general_store(club):
+    seed_new_club(club)
+    assert Shop.objects.get(club=club, name="General Store").is_starter is True

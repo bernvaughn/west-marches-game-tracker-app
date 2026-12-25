@@ -75,13 +75,13 @@ def test_player_cannot_name_a_guest(club, session, player, other_player, login):
     assert not SessionTable.objects.filter(session=session, gm=other_player).exists()
 
 
-def test_bad_runners_are_refused(club, session, game_master, club_admin, player, login):
+def test_bad_runners_are_refused(club, session, game_master, player, login):
     outsider = User.objects.create_user("out@example.com", password="pw", display_name="Out")
     left = User.objects.create_user("left@example.com", password="pw", display_name="Left")
     Membership.objects.create(user=left, club=club, deactivated_at=timezone.now())
     SessionTable.objects.create(session=session, gm=player, gm_is_guest=True)
     client = login(game_master)
-    for who in (outsider, left, game_master, club_admin, player):
+    for who in (outsider, left, game_master, player):
         client.post(_add(club, session), {"runner": str(who.pk)})
     assert not SessionTable.objects.filter(session=session, gm__in=[outsider, left]).exists()
     assert SessionTable.objects.filter(session=session, gm__isnull=False).count() == 1

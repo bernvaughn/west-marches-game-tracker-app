@@ -95,7 +95,7 @@ def test_tile_page_lists_unknown_location(
         "Wyvern",
         "CR 1-2",
         "Cael",
-        "Colour",
+        "Color:",
         "Secret GM note",
         "/edit/",
     ]:

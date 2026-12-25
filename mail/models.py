@@ -27,7 +27,7 @@ class EmailMessage(models.Model):
         PASSWORD_RESET = "password_reset", "Password reset"
         RSVP = "rsvp", "RSVP"
         REMINDER = "reminder", "Reminder"
-        CANCEL = "cancel", "Cancelled"
+        CANCEL = "cancel", "Canceled"
         CHANGE = "change", "Changed"
         DIGEST = "digest", "Digest"
         UNSUBSCRIBE = "unsubscribe", "Unsubscribe"
@@ -40,6 +40,7 @@ class EmailMessage(models.Model):
         JOIN_CONFIRM = "join_confirm", "Join email confirm"
         JOIN_APPROVED = "join_approved", "Join approved"
         JOIN_EXISTING = "join_existing", "Join, account exists"
+        JOIN_REQUEST = "join_request", "Join request"
 
     club = models.ForeignKey(
         "accounts.Club",
@@ -161,13 +162,14 @@ class EmailPreference(models.Model):
         NOTICE = "notice", "Notice"
         NEWSLETTER = "newsletter", "Newsletter"
         DIGEST = "digest", "What's new"
+        NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
 
     membership = models.ForeignKey(
         "accounts.Membership",
         on_delete=models.CASCADE,
         related_name="email_preferences",
     )
-    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
     enabled = models.BooleanField(default=True)
 
     class Meta:
@@ -199,6 +201,7 @@ class ClubMailSettings(models.Model):
         blank=True,
         validators=[MinValueValidator(WHATS_NEW_MIN_DAYS), MaxValueValidator(WHATS_NEW_MAX_DAYS)],
     )
+    yes_note = models.BooleanField(default=False, db_default=False)
 
     def __str__(self):
         return f"Mail settings for {self.club}"
@@ -209,7 +212,7 @@ class NoticeSent(models.Model):
 
     class Kind(models.TextChoices):
         REMINDER = "reminder", "Reminder"
-        CANCEL = "cancel", "Cancelled"
+        CANCEL = "cancel", "Canceled"
         CHANGE = "change", "Changed"
         NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
         DIGEST = "digest", "What's new"

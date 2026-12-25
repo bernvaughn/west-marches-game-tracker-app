@@ -106,6 +106,11 @@ class Character(models.Model):
         validators=[MinValueValidator(1)],
         help_text="Optional. Whole number from 1.",
     )
+    starting_level = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Level when the character was made. Set at the first level-up in play.",
+    )
     char_class = models.CharField("Class", max_length=60, blank=True)
     species = models.CharField(max_length=60, blank=True)
     size = models.CharField(max_length=10, blank=True, default="", db_default="")
@@ -145,7 +150,7 @@ class Character(models.Model):
         db_default="",
     )
     portrait_color = models.CharField(
-        "Portrait colour",
+        "Portrait color",
         max_length=16,
         choices=portraits.COLOR_CHOICES,
         default=portraits.DEFAULT_COLOR,

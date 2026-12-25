@@ -6,7 +6,7 @@ from django.utils import timezone
 from accounts import activity
 from items.models import Item
 from items.widgets import ItemPickerWidget
-from ledger.coins import CoinsField
+from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP, display_parts
 from player_characters.models import Character
 from shops.buildings import Building
 from shops.widgets import BuildingSelect
@@ -43,7 +43,16 @@ class PointsForm(forms.Form):
 class DowntimeActionForm(forms.ModelForm):
     class Meta:
         model = DowntimeAction
-        fields = ["name", "description", "cost", "start_date", "end_date", "building"]
+        fields = [
+            "name",
+            "description",
+            "cost",
+            "per_week_limit",
+            "start_date",
+            "end_date",
+            "building",
+        ]
+        labels = {"per_week_limit": "Per-week limit"}
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -95,12 +104,32 @@ EntryItemFormSet = inlineformset_factory(
 
 
 class EntryForm(forms.ModelForm):
-    coins = CoinsField(required=False, label="Coins")
+    # Four plain boxes, posted as coins_pp .. coins_cp like the shared coins widget.
+    coins_pp = forms.IntegerField(
+        min_value=0, required=False, widget=forms.NumberInput(attrs={"min": 0})
+    )
+    coins_gp = forms.IntegerField(
+        min_value=0, required=False, widget=forms.NumberInput(attrs={"min": 0})
+    )
+    coins_sp = forms.IntegerField(
+        min_value=0, required=False, widget=forms.NumberInput(attrs={"min": 0})
+    )
+    coins_cp = forms.IntegerField(
+        min_value=0, required=False, widget=forms.NumberInput(attrs={"min": 0})
+    )
+
+    MORE_OPTIONS = {
+        "weight": 1,
+        "order": 0,
+        "coins_pp": 0,
+        "coins_sp": 0,
+        "coins_cp": 0,
+    }
 
     class Meta:
         model = DowntimeEntry
         fields = ["label", "weight", "order", "flavour"]
-        labels = {"flavour": "Flavour line"}
+        labels = {"flavour": "Flavor line"}
         widgets = {
             "flavour": forms.Textarea(
                 attrs={
@@ -114,7 +143,34 @@ class EntryForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["weight"].widget.attrs["data-weight"] = ""
         if self.instance.pk:
-            self.initial["coins"] = self.instance.coins
+            pp, gp, sp, cp = display_parts(abs(self.instance.coins))
+            self.initial.update(coins_pp=pp, coins_gp=gp, coins_sp=sp, coins_cp=cp)
+
+    def clean(self):
+        data = super().clean()
+        if all(f"coins_{u}" in data for u in ("pp", "gp", "sp", "cp")):
+            data["coins"] = (
+                (data["coins_pp"] or 0) * CP_PER_PP
+                + (data["coins_gp"] or 0) * CP_PER_GP
+                + (data["coins_sp"] or 0) * CP_PER_SP
+                + (data["coins_cp"] or 0)
+            )
+        return data
+
+    def more_options_open(self):
+        """True when a field under "More options" has an error or a non-default value."""
+        for name, default in self.MORE_OPTIONS.items():
+            if self[name].errors:
+                return True
+            value = self[name].value()
+            if value in (None, ""):
+                value = default
+            try:
+                if int(value) != default:
+                    return True
+            except (TypeError, ValueError):
+                return True
+        return False
 
     def clean_flavour(self):
         # A flavour *line* must stay one line, even if a textarea let the

@@ -1,0 +1,3 @@
+summary = "You can pick Sell in your stall on an item to mark it as junk and find your stall switch. The message form now tells you to trade with other players that way."
+audience = "everyone"
+stories = ["U1459"]

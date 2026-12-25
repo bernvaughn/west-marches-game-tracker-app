@@ -23,6 +23,7 @@ from ..services_attendance import (
     attendance_history,
     attendance_rows,
     save_table_attendance,
+    seated_maybe_member_ids,
     set_player_rsvp,
 )
 from ..table_access import table_runner_required
@@ -31,19 +32,89 @@ from ..table_access import table_runner_required
 def _mark_all_ids(rows):
     """Return the pks that "Mark everyone who said yes" ticks.
 
-    For each member, tick the listed characters that are hinted or already seated
-    here. A member who named no character gets no tick. Also return the members
-    who have tickable characters but named none.
+    A member who plays at another table, or runs this one as guest GM, is skipped.
+    Otherwise tick the listed characters that are hinted or already seated here.
+    A member who named none but has exactly one living character gets that one
+    ticked. A member with several and no pick is returned in `unnamed`.
     """
     ids = set()
     unnamed = []
     for row in rows:
+        living = [cr for cr in row["characters"] if core.character_is_active(cr["character"])]
+        if any(cr["seat"] is not None or cr["own"] for cr in living):
+            continue
+        if row["answer"] != PlayerRSVP.Answer.YES:
+            ids.update(
+                cr["character"].pk for cr in row["characters"] if cr["checked"] and cr["tickable"]
+            )
+            continue
         listed = [cr for cr in row["characters"] if cr["tickable"]]
         named = [cr for cr in listed if cr["checked"]]
-        ids.update(cr["character"].pk for cr in named)
-        if listed and not named:
+        if named:
+            ids.update(cr["character"].pk for cr in named)
+        elif len(living) == 1 and living[0]["tickable"]:
+            ids.add(living[0]["character"].pk)
+        elif any(cr["tickable"] for cr in living):
             unnamed.append(row)
     return ids, unnamed
+
+
+ADDED_KEY = "attendance_added"
+
+
+def listed_maybe_ids(request, session):
+    """Return ids of Maybe members to list: added this visit, or already seated."""
+    stored = request.session.get(ADDED_KEY, {}).get(str(session.pk), [])
+    still_maybe = set(
+        PlayerRSVP.objects.filter(
+            session=session, member_id__in=stored, answer=PlayerRSVP.Answer.MAYBE
+        ).values_list("member_id", flat=True)
+    )
+    return still_maybe | seated_maybe_member_ids(session)
+
+
+def forget_added(request, session):
+    """Drop the members added at attendance for this session."""
+    added = request.session.get(ADDED_KEY)
+    if added and added.pop(str(session.pk), None) is not None:
+        request.session[ADDED_KEY] = added
+
+
+def add_member_from_post(request, session, form, *, can_add):
+    """Add the posted member as attending and message the result."""
+    club = request.club
+    if not can_add:
+        raise PermissionDenied("Only a game master can add a member.")
+    member_id = request.POST.get("add_member")
+    try:
+        member = Membership.objects.for_club(club).get(pk=member_id)
+    except (Membership.DoesNotExist, ValueError, TypeError):
+        member = None
+    if member is None:
+        messages.error(request, "That member is not in this club.")
+    elif PlayerRSVP.objects.filter(
+        session=session, member=member, answer=PlayerRSVP.Answer.YES
+    ).exists():
+        messages.info(request, f"{member.user} is already marked as attending.")
+    elif (
+        form.fields["add_member"].queryset.filter(pk=member_id).exists()
+        and PlayerRSVP.objects.filter(
+            session=session, member=member, answer=PlayerRSVP.Answer.MAYBE
+        ).exists()
+    ):
+        added = dict(request.session.get(ADDED_KEY, {}))
+        ids = list(added.get(str(session.pk), []))
+        if member.pk not in ids:
+            ids.append(member.pk)
+        added[str(session.pk)] = ids
+        request.session[ADDED_KEY] = added
+        messages.success(request, f"{member.user} added. Their answer stays Maybe.")
+    elif form.fields["add_member"].queryset.filter(pk=member_id).exists():
+        set_player_rsvp(session, member, PlayerRSVP.Answer.YES, request.user)
+        pay_due_rsvp_points(club)
+        messages.success(request, f"{member.user} added as attending.")
+    else:
+        messages.error(request, "That member cannot be added as attending.")
 
 
 @table_runner_required
@@ -66,7 +137,8 @@ def attendance(request, club_slug, pk):
     can_add = core.can_manage_sessions(request.user, club)
     guest_user_id = table.gm_id if table.gm_is_guest else None
 
-    rows = attendance_rows(session, club)
+    also = listed_maybe_ids(request, session)
+    rows = attendance_rows(session, club, also_member_ids=also)
     elsewhere = _seated_elsewhere(session, table)
     for row in rows:
         own = guest_user_id is not None and row["member"].user_id == guest_user_id
@@ -77,29 +149,12 @@ def attendance(request, club_slug, pk):
     own_pks = {cr["character"].pk for row in rows for cr in row["characters"] if cr["own"]}
 
     posted_ids = None
+    confirm_empty = False
     if request.method == "POST":
-        form = AttendanceForm(club, session, request.POST, table=table)
+        form = AttendanceForm(club, session, request.POST, table=table, also_member_ids=also)
 
         if request.POST.get("add_member"):
-            if not can_add:
-                raise PermissionDenied("Only a game master can add a member.")
-            member_id = request.POST.get("add_member")
-            try:
-                member = Membership.objects.for_club(club).get(pk=member_id)
-            except (Membership.DoesNotExist, ValueError, TypeError):
-                member = None
-            if member is None:
-                messages.error(request, "That member is not in this club.")
-            elif PlayerRSVP.objects.filter(
-                session=session, member=member, answer=PlayerRSVP.Answer.YES
-            ).exists():
-                messages.info(request, f"{member.user} is already marked as attending.")
-            elif form.fields["add_member"].queryset.filter(pk=member_id).exists():
-                set_player_rsvp(session, member, PlayerRSVP.Answer.YES, request.user)
-                pay_due_rsvp_points(club)
-                messages.success(request, f"{member.user} added as attending.")
-            else:
-                messages.error(request, "That member cannot be added as attending.")
+            add_member_from_post(request, session, form, can_add=can_add)
             return redirect(tables.table_link("attendance", table))
 
         if request.POST.get("mark_all"):
@@ -124,22 +179,33 @@ def attendance(request, club_slug, pk):
                     for char in form.cleaned_data.get(name) or []:
                         selected_ids.add(char.pk)
                 selected_ids -= own_pks
-                try:
-                    save_table_attendance(table, selected_ids, request.user)
-                except SeatTaken as error:
-                    messages.error(request, str(error))
+                if (
+                    not selected_ids
+                    and not request.POST.get("confirm_empty")
+                    and any(cr["tickable"] for row in rows for cr in row["characters"])
+                    and not tables.table_characters(table).exists()
+                ):
+                    confirm_empty = True
                 else:
-                    messages.success(request, "Attendance saved.")
-                    return redirect(
-                        "play_sessions:session_detail", club_slug=club.slug, pk=session.pk
-                    )
+                    try:
+                        save_table_attendance(
+                            table, selected_ids, request.user, also_member_ids=also
+                        )
+                    except SeatTaken as error:
+                        messages.error(request, str(error))
+                    else:
+                        forget_added(request, session)
+                        messages.success(request, "Attendance saved.")
+                        return redirect(
+                            "play_sessions:session_detail", club_slug=club.slug, pk=session.pk
+                        )
             else:
                 messages.error(
                     request,
                     "Some ticked characters cannot be seated at this table. Check the list.",
                 )
     else:
-        form = AttendanceForm(club, session, table=table)
+        form = AttendanceForm(club, session, table=table, also_member_ids=also)
 
     if posted_ids is not None:
         for row in rows:
@@ -162,6 +228,7 @@ def attendance(request, club_slug, pk):
         "session_started": session_started,
         "attendance_confirmed": attendance_confirmed,
         "hinted_pks": hinted_pks,
+        "confirm_empty": confirm_empty,
     }
     return render(request, "play_sessions/attendance.html", context)
 

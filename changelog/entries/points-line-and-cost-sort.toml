@@ -1,0 +1,3 @@
+summary = "With points to spend and nothing to save for, your dashboard says how many points you have and links to the downtime actions, costliest first. The Downtime page has a new Sort control."
+audience = "everyone"
+stories = ["U1260", "U1263"]

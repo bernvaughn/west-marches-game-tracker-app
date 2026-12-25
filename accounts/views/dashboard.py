@@ -29,7 +29,7 @@ from player_characters.sheet import xp_progress
 
 # Providers whose cards lead the dashboard, after the character card and before
 # the awards. Kept in display order; the rest keep their provider order in the grid.
-LEAD_PROVIDER_KEYS = ("ready", "next_session")
+LEAD_PROVIDER_KEYS = ("ready", "saving", "next_session")
 
 
 def _with_classes(character):
@@ -100,6 +100,7 @@ def _get_dashboard_context(request, club, character, membership):
         "dashboard_providers": dashboard_providers,
         "xp_progress": xp_progress(character),
         "recent_awards": recent,
+        "header_stats": header_ctx,
         **header_ctx,
     }
 
@@ -121,13 +122,13 @@ def _recent_awards(character, limit=5):
             ],
         )
         .prefetch_related(Prefetch("lines", queryset=LedgerLine.objects.select_related("item")))
-        .order_by("-date", "-id")[:limit]
+        .order_by("-created", "-id")[:limit]
     )
 
     downtime_entries = DowntimePointEntry.objects.filter(
         character=character,
         kind=DowntimePointEntry.Kind.AWARD,
-    ).order_by("-date", "-id")[:limit]
+    ).order_by("-created", "-id")[:limit]
 
     awards = []
     for entry in ledger_entries:
@@ -164,8 +165,8 @@ def _recent_awards(character, limit=5):
             }
         )
 
-    # Sort by (date, created, pk) descending; newest first.
-    awards.sort(key=lambda a: (a["date"], a["created"], a["pk"]), reverse=True)
+    # Sort by (created, pk) descending; newest first.
+    awards.sort(key=lambda a: (a["created"], a["pk"]), reverse=True)
 
     return awards[:limit]
 

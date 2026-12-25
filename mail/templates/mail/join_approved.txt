@@ -1,5 +1,5 @@
 {% autoescape off %}
-A club admin approved your request to join {{ club.name }} on Downtime Market.
+{% if by_admin %}A club admin approved your request to join {{ club.name }} on Downtime Market.{% else %}You joined {{ club.name }} on Downtime Market.{% endif %}
 {{ club_url }}
 
 ---

@@ -14,6 +14,7 @@ NAMES = {
     "give": True,
     "rewards": True,
     "plan_rewards": True,
+    "new_reward_action": True,
     "unplan_reward": True,
 }
 
@@ -41,6 +42,7 @@ def test_all_names_registered():
             "give",
             "rewards",
             "plan_rewards",
+            "new_reward_action",
             "unplan_reward",
         }
     ],

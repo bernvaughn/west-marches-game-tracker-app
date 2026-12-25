@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static play_sessions_tags %}
 
 {% block title %}Confirm Your RSVP{% endblock %}
 
@@ -20,8 +20,8 @@
             <p>Please sign out and use the link from your own email, or contact a club admin.</p>
 
           {% elif error == "session_cancelled" %}
-            <h1>Session Cancelled</h1>
-            <p>This session has been cancelled.</p>
+            <h1>Session Canceled</h1>
+            <p>This session has been canceled.</p>
 
           {% elif error == "session_started" %}
             <h1>Session Already Started</h1>
@@ -38,7 +38,7 @@
             <div class="card mt-3">
               <div class="card-body">
                 <p class="mb-0"><strong>Session:</strong> {{ session.title }}</p>
-                <p class="mt-2 mb-0"><strong>Date:</strong> {{ session.starts_at|date:"l, j M Y" }} at {{ session.starts_at|time:"g:i A" }} ({{ club.timezone }})</p>
+                <p class="mt-2 mb-0"><strong>Date:</strong> {{ session.starts_at|session_date:club }} at {{ session.starts_at|session_time:club }}</p>
                 <p class="mt-2 mb-0"><strong>Member:</strong> {{ member.user.display_name|default:member.user.email }}</p>
                 {% if character %}
                   <p class="mt-2 mb-0"><strong>Character on the link:</strong> {{ character.name }}</p>
@@ -52,7 +52,7 @@
                     <span class="fw-bold text-danger">No</span>
                   {% endif %}
                 </p>
-                <p class="mt-2 mb-0"><strong>Confirmed:</strong> {{ current_rsvp.answered_at|date }} at {{ current_rsvp.answered_at|time:"g:i A" }}</p>
+                <p class="mt-2 mb-0"><strong>Confirmed:</strong> {{ current_rsvp.answered_at|session_date:club }} at {{ current_rsvp.answered_at|session_time:club }}</p>
               </div>
             </div>
 
@@ -63,7 +63,7 @@
             <div class="card mt-3">
               <div class="card-body">
                 <p class="mb-0"><strong>Session:</strong> {{ session.title }}</p>
-                <p class="mt-2 mb-0"><strong>Date:</strong> {{ session.starts_at|date:"l, j M Y" }} at {{ session.starts_at|time:"g:i A" }} ({{ club.timezone }})</p>
+                <p class="mt-2 mb-0"><strong>Date:</strong> {{ session.starts_at|session_date:club }} at {{ session.starts_at|session_time:club }}</p>
                 <p class="mt-2 mb-0"><strong>Member:</strong> {{ member.user.display_name|default:member.user.email }}</p>
                 {% if character %}
                   <p class="mt-2 mb-0"><strong>Character on the link:</strong> {{ character.name }}</p>
@@ -86,7 +86,7 @@
                     {% else %}
                       <span class="fw-bold text-danger">No</span>
                     {% endif %}
-                    (answered {{ current_rsvp.answered_at|date }} at {{ current_rsvp.answered_at|time:"g:i A" }})
+                    (answered {{ current_rsvp.answered_at|session_date:club }} at {{ current_rsvp.answered_at|session_time:club }})
                   </p>
                 {% else %}
                   <p class="mt-2 mb-0 text-muted">No previous RSVP for this session.</p>

@@ -21,7 +21,7 @@ from accounts.mixins import (
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.plan_limits import plan_allows
 from core.whats_new import badge, local_day, opened_on, since_day
-from downtime import services
+from downtime import saving, services
 from downtime.adventure.awards import action_awards, load_entries, load_trees
 from downtime.adventure.gates import held_tag_ids
 from downtime.models import AdventureRun, DowntimeAction, DowntimeResult
@@ -84,6 +84,8 @@ def _spin_again(request, res, owner, balance):
     if not action.is_live_on(timezone.localdate()):
         return None
     if not action.plain_entries().exists() or balance < action.cost:
+        return None
+    if services.starts_left_this_week(character, action) == 0:
         return None
     return {
         "cost": action.cost,
@@ -227,10 +229,14 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             qs = qs.filter(cond)
 
         # Actions with plain entries come first, then adventure-only actions.
-        listed = list(qs)
-        actions = [a for a in listed if a.has_plain_entry] + [
-            a for a in listed if not a.has_plain_entry
-        ]
+        sort_cost = request.GET.get("sort") == "cost"
+        if sort_cost:
+            actions = list(qs.order_by("-cost", "name", "pk"))
+        else:
+            listed = list(qs)
+            actions = [a for a in listed if a.has_plain_entry] + [
+                a for a in listed if not a.has_plain_entry
+            ]
 
         # Both or neither type ticked shows everything.
         if len(set(types)) == 1:
@@ -244,11 +250,23 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             tree = load_trees(actions, entries_by_outcome)
             tag_ids = held_tag_ids(holdings) if tree.has_tag_gate else None
         block_reason = life.act_block_reason(character)
+        week_counts = services.starts_this_week(character, actions) if character else {}
+        continuing = set()
+        if character and week_counts:
+            continuing = set(
+                AdventureRun.objects.filter(
+                    character=character,
+                    result_id=None,
+                    action_id__in=[a.pk for a in actions if a.pk in week_counts],
+                ).values_list("action_id", flat=True)
+            )
 
         club = request.club
         club_today = local_day(club, timezone.now())
         membership = getattr(request, "membership", None)
         since = since_day(membership, club)
+        goal = saving.current_goal(character) if character else None
+        adventures_ok = plan_allows(club, "adventures")
         cards = []
         for action in actions:
             is_live = action.is_live_on(today)
@@ -278,6 +296,12 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
 
             # Determine reason for not being able to take the action
             reason = block_reason
+            left = None
+            if action.pk in week_counts:
+                left = max(action.per_week_limit - week_counts[action.pk], 0)
+            done = left == 0
+            if not reason and done:
+                reason = "Done this week."
             if not reason and balance is not None and balance < action.cost:
                 reason = "Not enough downtime points."
             cards.append(
@@ -285,10 +309,20 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                     "action": action,
                     "rewards": rewards,
                     "reason": reason,
+                    "left_this_week": left,
+                    "done_this_week": done,
+                    "continuing": action.pk in continuing,
                     "awards_summary": awards_summary,
                     "is_adventure": is_adventure,
                     "has_plain": has_plain,
                     "is_live": is_live,
+                    "saving": goal is not None and goal.action_id == action.pk,
+                    "can_save": bool(
+                        character
+                        and not block_reason
+                        and is_live
+                        and (has_plain or (is_adventure and adventures_ok))
+                    ),
                     "whats_new_badge": (
                         badge(opened_on(action, club), action.end_date, since, club_today)
                         if is_live
@@ -310,6 +344,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "avail_now": "now" in avails,
             "avail_upcoming": "upcoming" in avails,
             "has_filters": bool(costs or types or avails),
+            "sort_cost": sort_cost,
             "is_htmx": is_htmx(request),
             "adventures_allowed": plan_allows(request.club, "adventures"),
             "earn_hint": None if is_htmx(request) else _earn_hint(request, character),

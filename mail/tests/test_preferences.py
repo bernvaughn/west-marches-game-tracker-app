@@ -402,6 +402,36 @@ class TestPreferencesPage:
 # =============================================================================
 
 
+class TestNewsletterReminderRow:
+    @pytest.fixture
+    def url(self, club):
+        return reverse("mail:preferences", kwargs={"club_slug": club.slug})
+
+    def test_row_shown_to_gm_and_admin_hidden_from_player(
+        self, client, club, gm_membership, membership, django_user_model, url
+    ):
+        admin = Membership.objects.create(
+            user=django_user_model.objects.create_user("adm@example.com", password="pass12345678"),
+            club=club,
+            is_club_admin=True,
+        )
+        for m in (gm_membership, admin):
+            client.force_login(m.user)
+            assert "Newsletter reminders" in client.get(url).content.decode()
+        client.force_login(membership.user)
+        assert "Newsletter reminders" not in client.get(url).content.decode()
+
+    def test_player_post_is_refused(self, client, membership, url):
+        client.force_login(membership.user)
+        client.post(url, {"kind": "newsletter_reminder"})
+        assert not EmailPreference.objects.filter(kind="newsletter_reminder").exists()
+
+    def test_gm_post_saves(self, client, gm_membership, url):
+        client.force_login(gm_membership.user)
+        client.post(url, {"kind": "newsletter_reminder"})
+        assert wants(gm_membership, "newsletter_reminder") is False
+
+
 class TestUnsubscribeView:
     def test_get_shows_confirm_page_signed_out(self, client, membership):
         """GET shows confirm page, works signed out."""

@@ -38,3 +38,7 @@ class DowntimeConfig(AppConfig):
         from .hooks_inbox import SOURCE
 
         review_inbox.register(SOURCE)
+
+        from .hooks_dashboard import register as register_dashboard
+
+        register_dashboard()

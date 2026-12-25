@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership
-from play_sessions.models import PlaySession
+from play_sessions.models import PlaySession, SessionTable
 from play_tracker.roster import GUEST_ROWS
 from player_characters.models import Character
 
@@ -50,3 +50,22 @@ def test_page_has_eight_characters_four_guest_rows_and_empty_boxes(
     assert "<input" not in tbody
     assert "data-wm-print" in body
     assert "css/print.css" in body
+
+
+@pytest.mark.story("U1462")
+def test_header_holds_title_date_table_and_gm(login, game_master, club, session):
+    table = SessionTable.objects.create(session=session, gm=game_master, name="Dragon Hall")
+    url = reverse("play_tracker:roster", args=[club.slug, session.pk]) + f"?table={table.pk}"
+    body = login(game_master).get(url).content.decode()
+    head = body.split("wm-roster-head")[1].split("</div>")[0]
+    assert "Night" in head
+    assert "Dragon Hall" in head
+    assert "GM: GM" in head
+    assert str(session.starts_at.year) in head
+
+
+@pytest.mark.story("U1462")
+def test_paper_roster_header_is_unchanged(login, game_master, club):
+    body = login(game_master).get(reverse("play_tracker:roster_paper", args=[club.slug]))
+    head = body.content.decode().split("wm-roster-head")[1].split("</div>")[0]
+    assert "wm-page-subtitle" not in head

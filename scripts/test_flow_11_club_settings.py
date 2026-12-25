@@ -140,12 +140,12 @@ def test_player_gets_403_on_settings(club, player, login):
 
 
 @override_settings(MAIL_ENABLED=True, RESEND_API_KEY="")
-def test_contact_email_save_invalid_clear(club, club_admin, login):
+def test_contact_email_save_invalid_remove(club, club_admin, login):
     client = _club_admin_client(club, club_admin, login)
     url = reverse(CONTACT_PATH_NAME, args=[club.slug])
 
     # Valid address: saved, rendered plainly (no raw template braces).
-    r = client.post(url, {"contact_email": VALID_EMAIL})
+    r = client.post(url, {"contact_email": VALID_EMAIL}, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
     content = r.content.decode()
     assert "Contact email saved." in content
@@ -159,14 +159,19 @@ def test_contact_email_save_invalid_clear(club, club_admin, login):
     assert soup.find("input", id="id_contact_email").get("value") == VALID_EMAIL
 
     # Invalid address: 400 with the server error text.
-    r = client.post(url, {"contact_email": INVALID_EMAIL})
+    r = client.post(url, {"contact_email": INVALID_EMAIL}, HTTP_HX_REQUEST="true")
     assert r.status_code == 400
     assert "Enter a valid email address." in r.content.decode()
 
-    # Blank: cleared.
-    r = client.post(url, {"contact_email": ""})
+    # Blank save is refused and changes nothing.
+    r = client.post(url, {"contact_email": ""}, HTTP_HX_REQUEST="true")
+    assert r.status_code == 400
+    assert "Enter an email, or use Remove." in r.content.decode()
+
+    # Remove clears it.
+    r = client.post(url, {"action": "remove"}, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
-    assert "Contact email cleared." in r.content.decode()
+    assert "Contact email removed." in r.content.decode()
     assert _parse(r.content).find("input", id="id_contact_email").get("value") == ""
 
 
@@ -209,7 +214,7 @@ def _kind_card(soup: BeautifulSoup, label: str):
     ("kind", "label"),
     [
         ("reminder", "Session reminders"),
-        ("notice", "Session notices (cancelled/changed)"),
+        ("notice", "Session notices (canceled/changed)"),
         ("newsletter", "Newsletter"),
     ],
 )
@@ -221,7 +226,7 @@ def test_preferences_toggle_flips_and_survives_reload(club, player, login, kind,
     assert r.status_code == 200
     soup = _parse(r.content)
     assert _kind_card(soup, "Session reminders") is not None
-    assert _kind_card(soup, "Session notices (cancelled/changed)") is not None
+    assert _kind_card(soup, "Session notices (canceled/changed)") is not None
 
     for enabled, badge, action in (("off", "Off", "disabled"), ("on", "On", "enabled")):
         r = client.post(url, {"kind": kind, "enabled": enabled}, follow=True)

@@ -7,6 +7,7 @@ import pytest
 from character_build.models import CharacterChoice
 from character_build.tests import effect_factories as factories
 from character_build.tests.test_deck_hand import (
+    _field,
     _pick_url,
     _u,
     one_pick,  # noqa: F401
@@ -135,10 +136,10 @@ def test_pick_with_parts_shows_live_status(
             status = page.locator("#hand-status")
             expect(status).to_have_attribute("aria-live", "polite")
             _card(page, "Ability Score Improvement").click()
-            expect(page.get_by_label("Part 1 of 2")).to_be_visible()
+            expect(page.get_by_label("First +1")).to_be_visible()
             expect(status).to_have_text("Choose both parts to see the result")
-            page.get_by_label("Part 1 of 2").select_option("strength")
-            page.get_by_label("Part 2 of 2").select_option("dexterity")
+            page.get_by_label("First +1").select_option("strength")
+            page.get_by_label("Second +1").select_option("dexterity")
             expect(status).to_contain_text("Strength 18 (+4) to 19 (+4)")
         finally:
             browser.close()
@@ -190,3 +191,61 @@ def test_long_name_no_sideways_scroll_and_big_controls(
         finally:
             browser.close()
     assert CharacterChoice.objects.get().option.name == long_name
+
+
+@pytest.mark.story("U1063")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_pick_change_on_done_card(
+    width,
+    transactional_db,
+    live_server,
+    club,
+    character,
+    player,
+    login,
+    one_pick,  # noqa: F811
+):
+    from playwright.sync_api import expect, sync_playwright
+
+    # Save one pick so the card is done, then open it in change mode.
+    client = login(player)
+    client.post(_pick_url(club, character, one_pick), {_field(one_pick): "history"})
+    assert CharacterChoice.objects.get().skill == "history"
+
+    session_id = client.cookies["sessionid"].value
+    console_errors = []
+    bad_responses = []
+    pick_path = _pick_url(club, character, one_pick)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        page.on(
+            "console",
+            lambda message: (
+                console_errors.append(message.text) if message.type == "error" else None
+            ),
+        )
+        page.on(
+            "response",
+            lambda response: (
+                bad_responses.append(response.status) if response.status >= 400 else None
+            ),
+        )
+        try:
+            page.goto(live_server.url + pick_path + "?change=1")
+            # Tap another option: the live preview POST must answer 200.
+            with page.expect_response(
+                lambda r: r.request.method == "POST" and r.url.split("?")[0].endswith(pick_path)
+            ) as info:
+                _card(page, "Athletics").click()
+            assert info.value.status == 200
+            button = page.locator("[data-hand-submit]")
+            expect(button).to_be_enabled()
+        finally:
+            browser.close()
+    assert not console_errors
+    assert not bad_responses
+    # Nothing is saved until Confirm.
+    assert CharacterChoice.objects.get().skill == "history"

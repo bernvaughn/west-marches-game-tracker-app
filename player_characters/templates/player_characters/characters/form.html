@@ -26,6 +26,7 @@
         {% if "species" in form.custom_fields %}{% include "components/badge.html" with text="custom" status="warning" %}{% endif %}
         {% if form.size %}{{ form.size.as_field_group }}{% endif %}
         {% include "player_characters/characters/_field_current.html" with field=form.background current=current.background %}
+        {% if form.background_summaries %}{{ form.background_summaries|json_script:"guided-option-summaries" }}<div class="form-text mt-0 mb-3" id="id_background_summary" aria-live="polite" data-option-summary="id_background"></div>{% endif %}
         {{ form.background_freetext.as_field_group }}
         {% include "player_characters/characters/_other_flag.html" with field_name="background" %}
         {% if "background" in form.custom_fields %}{% include "components/badge.html" with text="custom" status="warning" %}{% endif %}
@@ -43,7 +44,7 @@
           <span class="form-text">Preview</span>
         </div>
         <fieldset class="mb-3">
-          <legend class="small fw-semibold">Portrait colour</legend>
+          <legend class="small fw-semibold">Portrait color</legend>
           <div class="wm-portrait-colors">{% for radio in form.portrait_color %}<label class="wm-portrait-swatch" for="{{ radio.id_for_label }}">{{ radio.tag }}<span class="wm-portrait wm-portrait--sm wm-portrait--{{ radio.data.value }}" aria-hidden="true"></span>{{ radio.choice_label }}</label>{% endfor %}</div>
         </fieldset>
         <fieldset>
@@ -97,7 +98,7 @@
           {% include "player_characters/characters/_field_current.html" with field=form.max_hp current=current.max_hp %}
           <div>
             {% include "player_characters/characters/_edit_xp_total.html" with xp=character.xp only %}
-            {% if character.owner.user_id == request.user.id and not character|act_block_reason %}
+            {% if character|can_adjust_xp:request.user %}
             {% url 'characters:xp_adjust' club.slug character.pk as adjust_url %}
             <a class="btn btn-sm btn-outline-primary" href="{{ adjust_url }}"
               hx-get="{{ adjust_url }}?next={{ request.path|urlencode }}" hx-target="#app-modal .modal-content"
@@ -135,4 +136,5 @@
   </article>
 </form>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>
+<script src="{% static 'js/guided_option_summary.js' %}" defer></script>{% endblock %}

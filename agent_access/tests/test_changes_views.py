@@ -167,10 +167,13 @@ def test_detail_unknown_kind_shows_payload(club_admin, club, login, make_fake_ch
 
 
 @pytest.mark.django_db
-def test_detail_gm_403(game_master, club, login, make_fake_change):
-    """Game master gets 403 on the detail page."""
+def test_detail_gm_403(club, login, make_fake_change):
+    """A game master who did not propose the change gets 403 on the detail page."""
+    from conftest import _member
+
+    other_gm = _member(club, "gm2@example.com", "GM Two", is_game_master=True)
     change = make_fake_change()
-    client = login(game_master)
+    client = login(other_gm)
     url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
     response = client.get(url)
     assert response.status_code == 403

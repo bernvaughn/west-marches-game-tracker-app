@@ -9,7 +9,7 @@
     {% if spent is not None %}Points spent: {{ spent }} of {{ budget }}. Points left: {{ left }}.{% else %}You have {{ budget }} points. A score of 8 costs 0, and 15 costs 9. Preview shows what you spent.{% endif %}
   </p>
   {% endif %}
-  <div class="row g-2">
+  <div class="row g-2"{% if method == "roll" or method == "array" %} data-wm-score-counts{% endif %}>
     {% for field in form %}
     {% if field.name != "note" %}
     <div class="col-6 col-md-4">{{ field.as_field_group }}</div>

@@ -16,19 +16,21 @@
     <p>{{ APP_NAME }} keeps your club's characters, shops and quests in one place.</p>
     {% if member_count >= 3 %}<p>{{ member_count }} people play in this club.</p>{% endif %}
     {% if state == "signed_out" %}
+    {% if sent_to %}<div class="alert alert-info" role="status"><strong>Check your email.</strong> We sent an email to {{ sent_to }}. Open it to go on.</div>{% endif %}
     <p>Make an account, or sign in if you already have one.</p>
     <div class="wm-form-actions">
       <a class="btn btn-primary w-100" href="{% url 'join_new_account' token=link.token %}">Make an account</a>
       <a class="btn btn-outline-primary w-100" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a>
     </div>
-    <p class="text-muted small">A club admin approves requests. You get an email.</p>
+    <p class="text-muted small">{% if auto %}You can join right away after you confirm your email.{% else %}A club admin approves requests. You get an email.{% endif %}</p>
+    <p class="text-muted small">Already asked? <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to see your request.</p>
     {% elif state == "member" %}
     <div class="alert alert-info" role="status">You are already in this club.</div>
     <p><a href="{% url 'club_home' join_club.slug %}">Open {{ join_club.name }}</a></p>
     {% elif state == "confirm" %}
     <div class="alert alert-info" role="status">
       <strong>Check your email.</strong>
-      We sent a link to {{ request.user.email }}. Open it to send your request to a club admin.
+      We sent a link to {{ request.user.email }}. {% if auto %}Open it to join the club.{% else %}Open it to send your request to a club admin.{% endif %}
     </div>
     <form method="post" action="{% url 'join_resend' token=link.token %}" class="wm-form">
       {% csrf_token %}
@@ -48,7 +50,7 @@
       {% csrf_token %}
       <div class="wm-form-actions"><button type="submit" class="btn btn-primary w-100">Ask to join</button></div>
     </form>
-    <p class="text-muted small">A club admin approves requests. You get an email.</p>
+    <p class="text-muted small">{% if auto %}You join right away.{% else %}A club admin approves requests. You get an email.{% endif %}</p>
     {% endif %}
   {% endif %}
 </div>

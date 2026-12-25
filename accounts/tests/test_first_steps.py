@@ -1,12 +1,16 @@
 from datetime import UTC, datetime
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.first_steps import STEPS, all_done, step_rows
 from accounts.models import ClubInviteLink, JoinRequest, Membership, WhitelistEntry
 from downtime.models import DowntimeAction
-from play_sessions.models import PlaySession
+from goals.models import ClubGoal
+from map.models import HexMap, Location
+from play_sessions.models import PlaySession, Rumour
+from quests.models import Quest
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U1051")]
 
@@ -83,7 +87,28 @@ def test_query_budget(club, club_admin, django_assert_max_num_queries):
         step_rows(club)
 
 
-@pytest.mark.story("U1064")
-def test_starter_action_alone_is_not_done(club, club_admin):
+@pytest.mark.story("U1410")
+def test_starter_action_alone_is_done(club, club_admin):
     DowntimeAction.objects.create(club=club, name="Odd Jobs", is_starter=True)
-    assert not done(club)["downtime"]
+    assert done(club)["downtime"]
+
+
+@pytest.mark.story("U1410")
+def test_downtime_step_label_and_link(club, club_admin):
+    row = {r["key"]: r for r in step_rows(club)}["downtime"]
+    assert row["label"] == "Check your downtime actions"
+    assert row["url"] == reverse("downtime:actions", args=[club.slug])
+
+
+@pytest.mark.story("U1421")
+def test_starter_step_counts_the_general_store(club, club_admin):
+    from accounts.starter_content import seed_starter_content
+    from shops.models import Shop
+
+    seed_starter_content(club)
+    for model in (Rumour, DowntimeAction, ClubGoal, Quest, HexMap, Location):
+        model.objects.update(is_starter=False)
+    shop = Shop.objects.create(club=club, name="General Store", is_starter=True)
+    assert done(club)["starter"] is False
+    Shop.objects.filter(pk=shop.pk).update(is_starter=False)
+    assert done(club)["starter"] is True

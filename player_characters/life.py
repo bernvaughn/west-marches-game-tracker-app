@@ -9,7 +9,8 @@ Inventory lock:
 - ``InventoryLocked(LifeError)`` carries ``.url``
 - ``require_unlocked(character)`` raises ``InventoryLocked`` when locked
 - ``buy_block_reason`` / ``sell_block_reason`` call the lock after life-state
-  reasons
+  reasons. Dead and archived characters cannot sell; ``mark_dead`` and
+  ``archive`` close the stall and clear junk marks
 - ``act_block_reason`` / ``can_act`` stay life-only so claims, map, choices
   and downtime remain unlocked
 """
@@ -129,8 +130,9 @@ def sell_block_reason(character):
     """Return a user-facing reason why the character cannot sell, or '' if allowed."""
     if character is None:
         return ""
-    if character.is_archived:
-        return f"{character.name} is archived"
+    reason = _life_block_reason(character)
+    if reason:
+        return reason
     return inventory_lock_reason(character)
 
 
@@ -147,7 +149,7 @@ def can_buy(character):
 
 
 def can_sell(character):
-    """Can this character sell? Not archived, and starting items claimed."""
+    """Can this character sell? Living, not archived, and starting items claimed."""
     if character is None:
         return False
     return not sell_block_reason(character)
@@ -177,11 +179,12 @@ def require_can_buy(character):
 
 
 def require_can_sell(character):
-    """Raise ``LifeError`` if archived, ``InventoryLocked`` if locked."""
+    """Raise ``LifeError`` if archived or dead, ``InventoryLocked`` if locked."""
     if character is None:
         return
-    if character.is_archived:
-        raise LifeError(f"{character.name} is archived")
+    reason = _life_block_reason(character)
+    if reason:
+        raise LifeError(reason)
     require_unlocked(character)
 
 
@@ -197,7 +200,7 @@ def require_can_act(character):
 # ---------------------------------------------------------------------------
 
 
-def _apply(character, *, kind, by, note, date, _check, **changes):
+def _apply(character, *, kind, by, note, date, _check, clear_junk=False, **changes):
     """Apply `changes` to the locked row, write one history row, refresh `character`.
 
     The caller's instance is updated in place, so it is current after the call.
@@ -208,6 +211,8 @@ def _apply(character, *, kind, by, note, date, _check, **changes):
         for field, value in changes.items():
             setattr(locked, field, value)
         locked.save(update_fields=list(changes))
+        if clear_junk:
+            locked.junk_marks.all().delete()
         history = CharacterStatusChange.objects.create(
             character=locked,
             kind=kind,
@@ -232,16 +237,31 @@ def mark_dead(character, *, by, died_on=None, note=""):
         if c.is_dead:
             raise LifeError(f"{c.name} is already dead")
 
-    return _apply(
-        character,
-        kind=CharacterStatusChange.Kind.DIED,
-        by=by,
-        note=note,
-        date=died_on,
-        _check=check,
-        died_on=died_on,
-        death_note=note,
-    )
+    with transaction.atomic():
+        change = _apply(
+            character,
+            kind=CharacterStatusChange.Kind.DIED,
+            by=by,
+            note=note,
+            date=died_on,
+            _check=check,
+            clear_junk=True,
+            died_on=died_on,
+            death_note=note,
+            shop_open=False,
+        )
+        if character.owner_id and (by is None or by.pk != character.owner_id):
+            from player_items.notices import notify_decision
+
+            actor = str(by) if by is not None else "A game master"
+            text = (
+                f"{actor} marked {character.name} as dead on {date_format(died_on, 'DATE_FORMAT')}."
+            )
+            if note:
+                text += f" Note: {note.rstrip('.')}."
+            text += f" Coins and gear stay with {character.name} until a game master moves them."
+            notify_decision(character.owner, character, text)
+    return change
 
 
 def undo_death(character, *, by, note=""):
@@ -279,6 +299,7 @@ def archive(character, *, by, note=""):
         note=note,
         date=timezone.localdate(),
         _check=check,
+        clear_junk=True,
         archived_at=timezone.now(),
         shop_open=False,
     )

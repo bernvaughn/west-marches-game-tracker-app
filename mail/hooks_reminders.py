@@ -3,13 +3,17 @@
 Registers the admin nav entry, signal receivers, and ensures the job is registered.
 """
 
+import hashlib
+
 from django.conf import settings
 from django.db.models.signals import post_save, pre_save
+from django.utils import timezone
 
 from accounts.apps import is_admin
 from accounts.features import feature_enabled
 from accounts.navigation import register as nav_register
 from accounts.ratelimit import check_fixed_window
+from mail.builders_sessions import OldSession
 
 
 def _nav_check(request):
@@ -54,15 +58,21 @@ def _capture_old_session_state(sender, instance, **kwargs):
         # New instance, nothing to capture
         instance._mail_old_cancelled = False
         instance._mail_old_starts_at = None
+        instance._mail_old_ends_at = None
+        instance._mail_old_location = ""
         return
 
     try:
         old = sender.objects.get(pk=instance.pk)
         instance._mail_old_cancelled = old.cancelled
         instance._mail_old_starts_at = old.starts_at
+        instance._mail_old_ends_at = old.ends_at
+        instance._mail_old_location = old.location
     except sender.DoesNotExist:
         instance._mail_old_cancelled = False
         instance._mail_old_starts_at = None
+        instance._mail_old_ends_at = None
+        instance._mail_old_location = ""
 
 
 def _send_session_notices(sender, instance, created, **kwargs):
@@ -77,15 +87,22 @@ def _send_session_notices(sender, instance, created, **kwargs):
 
     old_cancelled = getattr(instance, "_mail_old_cancelled", False)
     old_starts_at = getattr(instance, "_mail_old_starts_at", None)
+    old = OldSession(
+        starts_at=old_starts_at,
+        ends_at=getattr(instance, "_mail_old_ends_at", None),
+        location=getattr(instance, "_mail_old_location", ""),
+    )
 
     # Cancelled: False -> True
     if not old_cancelled and instance.cancelled:
         _send_cancel_notices(instance)
 
-    # Changed start time (not cancelled)
-    elif (
-        not instance.cancelled and old_starts_at is not None and instance.starts_at != old_starts_at
-    ):
+    # Cancelled: True -> False
+    elif old_cancelled and not instance.cancelled:
+        _send_back_on_notices(instance)
+
+    # Changed start, end or location (not cancelled)
+    elif not instance.cancelled and old_starts_at is not None and _changed(instance, old):
         allowed, _, _ = check_fixed_window(
             "session_change_notice",
             f"{club.id}:{instance.id}",
@@ -95,9 +112,21 @@ def _send_session_notices(sender, instance, created, **kwargs):
         if not allowed:
             instance._mail_change_notice_skipped = True
             return
-        _send_change_notices(instance, old_starts_at, instance.starts_at)
+        _send_change_notices(instance, old)
 
-    # No notice on un-cancel or non-time changes
+    # No notice on a change of title or notes
+
+
+def _changed(session, old) -> bool:
+    """True if the start, end or location changed and the session was not past both times."""
+    if (
+        session.starts_at == old.starts_at
+        and session.ends_at == old.ends_at
+        and (session.location or "").strip() == (old.location or "").strip()
+    ):
+        return False
+    now = timezone.now()
+    return not (old.starts_at <= now and session.starts_at <= now)
 
 
 def change_notice_skipped(session) -> bool:
@@ -106,60 +135,41 @@ def change_notice_skipped(session) -> bool:
 
 
 def _send_cancel_notices(session):
-    """Send session_cancelled notices to reminder recipients + yes RSVPs."""
+    """Send session_cancelled notices respecting notice opt-out and No answers."""
+    from accounts.models import Membership
     from mail.builders_sessions import build_cancelled
-    from mail.models import EmailMessage, NoticeSent
+    from mail.models import EmailMessage, EmailPreference, NoticeSent
+    from mail.reminders import _is_opted_out, _member_said_no
     from mail.service import queue_email
-    from play_sessions.models import PlayerRSVP
 
     club = session.club
-    key_prefix = f"{session.id}:"
 
-    # Get users who were sent a reminder for this session
-    reminder_users = NoticeSent.objects.filter(
-        kind=NoticeSent.Kind.REMINDER, key__startswith=key_prefix
-    ).values_list("user_id", flat=True)
+    # Same eligibility as reminders: every member unless they answered "no"
+    memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
-    # Get users with a "yes" RSVP (per-player answers)
-    yes_rsvp_user_ids = (
-        PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES)
-        .select_related("member__user")
-        .values_list("member__user_id", flat=True)
-    )
+    for membership in memberships:
+        # Skip if the member said no
+        if _member_said_no(membership, session):
+            continue
 
-    # Combine and deduplicate
-    target_user_ids = set(reminder_users) | set(yes_rsvp_user_ids)
-    from accounts.models import Membership
+        # Skip if opted out of notices
+        if _is_opted_out(membership, EmailPreference.Kind.NOTICE):
+            continue
 
-    target_user_ids -= set(
-        Membership.objects.filter(club=club, deactivated_at__isnull=False).values_list(
-            "user_id", flat=True
-        )
-    )
+        user = membership.user
 
-    subject, text, html = build_cancelled(club, session)
-
-    for user_id in target_user_ids:
         # Check dedupe for cancel
         cancel_key = f"{session.id}"
         if NoticeSent.objects.filter(
-            kind=NoticeSent.Kind.CANCEL, key=cancel_key, user_id=user_id
+            kind=NoticeSent.Kind.CANCEL, key=cancel_key, user=user
         ).exists():
-            continue
-
-        # Get user for email
-        from django.contrib.auth import get_user_model
-
-        User = get_user_model()
-        try:
-            user = User.objects.get(pk=user_id)
-        except User.DoesNotExist:
             continue
 
         # Check if email is suppressed
         if _is_suppressed(user.email):
             continue
 
+        subject, text, html = build_cancelled(club, session, membership=membership)
         result = queue_email(
             kind=EmailMessage.Kind.CANCEL,
             to=user.email,
@@ -178,7 +188,48 @@ def _send_cancel_notices(session):
             )
 
 
-def _send_change_notices(session, old_start, new_start):
+def _send_back_on_notices(session):
+    """Email the people who got the cancel email that the session is back on.
+
+    Deletes the session's cancel records, so a later cancel emails again.
+    """
+    from accounts.models import Membership
+    from mail.builders_sessions import build_back_on
+    from mail.models import EmailMessage, EmailPreference, NoticeSent
+    from mail.reminders import _is_opted_out, _is_suppressed
+    from mail.service import queue_email
+
+    club = session.club
+    sent = NoticeSent.objects.filter(kind=NoticeSent.Kind.CANCEL, key=f"{session.id}")
+    user_ids = list(sent.values_list("user_id", flat=True))
+    memberships = (
+        Membership.objects.current()
+        .filter(club=club, user_id__in=user_ids)
+        .distinct()
+        .select_related("user")
+    )
+
+    for membership in memberships:
+        if _is_opted_out(membership, EmailPreference.Kind.NOTICE):
+            continue
+        user = membership.user
+        if _is_suppressed(user.email):
+            continue
+        subject, text, html = build_back_on(club, session, membership=membership)
+        queue_email(
+            kind=EmailMessage.Kind.CHANGE,
+            to=user.email,
+            club=club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=user,
+        )
+
+    sent.delete()
+
+
+def _send_change_notices(session, old):
     """Send session_changed notices to reminder-eligible members."""
     from accounts.models import Membership
     from mail.builders_sessions import build_changed
@@ -191,7 +242,10 @@ def _send_change_notices(session, old_start, new_start):
     # Same eligibility as reminders: every member unless they answered "no"
     memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
-    subject, text, html = build_changed(club, session, old_start, new_start)
+    # Dedupe key holds a hash of the new start, end and location
+    ends = session.ends_at.isoformat() if session.ends_at else ""
+    state = f"{session.starts_at.isoformat()}|{ends}|{(session.location or '').strip()}"
+    digest = hashlib.sha256(state.encode()).hexdigest()[:16]
 
     for membership in memberships:
         # Skip if the member said no
@@ -203,8 +257,7 @@ def _send_change_notices(session, old_start, new_start):
             continue
 
         user = membership.user
-        # Dedupe key includes new start time
-        change_key = f"{session.id}:{new_start.isoformat()}"
+        change_key = f"{session.id}:{digest}"
 
         if NoticeSent.objects.filter(
             kind=NoticeSent.Kind.CHANGE, key=change_key, user=user
@@ -214,6 +267,7 @@ def _send_change_notices(session, old_start, new_start):
         if _is_suppressed(user.email):
             continue
 
+        subject, text, html = build_changed(club, session, old, membership=membership)
         result = queue_email(
             kind=EmailMessage.Kind.CHANGE,
             to=user.email,
