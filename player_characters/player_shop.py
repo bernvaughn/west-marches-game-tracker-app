@@ -8,6 +8,7 @@ from items.services import StackedPricingService
 from ledger.services import Line, held_items, item_quantities, record_many
 from player_characters.life import (
     InventoryLocked,
+    LifeError,
     inventory_lock_reason,
     require_can_buy,
     require_can_sell,
@@ -47,7 +48,9 @@ def stall_price(item, units):
 
 def listed_rows(character):
     """Junk the shop offers: min(junk quantity, owned - held). Empty when closed or locked."""
-    if not character.shop_open:
+    if not character.shop_open or character.is_dead or character.is_archived:
+        return []
+    if character.owner and character.owner.deactivated_at is not None:
         return []
     if inventory_lock_reason(character):
         return []
@@ -90,6 +93,8 @@ def buy_from(buyer, seller, item, quantity, actor=None):
             raise PlayerShopError(
                 f"{seller.name}'s shop is closed until the seller claims their starting items."
             ) from None
+        except LifeError:
+            raise PlayerShopError("This shop is closed.") from None
         if buyer.club_id != seller.club_id or item.club_id != seller.club_id:
             raise PlayerShopError("This shop is not in your club.")
         if buyer.owner_id == seller.owner_id:

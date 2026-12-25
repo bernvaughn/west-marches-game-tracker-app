@@ -20,7 +20,7 @@
   <span class="form-text">{{ form.note.help_text }}</span>
   {% if form.note.errors %}<span class="error text-danger d-block" role="alert">{{ form.note.errors|join:" " }}</span>{% endif %}
 </p>
-<p class="wm-sheet-note">The character stops buying but can still sell junk.</p>
+<p class="wm-sheet-note">The character stops buying and selling. Its shop closes.</p>
 {% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

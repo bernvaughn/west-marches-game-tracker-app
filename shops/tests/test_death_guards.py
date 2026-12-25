@@ -146,64 +146,52 @@ def test_archived_buyer_stall_post_refused(club, character, item, other_characte
     assert "is archived" in resp.content.decode()
 
 
-# ------------------------------------------------- dead character can still sell
+# ------------------------------------------------- dead character cannot sell
 
 
-def test_dead_can_sell_service(club, shop, always_open, character, item, player):
+def test_dead_cannot_sell_service(club, shop, always_open, character, item, player):
     _mark_dead(character)
     _award_item(character, item, 3)
-    entry = sell_service(character, shop, item, 2, actor=player)
-    assert entry.kind == "sale"
+    with pytest.raises(Exception) as exc:
+        sell_service(character, shop, item, 2, actor=player)
+    assert "died on" in str(exc.value)
 
 
-def test_dead_can_sell_post(club, shop, always_open, character, item, player, login):
+def test_dead_cannot_sell_post(club, shop, always_open, character, item, player, login):
     _mark_dead(character)
     _award_item(character, item, 3)
-    client = login(player)
-    resp = client.post(
-        sell_url(club, shop, item),
-        {"quantity": 2, "confirmed": "1"},
-    )
-    assert resp.status_code == 302
-    assert LedgerEntry.objects.filter(kind="sale").count() == 1
+    resp = login(player).post(sell_url(club, shop, item), {"quantity": 2, "confirmed": "1"})
+    assert resp.status_code != 500
+    assert LedgerEntry.objects.filter(kind="sale").count() == 0
 
 
-def test_dead_can_sell_many(club, shop, always_open, character, item, player):
+def test_dead_cannot_sell_many(club, shop, always_open, character, item, player):
     _mark_dead(character)
     _award_item(character, item, 3)
-    entries = sell_many(character, shop, [(item, 2)], actor=player)
-    assert len(entries) == 1
+    with pytest.raises(Exception) as exc:
+        sell_many(character, shop, [(item, 2)], actor=player)
+    assert "died on" in str(exc.value)
 
 
-def test_dead_can_set_junk(club, character, item, player):
+def test_dead_cannot_mark_junk(club, character, item, player, login):
     _mark_dead(character)
     _award_item(character, item, 3)
-    from player_characters.junk import set_junk
+    from player_characters.models import JunkMark
 
-    mark = set_junk(character, item, 2, player)
-    assert mark is not None
-    assert mark.quantity == 2
+    url = reverse("characters:junk", args=[club.slug, character.pk, item.pk])
+    login(player).post(url, {"quantity": 2})
+    assert not JunkMark.objects.filter(character=character).exists()
 
 
-def test_dead_can_post_sell_junk(club, shop, always_open, character, item, player, login):
+def test_dead_cannot_open_stall(club, character, player, login):
     _mark_dead(character)
-    _award_item(character, item, 3)
-    from player_characters.junk import set_junk
-
-    set_junk(character, item, 2, player)
-    client = login(player)
-    resp = client.post(
-        sell_junk_url(club, shop),
-        {"item": [item.pk], f"qty_{item.pk}": "1"},
-        HTTP_HX_REQUEST="true",
-    )
-    assert resp.status_code == 204
+    url = reverse("characters:shop_toggle", args=[club.slug, character.pk])
+    login(player).post(url, {"shop_open": "on"})
+    character.refresh_from_db()
+    assert character.shop_open is False
 
 
-# ------------------------------------------------- dead seller's stall pays the dead seller
-
-
-def test_dead_seller_stall_pays_seller(club, character, item, other_character, player, login):
+def test_dead_seller_stall_refuses_buy(club, character, item, other_character, player):
     _mark_dead(character)
     _award_item(character, item, 3)
     character.shop_open = True
@@ -212,14 +200,9 @@ def test_dead_seller_stall_pays_seller(club, character, item, other_character, p
 
     JunkMark.objects.create(character=character, item=item, quantity=3)
     _fund(other_character, 1000)
-    before = LedgerEntry.objects.filter(character=character, kind="player_shop").count()
-    buy_from(other_character, character, item, 1, actor=player)
-    after = LedgerEntry.objects.filter(character=character, kind="player_shop").count()
-    assert after == before + 1
-    entry = (
-        LedgerEntry.objects.filter(character=character, kind="player_shop").order_by("-pk").first()
-    )
-    assert any(line.coins > 0 for line in entry.lines.all())
+    with pytest.raises(Exception) as exc:
+        buy_from(other_character, character, item, 1, actor=player)
+    assert "closed" in str(exc.value)
 
 
 # ------------------------------------------------- archived seller cannot sell
@@ -266,7 +249,7 @@ def test_archived_seller_buy_from_refused(club, character, item, other_character
     _fund(other_character, 1000)
     with pytest.raises(Exception) as exc:
         buy_from(other_character, character, item, 1, actor=player)
-    assert "is archived" in str(exc.value)
+    assert "closed" in str(exc.value)
 
 
 def test_archived_cannot_post_sell(club, shop, always_open, character, item, player, login):

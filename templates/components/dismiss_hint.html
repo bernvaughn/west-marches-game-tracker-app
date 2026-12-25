@@ -1,0 +1,7 @@
+{% comment %}dismiss_hint: a Dismiss button that hides one dashboard hint for the member.
+   Context: key (required), character (optional object), label (default "Dismiss"),
+   target (optional CSS selector, default "closest [data-hint]"), next (optional, default this page).
+   The caller wraps the hint in an element with data-hint. htmx removes it; a plain post redirects to next.
+   Example: {% include "components/dismiss_hint.html" with key="todo:rumours" %}
+   Example: {% include "components/dismiss_hint.html" with key="downtime:points_line" character=character label="Hide" %}
+{% endcomment %}<form method="post" action="{% url 'accounts:dismiss_hint' club.slug %}" class="d-inline" hx-post="{% url 'accounts:dismiss_hint' club.slug %}" hx-target="{{ target|default:'closest [data-hint]' }}" hx-swap="outerHTML">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}">{% if character %}<input type="hidden" name="character" value="{{ character.pk }}">{% endif %}<input type="hidden" name="next" value="{{ next|default:request.get_full_path }}"><button type="submit" class="btn btn-sm btn-outline-secondary">{{ label|default:"Dismiss" }}</button></form>
