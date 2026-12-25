@@ -9,7 +9,7 @@ from mail.builders import render_email
 from mail.models import QueueResult
 from mail.tests.wording import assert_same_words, first_line
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1533")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1534")]
 
 
 @pytest.fixture

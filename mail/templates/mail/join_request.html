@@ -1,0 +1,7 @@
+{% extends "mail/base.html" %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">{{ asker_name }}{% if asker_email != asker_name %} ({{ asker_email }}){% endif %} asked to join {{ club.name }} on Downtime Market. Approve or decline the request on the Invites page.</p>
+
+{% include "mail/email/_button.html" with href=requests_url label="See who is waiting" %}
+{% endblock %}

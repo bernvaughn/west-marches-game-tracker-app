@@ -969,3 +969,18 @@ def test_club_home_query_count_fixed(client, club, game_master):
         )
     after = count()
     assert len(after) == one, [q["sql"][:150] for q in after[-12:]]
+
+
+@pytest.mark.story("U1360")
+def test_home_shows_people_waiting_to_join_to_the_admin_only(club, club_admin, game_master, login):
+    from accounts import invites
+
+    link = invites.create_link(club, created_by=club_admin)
+    asker = User.objects.create_user("asker@example.com", password="pw", display_name="Asker")
+    invites.request_to_join(link, asker)
+    waiting = reverse("invites:requests", args=[club.slug])
+    home = reverse("club_home", args=[club.slug])
+    html = login(club_admin).get(home).content.decode()
+    assert "People waiting to join" in html
+    assert waiting in html
+    assert "People waiting to join" not in login(game_master).get(home).content.decode()

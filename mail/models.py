@@ -40,6 +40,7 @@ class EmailMessage(models.Model):
         JOIN_CONFIRM = "join_confirm", "Join email confirm"
         JOIN_APPROVED = "join_approved", "Join approved"
         JOIN_EXISTING = "join_existing", "Join, account exists"
+        JOIN_REQUEST = "join_request", "Join request"
 
     club = models.ForeignKey(
         "accounts.Club",
