@@ -565,6 +565,7 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "accounts:member_archive_characters": "Needs a member who left; no demo member has.",
     "rewards:reward_moment": "Needs a notice linked to a reward grant; the dashboard shows it.",
     "spell_admin:turn_off": "POST only.",
     "spell_admin:turn_on": "POST only.",
