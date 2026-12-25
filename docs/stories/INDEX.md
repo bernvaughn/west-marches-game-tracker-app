@@ -1283,6 +1283,10 @@ Next round: 299
 | U1277 | Costly starter actions pay more per point | [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md) |
 | U1278 | Each Bricked-Up Door choice shows four different loot hints | [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md) |
 | U1279 | The Bricked-Up Door is once a week, and the new actions are on the starter review page | [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md) |
+| U1280 | Session income shows as its own source on the Economy page | [round-256-economy-advice.md](round-256-economy-advice.md) |
+| U1281 | The Economy page says when downtime pays players over twice what sessions pay | [round-256-economy-advice.md](round-256-economy-advice.md) |
+| U1282 | The Economy page says when players spend under a quarter of the coins they earn | [round-256-economy-advice.md](round-256-economy-advice.md) |
+| U1283 | No advice shows with under two weeks of data | [round-256-economy-advice.md](round-256-economy-advice.md) |
 | U1285 | The goal percent counts the value of what is given | [round-257-goal-percent.md](round-257-goal-percent.md) |
 | U1286 | Every screen shows the same percent | [round-257-goal-percent.md](round-257-goal-percent.md) |
 | U1287 | The coin need reads in plain text | [round-257-goal-percent.md](round-257-goal-percent.md) |
@@ -1619,6 +1623,7 @@ Next round: 299
 - [round-253-common-magic-items.md](round-253-common-magic-items.md): Round 253: Common magic items in a new club (2026-12-24)
 - [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
 - [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md): Round 255: costly starter actions (2026-12-25)
+- [round-256-economy-advice.md](round-256-economy-advice.md): Round 256: The Economy page gives advice (2026-12-24)
 - [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
 - [round-258-goal-finished.md](round-258-goal-finished.md): Round 258: A finished club goal is a club moment (2026-12-25)
 - [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md): Round 259: Make a new action from the goal page (2026-12-25)
