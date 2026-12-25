@@ -189,7 +189,7 @@ def test_detail_cancelled_badge_shows(client, club_and_session):
     client.force_login(user)
     url = reverse("play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk})
     response = client.get(url)
-    assert b"Cancelled" in response.content
+    assert b"Canceled" in response.content
     assert b"danger" in response.content  # badge status
 
 

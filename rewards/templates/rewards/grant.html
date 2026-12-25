@@ -5,8 +5,7 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 
 {% block content %}
-{% url 'accounts:message_inbox' club.slug as inbox_url %}
-{% include "components/page_header.html" with title="Reward request" subtitle=character.name back_url=inbox_url|add:inbox_back back_label="Back to the inbox" %}
+{% include "components/page_header.html" with title="Reward request" subtitle=character.name back_url=inbox_url back_label="Back to the inbox" %}
 
 <dl class="wm-definition-list">
   <dt>Asked by</dt><dd>{% member_email asker as m_email %}{% firstof asker.display_name m_email asker %} for {{ character.name }}</dd>

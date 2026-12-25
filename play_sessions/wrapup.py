@@ -50,7 +50,7 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
     With no table, the session's default (club) table is used.
     """
     if session.cancelled:
-        raise WrapupError("Cannot wrap up a cancelled session.")
+        raise WrapupError("Cannot wrap up a canceled session.")
 
     table = table or default_table(session)
     if table.session_id != session.pk:

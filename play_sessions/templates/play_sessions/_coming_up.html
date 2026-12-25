@@ -42,7 +42,7 @@
       {% endif %}
       {% endif %}
       {% if session.cancelled %}
-      {% include "components/badge.html" with status="danger" text="Cancelled" %}
+      {% include "components/badge.html" with status="danger" text="Canceled" %}
       {% if session.cancel_reason %}<span class="small text-muted">{{ session.cancel_reason }}</span>{% endif %}
       {% endif %}
     </li>

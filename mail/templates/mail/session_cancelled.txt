@@ -1,8 +1,8 @@
 {% autoescape off %}
 {% load play_sessions_tags %}
-Session cancelled: {{ session.title }}
+Session canceled: {{ session.title }}
 
-The following session has been cancelled:
+The following session has been canceled:
 {% if session.cancel_reason %}
 Reason: {{ session.cancel_reason }}
 {% endif %}

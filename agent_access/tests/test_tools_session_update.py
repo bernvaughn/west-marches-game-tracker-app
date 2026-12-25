@@ -234,7 +234,7 @@ def test_future_and_cancelled_sessions_are_refused(gm_ctx, session, hero):
     session.starts_at = timezone.now()
     session.cancelled = True
     session.save()
-    with pytest.raises(ToolError, match="cancelled"):
+    with pytest.raises(ToolError, match="canceled"):
         _propose(gm_ctx, session, hero)
 
 

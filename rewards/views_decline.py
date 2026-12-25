@@ -11,7 +11,7 @@ from accounts.models import Message
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_queryset
 
-from . import notices
+from . import hooks_inbox, notices
 from .decline import NOTE_MAX, DeclineError, decline_request
 from .models import RewardRequest
 
@@ -50,7 +50,9 @@ def decline(request, club_slug, pk):
     )
     data = request.POST if request.method == "POST" else request.GET
     status, kind = _back(data)
-    inbox_url = f"{reverse('accounts:message_inbox', args=[club_slug])}?status={status}&kind={kind}"
+    inbox_url = hooks_inbox.back_url(request) or (
+        f"{reverse('accounts:message_inbox', args=[club_slug])}?status={status}&kind={kind}"
+    )
     form = DeclineForm(request.POST if request.method == "POST" else None)
     code = 200
     if request.method == "POST":

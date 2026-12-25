@@ -9,7 +9,7 @@ from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_queryset
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 
-from . import notices
+from . import hooks_inbox, notices
 from .forms_grant import GrantForm
 from .grant import GrantError, grant_request, undo_grant, wrapup_hint
 from .models import RewardGrant, RewardRequest
@@ -31,7 +31,9 @@ def _context(request, reward_request, **extra):
         "character": reward_request.character,
         "asker": reward_request.message.sender.user,
         "session_label": notices.session_label(reward_request),
-        "inbox_back": "?status=open&kind=reward_request",
+        "inbox_url": hooks_inbox.back_url(request)
+        or reverse("accounts:message_inbox", args=[request.club.slug])
+        + "?status=open&kind=reward_request",
         **extra,
     }
 

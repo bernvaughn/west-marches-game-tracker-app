@@ -1,5 +1,7 @@
 import pytest
+from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Membership
 from items.models import Item
@@ -392,3 +394,96 @@ def test_confirm_zero_left_marks_the_gold_unit(login, club, seller, buyer, item)
     assert 'class="wm-coin-unit"' in after
     assert 'title="gold pieces"' in after
     assert coin_plain(after) == "0 gp"
+
+
+# --- Sell in your stall (U1459) ------------------------------------------
+
+
+def stall_item_url(club, character, item):
+    return reverse("characters:stall_item", args=[club.slug, character.pk, item.pk])
+
+
+@pytest.fixture
+def owner_rope(character, item):
+    record(character, "award", [Line(item=item, quantity=5)])
+    return character
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_marks_one_and_redirects(club, login, player, owner_rope, item):
+    resp = login(player).post(stall_item_url(club, owner_rope, item))
+    assert resp.status_code == 302
+    assert resp.url.endswith("?tab=inventory#sheet-stall")
+    assert JunkMark.objects.get(character=owner_rope, item=item).quantity == 1
+    owner_rope.refresh_from_db()
+    assert owner_rope.shop_open is False
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_keeps_existing_mark(club, login, player, owner_rope, item):
+    JunkMark.objects.create(character=owner_rope, item=item, quantity=3)
+    login(player).post(stall_item_url(club, owner_rope, item))
+    assert JunkMark.objects.get(character=owner_rope, item=item).quantity == 3
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_marks_all_of_a_stack(club, login, player, character, item):
+    item.is_stacked = True
+    item.unit_name = "foot"
+    item.save()
+    record(character, "award", [Line(item=item, quantity=7)])
+    login(player).post(stall_item_url(club, character, item))
+    assert JunkMark.objects.get(character=character, item=item).quantity == 7
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_refuses_non_owner(club, login, game_master, owner_rope, item):
+    resp = login(game_master).post(stall_item_url(club, owner_rope, item))
+    assert resp.status_code == 403
+    assert not JunkMark.objects.filter(character=owner_rope).exists()
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_refuses_dead_character(club, login, player, owner_rope, item):
+    owner_rope.died_on = timezone.localdate()
+    owner_rope.save()
+    login(player).post(stall_item_url(club, owner_rope, item))
+    assert not JunkMark.objects.filter(character=owner_rope).exists()
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_refuses_zero_value(club, login, player, owner_rope, item):
+    item.value_cp = 0
+    item.save()
+    login(player).post(stall_item_url(club, owner_rope, item))
+    assert not JunkMark.objects.filter(character=owner_rope).exists()
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_get_is_405(club, login, player, owner_rope, item):
+    assert login(player).get(stall_item_url(club, owner_rope, item)).status_code == 405
+
+
+@pytest.mark.story("U1459")
+def test_inventory_tab_points_to_town(club, login, player, owner_rope):
+    url = reverse("characters:detail", args=[club.slug, owner_rope.pk]) + "?tab=inventory"
+    body = login(player).get(url).content.decode()
+    assert 'id="sheet-stall"' in body
+    assert "Other players find your stall in the" in body
+    assert reverse("shops:index", args=[club.slug]) in body
+
+
+@pytest.mark.story("U1459")
+def test_stall_item_owner_ids_differ_from_user_ids(club, login, item):
+    """Membership ids and user ids must not be mixed up."""
+    user_model = get_user_model()
+    for n in range(5):
+        user_model.objects.create_user(email=f"filler{n}@x.test", password="x")
+    user = user_model.objects.create_user(email="drifter@x.test", password="x")
+    membership = Membership.objects.create(user=user, club=club)
+    hero = Character.objects.create(club=club, owner=membership, name="Drift")
+    record(hero, "award", [Line(item=item, quantity=2)])
+    assert hero.owner_id != user.pk
+    resp = login(user).post(stall_item_url(club, hero, item))
+    assert resp.status_code == 302
+    assert JunkMark.objects.filter(character=hero, item=item).exists()

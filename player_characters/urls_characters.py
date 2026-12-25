@@ -64,6 +64,11 @@ urlpatterns = [
         name="player_consume",
     ),
     path("<int:pk>/items/<int:item_pk>/junk/", character_junk.junk, name="junk"),
+    path(
+        "<int:pk>/items/<int:item_pk>/stall/",
+        character_junk.stall_item,
+        name="stall_item",
+    ),
     path("<int:pk>/items/<int:item_pk>/note/", character_notes.note, name="note"),
     path(
         "<int:pk>/items/<int:item_pk>/favorite/",
