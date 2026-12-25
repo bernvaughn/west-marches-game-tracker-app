@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.first_steps import STEPS, all_done, step_rows
@@ -83,7 +84,14 @@ def test_query_budget(club, club_admin, django_assert_max_num_queries):
         step_rows(club)
 
 
-@pytest.mark.story("U1064")
-def test_starter_action_alone_is_not_done(club, club_admin):
+@pytest.mark.story("U1410")
+def test_starter_action_alone_is_done(club, club_admin):
     DowntimeAction.objects.create(club=club, name="Odd Jobs", is_starter=True)
-    assert not done(club)["downtime"]
+    assert done(club)["downtime"]
+
+
+@pytest.mark.story("U1410")
+def test_downtime_step_label_and_link(club, club_admin):
+    row = {r["key"]: r for r in step_rows(club)}["downtime"]
+    assert row["label"] == "Check your downtime actions"
+    assert row["url"] == reverse("downtime:actions", args=[club.slug])

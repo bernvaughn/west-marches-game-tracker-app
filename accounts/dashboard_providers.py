@@ -126,10 +126,10 @@ class HeaderDashboardProvider(BaseDashboardProvider):
 
     key = "header"
     order = 0
-    template = "accounts/_dashboard_header.html"
+    template = "accounts/_dashboard_header_stats.html"
 
     def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        return build_header_stats(character, club=club)
+        return {**build_header_stats(character, club=club), "character": character}
 
 
 # =============================================================================

@@ -4,7 +4,7 @@
  * Listens for the questCompleted, junkChanged, downtimeSpent and rsvpChanged custom events
  * dispatched on document.body (sent as HX-Trigger headers by the turn-in,
  * sell-junk and downtime-spend change views) and re-fetches the to-do (ready) card
- * partial, swapping its outerHTML. Cards are server-rendered on initial load,
+ * partial, swapping its outerHTML. rsvpChanged also re-fetches the header stats row. Cards are server-rendered on initial load,
  * so they work without JS; auto-refresh is the htmx enhancement.
  */
 (function () {
@@ -12,7 +12,7 @@
     questCompleted: ["ready"],
     junkChanged: ["ready"],
     downtimeSpent: ["ready"],
-    rsvpChanged: ["ready"],
+    rsvpChanged: ["ready", "header"],
   };
 
   function refreshCard(key) {

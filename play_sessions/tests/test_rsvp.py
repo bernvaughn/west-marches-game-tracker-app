@@ -415,7 +415,7 @@ def test_dashboard_rsvp_redirect_has_anchor_and_toast(client, rsvp_setup):
     # The final page should have a toast message (wm-message-toast)
     final_content = response.content.decode()
     assert "wm-message-toast" in final_content
-    assert "Your RSVP has been saved." in final_content
+    assert "Your RSVP is saved. You got 3 downtime points." in final_content
 
 
 def test_dashboard_rsvp_evil_next_with_fragment_ignored(client, rsvp_setup):
@@ -771,7 +771,7 @@ def test_non_htmx_post_with_next_redirects(client, rsvp_setup):
     assert response.status_code == 200
     assert response.redirect_chain[-1][0] == next_url
     content = response.content.decode()
-    assert "Your RSVP has been saved." in content
+    assert "Your RSVP is saved. You got 2 downtime points." in content
 
     rsvp = PlayerRSVP.objects.get(session=session, member=player_membership)
     assert rsvp.answer == "yes"
@@ -977,7 +977,7 @@ def test_htmx_answer_sends_toast_and_rsvp_changed(client, rsvp_setup, target):
     )
     assert response.status_code == 200
     trigger = json.loads(response["HX-Trigger"])
-    assert trigger["toast"]["message"] == "Your RSVP has been saved."
+    assert trigger["toast"]["message"] == "Your RSVP is saved. You got 2 downtime points."
     assert trigger["rsvpChanged"] is True
     assert (b"rsvp-section" in response.content) == (target == "section")
 
