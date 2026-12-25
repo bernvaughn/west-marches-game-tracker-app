@@ -1375,6 +1375,8 @@ Next round: 305
 | U1425 | The time zone list starts with common zones | [round-285-common-time-zones.md](round-285-common-time-zones.md) |
 | U1426 | The time zone list has no odd names | [round-285-common-time-zones.md](round-285-common-time-zones.md) |
 | U1427 | A saved zone that is not listed stays valid | [round-285-common-time-zones.md](round-285-common-time-zones.md) |
+| U1430 | The home answer count matches the Answers card | [round-286-home-answer-count.md](round-286-home-answer-count.md) |
+| U1431 | One shared member set feeds both views | [round-286-home-answer-count.md](round-286-home-answer-count.md) |
 | U1450 | Seat every character on one screen after the draw | [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md) |
 | U1451 | Keep a Maybe answer and warn on early attendance | [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md) |
 | U1452 | The Club table stays out of the way | [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md) |
@@ -1701,6 +1703,7 @@ Next round: 305
 - [round-283-entry-more-options.md](round-283-entry-more-options.md): Round 283: Downtime entry form (2026-12-25)
 - [round-284-general-store-starter.md](round-284-general-store-starter.md): Round 284: The General Store is on the starter review page (2026-12-25)
 - [round-285-common-time-zones.md](round-285-common-time-zones.md): Round 285: Common time zones first (2026-12-25)
+- [round-286-home-answer-count.md](round-286-home-answer-count.md): Round 286: Home answer count matches the session page (2026-12-25)
 - [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md): Round 290: Session day for game masters (2026-12-24)
 - [round-291-skill-effects.md](round-291-skill-effects.md): Round 291: A feat can give all skills, or proficiency or Expertise (2026-12-25)
 - [round-292-setup-hub-still-open.md](round-292-setup-hub-still-open.md): Round 292: The set-up hub lists what is still open (2026-12-24)
