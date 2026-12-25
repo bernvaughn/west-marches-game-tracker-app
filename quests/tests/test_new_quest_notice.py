@@ -10,7 +10,7 @@ from player_items.models import PlayerNotice
 from quests.models import Quest
 from quests.tests.test_manage import _post
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1469")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1513")]
 
 TEXT = "New quest on the board: Test quest."
 
