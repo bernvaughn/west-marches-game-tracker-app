@@ -6,6 +6,9 @@ whose ``base_item`` and ``enchantment`` are set; the ledger stays item plus
 quantity, so nothing downstream changes.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
@@ -414,6 +417,23 @@ def _sync_row(row, base, enchantment, retire_changed):
     return changed
 
 
+_sync_paused = ContextVar("generated_sync_paused", default=False)
+
+
+@contextmanager
+def generated_sync_paused():
+    """Skip :func:`sync_generated_items` inside the block.
+
+    Only for seeding a club that has no generated items yet: the sync would
+    find nothing to rewrite, but it still costs a savepoint and a locked read.
+    """
+    token = _sync_paused.set(True)
+    try:
+        yield
+    finally:
+        _sync_paused.reset(token)
+
+
 def sync_generated_items(base=None, enchantment=None, *, retire_changed=False):
     """Rewrite the generated items made from ``base`` and/or ``enchantment``.
 
@@ -427,6 +447,8 @@ def sync_generated_items(base=None, enchantment=None, *, retire_changed=False):
 
     if base is None and enchantment is None:
         raise ValueError("sync_generated_items needs a base item or an enchantment.")
+    if _sync_paused.get():
+        return
     with transaction.atomic():
         if base is not None:
             base = Item.objects.select_for_update().get(pk=base.pk)

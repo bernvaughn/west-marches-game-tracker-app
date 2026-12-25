@@ -15,6 +15,10 @@
   <p class="mb-0">Existing user. Their password is unchanged.{% if emailed_to %} We emailed them about the club.{% endif %}</p>
 {% endif %}
 {% include "components/card_close.html" %}
+{% include "components/card_open.html" with title="Plan" %}
+<p class="mb-2">{{ plan_name }}. The plan belongs to {{ owner_email }}'s account and covers all of their clubs.</p>
+<p class="mb-0"><a href="{{ accounts_url }}">Change the plan in Accounts</a></p>
+{% include "components/card_close.html" %}
 <p class="wm-form-actions"><a class="btn btn-primary" href="{% url 'club_home' club.slug %}">Open club home</a> <a class="btn btn-outline-secondary" href="{% url 'site_clubs' %}">All clubs</a></p>
 </div>
 {% endblock %}
