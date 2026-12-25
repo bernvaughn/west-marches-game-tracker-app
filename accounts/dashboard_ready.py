@@ -350,8 +350,8 @@ def _rumour_rows(club, membership):
     n = counts["open"]
     row = {
         "key": "rumours",
-        "label": "Picked a rumour to chase" if picked else "Pick a rumour to chase",
-        "detail": None if picked else f"{n} open rumour{'s' if n != 1 else ''}",
+        "label": "Picked a rumor to chase" if picked else "Pick a rumor to chase",
+        "detail": None if picked else f"{n} open rumor{'s' if n != 1 else ''}",
         "url": reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug}),
         "done": picked,
     }

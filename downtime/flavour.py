@@ -8,7 +8,7 @@ BUILT_IN_LINES = (
     "A quiet day. The road stays quiet too.",
     "You learn a little, and keep the rest for later.",
     "Luck looks the other way this time.",
-    "The rumour turns out to be only a rumour.",
+    "The rumor turns out to be only a rumor.",
     "Some days the dice simply sit on their hands.",
     "A stranger nods at you. That is all.",
 )

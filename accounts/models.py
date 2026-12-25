@@ -658,7 +658,7 @@ class StarterPiece(models.Model):
         ("adventure", "Mini adventure"),
         ("quest", "Quest"),
         ("map", "Map"),
-        ("rumour", "Rumour"),
+        ("rumour", "Rumor"),
         ("goal", "Goal"),
     ]
     STATUS_CHOICES = [

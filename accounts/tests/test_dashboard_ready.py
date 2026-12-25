@@ -1321,7 +1321,7 @@ def test_rumour_row_states(club, other_club, player, character):
     assert _row(club, player, character, "rumours") is None
     other = Rumour.objects.create(club=club, text="Strange lights")
     row = _row(club, player, character, "rumours")
-    assert row["label"] == "Pick a rumour to chase"
+    assert row["label"] == "Pick a rumor to chase"
     assert row["done"] is False
     assert row["url"] == reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug})
     gm = User.objects.create_user(email="gm2@example.com", password="x")
@@ -1330,7 +1330,7 @@ def test_rumour_row_states(club, other_club, player, character):
     assert _row(club, player, character, "rumours")["done"] is False
     RumourInterest.objects.create(rumour=other, membership=_membership(player, club))
     row = _row(club, player, character, "rumours")
-    assert row["label"] == "Picked a rumour to chase"
+    assert row["label"] == "Picked a rumor to chase"
     assert row["done"] is True
 
 
