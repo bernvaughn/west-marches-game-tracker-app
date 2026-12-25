@@ -13,15 +13,11 @@ class PlayerItemsConfig(AppConfig):
         from accounts.apps import is_admin
         from player_items.approvals import open_review_group_count, pending_player_item_reviews
         from player_items.models import PlayerNotice
+        from player_items.notices import sheet_notices_context
 
         def notices_context(request, character):
             """Return the undismissed notices for a character's owner."""
-            notices = (
-                PlayerNotice.objects.for_club(request.club)
-                .filter(membership=character.owner, dismissed_at__isnull=True)
-                .select_related("character")
-            )
-            return {"notices": notices}
+            return sheet_notices_context(request, character)
 
         def notices_visible(request, character):
             return (

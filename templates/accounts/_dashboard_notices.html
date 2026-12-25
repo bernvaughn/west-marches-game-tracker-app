@@ -10,6 +10,15 @@
       {% include "components/icon.html" with name="bell" label="Notices" %}
       Notices
     </h3>
+    {% if provider_context.notices|length >= 2 %}
+<form method="post" action="{% url 'player_items:dismiss_all_notices' club.slug %}"
+      hx-post="{% url 'player_items:dismiss_all_notices' club.slug %}"
+      hx-target="#dashboard-card-notices" hx-swap="outerHTML" class="m-0">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss all</button>
+</form>
+    {% endif %}
   </div>
   <div class="card-body p-0">
     <ul class="list-group list-group-flush">

@@ -1,0 +1,3 @@
+summary = "When you have two or more notices, you can clear them with one Dismiss all button on the dashboard or on a character sheet."
+audience = "everyone"
+stories = ["U1310", "U1311"]

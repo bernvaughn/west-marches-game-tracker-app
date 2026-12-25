@@ -33,4 +33,5 @@ urlpatterns = [
         views.dismiss_notice,
         name="dismiss_notice",
     ),
+    path("notices/dismiss-all/", views.dismiss_all_notices, name="dismiss_all_notices"),
 ]
