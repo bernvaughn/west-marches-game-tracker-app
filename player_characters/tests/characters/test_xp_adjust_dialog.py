@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from player_characters.models import Character
 from rewards.models import SelfXP
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U864")]
 HTMX = {"HTTP_HX_REQUEST": "true"}
@@ -210,7 +211,8 @@ def test_staff_sees_adjust_and_required_note_and_history(login, game_master, pla
     body = client.get(_url(character, "xp_adjust"), **HTMX).content.decode()
     assert 'id="xp-note"' in body and " required" in body.split('id="xp-note"')[1][:200]
     assert body.count("<li>") == 5
-    assert "n5" in body and "n0" not in body
+    page = strip_tokens(body)
+    assert "n5" in page and "n0" not in page
 
 
 @pytest.mark.story("U1133")

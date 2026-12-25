@@ -16,7 +16,7 @@ from play_sessions import calendar as calendar_helpers
 from play_sessions import core
 from play_sessions.calendar import month_grid, next_session, parse_month
 from play_sessions.feed import build_ics, get_or_create_token
-from play_sessions.models import PlayerRSVP, PlaySession
+from play_sessions.models import PlayerRSVP, PlaySession, SessionSettings
 from player_characters.models import Character
 from tests.html_utils import strip_tokens
 
@@ -1301,8 +1301,9 @@ def test_calendar_names_club_zone_not_utc(client, club, game_master):
     club.save()
     _session(club, "Zone session", datetime(2027, 6, 15, 23, 0, tzinfo=UTC))
     client.force_login(game_master)
+    SessionSettings.objects.create(club=club, feed_token="feed-token-for-test")
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
-    content = client.get(url).content.decode()
+    content = strip_tokens(client.get(url).content.decode())
     assert "Times are in America/New_York." in content
     assert "UTC" not in content
     assert 'data-club-zone="America/New_York"' in content
