@@ -1,0 +1,3 @@
+summary = "The invitation email now says \"You'll join as a player\" (or game master or club admin), names the club when the sender has no name, and labels its links. The welcome email shows its sign-in link once."
+audience = "everyone"
+stories = ["U1533"]

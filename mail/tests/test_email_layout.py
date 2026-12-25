@@ -180,10 +180,10 @@ def test_added_to_club_email_layout():
             "club": club,
             "site_url": "https://example.com",
             "subject": "Test Club invited you to join",
-            "inviter": user,
+            "inviter_name": "Ann",
             "offer": offer,
             "accept_url": "https://example.com/invitations/1/accept/",
-            "roles": "Player",
+            "join_as": "a player",
         },
         club,
     )
@@ -193,9 +193,9 @@ def test_added_to_club_email_layout():
     _assert_contrast_pairs()
     assert 'href="https://example.com/invitations/1/accept/"' in html
     assert "See the invitation" in html
-    assert "invited you to join <strong>Test Club</strong>" in html
+    assert "Ann invited you to join <strong>Test Club</strong>" in html
     assert "The invitation stays open until" in html
-    assert "Roles: Player" in html
+    assert "You'll join as a player." in html
     assert "Character: Borin" in html
     assert "If you did not expect this" in html
 
@@ -484,9 +484,9 @@ def test_all_emails_have_title():
                 "club": club,
                 "site_url": "https://example.com",
                 "subject": "Added",
-                "inviter": user,
+                "inviter_name": "Ann",
                 "accept_url": "https://example.com/invitations/1/accept/",
-                "roles": "Player",
+                "join_as": "a player",
             },
             club,
         ),
