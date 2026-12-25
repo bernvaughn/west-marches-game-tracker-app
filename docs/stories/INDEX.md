@@ -1268,6 +1268,11 @@ Next round: 305
 | U1252 | A member cannot hide a hint for another member's character | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
 | U1253 | The Dismiss control works with and without JavaScript | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
 | U1254 | A later story reads many dismissals in one query | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1255 | A player picks one downtime action to save for | [round-251-save-for-an-action.md](round-251-save-for-an-action.md) |
+| U1256 | A player stops saving | [round-251-save-for-an-action.md](round-251-save-for-an-action.md) |
+| U1257 | The dashboard shows saving progress | [round-251-save-for-an-action.md](round-251-save-for-an-action.md) |
+| U1258 | The dashboard says when the action is ready | [round-251-save-for-an-action.md](round-251-save-for-an-action.md) |
+| U1259 | The goal clears when it no longer applies | [round-251-save-for-an-action.md](round-251-save-for-an-action.md) |
 | U1265 | A new club's catalogue has Potion of Healing and the other SRD Common magic items | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
 | U1266 | A search for "potion" finds Potion of Healing | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
 | U1267 | A level 2 character's magic item step lists Common items | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
@@ -1660,6 +1665,7 @@ Next round: 305
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
 - [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
 - [round-250-hint-dismissal.md](round-250-hint-dismissal.md): Round 250: Players can hide a dashboard hint (2026-12-25)
+- [round-251-save-for-an-action.md](round-251-save-for-an-action.md): Round 251: A player saves for a downtime action (2026-12-25)
 - [round-253-common-magic-items.md](round-253-common-magic-items.md): Round 253: Common magic items in a new club (2026-12-24)
 - [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
 - [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md): Round 255: costly starter actions (2026-12-25)
