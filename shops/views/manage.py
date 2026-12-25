@@ -263,6 +263,7 @@ def shop_edit(request, club_slug, shop_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
     form = ShopForm(request.POST or None, instance=shop, club=request.club)
     if request.method == "POST" and form.is_valid():
+        form.instance.is_starter = False
         with transaction.atomic():
             form.save()
             form.save_departments(shop)

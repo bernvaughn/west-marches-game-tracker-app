@@ -1351,6 +1351,9 @@ Next round: 302
 | U1408 | The help page follows the plan gate | [round-281-connector-help.md](round-281-connector-help.md) |
 | U1410 | Starter downtime actions count for First steps | [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md) |
 | U1411 | The First steps card says when all is done | [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md) |
+| U1420 | A new club's General Store carries the Starter mark | [round-284-general-store-starter.md](round-284-general-store-starter.md) |
+| U1421 | The General Store is on the review page | [round-284-general-store-starter.md](round-284-general-store-starter.md) |
+| U1422 | The shop's manage page shows the Starter badge | [round-284-general-store-starter.md](round-284-general-store-starter.md) |
 | U1450 | Seat every character on one screen after the draw | [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md) |
 | U1451 | Keep a Maybe answer and warn on early attendance | [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md) |
 | U1452 | The Club table stays out of the way | [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md) |
@@ -1666,6 +1669,7 @@ Next round: 302
 - [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md): Round 280: Dead and archived characters stop selling (2026-12-24)
 - [round-281-connector-help.md](round-281-connector-help.md): Round 281: Agent connections page has plain steps and a help page (2026-12-25)
 - [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md): Round 282: First steps count starter actions and say when all is done (2026-12-25)
+- [round-284-general-store-starter.md](round-284-general-store-starter.md): Round 284: The General Store is on the starter review page (2026-12-25)
 - [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md): Round 290: Session day for game masters (2026-12-24)
 - [round-291-skill-effects.md](round-291-skill-effects.md): Round 291: A feat can give all skills, or proficiency or Expertise (2026-12-25)
 - [round-292-setup-hub-still-open.md](round-292-setup-hub-still-open.md): Round 292: The set-up hub lists what is still open (2026-12-24)
