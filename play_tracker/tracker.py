@@ -393,7 +393,9 @@ def _reference(character, state, shown):
         )
     return {
         "ac": shown[("ac", "")].total,
-        "no_armour_worn": bool(unworn.unworn_gear(character)),
+        "no_armour_worn": request_memo.memo(
+            ("no_armour_worn", character.pk), lambda: bool(unworn.unworn_gear(character))
+        ),
         "initiative": format_modifier(shown[("initiative", "")].total),
         "passive_perception": shown[("passive_perception", "")].total,
         "speed": walk,
