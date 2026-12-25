@@ -1,0 +1,3 @@
+summary = "On the Invites page you can paste a list of people, pick one role and invite them all in one step."
+audience = "admin"
+stories = ["U1350"]
