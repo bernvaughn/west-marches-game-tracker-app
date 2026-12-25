@@ -1323,6 +1323,8 @@ Next round: 302
 | U1352 | One result list says what happened to each person | [round-270-bulk-invites.md](round-270-bulk-invites.md) |
 | U1353 | The Invites page says what happened to the sign-in link | [round-270-invite-email-truth.md](round-270-invite-email-truth.md) |
 | U1354 | The Invites table marks a failed welcome email | [round-270-invite-email-truth.md](round-270-invite-email-truth.md) |
+| U1355 | The Invited emails table shows each person's name and role | [round-271-invited-table-and-names.md](round-271-invited-table-and-names.md) |
+| U1356 | A club admin sees the email name of a person with no display name | [round-271-invited-table-and-names.md](round-271-invited-table-and-names.md) |
 | U1360 | I see people waiting to join on my club home | [round-272-waiting-join-requests.md](round-272-waiting-join-requests.md) |
 | U1361 | I get an email when a person asks to join | [round-272-waiting-join-requests.md](round-272-waiting-join-requests.md) |
 | U1365 | Confirming in the browser I signed up in signs me in | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
@@ -1652,6 +1654,7 @@ Next round: 302
 - [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md): Round 264: The RSVP point shows at once; New waits for a settled club (2026-12-25)
 - [round-270-bulk-invites.md](round-270-bulk-invites.md): Round 270: Bulk invites (2026-12-25)
 - [round-270-invite-email-truth.md](round-270-invite-email-truth.md): Round 270: The Invites page tells the truth about the welcome email (2026-12-25)
+- [round-271-invited-table-and-names.md](round-271-invited-table-and-names.md): Round 271: The Invited emails table and names (2026-12-25)
 - [round-272-waiting-join-requests.md](round-272-waiting-join-requests.md): Round 272: Waiting join requests reach the club admins (2026-12-25)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
