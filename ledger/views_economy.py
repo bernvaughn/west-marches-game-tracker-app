@@ -3,7 +3,14 @@ from django.utils import timezone
 
 from accounts.permissions import admin_or_gm_required
 
-from .economy import DEFAULT_WEEKS, RANGES, snapshot_dates, wealth_by_level, weekly_flows
+from .economy import (
+    DEFAULT_WEEKS,
+    RANGES,
+    economy_advice,
+    snapshot_dates,
+    wealth_by_level,
+    weekly_flows,
+)
 
 
 @admin_or_gm_required
@@ -19,6 +26,7 @@ def index(request, club_slug):
         "club": request.club,
         "flows": weekly_flows(request.club, weeks, today=today),
         "wealth": wealth_by_level(request.club, snapshot_dates(weeks, today)),
+        "advice": economy_advice(request.club, today=today),
         "weeks": weeks,
         "ranges": RANGES,
     }

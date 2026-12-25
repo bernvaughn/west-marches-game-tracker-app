@@ -1,3 +1,3 @@
-summary = "If your character holds armour or a shield but wears none, the sheet and dashboard now say so, and one tap wears it."
+summary = "If your character holds armor or a shield but wears none, the sheet and dashboard now say so, and one tap wears it."
 audience = "everyone"
 stories = ["U1129", "U1130", "U1131", "U1132"]

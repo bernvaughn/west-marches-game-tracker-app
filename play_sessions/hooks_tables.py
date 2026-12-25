@@ -80,9 +80,13 @@ def _context_fn(request, session):
     rows = []
     if named:
         rows = [_row(request.user, t) for t in tables.shown_tables(request.user, session)]
+    seating_url = None
+    if named and not session.cancelled and core.can_manage_sessions(request.user, request.club):
+        seating_url = reverse("play_sessions:seating", args=[request.club.slug, session.pk])
     return {
         "tables_section": {
             "named": named,
+            "seating_url": seating_url,
             "rows": rows,
             "can_add": can_add,
             "add_form": AddTableForm(session=session, user=request.user),

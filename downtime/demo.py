@@ -61,7 +61,7 @@ def seed_actions(club):
     )
     # (label, weight, coins in cp, [(item, quantity)])
     table = [
-        ("Burnt loaf, no pay", 3, 0, []),
+        ("Burned loaf, no pay", 3, 0, []),
         ("A day wage", 5, 50, []),
         ("Good tips", 3, 100, []),
         ("A loaf of bread", 4, 0, [(bread, 1)]),
@@ -73,7 +73,7 @@ def seed_actions(club):
         ("The golden rolling pin", 1, 0, [(rolling_pin, 1)]),
     ]
     flavours = {
-        "Burnt loaf, no pay": "The oven sputters out. The baker sighs and waves you off.",
+        "Burned loaf, no pay": "The oven sputters out. The baker sighs and waves you off.",
         "A day wage": "A quiet day of kneading. Honest work.",
         "The golden rolling pin": "The baker presses it into your hands, eyes damp with pride.",
     }

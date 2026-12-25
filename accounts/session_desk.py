@@ -106,9 +106,16 @@ def build_session_day(user, club, now, sessions=None):
                     "state_label": state_label(user, table, state),
                 }
             )
+    from play_sessions.core import can_manage_sessions
+
+    seating_url = None
+    if not session.cancelled and can_manage_sessions(user, club):
+        if any(not table.is_default for table in tables):
+            seating_url = reverse("play_sessions:seating", args=[club.slug, session.pk])
     return {
         "session": session,
         "session_url": session_url,
+        "seating_url": seating_url,
         "mine": mine,
         "others": others,
         "add_table_url": session_url if mine is None else None,

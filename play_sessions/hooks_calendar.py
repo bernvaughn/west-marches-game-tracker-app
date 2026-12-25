@@ -34,7 +34,7 @@ def register():
             "play_sessions:recap_edit",
         ),
     )
-    reg("sessions", "Rumours", "play_sessions:rumour_board", is_member, 56, icon="megaphone")
+    reg("sessions", "Rumors", "play_sessions:rumour_board", is_member, 56, icon="megaphone")
 
     class NextSessionDashboardProvider(BaseDashboardProvider):
         """'Upcoming sessions' list for the player dashboard."""

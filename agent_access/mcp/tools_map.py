@@ -37,7 +37,7 @@ def list_maps(ctx) -> dict[str, Any]:
 def get_map_terrain(ctx, map_id: int, q: int = 0, r: int = 0, radius: int = 6) -> dict[str, Any]:
     """Read the terrain of a hex window of one map.
 
-    The window is centred on hex (`q`, `r`). `radius` is clamped to 1..15
+    The window is centered on hex (`q`, `r`). `radius` is clamped to 1..15
     and the clamped value is returned. `tiles` lists only tiles that have a
     terrain, as `{q, r, terrain, label}`; a tile that is not listed has no
     terrain (blank means none). Tiles the caller may not see on the map are
