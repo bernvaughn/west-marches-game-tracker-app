@@ -1,4 +1,4 @@
-summary = "Agents can now propose a short flavour line for each downtime outcome. You see it in the preview and the diff before you approve."
+summary = "Agents can now propose a short flavor line for each downtime outcome. You see it in the preview and the diff before you approve."
 audience = "admin"
 stories = ["A91"]
 agent_tools = ["propose_downtime_action", "propose_downtime_action_update", "propose_bundle"]

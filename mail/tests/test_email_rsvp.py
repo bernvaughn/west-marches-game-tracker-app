@@ -279,7 +279,7 @@ def test_cancelled_session_refused(client, rsvp_setup):
     response = client.post(url)
     assert response.status_code == 200
     content = response.content.decode()
-    assert "cancelled" in content.lower()
+    assert "canceled" in content.lower()
 
     assert not PlayerRSVP.objects.filter(session=session, member=player_membership).exists()
 

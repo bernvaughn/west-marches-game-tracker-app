@@ -103,12 +103,12 @@ def test_admin_htmx_post(login, club_admin, url, reward_request):
 def test_gm_post_redirects_to_inbox(login, game_master, url):
     response = login(game_master).post(url, {"note": NOTE, "filter": "handled", "kind": "stock"})
     assert response.status_code == 302
-    assert response["Location"].endswith("?status=handled&kind=stock")
+    assert response["Location"].endswith("/review/?source=reward_requests")
 
 
 def test_post_bad_back_values_fall_back(login, game_master, url):
     response = login(game_master).post(url, {"note": NOTE, "filter": "x", "kind": "A b"})
-    assert response["Location"].endswith("?status=open&kind=all")
+    assert response["Location"].endswith("/review/?source=reward_requests")
 
 
 def test_empty_note_is_400(login, game_master, url, reward_request):

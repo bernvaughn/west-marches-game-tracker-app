@@ -384,7 +384,7 @@ def test_cancelled_session_sends_cancel_notice():
 
     # Check subject
     for msg in cancel_messages:
-        assert "Session cancelled: Test Session" in msg.subject
+        assert "Session canceled: Test Session" in msg.subject
 
 
 def test_cancelled_notice_sent_once():

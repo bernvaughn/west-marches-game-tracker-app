@@ -95,7 +95,7 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
         "date_str": date_str,
         "local_end": local_end,
         "location": session.location or "Not specified",
-        "subject": f"Session cancelled: {session.title}",
+        "subject": f"Session canceled: {session.title}",
         "detail_rows": detail_rows,
     }
 

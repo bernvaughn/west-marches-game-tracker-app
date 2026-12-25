@@ -111,7 +111,7 @@ def preview_character(
 
     Returns: `total_level`, `proficiency_bonus`, `class_levels`, `abilities`, `saves`,
     `skills`, `tools`, `features`, `pending_choices`, `pending_parts`, `sheet_numbers`,
-    `ac`, `max_hp`, `hit_points`, `spellcasting`, `warnings` and `input` (the normalised
+    `ac`, `max_hp`, `hit_points`, `spellcasting`, `warnings` and `input` (the normalized
     input). An invalid pick is dropped and `warnings` names the feature.
     """
     try:
