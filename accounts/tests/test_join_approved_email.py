@@ -96,3 +96,24 @@ def test_demo_mode_refuses_quietly(club, club_admin, login, monkeypatch):
     assert Membership.objects.filter(club=club, user=jr.user).exists()
     assert not EmailMessage.objects.exists()
     assert not any(m.level_tag == "warning" for m in get_messages(r.wsgi_request))
+
+
+@pytest.mark.story("U1367")
+@override_settings(MAIL_ENABLED=True)
+def test_admin_approval_says_admin_and_automatic_does_not(club, club_admin, login):
+    jr = _asker(club, club_admin)
+    _approve(club, club_admin, login, jr)
+    msg = EmailMessage.objects.get(kind="join_approved")
+    assert "A club admin approved" in msg.payload.text
+
+    from accounts.join_confirm import email_approved
+
+    class Req:
+        def build_absolute_uri(self, path):
+            return "http://testserver" + path
+
+    jr.decided_by = None
+    email_approved(Req(), jr)
+    last = EmailMessage.objects.filter(kind="join_approved").latest("pk")
+    assert "A club admin approved" not in last.payload.text
+    assert f"You joined {club.name}" in last.payload.text

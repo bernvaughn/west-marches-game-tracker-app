@@ -1,0 +1,3 @@
+summary = "The join page now says if your request is waiting or if you join right away, and it counts only real players. Confirming your email in the browser you signed up in signs you in."
+audience = "everyone"
+stories = ["U1365", "U1366", "U1367", "U1368"]
