@@ -1,15 +1,13 @@
 {% autoescape off %}
 {% load play_sessions_tags %}
-Session changed: {{ session.title }}
-
-The following session has been rescheduled:
+{{ session.title }} moved to {{ new_date_str }} at {{ local_new_start|session_time:club }}.
 
 Old date: {{ old_date_str }} at {{ local_old_start|session_time:club }}
 New date: {{ new_date_str }} at {{ local_new_start|session_time:club }}{% if local_new_end %} - {{ local_new_end|session_time:club }}{% endif %}
 
-Location: {{ location }}
+{% if location %}Location: {{ location }}
 
-If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.
+{% endif %}If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.
 
 ---
 {% for line in footer_lines %}
