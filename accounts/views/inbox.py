@@ -30,6 +30,7 @@ from ..forms.inbox import (
     allowed_statuses,
 )
 from ..htmx import hx_response, is_htmx, render_modal_or_page, set_hx_headers
+from ..messages import set_reply
 from ..models import Message
 from ..permissions import admin_or_gm_required, club_admin_required, club_member_required
 from ..scoping import club_get_object_or_404, club_queryset
@@ -230,6 +231,8 @@ def message_status_confirm(request, club_slug, pk, status):
         "filter": _filter_of(request.GET),
         "kind": _kind_of(request.GET),
     }
+    if status != Message.Status.OPEN:
+        ctx["reply_form"] = StatusForm(initial={"reply": msg.reply})
     return render_modal_or_page(
         request,
         "accounts/inbox/_status_confirm.html",
@@ -245,8 +248,11 @@ def message_status(request, club_slug, pk):
     form = StatusForm(request.POST)
     if not form.is_valid():
         return HttpResponseBadRequest("Invalid status")
-    msg.status = form.cleaned_data["status"]
-    msg.save(update_fields=["status"])
+    with transaction.atomic():
+        msg.status = form.cleaned_data["status"]
+        msg.save(update_fields=["status"])
+        if msg.status != Message.Status.OPEN:
+            set_reply(msg, form.cleaned_data["reply"], request.user)
     if is_htmx(request):
         return _modal_done()
     return redirect(_inbox_url(club_slug, _filter_of(request.POST), _kind_of(request.POST)))

@@ -244,7 +244,7 @@ def test_an_adjustment_on_a_blank_base_keeps_the_dash(hero):
 @pytest.mark.story(WORKING)
 def test_every_number_is_listed(hero):
     got = numbers.sheet_numbers(hero)
-    assert len(got) == 6 + 4 + 18 + 6
+    assert len(got) == 6 + 4 + 18 + 6 + 1
     assert ("passive_perception", "") in got and ("save", "wisdom") in got
 
 
