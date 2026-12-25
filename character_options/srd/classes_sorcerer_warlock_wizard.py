@@ -457,9 +457,10 @@ WARLOCK = SrdClass(
             "Eldritch Invocations",
             1,
             "Gain one invocation. You gain more at later levels as the Warlock Features "
-            "table shows, and can swap one on each level up. Record later picks as a note.",
+            "table shows, and can swap one on each level up.",
             choice_kind="option",
-            choice_count=1,
+            choice_count=0,
+            choice_count_kind="table",
             options=INVOCATION_OPTIONS,
             level_table=_table(
                 ("Eldritch Invocations",),
