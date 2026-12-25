@@ -43,12 +43,12 @@ def _admin(club, login):
 def test_free_club_gets_three_pieces_and_plus_club_gets_six():
     free = _new_club(plans.FREE, "free-club")
     plus = _new_club(plans.PLUS, "plus-club")
-    assert DowntimeAction.objects.filter(club=free).count() == 1
+    assert DowntimeAction.objects.filter(club=free).count() == 3
     assert Rumour.objects.filter(club=free).count() == 1
     assert ClubGoal.objects.filter(club=free).count() == 1
     assert not Quest.objects.filter(club=free).exists()
     assert not HexMap.objects.filter(club=free).exists()
-    assert DowntimeAction.objects.filter(club=plus).count() == 2
+    assert DowntimeAction.objects.filter(club=plus).count() == 4
     assert Quest.objects.filter(club=plus).count() == 1
     assert HexMap.objects.filter(club=plus).count() == 1
     assert Rumour.objects.filter(club=plus).count() == 1
@@ -63,7 +63,7 @@ def test_review_lists_every_piece_with_keep_edit_delete(login):
     assert resp.status_code == 200
     rows = resp.context["rows"]
     assert sorted(r["kind"] for r in rows) == sorted(
-        ["downtime", "adventure", "quest", "map", "rumour", "goal"] + ["location"] * 3
+        ["downtime"] * 3 + ["adventure", "quest", "map", "rumour", "goal"] + ["location"] * 3
     )
     html = resp.content.decode()
     for word in ("Keep", "Edit", "Delete", "The Old Watchtower", "The Mill", "Barrow Hill"):
@@ -168,3 +168,11 @@ def test_downtime_step_needs_a_kept_action(club):
     assert {r["key"]: r for r in step_rows(club)}["downtime"]["done"] is False
     DowntimeAction.objects.update(is_starter=False)
     assert {r["key"]: r for r in step_rows(club)}["downtime"]["done"] is True
+
+
+@pytest.mark.story("U1279")
+def test_review_lists_the_costly_starter_actions(login):
+    club = _new_club(plans.PLUS, "costly-club")
+    html = _admin(club, login).get(_url(club, "starter_review")).content.decode()
+    assert "Night Watch on the Wall" in html
+    assert "Guard the Salt Wagons" in html

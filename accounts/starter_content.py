@@ -28,7 +28,10 @@ def _has_map(club):
 
 
 def _seed_downtime(club):
-    return downtime_starter.seed_odd_jobs(club)
+    action = downtime_starter.seed_odd_jobs(club)
+    downtime_starter.seed_night_watch(club)
+    downtime_starter.seed_salt_wagons(club)
+    return action
 
 
 def _seed_adventure(club):

@@ -16,7 +16,7 @@ from play_sessions import calendar as calendar_helpers
 from play_sessions import core
 from play_sessions.calendar import month_grid, next_session, parse_month
 from play_sessions.feed import build_ics, get_or_create_token
-from play_sessions.models import PlayerRSVP, PlaySession
+from play_sessions.models import PlayerRSVP, PlaySession, SessionSettings
 from player_characters.models import Character
 from tests.html_utils import strip_tokens
 
@@ -1301,8 +1301,9 @@ def test_calendar_names_club_zone_not_utc(client, club, game_master):
     club.save()
     _session(club, "Zone session", datetime(2027, 6, 15, 23, 0, tzinfo=UTC))
     client.force_login(game_master)
+    SessionSettings.objects.create(club=club, feed_token="feed-token-for-test")
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
-    content = client.get(url).content.decode()
+    content = strip_tokens(client.get(url).content.decode())
     assert "Times are in America/New_York." in content
     assert "UTC" not in content
     assert 'data-club-zone="America/New_York"' in content
@@ -1329,3 +1330,59 @@ def test_ics_has_no_your_time_text(club, game_master):
     _session(club, "Feed", datetime(2027, 6, 15, 23, 0, tzinfo=UTC))
     ics = build_ics(club, datetime(2027, 6, 1, tzinfo=UTC))
     assert "your time" not in ics
+
+
+@pytest.mark.story("U1461")
+@pytest.mark.usefixtures("mid_month_now")
+def test_phone_list_shows_past_session_of_current_month(client, club, game_master):
+    club.timezone = "UTC"
+    club.save()
+    past = datetime(2027, 6, 3, 18, 0, tzinfo=UTC)
+    later = datetime(2027, 6, 12, 18, 0, tzinfo=UTC)
+    _session_s1(club, starts_at=past, title="Old Barrow Run")
+    _session_s1(club, starts_at=later, title="Frozen Keep Dive")
+
+    client.force_login(game_master)
+    response = client.get(reverse("play_sessions:calendar", kwargs={"club_slug": club.slug}))
+    content = response.content.decode()
+
+    list_start = content.index('class="sessions-list')
+    list_section = content[list_start:]
+    assert list_section.count("Old Barrow Run") == 1
+    assert "wm-badge" in list_section
+    assert "Past" in list_section
+    assert "Frozen Keep Dive" not in list_section
+    coming_up = content[content.index("coming-up") : list_start]
+    assert "Frozen Keep Dive" in coming_up
+    assert "Old Barrow Run" not in coming_up.split("sessions-grid")[0]
+
+
+@pytest.mark.story("U1461")
+def test_upcoming_list_marks_past_sessions_in_date_order(club):
+    club.timezone = "UTC"
+    club.save()
+    today = datetime(2027, 6, 10, 12, 0, tzinfo=UTC).date()
+    _session_s1(club, datetime(2027, 6, 12, 18, 0, tzinfo=UTC), title="Later")
+    _session_s1(club, datetime(2027, 6, 3, 18, 0, tzinfo=UTC), title="Early")
+    _session_s1(
+        club,
+        datetime(2027, 6, 9, 22, 0, tzinfo=UTC),
+        ends_at=datetime(2027, 6, 10, 2, 0, tzinfo=UTC),
+        title="Overnight",
+    )
+    _session_s1(club, datetime(2027, 6, 10, 9, 0, tzinfo=UTC), title="Today")
+
+    days = calendar_helpers.upcoming_list(club, 2027, 6, today)
+    flags = {s.title: s.is_past for d in days for s in d["sessions"]}
+    assert flags == {"Early": True, "Overnight": False, "Today": False, "Later": False}
+    dates = [d["date"] for d in days]
+    assert dates == sorted(dates)
+
+
+@pytest.mark.story("U1461")
+def test_upcoming_list_marks_earlier_month_sessions_past(club):
+    club.timezone = "UTC"
+    club.save()
+    _session_s1(club, datetime(2027, 5, 3, 18, 0, tzinfo=UTC), title="May")
+    days = calendar_helpers.upcoming_list(club, 2027, 5, datetime(2027, 6, 10).date())
+    assert days[0]["sessions"][0].is_past is True
