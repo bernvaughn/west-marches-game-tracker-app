@@ -115,3 +115,9 @@ def test_deleting_rumour_deletes_interests(club, player):
     RumourInterest.objects.create(rumour=rumour, membership=_member(player, club))
     rumour.delete()
     assert RumourInterest.objects.count() == 0
+
+
+@pytest.mark.story("U521")
+def test_admin_names_are_american():
+    assert Rumour._meta.verbose_name_plural == "rumors"
+    assert RumourInterest._meta.verbose_name_plural == "rumor interests"

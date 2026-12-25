@@ -20,7 +20,7 @@ DEMO_DESCRIPTIONS = {
     "Empty vial": "A small glass vial with a cork stopper. It can hold one dose of a potion.",
     "Torch": "A wooden torch. It burns for one hour and sheds bright light nearby.",
     "Longsword": "A well-balanced steel blade with a cross guard. A reliable weapon for a fighter.",
-    "Wolf pelt": "A thick grey pelt with the head still attached. Furriers pay well for it.",
+    "Wolf pelt": "A thick gray pelt with the head still attached. Furriers pay well for it.",
     "Moonstone amulet": "A pale stone on a silver chain. It feels cold when the moon is out.",
     "Parchment": "A sheet of scraping-smooth parchment for maps, letters and contracts.",
     "Hempen cord": "Thin cord twisted from hemp. Sold by the foot, it ties bundles and snares.",

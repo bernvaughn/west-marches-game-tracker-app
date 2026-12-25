@@ -280,15 +280,15 @@ def test_sheet_contains_aria_label_for_favorite(club, login, player, owned, item
     """The sheet HTML contains aria-label with the item name."""
     body = login(player).get(sheet_url(club, owned)).content.decode()
     assert f'aria-label="Actions for {item.name}"' in body
-    assert "Favourite</button>" in body
+    assert "Favorite</button>" in body
     assert 'aria-pressed="false"' in body
 
 
 def test_sheet_contains_aria_label_for_unfavorite(club, login, player, owned, item):
-    """After starring: aria-label flips to Unfavourite with aria-pressed=true."""
+    """After starring: aria-label flips to Unfavorite with aria-pressed=true."""
     FavoriteItem.objects.create(character=owned, item=item)
     body = login(player).get(sheet_url(club, owned)).content.decode()
-    assert "Remove favourite</button>" in body
+    assert "Remove favorite</button>" in body
     assert 'aria-pressed="true"' in body
 
 

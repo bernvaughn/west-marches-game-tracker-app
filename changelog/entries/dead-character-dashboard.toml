@@ -1,0 +1,3 @@
+summary = "When a character dies, your dashboard says so and offers a new character. You get a notice when a game master marks your character dead."
+audience = "everyone"
+stories = ["U1457"]

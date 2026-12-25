@@ -53,6 +53,30 @@ def _mark_all_ids(rows):
     return ids, unnamed
 
 
+def add_member_from_post(request, session, form, *, can_add):
+    """Add the posted member as attending and message the result."""
+    club = request.club
+    if not can_add:
+        raise PermissionDenied("Only a game master can add a member.")
+    member_id = request.POST.get("add_member")
+    try:
+        member = Membership.objects.for_club(club).get(pk=member_id)
+    except (Membership.DoesNotExist, ValueError, TypeError):
+        member = None
+    if member is None:
+        messages.error(request, "That member is not in this club.")
+    elif PlayerRSVP.objects.filter(
+        session=session, member=member, answer=PlayerRSVP.Answer.YES
+    ).exists():
+        messages.info(request, f"{member.user} is already marked as attending.")
+    elif form.fields["add_member"].queryset.filter(pk=member_id).exists():
+        set_player_rsvp(session, member, PlayerRSVP.Answer.YES, request.user)
+        pay_due_rsvp_points(club)
+        messages.success(request, f"{member.user} added as attending.")
+    else:
+        messages.error(request, "That member cannot be added as attending.")
+
+
 @table_runner_required
 def attendance(request, club_slug, pk):
     """Attendance page for one table: the GM ticks which yes characters played.
@@ -89,25 +113,7 @@ def attendance(request, club_slug, pk):
         form = AttendanceForm(club, session, request.POST, table=table)
 
         if request.POST.get("add_member"):
-            if not can_add:
-                raise PermissionDenied("Only a game master can add a member.")
-            member_id = request.POST.get("add_member")
-            try:
-                member = Membership.objects.for_club(club).get(pk=member_id)
-            except (Membership.DoesNotExist, ValueError, TypeError):
-                member = None
-            if member is None:
-                messages.error(request, "That member is not in this club.")
-            elif PlayerRSVP.objects.filter(
-                session=session, member=member, answer=PlayerRSVP.Answer.YES
-            ).exists():
-                messages.info(request, f"{member.user} is already marked as attending.")
-            elif form.fields["add_member"].queryset.filter(pk=member_id).exists():
-                set_player_rsvp(session, member, PlayerRSVP.Answer.YES, request.user)
-                pay_due_rsvp_points(club)
-                messages.success(request, f"{member.user} added as attending.")
-            else:
-                messages.error(request, "That member cannot be added as attending.")
+            add_member_from_post(request, session, form, can_add=can_add)
             return redirect(tables.table_link("attendance", table))
 
         if request.POST.get("mark_all"):

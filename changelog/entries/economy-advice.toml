@@ -1,0 +1,3 @@
+summary = "The Economy page now shows session income on its own and tells you when downtime pays players far more than sessions, or when players spend very little of what they earn."
+audience = "gm"
+stories = ["U1280", "U1281", "U1282"]

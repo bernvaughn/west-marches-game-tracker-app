@@ -51,7 +51,7 @@ BANDS = {
     Rarity.STANDARD: (100, 1000, "1–10 gp", ("a rope", "a shovel")),
     Rarity.FINE: (1100, 10000, "11–100 gp", ("a longsword", "a riding horse")),
     Rarity.LUXURY: (10100, 100000, "101–1,000 gp", ("a fine carriage", "a small boat")),
-    Rarity.EXOTIC: (100100, None, "1,001 gp and up", ("plate armour", "a warship")),
+    Rarity.EXOTIC: (100100, None, "1,001 gp and up", ("plate armor", "a warship")),
 }
 
 

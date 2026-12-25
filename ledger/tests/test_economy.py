@@ -1,14 +1,16 @@
 """Tests for the economy page (U602)."""
 
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from downtime.models import DowntimeAction, DowntimeResult
-from ledger.economy import weekly_flows
+from ledger.economy import SourceRow, Week, advice, economy_advice, weekly_flows
 from ledger.models import LedgerEntry
 from ledger.services import Line, record
 from player_characters.models import Character
@@ -151,3 +153,169 @@ def test_query_count_fixed(club, character):
         return len(ctx)
 
     assert count(4) == count(52) == 1
+
+
+# --- Sessions source and advice (U1280-U1283) ---
+
+
+def _wrapup(club, game_master):
+    from play_sessions.models import PlaySession, SessionWrapup
+
+    session = PlaySession.objects.create(club=club, title="Game", starts_at=timezone.now())
+    return session, SessionWrapup.objects.create(session=session, created_by=game_master)
+
+
+def _grant(club, character, game_master, session):
+    from accounts.models import Message
+    from rewards.models import RewardGrant, RewardRequest
+
+    membership = club.memberships.first()
+    req = RewardRequest.objects.create(
+        club=club,
+        character=character,
+        session=session,
+        message=Message.objects.create(club=club, sender=membership, body="Hi"),
+    )
+    return RewardGrant.objects.create(
+        request=req, character=character, session=session, created_by=game_master
+    )
+
+
+@pytest.mark.story("U1280")
+def test_wrapup_award_is_sessions(club, character, game_master):
+    _, wrapup = _wrapup(club, game_master)
+    entry = record(character, "award", [Line(coins=100)], date=MONDAY)
+    wrapup.ledger_entries.add(entry)
+    rows = by_key(weekly_flows(club, 4, today=TODAY).weeks[0])
+    assert rows["sessions"].coins_in == 100
+    assert "awards" not in rows
+
+
+@pytest.mark.story("U1280")
+def test_grant_with_session_is_sessions_without_is_awards(club, character, game_master):
+    session, _ = _wrapup(club, game_master)
+    with_session = _grant(club, character, game_master, session)
+    with_session.ledger_entries.add(record(character, "award", [Line(coins=100)], date=MONDAY))
+    plain = _grant(club, character, game_master, session)
+    plain.session = None
+    plain.save()
+    plain.ledger_entries.add(record(character, "award", [Line(coins=7)], date=MONDAY))
+    rows = by_key(weekly_flows(club, 4, today=TODAY).weeks[0])
+    assert rows["sessions"].coins_in == 100
+    assert rows["awards"].coins_in == 7
+
+
+@pytest.mark.story("U1280")
+def test_reversal_of_session_award_nets_out(club, character, game_master):
+    _, wrapup = _wrapup(club, game_master)
+    entry = record(character, "award", [Line(coins=100)], date=MONDAY)
+    wrapup.ledger_entries.add(entry)
+    record(character, "reversal", [Line(coins=-100)], date=MONDAY, reverses=entry)
+    rows = by_key(weekly_flows(club, 4, today=TODAY).weeks[0])
+    assert rows["sessions"].net == 0
+    assert "corrections" not in rows
+
+
+def _week(**flows):
+    rows = [SourceRow(k, k, *v) for k, v in flows.items()]
+    return Week(start=MONDAY, end=MONDAY, sources=rows)
+
+
+def _four(**flows):
+    return [_week(**flows), _week(**flows), Week(MONDAY, MONDAY), Week(MONDAY, MONDAY)]
+
+
+def keys(lines):
+    return [line.key for line in lines]
+
+
+@pytest.mark.story("U1281")
+def test_downtime_line_values():
+    weeks = [
+        _week(downtime=(4000, 0), sessions=(500, 0), purchases=(0, 5000)),
+        _week(downtime=(4000, 0), sessions=(500, 0)),
+    ]
+    (line,) = advice(weeks, 1)
+    assert (line.key, line.downtime_gp, line.session_gp) == ("downtime", 80, 10)
+
+
+@pytest.mark.story("U1281")
+def test_downtime_exactly_twice_no_line_and_zero_sessions_line():
+    twice = [_week(downtime=(2000, 0), sessions=(1000, 0), purchases=(0, 5000))] * 2
+    assert advice(twice, 1) == []
+    none = [_week(downtime=(100, 0), purchases=(0, 100))] * 2
+    assert keys(advice(none, 1)) == ["downtime"]
+
+
+@pytest.mark.story("U1281")
+def test_players_split_totals():
+    weeks = [_week(downtime=(8000, 0), purchases=(0, 8000))] * 2
+    assert advice(weeks, 2)[0].downtime_gp == 80
+
+
+@pytest.mark.story("U1282")
+def test_spending_line():
+    weeks = [_week(awards=(5000, 0), purchases=(0, 100))] * 2
+    (line,) = advice(weeks, 1)
+    assert (line.key, line.percent) == ("spending", 2)
+
+
+@pytest.mark.story("U1282")
+def test_spending_exactly_quarter_or_no_earnings_no_line():
+    quarter = [_week(awards=(400, 0), purchases=(0, 100))] * 2
+    assert advice(quarter, 1) == []
+    nothing = [_week(purchases=(0, 100)), _week(corrections=(100, 0))]
+    assert advice(nothing, 1) == []
+
+
+@pytest.mark.story("U1283")
+def test_one_week_of_data_no_advice():
+    weeks = [_week(downtime=(9000, 0)), Week(MONDAY, MONDAY)]
+    assert advice(weeks, 1) == []
+    assert advice([_week(downtime=(9000, 0))] * 2, 0) == []
+
+
+@pytest.mark.story("U1283")
+def test_current_week_never_counts(club, character):
+    record(character, "award", [Line(coins=9000)], date=MONDAY)
+    record(character, "award", [Line(coins=9000)], date=MONDAY + timedelta(days=1))
+    assert economy_advice(club, today=TODAY) == []
+
+
+@pytest.mark.story("U1281", "U1282")
+def test_economy_advice_counts_characters(club, character, game_master):
+    other = Character.objects.create(
+        club=club, owner=club.memberships.get(user=game_master), name="Bo", level=1
+    )
+    for weeks_ago in (1, 2):
+        d = MONDAY - timedelta(days=7 * weeks_ago)
+        for c in (character, other):
+            e = record(c, "award", [Line(coins=4000)], date=d)
+            action = DowntimeAction.objects.create(club=club, name=f"W{c.pk}{weeks_ago}", cost=1)
+            DowntimeResult.objects.create(character=c, action=action, ledger_entry=e)
+    lines = economy_advice(club, today=TODAY)
+    assert keys(lines) == ["downtime", "spending"]
+    assert lines[0].downtime_gp == 80
+
+
+@pytest.mark.story("U1281", "U1282")
+def test_page_shows_lines_and_links(login, club, club_admin, character, monkeypatch):
+    for weeks_ago in (1, 2):
+        e = record(
+            character, "award", [Line(coins=4000)], date=MONDAY - timedelta(days=7 * weeks_ago)
+        )
+        action = DowntimeAction.objects.create(club=club, name=f"W{weeks_ago}", cost=1)
+        DowntimeResult.objects.create(character=character, action=action, ledger_entry=e)
+    monkeypatch.setattr("ledger.views_economy.timezone", SimpleNamespace(localdate=lambda: TODAY))
+    text = login(club_admin).get(url(club)).content.decode()
+    assert "Downtime paid 80 gp per player" in text
+    assert "Players spent 0% of what they earned" in text
+    assert reverse("downtime:actions", args=[club.slug]) in text
+    assert reverse("shops:manage_list", args=[club.slug]) in text
+
+
+@pytest.mark.story("U1281", "U1282")
+def test_page_without_data_shows_no_advice(login, club, club_admin):
+    text = login(club_admin).get(url(club)).content.decode()
+    assert "Downtime paid" not in text
+    assert "Players spent" not in text

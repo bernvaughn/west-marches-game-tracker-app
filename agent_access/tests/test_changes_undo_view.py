@@ -163,7 +163,7 @@ def _add_ledger_entry(shop, club, character, item):
         (_edit_description, "The shop was edited after it was created"),
         (_add_stock, "The shop has stock"),
         (_add_to_rotation, "The shop is in a rotation"),
-        (_add_favourite, "The shop is a favourite"),
+        (_add_favourite, "The shop is a favorite"),
         (_add_ledger_entry, "The shop has ledger history"),
     ],
 )

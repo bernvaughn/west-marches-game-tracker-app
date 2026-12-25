@@ -611,3 +611,36 @@ def test_unarchive_refreshes_passed_instance(character, player):
     unarchive(character, by=membership)
     assert not character.is_archived
     assert character.shop_open is False
+
+
+@pytest.mark.story("U1457")
+def test_gm_marking_dead_notifies_owner(club, character, game_master, mailoutbox):
+    from player_items.models import PlayerNotice
+
+    gm = Membership.objects.get(user=game_master, club=club)
+    mark_dead(character, by=gm, note="Fell in the pit")
+    notice = PlayerNotice.objects.get(membership=character.owner)
+    assert notice.kind == PlayerNotice.Kind.GENERIC
+    assert notice.character == character
+    assert "Fell in the pit" in notice.text
+    assert "until a game master moves them" in notice.text
+    assert mailoutbox == []
+
+
+@pytest.mark.story("U1457")
+def test_owner_marking_dead_makes_no_notice(club, character, player):
+    from player_items.models import PlayerNotice
+
+    mark_dead(character, by=Membership.objects.get(user=player, club=club))
+    assert not PlayerNotice.objects.exists()
+
+
+@pytest.mark.story("U1457")
+def test_second_death_makes_no_notice(club, character, game_master):
+    from player_items.models import PlayerNotice
+
+    gm = Membership.objects.get(user=game_master, club=club)
+    mark_dead(character, by=gm)
+    with pytest.raises(LifeError):
+        mark_dead(character, by=gm)
+    assert PlayerNotice.objects.count() == 1
