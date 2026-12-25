@@ -758,6 +758,7 @@ def test_settings_page_whats_new_only_change_says_settings_saved():
     assert b"Settings saved." in response.content
 
 
+@pytest.mark.story("U1460")
 def test_cancel_notice_respects_notice_opt_out():
     """Cancel notice respects EmailPreference opt-out (like change notice)."""
     data = _make_club_and_members("17")
@@ -1636,6 +1637,7 @@ def test_change_end_time_on_same_line_in_text():
     assert "-" in new_date_line
 
 
+@pytest.mark.story("U1460")
 def test_cancel_notice_member_who_said_no_is_skipped():
     """Member who answered No is skipped for cancel notice."""
     data = _make_club_and_members("cn1")
@@ -1669,6 +1671,7 @@ def test_cancel_notice_member_who_said_no_is_skipped():
     assert data["member2_user"].email not in user_emails
 
 
+@pytest.mark.story("U1460")
 def test_cancel_notice_maybe_gets_notice():
     """Member who answered Maybe still gets cancel notice."""
     data = _make_club_and_members("cn2")
@@ -1702,6 +1705,7 @@ def test_cancel_notice_maybe_gets_notice():
     assert data["member2_user"].email in user_emails
 
 
+@pytest.mark.story("U1460")
 def test_cancel_notice_unanswered_gets_notice():
     """Unanswered member gets cancel notice (days_from_now=10 so no reminder)."""
     data = _make_club_and_members("cn3")
@@ -1726,3 +1730,32 @@ def test_cancel_notice_unanswered_gets_notice():
     assert data["admin_user"].email in user_emails
     assert data["member1_user"].email in user_emails
     assert data["member2_user"].email in user_emails
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_deactivated_member_skipped():
+    """Deactivated member is excluded from cancel notices."""
+    data = _make_club_and_members("cn4")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # Deactivate member2
+    member2_mem.deactivated_at = timezone.now()
+    member2_mem.save()
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 only (member2 deactivated)
+    assert cancel_messages.count() == 2
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email not in user_emails
