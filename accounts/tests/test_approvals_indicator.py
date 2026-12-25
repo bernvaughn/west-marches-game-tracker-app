@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from accounts import approvals, invites
-from accounts.approval_providers import open_messages, waiting_join_requests
+from accounts.approval_providers import left_characters, open_messages, waiting_join_requests
 from accounts.models import Club, Membership, Message, User
 from agent_access.approvals import pending_batches, pending_proposed_items
 from agent_access.models import ProposedBatch, ProposedItem
@@ -58,6 +58,7 @@ def test_registry_has_real_providers():
         pending_proposed_items,
         open_map_requests,
         open_messages,
+        left_characters,
         waiting_join_requests,
     )
     for p in providers:

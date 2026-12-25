@@ -86,10 +86,11 @@ def test_ledger_shows_email_to_club_admin(login, club_admin, club, ledger_rows):
 def test_added_to_club_email_shows_member(club, nameless):
     other = User.objects.create_user(email="invitee@example.com", display_name="Invitee")
     offer = invites.offer_by_email(club, other.email, created_by=nameless)
-    context = {"club": club, "inviter": nameless, "offer": offer, "roles": ""}
+    context = {"club": club, "inviter_name": "", "offer": offer, "join_as": "a player"}
     for name in ("mail/added_to_club.html", "mail/added_to_club.txt"):
         body = render_to_string(name, context)
-        assert "Member invited you" in body
+        assert f"{club.name}" in body and " invited you to join the club" in body
+        assert "Member" not in body
         assert NAMELESS not in body
 
 

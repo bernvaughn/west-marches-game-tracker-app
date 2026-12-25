@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
+from django.utils.html import format_html
 from django.views.decorators.http import require_http_methods
 
 from agent_access.revocation import revoke_for_user_in_club
@@ -204,7 +205,18 @@ def member_list(request, club_slug):
         members = activity.mark(request.club, members)  # stable: names stay in order
     if not admin:
         members = [m for m in members if m.status != activity.DEACTIVATED]
+    status_filter = ""
+    if admin and request.GET.get("status") == "deactivated":
+        status_filter = "deactivated"
+        members = [m for m in members if m.status == activity.DEACTIVATED]
+    if admin:
+        for m in members:
+            if m.status == activity.DEACTIVATED:
+                m.left_characters = [
+                    c for c in m.characters.all() if c.died_on is None and c.archived_at is None
+                ]
     ctx = {
+        "status_filter": status_filter,
         "members": members,
         "show_email": show_email,
         "show_inactive": staff,
@@ -286,13 +298,14 @@ def welcome_refusal_reason(club, email):
 
 def send_offer_email(request, offer):
     """Queue the "invited you to join" email for an offer. Warn when it cannot go out."""
-    roles = []
-    if offer.is_club_admin:
-        roles.append("Club admin")
-    if offer.is_game_master:
-        roles.append("Game master")
-    if not roles:
-        roles.append("Player")
+    if offer.is_club_admin and offer.is_game_master:
+        join_as = "a club admin and game master"
+    elif offer.is_club_admin:
+        join_as = "a club admin"
+    elif offer.is_game_master:
+        join_as = "a game master"
+    else:
+        join_as = "a player"
     user = offer.user
     club = request.club
     subject, text, html = render_email(
@@ -301,10 +314,10 @@ def send_offer_email(request, offer):
         {
             "subject": f"{club.name} invited you to join",
             "club": club,
-            "inviter": request.user,
+            "inviter_name": (request.user.display_name or "").strip(),
             "offer": offer,
             "accept_url": request.build_absolute_uri(reverse("offer_accept", args=[offer.pk])),
-            "roles": ", ".join(roles),
+            "join_as": join_as,
         },
         club,
     )
@@ -346,6 +359,7 @@ def _bulk_invite(request):
             return status, welcome_refusal_reason(club, user.email).rstrip(".")
         if status == "failed":
             return status, (message.last_error if message else "Email is disabled").rstrip(".")
+        discard_temporary_password(user)
         return status, ""
 
     try:
@@ -365,7 +379,12 @@ def _bulk_invite(request):
         return _whitelist_page(
             request, WhitelistForm(), form, plan_notice=refused.plan_notice or None
         )
-    response = _whitelist_page(request, WhitelistForm(), bulk_results=results)
+    response = _whitelist_page(
+        request,
+        WhitelistForm(),
+        bulk_results=results,
+        bulk_has_password=any(r.temp_password for r in results),
+    )
     add_never_cache_headers(response)
     return response
 
@@ -618,7 +637,20 @@ def member_deactivate(request, club_slug, pk):
             note=form.cleaned_data["note"],
         )
         if not error:
-            messages.success(request, f"{who} was deactivated.")
+            living = Character.objects.filter(owner=membership).living().not_archived().count()
+            if living:
+                url = reverse("accounts:member_archive_characters", args=[club_slug, membership.pk])
+                messages.success(
+                    request,
+                    format_html(
+                        '{} was deactivated. <a href="{}">Archive their characters ({})</a>',
+                        who,
+                        url,
+                        living,
+                    ),
+                )
+            else:
+                messages.success(request, f"{who} was deactivated.")
             return redirect("accounts:index", club_slug=request.club.slug)
     ctx = {"form": form, "who": who, "error": error}
     return render(request, "accounts/people/deactivate.html", ctx)
