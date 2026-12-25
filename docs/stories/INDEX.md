@@ -1271,6 +1271,7 @@ Next round: 281
 | U1371 | A site admin still meets two-factor after the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1372 | A deactivated account is not signed in by the welcome page | [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md) |
 | U1373 | A locked character cannot open a stall | [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md) |
+| U1374 | A feat adds feet to my Speed on the sheet | [round-276-speed-effect.md](round-276-speed-effect.md) |
 | U1374 | A dead or archived character cannot sell | [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md) |
 | U1375 | After a failed try, a password form marks each rule that failed | [round-275-password-rules-marked.md](round-275-password-rules-marked.md) |
 | U1376 | A person with a temporary password sets a new one without the old one | [round-275-password-rules-marked.md](round-275-password-rules-marked.md) |
@@ -1540,6 +1541,7 @@ Next round: 281
 - [round-275-password-rules-marked.md](round-275-password-rules-marked.md): Round 275: Password forms mark the rule that failed (2026-12-24)
 - [round-275-stall-switch-lock.md](round-275-stall-switch-lock.md): Round 275: The stall switch respects a locked inventory (2026-12-24)
 - [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md): Round 276: The site admin picks the plan on the new club form (2026-12-24)
+- [round-276-speed-effect.md](round-276-speed-effect.md): Round 276: A feat can add to Speed (2026-12-24)
 - [round-277-club-connections.md](round-277-club-connections.md): Round 277: Club admins see and revoke every agent connection (2026-12-24)
 - [round-278-club-creation-speed.md](round-278-club-creation-speed.md): Round 278: Creating a club is fast (2026-12-24)
 - [round-279-admin-reply-to-a-message.md](round-279-admin-reply-to-a-message.md): Round 279: A club admin replies to a player's message (2026-12-24)
