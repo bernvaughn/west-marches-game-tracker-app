@@ -19,7 +19,7 @@ EXPECTED = {
     "Table sheet": "Print a sheet with empty boxes to track play in pencil.",
     "See all history": HISTORY,
 }
-SWITCH = "List your junk in your own stall on the street for other players to buy."
+SWITCH = "Other players can buy your junk items from your stall at full value."
 
 
 class Collector(HTMLParser):

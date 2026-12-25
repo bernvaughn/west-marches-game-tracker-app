@@ -91,7 +91,7 @@ def test_no_inline_script_or_handler(club, player, login):
     assert "onclick=" not in page
 
 
-@pytest.mark.story("U1536")
+@pytest.mark.story("U1537")
 def test_message_form_points_to_stall(club, player, character, login):
     page = login(player).get(reverse("accounts:message_new", args=[club.slug])).content.decode()
     assert "Want to pass an item to another player? Put it in" in page
