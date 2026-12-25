@@ -36,6 +36,24 @@ def reminder_settings(settings, monkeypatch, set_release_cutoff):
     set_release_cutoff(NOW - timedelta(days=20))
 
 
+@pytest.fixture(autouse=True)
+def earlier_issue(nl_club):
+    """Publish an old issue so the club has published before."""
+    old = PlaySession.objects.create(
+        club=nl_club,
+        title="Old Game",
+        starts_at=NOW - timedelta(days=40),
+        ends_at=NOW - timedelta(days=40) + timedelta(hours=3),
+    )
+    return NewsletterIssue.objects.create(
+        club=nl_club,
+        session=old,
+        kind=NewsletterIssue.Kind.PRE,
+        status=NewsletterIssue.Status.PUBLISHED,
+        published_at=NOW - timedelta(days=41),
+    )
+
+
 def make_session(club, days=2, *, has_end=True, cancelled=False):
     effective_end = NOW - timedelta(days=days)
     return PlaySession.objects.create(
@@ -87,7 +105,7 @@ def test_day_two_queues_one_email_per_manager(nl_club, nl_gm, nl_member, reminde
         assert session.title in message.payload.html
         assert editor_url in message.payload.text
         assert f'href="{editor_url}"' in message.payload.html
-    assert not NewsletterIssue.objects.exists()
+    assert not NewsletterIssue.objects.filter(session=session).exists()
 
 
 @pytest.mark.story("U309")
@@ -186,3 +204,49 @@ def test_archived_club_gets_no_newsletter_reminder(nl_club, nl_gm, reminder_job)
 
     assert reminder_job() == 0
     assert not EmailMessage.objects.exists()
+
+
+@pytest.mark.story("U1545")
+def test_club_that_never_published_gets_no_reminder(nl_club, nl_gm, earlier_issue, reminder_job):
+    make_session(nl_club)
+    NewsletterIssue.objects.filter(pk=earlier_issue.pk).update(
+        status=NewsletterIssue.Status.DRAFT, published_at=None
+    )
+    assert reminder_job() == 0
+    assert not EmailMessage.objects.exists()
+    assert not NoticeSent.objects.exists()
+
+    NewsletterIssue.objects.filter(pk=earlier_issue.pk).update(
+        status=NewsletterIssue.Status.PUBLISHED, published_at=NOW - timedelta(days=41)
+    )
+    assert reminder_job() == 1
+
+
+@pytest.mark.story("U1545")
+def test_gm_who_turned_reminders_off_gets_none_but_others_do(nl_club, nl_gm, reminder_job):
+    make_session(nl_club)
+    other = add_member(nl_club, "other-gm", is_game_master=True)
+    EmailPreference.objects.create(
+        membership=nl_gm, kind=EmailPreference.Kind.NEWSLETTER_REMINDER, enabled=False
+    )
+
+    assert reminder_job() == 1
+    assert list(EmailMessage.objects.values_list("user_id", flat=True)) == [other.user_id]
+    assert not NoticeSent.objects.filter(user=nl_gm.user).exists()
+
+
+@pytest.mark.story("U1545")
+def test_email_links_to_settings_and_one_click_turns_off_only_this_kind(
+    nl_club, nl_gm, client, reminder_job
+):
+    make_session(nl_club)
+    assert reminder_job() == 1
+    text = EmailMessage.objects.get().payload.text
+    assert reverse("mail:preferences", kwargs={"club_slug": nl_club.slug}) in text
+    token = text.split("/mail/unsubscribe/")[1].split("/")[0]
+
+    response = client.post(reverse("mail_public:unsubscribe", kwargs={"token": token}))
+
+    assert response.status_code == 200
+    assert not EmailPreference.objects.get(membership=nl_gm, kind="newsletter_reminder").enabled
+    assert EmailPreference.objects.filter(membership=nl_gm).count() == 1

@@ -8,21 +8,44 @@
   {% if settings.contact_email %}
     {% include "components/alert.html" with level="success" title="Contact email saved." text="The contact email is now "|add:settings.contact_email|add:"." %}
   {% else %}
-    {% include "components/alert.html" with level="success" title="Contact email cleared." text="The contact email has been cleared." %}
+    {% include "components/alert.html" with level="success" title="Contact email removed." text="The contact email has been removed." %}
   {% endif %}
 {% endif %}
 <form method="post" action="{{ contact_url }}" class="wm-form" hx-post="{{ contact_url }}" hx-target="closest .wm-card" hx-swap="outerHTML" data-swap-on-400>
   {% csrf_token %}
+  <input type="hidden" name="action" value="save">
   <div class="mb-3">
     <label for="id_contact_email" class="form-label">Contact email</label>
     <input type="email" name="contact_email" id="id_contact_email" class="form-control" value="{{ settings.contact_email }}" placeholder="club@example.com">
     {% if error %}
     <div class="text-danger mt-1">{{ error }}</div>
     {% endif %}
-    <div class="form-text">Leave blank to clear. This email is used as the reply-to address on emails sent by the club. It is never shown to players or agents.</div>
+    <div class="form-text">This email is used as the reply-to address on emails sent by the club. It is never shown to players or agents.</div>
   </div>
   <div class="wm-form-actions">
-    <button type="submit" class="btn btn-outline-secondary">Save email</button>
+    <button type="submit" class="btn btn-outline-secondary">Save contact email</button>
   </div>
 </form>
+{% if settings.contact_email %}
+  {% if request.GET.remove_contact %}
+  <form method="post" action="{{ contact_url }}" class="wm-form mt-3">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="remove">
+    <input type="hidden" name="confirmed" value="yes">
+    <p class="mb-2">Remove the contact email? Club emails will have no reply-to address.</p>
+    <div class="wm-form-actions">
+      <button type="submit" class="btn btn-outline-danger">Yes, remove</button>
+      <a href="{% url 'accounts:club_settings' club.slug %}#email" class="btn btn-link">Cancel</a>
+    </div>
+  </form>
+  {% else %}
+  <form method="post" action="{{ contact_url }}" class="wm-form mt-3" hx-post="{{ contact_url }}" hx-target="closest .wm-card" hx-swap="outerHTML" hx-confirm="Remove the contact email? Club emails will have no reply-to address.">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="remove">
+    <div class="wm-form-actions">
+      <button type="submit" class="btn btn-outline-danger">Remove contact email</button>
+    </div>
+  </form>
+  {% endif %}
+{% endif %}
 {% include "components/card_close.html" %}

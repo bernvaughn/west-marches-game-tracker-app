@@ -23,7 +23,7 @@ from map.services import get_uncredited_tiles
 from player_characters import life
 from player_characters.junk import get_junk_summary
 from player_characters.life import inventory_lock_reason, inventory_lock_url
-from player_characters.player_shop import listed_rows
+from player_characters.player_shop import for_sale_count
 from player_characters.sheet import coin_summary
 from player_items.models import PlayerNotice
 
@@ -438,8 +438,7 @@ class PlayerShopDashboardProvider(BaseDashboardProvider):
             return {"shop_open": False}
 
         # Count listed items
-        listed = listed_rows(character)
-        listed_count = len(listed)
+        listed_count = for_sale_count(character)
 
         # Count today's sales (player_shop ledger entries where character is the seller)
         today = timezone.localdate()
@@ -454,7 +453,10 @@ class PlayerShopDashboardProvider(BaseDashboardProvider):
         )
 
         # Manage link goes to character detail (where shop toggle lives)
-        manage_url = reverse("characters:detail", args=[club.slug, character.pk])
+        manage_url = (
+            reverse("characters:detail", args=[club.slug, character.pk])
+            + "?tab=inventory#sheet-stall"
+        )
 
         return {
             "shop_open": True,

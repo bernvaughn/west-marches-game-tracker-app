@@ -15,7 +15,7 @@ from sandbox.models import DemoSandbox
 from ..club_seeding import seed_new_club
 from ..forms.clubs import ClubCreateForm
 from ..models import Club, Plan, User
-from ..passwords import get_or_create_member
+from ..passwords import discard_temporary_password, get_or_create_member
 from ..permissions import site_admin_required
 from ..plan_limits import LimitReached, require_club_room
 from ..starter_content import seed_pending_starters, seed_starter_content
@@ -124,6 +124,8 @@ def club_new(request):
                     send_link = data["sign_in"] == "link" and not email_off
                 else:
                     send_link = False
+                if send_link:
+                    discard_temporary_password(user)
                 if temp is None or send_link:
                     transaction.on_commit(
                         partial(

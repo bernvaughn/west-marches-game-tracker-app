@@ -268,17 +268,15 @@ def next_session_block(club, now):
     """Return the "before the next session" block, or None when none is upcoming.
 
     The next session is the first non-cancelled session starting after now.
-    Counts use the same member set as the session page "Who is coming"
-    section: members who own an active character.
+    Counts use the same member set as the session page "Answers" card:
+    every current member of the club, with or without a character
+    (`answer_card_members`).
     Leaving shops are open shops whose leave date falls before the session's
     club-local day (S13 rule).
 
     Returns:
         dict with session, title, detail_url, yes_count, not_answered_count,
         leaving_shops; or None.
-
-    Both counts use the same member set as the session page "Who is coming"
-    section: members who own an active character (who_is_coming).
     """
     session = (
         PlaySession.objects.for_club(club)
@@ -290,13 +288,12 @@ def next_session_block(club, now):
         return None
 
     # Imported here to avoid import cycles.
-    from play_sessions.services_attendance import who_is_coming
+    from play_sessions.services_attendance import answer_counts
     from shops.services._core import leave_dates, open_shops
 
-    # Same member set as the session page "Who is coming" section.
-    coming = who_is_coming(session)
-    yes_count = sum(len(rows) for label, rows in coming["groups"] if label == "Yes")
-    not_answered_count = len(coming["unanswered"])
+    counts = answer_counts(session)
+    yes_count = counts["yes"]
+    not_answered_count = counts["not_answered"]
 
     today = timezone.localdate()
     open_shop_list = list(open_shops(club, today))

@@ -1,3 +1,3 @@
 summary = "The GM roster and printed table sheet now flag characters who hold armor but do not wear it. At the end of set-up you can tick a box to wear your starting armor."
 audience = "everyone"
-stories = ["U1532", "U1533", "U1534"]
+stories = ["U1547", "U1548", "U1549"]

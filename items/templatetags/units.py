@@ -29,7 +29,7 @@ def with_units(item, qty):
 def bundle_label(item, n):
     """Render a shop bundle line label.
 
-    Stacked: "bundle of 100 arrow". Non-stacked: the item name.
+    Stacked: "bundle of 100". Non-stacked: the item name.
     """
     return StackedPricingService.bundle_label(item, n)
 

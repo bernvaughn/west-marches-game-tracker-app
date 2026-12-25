@@ -98,6 +98,9 @@ def test_modal_lists_shop_and_stall(login, club, player, other_player, item):
     assert "Lantern" in html and "★" in html and "Unlimited" in html
     assert str(coins(150)) in html
     assert "Borin" in html and "your stall" not in html
+    stall = Character.objects.get(club=club, name="Borin")
+    link = reverse("shops:player_shop", args=[club.slug, stall.pk])
+    assert f'href="{link}"' in html and "Borin</a>" in html
     assert (
         f"/shops/{shop.pk}/" in html or reverse("shops:detail", args=[club.slug, shop.pk]) in html
     )

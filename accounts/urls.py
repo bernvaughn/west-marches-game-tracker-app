@@ -16,8 +16,10 @@ from .views import (
     home_notices,
     inbox,
     invites_manage,
+    leave,
     passwords,
     people,
+    people_archive,
     pins,
     plan_use,
     review_inbox,
@@ -28,6 +30,7 @@ from .views import (
 app_name = "accounts"
 urlpatterns = [
     path("", people.member_list, name="index"),
+    path("people/leave/", leave.leave_club, name="leave_club"),
     path("dashboard/", dashboard.player_dashboard, name="player_dashboard"),
     path(
         "dashboard/partial/quick_action_sell_junk/",
@@ -96,6 +99,11 @@ urlpatterns = [
         name="member_roles",
     ),
     path("people/<int:pk>/deactivate/", people.member_deactivate, name="member_deactivate"),
+    path(
+        "people/<int:pk>/archive-characters/",
+        people_archive.member_archive_characters,
+        name="member_archive_characters",
+    ),
     path("people/<int:pk>/reactivate/", people.member_reactivate, name="member_reactivate"),
     path("messages/new/", inbox.message_new, name="message_new"),
     path("messages/stock/new/", inbox.stock_request_new, name="stock_request_new"),

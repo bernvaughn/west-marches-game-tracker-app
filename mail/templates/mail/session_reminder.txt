@@ -1,9 +1,11 @@
 {% autoescape off %}
 {{ session.title }}
-{% for row in detail_rows %}
+{% for line in intro_lines %}{{ line }}
+{% endfor %}{% for row in detail_rows %}
 {{ row.label }}: {{ row.value }}
 {% endfor %}
-{{ extra_text }}
+{% if page_url %}Session page: {{ page_url }}
+{% endif %}{{ extra_text }}
 
 ---
 {% for line in footer_lines %}

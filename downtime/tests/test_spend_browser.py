@@ -109,7 +109,8 @@ def test_spin_again_enabled_at_zero_points(transactional_db, live_server, width)
             page.wait_for_load_state("networkidle")
 
             page.locator(
-                f'li.wm-chalk-job:has(h3:has-text("{BAKERY_NAME}")) button[type=submit]'
+                f'li.wm-chalk-job:has(h3:has-text("{BAKERY_NAME}")) '
+                "form[hx-post] button[type=submit]"
             ).click()
             page.wait_for_selector(f"{MODAL} [data-downtime-wheel]", state="attached")
 
@@ -189,7 +190,8 @@ def test_double_click_take_the_job_charges_once(transactional_db, live_server):
 
             # Double-click "Start" on the bakery job card.
             page.locator(
-                f'li.wm-chalk-job:has(h3:has-text("{BAKERY_NAME}")) button[type=submit]'
+                f'li.wm-chalk-job:has(h3:has-text("{BAKERY_NAME}")) '
+                "form[hx-post] button[type=submit]"
             ).dblclick()
 
             # Let the held request proceed to the server.
@@ -250,7 +252,7 @@ def test_balance_updates_after_spend(transactional_db, live_server, width):
             # First spend: click Start
             job_button = page.locator(
                 "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
-            ).locator("button[type=submit]")
+            ).locator("form[hx-post] button[type=submit]")
             job_button.click()
 
             # Wait for modal to appear
@@ -322,7 +324,7 @@ def test_escape_during_fade_in_closes_modal(transactional_db, live_server, width
             # Open the spend modal.
             job_button = page.locator(
                 "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
-            ).locator("button[type=submit]")
+            ).locator("form[hx-post] button[type=submit]")
             job_button.click()
 
             # Wait for the modal to start showing (class 'show' added).
@@ -370,7 +372,7 @@ def test_escape_after_fade_in_closes_modal(transactional_db, live_server, width)
             # Open the spend modal.
             job_button = page.locator(
                 "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
-            ).locator("button[type=submit]")
+            ).locator("form[hx-post] button[type=submit]")
             job_button.click()
 
             # Wait for the modal to start showing.
@@ -457,7 +459,7 @@ def _run_win(
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
             page.wait_for_load_state("networkidle")
             page.locator("li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)).locator(
-                "button[type=submit]"
+                "form[hx-post] button[type=submit]"
             ).click()
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
             if skip:

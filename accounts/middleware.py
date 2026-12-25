@@ -51,7 +51,10 @@ class ClubMiddleware:
         if membership is not None and membership.deactivated_at is not None:
             if not request.user.is_superuser:
                 return render(
-                    request, "accounts/clubs/deactivated.html", {"closed_club": club}, status=403
+                    request,
+                    "accounts/clubs/deactivated.html",
+                    {"closed_club": club, "membership": membership},
+                    status=403,
                 )
             membership = None
         request.club = club

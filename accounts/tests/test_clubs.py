@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+from mail.models import EmailMessage
 from map.models import XPLevel
 from map.xp import DEFAULT_XP_TABLE
 
@@ -188,3 +189,24 @@ def test_room_refusal_links_to_accounts(site_admin, login):
     r = _post(c, confirm_existing="1", plan="free", confirm_plan="1")
     assert Club.objects.filter(owner=owner).count() == 1
     assert reverse("site_accounts") + "?q=boss%40example.com" in r.content.decode()
+
+
+@pytest.mark.story("U1397")
+def test_switcher_hides_club_after_leaving(player, login, club, other_club):
+    Membership.objects.create(user=player, club=other_club)
+    c = login(player)
+    assert reverse("club_home", args=["club-b"]) in c.get(reverse("home")).content.decode()
+    c.post(reverse("accounts:leave_club", args=["club-b"]))
+    body = c.get(reverse("club_home", args=["club-a"]), follow=True).content.decode()
+    assert reverse("club_home", args=["club-b"]) not in body
+
+
+@pytest.mark.story("E13")
+@pytest.mark.parametrize("mail_on", [True, False])
+def test_new_club_link_discards_hidden_password(site_admin, login, settings, mail_on):
+    settings.MAIL_ENABLED = mail_on
+    _post(login(site_admin), sign_in="link")
+    user = User.objects.get(email="boss@example.com")
+    assert user.has_usable_password() is not mail_on
+    assert not EmailMessage.objects.filter(user=user, kind="password_changed").exists()
+    assert user.must_change_password

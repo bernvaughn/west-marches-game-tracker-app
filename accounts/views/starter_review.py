@@ -37,6 +37,8 @@ def keep(request, club_slug, kind, pk):
 @club_admin_required
 @require_http_methods(["GET", "POST"])
 def delete(request, club_slug, kind, pk):
+    if kind == "shop":
+        raise Http404
     piece = _piece_or_404(request, kind, pk)
     back = redirect("accounts:starter_review", club_slug=request.club.slug)
     if request.method == "POST":

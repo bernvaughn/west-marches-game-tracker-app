@@ -32,7 +32,7 @@ def _make_stall(coins):
 def _open_sheet(page, live_server, club, seller):
     page.goto(f"{live_server.url}/c/{club.slug}/shops/stall/{seller.pk}/")
     page.wait_for_load_state("networkidle")
-    page.locator("td.actions a[data-app-modal]").first.click()
+    page.locator(".wm-stall-card-buy a[data-app-modal]").first.click()
     page.wait_for_selector("#app-modal.show .wm-qty-stepper")
     page.wait_for_timeout(500)
 

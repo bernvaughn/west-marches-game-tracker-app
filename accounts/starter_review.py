@@ -11,6 +11,7 @@ from map.starter import LOCATIONS
 from play_sessions.models import Rumour
 from play_sessions.starter import STARTER_RUMOUR_TEXT
 from quests.models import Quest
+from shops.models import Shop
 
 # kind -> (model, label, edit url name)
 KINDS = {
@@ -21,6 +22,7 @@ KINDS = {
     "location": (Location, "Map location", "map:location_edit"),
     "rumour": (Rumour, "Rumor", "play_sessions:rumour_edit"),
     "goal": (ClubGoal, "Goal", "goals:edit"),
+    "shop": (Shop, "Shop", "shops:manage_edit"),
 }
 
 
@@ -40,6 +42,8 @@ def _pieces(club):
         yield "rumour", rumour, rumour.text
     for goal in ClubGoal.objects.filter(club=club, is_starter=True).order_by("pk"):
         yield "goal", goal, goal.name
+    for shop in Shop.objects.filter(club=club, is_starter=True).order_by("pk"):
+        yield "shop", shop, shop.name
 
 
 RUMOUR_PLACE = LOCATIONS[0][2]
@@ -82,6 +86,7 @@ def starter_rows(club):
             "kind": kind,
             "pk": obj.pk,
             "label": KINDS[kind][1],
+            "can_delete": kind != "shop",
             "name": name,
             "note": _note(club, kind, obj),
             "edit_url": reverse(KINDS[kind][2], args=[club.slug, obj.pk]),

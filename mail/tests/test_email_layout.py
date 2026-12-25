@@ -13,7 +13,7 @@ from mail.builders_email_change import (
     build_confirm_email,
     build_email_changed_notice,
 )
-from mail.builders_sessions import build_cancelled, build_changed, build_reminder
+from mail.builders_sessions import OldSession, build_cancelled, build_changed, build_reminder
 from play_sessions.models import PlaySession
 
 pytestmark = pytest.mark.django_db
@@ -180,10 +180,10 @@ def test_added_to_club_email_layout():
             "club": club,
             "site_url": "https://example.com",
             "subject": "Test Club invited you to join",
-            "inviter": user,
+            "inviter_name": "Ann",
             "offer": offer,
             "accept_url": "https://example.com/invitations/1/accept/",
-            "roles": "Player",
+            "join_as": "a player",
         },
         club,
     )
@@ -193,9 +193,9 @@ def test_added_to_club_email_layout():
     _assert_contrast_pairs()
     assert 'href="https://example.com/invitations/1/accept/"' in html
     assert "See the invitation" in html
-    assert "invited you to join <strong>Test Club</strong>" in html
+    assert "Ann invited you to join <strong>Test Club</strong>" in html
     assert "The invitation stays open until" in html
-    assert "Roles: Player" in html
+    assert "You'll join as a player." in html
     assert "Character: Borin" in html
     assert "If you did not expect this" in html
 
@@ -270,7 +270,7 @@ def test_session_cancelled_email_layout():
     assert "Location" in html
     assert "Session canceled" in html
     # Key sentence from main
-    assert "The following session has been canceled:" in html
+    assert "is canceled." in html
 
 
 def test_session_changed_email_layout():
@@ -285,21 +285,19 @@ def test_session_changed_email_layout():
 
     from datetime import timedelta
 
-    old_start = session.starts_at - timedelta(days=1)
-    new_start = session.starts_at
+    old = OldSession(session.starts_at - timedelta(days=1), session.ends_at, "Library")
 
-    subject, text, html = build_changed(club, session, old_start, new_start)
+    subject, text, html = build_changed(club, session, old)
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
     _assert_contrast_pairs()
     # Check for detail block labels
-    assert "Old date" in html
-    assert "New date" in html
+    assert "Start changed from" in html
+    assert "Date" in html
     assert "Location" in html
     assert "Session changed" in html
-    # Key sentence from main
-    assert "The following session has been rescheduled:" in html
+    assert "This session has changed:" in html
 
 
 def test_email_changed_notice_layout():
@@ -484,9 +482,9 @@ def test_all_emails_have_title():
                 "club": club,
                 "site_url": "https://example.com",
                 "subject": "Added",
-                "inviter": user,
+                "inviter_name": "Ann",
                 "accept_url": "https://example.com/invitations/1/accept/",
-                "roles": "Player",
+                "join_as": "a player",
             },
             club,
         ),
@@ -498,7 +496,7 @@ def test_all_emails_have_title():
         ),
         build_reminder(club, session, 3, membership=membership),
         build_cancelled(club, session),
-        build_changed(club, session, session.starts_at, session.starts_at),
+        build_changed(club, session, OldSession(session.starts_at, session.ends_at, "")),
         build_email_changed_notice(
             {
                 "user": user,

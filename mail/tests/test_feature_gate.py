@@ -245,6 +245,13 @@ class TestQueueEmailFeatureGate:
 # =============================================================================
 
 
+def _give_character(club, user):
+    from player_characters.models import Character
+
+    owner = Membership.objects.get(user=user, club=club)
+    return Character.objects.create(club=club, owner=owner, name=f"Hero {user.pk}")
+
+
 class TestRemindersJob:
     def test_clubs_with_feature_skips_sessions_off(self, club_off, club):
         """clubs_with_feature('sessions') excludes clubs with sessions off."""
@@ -283,6 +290,7 @@ class TestRemindersJob:
             cancelled=False,
         )
 
+        _give_character(club, player)
         send_reminders()
 
         messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
@@ -304,6 +312,7 @@ class TestRemindersJob:
             "offuser@club-off.example.com", password="pw", display_name="Off User"
         )
         off_membership = Membership.objects.create(user=off_user, club=club_off)
+        _give_character(club_off, off_user)
         EmailPreference.objects.create(
             membership=off_membership, kind=EmailPreference.Kind.REMINDER, enabled=True
         )

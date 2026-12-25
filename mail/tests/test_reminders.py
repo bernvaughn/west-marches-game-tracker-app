@@ -44,6 +44,7 @@ def _make_club_and_members(suffix: str, tz="America/New_York"):
     )
     member2_membership = Membership.objects.create(user=member2_user, club=club)
 
+    Character.objects.create(name=f"Admin Hero {suffix}", club=club, owner=admin_membership)
     char1 = Character.objects.create(name=f"Hero One {suffix}", club=club, owner=member1_membership)
     char2 = Character.objects.create(name=f"Hero Two {suffix}", club=club, owner=member1_membership)
     char3 = Character.objects.create(
@@ -205,8 +206,8 @@ def test_member_who_said_no_is_skipped():
     assert data["member2_user"].email not in user_emails
 
 
-def test_member_with_no_characters_gets_reminder():
-    """Member with no characters gets a reminder if they have not answered 'no'."""
+def test_member_with_no_characters_gets_no_reminder():
+    """Member with no living character gets no reminder; others still do."""
     data = _make_club_and_members("13")
     club = data["club"]
     gm = data["admin_membership"]
@@ -229,12 +230,12 @@ def test_member_with_no_characters_gets_reminder():
     send_reminders()
 
     messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
-    # admin + member1 + member3 (no characters, not answered no) get reminders
-    assert messages.count() == 3
+    # admin + member1 get reminders; member3 has no character
+    assert messages.count() == 2
     user_emails = {msg.user.email for msg in messages}
     assert data["admin_user"].email in user_emails
     assert data["member1_user"].email in user_emails
-    assert member3_user.email in user_emails
+    assert member3_user.email not in user_emails
 
 
 def test_member_who_said_no_with_no_characters_is_skipped():
@@ -349,7 +350,7 @@ def test_no_preference_defaults_to_on():
 
 
 def test_cancelled_session_sends_cancel_notice():
-    """Cancelled session sends session_cancelled to reminder recipients + yes RSVPs."""
+    """Cancelled session emails every active member who did not answer No."""
     data = _make_club_and_members("6")
     club = data["club"]
     gm = data["admin_membership"]
@@ -384,7 +385,7 @@ def test_cancelled_session_sends_cancel_notice():
 
     # Check subject
     for msg in cancel_messages:
-        assert "Session canceled: Test Session" in msg.subject
+        assert msg.subject.endswith("session canceled")
 
 
 def test_cancelled_notice_sent_once():
@@ -464,7 +465,11 @@ def test_changed_session_sends_change_notice():
     user_emails = {msg.user.email for msg in change_messages}
     assert data["admin_user"].email in user_emails
     assert data["member1_user"].email in user_emails
-    assert any("Session changed: Test Session" in msg.subject for msg in change_messages)
+    assert any(
+        msg.subject.endswith("session moved to Thu 7 Jan, 7 PM")
+        or "session moved to" in msg.subject
+        for msg in change_messages
+    )
 
 
 def test_change_notice_has_calendar_note():
@@ -759,8 +764,9 @@ def test_settings_page_whats_new_only_change_says_settings_saved():
     assert b"Settings saved." in response.content
 
 
-def test_cancel_notice_no_email_preference_opt_out():
-    """Cancel notice has no EmailPreference opt-out filter (recipients already engaged)."""
+@pytest.mark.story("U1460")
+def test_cancel_notice_respects_notice_opt_out():
+    """Cancel notice respects EmailPreference opt-out (like change notice)."""
     data = _make_club_and_members("17")
     club = data["club"]
     gm = data["admin_membership"]
@@ -769,24 +775,21 @@ def test_cancel_notice_no_email_preference_opt_out():
 
     session = _make_session(club, gm, days_from_now=3)
     _enable_reminder(member1_mem)
-    _disable_reminder(member2_mem)  # Disable member2
-    # No notice preference created (default is on for notices)
-    # But even if disabled, cancel should still go to reminder recipients
+    _disable_reminder(member2_mem)  # Disable member2 reminders
+    _disable_notice(member2_mem)  # Disable member2 notices too
 
     send_reminders()
 
-    # Disable notice preference
+    # Disable notice preference for member1
     _disable_notice(member1_mem)
 
     session.cancelled = True
     session.save()
 
     cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
-    # admin + member1 (cancel has no notice-preference opt-out)
-    assert cancel_messages.count() == 2
-    user_emails = {msg.user.email for msg in cancel_messages}
-    assert data["admin_user"].email in user_emails
-    assert data["member1_user"].email in user_emails
+    # admin only (member1 opted out of notices, member2 opted out of both)
+    assert cancel_messages.count() == 1
+    assert cancel_messages.first().user == data["admin_user"]
 
 
 def test_change_notice_uses_notice_preference():
@@ -977,15 +980,15 @@ def test_change_email_contains_old_and_new_times():
     payload = message.payload
 
     text = payload.text
-    assert "Old date" in text
-    assert "New date" in text
+    assert "Start changed from" in text
+    assert "Date: " in text
 
 
 # --- Answer awareness tests ---
 
 
-def test_reminder_respects_existing_yes_answer():
-    """Member who answered Yes gets 'You answered: Yes' and only Maybe/No buttons."""
+def test_reminder_skips_member_who_answered_yes():
+    """A member who answered Yes gets no reminder."""
     data = _make_club_and_members("ya1")
     club = data["club"]
     gm = data["admin_membership"]
@@ -994,9 +997,8 @@ def test_reminder_respects_existing_yes_answer():
 
     session = _make_session(club, gm, days_from_now=3, title="D&D Night")
     _enable_reminder(member1_mem)
-    _disable_reminder(member2_mem)  # Disable member2 to isolate test
+    _disable_reminder(member2_mem)
 
-    # Member already answered Yes
     PlayerRSVP.objects.create(
         session=session,
         member=member1_mem,
@@ -1007,28 +1009,7 @@ def test_reminder_respects_existing_yes_answer():
     send_reminders()
 
     messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
-    assert messages.count() == 2  # admin + member1
-    msg = messages.get(user=data["member1_user"])
-    payload = msg.payload
-
-    text = payload.text
-    html = payload.html
-
-    # Text shows answer and change options
-    assert "You answered: Yes" in text
-    assert "Change to Maybe" in text
-    assert "Change to No" in text
-    assert "Are you coming?" not in text
-    assert "Yes:" not in text  # No longer offered as a fresh choice
-
-    # HTML shows answer and change options
-    assert "You answered: Yes" in html
-    assert "Change to Maybe" in html
-    assert "Change to No" in html
-    assert "Are you coming?" not in html
-    assert ">Yes<" not in html  # No longer offered as a fresh choice
-    # Only one card
-    assert html.count('<table role="presentation"') == 1
+    assert [m.user for m in messages] == [data["admin_user"]]
 
 
 def test_reminder_respects_existing_maybe_answer():
@@ -1171,27 +1152,15 @@ def test_reminder_answer_changes_reflected_on_rebuild():
     assert "Are you coming?" in msg1.payload.text
     assert "You answered:" not in msg1.payload.text
 
-    # Now answer Yes
+    # Now answer Maybe
     PlayerRSVP.objects.create(
         session=session,
         member=member1_mem,
-        answer=PlayerRSVP.Answer.YES,
+        answer=PlayerRSVP.Answer.MAYBE,
         answered_by=data["member1_user"],
     )
-    # Clear NoticeSent to force resend
     from mail.models import NoticeSent
 
-    NoticeSent.objects.all().delete()
-
-    send_reminders()
-    msg2 = qs.last()
-    assert "You answered: Yes" in msg2.payload.text
-    assert "Are you coming?" not in msg2.payload.text
-
-    # Now change to Maybe
-    PlayerRSVP.objects.filter(session=session, member=member1_mem).update(
-        answer=PlayerRSVP.Answer.MAYBE
-    )
     NoticeSent.objects.all().delete()
 
     send_reminders()
@@ -1271,6 +1240,7 @@ def test_reminder_no_html_entities_in_text():
         email="member@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
+    Character.objects.create(name="Hero", club=club, owner=member_membership)
 
     PlaySession.objects.create(
         club=club,
@@ -1322,6 +1292,7 @@ def test_cancel_email_no_html_entities_in_text():
         email="member2@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
+    Character.objects.create(name="Hero", club=club, owner=member_membership)
 
     session = PlaySession.objects.create(
         club=club,
@@ -1382,6 +1353,7 @@ def test_changed_email_no_html_entities_in_text():
         email="member3@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
+    Character.objects.create(name="Hero", club=club, owner=member_membership)
 
     session = PlaySession.objects.create(
         club=club,
@@ -1457,10 +1429,10 @@ def test_added_to_club_no_html_entities_in_text():
             "club": club,
             "site_url": "http://testserver",
             "subject": "Welcome!",
-            "inviter": member_user,
+            "inviter_name": "Ann",
             "offer": offer,
             "accept_url": "http://testserver/invitations/1/accept/",
-            "roles": "Player",
+            "join_as": "a player",
         },
         club,
     )
@@ -1486,6 +1458,7 @@ def test_welcome_no_html_entities_in_text():
         email="member5@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
+    Character.objects.create(name="Hero", club=club, owner=member_membership)
 
     from mail.builders import render_email
 
@@ -1632,9 +1605,202 @@ def test_change_end_time_on_same_line_in_text():
     text = msg.payload.text
 
     lines = text.split("\n")
-    # New date line should have end time on same line
-    new_date_lines = [line for line in lines if line.startswith("New date:")]
+    # The date line should have the end time on the same line
+    new_date_lines = [line for line in lines if line.startswith("Date:")]
     assert len(new_date_lines) == 1
     new_date_line = new_date_lines[0]
     assert "at" in new_date_line
     assert "-" in new_date_line
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_member_who_said_no_is_skipped():
+    """Member who answered No is skipped for cancel notice."""
+    data = _make_club_and_members("cn1")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # member2 answers No
+    PlayerRSVP.objects.create(
+        session=session,
+        member=member2_mem,
+        answer=PlayerRSVP.Answer.NO,
+        answered_by=data["member2_user"],
+    )
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 (member2 said No)
+    assert cancel_messages.count() == 2
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email not in user_emails
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_maybe_gets_notice():
+    """Member who answered Maybe still gets cancel notice."""
+    data = _make_club_and_members("cn2")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # member2 answers Maybe
+    PlayerRSVP.objects.create(
+        session=session,
+        member=member2_mem,
+        answer=PlayerRSVP.Answer.MAYBE,
+        answered_by=data["member2_user"],
+    )
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 + member2 (Maybe still gets cancel)
+    assert cancel_messages.count() == 3
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email in user_emails
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_unanswered_gets_notice():
+    """Unanswered member gets cancel notice (days_from_now=10 so no reminder)."""
+    data = _make_club_and_members("cn3")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=10)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # No RSVP answers at all
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 + member2 (unanswered still gets cancel)
+    assert cancel_messages.count() == 3
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email in user_emails
+
+
+@pytest.mark.story("U1460")
+def test_cancel_notice_deactivated_member_skipped():
+    """Deactivated member is excluded from cancel notices."""
+    data = _make_club_and_members("cn4")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # Deactivate member2
+    member2_mem.deactivated_at = timezone.now()
+    member2_mem.save()
+
+    session.cancelled = True
+    session.save()
+
+    cancel_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    # admin + member1 only (member2 deactivated)
+    assert cancel_messages.count() == 2
+    user_emails = {msg.user.email for msg in cancel_messages}
+    assert data["admin_user"].email in user_emails
+    assert data["member1_user"].email in user_emails
+    assert data["member2_user"].email not in user_emails
+
+
+def _unsubscribe_tokens(kind):
+    """Return {email: token} for the queued emails of this kind, after checking text and HTML."""
+    import re
+
+    found = {}
+    for msg in EmailMessage.objects.filter(kind=kind):
+        pattern = r"https?://[^\s\"'<>]+/mail/unsubscribe/([^/\s\"'<>]+)/"
+        in_text = re.search(pattern, msg.payload.text)
+        in_html = re.search(pattern, msg.payload.html)
+        assert in_text, "no absolute unsubscribe link in text"
+        assert in_html, "no absolute unsubscribe link in HTML"
+        assert in_text.group(1) == in_html.group(1)
+        found[msg.user.email] = in_text.group(1)
+    return found
+
+
+def _notices_ready(suffix):
+    data = _make_club_and_members(suffix)
+    session = _make_session(data["club"], data["admin_membership"], days_from_now=3)
+    for key in ("member1_membership", "member2_membership"):
+        _enable_notice(data[key])
+    return data, session
+
+
+@pytest.mark.story("E8")
+def test_cancel_email_holds_own_unsubscribe_link_that_turns_notices_off(client):
+    data, session = _notices_ready("e8c")
+    session.cancelled = True
+    session.save()
+
+    tokens = _unsubscribe_tokens(EmailMessage.Kind.CANCEL)
+    email1 = data["member1_user"].email
+    email2 = data["member2_user"].email
+    assert tokens[email1] != tokens[email2]
+
+    url = f"/mail/unsubscribe/{tokens[email1]}/"
+    assert client.get(url).status_code == 200
+    assert client.post(url).status_code == 200
+    pref = EmailPreference.objects.get(
+        membership=data["member1_membership"], kind=EmailPreference.Kind.NOTICE
+    )
+    assert pref.enabled is False
+    other = EmailPreference.objects.get(
+        membership=data["member2_membership"], kind=EmailPreference.Kind.NOTICE
+    )
+    assert other.enabled is True
+
+
+@pytest.mark.story("E8")
+def test_change_email_holds_own_unsubscribe_link_that_turns_notices_off(client):
+    data, session = _notices_ready("e8m")
+    session.starts_at = session.starts_at + timedelta(hours=2)
+    session.ends_at = session.ends_at + timedelta(hours=2)
+    session.save()
+
+    tokens = _unsubscribe_tokens(EmailMessage.Kind.CHANGE)
+    email1 = data["member1_user"].email
+    email2 = data["member2_user"].email
+    assert tokens[email1] != tokens[email2]
+
+    url = f"/mail/unsubscribe/{tokens[email1]}/"
+    assert client.get(url).status_code == 200
+    assert client.post(url).status_code == 200
+    pref = EmailPreference.objects.get(
+        membership=data["member1_membership"], kind=EmailPreference.Kind.NOTICE
+    )
+    assert pref.enabled is False

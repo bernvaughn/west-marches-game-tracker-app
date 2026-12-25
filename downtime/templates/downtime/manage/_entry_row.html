@@ -8,10 +8,26 @@
   <div class="wm-reward-entry-body">
     {{ f.non_field_errors }}{{ f.id }}
     {{ f.label.as_field_group }}
-    {{ f.weight.as_field_group }}
-    {{ f.order.as_field_group }}
-    {{ f.coins.as_field_group }}
     {{ f.flavour.as_field_group }}
+    <div class="mb-3">
+      <label class="form-label" for="{{ f.coins_gp.id_for_label }}">Coins</label>
+      <div class="wm-coin-input"><div class="wm-coin-input-cell">{{ f.coins_gp }}<label class="coin coin-gp wm-coin-label" for="{{ f.coins_gp.id_for_label }}">gp</label></div></div>
+      {{ f.coins_gp.errors }}
+    </div>
+    <details class="wm-entry-more" data-entry-more{% if f.more_options_open %} open{% endif %}>
+      <summary>More options</summary>
+      {{ f.weight.as_field_group }}
+      {{ f.order.as_field_group }}
+      <div class="mb-3">
+        <label class="form-label">Other coins</label>
+        <div class="wm-coin-input">
+          <div class="wm-coin-input-cell">{{ f.coins_pp }}<label class="coin coin-pp wm-coin-label" for="{{ f.coins_pp.id_for_label }}">pp</label></div>
+          <div class="wm-coin-input-cell">{{ f.coins_sp }}<label class="coin coin-sp wm-coin-label" for="{{ f.coins_sp.id_for_label }}">sp</label></div>
+          <div class="wm-coin-input-cell">{{ f.coins_cp }}<label class="coin coin-cp wm-coin-label" for="{{ f.coins_cp.id_for_label }}">cp</label></div>
+        </div>
+        {{ f.coins_pp.errors }}{{ f.coins_sp.errors }}{{ f.coins_cp.errors }}
+      </div>
+    </details>
     <h3 class="h6">Items</h3>
     {{ f.nested.management_form }}
     {{ f.nested.non_form_errors }}

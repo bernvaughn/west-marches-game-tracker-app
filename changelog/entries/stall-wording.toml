@@ -1,0 +1,3 @@
+summary = "Player stalls are now called stalls on every page and message, and their items are called for sale."
+audience = "everyone"
+stories = ["U1542"]

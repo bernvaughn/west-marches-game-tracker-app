@@ -8,17 +8,30 @@
 {% invites_tabs "email" as tabs %}{% include "components/tab_nav.html" with tabs=tabs label="Invites" %}
 {% if temp_password %}{% include "accounts/_temp_password.html" %}{% endif %}
 <div class="wm-narrow-block">
+{% if bulk_results %}
+{% include "components/card_open.html" with title="Result" %}
+<ul class="list-unstyled mb-0" data-testid="bulk-results">{% for r in bulk_results %}
+<li class="mb-2"><strong>{{ r.email }}</strong> <span class="text-muted">{{ r.outcome }}</span>{% if r.detail %}<div class="small">{{ r.detail }}</div>{% endif %}{% if r.temp_password %}<div class="small">Temporary password: <code class="wm-temp-code">{{ r.temp_password }}</code></div>{% endif %}</li>{% endfor %}</ul>
+{% if bulk_has_password %}<p class="small text-muted mb-0">Copy any temporary password now; it will not be shown again.</p>{% endif %}
+{% include "components/card_close.html" %}
+{% endif %}
 {% include "components/card_open.html" with title="Add an email" %}
 {% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
 <div class="wm-whitelist-form">{% include "components/form_layout.html" with form=form submit_label="Add" %}</div>
 {% include "components/card_close.html" %}
+{% include "components/card_open.html" with title="Add several people" %}
+<div class="wm-whitelist-form">{% include "components/form_layout.html" with form=bulk_form submit_label="Add everyone" %}</div>
+{% include "components/card_close.html" %}
+</div>
 {% include "components/section_open.html" with title="Invited emails" %}
 {% if rows %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Email</th><th class="wm-col-optional">Invited</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+  <thead><tr><th>Email</th><th class="wm-col-optional">Name</th><th class="wm-col-optional">Role</th><th class="wm-col-optional">Invited</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>{% for row in rows %}
   <tr>
-    <td class="wm-email-cell">{{ row.email }}<div class="d-sm-none text-muted small">Invited {{ row.invited|date }}</div></td>
+    <td class="wm-email-cell">{{ row.email }}<div class="d-sm-none small">{{ row.name }} · {{ row.role_text }}</div><div class="d-sm-none text-muted small">Invited {{ row.invited|date }}</div></td>
+    <td class="wm-col-optional">{{ row.name }}</td>
+    <td class="wm-col-optional"><span class="wm-badge-row">{% if row.is_club_admin %}{% include "components/badge.html" with status="danger" text="Club admin" %}{% endif %}{% if row.is_game_master %}{% include "components/badge.html" with status="warning" text="Game master" %}{% endif %}{% if not row.is_club_admin and not row.is_game_master %}{% include "components/badge.html" with status="success" text="Player" %}{% endif %}</span></td>
     <td class="wm-date wm-col-optional">{{ row.invited|date }}</td>
     <td>{% include "components/status_badge.html" with value=row.badge text=row.status_text %}</td>
     <td class="actions">{% if row.can_resend or row.can_remove or row.show_link_pk %}<div class="d-flex flex-wrap gap-2 no-print" role="group" aria-label="Actions for {{ row.email }}">
@@ -32,5 +45,4 @@
 {% include "components/empty_state.html" with text="None yet." icon="envelope" %}
 {% endif %}
 {% include "components/section_close.html" %}
-</div>
 {% endblock %}

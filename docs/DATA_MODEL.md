@@ -241,7 +241,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 
 ### shops
 
-- **Shop**: belongs to a club. Name, description, shopkeeper's name and description, a default sell percentage, a default buy percentage (S1), and its look: a preset colour, a symbol, and a preset shopkeeper silhouette (U10, U36).
+- **Shop**: belongs to a club. Name, description, shopkeeper's name and description, a default sell percentage, a default buy percentage (S1), and its look: a preset colour, a symbol, and a preset shopkeeper silhouette (U10, U36). `is_starter` (U1420) marks the General Store that a new club is seeded with; Keep or saving the edit form clears it. Clubs that exist have no mark (no backfill).
 - **Shop buy mode and buy list** (U318): `Shop.buy_mode` is `everything` (default), `whitelist` or `stocked`. **Shop buy entry**: a shop, an item of the same club, and an optional buy percentage; unique per shop and item. Kept apart from stock. In Whitelist mode only listed items are bought, at the entry %, else the stock override, else the shop default. Stocked only buys items with a stock row, even sold out. Changing the mode deletes nothing. `shops/buy_rules.py` decides; `sell()` raises `NotBought`.
 - **Shop buy tag entry** (U319): a shop, a club item tag, and an optional buy percentage; unique per shop and tag. In Whitelist mode the shop buys every item with the tag, including items tagged later. The % is the item entry %, else the highest matching tag %, else the stock override, else the shop default. A retired tag matches nothing; its entry is kept. Deleting a tag deletes its entries.
 - **Shop stock**: a shop, an item, a quantity in stock (empty means unlimited), and optional sell and buy percentage overrides for that item in that shop (U9, S1). **`bundle_units`** (positive int, default 1) is the number of units in one bundle line. Stock lives here and carries over between rotations. Only items with a stock row are purchasable. A shop can still buy items it has no stock row for, using its default buy percentage, and that does not create a stock row. The unique key is now `(shop, item, bundle_units)`, so one shop can stock the same item in several bundle sizes, each with its own stock.
@@ -428,7 +428,7 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 2. Bundle size lives on the shop line (`ShopStock.bundle_units`), not on the item, so one shop can stock several bundle sizes with separate stock.
 3. Buying uses `bundle_price`: `ceil(value_cp * bundle_units * sell_pct / (100 * value_units))`, integer math, no 1 cp minimum.
 4. Selling uses `sale_price`: `floor(value_cp * units * buy_pct / (100 * value_units))`, integer math once from the total units sold, never per unit; a 0 cp sale is refused by slices (the function itself returns 0).
-5. Unit names are never pluralised: "bundle of 100 arrow", "40 ft Rope", "1 sheet Parchment", "105 arrow Arrows".
+5. Unit names are never pluralised: "bundle of 10 sheet", "40 ft Rope", "1 sheet Parchment"; when the item name holds the unit the label leaves it out: "105 Arrows", "bundle of 100".
 6. `value_cp` keeps its name: it is the value that `value_units` units cover (1 for normal items).
 7. `bundle_price` uses ceil with no 1 cp minimum; `percent_price` for normal items is unchanged and keeps its 1 cp minimum.
 8. Non-stacked items keep `bundle_units = 1` on shop lines; a non-stacked item with `bundle_units > 1` is not enforced in the DB (forms/services enforce it).
