@@ -11,7 +11,7 @@ from .hooks_attendance import manager_card_context
 from .models import PlayerRSVP
 from .rsvp_awards import on_character_created, on_feature_toggled, pay_all_due_rsvp_points
 from .rsvp_forms import rsvp_answers
-from .services_attendance import active_characters
+from .services_attendance import active_characters, answer_card_members
 
 # --- Session detail section --------------------------------------------------
 
@@ -44,15 +44,8 @@ def _rsvp_section_context(request, session):
     members = []
     if can_manage:
         from accounts import activity
-        from accounts.models import Membership
 
-        members = activity.mark(
-            session.club,
-            Membership.objects.for_club(session.club)
-            .current()
-            .select_related("user")
-            .order_by("user__display_name", "user__email"),
-        )
+        members = activity.mark(session.club, answer_card_members(session))
         owner_to_chars = {}
         for char in active_characters(session.club, session):
             owner_to_chars.setdefault(char.owner_id, []).append(char)

@@ -262,3 +262,22 @@ def test_club_admin_sees_card_too(client):
     card = _section_html(response, "rsvp")
     assert "Answers" in card
     assert "Take attendance" in card
+
+
+@pytest.mark.story("U1431")
+def test_answer_counts_use_answer_card_members():
+    """One shared member set: counts cover every current member, Maybe and No apart."""
+    from play_sessions.services_attendance import answer_card_members, answer_counts
+
+    club, gm, player, session = _make_club_and_session()
+    third = Membership.objects.create(
+        user=User.objects.create_user(email="third@test.com", password="pass12345678"),
+        club=club,
+    )
+    PlayerRSVP.objects.create(session=session, member=gm, answer="yes")
+    PlayerRSVP.objects.create(session=session, member=player, answer="maybe")
+    PlayerRSVP.objects.create(session=session, member=third, answer="no")
+    assert {m.id for m in answer_card_members(session)} == {gm.id, player.id, third.id}
+    assert answer_counts(session) == {"yes": 1, "maybe": 1, "no": 1, "not_answered": 0}
+    PlayerRSVP.objects.filter(member=third).delete()
+    assert answer_counts(session)["not_answered"] == 1

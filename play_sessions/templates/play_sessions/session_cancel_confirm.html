@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Cancel session - {{ club.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'play_sessions:session_detail' club.slug session.pk as session_url %}
+{% include "components/page_header.html" with title="Cancel session" subtitle=session.title back_url=session_url back_label="Back to session" %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Before you cancel" %}
+<ul>
+  <li>Players see the session as canceled.</li>
+  <li>An email goes to every member who did not answer No.</li>
+  <li>You can undo this until the session is played.</li>
+</ul>
+<form method="post" action="{% url 'play_sessions:session_cancel' club.slug session.pk %}" class="wm-form-actions">
+  {% csrf_token %}
+  <div class="mb-3">
+    <label for="cancel-reason" class="form-label">Reason</label>
+    <textarea id="cancel-reason" name="reason" rows="3" maxlength="300" class="form-control"></textarea>
+    <div class="form-text">Optional. Players see this.</div>
+  </div>
+  <button type="submit" class="btn btn-danger">Cancel the session</button>
+  <a class="btn btn-outline-secondary" href="{{ session_url }}">Keep the session</a>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

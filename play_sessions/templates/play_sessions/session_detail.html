@@ -6,6 +6,7 @@
 {% url 'play_sessions:calendar' club.slug as calendar_url %}
 {% include "components/page_header_open.html" with title=session.title back_url=calendar_url back_label="Back to Sessions" %}
 {% if wrapup_button %}<a class="btn {% if wrapup_button.wrapped %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}" href="{{ wrapup_button.url }}">{{ wrapup_button.label }}</a>{% endif %}
+{% if cancel_confirm_url %}<a class="btn btn-outline-danger" href="{{ cancel_confirm_url }}">Cancel session</a>{% endif %}
 {% include "components/page_header_close.html" %}
 
 <div class="wm-themed wm-theme-sessions wm-campaign-table">
