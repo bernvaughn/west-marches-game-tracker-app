@@ -1,7 +1,9 @@
 """Demo data for character_build: one pick made and one on the Waiting list."""
 
+from accounts.models import Membership
 from player_characters.models import Character
 
+from . import hit_points, hp_choices
 from .adjustments import set_adjustment
 from .build import pending_choices
 from .choices import allowed_values, defer_pick, record_pick
@@ -42,3 +44,12 @@ def seed(club):
     tilda = Character.objects.filter(club=club, name="Tilda Brightwater").first()
     if tilda:
         ProficiencyMark.objects.get_or_create(character=tilda, kind="skill", key="history")
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    if wren and gm and hit_points.has_hand_number(wren):
+        picks = [
+            (lv.character_class, lv.class_level, "fixed")
+            for lv in hit_points.levels(wren)
+            if lv.method == "hand" and not lv.first_level
+        ]
+        hp_choices.replace_hand(wren, picks, by=gm)

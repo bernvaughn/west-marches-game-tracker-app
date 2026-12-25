@@ -527,7 +527,9 @@ def demo_objects() -> SimpleNamespace:
         retire_replace_change=ProposedChange.objects.get(
             idempotency_key="demo-item-retire-replace"
         ),
-        message=Message.objects.filter(kind=Message.Kind.MESSAGE).first(),
+        message=Message.objects.filter(
+            kind=Message.Kind.MESSAGE, status=Message.Status.OPEN
+        ).first(),
         alice_membership=Membership.objects.get(user__email="alice@example.com", club=club),
         map_request=MapRequest.objects.first(),
         item=Item.objects.filter(club=club).order_by("name").first(),

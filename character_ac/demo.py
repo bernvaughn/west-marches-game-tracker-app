@@ -11,6 +11,7 @@ from . import method
 from .models import AcChange, CharacterAc, WornItem
 
 ARMOR_NOTE = "Demo armor"
+UNWORN_NOTE = "Demo unworn armor"
 WORN_ROLES = (("Chain Mail", "armor"), ("Shield", "shield"))
 
 
@@ -46,3 +47,16 @@ def seed(club):
             )
     if not CharacterAc.objects.filter(character=borin, method=CharacterAc.Method.WORKED).exists():
         method.switch(borin, CharacterAc.Method.WORKED, by)
+    _seed_unworn(club, gm)
+
+
+def _seed_unworn(club, gm):
+    """Pip holds Leather Armor without wearing it, so the wear notice shows."""
+    pip = Character.objects.filter(club=club, name="Pip Quickfoot").first()
+    leather = Item.objects.filter(club=club, name="Leather Armor").first()
+    if pip is None or leather is None:
+        return
+    if not LedgerEntry.objects.filter(character=pip, note=UNWORN_NOTE).exists():
+        record(pip, "award", [Line(leather, 1)], note=UNWORN_NOTE, actor=gm.user)
+    if not CharacterAc.objects.filter(character=pip, method=CharacterAc.Method.WORKED).exists():
+        method.switch(pip, CharacterAc.Method.WORKED, pip.owner)

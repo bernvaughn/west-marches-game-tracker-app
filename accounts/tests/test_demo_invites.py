@@ -15,7 +15,7 @@ def test_invites_are_seeded_once():
     assert request.user.email == "rowan@example.com"
     assert request.user.email_unconfirmed_since is None
     call_command("seed_demo")
-    assert ClubInviteLink.objects.count() == 2
+    assert ClubInviteLink.objects.count() == 3
     assert JoinRequest.objects.count() == 1
 
 

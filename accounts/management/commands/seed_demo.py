@@ -22,6 +22,7 @@ from map import demo as map_demo
 from newsletter import demo as newsletter_demo
 from pets import demo as pets_demo
 from play_sessions import demo as sessions_demo
+from play_tracker import demo as play_tracker_demo
 from player_characters import demo as characters_demo
 from player_items import demo as player_items_demo
 from quests import demo as quests_demo
@@ -116,6 +117,7 @@ class Command(BaseCommand):
             spells_demo.seed(club)
             ac_demo.seed(club)
             sessions_demo.seed_wrapup(club)
+            sessions_demo.seed_guest_table(club)
             sessions_demo.seed_rumours(club)
             ledger_demo.seed_parcels(club)
             wishlist_demo.seed(club)
@@ -124,6 +126,8 @@ class Command(BaseCommand):
             accounts_demo.seed_invites(club)
             accounts_demo.seed_deactivated_member(club, password)
             rewards_demo.seed(club)
+            # Last, so the play copy snapshots the final sheet.
+            play_tracker_demo.seed(club)
 
         out = self.stdout.write
         out(f"Demo club ready at /c/{club.slug}/")

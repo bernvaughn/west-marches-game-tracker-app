@@ -128,6 +128,41 @@ def seed(club):
         AttendanceHint.objects.get_or_create(session=session3, character=wren)
 
 
+def seed_guest_table(club):
+    """Bob guest-GMs an East ford table at The Goblin Caves with one pending update for Aria."""
+    from player_characters.models import Character
+
+    from .models import SessionAttendance, SessionTable, TableUpdate
+    from .table_updates import validate_payload
+
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    bob = Membership.objects.filter(club=club, user__email="bob@example.com").first()
+    session = PlaySession.objects.filter(club=club, title="The Goblin Caves").first()
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    if not (gm and bob and session and aria):
+        return
+    table, _ = SessionTable.objects.get_or_create(
+        session=session,
+        gm=bob.user,
+        defaults={"name": "East ford", "gm_is_guest": True, "created_by": gm.user},
+    )
+    SessionAttendance.objects.filter(session=session, character=aria).update(table=table)
+    if table.updates.exists():
+        return
+    payload = validate_payload(
+        {
+            "played": [aria.pk],
+            "characters": [{"character_id": aria.pk, "xp": 150}],
+            "recap": "Aria scouted the east ford and found goblin tracks.",
+        },
+        table,
+        bob.user,
+    )
+    TableUpdate.objects.create(
+        table=table, source=TableUpdate.Source.GUEST, proposed_by=bob.user, payload=payload
+    )
+
+
 def seed_rumours(club):
     """Three open rumours and one closed one, with interest from two players."""
     from map.models import Location
