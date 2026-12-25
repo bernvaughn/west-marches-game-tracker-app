@@ -91,7 +91,7 @@ def test_gm_gets_404_when_closed(login, club, seller, game_master):
 
 def test_owner_sees_own_shop_without_buy(login, club, seller, player, item):
     body = login(player).get(stall(club, seller)).content.decode()
-    assert "This is your shop" in body
+    assert "This is your stall" in body
     assert buy_url(club, seller, item) not in body
     assert reverse("characters:detail", args=[club.slug, seller.pk]) in body
 
@@ -99,7 +99,7 @@ def test_owner_sees_own_shop_without_buy(login, club, seller, player, item):
 def test_owner_can_open_closed_empty_stall(login, club, character, player):
     resp = login(player).get(stall(club, character))
     assert resp.status_code == 200
-    assert "This is your shop" in resp.content.decode()
+    assert "This is your stall" in resp.content.decode()
     assert "closed" in resp.content.decode()
 
 
@@ -380,7 +380,7 @@ def test_stall_heading_above_banner_and_own_alert_before_banner(login, club, sel
     banner = page.index("wm-player-shop-banner")
     assert page.index("wm-page-header") < page.index("<h1") < banner
     assert page.count("<h1") == 1
-    assert page.index("This is your shop.") < banner
+    assert page.index("This is your stall.") < banner
 
 
 @pytest.mark.story("U986")
@@ -409,7 +409,7 @@ def owner_rope(character, item):
     return character
 
 
-@pytest.mark.story("U1533")
+@pytest.mark.story("U1534")
 def test_stall_item_form_starts_at_one_and_explains(club, login, player, owner_rope, item):
     body = login(player).get(stall_item_url(club, owner_rope, item)).content.decode()
     assert 'value="1"' in body
@@ -422,7 +422,7 @@ def test_stall_item_form_starts_at_one_and_explains(club, login, player, owner_r
     assert "Put up for sale" in body
 
 
-@pytest.mark.story("U1533")
+@pytest.mark.story("U1534")
 def test_stall_item_post_marks_and_opens_closed_stall(club, login, player, owner_rope, item):
     resp = login(player).post(stall_item_url(club, owner_rope, item), {"quantity": 2})
     assert resp.status_code == 302
@@ -432,7 +432,7 @@ def test_stall_item_post_marks_and_opens_closed_stall(club, login, player, owner
     assert owner_rope.shop_open is True
 
 
-@pytest.mark.story("U1533")
+@pytest.mark.story("U1534")
 def test_stall_item_post_htmx_says_stall_opened(club, login, player, owner_rope, item):
     resp = login(player).post(
         stall_item_url(club, owner_rope, item), {"quantity": 1}, HTTP_HX_REQUEST="true"
@@ -441,7 +441,7 @@ def test_stall_item_post_htmx_says_stall_opened(club, login, player, owner_rope,
     assert "Your stall is now open." in resp["HX-Trigger"]
 
 
-@pytest.mark.story("U1533")
+@pytest.mark.story("U1534")
 def test_stall_item_post_keeps_open_stall_open(club, login, player, owner_rope, item):
     owner_rope.shop_open = True
     owner_rope.save()
@@ -453,7 +453,7 @@ def test_stall_item_post_keeps_open_stall_open(club, login, player, owner_rope, 
     assert owner_rope.shop_open is True
 
 
-@pytest.mark.story("U1533")
+@pytest.mark.story("U1534")
 def test_stall_item_refuses_more_than_available(club, login, player, owner_rope, item):
     login(player).post(stall_item_url(club, owner_rope, item), {"quantity": 6})
     assert not JunkMark.objects.filter(character=owner_rope).exists()
@@ -461,14 +461,14 @@ def test_stall_item_refuses_more_than_available(club, login, player, owner_rope,
     assert owner_rope.shop_open is False
 
 
-@pytest.mark.story("U1533")
+@pytest.mark.story("U1534")
 def test_stall_item_form_keeps_existing_mark(club, login, player, owner_rope, item):
     JunkMark.objects.create(character=owner_rope, item=item, quantity=3)
     body = login(player).get(stall_item_url(club, owner_rope, item)).content.decode()
     assert 'value="3"' in body
 
 
-@pytest.mark.story("U1533")
+@pytest.mark.story("U1534")
 def test_stall_item_stack_form_starts_at_one(club, login, player, character, item):
     item.is_stacked = True
     item.unit_name = "foot"
@@ -526,3 +526,18 @@ def test_stall_item_owner_ids_differ_from_user_ids(club, login, item):
     resp = login(user).post(stall_item_url(club, hero, item), {"quantity": 1})
     assert resp.status_code == 302
     assert JunkMark.objects.filter(character=hero, item=item).exists()
+
+
+@pytest.mark.story("U1534")
+def test_stall_card_shows_price_of_one(login, club, seller, buyer, item):
+    stacked = Item.objects.create(
+        club=club, name="Arrows", value_cp=100, value_units=20, unit_name="arrows", is_stacked=True
+    )
+    record(seller, "award", [Line(item=stacked, quantity=40)])
+    JunkMark.objects.create(character=seller, item=stacked, quantity=40)
+    body = login(buyer.owner.user).get(stall(club, seller)).content.decode()
+    assert "wm-stall-card" in body
+    assert "1 gp per 20 arrows" in body
+    assert "40 arrows" in body
+    assert 'wm-stall-card-price">1 gp</span>' in body
+    assert 'wm-stall-card-price">2 gp</span>' not in body

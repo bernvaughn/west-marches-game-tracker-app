@@ -4,8 +4,8 @@ import pytest
 from django.core.management import call_command
 from django.urls import reverse
 
-from accounts import approvals
-from accounts.approval_providers import open_messages
+from accounts import approvals, invites
+from accounts.approval_providers import open_messages, waiting_join_requests
 from accounts.models import Club, Membership, Message, User
 from agent_access.approvals import pending_batches, pending_proposed_items
 from agent_access.models import ProposedBatch, ProposedItem
@@ -58,6 +58,7 @@ def test_registry_has_real_providers():
         pending_proposed_items,
         open_map_requests,
         open_messages,
+        waiting_join_requests,
     )
     for p in providers:
         assert p in approvals._providers
@@ -147,8 +148,8 @@ def test_demo_gwen_badge(login):
     # magic item request inbox message) + 1 downtime request
     # + 3 player item review groups (Grandmother's locket, Lockpicks, Whetstone)
     # + 1 custom value group waiting for review (Tilda's species) + 1 open reward request message
-    # + 1 retire-with-replacement proposal = 36
-    assert 'approvals-total">36<' in html
+    # + 1 retire-with-replacement proposal + 1 person waiting to join = 37
+    assert 'approvals-total">37<' in html
 
 
 def test_no_trade_or_transfer_category_for_any_role(rf, login):
@@ -197,3 +198,41 @@ def test_no_trade_or_transfer_category_for_any_role(rf, login):
     preview_url = reverse("characters:preview", args=[club.slug, character.pk])
     preview_data = c.get(preview_url).json()
     assert "open_trades" not in preview_data
+
+
+def _waiting_request(club, admin, email="asker@example.com", confirmed=True):
+    link = invites.create_link(club, created_by=admin)
+    user = User.objects.create_user(email, password="pw", display_name="Asker")
+    if not confirmed:
+        user.email_unconfirmed_since = datetime.datetime.now(datetime.UTC)
+        user.save()
+    return invites.request_to_join(link, user)
+
+
+@pytest.mark.story("U1360")
+def test_admin_sees_people_waiting_to_join(rf, club, club_admin):
+    _waiting_request(club, club_admin)
+    _waiting_request(club, club_admin, "second@example.com")
+    item = next(
+        a
+        for a in approvals.pending_approvals(_req(rf, club_admin, club))
+        if a.label == "People waiting to join"
+    )
+    assert item.count == 2
+    assert item.url == reverse("invites:requests", args=[club.slug])
+
+
+@pytest.mark.story("U1360")
+def test_game_master_without_admin_does_not_see_waiting_requests(rf, club, club_admin, game_master):
+    _waiting_request(club, club_admin)
+    assert "People waiting to join" not in _labels(rf, game_master, club)
+
+
+@pytest.mark.story("U1360")
+def test_unconfirmed_and_other_club_requests_are_not_counted(rf, club, club_admin):
+    _waiting_request(club, club_admin, confirmed=False)
+    other = Club.objects.create(name="Other Club", slug="other-club")
+    other_admin = User.objects.create_user("oadmin@example.com", password="pw")
+    Membership.objects.create(club=other, user=other_admin, is_club_admin=True)
+    _waiting_request(other, other_admin, "far@example.com")
+    assert _labels(rf, club_admin, club).get("People waiting to join", 0) == 0

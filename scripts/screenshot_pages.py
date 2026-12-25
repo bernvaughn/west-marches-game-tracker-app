@@ -1440,6 +1440,7 @@ def _build_pages() -> list[Page]:
         # agent access
         P("agent-index", "gm", _c("agent_access:index")),
         P("agent-connections", "gm", _c("agent_access:connections")),
+        P("agent-help", "gm", _c("agent_access:help")),
         P("agent-batches", "gm", _c("agent_access:batches")),
         P("agent-batch-detail", "gm", _c("agent_access:batch_detail", "batch.pk")),
         P("agent-proposed-items", "club_admin", _c("agent_access:proposed_items")),

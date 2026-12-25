@@ -450,7 +450,8 @@ def test_confirm_query_count_constant(
     # Includes 1 for recording the member's visit (at most once an hour).
     # Includes 1 for the "Table updates" approvals count in the navbar.
     # Includes 1 for the "Reward requests" approvals count in the navbar.
-    with django_assert_num_queries(31):
+    # Includes 2 for the "People waiting to join" approvals count in the navbar.
+    with django_assert_num_queries(33):
         response = club_admin_client.post(confirm_url, {"change_ids": ids})
         assert response.status_code == 200
 
