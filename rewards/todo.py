@@ -4,8 +4,11 @@ One memo on the request holds the rows of every character the member owns, so
 the number of queries is the same for one character or many.
 """
 
+from datetime import timedelta
+
 from django.db.models import Exists, OuterRef
 from django.urls import reverse
+from django.utils import timezone
 
 from core.request_memo import memo
 from player_characters import life
@@ -14,6 +17,7 @@ from player_characters.models import Character
 from . import states
 from .models import OutsideRewardsDismissal, RewardRequest
 
+OUTSIDE_ROW_DAYS = 30
 _MEMO_ATTR = "_wm_reward_rows"
 _LABELS = {states.LOOT: "loot", states.XP: "XP", states.POINTS: "points"}
 
@@ -69,7 +73,12 @@ def _compute(request, club, membership, characters):
                 }
             )
         flag = flags.get(character.pk)
-        if flag is not None and not flag.dismissed and not flag.asked:
+        if (
+            flag is not None
+            and not flag.dismissed
+            and not flag.asked
+            and timezone.now() - flag.created < timedelta(days=OUTSIDE_ROW_DAYS)
+        ):
             rows.append(
                 {
                     "key": "rewards_outside",
@@ -80,6 +89,11 @@ def _compute(request, club, membership, characters):
                         kwargs={"club_slug": club.slug, "pk": character.pk},
                     )
                     + "#before",
+                    "dismiss_url": reverse(
+                        "rewards:outside_dismiss",
+                        kwargs={"club_slug": club.slug, "pk": character.pk},
+                    ),
+                    "dismiss_label": "Not needed",
                     "done": False,
                 }
             )

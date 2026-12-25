@@ -8,11 +8,12 @@ at most one small done-evidence query. Results are cached on the request
 because the dashboard view calls ``should_show`` then ``get_context``.
 """
 
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Max, Prefetch, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
+from accounts import hints
 from accounts.dashboard_providers import BaseDashboardProvider
 from accounts.features import enabled_features
 from character_ac import unworn
@@ -336,21 +337,28 @@ def _rumour_rows(club, membership):
         .aggregate(
             open=Count("pk", distinct=True),
             mine=Count("interests", filter=Q(interests__membership=membership), distinct=True),
+            newest=Max("created"),
         )
     )
     if not counts["open"]:
         return []
     picked = counts["mine"] > 0
+    if not picked:
+        dismissed = hints.dismissed_at(membership, "todo:rumours")
+        if dismissed is not None and counts["newest"] <= dismissed:
+            return []
     n = counts["open"]
-    return [
-        {
-            "key": "rumours",
-            "label": "Picked a rumour to chase" if picked else "Pick a rumour to chase",
-            "detail": None if picked else f"{n} open rumour{'s' if n != 1 else ''}",
-            "url": reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug}),
-            "done": picked,
-        }
-    ]
+    row = {
+        "key": "rumours",
+        "label": "Picked a rumour to chase" if picked else "Pick a rumour to chase",
+        "detail": None if picked else f"{n} open rumour{'s' if n != 1 else ''}",
+        "url": reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug}),
+        "done": picked,
+    }
+    if not picked:
+        row["dismiss_key"] = "todo:rumours"
+        row["dismiss_label"] = "Not now"
+    return [row]
 
 
 def _defers_rewards(request):

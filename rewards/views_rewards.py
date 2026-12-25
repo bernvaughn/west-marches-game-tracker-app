@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
@@ -12,6 +12,7 @@ from accounts.htmx import is_htmx
 from accounts.models import Message
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from core.redirects import safe_next_url
 from player_characters.access import owns_character
 from player_characters.life import can_act
 from player_characters.models import Character
@@ -137,6 +138,13 @@ def outside_dismiss(request, club_slug, pk):
     if not can_act(character):
         raise Http404
     marks.dismiss_outside(character, request.user)
+    if is_htmx(request):
+        response = HttpResponse("")
+        response["HX-Trigger"] = "todoChanged"
+        return response
+    target = safe_next_url(request, request.POST.get("next"))
+    if target:
+        return redirect(target)
     messages.success(request, "Got it. We will not ask again.")
     return redirect(_rewards_url(request, character.pk))
 
