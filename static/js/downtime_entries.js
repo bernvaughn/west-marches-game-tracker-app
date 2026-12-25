@@ -78,7 +78,10 @@
 
   form.addEventListener("invalid", function (event) {
     var d = event.target.closest && event.target.closest("details");
-    if (d && !d.open) d.open = true;
+    while (d) {
+      if (!d.open) d.open = true;
+      d = d.parentElement && d.parentElement.closest("details");
+    }
   }, true);
 
   prepare(form);
