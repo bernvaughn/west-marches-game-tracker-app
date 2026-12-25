@@ -82,6 +82,18 @@ def _eligible_session(club, days_ago=3):
     return _make_session(club, f"Session {days_ago}d ago", starts_at, ends_at)
 
 
+def _published_before(club):
+    """Publish an old issue so the club counts as having used the newsletter."""
+    ends_at = FIXED_NOW - timedelta(days=40)
+    old = _make_session(club, "Old session", ends_at - timedelta(hours=4), ends_at)
+    NewsletterIssue.objects.create(
+        club=club,
+        session=old,
+        kind=NewsletterIssue.Kind.PRE,
+        status=NewsletterIssue.Status.PUBLISHED,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Unit tests for latest_eligible_session (the selector logic)
 # ---------------------------------------------------------------------------
@@ -486,6 +498,7 @@ class TestWrapupNewsletterRow:
 
     def test_newsletter_row_present_when_feature_on(self, nl_club, nl_gm):
         """Newsletter row appears in wrapup_status when newsletter feature is available."""
+        _published_before(nl_club)
         _set_release_cutoff(FIXED_NOW - timedelta(days=30))
         session = _eligible_session(nl_club, days_ago=3)
         status = wrapup_status(nl_club, session)
@@ -521,6 +534,7 @@ class TestWrapupNewsletterRow:
 
     def test_newsletter_row_not_done_when_draft(self, nl_club, nl_gm):
         """Newsletter row shows not done when post issue is draft."""
+        _published_before(nl_club)
         _set_release_cutoff(FIXED_NOW - timedelta(days=30))
         session = _eligible_session(nl_club, days_ago=3)
         NewsletterIssue.objects.create(
@@ -535,6 +549,7 @@ class TestWrapupNewsletterRow:
 
     def test_newsletter_row_url_is_post_edit(self, nl_club, nl_gm):
         """Newsletter row URL points to post_edit."""
+        _published_before(nl_club)
         _set_release_cutoff(FIXED_NOW - timedelta(days=30))
         session = _eligible_session(nl_club, days_ago=3)
         status = wrapup_status(nl_club, session)
@@ -544,13 +559,13 @@ class TestWrapupNewsletterRow:
         )
         assert newsletter_row["url"] == expected_url
 
-    def test_wrapup_totals_include_newsletter(self, nl_club, nl_gm):
-        """Wrap-up total includes newsletter row when feature is on."""
+    def test_wrapup_totals_skip_newsletter(self, nl_club, nl_gm):
+        """Wrap-up total leaves out the optional newsletter row."""
         _set_release_cutoff(FIXED_NOW - timedelta(days=30))
         session = _eligible_session(nl_club, days_ago=3)
         status = wrapup_status(nl_club, session)
-        # attendance, recap, loot, newsletter, points: every row counts
-        assert status["total"] == 5
+        # attendance, recap, loot, points: the optional newsletter row does not count
+        assert status["total"] == 4
         assert status["done_count"] == 0
         assert status["all_done"] is False
 
@@ -590,8 +605,8 @@ class TestWrapupNewsletterRow:
             character=char, delta=1, kind="award", source=f"play_session:{session.pk}"
         )
         status = wrapup_status(nl_club, session)
-        assert status["done_count"] == 5
-        assert status["total"] == 5
+        assert status["done_count"] == 4
+        assert status["total"] == 4
         assert status["all_done"] is True
 
 
@@ -606,6 +621,7 @@ class TestWrapupIntegration:
 
     def test_club_home_wrapup_shows_newsletter_row(self, client, nl_club, nl_gm):
         """Club home wrap-up section shows newsletter row when feature is on."""
+        _published_before(nl_club)
         _set_release_cutoff(FIXED_NOW - timedelta(days=30))
         _eligible_session(nl_club, days_ago=3)
         owner = _membership(nl_gm.user, nl_club)
@@ -620,6 +636,7 @@ class TestWrapupIntegration:
 
     def test_session_page_wrapup_shows_newsletter_row(self, client, nl_club, nl_gm):
         """Session page wrap-up section shows newsletter row when feature is on."""
+        _published_before(nl_club)
         _set_release_cutoff(FIXED_NOW - timedelta(days=30))
         session = _eligible_session(nl_club, days_ago=3)
         client.force_login(nl_gm.user)
@@ -637,6 +654,7 @@ class TestWrapupIntegration:
 
     def test_same_done_state_across_pages(self, client, nl_club, nl_gm):
         """Dashboard, club home, and session page show same newsletter done state."""
+        _published_before(nl_club)
         _set_release_cutoff(FIXED_NOW - timedelta(days=30))
         session = _eligible_session(nl_club, days_ago=3)
         owner = _membership(nl_gm.user, nl_club)

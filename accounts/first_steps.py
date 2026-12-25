@@ -10,7 +10,7 @@ STEPS = (
     ("invite", "Invite your players", "accounts:whitelist"),
     ("shop", "Look at your shop", "shops:index"),
     ("session", "Schedule the first session", "play_sessions:session_create"),
-    ("downtime", "Add a downtime action", "downtime:action_new"),
+    ("downtime", "Check your downtime actions", "downtime:actions"),
     ("starter", "Look over your starter content", "accounts:starter_review"),
 )
 
@@ -49,7 +49,7 @@ def step_rows(club):
         "invite": _invited_anyone(club),
         "shop": club.shop_checked_at is not None,
         "session": PlaySession.objects.filter(club=club).exists(),
-        "downtime": DowntimeAction.objects.filter(club=club, is_starter=False).exists(),
+        "downtime": DowntimeAction.objects.filter(club=club).exists(),
     }
     has_starter = StarterPiece.objects.filter(club=club).exists()
     if has_starter:

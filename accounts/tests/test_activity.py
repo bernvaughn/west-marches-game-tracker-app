@@ -173,6 +173,7 @@ def test_answers_given_by_someone_else_are_not_activity(club):
 
 @pytest.mark.story("U657")
 def test_new_lasts_thirty_days_for_a_member_who_has_not_played(club):
+    _crowd(club, new=0, old=2)
     assert status(club, member(club, "fresh", joined=29)) == activity.NEW
     assert status(club, member(club, "settled", joined=31)) == activity.ACTIVE
 
@@ -297,3 +298,40 @@ def test_rolling_over_a_day_adds_no_query(club, client):
     again, updates = run()
     assert again == first - 1
     assert updates == []
+
+
+def _crowd(club, new, old):
+    for i in range(new):
+        member(club, f"newbie{i}", joined=5)
+    olds = [member(club, f"vet{i}", joined=100) for i in range(old)]
+    return olds
+
+
+@pytest.mark.story("U1323")
+def test_new_hides_for_everyone_while_most_members_are_new(club):
+    fresh = member(club, "fresh", joined=5)
+    _crowd(club, new=1, old=1)
+    assert status(club, fresh) != activity.NEW
+
+
+@pytest.mark.story("U1323")
+def test_new_shows_while_a_minority_is_new(club):
+    fresh = member(club, "fresh", joined=5)
+    _crowd(club, new=0, old=2)
+    assert status(club, fresh) == activity.NEW
+
+
+@pytest.mark.story("U1323")
+def test_deactivated_members_do_not_count_toward_the_new_share(club):
+    fresh = member(club, "fresh", joined=5)
+    _crowd(club, new=0, old=1)
+    member(club, "gone1", joined=5, deactivated_at=timezone.now())
+    member(club, "gone2", joined=5, deactivated_at=timezone.now())
+    assert status(club, fresh) == activity.NEW
+
+
+@pytest.mark.story("U1323")
+def test_a_subset_call_uses_the_club_wide_share(club):
+    fresh = member(club, "fresh", joined=5)
+    _crowd(club, new=2, old=1)
+    assert activity.statuses(club, [fresh])[fresh.pk] != activity.NEW
