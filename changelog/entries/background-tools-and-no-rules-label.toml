@@ -1,0 +1,3 @@
+summary = "Acolyte, Criminal, Sage and Soldier now give their tool proficiency on the sheet. Backgrounds with no rules data say so in the pickers and tell you to ask your GM."
+audience = "everyone"
+stories = ["U1089", "U1090", "U1091"]
