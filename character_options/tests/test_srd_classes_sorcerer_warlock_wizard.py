@@ -158,7 +158,8 @@ def test_feat_and_option_choices():
     assert all(f.choice_kind == "option" and f.choice_count == 2 for f in meta)
     assert all(len(f.options) == 10 for f in meta)
     inv = next(f for f in _cls("Warlock").features if f.name == "Eldritch Invocations")
-    assert (inv.level, inv.choice_kind, inv.choice_count, len(inv.options)) == (1, "option", 1, 28)
+    assert (inv.level, inv.choice_kind, inv.choice_count, len(inv.options)) == (1, "option", 0, 28)
+    assert inv.choice_count_kind == "table"
     affinity = _cls("Sorcerer").subclasses[0].features[2]
     assert affinity.name == "Elemental Affinity" and len(affinity.options) == 5
     scholar = next(f for f in _cls("Wizard").features if f.name == "Scholar")

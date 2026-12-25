@@ -19,6 +19,7 @@ from starting_equipment.magic import (
 )
 from starting_equipment.services import would_grant
 
+from . import levelup
 from .models import ABILITIES, Character
 
 
@@ -241,4 +242,7 @@ def redirect_after_save(
         if any(row.key == key and row.done for row in rows):
             step = _after(rows, key)
             return HttpResponseRedirect(step.url if step else hub_url(character))
-    return HttpResponseRedirect(fallback_url)
+        return HttpResponseRedirect(fallback_url)
+    return levelup.redirect_after_save(
+        request, character, levelup.LEVELUP_KEYS.get(key, key), fallback_url
+    )

@@ -1,0 +1,3 @@
+summary = "A warlock now picks Eldritch Invocations at each level that adds one. The wizard spells step says to keep the spellbook in Notes."
+audience = "everyone"
+stories = ["U1104", "U1107"]

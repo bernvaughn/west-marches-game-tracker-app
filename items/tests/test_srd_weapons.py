@@ -107,6 +107,7 @@ def test_blowgun_matches_the_srd(club):
 
 def test_2014_differs_for_trident_and_lance(club):
     _old_club(club, "2014")
+    Item.objects.filter(club=club, name__in=["Trident", "Lance"]).delete()
     Item.objects.create(club=club, name="Trident", value_cp=500)
     Item.objects.create(club=club, name="Lance", value_cp=1000)
     seed_srd_weapons(club)
@@ -168,13 +169,13 @@ def test_seed_new_club_fills_every_weapon_2014(club):
     seed_new_club(club)
     for name in SEEDED:
         assert _get(club, name)[0], name
-    assert Item.objects.filter(club=club).exclude(weapon_category="").count() == 22
+    assert Item.objects.filter(club=club).exclude(weapon_category="").count() == 39
 
 
-def test_seed_new_club_fills_21_weapons_2024(club):
+def test_seed_new_club_fills_38_weapons_2024(club):
     _club(club, "2024")
     seed_new_club(club)
-    assert Item.objects.filter(club=club).exclude(weapon_category="").count() == 21
+    assert Item.objects.filter(club=club).exclude(weapon_category="").count() == 38
     assert Item.objects.get(club=club, name="Net").weapon_category == ""
     for name in SEEDED:
         if name != "Net":
