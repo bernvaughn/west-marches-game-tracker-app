@@ -5,6 +5,7 @@ from django.db import models
 from django.db.models import CheckConstraint, Q
 from django.utils import timezone
 
+from accounts.names import person_name
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel
 
@@ -508,7 +509,7 @@ class SessionTable(models.Model):
         if self.is_default:
             return "Club table"
         if self.gm_id:
-            return f"{self.gm.display_name}'s table"
+            return f"{person_name(self.gm)}'s table"
         return "Table"
 
 

@@ -1,0 +1,3 @@
+summary = "When you add a table, you can now pick another game master or club admin to run it."
+audience = "gm"
+stories = ["U1453"]
