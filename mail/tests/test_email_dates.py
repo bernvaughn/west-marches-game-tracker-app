@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from accounts.models import Club
-from mail.builders_sessions import build_cancelled, build_changed, build_reminder
+from mail.builders_sessions import OldSession, build_cancelled, build_changed, build_reminder
 from play_sessions.models import PlaySession
 
 pytestmark = pytest.mark.django_db
@@ -47,7 +47,9 @@ def test_cancelled_date_order(session):
 
 @pytest.mark.story("U640")
 def test_changed_date_order(session):
-    _, text, html = build_changed(session.club, session, START - timedelta(days=1), START)
+    _, text, html = build_changed(
+        session.club, session, OldSession(START - timedelta(days=1), None, "")
+    )
     _assert_house_dates(text, html, "Saturday, 16 Jan 2027")
     _assert_house_dates(text, html, "Friday, 15 Jan 2027")
 
@@ -59,10 +61,11 @@ def test_time_has_the_zone_in_html_and_text(session):
     emails = [
         build_reminder(club, session, 1),
         build_cancelled(club, session),
-        build_changed(club, session, old, START),
+        build_changed(club, session, OldSession(old, session.ends_at, session.location)),
     ]
     for _, text, html in emails:
         assert "10:00 PM EST - 1:00 AM EST" in text
         assert "10:00 PM EST - 1:00 AM EST" in html
     _, text, html = emails[2]
-    assert "10:00 PM EST" in html.split("Old date")[1].split("New date")[0]
+    assert "Start changed from Friday, 15 Jan 2027 at 10:00 PM EST" in html
+    assert "Start changed from Friday, 15 Jan 2027 at 10:00 PM EST" in text
