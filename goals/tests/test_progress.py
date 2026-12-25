@@ -44,7 +44,7 @@ def test_partial_percent_rounds_down(club, item, character, make_goal, make_gift
 def test_over_full_is_capped(club, character, make_goal, make_gift):
     goal = make_goal(club, coins=100, points=10)
     make_gift(goal, character, coins=500, points=5)
-    assert goal_percent(goal) == 75
+    assert goal_percent(goal) == 50
     assert goal_needs(goal)[0].remaining == 0
 
 
@@ -71,3 +71,27 @@ def test_helpers_order_and_totals(club, item, character, make_goal, make_gift):
     assert [h.character for h in helpers] == [other, character]
     assert (helpers[0].coins, helpers[0].points, helpers[0].items) == (11, 0, [(item, 1)])
     assert (helpers[1].coins, helpers[1].points, helpers[1].items) == (5, 1, [(item, 2)])
+
+
+@pytest.mark.story("U1285")
+def test_percent_weighs_needs_by_value(club, make_goal, make_gift, character):
+    spikes = Item.objects.create(club=club, name="Spikes", value_cp=100)
+    paper = Item.objects.create(club=club, name="Paper", value_cp=20)
+    goal = make_goal(club, coins=500, items={spikes: 1, paper: 5})
+    make_gift(goal, character, coins=200, items={spikes: 1, paper: 5})
+    assert goal_percent(goal) == 400 * 100 // 700
+
+
+@pytest.mark.story("U1285")
+def test_free_item_counts_one_gold_and_points_ten(club, item, character, make_goal, make_gift):
+    free = Item.objects.create(club=club, name="Twig", value_cp=0)
+    goal = make_goal(club, points=1, items={free: 1})
+    make_gift(goal, character, items={free: 1})
+    assert goal_percent(goal) == 100 * 100 // 1100
+
+
+@pytest.mark.story("U1285")
+def test_not_full_goal_stays_below_100(club, character, make_goal, make_gift):
+    goal = make_goal(club, coins=1000, points=1)
+    make_gift(goal, character, coins=999, points=1)
+    assert goal_percent(goal) == 99
