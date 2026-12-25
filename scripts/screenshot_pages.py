@@ -1083,6 +1083,7 @@ def _build_pages() -> list[Page]:
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
         P("play-sessions-edit", "gm", _c("play_sessions:session_edit", "play_session.pk")),
         P("play-sessions-attendance", "gm", _c("play_sessions:attendance", "play_session.pk")),
+        P("play-sessions-seating", "gm", _c("play_sessions:seating", "play_session.pk")),
         P("play-sessions-recap-edit", "gm", _c("play_sessions:recap_edit", "wrapped_session.pk")),
         P("rumour-create", "gm", _c("play_sessions:rumour_create")),
         P("rumour-edit", "gm", _c("play_sessions:rumour_edit", "rumour.pk")),
