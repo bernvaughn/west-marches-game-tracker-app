@@ -19,7 +19,7 @@ class ItemTagForm(forms.ModelForm):
             "name": "Tag name",
         }
 
-    color = forms.ChoiceField(required=False, widget=forms.RadioSelect, label="Colour")
+    color = forms.ChoiceField(required=False, widget=forms.RadioSelect, label="Color")
 
     def __init__(self, club, *args, **kwargs):
         self.club = club

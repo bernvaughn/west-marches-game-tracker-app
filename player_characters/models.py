@@ -150,7 +150,7 @@ class Character(models.Model):
         db_default="",
     )
     portrait_color = models.CharField(
-        "Portrait colour",
+        "Portrait color",
         max_length=16,
         choices=portraits.COLOR_CHOICES,
         default=portraits.DEFAULT_COLOR,

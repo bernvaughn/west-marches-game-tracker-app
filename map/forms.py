@@ -14,7 +14,7 @@ COLOUR_CHOICES = [
     ("blue", "Blue"),
     ("purple", "Purple"),
     ("brown", "Brown"),
-    ("grey", "Grey"),
+    ("grey", "Gray"),
     ("black", "Black"),
 ]
 
@@ -32,7 +32,7 @@ class MapEditForm(forms.ModelForm):
 
 
 class LocationForm(forms.ModelForm):
-    color = forms.ChoiceField(choices=COLOUR_CHOICES, required=False, label="Colour")
+    color = forms.ChoiceField(choices=COLOUR_CHOICES, required=False, label="Color")
     symbol = forms.CharField(max_length=2, required=False, strip=True)
     target_band = forms.ChoiceField(
         choices=[("", "None")] + [(b, f"CR {b}") for b, _ in BANDS],
