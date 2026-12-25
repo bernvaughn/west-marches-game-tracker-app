@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from accounts.models import Club
-from mail.builders_sessions import build_cancelled, build_changed
+from mail.builders_sessions import OldSession, build_cancelled, build_changed
 from mail.tests.wording import assert_same_words, first_line
 from play_sessions.models import PlaySession
 
@@ -52,10 +52,12 @@ def test_canceled(location, reason):
 @pytest.mark.parametrize("location", ["The Rusty Anchor", ""])
 def test_changed(location):
     club, session = _setup(location)
-    subject, text, html = build_changed(club, session, OLD_START, START)
+    subject, text, html = build_changed(
+        club, session, OldSession(OLD_START, None, session.location)
+    )
     _check(text, html, bool(location))
     assert subject == "Harbor Lane Adventurers: session moved to Thu 7 Jan, 7 PM"
-    assert first_line(text) == "The Sunken Vault moved to Thursday, 7 Jan 2027 at 7:00 PM EST."
-    assert "Old date" in text
-    assert "New date" in text
+    assert first_line(text) == "This session has changed:"
+    assert "Start changed from Thursday, 31 Dec 2026 at 7:00 PM EST" in text
+    assert "to Thursday, 7 Jan 2027 at 7:00 PM EST." in text
     assert "calendar feed" in text
