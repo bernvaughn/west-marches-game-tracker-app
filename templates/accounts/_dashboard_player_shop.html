@@ -14,7 +14,7 @@
         <div class="d-flex align-items-center gap-2 flex-grow-1">
           {% include "components/icon.html" with name="box" class="text-muted" %}
           <div class="fw-medium">
-            {{ provider_context.listed_count }} item{{ provider_context.listed_count|pluralize }} listed
+            {{ provider_context.listed_count }} item{{ provider_context.listed_count|pluralize }} for sale
             {% if provider_context.recent_sales > 0 %}
             &middot; {{ provider_context.recent_sales }} sale{{ provider_context.recent_sales|pluralize }} today
             {% endif %}

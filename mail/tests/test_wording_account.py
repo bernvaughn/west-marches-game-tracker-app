@@ -14,7 +14,7 @@ from mail.tests.test_every_email import (
 )
 from mail.tests.wording import assert_same_words, first_line
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1536")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1537")]
 
 
 def _security_upgraded(w):

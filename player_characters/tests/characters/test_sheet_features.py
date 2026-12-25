@@ -3,7 +3,7 @@ feature toggles (U232).
 
 Covers:
 - downtime off: sheet has no "Downtime points"; on: it has.
-- shops off: no shop switch, no "Sell junk", no "Listed in your shop";
+- shops off: no shop switch, no "Sell junk", no "For sale in your stall";
   stall data unchanged.
 - quests off: no "Needed for quest" for a needed item; on: shown.
 - registry: fake sections with feature="quests", "map", "pets", "sessions"
@@ -70,9 +70,9 @@ def test_shops_off_hides_shop_block(club, club_features_off, login, player, char
     c = login(player)
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
-    assert "Sell my junk in my shop" not in html
+    assert "Open my stall" not in html
     assert "Sell junk" not in html
-    assert "Listed in your shop" not in html
+    assert "For sale in your stall" not in html
     assert "wm-sheet-shop" not in html
 
 
@@ -81,7 +81,7 @@ def test_shops_on_shows_shop_block(club, login, player, character):
     c = login(player)
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
-    assert "Sell my junk in my shop" in html
+    assert "Open my stall" in html
     assert "wm-sheet-shop" in html
 
 

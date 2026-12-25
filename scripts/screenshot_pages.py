@@ -943,6 +943,7 @@ def _build_pages() -> list[Page]:
         ),
         # accounts
         P("accounts-index", "gm", _c("accounts:index")),
+        P("accounts-leave-club", "alice", _c("accounts:leave_club")),
         P("accounts-search", "alice", _c("accounts:search")),
         P("accounts-whitelist", "gm", _c("accounts:whitelist")),
         P("accounts-reset-password", "gm", _c("accounts:reset_password", "alice_membership.pk")),
