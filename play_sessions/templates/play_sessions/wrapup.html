@@ -69,12 +69,16 @@
   <fieldset {% if not form.marked %}disabled{% endif %}>
 
   <div class="row g-2 mb-3">
-    <div class="col-12 col-md-6">
+    <div class="col-12 col-md-4">
       <label class="form-label" for="{{ form.xp_all.id_for_label }}">{{ form.xp_all.label }}</label>
       {{ form.xp_all }}{{ form.xp_all.errors }}
     </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label">{{ form.coins_all.label }}</label>
+      {{ form.coins_all }}{{ form.coins_all.errors }}
+    </div>
     {% if form.points_all %}
-    <div class="col-12 col-md-6">
+    <div class="col-12 col-md-4">
       <label class="form-label" for="{{ form.points_all.id_for_label }}">{{ form.points_all.label }}</label>
       {{ form.points_all }}{{ form.points_all.errors }}
       {% if award_points > 0 %}
@@ -86,7 +90,7 @@
 
   {% for row in form.rows %}
   {% if not row.is_played %}{{ row.formset.management_form }}{% else %}
-  <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}">
+  <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}" data-wrapup-name="{{ row.character.name }}" data-wrapup-two-levels="{{ row.two_level_xp|default_if_none:'' }}">
     <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span></legend>
     <div class="row g-2">
       <div class="col-12">
@@ -139,6 +143,9 @@
   </div>
   {% endif %}
 
+  <div class="alert alert-warning" role="status" aria-live="polite" data-wrapup-odd{% if not form.odd_amounts %} hidden{% endif %}>
+    <ul class="mb-0">{% for sentence in form.odd_amounts %}<li>{{ sentence }}</li>{% endfor %}</ul>
+  </div>
   <div class="alert alert-info" id="wrapup-give" aria-live="polite" data-wrapup-give>{{ give_text }}</div>
 
   {% include "components/save_bar_open.html" %}
