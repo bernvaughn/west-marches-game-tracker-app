@@ -244,9 +244,10 @@ def test_session_reminder_email_layout():
     assert "Location" in html
     assert "Virtual" in html
     # Check for RSVP card (extra_html)
-    assert "Will you come?" in html or "You answered:" in html
-    # Key sentence from main
-    assert "This reminder was sent 3 days before the session." in html
+    assert "Are you coming?" in html or "You answered:" in html
+    # Links note
+    assert "These links work until the session starts." in html
+    assert "This reminder was sent" not in html
 
 
 def test_session_cancelled_email_layout():
@@ -268,7 +269,7 @@ def test_session_cancelled_email_layout():
     assert "Date" in html
     assert "Location" in html
     assert "Session cancelled" in html
-    # Key sentence from main
+    # Links note
     assert "The following session has been cancelled:" in html
 
 
@@ -297,7 +298,7 @@ def test_session_changed_email_layout():
     assert "New date" in html
     assert "Location" in html
     assert "Session changed" in html
-    # Key sentence from main
+    # Links note
     assert "The following session has been rescheduled:" in html
 
 
@@ -325,7 +326,7 @@ def test_email_changed_notice_layout():
     assert "new@example.com" in html
     # Check for danger notice
     assert "If you did not make this change" in html
-    # Key sentence from main
+    # Links note
     assert (
         "This is a confirmation that the email address for your account has been changed."
     ) in html

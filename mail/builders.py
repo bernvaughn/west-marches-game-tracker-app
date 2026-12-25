@@ -71,6 +71,12 @@ def base_context(club, kind: str) -> dict:
     }
 
 
+def subject_line(club, rest: str) -> str:
+    """Return an email subject that starts with the club name."""
+    name = club.name if club else "Downtime Market"
+    return f"{name}: {rest}"
+
+
 def render_email(kind: str, template: str, context: dict, club) -> tuple[str, str, str]:
     """Render an email from a template plus extras.
 
