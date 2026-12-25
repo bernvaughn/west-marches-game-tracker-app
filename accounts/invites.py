@@ -276,6 +276,19 @@ def decline_offer(offer, user):
         raise InviteError("This invitation has expired.")
 
 
+def count_pending_for_club(club):
+    """Count the requests `pending_for_club` lists, with one cheap query."""
+    return (
+        JoinRequest.objects.for_club(club)
+        .filter(
+            source=Source.LINK,
+            status=Status.PENDING,
+            user__email_unconfirmed_since__isnull=True,
+        )
+        .count()
+    )
+
+
 def pending_for_club(club):
     return (
         JoinRequest.objects.for_club(club)
