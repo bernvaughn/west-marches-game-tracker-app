@@ -6,16 +6,14 @@ from accounts import activity
 from accounts.models import Membership
 from player_characters.models import Character
 
-from .models import PlayerRSVP
+from .models import PlayerRSVP, SessionTable
 from .services_attendance import _seated_elsewhere, attendance_rows
 
 
-class AttendanceForm(forms.Form):
-    """Form for the attendance page.
+class AddMemberForm(forms.Form):
+    """Base form with the ``add_member`` field.
 
-    One ``members-<membership id>`` checkbox field per yes member, listing that
-    member's active characters as checkboxes. Plus an ``add_member`` field for
-    adding any club member who is not already "yes" (recorded as a yes RSVP by
+    It adds any club member who is not already "yes" (recorded as a yes RSVP by
     the GM). Each option is labelled with the member's current answer, e.g.
     "Bob (maybe)"; unanswered members show "no answer".
     """
@@ -28,7 +26,7 @@ class AttendanceForm(forms.Form):
         empty_label="Choose a member",
     )
 
-    def __init__(self, club, session, *args, table=None, **kwargs):
+    def __init__(self, club, session, *args, **kwargs):
         super().__init__(*args, **kwargs)
         yes_member_ids = set(
             PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
@@ -62,6 +60,16 @@ class AttendanceForm(forms.Form):
 
         self.fields["add_member"].label_from_instance = label_from_instance
 
+
+class AttendanceForm(AddMemberForm):
+    """Form for the attendance page.
+
+    One ``members-<membership id>`` checkbox field per yes member, listing that
+    member's active characters as checkboxes, plus the ``add_member`` field.
+    """
+
+    def __init__(self, club, session, *args, table=None, **kwargs):
+        super().__init__(club, session, *args, **kwargs)
         # One checkbox field per yes member, holding that member's active characters.
         elsewhere = _seated_elsewhere(session, table) if table is not None else {}
         for row in attendance_rows(session, club):
@@ -81,6 +89,49 @@ class AttendanceForm(forms.Form):
     def member_field_names(self):
         """Return the names of the per-member character checkbox fields."""
         return [name for name in self.fields if name.startswith("members-")]
+
+
+class SeatingForm(AddMemberForm):
+    """Form for the seating page: a "came" tick and a table choice per character."""
+
+    came = forms.MultipleChoiceField(required=False)
+
+    def __init__(self, club, session, *args, rows, **kwargs):
+        super().__init__(club, session, *args, **kwargs)
+        self.characters = {}
+        for row in rows:
+            for cr in row["characters"]:
+                if cr["locked"]:
+                    continue
+                char = cr["character"]
+                self.characters[char.pk] = char
+                self.fields[f"table-{char.pk}"] = forms.ModelChoiceField(
+                    queryset=SessionTable.objects.filter(pk__in=[t.pk for t in cr["choices"]]),
+                    required=False,
+                    empty_label="Choose a table",
+                    label=f"Table for {char.name}",
+                    widget=forms.Select(attrs={"class": "form-select"}),
+                )
+        self.fields["came"].choices = [(str(pk), c.name) for pk, c in self.characters.items()]
+
+    def clean(self):
+        cleaned = super().clean()
+        came = set(cleaned.get("came") or [])
+        for pk_text in came:
+            name = f"table-{pk_text}"
+            if name in self.errors:
+                continue
+            if cleaned.get(name) is None:
+                self.add_error(None, f"Choose a table for {self.characters[int(pk_text)].name}.")
+        return cleaned
+
+    def seats(self):
+        """Return {character pk: table or None} for the service."""
+        came = set(self.cleaned_data.get("came") or [])
+        return {
+            pk: (self.cleaned_data.get(f"table-{pk}") if str(pk) in came else None)
+            for pk in self.characters
+        }
 
 
 class RsvpForMemberForm(forms.Form):

@@ -2,6 +2,7 @@
 {% block content %}
 <form method="post" action="{% url 'characters:death' request.club.slug character.pk %}" hx-post="{% url 'characters:death' request.club.slug character.pk %}" hx-target="#app-modal .modal-content">
   {% csrf_token %}
+  {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
   {{ block.super }}
 </form>
 {% endblock %}

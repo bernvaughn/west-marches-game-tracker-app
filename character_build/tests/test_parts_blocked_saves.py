@@ -8,7 +8,7 @@ from character_build.tests import effect_factories as factories
 from character_build.tests.test_numbers import grant, hero  # noqa: F401
 from character_options import effects as effect_rules
 
-pytestmark = pytest.mark.story("U1516")
+pytestmark = pytest.mark.story("U1517")
 
 RESILIENT = {
     "id": "e1",

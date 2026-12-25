@@ -41,8 +41,41 @@
     return isNaN(n) ? null : n;
   }
 
+  var FACTORS = { pp: 1000, gp: 100, sp: 10, cp: 1 };
+
+  // Copper for a group of four coin inputs, or null when all four are empty.
+  function coinsCp(inputs) {
+    var total = 0, any = false;
+    inputs.forEach(function (el) {
+      var n = num(el);
+      if (n === null) return;
+      any = true;
+      total += n * (FACTORS[el.name.slice(-2)] || 0);
+    });
+    return any ? total : null;
+  }
+
+  function median(list) {
+    var s = list.slice().sort(function (a, b) { return a - b; });
+    var m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  // Positions whose amount is at least 5 times the median of the other non-zero amounts.
+  function oddIn(amounts) {
+    var out = [];
+    amounts.forEach(function (a, i) {
+      if (!(a > 0)) return;
+      var others = amounts.filter(function (b, j) { return j !== i && b > 0; });
+      if (others.length >= 2 && a >= 5 * median(others)) out.push(i);
+    });
+    return out;
+  }
+
   function update() {
     var xpAll = num(form.querySelector('[name="xp_all"]'));
+    var coinsAll = coinsCp(form.querySelectorAll('[name^="coins_all_"]'));
+    var recs = [];
     var pointsAll = num(form.querySelector('[name="points_all"]'));
     var xp = [], points = [], loot = 0, played = 0;
     form.querySelectorAll("[data-wrapup-row]").forEach(function (row) {
@@ -55,16 +88,23 @@
       var amount = num(row.querySelector('[name$="-xp"]'));
       if (amount === null) amount = xpAll;
       if (amount > 0) xp.push(amount);
+      var rowXp = amount;
       var pointsField = row.querySelector('[name$="-points"]');
       if (pointsField) {
         amount = num(pointsField);
         if (amount === null) amount = pointsAll;
         if (amount > 0) points.push(amount);
       }
-      var coins = Array.prototype.some.call(
-        row.querySelectorAll('[name*="-coins_"]'),
-        function (el) { return num(el) > 0; }
-      );
+      var rowCoins = coinsCp(row.querySelectorAll('[name*="-coins_"]'));
+      if (rowCoins === null) rowCoins = coinsAll;
+      var coins = rowCoins > 0;
+      var need = parseInt(row.dataset.wrapupTwoLevels, 10);
+      recs.push({
+        name: row.dataset.wrapupName || "",
+        xp: rowXp === null ? 0 : rowXp,
+        coins: rowCoins === null ? 0 : rowCoins,
+        need: isNaN(need) ? null : need,
+      });
       var items = Array.prototype.some.call(
         row.querySelectorAll('[name$="-item"]'),
         function (el) { return el.value !== ""; }
@@ -75,6 +115,29 @@
     var count = document.querySelector("[data-who-count]");
     if (count) count.textContent = played;
     box.textContent = sentence(xp, points, loot, places);
+    var oddBox = document.querySelector("[data-wrapup-odd]");
+    if (oddBox) {
+      var notes = [];
+      oddIn(recs.map(function (r) { return r.xp; })).forEach(function (i) {
+        notes.push(recs[i].name + " gets much more XP than the others.");
+      });
+      oddIn(recs.map(function (r) { return r.coins; })).forEach(function (i) {
+        notes.push(recs[i].name + " gets many more coins than the others.");
+      });
+      recs.forEach(function (r) {
+        if (r.need !== null && r.xp >= r.need) {
+          notes.push("This XP raises " + r.name + " by 2 or more levels.");
+        }
+      });
+      var list = oddBox.querySelector("ul");
+      list.textContent = "";
+      notes.forEach(function (text) {
+        var li = document.createElement("li");
+        li.textContent = text;
+        list.appendChild(li);
+      });
+      oddBox.hidden = !notes.length;
+    }
   }
 
   form.addEventListener("input", update);
