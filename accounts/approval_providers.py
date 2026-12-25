@@ -24,5 +24,5 @@ def waiting_join_requests(request):
     club = getattr(request, "club", None)
     if club is None or not is_club_admin(request.user, club):
         return None
-    count = invites.pending_for_club(club).count()
+    count = invites.count_pending_for_club(club)
     return ("People waiting to join", count, reverse("invites:requests", args=[club.slug]))
