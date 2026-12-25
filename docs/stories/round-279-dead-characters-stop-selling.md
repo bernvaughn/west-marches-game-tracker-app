@@ -1,4 +1,4 @@
-## Round 278: Dead and archived characters stop selling (2026-12-24)
+## Round 279: Dead and archived characters stop selling (2026-12-24)
 
 A dead character could list and sell. The club rule is that a dead character keeps its coins and gear until a game master moves them.
 

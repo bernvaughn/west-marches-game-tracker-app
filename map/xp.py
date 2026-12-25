@@ -16,10 +16,15 @@ DEFAULT_XP_TABLE = [
 
 def copy_default_xp_table(club):
     """Create missing XP bands for a club. Never overwrites existing (edited) rows."""
-    for band, discover_xp, explore_xp in DEFAULT_XP_TABLE:
-        XPLevel.objects.get_or_create(
-            club=club, band=band, defaults={"discover_xp": discover_xp, "explore_xp": explore_xp}
-        )
+    have = set(XPLevel.objects.filter(club=club).values_list("band", flat=True))
+    XPLevel.objects.bulk_create(
+        [
+            XPLevel(club=club, band=band, discover_xp=discover_xp, explore_xp=explore_xp)
+            for band, discover_xp, explore_xp in DEFAULT_XP_TABLE
+            if band not in have
+        ],
+        ignore_conflicts=True,
+    )
 
 
 def band_label(band):
