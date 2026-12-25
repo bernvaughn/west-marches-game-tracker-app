@@ -124,6 +124,7 @@ def change_email(request, club_slug):
             "user": user,
             "club": club,
             "new_email": new_email,
+            "old_email": current_email,
             "confirm_url": confirm_url,
             "site_url": request.build_absolute_uri("/").rstrip("/"),
         }

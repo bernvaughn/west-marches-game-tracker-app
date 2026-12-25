@@ -8,9 +8,19 @@
 {% invites_tabs "email" as tabs %}{% include "components/tab_nav.html" with tabs=tabs label="Invites" %}
 {% if temp_password %}{% include "accounts/_temp_password.html" %}{% endif %}
 <div class="wm-narrow-block">
+{% if bulk_results %}
+{% include "components/card_open.html" with title="Result" %}
+<ul class="list-unstyled mb-0" data-testid="bulk-results">{% for r in bulk_results %}
+<li class="mb-2"><strong>{{ r.email }}</strong> <span class="text-muted">{{ r.outcome }}</span>{% if r.detail %}<div class="small">{{ r.detail }}</div>{% endif %}{% if r.temp_password %}<div class="small">Temporary password: <code class="wm-temp-code">{{ r.temp_password }}</code></div>{% endif %}</li>{% endfor %}</ul>
+{% if bulk_results|length %}<p class="small text-muted mb-0">Copy any temporary password now; it will not be shown again.</p>{% endif %}
+{% include "components/card_close.html" %}
+{% endif %}
 {% include "components/card_open.html" with title="Add an email" %}
 {% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
 <div class="wm-whitelist-form">{% include "components/form_layout.html" with form=form submit_label="Add" %}</div>
+{% include "components/card_close.html" %}
+{% include "components/card_open.html" with title="Add several people" %}
+<div class="wm-whitelist-form">{% include "components/form_layout.html" with form=bulk_form submit_label="Add everyone" %}</div>
 {% include "components/card_close.html" %}
 {% include "components/section_open.html" with title="Invited emails" %}
 {% if rows %}

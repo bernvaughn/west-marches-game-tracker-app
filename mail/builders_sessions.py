@@ -78,15 +78,16 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
     local_start = to_club_local(club, session.starts_at)
     local_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    time_str = local_start.strftime("%l:%M %p").strip()
+    time_str = format_session_time(session.starts_at, club)
     if local_end:
-        time_str = f"{time_str} - {local_end.strftime('%l:%M %p').strip()}"
+        time_str = f"{time_str} - {format_session_time(session.ends_at, club)}"
     date_str = date_format(local_start, "l, j M Y")
 
     detail_rows = [
         {"label": "Date", "value": f"{date_str} at {time_str}"},
-        {"label": "Location", "value": session.location or "Not specified"},
     ]
+    if session.location:
+        detail_rows.append({"label": "Location", "value": session.location})
 
     context = {
         "club": club,
@@ -94,8 +95,10 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
         "local_start": local_start,
         "date_str": date_str,
         "local_end": local_end,
-        "location": session.location or "Not specified",
-        "subject": f"Session canceled: {session.title}",
+        "location": session.location,
+        "subject": subject_line(
+            club, f"{short_when(club, session.starts_at)} \u2013 session canceled"
+        ),
         "detail_rows": detail_rows,
     }
 
@@ -118,18 +121,19 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
     local_new_start = to_club_local(club, new_start)
     local_new_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    old_time_str = local_old_start.strftime("%l:%M %p").strip()
+    old_time_str = format_session_time(old_start, club)
     old_date_str = date_format(local_old_start, "l, j M Y")
-    new_time_str = local_new_start.strftime("%l:%M %p").strip()
+    new_time_str = format_session_time(new_start, club)
     if local_new_end:
-        new_time_str = f"{new_time_str} - {local_new_end.strftime('%l:%M %p').strip()}"
+        new_time_str = f"{new_time_str} - {format_session_time(session.ends_at, club)}"
     new_date_str = date_format(local_new_start, "l, j M Y")
 
     detail_rows = [
         {"label": "Old date", "value": f"{old_date_str} at {old_time_str}"},
         {"label": "New date", "value": f"{new_date_str} at {new_time_str}"},
-        {"label": "Location", "value": session.location or "Not specified"},
     ]
+    if session.location:
+        detail_rows.append({"label": "Location", "value": session.location})
 
     context = {
         "club": club,
@@ -139,8 +143,8 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
         "new_date_str": new_date_str,
         "local_new_start": local_new_start,
         "local_new_end": local_new_end,
-        "location": session.location or "Not specified",
-        "subject": f"Session changed: {session.title}",
+        "location": session.location,
+        "subject": subject_line(club, f"session moved to {short_when(club, new_start)}"),
         "detail_rows": detail_rows,
     }
 
