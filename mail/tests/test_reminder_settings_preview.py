@@ -1,5 +1,6 @@
 """The reminders settings page: the Yes note switch and the next reminder preview."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -45,7 +46,7 @@ def test_yes_note_saves_loads_and_is_off_by_default(club, club_admin, login):
     assert 'name="yes_note"' in c.get(_url(club)).content.decode()
     c.post(_url(club), {"reminder_days": ["3"], "yes_note": "on"})
     assert ClubMailSettings.objects.get(club=club).yes_note is True
-    assert 'id="yes-note"\n        checked' in c.get(_url(club)).content.decode()
+    assert re.search(r'<input[^>]*id="yes-note"[^>]*\bchecked', c.get(_url(club)).content.decode())
     c.post(_url(club), {"reminder_days": ["3"]})
     assert ClubMailSettings.objects.get(club=club).yes_note is False
 
@@ -91,3 +92,14 @@ def test_empty_states(club, club_admin, login):
     _session(club)
     ClubMailSettings.objects.update_or_create(club=club, defaults={"reminder_days": []})
     assert "Reminders are off." in _get(club, club_admin, login)
+
+
+def test_empty_days_send_nothing(club):
+    from mail.models import EmailMessage
+    from mail.reminders import send_reminders
+
+    _session(club)
+    _member(club, "Zed")
+    ClubMailSettings.objects.update_or_create(club=club, defaults={"reminder_days": []})
+    send_reminders()
+    assert not EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER).exists()

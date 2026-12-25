@@ -126,7 +126,7 @@ def reminder_settings(request, club_slug):
 
         return redirect("mail:reminder_settings", club_slug=club.slug)
 
-    current_days = settings_obj.reminder_days or [3]
+    current_days = settings_obj.reminder_days or []
     return render(
         request,
         "mail/reminder_settings.html",

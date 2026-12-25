@@ -55,7 +55,9 @@ def send_reminders(now=None) -> None:
 def _reminder_days(club) -> list[int]:
     """Return the club's reminder day counts, smallest first."""
     settings_obj = ClubMailSettings.objects.filter(club=club).first()
-    days = (settings_obj.reminder_days if settings_obj else None) or default_reminder_days()
+    days = settings_obj.reminder_days if settings_obj else None
+    if days is None:
+        days = default_reminder_days()
     return sorted({int(d) for d in days if int(d) > 0})
 
 
