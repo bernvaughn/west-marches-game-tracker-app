@@ -14,6 +14,7 @@ from player_characters.life import act_block_reason
 from player_characters.models import Character
 
 from .models import ClubGoal, GoalGift, GoalGiftItem
+from .notices import notify_goal_finished
 from .progress import goal_is_full, goal_needs
 from .rewards import open_planned
 
@@ -159,4 +160,5 @@ def give(goal, character, *, coins=0, items=None, points=0, by) -> GiftResult:
         opened = ()
         if finished:
             opened = tuple(open_planned(goal, today=timezone.localdate()))
+            notify_goal_finished(goal, opened)
     return GiftResult(gift, capped, finished, opened)

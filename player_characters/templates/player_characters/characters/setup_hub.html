@@ -14,11 +14,28 @@
           </li>
         {% endfor %}
       </ol>
-      <form class="wm-form-actions wm-setup-actions" method="post" action="{% url 'characters:setup_finish' club_slug=character.club.slug pk=character.pk %}">
-        {% csrf_token %}
-        {% if all_required_done %}<button class="btn btn-primary" type="submit" name="action" value="ready">Ready to play</button>{% endif %}
-        <button class="btn btn-outline-secondary" type="submit" name="action" value="stop">Stop the guide</button>
-      </form>
+      <div class="wm-setup-finish">
+        {% if blockers %}
+          <p class="wm-setup-blocker">Finish {% for step in blockers %}<a href="{{ step.url }}">{{ step.label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %} first. Then you can mark {{ character.name }} ready to play.</p>
+        {% elif still_open %}
+          <h2 class="h5">Still open</h2>
+          <ul class="wm-setup-open">
+            {% for step in still_open %}
+              <li>
+                {% if step.locked %}<span>{{ step.label }}</span>{% else %}<a href="{{ step.url }}">{{ step.label }}</a>{% endif %}
+                {% if step.locked %}<span class="wm-setup-status">Locked: {{ step.locked_reason }}</span>{% endif %}
+                {% if step.optional %}<span class="wm-setup-status">Optional</span>{% elif step.cost %}<span class="wm-setup-status">{{ step.cost }}</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+          <p>You can play now. These stay on your dashboard until you do them.</p>
+        {% endif %}
+        <form class="wm-form-actions wm-setup-actions" method="post" action="{% url 'characters:setup_finish' club_slug=character.club.slug pk=character.pk %}">
+          {% csrf_token %}
+          {% if can_finish %}<button class="btn btn-primary" type="submit" name="action" value="ready">Ready to play</button>{% endif %}
+          <button class="btn btn-outline-secondary" type="submit" name="action" value="stop">Stop the guide</button>
+        </form>
+      </div>
     </div>
   </div>
 </div>

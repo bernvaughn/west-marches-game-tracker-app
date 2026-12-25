@@ -50,15 +50,10 @@ def membership(club, user):
 # --- stall page ----------------------------------------------------------
 
 
-def test_dead_stall_page_shows_memorial(login, club, player, item):
+def test_dead_stall_page_is_not_found(login, club, player, item):
     seller = open_stall(club, player, "Borin", item)
     kill(seller, membership(club, player))
-    body = login(player).get(stall_url(club, seller)).content.decode()
-    assert "In memory of Borin" in body
-    assert "5 Jan 2024" in body
-    assert 'datetime="2024-01-05"' in body
-    assert "wm-player-shop-banner--memorial" in body
-    assert 'role="note"' in body
+    assert login(player).get(stall_url(club, seller)).status_code == 404
 
 
 def test_living_stall_page_has_no_memorial(login, club, player, item):
@@ -68,31 +63,21 @@ def test_living_stall_page_has_no_memorial(login, club, player, item):
     assert "wm-player-shop-banner--memorial" not in body
 
 
-def test_dead_stall_buyers_can_still_buy(login, club, player, other_player, item):
+def test_dead_stall_buy_page_is_not_found(login, club, player, other_player, item):
     seller = open_stall(club, player, "Borin", item)
     kill(seller, membership(club, player))
-    buyer_membership = Membership.objects.get(user=other_player, club=club)
-    buyer = Character.objects.create(club=club, owner=buyer_membership, name="Buyer")
-    record(buyer, "award", [Line(coins=1000)])
     buy_url = reverse("shops:player_shop_buy", args=[club.slug, seller.pk, item.pk])
-    resp = login(other_player).get(buy_url)
-    assert resp.status_code == 200
-    body = resp.content.decode()
-    assert "In memory of Borin" not in body  # buy page is unchanged for buyers
-    assert "wm-memorial" not in body
-    assert "Buying as" in body and "Buyer" in body
+    assert login(other_player).get(buy_url).status_code == 404
 
 
 # --- street --------------------------------------------------------------
 
 
-def test_dead_stall_shows_memorial_on_street(login, club, player, item):
+def test_dead_stall_leaves_the_street(login, club, player, item):
     seller = open_stall(club, player, "Borin", item)
     kill(seller, membership(club, player))
     body = login(player).get(street_url(club)).content.decode()
-    assert "wm-street-lot--memorial" in body
-    assert "In memory of Borin" in body
-    assert "5 Jan 2024" in body
+    assert stall_url(club, seller) not in body
 
 
 def test_living_stall_shows_no_memorial_on_street(login, club, player, item):
@@ -105,24 +90,21 @@ def test_living_stall_shows_no_memorial_on_street(login, club, player, item):
 # --- street editor -------------------------------------------------------
 
 
-def test_dead_stall_shows_memorial_in_street_editor(login, club, club_admin, item):
+def test_dead_stall_leaves_the_street_editor(login, club, club_admin, item):
     seller = open_stall(club, club_admin, "Borin", item)
     kill(seller, membership(club, club_admin))
     body = login(club_admin).get(street_editor_url(club)).content.decode()
-    assert "wm-street-lot--memorial" in body
-    assert "In memory of Borin" in body
+    assert stall_url(club, seller) not in body
 
 
 # --- where to buy --------------------------------------------------------
 
 
-def test_dead_stall_shows_inline_memorial_in_where_to_buy(login, club, player, item):
+def test_dead_stall_leaves_where_to_buy(login, club, player, item):
     seller = open_stall(club, player, "Borin", item)
     kill(seller, membership(club, player))
     body = login(player).get(where_to_buy_url(club, item)).content.decode()
-    assert "wm-memorial--inline" in body
-    assert "† In memory" in body
-    assert "5 Jan 2024" in body
+    assert stall_url(club, seller) not in body
 
 
 def test_living_stall_shows_no_inline_memorial_in_where_to_buy(login, club, player, item):
