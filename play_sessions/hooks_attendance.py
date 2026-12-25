@@ -5,12 +5,37 @@ single "Answers" card on the RSVP section instead) and provides the manager
 card context shared with that card.
 """
 
+from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils import timezone
 
 from . import core
-from .models import AttendanceHint, SessionAttendance
+from .models import AttendanceHint, PlayerRSVP, SessionAttendance
 from .services_attendance import who_is_coming
+
+
+def no_shows(session):
+    """Members who said Yes and have no played seat, once attendance is taken.
+
+    Empty until the session has ended, and for a cancelled session or one
+    without attendance rows.
+    """
+    if session.cancelled or (session.ends_at or session.starts_at) > timezone.now():
+        return []
+    if not session.attendance.exists():
+        return []
+    played = SessionAttendance.objects.filter(
+        session=session, played=True, character__owner=OuterRef("member")
+    )
+    rsvps = (
+        PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES)
+        .annotate(seated=Exists(played))
+        .filter(seated=False)
+        .select_related("member__user")
+    )
+    members = [r.member for r in rsvps]
+    members.sort(key=lambda m: (m.user.display_name or str(m.user)).lower())
+    return members
 
 
 def manager_card_context(request, session):
@@ -42,6 +67,7 @@ def manager_card_context(request, session):
         ),
         "membership": membership,
         "played_names": played_names,
+        "no_shows": no_shows(session),
     }
 
 
@@ -66,6 +92,7 @@ def _who_is_coming_context(request, session):
             .select_related("character")
             .order_by("character__name")
         ],
+        "no_shows": no_shows(session),
     }
 
 

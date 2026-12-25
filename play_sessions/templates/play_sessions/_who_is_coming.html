@@ -43,6 +43,9 @@
     {% else %}
       {% include "components/empty_state.html" with compact=True text="Nobody played. Your game master can change this in Take attendance." icon="people" %}
     {% endif %}
+    {% if no_shows %}
+      <p class="text-muted small mb-0">Said yes, did not come: {% for m in no_shows %}{% firstof m.user.display_name m.user %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
   {% endif %}
 
 {% else %}
