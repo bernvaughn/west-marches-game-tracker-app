@@ -60,12 +60,19 @@ def _session_details_section(club, session):
     detail = f"From {format_session_time(session.starts_at, club)}"
     if session.ends_at is not None:
         detail += f" to {format_session_time(session.ends_at, club)}"
-    items = [
-        item("date", date_format(starts_local.date(), "DATE_FORMAT"), detail),
-        item("place", "Place", session.location),
-        item("notes", "Notes", session.notes),
-    ]
+    items = [item("date", date_format(starts_local.date(), "DATE_FORMAT"), detail)]
+    if session.location:
+        items.append(item("place", "Place", session.location))
+    if session.notes:
+        items.append(item("notes", "Notes", session.notes))
     return section("session", "Session details", items)
+
+
+def _more_item(key, count):
+    """One last item for members with no display name; never a name or an address."""
+    if not count:
+        return []
+    return [item(key, f"{count} more member{'s' if count != 1 else ''}")]
 
 
 def _rsvp_sections(club, session):
@@ -80,11 +87,18 @@ def _rsvp_sections(club, session):
     }
     groups = {answer: [] for answer, _label in RSVP_GROUPS}
     not_answered = []
+    nameless = {answer: 0 for answer, _label in RSVP_GROUPS}
+    nameless_none = 0
     members = Membership.objects.for_club(club).current().select_related("user")
     for member in members:
-        name = str(member.user)
+        name = (member.user.display_name or "").strip()
         answer = answers.get(member.pk)
-        if answer is None:
+        if not name:
+            if answer is None:
+                nameless_none += 1
+            else:
+                nameless[answer] += 1
+        elif answer is None:
             not_answered.append((name, member.pk))
         else:
             groups[answer].append((name, member.pk))
@@ -93,9 +107,11 @@ def _rsvp_sections(club, session):
     for answer, label in RSVP_GROUPS:
         entries = sorted(groups[answer])
         items = [item(f"rsvp:{pk}", name) for name, pk in entries]
+        items += _more_item("rsvp-more:" + answer, nameless[answer])
         sections.append(section(f"rsvp-{answer}", f"RSVPs: {label}", items))
     entries = sorted(not_answered)
     items = [item(f"rsvp:{pk}", name) for name, pk in entries]
+    items += _more_item("rsvp-more:none", nameless_none)
     sections.append(section("rsvp-none", "RSVPs: Not answered", items))
     return sections
 
