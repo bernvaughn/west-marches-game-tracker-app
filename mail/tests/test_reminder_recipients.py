@@ -6,7 +6,7 @@ import pytest
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
-from mail.models import EmailMessage
+from mail.models import DoNotEmail, EmailMessage, EmailPreference
 from mail.reminders import reminder_recipients, send_reminders
 from play_sessions.models import PlayerRSVP, PlaySession, SessionTable
 from player_characters.models import Character
@@ -104,3 +104,25 @@ def test_no_answer_skips_even_host(club):
         session=session, member=host, answer=PlayerRSVP.Answer.NO, answered_by=host.user
     )
     assert _row(club, session, host).reason == "said_no"
+
+
+def test_opted_out_host_gets_no_reminder(club):
+    host = _member(club, 1, character=False)
+    session = _session(club)
+    SessionTable.objects.create(session=session, gm=host.user)
+    EmailPreference.objects.create(
+        membership=host, kind=EmailPreference.Kind.REMINDER, enabled=False
+    )
+    assert _row(club, session, host).reason == "opted_out"
+    send_reminders()
+    assert _sent_to() == set()
+
+
+def test_suppressed_host_gets_no_reminder(club):
+    host = _member(club, 1, character=False)
+    session = _session(club)
+    SessionTable.objects.create(session=session, gm=host.user)
+    DoNotEmail.objects.create(address=host.user.email)
+    assert _row(club, session, host).reason == "suppressed"
+    send_reminders()
+    assert _sent_to() == set()

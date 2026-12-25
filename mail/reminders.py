@@ -72,8 +72,8 @@ class ReminderRecipient:
 def reminder_recipients(club, session: PlaySession) -> list[ReminderRecipient]:
     """Return one row per current member with the reminder decision.
 
-    Rules, in order: No skips; a host of a table at this session sends (host);
-    Yes skips; no living character skips; opt-out or a suppressed address skips;
+    Rules, in order: No skips; opt-out or a suppressed address skips; a host of a
+    table at this session sends (host); Yes skips; no living character skips;
     anyone else sends (ask). A Maybe answer still gets the reminder.
     """
     memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
@@ -94,16 +94,16 @@ def reminder_recipients(club, session: PlaySession) -> list[ReminderRecipient]:
         answer = answers.get(membership.id)
         if answer == PlayerRSVP.Answer.NO:
             row = ("", "said_no")
+        elif _is_opted_out(membership, EmailPreference.Kind.REMINDER):
+            row = ("", "opted_out")
+        elif _is_suppressed(membership.user.email):
+            row = ("", "suppressed")
         elif membership.user_id in host_ids:
             row = ("host", "")
         elif answer == PlayerRSVP.Answer.YES:
             row = ("", "said_yes")
         elif membership.id not in owner_ids:
             row = ("", "no_character")
-        elif _is_opted_out(membership, EmailPreference.Kind.REMINDER):
-            row = ("", "opted_out")
-        elif _is_suppressed(membership.user.email):
-            row = ("", "suppressed")
         else:
             row = ("ask", "")
         rows.append(ReminderRecipient(membership, bool(row[0]), row[0], row[1]))
