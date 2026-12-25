@@ -1227,12 +1227,12 @@ def check_rumour_board(w: Walker) -> None:
     """Player half of the rumour board: chase a rumour, open and close interest."""
     page = w.page
     w.goto(RUMOURS_PATH, "rumour board")
-    page.get_by_role("heading", name="Rumour board", exact=True).first.wait_for()
+    page.get_by_role("heading", name="Rumor board", exact=True).first.wait_for()
     w.ck(
         "rumour board heading",
-        "Rumour board",
+        "Rumor board",
         page.locator("h1").first.inner_text().strip(),
-        "Rumour board" in page.locator("h1").first.inner_text(),
+        "Rumor board" in page.locator("h1").first.inner_text(),
     )
     row = page.locator(".list-group-item").filter(has_text=RUMOUR_TEXT).first
     w.ck(
@@ -1541,15 +1541,15 @@ def check_gm_rumours(w: Walker) -> None:
     w.goto(RUMOURS_PATH, "GM rumour board")
     w.ck(
         "GM rumour board heading",
-        "Rumour board",
+        "Rumor board",
         page.locator("h1").first.inner_text().strip(),
-        "Rumour board" in page.locator("h1").first.inner_text(),
+        "Rumor board" in page.locator("h1").first.inner_text(),
     )
-    new_button = page.get_by_role("link", name="Post a rumour")
-    w.ck("GM 'Post a rumour' button present", "1", new_button.count(), new_button.count() == 1)
+    new_button = page.get_by_role("link", name="Post a rumor")
+    w.ck("GM 'Post a rumor' button present", "1", new_button.count(), new_button.count() == 1)
     if not new_button.count():
         return
-    w.click_nav(new_button, "'Post a rumour' link", re.compile(r"/c/demo/sessions/rumours/new/$"))
+    w.click_nav(new_button, "'Post a rumor' link", re.compile(r"/c/demo/sessions/rumours/new/$"))
     page.locator('textarea[name="text"]').fill("GM Flow Check Rumour")
     page.locator('select[name="quest"]').select_option(MAPS)
     save_button = page.get_by_role("button", name="Save").first
@@ -1595,7 +1595,7 @@ def check_gm_rumours(w: Walker) -> None:
         return
     row.locator("form button:has-text('Close')").first.click()
     page.wait_for_load_state("networkidle")
-    closed_section = page.locator("h2:has-text('Closed rumours')").count()
+    closed_section = page.locator("h2:has-text('Closed rumors')").count()
     row = page.locator(".list-group-item").filter(has_text="GM Flow Check Rumour (edited)").first
     w.ck(
         "GM rumour closed",
