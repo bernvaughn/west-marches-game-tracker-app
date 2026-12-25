@@ -1,3 +1,3 @@
 summary = "The session changed email now also goes out when the end time or the location changes, and it says what changed."
 audience = "everyone"
-stories = ["U1536"]
+stories = ["U1537"]

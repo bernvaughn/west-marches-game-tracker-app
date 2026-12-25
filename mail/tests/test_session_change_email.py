@@ -1,4 +1,4 @@
-"""U1536: the session changed email covers start, end and location, and says what changed."""
+"""U1537: the session changed email covers start, end and location, and says what changed."""
 
 import time
 import uuid
@@ -14,7 +14,7 @@ from mail.hooks_reminders import change_notice_skipped
 from mail.models import EmailMessage
 from play_sessions.models import PlaySession
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1536")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1537")]
 
 NOON = 1_800_000_000 - (1_800_000_000 % 86400) + 12 * 3600
 
