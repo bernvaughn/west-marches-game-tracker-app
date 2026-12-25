@@ -9,7 +9,7 @@ from character_build.tests.test_numbers import grant, hero, pick  # noqa: F401
 from character_options import effects
 from character_options.forms_effects import EffectFormSet, effect_rows
 
-pytestmark = pytest.mark.story("U1514")
+pytestmark = pytest.mark.story("U1515")
 
 RESILIENT = {
     "id": "e1",

@@ -1,0 +1,13 @@
+<input type="hidden" name="magic_request" value="{{ magic_request.pk }}">
+<fieldset class="mb-3">
+  <legend class="form-label fs-6">Who gets this item?</legend>
+  <div class="form-check">
+    <input class="form-check-input" type="radio" name="magic_offer" id="id_magic_offer_one" value="one"{% if magic_offer != "all" %} checked{% endif %}>
+    <label class="form-check-label" for="id_magic_offer_one">Only for {{ magic_request.character.name }}</label>
+    <div class="form-text">Other new characters cannot pick it as a starting item.</div>
+  </div>
+  <div class="form-check">
+    <input class="form-check-input" type="radio" name="magic_offer" id="id_magic_offer_all" value="all"{% if magic_offer == "all" %} checked{% endif %}>
+    <label class="form-check-label" for="id_magic_offer_all">Offer to every new character</label>
+  </div>
+</fieldset>
