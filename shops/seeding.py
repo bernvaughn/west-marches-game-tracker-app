@@ -120,7 +120,7 @@ def _get_or_create_gear_item(
     return item, True
 
 
-def seed_default_general_store(club: Club) -> GeneralStoreSummary:
+def seed_default_general_store(club: Club, starter: bool = False) -> GeneralStoreSummary:
     """Seed the default General Store for a club.
 
     Idempotent: if a shop named "General Store" already exists (case-insensitive),
@@ -186,6 +186,7 @@ def seed_default_general_store(club: Club) -> GeneralStoreSummary:
         # Create the shop
         shop = Shop.objects.create(
             club=club,
+            is_starter=starter,
             name=SHOP_NAME,
             description=SHOP_DESCRIPTION,
             keeper_name=KEEPER_NAME,

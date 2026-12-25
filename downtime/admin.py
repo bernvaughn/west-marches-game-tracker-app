@@ -14,6 +14,7 @@ from .models import (
     DowntimePointEntry,
     DowntimePointRequest,
     DowntimeResult,
+    SavingGoal,
 )
 
 
@@ -190,3 +191,11 @@ class AdventureRunStepAdmin(ReadOnlyAdmin):
     list_filter = ["run__action__club", "run"]
     search_fields = ["prompt_text", "choice_label"]
     ordering = ["run", "order"]
+
+
+@admin.register(SavingGoal)
+class SavingGoalAdmin(ReadOnlyAdmin):
+    list_display = ["character", "action", "set_at", "club"]
+    list_filter = ["club"]
+    list_select_related = ["character", "action", "club"]
+    search_fields = ["character__name", "action__name"]
