@@ -1302,6 +1302,11 @@ Next round: 296
 | U1307 | "Not needed" hides the outside-rewards row | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
 | U1308 | The outside-rewards row ends 30 days after the character was created | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
 | U1309 | The count is right after a dismissal | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
+| U1315 | A run of one downtime action shows as one row | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
+| U1316 | The row opens to show each result | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
+| U1317 | The History page has a filter | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
+| U1318 | The pager keeps the filter | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
+| U1319 | The page runs a fixed number of queries | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
 | U1320 | The RSVP toast names the point | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
 | U1321 | An RSVP that pays nothing keeps the old toast | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
 | U1322 | The header points tile updates with no reload | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
@@ -1613,6 +1618,7 @@ Next round: 296
 - [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md): Round 259: Make a new action from the goal page (2026-12-25)
 - [round-260-the-story-so-far.md](round-260-the-story-so-far.md): Round 260: The story so far (2026-12-25)
 - [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md): Round 261: Two optional to-do rows can be dismissed (2026-12-25)
+- [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md): Round 263: History groups downtime results and has a filter (2026-12-25)
 - [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md): Round 264: The RSVP point shows at once; New waits for a settled club (2026-12-25)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
