@@ -15,13 +15,16 @@ from agent_access.revocation import revoke_for_user_in_club
 from core.sorting import sort_from_request
 from downtime.models import DowntimePointEntry
 from mail.builders import render_email
+from mail.feature_gate import blocked_feature
 from mail.models import OneTimeToken
 from mail.service import queue_email
+from mail.suppression import is_suppressed
 from mail.tokens import issue, revoke_older
 from play_sessions.models import SessionAttendance
 from play_sessions.new_character_points import grant_new_character_points
 from player_characters.models import Character
 from player_characters.xp_levels import base_xp
+from sandbox.conf import demo_mode
 
 from .. import activity, invites
 from ..forms.people import DeactivateForm, RolesForm, WhitelistForm
@@ -232,6 +235,18 @@ def _queue_welcome_email(club, user, request_user):
     return result.status, result.message, raw_token if result.status == "queued" else None
 
 
+def welcome_refusal_reason(club, email):
+    """Say in plain words why `queue_email` refused a welcome email. Same order as the service."""
+    if demo_mode():
+        return "Email is off in the demo"
+    if is_suppressed(email.strip().lower()):
+        return "That address cannot get email"
+    feature = blocked_feature("welcome", club)
+    if feature:
+        return "Email of this kind is switched off for this club"
+    return "The email was not sent"
+
+
 def send_offer_email(request, offer):
     """Queue the "invited you to join" email for an offer. Warn when it cannot go out."""
     roles = []
@@ -376,24 +391,21 @@ def whitelist(request, club_slug):
         if status == "queued":
             messages.success(
                 request,
-                "Welcome email sent to "
-                f"{email} with a 7-day sign-in link. "
-                "No temporary password was shown.",
+                f"Sign-in link queued for {email}. "
+                "The link works for 7 days. No temporary password was shown.",
             )
             return redirect("accounts:whitelist", club_slug=request.club.slug)
         elif status == "refused":
+            reason = welcome_refusal_reason(request.club, email).rstrip(".")
             messages.warning(
                 request,
-                "Could not send welcome email: "
-                f"{message.last_error if message else 'Address is suppressed'}. "
-                f"Temporary password shown below.",
+                f"Could not send welcome email: {reason}. Temporary password shown below.",
             )
         elif status == "failed":
+            reason = (message.last_error if message else "Email is disabled").rstrip(".")
             messages.warning(
                 request,
-                "Could not send welcome email: "
-                f"{message.last_error if message else 'Email is disabled'}. "
-                f"Temporary password shown below.",
+                f"Could not send welcome email: {reason}. Temporary password shown below.",
             )
         # Fall through to show temporary password
 

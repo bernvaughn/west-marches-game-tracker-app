@@ -1,4 +1,4 @@
-## Round 299: Unworn armour on the roster and at the end of set-up (2026-12-25)
+## Round 300: Unworn armour on the roster and at the end of set-up (2026-12-25)
 
 **U1531 The GM roster flags unworn armour.** As a GM, I want to see who holds armour but does not wear it, so that I know the AC on the roster may be low. *(play_tracker)*
 - The AC cell shows "Not wearing armour" when a character holds unworn armour or a shield.
