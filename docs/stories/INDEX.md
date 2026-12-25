@@ -1281,6 +1281,8 @@ Next round: 293
 | U1291 | The notice is sent once | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1292 | A finished goal stays on the dashboard for three days | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1293 | The finished card links to what the goal opened | [round-258-goal-finished.md](round-258-goal-finished.md) |
+| U1303 | The wrap-up list shows the newsletter only after the club has published one | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
+| U1304 | The newsletter row is optional and says what it is for | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1365 | Confirming in the browser I signed up in signs me in | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1366 | The join page says where my request is | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1367 | Join text follows the link's approval setting | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
@@ -1577,6 +1579,7 @@ Next round: 293
 - [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
 - [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
 - [round-258-goal-finished.md](round-258-goal-finished.md): Round 258: A finished club goal is a club moment (2026-12-25)
+- [round-260-the-story-so-far.md](round-260-the-story-so-far.md): Round 260: The story so far (2026-12-25)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [round-275-password-rules-marked.md](round-275-password-rules-marked.md): Round 275: Password forms mark the rule that failed (2026-12-24)

@@ -65,9 +65,12 @@ def wrapup_status(club, session):
     Returns:
         dict with rows (attendance, recap, loot, newsletter, points),
         done_count, total, all_done, wrapped, downtime_url, bulk_award_url,
-        attendance_url, recap_edit_url. Every row has done True or False and
-        every row counts. The newsletter row only appears when the newsletter
-        feature is available, and the points row only when downtime is on.
+        attendance_url, recap_edit_url. Every row has done True or False, and
+        only rows that are not optional count. The newsletter row is optional and
+        appears only when the feature is available and the club has published an
+        issue. It never counts toward done_count, total or all_done.
+        The points row appears only when
+        downtime is on.
         Points is done when a wrap-up is active or attendance points were given.
         For a tracked session (rewards.states.is_tracked) the loot, XP and points
         rows are done when played characters exist and none is Open. Only a tracked
@@ -125,7 +128,11 @@ def wrapup_status(club, session):
     # Newsletter row - only when newsletter feature is available
     newsletter_done = False
     newsletter_url = None
+    newsletter_shown = False
     if newsletter_available(club):
+        newsletter_shown = NewsletterIssue.objects.filter(
+            club=club, status=NewsletterIssue.Status.PUBLISHED
+        ).exists()
         newsletter_issue = NewsletterIssue.objects.filter(
             club=club,
             session=session,
@@ -175,8 +182,8 @@ def wrapup_status(club, session):
             }
         )
 
-    # Add newsletter row if feature is available
-    if newsletter_available(club):
+    # Optional newsletter row: only once the club has published an issue
+    if newsletter_shown:
         rows.append(
             {
                 "key": "newsletter",
@@ -185,6 +192,8 @@ def wrapup_status(club, session):
                 "url": newsletter_url,
                 "link_done": "Edit post-session issue",
                 "link_todo": "Publish post-session issue",
+                "optional": True,
+                "help": "A write-up players read on the site.",
             }
         )
 
@@ -212,8 +221,9 @@ def wrapup_status(club, session):
             }
         )
 
-    done_count = sum(1 for row in rows if row["done"])
-    total = len(rows)
+    counted = [row for row in rows if not row.get("optional")]
+    done_count = sum(1 for row in counted if row["done"])
+    total = len(counted)
     all_done = done_count == total
 
     return {
