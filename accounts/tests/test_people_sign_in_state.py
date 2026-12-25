@@ -179,6 +179,7 @@ def test_invite_by_link_leaves_no_usable_password(club, club_admin, login):
     user = User.objects.get(email="invited@example.com")
     assert not user.has_usable_password()
     assert user.must_change_password
+    assert not EmailMessage.objects.filter(user=user, kind="password_changed").exists()
     assert not client.__class__().login(email=user.email, password="anything")
     html = _page(client, club)
     assert "No password yet" in html

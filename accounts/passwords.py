@@ -28,6 +28,7 @@ def temporary_password_expired(user, now=None):
 
 def discard_temporary_password(user):
     """Drop a temporary password that nobody saw. The person signs in by link."""
+    user._mail_skip_password_notice = True  # no "password changed" email for a new person
     user.set_unusable_password()
     user.temporary_password_expires_at = None
     user.save(update_fields=["password", "temporary_password_expires_at"])

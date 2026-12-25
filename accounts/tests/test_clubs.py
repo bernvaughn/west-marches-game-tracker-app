@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+from mail.models import EmailMessage
 from map.models import XPLevel
 from map.xp import DEFAULT_XP_TABLE
 
@@ -197,4 +198,5 @@ def test_new_club_link_discards_hidden_password(site_admin, login, settings, mai
     _post(login(site_admin), sign_in="link")
     user = User.objects.get(email="boss@example.com")
     assert user.has_usable_password() is not mail_on
+    assert not EmailMessage.objects.filter(user=user, kind="password_changed").exists()
     assert user.must_change_password
