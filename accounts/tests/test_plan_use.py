@@ -26,7 +26,7 @@ def body(client, club):
     return r.content.decode()
 
 
-@pytest.mark.story("U1463")
+@pytest.mark.story("U1510")
 def test_rows_match_usage(club, club_admin, player, login):
     owner = owned(club)
     text = body(login(club_admin), club)
@@ -36,7 +36,7 @@ def test_rows_match_usage(club, club_admin, player, login):
     assert "Clubs the owner has" in text
 
 
-@pytest.mark.story("U1463")
+@pytest.mark.story("U1510")
 def test_unlimited_and_ownerless(club, club_admin, login):
     text = body(login(club_admin), club)
     assert "No limit" in text
@@ -44,7 +44,7 @@ def test_unlimited_and_ownerless(club, club_admin, login):
     assert "Clubs the owner has" not in text
 
 
-@pytest.mark.story("U1463")
+@pytest.mark.story("U1510")
 def test_at_and_over_limit(club, club_admin, player, login, monkeypatch):
     owned(club)
     limits = {**plans.LIMITS, plans.FREE: {**plans.LIMITS[plans.FREE], "players": 2}}
@@ -57,7 +57,7 @@ def test_at_and_over_limit(club, club_admin, player, login, monkeypatch):
     assert 'max="1" value="1"' in text
 
 
-@pytest.mark.story("U1463")
+@pytest.mark.story("U1510")
 def test_characters_note_and_deactivated_member(club, club_admin, player, login):
     owned(club)
     m = Membership.objects.get(user=player, club=club)
@@ -70,7 +70,7 @@ def test_characters_note_and_deactivated_member(club, club_admin, player, login)
     assert "1 of 15" in text
 
 
-@pytest.mark.story("U1464")
+@pytest.mark.story("U1511")
 def test_access(club, club_admin, game_master, player, login):
     owner = owned(club)
     Membership.objects.create(user=owner, club=club)
@@ -81,7 +81,7 @@ def test_access(club, club_admin, game_master, player, login):
     assert login(club_admin).post(url(club)).status_code == 405
 
 
-@pytest.mark.story("U1465")
+@pytest.mark.story("U1512")
 def test_features_and_links(club, club_admin, login):
     owner = owned(club)
     client = login(club_admin)

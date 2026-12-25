@@ -152,6 +152,12 @@ def _effects_rule() -> str:
         f"condition is one of: {conditions}. "
         "An id fills in when left out. proficient and expertise grant a proficiency: "
         "proficient works on a skill, a save or weapon_training, expertise on a skill only. "
+        'Skill key "all" and amount proficient give all skills: '
+        '{"target":"skill","key":"all","amount":"proficient"}. '
+        "proficient_or_expertise (skill only, value 0, no while_on or key all) gives "
+        "proficiency, or Expertise if already proficient. Example: "
+        '{"target":"skill","key":"choice","choose":{"count":1,"from":["arcana","history"],'
+        '"same_max":1},"amount":"proficient_or_expertise"}. '
         "advantage gives advantage on initiative rolls. It works on initiative only, has "
         "value 0 and adds no number. A condition other than always shows the line and "
         "gives no advantage. "

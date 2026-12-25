@@ -1,3 +1,3 @@
 summary = "Club admins can open Plan use from club settings to see the club's players, characters, items and town entries against the plan limits."
 audience = "admin"
-stories = ["U1463", "U1464", "U1465"]
+stories = ["U1510", "U1511", "U1512"]

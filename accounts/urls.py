@@ -12,6 +12,7 @@ from .views import (
     dashboard_downtime,
     dashboard_quests,
     dashboard_quick_actions,
+    hints,
     home_notices,
     inbox,
     invites_manage,
@@ -161,6 +162,7 @@ urlpatterns = [
     path("home/pins/pin/", pins.pin, name="home_pin"),
     path("home/pins/unpin/", pins.unpin, name="home_unpin"),
     path("home/pins/move/", pins.move, name="home_pin_move"),
+    path("hints/dismiss/", hints.dismiss, name="dismiss_hint"),
     path("home/dismiss/<slug:notice>/", home_notices.dismiss, name="dismiss_home_notice"),
 ]
 
