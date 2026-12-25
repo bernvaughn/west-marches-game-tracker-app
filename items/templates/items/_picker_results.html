@@ -87,7 +87,7 @@ Context:
 {% else %}
   <div class="dropdown-item-text text-muted text-center py-3">
     {% if query %}
-      No items match "{{ query }}".
+      No items match "{{ query }}".{% if ask_admin %} Ask a club admin to add it.{% endif %}
     {% elif pick_url and rarity_label %}
       No {{ rarity_label }} items match.
     {% else %}
