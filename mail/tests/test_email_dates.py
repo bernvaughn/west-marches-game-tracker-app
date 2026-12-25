@@ -50,3 +50,19 @@ def test_changed_date_order(session):
     _, text, html = build_changed(session.club, session, START - timedelta(days=1), START)
     _assert_house_dates(text, html, "Saturday, 16 Jan 2027")
     _assert_house_dates(text, html, "Friday, 15 Jan 2027")
+
+
+@pytest.mark.story("U640")
+def test_time_has_the_zone_in_html_and_text(session):
+    club = session.club
+    old = START - timedelta(days=1)
+    emails = [
+        build_reminder(club, session, 1),
+        build_cancelled(club, session),
+        build_changed(club, session, old, START),
+    ]
+    for _, text, html in emails:
+        assert "10:00 PM EST - 1:00 AM EST" in text
+        assert "10:00 PM EST - 1:00 AM EST" in html
+    _, text, html = emails[2]
+    assert "10:00 PM EST" in html.split("Old date")[1].split("New date")[0]
