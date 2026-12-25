@@ -11,3 +11,8 @@ A new club and the demo club start with the SRD spell grants of species and subc
 - The Circle of the Land Spells feature has four land options, each with its six grants.
 - An existing club with the old feature gets the options and grants when the catch-up runs; a second run adds nothing.
 - A druid at level 5 who picks Polar Land sees Fog Cloud, Hold Person, Ray of Frost and Sleet Storm.
+
+**U1554 An existing club catches up on the SRD spell grants.** As a club admin, I want a command that adds the SRD spell grants to my older club, so that I get them without entering them by hand. *(spells)*
+- A dry run lists what it would add and writes nothing.
+- `--apply` adds grants to empty slots and records the catch-up.
+- A second run skips the club unless `--force` is given, and `--force` fills only empty slots.
