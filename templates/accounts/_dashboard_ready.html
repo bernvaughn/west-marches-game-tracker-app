@@ -28,7 +28,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
     {% if provider_context.display_rows %}
     <ul class="list-group list-group-flush">
       {% for row in provider_context.display_rows %}
-      <li class="list-group-item wm-ready-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
+      <li{% if row.dismiss_key %} data-hint="{{ row.dismiss_key }}"{% endif %} class="list-group-item wm-ready-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
         <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 min-width-0">
           {% if row.pointer %}
             {% include "components/icon.html" with name="shop" %}
@@ -64,6 +64,16 @@ progress meter and a small celebration when every row is done.{% endcomment %}
             {% endif %}
           </div>
         </div>
+        {% if row.dismiss_key or row.dismiss_url %}
+        {% url 'accounts:player_dashboard' club.slug as dashboard_url %}
+        <div class="position-relative z-2">
+          {% if row.dismiss_key %}
+          {% include "components/dismiss_hint.html" with key=row.dismiss_key label=row.dismiss_label next=dashboard_url %}
+          {% else %}
+          <form method="post" action="{{ row.dismiss_url }}" class="d-inline" hx-post="{{ row.dismiss_url }}" hx-target="closest li" hx-swap="delete">{% csrf_token %}<input type="hidden" name="next" value="{{ dashboard_url }}"><button type="submit" class="btn btn-sm btn-outline-secondary">{{ row.dismiss_label }}</button></form>
+          {% endif %}
+        </div>
+        {% endif %}
       </li>
       {% endfor %}
     </ul>
@@ -74,7 +84,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
     <h4 class="h6 small text-body-secondary fw-semibold px-3 pt-3 pb-1 mb-0">Optional</h4>
     <ul class="list-group list-group-flush">
       {% for row in provider_context.optional_rows %}
-      <li class="list-group-item wm-ready-row d-flex flex-wrap align-items-center gap-2 px-3 py-2">
+      <li{% if row.dismiss_key %} data-hint="{{ row.dismiss_key }}"{% endif %} class="list-group-item wm-ready-row d-flex flex-wrap align-items-center gap-2 px-3 py-2">
         {% include "components/icon.html" with name="circle" %}
         <a
           href="{{ row.url }}"

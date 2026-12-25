@@ -36,6 +36,8 @@ def dismiss(request, club_slug):
             raise Http404
     hints.dismiss(membership, key, character)
     if is_htmx(request):
-        return HttpResponse("")
+        response = HttpResponse("")
+        response["HX-Trigger"] = "todoChanged"
+        return response
     target = safe_next_url(request, request.POST.get("next"))
     return redirect(target or reverse("accounts:player_dashboard", args=[request.club.slug]))

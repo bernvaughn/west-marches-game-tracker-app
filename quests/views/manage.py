@@ -13,6 +13,7 @@ from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404
 from quests.forms import QuestForm, RequirementFormSet, RewardFormSet, error_summary
 from quests.models import Quest
+from quests.notices import notify_new_quest
 
 
 @club_admin_required
@@ -49,6 +50,8 @@ def _date_param(request):
 
 def _form_view(request, quest):
     club = request.club
+    today = timezone.localdate()
+    was_live = quest is not None and quest.is_live_on(today)
     instance = quest or Quest(club=club)
     initial = {}
     if quest is None and (day := _date_param(request)):
@@ -101,6 +104,8 @@ def _form_view(request, quest):
                     rews.instance = saved
                     reqs.save()
                     rews.save()
+                    if not was_live and saved.is_live_on(today):
+                        notify_new_quest(saved, exclude_user=request.user)
             except LimitReached as exc:
                 limit_message = exc.message
             else:
