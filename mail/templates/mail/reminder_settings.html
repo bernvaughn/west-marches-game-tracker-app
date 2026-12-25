@@ -21,6 +21,12 @@
       {% endfor %}
     </div>
     <p class="form-text">Default: 3 days before. Uncheck all to disable reminders.</p>
+    <div class="form-check mt-2">
+      <input class="form-check-input" type="checkbox" name="yes_note" id="yes-note"
+        {% if yes_note %}checked{% endif %}>
+      <label class="form-check-label" for="yes-note">Send a short "see you" note to members who answered Yes</label>
+    </div>
+    <p class="form-text">Off by default. Members who answered Yes get no reminder.</p>
   </fieldset>
   <fieldset class="wm-fieldset">
     <legend>What's new email</legend>
@@ -38,6 +44,30 @@
     <a class="btn btn-outline-secondary" href="{{ club_url }}">Cancel</a>
   </div>
 </form>
+{% include "components/card_close.html" %}
+{% include "components/card_open.html" %}
+<section id="next-reminder" aria-labelledby="next-reminder-title">
+  <h2 class="h5" id="next-reminder-title">Next reminder</h2>
+  {% if next_reminder.state == "off" %}
+    <p>Reminders are off.</p>
+  {% elif next_reminder.state == "none" %}
+    <p>No session is planned.</p>
+  {% else %}
+    <p>
+      <strong>{{ next_reminder.session.title }}</strong>, {{ next_reminder.when|date:"l, F j, g:i A" }}.
+      Reminders go {% for d in next_reminder.days %}{{ d }}{% if not forloop.last %}, {% endif %}{% endfor %} day{{ next_reminder.days|last|pluralize }} before.
+    </p>
+    <p>{{ next_reminder.total }} member{{ next_reminder.total|pluralize }} will get it.</p>
+    {% for group in next_reminder.groups %}
+      <h3 class="h6">{{ group.title }}</h3>
+      <ul>{% for name in group.names %}<li>{{ name }}</li>{% endfor %}</ul>
+    {% endfor %}
+    {% if next_reminder.skipped %}
+      <p class="form-text">No reminder: {{ next_reminder.skipped|join:", " }}.</p>
+    {% endif %}
+    <p class="form-text">Members who already got this reminder do not get it again.</p>
+  {% endif %}
+</section>
 {% include "components/card_close.html" %}
 </div>
 {% endblock %}
