@@ -99,30 +99,37 @@ def test_timezone_label_unknown_zone_fallback():
     assert label == "Mars/Olympus"
 
 
-def test_timezone_choices_structure():
-    """timezone_choices returns (iana, friendly_label) pairs."""
-    choices = timezone_choices()
-    assert isinstance(choices, list)
-    assert len(choices) > 0
-    # First few should be sorted IANA names
-    for iana, label in choices[:5]:
-        assert isinstance(iana, str)
-        assert isinstance(label, str)
-    # Known zones should have friendly labels
-    ny_choices = [c for c in choices if c[0] == "America/New_York"]
-    assert len(ny_choices) == 1
-    assert "Eastern Time (New York)" in ny_choices[0][1]
-    assert ", now " in ny_choices[0][1]
+@pytest.mark.story("U1425")
+def test_timezone_choices_groups():
+    """Choices come in two groups: Common first, then All time zones."""
+    groups = timezone_choices()
+    assert [g[0] for g in groups] == ["Common", "All time zones"]
+    common = dict(groups[0][1])
+    assert 30 <= len(common) <= 40
+    assert all(", now " in label for label in common.values())
+    assert "Eastern Time (New York)" in common["America/New_York"]
+    allnames = [n for _g, opts in groups for n, _l in opts]
+    assert len(allnames) == len(set(allnames))
+
+
+@pytest.mark.story("U1426")
+def test_timezone_choices_skip_odd_names():
+    allnames = {n for _g, opts in timezone_choices() for n, _l in opts}
+    assert not {"Factory", "localtime", "GMT"} & allnames
+    assert all("/" in n or n == "UTC" for n in allnames)
 
 
 def test_timezone_choices_utc_label():
     """UTC choice has deterministic friendly label."""
-    choices = timezone_choices()
-    utc_choices = [c for c in choices if c[0] == "UTC"]
-    assert len(utc_choices) == 1
-    iana, label = utc_choices[0]
-    assert iana == "UTC"
-    assert label == "Coordinated Universal Time (UTC), now UTC"
+    utc = [c for c in timezone_choices()[0][1] if c[0] == "UTC"]
+    assert utc == [("UTC", "Coordinated Universal Time (UTC), now UTC")]
+
+
+@pytest.mark.story("U1427")
+def test_timezone_choices_extra():
+    flat = lambda groups: [n for _g, opts in groups for n, _l in opts]  # noqa: E731
+    assert flat(timezone_choices(extra="GMT")).count("GMT") == 1
+    assert flat(timezone_choices(extra="America/New_York")) == flat(timezone_choices())
 
 
 def test_session_time_template_filter(ny_club):
