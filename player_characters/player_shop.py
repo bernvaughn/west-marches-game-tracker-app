@@ -14,7 +14,7 @@ from player_characters.life import (
     require_can_sell,
 )
 
-from . import junk
+from . import junk, stall_notices
 from .models import Character
 
 
@@ -120,6 +120,7 @@ def buy_from(buyer, seller, item, quantity, actor=None):
             if item.is_stacked:
                 raise PlayerShopError(f"{label} costs 0 cp at this stall.")
             raise PlayerShopError("This item has no value, so it cannot be sold.")
+        notice = stall_notices.open_sale_notice(seller)
         entries = record_many(
             [
                 dict(
@@ -128,6 +129,7 @@ def buy_from(buyer, seller, item, quantity, actor=None):
                     lines=[Line(coins=-price), Line(item=item, quantity=quantity)],
                     note=f"Bought {label} from {seller}'s shop",
                     actor=actor,
+                    other_character=seller,
                 ),
                 dict(
                     character=seller,
@@ -135,8 +137,11 @@ def buy_from(buyer, seller, item, quantity, actor=None):
                     lines=[Line(coins=price), Line(item=item, quantity=-quantity)],
                     note=f"Sold {label} to {buyer} from shop",
                     actor=actor,
+                    other_character=buyer,
                 ),
             ]
         )
         junk.reduce_junk(seller, {item: quantity})
+        if notice is not None:
+            stall_notices.refresh_sale_notice(notice, seller)
         return entries[0]
