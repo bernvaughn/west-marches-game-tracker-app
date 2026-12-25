@@ -8,6 +8,7 @@ from character_build.ability_methods import BASE_LABELS, METHOD_LABELS, POINT_RA
 from character_build.ability_scores import rules_for
 from character_build.forms_abilities import AssignForm
 from character_options import movement
+from character_options.background_notes import NO_RULES_LABEL, no_rules_notes
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
@@ -59,7 +60,7 @@ def _dropdown_with_other(choices):
     return [*_dropdown(choices), (OTHER, OTHER)]
 
 
-def _option_choices(model, club, current_value=None, edition=None):
+def _option_choices(model, club, current_value=None, edition=None, unruled=None):
     """Build choices for a club-scoped option field.
 
     Includes active records, plus the current record even if archived.
@@ -73,9 +74,13 @@ def _option_choices(model, club, current_value=None, edition=None):
         qs = qs | model.objects.for_club(club).filter(name__iexact=current_value)
     qs = qs.order_by("sort_order", "name").distinct()
 
+    if unruled is None:
+        unruled = no_rules_notes(club, edition) if model is Background else {}
     choices = []
     for obj in qs:
         label = obj.name
+        if obj.name in unruled:
+            label = f"{obj.name} {NO_RULES_LABEL}"
         if not obj.is_active:
             label = f"{obj.name} (archived)"
         choices.append((obj.name, label))
@@ -316,9 +321,11 @@ class CharacterForm(forms.ModelForm):
         self.fields["species"].widget.choices = _dropdown_with_other(
             _option_choices(Species, club, self.instance.species, edition)
         )
+        unruled = no_rules_notes(club, edition)
         self.fields["background"].widget.choices = _dropdown_with_other(
-            _option_choices(Background, club, self.instance.background, edition)
+            _option_choices(Background, club, self.instance.background, edition, unruled)
         )
+        self.background_summaries = {"id_background": unruled} if unruled else {}
 
         if self.instance.pk and self.instance.added_classes.exists():
             self.fields["level"].label = "Total level"

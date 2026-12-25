@@ -9,7 +9,7 @@
   {% if source_pk %}<input type="hidden" name="from" value="{{ source_pk }}">{% endif %}
   <div class="row g-3 mb-3">
     <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-species">Species</label>{{ form.species }}</div>
-    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-background">Background</label>{{ form.background }}</div>
+    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-background">Background</label>{{ form.background }}{% if form.background_note %}<div class="form-text" id="preview-background-note">{{ form.background_note }}</div>{% endif %}</div>
     <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-edition">Rules edition</label>{{ form.edition }}</div>
     <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="preview-method">Ability score method</label>{{ form.method }}{% if method_help %}<div class="form-text" id="preview-method-help">{{ method_help }}</div>{% endif %}</div>
   </div>
