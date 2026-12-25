@@ -35,12 +35,12 @@ from shops.forms.buy import BuyForm
 def _load_stall(request, character_id):
     seller = club_get_object_or_404(request, Character, pk=character_id)
     if seller.owner and seller.owner.deactivated_at is not None:
-        raise Http404("No shop here.")
+        raise Http404("No stall here.")
     if seller.is_dead or seller.is_archived:
-        raise Http404("No shop here.")
+        raise Http404("No stall here.")
     is_own = owns_character(request.user, seller)
     if not is_own and not has_listing(seller):
-        raise Http404("No shop here.")
+        raise Http404("No stall here.")
     return seller, is_own
 
 
@@ -80,7 +80,7 @@ def buy(request, club_slug, character_id, item_id):
     buyer = selected_character(request)
     error = block or None
     if is_own or (buyer is not None and buyer.owner_id == seller.owner_id):
-        error = "This is your shop."
+        error = "This is your stall."
     max_quantity = max(listed, 1)
     stall_url = reverse(
         "shops:player_shop", kwargs={"club_slug": club_slug, "character_id": seller.pk}

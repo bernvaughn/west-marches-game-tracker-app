@@ -25,7 +25,7 @@ SOURCES = (
     ("quests", "Quests"),
     ("purchases", "Shop purchases"),
     ("sales", "Sales"),
-    ("player_shop", "Player shop"),
+    ("player_shop", "Player stall"),
     ("opened", "Containers opened"),
     ("enchanting", "Enchanting"),
     ("goals", "Club goals"),

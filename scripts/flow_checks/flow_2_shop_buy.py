@@ -25,7 +25,7 @@ check success message, coins rise by Total, qty drops by 1, persists on reload
 and on the character sheet.
 Mark-as-junk modal (sheet): click tag icon, set quantity, submit, check "Junk"
 badge and "Junk: <value>" note appear and survive reload. Cancel path too.
-"Sell my junk in my shop" switch: toggle and check aria-checked/state survives
+"Open my stall" switch: toggle and check aria-checked/state survives
 reload; toggle back.
 Sell junk modal (sheet or shop): if a shop picker shows, pick one shop. In the
 junk modal: untick and retick a row, change the quantity, check the live
@@ -383,7 +383,7 @@ def check_shop_index(w: Walker) -> dict | None:
 
     # Tabs: All / My shops / Favorites, then back to All Shops so the street
     # shows every shop again for the star and lot-link checks below.
-    for label in ("All", "Player Shops", "Favorites", "All"):
+    for label in ("All", "Player stalls", "Favorites", "All"):
         toggle = page.locator(".wm-town-filter-toggle")
         if toggle.is_visible():
             toggle.click()
@@ -1274,7 +1274,7 @@ def check_after_sell(
 def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
     """Mark as junk modal on sheet: click tag icon for one row, set quantity, submit,
     check 'Junk' badge and 'Junk: <value>' note appear and survive reload. Cancel path too.
-    Also toggle 'Sell my junk in my shop' switch and check state survives reload."""
+    Also toggle 'Open my stall' switch and check state survives reload."""
     page = w.page
     ok_nav = w.nav_to("Character", SHEET_PATH_RE, "My character")
     if not ok_nav:
@@ -1466,7 +1466,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
             junk_note.count() > 0,
         )
 
-    # Now test "Sell my junk in my shop" switch.
+    # Now test "Open my stall" switch.
     shop_toggle = page.locator("#shop-open")
     if shop_toggle.count():
         before = shop_toggle.is_checked()
@@ -1476,7 +1476,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
         wait_until(lambda: shop_toggle.is_checked() != before, 5)
         after = shop_toggle.is_checked()
         w.ck(
-            "'Sell my junk in my shop' toggle",
+            "'Open my stall' toggle",
             f"aria-checked {before} -> {after}",
             f"checked={after}",
             after != before,
@@ -1494,7 +1494,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
         )
         persisted = page.locator("#shop-open").is_checked()
         w.ck(
-            "'Sell my junk in my shop' persists after reload",
+            "'Open my stall' persists after reload",
             f"checked={after}",
             f"checked={persisted}",
             persisted == after,
@@ -1505,7 +1505,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
             wait_until(lambda: not page.locator("#shop-open").is_checked(), 5)
             toggled_back = not page.locator("#shop-open").is_checked()
             w.ck(
-                "'Sell my junk in my shop' toggle back",
+                "'Open my stall' toggle back",
                 "unchecked",
                 toggled_back,
                 toggled_back,
