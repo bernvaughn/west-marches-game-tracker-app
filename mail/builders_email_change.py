@@ -5,7 +5,7 @@ Provides builder functions for:
 - email_changed: sent to the old address after change is confirmed
 """
 
-from mail.builders import render_email
+from mail.builders import render_email, subject_line
 
 
 def build_confirm_email(context: dict) -> tuple[str, str, str]:
@@ -13,7 +13,7 @@ def build_confirm_email(context: dict) -> tuple[str, str, str]:
 
     Context: user, club, new_email, confirm_url, site_url
     """
-    subject = "Confirm your new email address"
+    subject = subject_line(context.get("club"), "confirm your new email address")
     context["subject"] = subject
 
     detail_rows = [
@@ -29,7 +29,7 @@ def build_email_changed_notice(context: dict) -> tuple[str, str, str]:
 
     Context: user, club, old_email, new_email, site_url
     """
-    subject = "Your email address has been changed"
+    subject = subject_line(context.get("club"), "your email address has been changed")
     context["subject"] = subject
 
     detail_rows = [
