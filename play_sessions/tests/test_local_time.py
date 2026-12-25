@@ -1,16 +1,15 @@
 """Session times in the reader's own time zone (U559)."""
 
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 
 import pytest
 from django.template import Context, Template
-from django.template.loader import render_to_string
 from django.test.client import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+from mail.builders_sessions import build_reminder
 from play_sessions.models import PlaySession
 from player_characters.models import Character
 
@@ -88,20 +87,11 @@ def test_session_time_stays_plain_text():
 def test_mail_reminder_keeps_plain_time():
     club = _club()
     moment = datetime(2027, 1, 16, 0, 0, tzinfo=UTC)  # 19:00 EST
-    content = render_to_string(
-        "mail/session_reminder.txt",
-        {
-            "session": SimpleNamespace(title="The Goblin Caves"),
-            "local_start": moment,
-            "local_end": None,
-            "club": club,
-            "days": 1,
-            "extra_text": "",
-            "footer_lines": [],
-        },
-    )
-    assert "7:00 PM EST" in content
-    assert "<time" not in content
+    session = PlaySession.objects.create(club=club, title="The Goblin Caves", starts_at=moment)
+    _, text, html = build_reminder(club, session, 1)
+    assert "7:00 PM EST" in text
+    assert "<time" not in text
+    assert "<time" not in html
 
 
 # --- Pages -----------------------------------------------------------------

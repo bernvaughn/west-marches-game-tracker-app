@@ -1,4 +1,4 @@
-## Round 299: Fewer reminder emails (2026-12-25)
+## Round 300: Fewer reminder emails (2026-12-25)
 
 A member who already said Yes got the session reminder. So did a club admin who has no character and does not play.
 

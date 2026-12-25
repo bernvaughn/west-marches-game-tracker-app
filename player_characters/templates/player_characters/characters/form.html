@@ -44,7 +44,7 @@
           <span class="form-text">Preview</span>
         </div>
         <fieldset class="mb-3">
-          <legend class="small fw-semibold">Portrait colour</legend>
+          <legend class="small fw-semibold">Portrait color</legend>
           <div class="wm-portrait-colors">{% for radio in form.portrait_color %}<label class="wm-portrait-swatch" for="{{ radio.id_for_label }}">{{ radio.tag }}<span class="wm-portrait wm-portrait--sm wm-portrait--{{ radio.data.value }}" aria-hidden="true"></span>{{ radio.choice_label }}</label>{% endfor %}</div>
         </fieldset>
         <fieldset>
