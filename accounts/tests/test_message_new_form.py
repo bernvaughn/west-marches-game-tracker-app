@@ -91,10 +91,11 @@ def test_no_inline_script_or_handler(club, player, login):
     assert "onclick=" not in page
 
 
-@pytest.mark.story("U1459")
+@pytest.mark.story("U1533")
 def test_message_form_points_to_stall(club, player, character, login):
     page = login(player).get(reverse("accounts:message_new", args=[club.slug])).content.decode()
-    assert "To trade with another player, sell it in" in page
+    assert "Want to pass an item to another player? Put it in" in page
+    assert "or ask a game master to transfer it." in page
     link = reverse("characters:detail", args=[club.slug, character.pk])
     assert f"{link}?tab=inventory#sheet-stall" in page
 
@@ -104,4 +105,4 @@ def test_message_form_no_stall_line_for_dead_character(club, player, character, 
     character.died_on = timezone.localdate()
     character.save()
     page = login(player).get(reverse("accounts:message_new", args=[club.slug])).content.decode()
-    assert "To trade with another player" not in page
+    assert "Want to pass an item to another player?" not in page

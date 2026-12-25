@@ -32,6 +32,13 @@
   </div>
 {% endif %}
 
+{% if stall_line %}
+<p class="wm-sheet-note" id="town-stalls">Players' stalls:
+  {% for s in open_stalls %}<a href="{% url 'shops:player_shop' club.slug s.pk %}">{{ s.name }}'s stall</a>{% if not forloop.last %}, {% endif %}{% empty %}none are open today.{% endfor %}
+  {% if show_sell_hint %}Have something you do not need? Sell it to other players from <a href="{% url 'characters:detail' club.slug character.pk %}?tab=inventory#sheet-stall">your inventory</a>.{% endif %}
+</p>
+{% endif %}
+
 {% if has_buildings %}
 <div class="wm-themed wm-theme-shops wm-shops-panel">
 <div class="wm-shop-awning wm-themed-decor" aria-hidden="true"></div>

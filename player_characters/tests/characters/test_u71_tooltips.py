@@ -91,9 +91,8 @@ def test_row_menu_has_label_and_no_tooltips(page):
 
 
 @pytest.mark.story("U71")
-def test_shop_switch_has_tooltip_and_label(page):
-    wrap = [e for e in page.els if e[1].get("title") == SWITCH]
-    assert wrap and "data-wm-tooltip" in wrap[0][1]
+def test_shop_switch_has_label_and_no_tooltip(page):
+    assert not [e for e in page.els if e[1].get("title") == SWITCH]
     assert "shop-open" in page.label_for
 
 

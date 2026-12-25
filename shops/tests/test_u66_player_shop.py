@@ -487,3 +487,26 @@ def test_stall_item_owner_ids_differ_from_user_ids(club, login, item):
     resp = login(user).post(stall_item_url(club, hero, item))
     assert resp.status_code == 302
     assert JunkMark.objects.filter(character=hero, item=item).exists()
+
+
+@pytest.mark.story("U1533")
+def test_inventory_tab_puts_stall_block_before_the_table(login, club, character, player):
+    url = reverse("characters:detail", args=[club.slug, character.pk])
+    body = login(player).get(url, {"tab": "inventory"}).content.decode()
+    sentence = "Your stall: other players can buy the items you put up for sale"
+    assert sentence in body
+    stall_at = body.index('id="sheet-stall"')
+    assert body.index('id="sheet-items"') < stall_at
+    if "<table" in body[stall_at:]:
+        assert stall_at < body.index("<table", stall_at)
+    block = body[stall_at : body.index('id="shop-open"', stall_at) + 200]
+    assert "data-wm-tooltip" not in block and "title=" not in block
+
+
+@pytest.mark.story("U1533")
+def test_inventory_tab_stall_sentence_for_game_master(login, club, character, club_admin):
+    url = reverse("characters:detail", args=[club.slug, character.pk])
+    body = login(club_admin).get(url, {"tab": "inventory"}).content.decode()
+    assert "This character&#x27;s stall: other players can buy" in body or (
+        "This character's stall: other players can buy" in body
+    )
