@@ -213,13 +213,13 @@ def test_post_contact_email_saves_and_clears(club_admin, login, club, settings):
 
     # Save email
     r = c.post(url, {"contact_email": "new@example.com"})
-    assert r.status_code == 200
+    assert r.status_code == 302
     club.mail_settings.refresh_from_db()
     assert club.mail_settings.contact_email == "new@example.com"
 
     # Clear email
-    r = c.post(url, {"contact_email": ""})
-    assert r.status_code == 200
+    r = c.post(url, {"action": "remove", "confirmed": "yes"})
+    assert r.status_code == 302
     club.mail_settings.refresh_from_db()
     assert club.mail_settings.contact_email == ""
 

@@ -21,7 +21,7 @@ from accounts.mixins import (
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.plan_limits import plan_allows
 from core.whats_new import badge, local_day, opened_on, since_day
-from downtime import services
+from downtime import saving, services
 from downtime.adventure.awards import action_awards, load_entries, load_trees
 from downtime.adventure.gates import held_tag_ids
 from downtime.models import AdventureRun, DowntimeAction, DowntimeResult
@@ -261,6 +261,8 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         club_today = local_day(club, timezone.now())
         membership = getattr(request, "membership", None)
         since = since_day(membership, club)
+        goal = saving.current_goal(character) if character else None
+        adventures_ok = plan_allows(club, "adventures")
         cards = []
         for action in actions:
             is_live = action.is_live_on(today)
@@ -310,6 +312,13 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                     "is_adventure": is_adventure,
                     "has_plain": has_plain,
                     "is_live": is_live,
+                    "saving": goal is not None and goal.action_id == action.pk,
+                    "can_save": bool(
+                        character
+                        and not block_reason
+                        and is_live
+                        and (has_plain or (is_adventure and adventures_ok))
+                    ),
                     "whats_new_badge": (
                         badge(opened_on(action, club), action.end_date, since, club_today)
                         if is_live
