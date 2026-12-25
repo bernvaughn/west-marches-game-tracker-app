@@ -424,7 +424,7 @@ def test_junk_row_done_when_open_stall_lists_all_junk(club, player, character, i
     row = next((row for row in result["rows"] if row["key"] == "junk"), None)
     assert row is not None
     assert row["done"] is True
-    assert row["label"] == "Listed 3 junk items in your stall"
+    assert row["label"] == "3 items for sale in your stall"
     # Parity: label count equals listed_quantity
     assert listed_quantity(character) == 3
 
@@ -492,7 +492,7 @@ def test_junk_row_done_when_some_sold_rest_listed(club, player, character, item,
     row = next((row for row in result["rows"] if row["key"] == "junk"), None)
     assert row is not None
     assert row["done"] is True
-    assert row["label"] == "Listed 5 junk items in your stall"
+    assert row["label"] == "5 items for sale in your stall"
 
 
 @pytest.mark.django_db
@@ -535,7 +535,7 @@ def test_junk_row_back_to_todo_when_stall_closed_after_done(club, player, charac
     result = _ready_result(club, player, character)
     row = next((row for row in result["rows"] if row["key"] == "junk"), None)
     assert row["done"] is True
-    assert row["label"] == "Listed 3 junk items in your stall"
+    assert row["label"] == "3 items for sale in your stall"
 
     # Close stall
     character.shop_open = False
@@ -582,7 +582,7 @@ def test_junk_row_done_without_ended_session(club, player, character, item, give
     row = next((row for row in result["rows"] if row["key"] == "junk"), None)
     assert row is not None
     assert row["done"] is True
-    assert row["label"] == "Listed 3 junk items in your stall"
+    assert row["label"] == "3 items for sale in your stall"
 
 
 @pytest.mark.django_db

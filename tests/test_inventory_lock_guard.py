@@ -392,7 +392,7 @@ def _do_player_shop_sell(character, actor, item):
     except InventoryLocked as exc:
         return Outcome(ok=False, text=str(exc), url=exc.url)
     except Exception as exc:
-        # PlayerShopError for "shop is closed" is expected when locked
+        # PlayerShopError for "stall is closed" is expected when locked
         return Outcome(ok=False, text=str(exc), url="")
 
 
@@ -536,8 +536,8 @@ def test_inventory_lock_blocks_and_unblocks(request, route, action_name, club, p
     # Assert refused
     assert outcome.ok is False, f"Expected refusal for {action_name} on {route}, got ok"
     if action_name == "player_shop_sell":
-        # player_shop_sell refuses with "shop is closed" (no link), per design
-        assert "shop is closed" in outcome.text.lower()
+        # player_shop_sell refuses with "stall is closed" (no link), per design
+        assert "stall is closed" in outcome.text.lower()
         assert outcome.url == ""
     else:
         assert outcome.text == inventory_lock_reason(character), (

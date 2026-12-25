@@ -40,7 +40,7 @@ class LedgerEntry(AppendOnlyModel):
         AWARD = "award", "Award"
         PURCHASE = "purchase", "Purchase"
         SALE = "sale", "Sale"
-        PLAYER_SHOP = "player_shop", "Player shop"
+        PLAYER_SHOP = "player_shop", "Player stall"
         QUEST_TURN_IN = "quest_turn_in", "Quest turn-in"
         QUEST_REWARD = "quest_reward", "Quest reward"
         CONSUMED = "consumed", "Consumed"

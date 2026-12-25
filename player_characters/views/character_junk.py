@@ -126,7 +126,6 @@ def stall_item(request, club_slug, pk, item_pk):
     else:
         messages.success(
             request,
-            f'{item.name} is marked as junk. Turn on "Sell my junk in my shop" '
-            "to put it in your stall.",
+            f'{item.name} is marked as junk. Turn on "Open my stall" to put it in your stall.',
         )
     return htmx_or_redirect(request, url)
