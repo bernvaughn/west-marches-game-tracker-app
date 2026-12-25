@@ -31,15 +31,15 @@ def test_controls_render_after_the_list_in_order(page, club, character, player):
     html = page()
     add_url = reverse("player_items:add", args=[club.slug, character.pk])
     marks = [
+        html.index('id="shop-open"'),
         html.index("wm-sheet-inventory"),
         html.index("wm-sheet-inventory-actions"),
         html.index("Ask for missing rewards"),
         html.index(add_url),
-        html.index('id="shop-open"'),
         html.index("Sell junk</a>"),
     ]
     assert marks == sorted(marks)
-    assert html.index("Handkerchief") < marks[1]
+    assert html.index("Handkerchief") < marks[2]
 
 
 def test_empty_inventory_still_shows_buttons_after_empty_line(page):

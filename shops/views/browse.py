@@ -274,7 +274,8 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         for shop in shops:
             shop.sold_out = shop.pk in sold_out_ids
 
-        stalls = street_stalls(self.club)
+        all_stalls = street_stalls(self.club)
+        stalls = all_stalls
         # Filter stalls for favorites tab
         if active_tab == "favorites":
             stalls = [stall for stall in stalls if stall.pk in favorite_stall_ids]
@@ -355,6 +356,14 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 "selected_kinds": [kind for kind in enabled_kinds if kind.key in selected_keys],
                 "kind_chips": kind_chips,
                 "tab_urls": tab_urls,
+                "stall_line": street_kind_enabled(self.club, "stall"),
+                "open_stalls": all_stalls,
+                "show_sell_hint": bool(
+                    character
+                    and not character.is_dead
+                    and not character.is_archived
+                    and character.pk not in {s.pk for s in all_stalls}
+                ),
             },
         )
 
