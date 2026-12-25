@@ -3,9 +3,10 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.urls import reverse
 from django.utils.formats import date_format
 
-from mail.builders import render_email, subject_line
+from mail.builders import base_context, render_email, subject_line
 from play_sessions.core import to_club_local
 from play_sessions.models import PlayerRSVP
 from play_sessions.timefmt import format_session_time
@@ -30,7 +31,9 @@ def _reminder_tail(membership, session) -> str:
     return "are you coming?"
 
 
-def build_reminder(club, session, days: int, membership=None) -> tuple[str, str, str]:
+def build_reminder(
+    club, session, days: int, membership=None, variant: str = "ask", counts: dict | None = None
+) -> tuple[str, str, str]:
     """Build the session reminder email content.
 
     Args:
@@ -38,6 +41,8 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
         session: PlaySession instance.
         days: Number of days before the session.
         membership: Membership the reminder is addressed to (player-level email).
+        variant: "ask" (default), "host" (answer counts, no buttons) or "note" (short note).
+        counts: answers of players (yes, maybe, no, none); used by the host version.
 
     Returns:
         Tuple of (subject, text, html).
@@ -52,9 +57,32 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
     if session.location:
         detail_rows.append({"label": "Location", "value": session.location})
 
-    subject = subject_line(
-        club, f"{short_when(club, session.starts_at)} \u2013 {_reminder_tail(membership, session)}"
-    )
+    when_short = short_when(club, session.starts_at)
+    host_lines: list[str] = []
+    page_url = ""
+    if variant == "host":
+        counts = counts or {}
+        yes, maybe, no, none = (counts.get(k, 0) for k in ("yes", "maybe", "no", "none"))
+        answered = yes + maybe + no
+        tail = f"{answered} of {answered + none} players answered"
+        host_lines = [
+            f"Players answered: {answered} of {answered + none}",
+            f"Yes: {yes}",
+            f"Maybe: {maybe}",
+            f"No: {no}",
+            f"Not answered: {none}",
+        ]
+        page_url = base_context(club, "reminder")["site_url"] + reverse(
+            "play_sessions:session_detail", args=[club.slug, session.pk]
+        )
+    elif variant == "note":
+        weekday = date_format(local_start, "l")
+        subject = subject_line(club, f"See you {weekday}: {session.title}")
+        host_lines = ["You answered Yes. We look forward to seeing you."]
+    else:
+        tail = _reminder_tail(membership, session)
+    if variant != "note":
+        subject = subject_line(club, f"{when_short} \u2013 {tail}")
     context = {
         "club": club,
         "session": session,
@@ -63,6 +91,9 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
         "user": membership.user if membership is not None else None,
         "subject": subject,
         "detail_rows": detail_rows,
+        "variant": variant,
+        "intro_lines": host_lines,
+        "page_url": page_url,
     }
 
     return render_email("reminder", "session_reminder", context, club)

@@ -200,6 +200,7 @@ class ClubMailSettings(models.Model):
         blank=True,
         validators=[MinValueValidator(WHATS_NEW_MIN_DAYS), MaxValueValidator(WHATS_NEW_MAX_DAYS)],
     )
+    yes_note = models.BooleanField(default=False, db_default=False)
 
     def __str__(self):
         return f"Mail settings for {self.club}"
