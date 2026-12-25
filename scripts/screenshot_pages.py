@@ -1002,6 +1002,8 @@ def _build_pages() -> list[Page]:
         P("characters-handover", "gm", _c("characters:handover", "aria.pk")),
         P("characters-adjust", "gm", _c("characters:adjust", "aria.pk")),
         P("characters-consume", "gm", _c("characters:consume", "aria.pk")),
+        P("characters-transfer", "gm", _c("characters:transfer", "aria.pk")),
+        P("characters-transfer-dead", "gm", _c("characters:transfer", "old_brannoc.pk")),
         P(
             "characters-consume-player",
             "alice",
@@ -1076,6 +1078,7 @@ def _build_pages() -> list[Page]:
         P("options-spell-edit", "club_admin", _c("spell_admin:edit", "spell.pk")),
         P("options-spell-delete", "club_admin", _c("spell_admin:delete", "spell.pk")),
         P("play-sessions-calendar", "gm", _c("play_sessions:calendar")),
+        P("play-sessions-story", "alice", _c("play_sessions:story")),
         P("play-sessions-calendar-player", "alice", _c("play_sessions:calendar")),
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
         P("play-sessions-edit", "gm", _c("play_sessions:session_edit", "play_session.pk")),

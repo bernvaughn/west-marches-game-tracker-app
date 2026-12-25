@@ -27,6 +27,15 @@
     </div>
 
     <div class="wm-field mb-3">
+        <label for="id_magic_type" class="form-label mb-1">Magic item type</label>
+        {{ form.magic_type }}
+        <div class="form-text">Optional. A club admin can change it.</div>
+        {% if form.magic_type.errors %}
+        <div class="text-danger">{{ form.magic_type.errors }}</div>
+        {% endif %}
+    </div>
+
+    <div class="wm-field mb-3">
         <label for="id_description" class="form-label mb-1">Description</label>
         <textarea class="form-control" id="id_description" name="description" rows="4" maxlength="5000" required>{{ form.description.value|default:'' }}</textarea>
         <div class="form-text">Describe the item (max 5000 characters).</div>

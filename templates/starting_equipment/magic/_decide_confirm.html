@@ -10,6 +10,12 @@
 {% endblock %}
 {% block body %}
   {{ block.super }}
+  {% if magic_request.magic_type %}
+    <div class="mb-3">
+      <label class="form-label">Type</label>
+      <div class="form-control-plaintext">{{ magic_request.get_magic_type_display }}</div>
+    </div>
+  {% endif %}
   <div class="mb-3">
     <label class="form-label">Description</label>
     <div class="form-control-plaintext">{{ magic_request.description|linebreaksbr }}</div>
@@ -32,7 +38,8 @@
         <strong>Approve flow:</strong> press "Continue to item creation" to open the item creation form,
         pre-filled with the requested name and description, with the rarity locked to
         <strong>{{ magic_request.slot.get_rarity_display }}</strong>. Complete the item form to create
-        the catalogue item and grant it to the character in one transaction.
+        the catalogue item and grant it to the character in one transaction. The form also asks
+        who gets the item.
       </div>
     </div>
   {% endif %}

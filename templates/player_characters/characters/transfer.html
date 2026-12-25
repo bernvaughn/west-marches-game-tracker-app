@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load coins once %}
+{% block title %}{% if dead %}Pass on{% else %}Move coins and items{% endif %}: {{ character.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url "characters:detail" club_slug=request.club.slug pk=character.pk as back_url %}
+{% if dead %}{% include "components/page_header.html" with title="Pass on: "|add:character.name back_url=back_url back_label="Back to sheet" %}{% else %}{% include "components/page_header.html" with title="Move coins and items: "|add:character.name back_url=back_url back_label="Back to sheet" %}{% endif %}
+{% if dead %}<p>{{ character.name }} is dead. Move its coins and gear to a living character, or remove them.</p>{% endif %}
+<p class="text-muted">Downtime points stay with the character.</p>
+<p>Available coins: {{ coins_available|coins }}</p>
+{% include "player_characters/characters/_available_items.html" with empty_text="No items available to move." %}
+{% include "ledger/_recent_changes.html" %}
+<form method="post" class="wm-form" data-submit-once>
+  {% csrf_token %}{% once_token %}
+  {{ form }}
+  <h2 class="h5">Items</h2>
+  {% include "player_characters/characters/_item_rows.html" %}
+  {% if dead %}<p class="text-muted small">Remove instead takes the coins and items out of play. It does not use the To character.</p>{% endif %}
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit" name="action" value="move">{% if dead %}Pass on{% else %}Move{% endif %}</button>
+    {% if dead %}<button class="btn btn-outline-danger" type="submit" name="action" value="remove">Remove instead</button>{% endif %}
+    <a class="btn btn-outline-secondary" href="{% url 'characters:detail' club_slug=request.club.slug pk=character.pk %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
