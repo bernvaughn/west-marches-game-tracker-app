@@ -21,6 +21,14 @@
   margin-block-start: var(--wm-space-2);
 }
 
+.wm-setup-finish {
+  margin-block-start: var(--wm-space-4);
+}
+
+.wm-setup-open {
+  padding-inline-start: var(--wm-space-6);
+}
+
 .wm-setup-status {
   display: block;
   color: var(--wm-text-muted);

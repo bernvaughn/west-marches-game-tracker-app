@@ -24,6 +24,7 @@ CAP_MAX = 30
 ID_MAX = 8
 ADJUSTMENT_MAX = 99
 CHOICE = "choice"
+ALL_SKILLS = "all"
 
 AMOUNTS = [
     ("fixed", "Fixed number"),
@@ -33,6 +34,7 @@ AMOUNTS = [
     ("ability_mod", "Ability modifier"),
     ("proficient", "Proficiency"),
     ("expertise", "Expertise"),
+    ("proficient_or_expertise", "Proficiency, or Expertise if already proficient"),
     ("advantage", "Advantage on the roll"),
     ("flat_base", "Flat base AC (no Dexterity)"),
     ("resistance", "Resistance"),
@@ -366,6 +368,12 @@ def _key_errors(effect, target, key, choice_kind):
         return errors
     if "choose" in effect:
         errors.append("Choose is only for a player choice.")
+    if key == ALL_SKILLS and target.key == "skill":
+        if effect.get("amount") != "proficient":
+            errors.append("All skills takes the amount proficient.")
+        if effect.get("condition", "always") != "always":
+            errors.append("All skills always applies.")
+        return errors
     if target.keys:
         if key not in target.keys and not (key == "" and target.source_keys):
             errors.append(f"Unknown {target.label.lower()} key.")
@@ -410,7 +418,7 @@ def _while_on_errors(target, amount, state_name):
         errors.append("While on needs a feature with a state name.")
     if target is not None and target.key not in _WHILE_ON_TARGETS:
         errors.append("While on does not work for this target.")
-    if amount in ("proficient", "expertise"):
+    if amount in ("proficient", "expertise", "proficient_or_expertise"):
         errors.append("While on does not work with proficiency or expertise.")
     return errors
 
@@ -454,6 +462,8 @@ def _amount_errors(effect, amount, target, condition="always"):
             )
         if amount == "expertise" and target_key != "skill":
             errors.append("Expertise is only for a skill.")
+        if amount == "proficient_or_expertise" and target_key != "skill":
+            errors.append("Proficiency or Expertise is only for a skill.")
         if amount == "advantage" and target_key == "save" and condition != "while_on":
             errors.append("Advantage on a save needs the condition while the feature is on.")
         elif amount == "advantage" and target_key not in ("initiative", "save"):
@@ -513,10 +523,14 @@ def _describe_plain(effect, target, amount, value):
         return f"Proficiency with {subject}"
     if target.key == "attack":
         return f"{format_modifier(value)} to {subject}"
+    if target.key == "skill" and effect.get("key") == ALL_SKILLS:
+        return "Proficiency in all skills"
     if amount == "proficient":
         return f"Proficiency in {subject}"
     if amount == "expertise":
         return f"Expertise in {subject}"
+    if amount == "proficient_or_expertise":
+        return f"Proficiency in {subject}, or Expertise if already proficient"
     if amount == "advantage":
         return f"Advantage on {subject} rolls"
     if amount == "resistance":
@@ -565,6 +579,8 @@ def _describe_choice(effect, target, amount, value):
         text = f"Proficiency in {count} {noun}"
     elif amount == "expertise":
         text = f"Expertise in {count} {noun}"
+    elif amount == "proficient_or_expertise":
+        text = f"Proficiency in {count} {noun}, or Expertise if already proficient,"
     elif amount == "resistance":
         text = f"Resistance to {count} {noun}"
     elif amount in VALUE_AMOUNTS:

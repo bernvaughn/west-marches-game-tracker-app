@@ -4,7 +4,7 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/print.css' %}">
 <link rel="stylesheet" href="{% static 'css/areas/roster.css' %}">
-<div class="wm-roster-head">{% include "components/page_header.html" with title="Table roster" %}</div>
+<div class="wm-roster-head">{% include "components/page_header.html" with title="Table roster" subtitle=print_subtitle %}</div>
 <p class="no-print wm-roster-links d-flex gap-3 flex-wrap align-items-center">
   {% include "components/print_button.html" %}
   <a href="{{ back_url }}">{% if session %}Back to session{% else %}Back to table sheets{% endif %}</a>

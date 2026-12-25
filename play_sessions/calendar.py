@@ -91,7 +91,8 @@ def month_grid(club, year, month, today):
 def upcoming_list(club, year, month, today, exclude_ids=None):
     """Sessions of the shown month, grouped by day.
 
-    The current month hides days before today. Other months show everything.
+    Every day of the month shows, including days before today. Each session
+    carries ``is_past``: it started and ended before the start of today.
     Sessions with IDs in ``exclude_ids`` are omitted (used to avoid
     duplicating the "Upcoming sessions" block on phones).
     Returns a list of ``{"date", "sessions"}``.
@@ -119,13 +120,14 @@ def upcoming_list(club, year, month, today, exclude_ids=None):
     )
     if exclude_ids:
         qs = qs.exclude(pk__in=exclude_ids)
-    if (year, month) == (today.year, today.month):
-        today_start_utc = core.from_club_local(club, datetime.combine(today, time.min))
-        qs = qs.filter(starts_at__gte=today_start_utc)
+    today_start_utc = core.from_club_local(club, datetime.combine(today, time.min))
     by_date = {}
     for session in qs:
         local_start = core.to_club_local(club, session.starts_at)
         session.local_start = local_start
+        session.is_past = session.starts_at < today_start_utc and (
+            session.ends_at is None or session.ends_at < today_start_utc
+        )
         by_date.setdefault(local_start.date(), []).append(session)
     return [{"date": d, "sessions": by_date[d]} for d in sorted(by_date)]
 
