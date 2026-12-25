@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Plan use{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'accounts:club_settings' club.slug as settings_url %}
+{% include "components/page_header.html" with title="Plan use" subtitle="This club's use against its plan limits." back_url=settings_url back_label="Back to club settings" %}
+
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Your plan" %}
+<p>This club is on the {{ plan_name }} plan. <a href="{% url 'plans' %}">See the plans</a></p>
+<p class="text-muted">The plan belongs to the owner's account. A site admin changes it.</p>
+{% include "components/card_close.html" %}
+</div>
+
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Limits" %}
+{% for row in rows %}
+<div class="mb-3" data-plan-row="{{ row.key }}">
+  <div class="d-flex justify-content-between flex-wrap gap-2">
+    <strong>{{ row.label }}</strong>
+    <span>
+      {% if row.limit is None %}{{ row.used_text }} used. No limit.{% else %}{{ row.used_text }} of {{ row.limit_text }}{% endif %}
+      {% if row.state == "full" %}{% include "components/badge.html" with status="warning" text="At the limit" %}{% endif %}
+      {% if row.state == "over" %}{% include "components/badge.html" with status="danger" text="Over the limit" %}{% endif %}
+    </span>
+  </div>
+  {% if row.limit is not None %}
+  <progress class="w-100" max="{{ row.limit }}" value="{{ row.shown }}" aria-label="{{ row.label }}: {{ row.used_text }} of {{ row.limit_text }}">{{ row.percent }}%</progress>
+  {% endif %}
+  {% if row.note %}<p class="text-muted small mb-0">{{ row.note }}</p>{% endif %}
+</div>
+{% endfor %}
+{% include "components/card_close.html" %}
+</div>
+
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Plan features" %}
+<ul class="list-unstyled mb-0">
+{% for label, on in features %}
+  <li>{{ label }}: {% if on %}On{% else %}Needs Plus{% endif %}</li>
+{% endfor %}
+</ul>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}
