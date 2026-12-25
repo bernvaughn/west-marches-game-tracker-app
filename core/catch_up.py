@@ -363,6 +363,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_weapon_catalogue",
+        "seed_item_weapons",
+        _d("2026-12-24"),
+        "The 17 SRD weapons that no starting kit holds",
+        "seed_item_weapons --club {slug} --apply",
+    ),
+    Entry(
         "srd_invocation_counts",
         "seed_srd_features",
         _d("2026-12-24"),

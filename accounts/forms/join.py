@@ -2,12 +2,18 @@
 
 from django import forms
 from django.contrib.auth import password_validation
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.models import User
-from accounts.passwords import PasswordHistoryValidator, save_password_history
+from accounts.passwords import (
+    PasswordHistoryValidator,
+    check_password_rules,
+    password_rules,
+    rules_failed_message,
+    rules_html,
+    save_password_history,
+)
 
 
 class JoinSignUpForm(forms.Form):
@@ -33,14 +39,12 @@ class JoinSignUpForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.existing_user = None
-        validators = [
+        self.validators = [
             v
             for v in password_validation.get_default_password_validators()
             if not isinstance(v, PasswordHistoryValidator)
         ]
-        self.fields["password1"].help_text = password_validation.password_validators_help_text_html(
-            validators
-        )
+        self.fields["password1"].help_text = rules_html(password_rules(None, self.validators)[0])
 
     def clean_email(self):
         email = (self.cleaned_data.get("email") or "").strip().lower()
@@ -60,10 +64,11 @@ class JoinSignUpForm(forms.Form):
                 email=cleaned_data.get("email") or "",
                 display_name=cleaned_data.get("display_name") or "",
             )
-            try:
-                password_validation.validate_password(password1, user=user)
-            except ValidationError as exc:
-                self.add_error("password2", exc.messages)
+            rules, other_messages, failed = check_password_rules(password1, user, self.validators)
+            # The bound field caches help_text, so set it where the template reads it.
+            self["password1"].help_text = rules_html(rules)
+            if failed:
+                self.add_error("password2", rules_failed_message(other_messages))
         return cleaned_data
 
     def save(self):
