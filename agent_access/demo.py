@@ -336,9 +336,9 @@ def seed(club):
             idempotency_key="demo-shop-create-wandering-flask",
             payload={
                 "name": "The Wandering Flask",
-                "description": "A new shop for travellers.",
+                "description": "A new shop for travelers.",
                 "keeper_name": "Marin",
-                "keeper_description": "Greets every traveller with a warm smile.",
+                "keeper_description": "Greets every traveler with a warm smile.",
                 "color": "parchment",
                 "silhouette": "hooded_trader",
                 "building": "general_store",
@@ -423,7 +423,7 @@ def seed(club):
         "item_update",
         {
             "name": "Wolf pelt",
-            "description": "A thick grey wolf pelt, prized by tanners.",
+            "description": "A thick gray wolf pelt, prized by tanners.",
             "no_starting_equipment": False,
         },
         "item-update-pelt",
@@ -550,9 +550,9 @@ def seed(club):
                 "kind": "shop_create",
                 "payload": {
                     "name": "The Wandering Flask",
-                    "description": "A new shop for travellers.",
+                    "description": "A new shop for travelers.",
                     "keeper_name": "Marin",
-                    "keeper_description": "Greets every traveller with a warm smile.",
+                    "keeper_description": "Greets every traveler with a warm smile.",
                     "color": "parchment",
                     "silhouette": "hooded_trader",
                     "building": "general_store",

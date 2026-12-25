@@ -189,7 +189,7 @@ def level_up(character, *, to_level, classes, by):
     with transaction.atomic():
         locked = _lock(character)
         if locked.level is None:
-            raise ClassLevelError("Set a level before levelling up.")
+            raise ClassLevelError("Set a level before leveling up.")
         if not isinstance(to_level, int) or not locked.level < to_level <= MAX_LEVEL:
             raise ClassLevelError(f"The new level must be from {locked.level + 1} to {MAX_LEVEL}.")
         if len(classes) != to_level - locked.level:
