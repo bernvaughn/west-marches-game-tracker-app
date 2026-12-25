@@ -45,7 +45,7 @@ def test_locked_sheet_shows_disabled_switch_reason_and_link(owner_client, locked
     assert 'id="shop-block-reason"' in html
     assert response.context["shop_block_reason"] in html
     assert f'href="{response.context["lock_url"]}"' in html
-    assert "Listed in your shop" not in html
+    assert "For sale in your stall" not in html
 
 
 @pytest.mark.story("U1373")
