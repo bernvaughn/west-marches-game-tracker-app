@@ -1291,6 +1291,10 @@ Next round: 296
 | U1291 | The notice is sent once | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1292 | A finished goal stays on the dashboard for three days | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1293 | The finished card links to what the goal opened | [round-258-goal-finished.md](round-258-goal-finished.md) |
+| U1295 | An admin makes a new action from the goal page | [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md) |
+| U1296 | The new action stays hidden until the goal finishes | [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md) |
+| U1297 | Only a club admin on an open goal can make one | [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md) |
+| U1298 | Planning a live action asks to confirm first | [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md) |
 | U1303 | The wrap-up list shows the newsletter only after the club has published one | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1304 | The newsletter row is optional and says what it is for | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1305 | "Not now" hides the rumour row for me | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
@@ -1607,6 +1611,7 @@ Next round: 296
 - [round-255-costly-starter-actions.md](round-255-costly-starter-actions.md): Round 255: costly starter actions (2026-12-25)
 - [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
 - [round-258-goal-finished.md](round-258-goal-finished.md): Round 258: A finished club goal is a club moment (2026-12-25)
+- [round-259-goal-reward-new-action.md](round-259-goal-reward-new-action.md): Round 259: Make a new action from the goal page (2026-12-25)
 - [round-260-the-story-so-far.md](round-260-the-story-so-far.md): Round 260: The story so far (2026-12-25)
 - [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md): Round 261: Two optional to-do rows can be dismissed (2026-12-25)
 - [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md): Round 264: The RSVP point shows at once; New waits for a settled club (2026-12-25)
