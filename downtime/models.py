@@ -168,7 +168,7 @@ class DowntimeEntry(models.Model):
     weight = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     coins = models.IntegerField(default=0, validators=[MinValueValidator(0)])
     order = models.PositiveIntegerField(default=0)
-    flavour = models.CharField(max_length=200, blank=True, default="", db_default="")
+    flavour = models.CharField("flavor", max_length=200, blank=True, default="", db_default="")
 
     objects = ClubScopedManager()
 

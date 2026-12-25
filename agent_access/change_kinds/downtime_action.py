@@ -196,12 +196,12 @@ def validate_entries(club, entries):
         if flavour is None:
             flavour = ""
         if not isinstance(flavour, str):
-            errors[f"{prefix}.flavour"] = "Flavour must be text."
+            errors[f"{prefix}.flavour"] = "Flavor must be text."
             flavour = ""
         else:
             flavour = flavour.strip()
             if len(flavour) > MAX_ENTRY_FLAVOUR:
-                errors[f"{prefix}.flavour"] = f"Flavour exceeds {MAX_ENTRY_FLAVOUR} characters."
+                errors[f"{prefix}.flavour"] = f"Flavor exceeds {MAX_ENTRY_FLAVOUR} characters."
 
         items_raw = entry.get("items", [])
         cleaned_items = []
