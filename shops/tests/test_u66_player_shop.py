@@ -504,7 +504,7 @@ def test_stall_card_shows_price_of_one(login, club, seller, buyer, item):
     assert 'wm-stall-card-price">2 gp</span>' not in body
 
 
-@pytest.mark.story("U1534")
+@pytest.mark.story("U1536")
 def test_inventory_tab_puts_stall_block_before_the_table(login, club, character, player):
     url = reverse("characters:detail", args=[club.slug, character.pk])
     body = login(player).get(url, {"tab": "inventory"}).content.decode()
@@ -518,7 +518,7 @@ def test_inventory_tab_puts_stall_block_before_the_table(login, club, character,
     assert "data-wm-tooltip" not in block and "title=" not in block
 
 
-@pytest.mark.story("U1534")
+@pytest.mark.story("U1536")
 def test_inventory_tab_stall_sentence_for_game_master(login, club, character, club_admin):
     url = reverse("characters:detail", args=[club.slug, character.pk])
     body = login(club_admin).get(url, {"tab": "inventory"}).content.decode()

@@ -181,6 +181,7 @@ class PlayerNotice(models.Model):
         ITEM_PROMOTED = "item_promoted", "Item promoted"
         ITEM_MERGED = "item_merged", "Item merged"
         ITEM_MATCHED = "item_matched", "Item matched"
+        STALL_SALE = "stall_sale", "Stall sale"
         GENERIC = "generic", "Generic"
 
     membership = models.ForeignKey(
