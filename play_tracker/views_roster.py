@@ -14,6 +14,7 @@ from accounts.scoping import club_get_object_or_404
 from play_sessions.models import PlaySession
 from play_sessions.table_access import can_run_table
 from play_sessions.tables import default_table, my_table, tables_for
+from play_sessions.templatetags.play_sessions_tags import session_date
 
 from . import roster
 
@@ -78,6 +79,18 @@ def _label(table):
     return "Whole session" if table is None else table.label
 
 
+def _subtitle(request, session, table):
+    """The printed header line: title, date, table and GM."""
+    parts = [
+        session.title,
+        session_date(session.starts_at, request.club),
+        _label(table),
+    ]
+    if table is not None and table.gm_id:
+        parts.append(f"GM: {table.gm.display_name or 'A GM'}")
+    return " · ".join(p for p in parts if p)
+
+
 def _context(request, session, ids, sort, rows, table=None, tabled=False, **extra):
     query = _query(request, ids, sort, table, tabled)
     choices = []
@@ -98,6 +111,7 @@ def _context(request, session, ids, sort, rows, table=None, tabled=False, **extr
         "readonly": not can_edit,
         "view_only": not can_edit,
         "table_label": _label(table),
+        "print_subtitle": _subtitle(request, session, table),
         "table_choices": choices,
         **extra,
     }
