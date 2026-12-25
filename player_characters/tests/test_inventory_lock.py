@@ -214,14 +214,14 @@ def test_sell_block_reason_archived_wins_over_lock(locked_character, player):
     assert reason == "Locked is archived"
 
 
-def test_sell_block_reason_dead_locked_still_locked(locked_character, player):
-    """Dead is not a sell reason, so a dead locked character is still locked for selling."""
+def test_sell_block_reason_dead_locked_names_death(locked_character, player):
+    """Death wins over the lock for selling."""
     membership = Membership.objects.get(user=player, club=locked_character.club)
     from player_characters.life import mark_dead
 
     mark_dead(locked_character, by=membership)
     reason = sell_block_reason(locked_character)
-    assert "cannot trade yet" in reason
+    assert "died on" in reason
 
 
 # --- Admin mark lifts / restores the lock ---

@@ -1,5 +1,6 @@
 {% comment %}_upcoming_list: sessions of the shown month, grouped by day.
    Context: upcoming (list of {date, sessions}), today, club, zone_name, class.
+   Past sessions show a "Past" badge.
    Sessions already shown in the "Upcoming sessions" block are excluded.
    The empty state says "No other sessions this month." to reflect the exclusion.{% endcomment %}
 {% load play_sessions_tags %}
@@ -17,6 +18,7 @@
         {{ s.local_start|session_time_html:club }}
       </span>
       <span class="sessions-yes">{{ s.yes_count }} yes</span>
+      {% if s.is_past %}{% include "components/badge.html" with status="neutral" text="Past" %}{% endif %}
       {% if s.cancelled %}
       {% include "components/badge.html" with status="danger" text="Cancelled" %}
       {% if s.cancel_reason %}<span class="small text-muted">{{ s.cancel_reason }}</span>{% endif %}

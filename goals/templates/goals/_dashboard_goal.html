@@ -5,21 +5,28 @@
       {% include "components/icon.html" with name="hammer" %}
       Club goal
     </h3>
+    {% if provider_context.finished %}{% include "components/status_badge.html" with value="finished" text="Finished" %}{% endif %}
   </div>
   <div class="card-body">
     <p class="mb-2"><a href="{{ provider_context.detail_url }}" class="fw-semibold">{{ provider_context.goal.name }}</a></p>
+    {% if provider_context.finished %}
+    <p class="small mb-3">Finished {{ provider_context.finished_at|date }}</p>
+    {% else %}
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <progress class="wm-goal-bar" max="100" value="{{ provider_context.percent }}" aria-label="{{ provider_context.goal.name }}: {{ provider_context.percent }}% built"></progress>
       <span class="small">{{ provider_context.percent }}% built</span>
     </div>
+    {% endif %}
+    {% if provider_context.top or not provider_context.finished %}
     <h4 class="h6">Top helpers</h4>
+    {% endif %}
     {% if provider_context.top %}
     <ul class="wm-goal-helpers mb-2">
       {% for row in provider_context.top %}
       <li class="d-flex justify-content-between gap-2"><span>{{ row.name }}</span><span>{{ row.share_text }}</span></li>
       {% endfor %}
     </ul>
-    {% else %}
+    {% elif not provider_context.finished %}
     {% include "components/empty_state.html" with compact=True icon="people" text="Nobody has given yet. Press Give to be the first." %}
     {% endif %}
     {% if provider_context.own_name %}
@@ -27,6 +34,18 @@
       {% if provider_context.own_text %}{{ provider_context.own_name }}: {{ provider_context.own_text }} of the goal{% else %}{{ provider_context.own_name }} has not given yet.{% endif %}
     </p>
     {% endif %}
+    {% if provider_context.finished %}
+    {% if provider_context.opened %}
+    <h4 class="h6">It opened</h4>
+    <ul class="mb-3">
+      {% for row in provider_context.opened %}
+      <li>{{ row.label }}: {% if row.url %}<a href="{{ row.url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <a class="btn btn-sm btn-outline-primary" href="{{ provider_context.detail_url }}">See the goal</a>
+    {% else %}
     <a class="btn btn-sm btn-primary" href="{{ provider_context.give_url }}">Give</a>
+    {% endif %}
   </div>
 </div>
