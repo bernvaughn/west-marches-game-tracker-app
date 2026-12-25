@@ -15,7 +15,7 @@ This module is pure layout: views and templates (T3/T4/T9) call it.
 
 from dataclasses import dataclass
 
-from django.db.models import Count, Sum
+from django.db.models import Count
 
 from accounts.features import feature_enabled
 from shops.buildings import FILLER_SHAPES, Building
@@ -196,50 +196,10 @@ def _quest_visible(club, quest, today):
 
 def _goal_percents(goals):
     """`{goal_id: percent}` for open goals in three queries, whatever their number."""
-    from goals.models import GoalGift, GoalGiftItem, GoalItemNeed
-    from goals.progress import Need, goal_percent
+    from goals.progress import goal_needs_many, goal_percent
 
-    if not goals:
-        return {}
-    ids = [g.pk for g in goals]
-    totals = {
-        row["goal"]: row
-        for row in GoalGift.objects.filter(goal__in=ids)
-        .values("goal")
-        .annotate(coins=Sum("coins"), points=Sum("points"))
-    }
-    given = {
-        (row["gift__goal"], row["item"]): row["total"]
-        for row in GoalGiftItem.objects.filter(gift__goal__in=ids)
-        .values("gift__goal", "item")
-        .annotate(total=Sum("quantity"))
-    }
-    item_needs = {}
-    for row in GoalItemNeed.objects.filter(goal__in=ids).values("goal", "item", "quantity"):
-        item_needs.setdefault(row["goal"], []).append(row)
-    percents = {}
-    for goal in goals:
-        total = totals.get(goal.pk, {})
-        needs = []
-        if goal.coins_needed > 0:
-            coins = total.get("coins") or 0
-            needs.append(
-                Need("coins", "Coins", goal.coins_needed, coins, 0, coins >= goal.coins_needed)
-            )
-        for row in item_needs.get(goal.pk, []):
-            have = given.get((goal.pk, row["item"]), 0)
-            needs.append(
-                Need("item", "", row["quantity"], have, 0, have >= row["quantity"], row["item"])
-            )
-        if goal.points_needed > 0:
-            points = total.get("points") or 0
-            needs.append(
-                Need(
-                    "points", "Points", goal.points_needed, points, 0, points >= goal.points_needed
-                )
-            )
-        percents[goal.pk] = goal_percent(goal, needs)
-    return percents
+    needs = goal_needs_many(goals)
+    return {goal.pk: goal_percent(goal, needs[goal.pk]) for goal in goals}
 
 
 def town_places(club, today):
