@@ -1258,6 +1258,11 @@ Next round: 291
 | U1135 | The proposer reads their own proposed change and hears the decision | [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md) |
 | U1136 | A stall does not list items that cannot be sold | [round-234-stall-item-rules.md](round-234-stall-item-rules.md) |
 | U1137 | A club admin approves a proposed quest from a readable preview | [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md) |
+| U1250 | A member hides a hint and it stays hidden for them | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1251 | A hint can be hidden for one character only | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1252 | A member cannot hide a hint for another member's character | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1253 | The Dismiss control works with and without JavaScript | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1254 | A later story reads many dismissals in one query | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
 | U1265 | A new club's catalogue has Potion of Healing and the other SRD Common magic items | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
 | U1266 | A search for "potion" finds Potion of Healing | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
 | U1267 | A level 2 character's magic item step lists Common items | [round-253-common-magic-items.md](round-253-common-magic-items.md) |
@@ -1556,6 +1561,7 @@ Next round: 291
 - [round-234-stall-item-rules.md](round-234-stall-item-rules.md): Round 234: Stalls refuse items that cannot be sold (2026-12-24)
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
 - [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
+- [round-250-hint-dismissal.md](round-250-hint-dismissal.md): Round 250: Players can hide a dashboard hint (2026-12-25)
 - [round-253-common-magic-items.md](round-253-common-magic-items.md): Round 253: Common magic items in a new club (2026-12-24)
 - [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
 - [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
