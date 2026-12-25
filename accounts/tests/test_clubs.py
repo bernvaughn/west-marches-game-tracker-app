@@ -188,3 +188,13 @@ def test_room_refusal_links_to_accounts(site_admin, login):
     r = _post(c, confirm_existing="1", plan="free", confirm_plan="1")
     assert Club.objects.filter(owner=owner).count() == 1
     assert reverse("site_accounts") + "?q=boss%40example.com" in r.content.decode()
+
+
+@pytest.mark.story("E13")
+@pytest.mark.parametrize("mail_on", [True, False])
+def test_new_club_link_discards_hidden_password(site_admin, login, settings, mail_on):
+    settings.MAIL_ENABLED = mail_on
+    _post(login(site_admin), sign_in="link")
+    user = User.objects.get(email="boss@example.com")
+    assert user.has_usable_password() is not mail_on
+    assert user.must_change_password

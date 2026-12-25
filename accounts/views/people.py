@@ -16,7 +16,7 @@ from core.sorting import sort_from_request
 from downtime.models import DowntimePointEntry
 from mail.builders import render_email
 from mail.feature_gate import blocked_feature
-from mail.models import OneTimeToken
+from mail.models import EmailMessage, OneTimeToken
 from mail.service import queue_email
 from mail.suppression import is_suppressed
 from mail.tokens import issue, revoke_older
@@ -30,7 +30,12 @@ from .. import activity, invites
 from ..forms.people import DeactivateForm, RolesForm, WhitelistForm
 from ..htmx import hx_response, is_htmx, render_modal_or_page
 from ..models import Membership, User
-from ..passwords import get_or_create_member, temporary_password_expired
+from ..passwords import (
+    TEMPORARY_PASSWORD_TTL,
+    discard_temporary_password,
+    get_or_create_member,
+    temporary_password_expired,
+)
 from ..permissions import (
     RESET_EMAIL,
     RESET_TEMPORARY,
@@ -87,6 +92,26 @@ def _set_reset_modes(actor, members):
     return members
 
 
+HIDDEN_PASSWORD_GRACE = datetime.timedelta(minutes=2)
+
+
+def _temp_password_state(m, now):
+    """None, "active" or "expired": the state of a temporary password an admin saw."""
+    user = m.user
+    if not user.has_usable_password():
+        return None
+    first_welcome = getattr(m, "first_welcome_at", None)
+    expires = user.temporary_password_expires_at
+    if (
+        first_welcome is not None
+        and first_welcome <= user.date_joined + HIDDEN_PASSWORD_GRACE
+        and expires is not None
+        and expires <= user.date_joined + TEMPORARY_PASSWORD_TTL + HIDDEN_PASSWORD_GRACE
+    ):
+        return None  # an old link-path row: the password was never shown
+    return "expired" if temporary_password_expired(user, now) else "active"
+
+
 def _sign_in_state(m, now):
     """Sign-in state of a member who has no password yet, else None. Runs no query."""
     user = m.user
@@ -99,7 +124,7 @@ def _sign_in_state(m, now):
     else:
         link = "expired"
     return {
-        "password_expired": temporary_password_expired(user, now),
+        "temp_password": _temp_password_state(m, now),
         "link": link,
         "link_expires_at": m.link_expires_at,
     }
@@ -153,8 +178,14 @@ def member_list(request, club_slug):
         latest = OneTimeToken.objects.filter(
             Q(club=request.club) | Q(club__isnull=True), purpose="welcome", user=OuterRef("user")
         ).order_by("-created", "-pk")
+        first_welcome = (
+            EmailMessage.objects.filter(user=OuterRef("user"), kind="welcome")
+            .exclude(status="failed")
+            .order_by("created", "pk")
+        )
         members = list(
             members.annotate(
+                first_welcome_at=Subquery(first_welcome.values("created")[:1]),
                 link_expires_at=Subquery(latest.values("expires_at")[:1]),
                 link_used_at=Subquery(latest.values("used_at")[:1]),
             )
@@ -389,6 +420,7 @@ def whitelist(request, club_slug):
     if send_welcome_link:
         status, message, token = _queue_welcome_email(request.club, membership.user, request)
         if status == "queued":
+            discard_temporary_password(membership.user)
             messages.success(
                 request,
                 f"Sign-in link queued for {email}. "

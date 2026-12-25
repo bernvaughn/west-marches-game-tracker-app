@@ -26,6 +26,13 @@ def temporary_password_expired(user, now=None):
     return (now or timezone.now()) >= user.temporary_password_expires_at
 
 
+def discard_temporary_password(user):
+    """Drop a temporary password that nobody saw. The person signs in by link."""
+    user.set_unusable_password()
+    user.temporary_password_expires_at = None
+    user.save(update_fields=["password", "temporary_password_expires_at"])
+
+
 def set_temporary_password(user):
     """Set a new random password and force a change. Signs the user out everywhere."""
     password = generate_temporary_password()
