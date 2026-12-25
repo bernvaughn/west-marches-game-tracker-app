@@ -394,7 +394,7 @@ def build_ready(request, club, character, membership, now):
     )
 
     # --- Downtime points to spend (U924) ---------------------------------
-    if "downtime" in enabled:
+    if "downtime" in enabled and life.can_act(character):
         points = downtime_services.balance(character)
         has_points = points > 0
         downtime_done = (
@@ -482,7 +482,7 @@ def build_ready(request, club, character, membership, now):
 
     # --- Level up (U135) -------------------------------------------------
     progress = xp_progress(character)
-    if progress is not None and progress["level_up_ready"]:
+    if progress is not None and progress["level_up_ready"] and life.can_act(character):
         rows.append(
             {
                 "key": "level_up",
@@ -613,7 +613,7 @@ def build_ready(request, club, character, membership, now):
 
     # The Town row is a pointer, never a to-do: it stays out of the counts (U924).
     pointer_rows = []
-    if "shops" in enabled:
+    if "shops" in enabled and life.can_act(character):
         pointer_rows.append(
             {
                 "key": "town",
@@ -705,8 +705,10 @@ class ReadyDashboardProvider(BaseDashboardProvider):
 
     def get_context(self, request, club, character, membership):
         cached = _get_cached(request, club, character, membership, timezone.now())
-        has_potions = "shops" in set(enabled_features(club)) and has_healing_potions(
-            club, timezone.localdate()
+        has_potions = (
+            "shops" in set(enabled_features(club))
+            and life.can_act(character)
+            and has_healing_potions(club, timezone.localdate())
         )
         # Optional rows live outside ``rows``, so no count or badge sees them.
         optional_rows = []
