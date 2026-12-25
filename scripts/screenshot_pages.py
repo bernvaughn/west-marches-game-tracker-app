@@ -1002,6 +1002,8 @@ def _build_pages() -> list[Page]:
         P("characters-handover", "gm", _c("characters:handover", "aria.pk")),
         P("characters-adjust", "gm", _c("characters:adjust", "aria.pk")),
         P("characters-consume", "gm", _c("characters:consume", "aria.pk")),
+        P("characters-transfer", "gm", _c("characters:transfer", "aria.pk")),
+        P("characters-transfer-dead", "gm", _c("characters:transfer", "old_brannoc.pk")),
         P(
             "characters-consume-player",
             "alice",
