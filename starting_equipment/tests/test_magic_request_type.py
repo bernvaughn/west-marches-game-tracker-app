@@ -1,4 +1,4 @@
-"""A magic item request keeps its type; the approver says who gets the item (U1392)."""
+"""A magic item request keeps its type; the approver says who gets the item (U1464)."""
 
 import pytest
 from django.urls import reverse
@@ -9,7 +9,7 @@ from player_characters.models import Character
 from starting_equipment.magic import ItemNotPickable, decide_request, pickable_items
 from starting_equipment.models import MagicItemRequest, MagicStartingSlot
 
-pytestmark = [pytest.mark.story("U1392"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1464"), pytest.mark.django_db]
 
 
 @pytest.fixture
