@@ -1,0 +1,3 @@
+summary = "The canceled and changed session emails now name the club and the day in the subject. The first line says what happened. They no longer print an empty location."
+audience = "everyone"
+stories = ["U1532"]

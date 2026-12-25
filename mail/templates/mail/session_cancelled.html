@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">The following session has been canceled:</p>
+<p style="margin:0 0 16px 0;">{{ session.title }} on {{ date_str }} at {{ local_start|session_time:club }} is canceled.</p>
 {% if session.cancel_reason %}<p style="margin:0 0 16px 0;"><strong>Reason:</strong> {{ session.cancel_reason }}</p>{% endif %}
 
 {% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
