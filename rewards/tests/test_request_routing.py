@@ -11,7 +11,7 @@ from player_characters.models import Character
 from rewards.approvals import pending_reward_requests
 from rewards.hooks_inbox import SOURCE
 
-pytestmark = [pytest.mark.story("U1384"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1385"), pytest.mark.django_db]
 
 
 @pytest.fixture
