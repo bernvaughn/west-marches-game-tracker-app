@@ -32,7 +32,7 @@ class ShopEnchantmentInline(admin.TabularInline):
 @admin.register(Shop)
 class ShopAdmin(admin.ModelAdmin):
     list_display = ["name", "club", "building", "silhouette", "street_position"]
-    list_filter = ["club", "building"]
+    list_filter = ["club", "building", "is_starter"]
     search_fields = ["name", "keeper_name"]
     ordering = ["-club__created"]
     autocomplete_fields = ["club"]
@@ -40,7 +40,7 @@ class ShopAdmin(admin.ModelAdmin):
     list_select_related = ["club"]
     inlines = [ShopStockInline, ShopEnchantmentInline]
     fieldsets = (
-        ("Main", {"fields": ("club", "name", "description")}),
+        ("Main", {"fields": ("club", "name", "description", "is_starter")}),
         (
             "Keeper and pricing",
             {

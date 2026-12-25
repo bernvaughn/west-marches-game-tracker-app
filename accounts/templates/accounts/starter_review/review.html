@@ -19,7 +19,7 @@
         <button type="submit" class="btn btn-outline-secondary btn-sm">Keep</button>
       </form>
       <a class="btn btn-outline-secondary btn-sm" href="{{ row.edit_url }}">Edit</a>
-      <a class="btn btn-outline-danger btn-sm" href="{% url 'accounts:starter_delete' club.slug row.kind row.pk %}">Delete</a>
+      {% if row.can_delete %}<a class="btn btn-outline-danger btn-sm" href="{% url 'accounts:starter_delete' club.slug row.kind row.pk %}">Delete</a>{% endif %}
     </div>
   </li>
   {% endfor %}

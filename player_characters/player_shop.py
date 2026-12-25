@@ -73,6 +73,11 @@ def has_listing(character):
     return bool(listed_rows(character))
 
 
+def for_sale_count(character):
+    """Number of different items for sale now. Matches the cards on the stall page."""
+    return len(listed_rows(character))
+
+
 def listed_quantity(character):
     return sum(r.quantity for r in listed_rows(character))
 
