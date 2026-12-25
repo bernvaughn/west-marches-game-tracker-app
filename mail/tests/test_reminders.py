@@ -349,7 +349,7 @@ def test_no_preference_defaults_to_on():
 
 
 def test_cancelled_session_sends_cancel_notice():
-    """Cancelled session sends session_cancelled to reminder recipients + yes RSVPs."""
+    """Cancelled session emails every active member who did not answer No."""
     data = _make_club_and_members("6")
     club = data["club"]
     gm = data["admin_membership"]
@@ -1760,4 +1760,3 @@ def test_cancel_notice_deactivated_member_skipped():
     assert data["admin_user"].email in user_emails
     assert data["member1_user"].email in user_emails
     assert data["member2_user"].email not in user_emails
-
