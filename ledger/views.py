@@ -282,6 +282,7 @@ def character_history(request, club_slug, pk):
         .select_related(
             "created_by",
             "reverses__downtime_result",
+            "other_character",
             "downtime_result__action",
             "downtime_result__entry",
         )
@@ -301,12 +302,17 @@ def character_history(request, club_slug, pk):
 
     timeline = []
     for e in entries:
+        kind_display = e.get_kind_display()
+        if e.kind == LedgerEntry.Kind.TRANSFER and e.other_character_id:
+            moved_out = any((ln.coins or 0) < 0 or (ln.quantity or 0) < 0 for ln in e.lines.all())
+            direction = "to" if moved_out else "from"
+            kind_display = f"Moved {direction} {e.other_character.name}"
         timeline.append(
             {
                 "kind": "ledger",
                 "date": e.date,
                 "id": e.pk,
-                "kind_display": e.get_kind_display(),
+                "kind_display": kind_display,
                 "reverses_id": e.reverses_id,
                 "entry": e,
                 "lines": list(e.lines.all()),

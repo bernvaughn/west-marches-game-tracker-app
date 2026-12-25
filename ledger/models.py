@@ -50,12 +50,20 @@ class LedgerEntry(AppendOnlyModel):
         ENCHANTED = "enchanted", "Enchanted"
         DISENCHANTED = "disenchanted", "Enchantment removed"
         GOAL_GIFT = "goal_gift", "Club goal gift"
+        TRANSFER = "transfer", "Moved between characters"
 
     club = models.ForeignKey(
         "accounts.Club", on_delete=models.PROTECT, related_name="ledger_entries"
     )
     character = models.ForeignKey(
         "player_characters.Character", on_delete=models.PROTECT, related_name="ledger_entries"
+    )
+    other_character = models.ForeignKey(
+        "player_characters.Character",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="ledger_entries_as_other",
     )
     date = models.DateField(default=timezone.localdate)
     note = models.TextField(blank=True)
