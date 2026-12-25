@@ -33,6 +33,7 @@ def blanks(club):
     return sum(1 for lot in town_lots(town_places(club, TODAY)) if lot.is_blank)
 
 
+@pytest.mark.story("U1286")
 def test_open_goal_is_a_building_site_with_percent(club, character, item):
     goal = make_goal(club, coins_needed=100, points_needed=10)
     GoalItemNeed.objects.create(goal=goal, item=item, quantity=4)
@@ -41,7 +42,7 @@ def test_open_goal_is_a_building_site_with_percent(club, character, item):
     place = goal_place(club, goal)
     assert place.visible
     assert place.building == "building_site"
-    assert place.percent == (50 + 25 + 100) // 3
+    assert place.percent == 10150 * 100 // 10500
 
 
 def test_finished_goal_shows_its_building(club):
