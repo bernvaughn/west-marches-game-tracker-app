@@ -18,7 +18,7 @@ from map.xp import copy_default_xp_table
 from play_sessions.models import NEW_CLUB_AWARD_POINTS, SessionSettings
 from shops.department_seed import seed_general_store_departments
 from shops.seeding import seed_default_general_store
-from spells.srd_seed import seed_srd_spells
+from spells.srd_seed import seed_srd_feature_spells, seed_srd_spells
 from starting_equipment.seeding import seed_default_starting_equipment
 
 
@@ -32,6 +32,7 @@ def seed_new_club(club) -> dict:
     3. ``seed_srd_features`` - SRD 5.2.1 and SRD 5.1 (2014) class, species, background, subclass
        and feat features.
     3b. ``seed_srd_spells`` - the 339 SRD 5.2.1 spells with their full text and classes.
+    3c. ``seed_srd_feature_spells`` - the SRD spell grants of species and subclass features.
     4. ``seed_default_starting_equipment`` - the item catalogue and the
        active "2024 D&D Default" starting-equipment template and the inactive
        "2014 D&D Default" template.
@@ -56,6 +57,7 @@ def seed_new_club(club) -> dict:
         dict: ``{"options": <seed_default_options result>,
                  "srd_features": <SeedReport>,
                  "srd_spells": <SpellSeedReport>,
+                 "srd_feature_spells": <FeatureSpellSeedReport>,
                  "starting_equipment": <SeedSummary>,
                  "general_store": <GeneralStoreSummary>,
                  "item_tags": {"tags_created": [str], "srd_items": <SrdTagResult>,
@@ -76,6 +78,7 @@ def _seed_all(club) -> dict:
     options = seed_default_options(club)
     srd_features = seed_srd_features(club)
     srd_spells = seed_srd_spells(club)
+    srd_feature_spells = seed_srd_feature_spells(club)
     starting_equipment = seed_default_starting_equipment(club)
     general_store = seed_default_general_store(club, starter=True)
     common_magic = seed_srd_common_magic(club)
@@ -92,6 +95,7 @@ def _seed_all(club) -> dict:
         "options": options,
         "srd_features": srd_features,
         "srd_spells": srd_spells,
+        "srd_feature_spells": srd_feature_spells,
         "starting_equipment": starting_equipment,
         "general_store": general_store,
         "item_tags": {

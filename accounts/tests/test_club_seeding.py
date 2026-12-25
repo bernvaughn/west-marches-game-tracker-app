@@ -20,6 +20,9 @@ from player_characters.models import Character, ItemNote
 from player_items.models import PlayerNotice
 from quests.models import Quest
 from shops.models import Shop
+from spells.models import FeatureSpell
+from spells.srd.feature_grants import FEATURE_GRANTS
+from spells.srd_seed import seed_srd_feature_spells
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,
@@ -200,6 +203,7 @@ def test_seed_new_club_return_value(club):
         "options",
         "srd_features",
         "srd_spells",
+        "srd_feature_spells",
         "starting_equipment",
         "general_store",
         "item_tags",
@@ -505,7 +509,15 @@ def test_second_seed_adds_no_spells(club):
     assert Spell.objects.filter(club=club).count() == count
 
 
-@pytest.mark.parametrize("name", ["seed_srd_spells", "seed_srd_weapons", "seed_srd_common_magic"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "seed_srd_spells",
+        "seed_srd_feature_spells",
+        "seed_srd_weapons",
+        "seed_srd_common_magic",
+    ],
+)
 def test_srd_seeder_failure_rolls_back_club(club, monkeypatch, name):
     """A failure in each SRD seeder rolls back the whole club seeding."""
 
@@ -518,6 +530,46 @@ def test_srd_seeder_failure_rolls_back_club(club, monkeypatch, name):
             seed_new_club(club)
     assert Species.objects.filter(club=club).count() == 0
     assert Item.objects.filter(club=club).count() == 0
+
+
+@pytest.mark.story("U1552")
+def test_new_club_has_srd_feature_spells(club):
+    """A new club holds every SRD grant; a repeat run adds none."""
+    result = seed_new_club(club)
+    report = result["srd_feature_spells"]
+    total = sum(len(names) for *_, grants in FEATURE_GRANTS for _, names in grants)
+    assert report.added == total
+    assert report.lines == []
+    assert FeatureSpell.objects.filter(feature__club=club).count() == total
+    drow = FeatureSpell.objects.filter(option__name="Drow", feature__club=club)
+    assert [g.spell.name for g in drow] == ["Dancing Lights", "Faerie Fire", "Darkness"]
+    assert all(g.always_prepared for g in FeatureSpell.objects.filter(feature__club=club))
+    again = seed_new_club(club)["srd_feature_spells"]
+    assert again.added == 0
+    assert FeatureSpell.objects.filter(feature__club=club).count() == total
+
+
+@pytest.mark.story("U1552")
+def test_srd_feature_spells_keep_club_edits(club):
+    """A slot the club edited or emptied of one grant is not refilled."""
+    seed_new_club(club)
+    drow = FeatureSpell.objects.filter(option__name="Drow", feature__club=club)
+    drow.filter(spell__name="Darkness").delete()
+    infernal = FeatureSpell.objects.filter(option__name="Infernal", feature__club=club)
+    infernal.update(level=7)
+    report = seed_srd_feature_spells(club)
+    assert report.added == 0
+    assert report.kept_slots == len(FEATURE_GRANTS)
+    assert drow.count() == 2
+    assert set(infernal.values_list("level", flat=True)) == {7}
+
+
+@pytest.mark.story("U1552")
+def test_srd_feature_spells_dry_run_rolls_back(club):
+    seed_new_club(club)
+    FeatureSpell.objects.filter(feature__club=club).delete()
+    assert seed_srd_feature_spells(club, apply=False).added > 0
+    assert not FeatureSpell.objects.filter(feature__club=club).exists()
 
 
 def test_demo_new_club_parity():
