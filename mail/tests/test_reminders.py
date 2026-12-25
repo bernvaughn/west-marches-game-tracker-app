@@ -1459,10 +1459,10 @@ def test_added_to_club_no_html_entities_in_text():
             "club": club,
             "site_url": "http://testserver",
             "subject": "Welcome!",
-            "inviter": member_user,
+            "inviter_name": "Ann",
             "offer": offer,
             "accept_url": "http://testserver/invitations/1/accept/",
-            "roles": "Player",
+            "join_as": "a player",
         },
         club,
     )
