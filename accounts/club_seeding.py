@@ -77,7 +77,7 @@ def _seed_all(club) -> dict:
     srd_features = seed_srd_features(club)
     srd_spells = seed_srd_spells(club)
     starting_equipment = seed_default_starting_equipment(club)
-    general_store = seed_default_general_store(club)
+    general_store = seed_default_general_store(club, starter=True)
     common_magic = seed_srd_common_magic(club)
     item_armor = seed_srd_armor(club)
     item_weapons = seed_srd_weapons(club)

@@ -1,13 +1,11 @@
 {% autoescape off %}
-{% load play_sessions_tags %}
-{{ session.title }} moved to {{ new_date_str }} at {{ local_new_start|session_time:club }}.
-
-Old date: {{ old_date_str }} at {{ local_old_start|session_time:club }}
-New date: {{ new_date_str }} at {{ local_new_start|session_time:club }}{% if local_new_end %} - {{ local_new_end|session_time:club }}{% endif %}
-
-{% if location %}Location: {{ location }}
-
-{% endif %}If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.
+This session has changed:
+{% for line in changes %}
+{{ line }}
+{% endfor %}
+{% for row in detail_rows %}{{ row.label }}: {{ row.value }}
+{% endfor %}
+If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.
 
 {{ extra_text }}
 

@@ -55,6 +55,7 @@ class Shop(models.Model):
     club_path = "club"
 
     club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="shops")
+    is_starter = models.BooleanField(default=False, db_default=False)
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     keeper_name = models.CharField(max_length=200, blank=True)

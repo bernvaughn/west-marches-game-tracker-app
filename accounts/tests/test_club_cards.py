@@ -2,6 +2,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Club, Membership, User
 from player_characters.models import Character
@@ -108,3 +109,11 @@ def test_site_admin_sees_all(login, site_admin, club, other_club):
 def test_empty(login, db):
     u = User.objects.create_user("e@x.com", password="pw", display_name="E")
     assert "You are not in any club yet." in body(login, u)
+
+
+@pytest.mark.story("U1397")
+def test_card_has_leave_link_and_left_club_has_no_card(login, club, player):
+    b = body(login, player)
+    assert reverse("accounts:leave_club", args=[club.slug]) in b
+    Membership.objects.filter(user=player, club=club).update(deactivated_at=timezone.now())
+    assert "Club A" not in visible_text(body(login, player))
