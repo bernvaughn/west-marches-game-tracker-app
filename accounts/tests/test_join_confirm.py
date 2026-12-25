@@ -291,3 +291,77 @@ def test_new_person_confirms_signs_in_and_sees_waiting_state(club, link):
     body = join_page(client, link)
     assert "Check your email" not in body
     assert "Send it again" not in body
+
+
+def sign_up_only(link, email="newbie@example.com"):
+    """Post the sign-up form and nothing else: the client is not signed in."""
+    client = Client()
+    response = client.post(
+        reverse("join_new_account", args=[link.token]),
+        {
+            "email": email,
+            "display_name": "Newbie",
+            "password1": "Abcd1234!",
+            "password2": "Abcd1234!",
+        },
+    )
+    assert response.status_code == 302
+    return client, User.objects.get(email=email)
+
+
+@pytest.mark.story("U1365")
+def test_same_browser_confirm_signs_in_and_join_page_says_waiting(link):
+    client, user = sign_up_only(link)
+    response = client.post(confirm_path_from_mail())
+    assert response.status_code == 302
+    assert response.url == reverse("join", args=[link.token])
+    assert client.session["_auth_user_id"] == str(user.pk)
+    assert "Your request is waiting" in client.get(response.url).content.decode()
+
+
+@pytest.mark.story("U1365")
+def test_same_browser_auto_link_goes_to_club_home_without_email(club, club_admin):
+    auto = invites.create_link(club, created_by=club_admin, auto_approve=True)
+    client, user = sign_up_only(auto)
+    response = client.post(confirm_path_from_mail())
+    assert response.url == reverse("club_home", args=[club.slug])
+    assert client.session["_auth_user_id"] == str(user.pk)
+    assert not EmailMessage.objects.filter(kind="join_approved").exists()
+
+
+@pytest.mark.story("U1365")
+def test_other_browser_signs_nobody_in_and_still_gets_email(club, club_admin):
+    auto = invites.create_link(club, created_by=club_admin, auto_approve=True)
+    _client, _user = sign_up_only(auto)
+    other = Client()
+    response = other.post(confirm_path_from_mail())
+    assert response.status_code == 200
+    assert "_auth_user_id" not in other.session
+    assert EmailMessage.objects.filter(kind="join_approved").count() == 1
+    assert "Sign in to open" in response.content.decode()
+
+
+@pytest.mark.story("U1365")
+def test_inactive_user_is_not_signed_in(link):
+    client, user = sign_up_only(link)
+    User.objects.filter(pk=user.pk).update(is_active=False)
+    client.post(confirm_path_from_mail())
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.story("U1365")
+def test_marker_for_another_user_signs_nobody_in(link):
+    client, _user = sign_up_only(link)
+    session = client.session
+    session["join_signup_user"] = 999999
+    session.save()
+    client.post(confirm_path_from_mail())
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.story("U1365")
+def test_browser_signed_in_as_another_account_is_not_swapped(link, player):
+    client, _user = sign_up_only(link)
+    client.force_login(player)
+    client.post(confirm_path_from_mail())
+    assert client.session["_auth_user_id"] == str(player.pk)

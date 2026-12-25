@@ -8,6 +8,7 @@ from django.views import View
 from accounts.mixins import ClubContextMixin, ClubScopedMixin, PermissionMixin
 from accounts.permissions import club_member_required
 from accounts.plan_limits import LimitReached, require_room
+from character_options.background_notes import no_rules_notes
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from sandbox.conf import demo_mode
@@ -32,6 +33,14 @@ SUMMARY_FIELDS = (
 )
 
 
+def _with_no_rules_lines(club, edition, summaries):
+    """Add the no-rules-data line to each background that has none, with or without a summary."""
+    merged = dict(summaries)
+    for name, line in no_rules_notes(club, edition).items():
+        merged[name] = f"{merged[name]} {line}" if name in merged else f"{name}: {line}"
+    return merged
+
+
 def _option_summaries(club):
     """Plain lines per select id and option name: three queries, whatever the option count."""
     edition = club_edition(club)
@@ -47,6 +56,7 @@ def _option_summaries(club):
         summaries[f"id_{field_name}"] = {
             name: f"{name}: {summary}" for name, summary in rows if name != OTHER
         }
+    summaries["id_background"] = _with_no_rules_lines(club, edition, summaries["id_background"])
     return summaries
 
 

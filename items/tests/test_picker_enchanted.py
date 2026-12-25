@@ -364,7 +364,7 @@ def test_resolve_response_is_json_content_type(login, club_admin, club):
     json.loads(r.content)  # valid JSON
 
 
-@pytest.mark.story("U1373")
+@pytest.mark.story("U1392")
 def test_enchantment_json_has_plain_label_and_gp_cost(login, club, club_admin):
     make_enchantment(club, name_pattern="{base} +1", flat_cp=40000)
     make_enchantment(club, name_pattern="Flame Tongue {base}", flat_cp=0)

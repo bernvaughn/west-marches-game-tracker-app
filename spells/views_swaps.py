@@ -8,6 +8,7 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from player_characters import levelup
 
 from . import pick_service, swaps
 from .forms_picks import SwapForm
@@ -66,4 +67,9 @@ def swap(request, club_slug, pk, offer_pk):
             messages.error(request, message)
         offer.refresh_from_db()
         return _render(request, character, offer, form, status=400)
-    return redirect(_page_url(request, character))
+    following = swaps.open_offers(character).first()
+    if following is not None:
+        return redirect("spells:swap", club_slug, character.pk, following.pk)
+    return levelup.redirect_after_save(
+        request, character, "spell_swap", _page_url(request, character)
+    )

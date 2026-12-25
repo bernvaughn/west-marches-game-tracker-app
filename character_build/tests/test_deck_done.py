@@ -158,3 +158,21 @@ def test_next_link_stays_the_next_card_in_setup(club, character, player, login, 
     character.save()
     html = login(player).get(_u("choices_card", club, character, a.pk)).content.decode()
     assert f'href="{_u("choices_card", club, character, b.pk)}" data-wm-deck-next' in html
+
+
+@pytest.mark.story("U1079")
+def test_summary_continues_a_level_up_run(club, character, player, login, two_skills):
+    from player_characters import levelup
+
+    a, b = two_skills
+    _pick(club, character, a)
+    _pick(club, character, b, "arcana")
+    client = login(player)
+    html = client.get(_u("choices_done", club, character)).content.decode()
+    assert "Back to sheet" in html and ">Continue<" not in html
+    session = client.session
+    session[levelup.SESSION_KEY] = {str(character.pk): character.level}
+    session.save()
+    html = client.get(_u("choices_done", club, character)).content.decode()
+    sheet = reverse("characters:detail", args=[club.slug, character.pk])
+    assert f'href="{sheet}?leveled={character.level}">Continue' in html
