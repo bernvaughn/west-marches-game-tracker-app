@@ -9,7 +9,7 @@ from accounts.club_seeding import seed_new_club
 from accounts.models import Club, Membership, SiteFeedback, User
 from agent_access.models import AgentConnection, ProposedChange
 from character_options.defaults import DEFAULT_CLASSES
-from character_options.models import Background, CharacterClass, Species
+from character_options.models import Background, CharacterClass, OptionFeature, Species
 from downtime.models import DowntimeAction, DowntimePointRequest
 from items.models import Item, ItemTag
 from items.srd_armor import SRD_ARMOR
@@ -812,3 +812,88 @@ def test_new_club_has_no_demo_only_rows():
 
     # No quests (new clubs start with zero quests)
     assert not Quest.objects.filter(club=new_club).exists()
+
+
+def _circle_feature(club):
+    return OptionFeature.objects.for_club(club).get(
+        name="Circle of the Land Spells", edition="2024", is_srd=True
+    )
+
+
+def _strip_circle_feature(feature):
+    """Put the feature back in the shape an earlier release seeded."""
+    FeatureSpell.objects.filter(feature=feature).delete()
+    feature.options.all().delete()
+    feature.choice_kind = ""
+    feature.choice_count = 0
+    feature.save()
+
+
+@pytest.mark.story("U1553")
+def test_new_club_circle_of_the_land_has_land_options(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    assert (feature.choice_kind, feature.choice_count) == ("option", 1)
+    assert list(feature.options.order_by("sort_order").values_list("name", flat=True)) == [
+        "Arid Land",
+        "Polar Land",
+        "Temperate Land",
+        "Tropical Land",
+    ]
+    for option in feature.options.all():
+        assert FeatureSpell.objects.filter(feature=feature, option=option).count() == 6
+
+
+@pytest.mark.story("U1553")
+def test_seed_srd_feature_spells_backfills_circle_of_the_land(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    _strip_circle_feature(feature)
+    report = seed_srd_feature_spells(club)
+    assert report.filled_choices == 1
+    assert report.added == 24
+    assert feature.options.count() == 4
+    feature.refresh_from_db()
+    assert (feature.choice_kind, feature.choice_count) == ("option", 1)
+    again = seed_srd_feature_spells(club)
+    assert (again.filled_choices, again.added) == (0, 0)
+    assert feature.options.count() == 4
+
+
+@pytest.mark.story("U1553")
+def test_seed_srd_feature_spells_leaves_edited_circle_feature(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    _strip_circle_feature(feature)
+    feature.srd_edited = True
+    feature.save()
+    report = seed_srd_feature_spells(club)
+    assert report.filled_choices == 0
+    assert report.added == 0
+    assert feature.options.count() == 0
+    assert sum("No matching option" in line for line in report.lines) == 4
+
+
+@pytest.mark.story("U1553")
+def test_circle_of_the_land_polar_grants_for_druid_level_5(club, player):
+    from character_build.models import CharacterChoice
+    from character_options.models import Subclass
+    from spells import grants
+    from spells.tests import factories
+
+    seed_new_club(club)
+    owner = Membership.objects.get(user=player, club=club)
+    druid = CharacterClass.objects.for_club(club).filter(name="Druid").first()
+    subclass = Subclass.objects.for_club(club).get(
+        name="Circle of the Land", character_class=druid, edition="2024"
+    )
+    slot = OptionFeature.objects.for_club(club).get(
+        character_class=druid, choice_kind="subclass", edition="2024"
+    )
+    feature = _circle_feature(club)
+    polar = feature.options.get(name="Polar Land")
+    hero = factories.caster(club, owner, [(druid, 5)])
+    CharacterChoice.objects.create(character=hero, feature=slot, slot=0, subclass=subclass)
+    CharacterChoice.objects.create(character=hero, feature=feature, slot=0, option=polar)
+    found = {g.spell.name for g in grants.for_character(hero)}
+    assert found == {"Fog Cloud", "Hold Person", "Ray of Frost", "Sleet Storm"}

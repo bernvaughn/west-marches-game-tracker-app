@@ -171,6 +171,16 @@ def test_feat_and_option_choices():
                 assert feature.level == 19
                 assert feature.choice_kind == "feat"
                 assert feature.choice_from == ("epic_boon",)
+    druid = _classes()["Druid"]
+    circle = next(s for s in druid.subclasses if s.name == "Circle of the Land")
+    spells = next(f for f in circle.features if f.name == "Circle of the Land Spells")
+    assert (spells.choice_kind, spells.choice_count) == ("option", 1)
+    assert [o.name for o in spells.options] == [
+        "Arid Land",
+        "Polar Land",
+        "Temperate Land",
+        "Tropical Land",
+    ]
     fighter = _classes()["Fighter"]
     style = next(f for f in fighter.features if f.name == "Fighting Style")
     assert (style.choice_kind, style.choice_from) == ("feat", ("fighting_style",))
