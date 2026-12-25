@@ -162,11 +162,10 @@ def test_free_club_rumour_has_no_note(login):
     assert "which is gone" not in resp.content.decode()
 
 
-@pytest.mark.story("U1064")
-def test_downtime_step_needs_a_kept_action(club):
+@pytest.mark.story("U1410")
+def test_downtime_step_counts_starter_actions(club):
     seed_starter_content(club)
-    assert {r["key"]: r for r in step_rows(club)}["downtime"]["done"] is False
-    DowntimeAction.objects.update(is_starter=False)
+    assert DowntimeAction.objects.filter(club=club, is_starter=True).exists()
     assert {r["key"]: r for r in step_rows(club)}["downtime"]["done"] is True
 
 
