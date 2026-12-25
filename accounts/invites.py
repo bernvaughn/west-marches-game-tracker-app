@@ -10,6 +10,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .models import ClubInviteLink, JoinRequest, Membership, User, WhitelistEntry
+from .names import person_label
 from .passwords import get_or_create_member
 from .plan_limits import LimitReached, require_room
 
@@ -352,6 +353,18 @@ class InviteRow:
     can_remove: bool = False
     email_failed: bool = False
     show_link_pk: int | None = None
+    name: str = ""
+    is_club_admin: bool = False
+    is_game_master: bool = False
+
+    @property
+    def role_text(self):
+        roles = []
+        if self.is_club_admin:
+            roles.append("Club admin")
+        if self.is_game_master:
+            roles.append("Game master")
+        return ", ".join(roles) or "Player"
 
     @property
     def status_text(self):
@@ -421,7 +434,18 @@ def invite_rows(club):
         status = _offer_status(offer)
         open_ = status in ("invited", "expired")
         rows.append(
-            InviteRow("offer", offer.pk, offer.user.email, offer.created_at, status, open_, open_)
+            InviteRow(
+                "offer",
+                offer.pk,
+                offer.user.email,
+                offer.created_at,
+                status,
+                open_,
+                open_,
+                name=person_label(offer.user, True),
+                is_club_admin=offer.is_club_admin,
+                is_game_master=offer.is_game_master,
+            )
         )
     offer_emails = {r.email.lower() for r in rows}
     entries = [
@@ -433,19 +457,32 @@ def invite_rows(club):
             lowered__in=[e.email.lower() for e in entries]
         )
     }
-    member_ids = set(
-        Membership.objects.current()
+    member_roles = {
+        user_id: (is_admin, is_gm)
+        for user_id, is_admin, is_gm in Membership.objects.current()
         .filter(club=club, user__in=users.values())
-        .values_list("user_id", flat=True)
-    )
+        .values_list("user_id", "is_club_admin", "is_game_master")
+    }
     failed = _welcome_failures(club, [u for u in users.values() if u.last_login is None])
     for entry in entries:
         user = users.get(entry.email.lower())
-        if user is None or user.pk not in member_ids:
+        if user is None or user.pk not in member_roles:
             continue
         status = "invited" if user.last_login is None else "joined"
         open_ = status == "invited" and user.pk != club.owner_id
-        row = InviteRow("account", entry.pk, entry.email, entry.created, status, open_, open_)
+        is_admin, is_gm = member_roles[user.pk]
+        row = InviteRow(
+            "account",
+            entry.pk,
+            entry.email,
+            entry.created,
+            status,
+            open_,
+            open_,
+            name=person_label(user, True),
+            is_club_admin=is_admin,
+            is_game_master=is_gm,
+        )
         if status == "invited" and user.pk in failed:
             row.email_failed = True
             if user.must_change_password:

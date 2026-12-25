@@ -22,13 +22,16 @@
 {% include "components/card_open.html" with title="Add several people" %}
 <div class="wm-whitelist-form">{% include "components/form_layout.html" with form=bulk_form submit_label="Add everyone" %}</div>
 {% include "components/card_close.html" %}
+</div>
 {% include "components/section_open.html" with title="Invited emails" %}
 {% if rows %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Email</th><th class="wm-col-optional">Invited</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+  <thead><tr><th>Email</th><th class="wm-col-optional">Name</th><th class="wm-col-optional">Role</th><th class="wm-col-optional">Invited</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>{% for row in rows %}
   <tr>
-    <td class="wm-email-cell">{{ row.email }}<div class="d-sm-none text-muted small">Invited {{ row.invited|date }}</div></td>
+    <td class="wm-email-cell">{{ row.email }}<div class="d-sm-none small">{{ row.name }} · {{ row.role_text }}</div><div class="d-sm-none text-muted small">Invited {{ row.invited|date }}</div></td>
+    <td class="wm-col-optional">{{ row.name }}</td>
+    <td class="wm-col-optional"><span class="wm-badge-row">{% if row.is_club_admin %}{% include "components/badge.html" with status="danger" text="Club admin" %}{% endif %}{% if row.is_game_master %}{% include "components/badge.html" with status="warning" text="Game master" %}{% endif %}{% if not row.is_club_admin and not row.is_game_master %}{% include "components/badge.html" with status="success" text="Player" %}{% endif %}</span></td>
     <td class="wm-date wm-col-optional">{{ row.invited|date }}</td>
     <td>{% include "components/status_badge.html" with value=row.badge text=row.status_text %}</td>
     <td class="actions">{% if row.can_resend or row.can_remove or row.show_link_pk %}<div class="d-flex flex-wrap gap-2 no-print" role="group" aria-label="Actions for {{ row.email }}">
@@ -42,5 +45,4 @@
 {% include "components/empty_state.html" with text="None yet." icon="envelope" %}
 {% endif %}
 {% include "components/section_close.html" %}
-</div>
 {% endblock %}

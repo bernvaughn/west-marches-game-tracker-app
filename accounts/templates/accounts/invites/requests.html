@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load invites_tags club_time %}
+{% load invites_tags club_time accounts_tags %}
 {% block title %}Invites{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -11,7 +11,7 @@
 {% include "components/section_open.html" with title="Asked to join" %}
 {% if asked %}
 <ul class="list-group mb-3">{% for jr in asked %}
-  {% firstof jr.user.display_name jr.user.email as who %}
+  {% person_label jr.user True as who %}
   <li class="list-group-item">
     <strong>{{ who }}</strong>
     <div class="text-muted small">{{ jr.user.email }}</div>
