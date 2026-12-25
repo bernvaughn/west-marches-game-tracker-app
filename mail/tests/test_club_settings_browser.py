@@ -85,7 +85,7 @@ def _open_club_settings(pw, live_server, session_id, club):
 
 def _contact_card(page):
     """Return the contact email card form locator."""
-    return page.locator(".wm-card", has_text="Contact email").locator("form")
+    return page.locator(".wm-card", has_text="Contact email").locator("form").first
 
 
 def _contact_card_container(page):
@@ -318,5 +318,54 @@ def test_club_settings_mobile_width(transactional_db, live_server, club, club_ad
             error.wait_for(state="visible", timeout=3000)
             assert error.is_visible()
             assert errors == []
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1437")
+@pytest.mark.story("U1438")
+def test_contact_email_blank_and_remove(transactional_db, live_server, club, club_admin):
+    """Blank save shows the error; Remove asks for a confirm, dismiss keeps, accept clears."""
+    from playwright.sync_api import sync_playwright
+
+    from mail.models import ClubMailSettings
+
+    ClubMailSettings.objects.update_or_create(club=club, defaults={"contact_email": "a@club.com"})
+    session_id = _session_id(club_admin)
+    with sync_playwright() as pw:
+        browser, page, errors, console_messages = _open_club_settings(
+            pw, live_server, session_id, club
+        )
+        try:
+            contact = _contact_card(page)
+            contact.wait_for(state="visible")
+            contact.locator("#id_contact_email").fill("")
+            with page.expect_response(
+                lambda r: r.request.method == "POST" and "contact-email" in r.url
+            ):
+                contact.get_by_role("button", name="Save contact email").click()
+            _error_text(_contact_card(page), "Enter an email, or use Remove.").wait_for(
+                state="visible", timeout=3000
+            )
+
+            remove = page.get_by_role("button", name="Remove contact email")
+            page.once("dialog", lambda d: d.dismiss())
+            remove.click()
+            page.wait_for_timeout(300)
+            page.reload()
+            assert _contact_card(page).locator("#id_contact_email").input_value() == "a@club.com"
+            remove = page.get_by_role("button", name="Remove contact email")
+
+            page.once("dialog", lambda d: d.accept())
+            with page.expect_response(
+                lambda r: r.request.method == "POST" and "contact-email" in r.url
+            ):
+                remove.click()
+            page.locator(".alert-success", has_text="Contact email removed").wait_for(
+                state="visible", timeout=3000
+            )
+            page.reload()
+            assert _contact_card(page).locator("#id_contact_email").input_value() == ""
         finally:
             browser.close()

@@ -495,11 +495,11 @@ def check_width(server, width, spec, browser, password: str | None = None):
     def _contact():
         contact = card_with(page, "#id_contact_email")
         field = contact.locator("#id_contact_email")
-        button = contact.get_by_role("button", name="Save email")
+        button = contact.get_by_role("button", name="Save contact email")
         for value, status, text in (
             (VALID_EMAIL, 200, "Contact email saved."),
             (INVALID_EMAIL, 400, "Enter a valid email address."),
-            ("", 200, "Contact email cleared."),
+            ("", 400, "Enter an email, or use Remove."),
         ):
             if status == 400:
                 # Reach server validation past the browser's email validation.
@@ -509,13 +509,26 @@ def check_width(server, width, spec, browser, password: str | None = None):
             result = contact.get_by_text(text, exact=True).first
             result.wait_for()
             ctrl(
-                f"contact email {value or 'clear'}",
+                f"contact email {value or 'blank'}",
                 f"HTTP {status} and {text}",
                 actual,
                 ok=actual == status and result.is_visible(),
             )
             page.goto(settings, wait_until="networkidle")
-            check_value(field, VALID_EMAIL if status == 400 else value)
+            check_value(field, VALID_EMAIL)
+        page.once("dialog", lambda dialog: dialog.accept())
+        remove = contact.get_by_role("button", name="Remove contact email")
+        actual = post_status(page, CONTACT_PATH, remove)
+        result = contact.get_by_text("Contact email removed.", exact=True).first
+        result.wait_for()
+        ctrl(
+            "contact email remove",
+            "HTTP 200 and Contact email removed.",
+            actual,
+            ok=actual == 200 and result.is_visible(),
+        )
+        page.goto(settings, wait_until="networkidle")
+        check_value(field, "")
 
     def _send():
         card = card_with(page, "#id_recipient")
@@ -730,7 +743,7 @@ def check_width(server, width, spec, browser, password: str | None = None):
         )
         for contains, label in (
             (".wm-save-bar", "Save (club settings)"),
-            ("#id_contact_email", "Save email"),
+            ("#id_contact_email", "Save contact email"),
             ("#id_recipient", "Send test email"),
         ):
             if contains == ".wm-save-bar":
