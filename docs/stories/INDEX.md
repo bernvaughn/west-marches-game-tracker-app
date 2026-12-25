@@ -1318,6 +1318,8 @@ Next round: 299
 | U1321 | An RSVP that pays nothing keeps the old toast | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
 | U1322 | The header points tile updates with no reload | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
 | U1323 | New hides while most members are new | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
+| U1360 | I see people waiting to join on my club home | [round-272-waiting-join-requests.md](round-272-waiting-join-requests.md) |
+| U1361 | I get an email when a person asks to join | [round-272-waiting-join-requests.md](round-272-waiting-join-requests.md) |
 | U1365 | Confirming in the browser I signed up in signs me in | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1366 | The join page says where my request is | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1367 | Join text follows the link's approval setting | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
@@ -1633,6 +1635,7 @@ Next round: 299
 - [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md): Round 261: Two optional to-do rows can be dismissed (2026-12-25)
 - [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md): Round 263: History groups downtime results and has a filter (2026-12-25)
 - [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md): Round 264: The RSVP point shows at once; New waits for a settled club (2026-12-25)
+- [round-272-waiting-join-requests.md](round-272-waiting-join-requests.md): Round 272: Waiting join requests reach the club admins (2026-12-25)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [round-275-password-rules-marked.md](round-275-password-rules-marked.md): Round 275: Password forms mark the rule that failed (2026-12-24)

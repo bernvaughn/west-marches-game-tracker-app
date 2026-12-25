@@ -21,6 +21,8 @@ from ..join_confirm import (
     PURPOSE,
     SEND_FAILED,
     confirm,
+    email_admins,
+    email_admins_for_user,
     email_approved,
     send_confirm,
     send_existing_notice,
@@ -80,7 +82,7 @@ def join(request, token):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         try:
-            invites.request_to_join(link, request.user)
+            jr = invites.request_to_join(link, request.user)
         except invites.InviteError as err:
             messages.error(request, err.message)
         else:
@@ -90,6 +92,8 @@ def join(request, token):
                     email_approved(request, approved)
                     messages.success(request, f"You joined {club.name} as a player.")
                     return redirect("club_home", club.slug)
+                if pending is None:
+                    email_admins(request, jr)
         return redirect("join", token=token)
 
     if not request.user.is_authenticated:
@@ -275,6 +279,7 @@ def join_confirm(request, raw):
                 request.session.pop("join_signup_user", None)
                 request.session.pop("join_check_email", None)
             approved = invites.auto_approve(tok.user, tok.club)
+            email_admins_for_user(request, tok.user)
             if signed_in and approved is not None:
                 messages.success(request, f"You joined {approved.club.name} as a player.")
                 return redirect("club_home", approved.club.slug)
