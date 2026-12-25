@@ -1,5 +1,6 @@
 """Session downtime awards through the player, GM, email, and job entry points."""
 
+import json
 from datetime import timedelta
 
 import pytest
@@ -262,3 +263,61 @@ def test_rsvp_set_bad_answer_says_what_to_do(client, player):
     assert response.content.decode() == (
         "Your RSVP did not save. Reload the page and pick your answer again."
     )
+
+
+def htmx_answer(client, session, value, **extra):
+    url = reverse("play_sessions:rsvp_set", args=[session.club.slug, session.pk])
+    response = client.post(url, {"answer": value}, HTTP_HX_REQUEST="true", **extra)
+    assert response.status_code == 200
+    return json.loads(response["HX-Trigger"])["toast"]["message"]
+
+
+@pytest.mark.story("U1320")
+def test_toast_names_the_point_when_the_answer_pays(client, player):
+    session = make_session(player.club, timezone.now() + timedelta(hours=1))
+    make_character(player)
+    points = SessionSettings.objects.get_or_create(club=player.club)[0].rsvp_points
+    word = "point" if points == 1 else "points"
+    expected = f"Your RSVP is saved. You got {points} downtime {word}."
+    assert htmx_answer(client, session, "yes") == expected
+
+
+@pytest.mark.story("U1321")
+def test_toast_keeps_old_text_when_nothing_is_paid(client, player):
+    session = make_session(player.club, timezone.now() + timedelta(hours=1))
+    make_character(player)
+    htmx_answer(client, session, "yes")
+    assert htmx_answer(client, session, "no") == "Your RSVP has been saved."
+
+
+@pytest.mark.story("U1321")
+def test_toast_keeps_old_text_when_the_point_is_held(client, player):
+    set_feature(player.club, "downtime", False)
+    session = make_session(player.club, timezone.now() + timedelta(hours=1))
+    make_character(player)
+    assert htmx_answer(client, session, "yes") == "Your RSVP has been saved."
+
+
+@pytest.mark.story("U1321")
+def test_gm_answering_for_a_member_keeps_old_text(client, player):
+    gm = Membership.objects.create(
+        club=player.club,
+        user=User.objects.create_user(email="rsvp-toast-gm@example.com"),
+        is_game_master=True,
+    )
+    client.force_login(gm.user)
+    session = make_session(player.club, timezone.now() + timedelta(hours=1))
+    make_character(player)
+    url = reverse("play_sessions:rsvp_set", args=[player.club.slug, session.pk])
+    response = client.post(url, {"answer": "yes", "member": player.pk}, HTTP_HX_REQUEST="true")
+    assert json.loads(response["HX-Trigger"])["toast"]["message"] == "Your RSVP has been saved."
+
+
+@pytest.mark.story("U1320")
+def test_pay_due_returns_points_paid_per_member(client, player):
+    session = make_session(player.club, timezone.now() + timedelta(hours=1))
+    make_character(player)
+    PlayerRSVP.objects.create(session=session, member=player, answer="yes")
+    points = SessionSettings.objects.get_or_create(club=player.club)[0].rsvp_points
+    assert pay_due_rsvp_points(player.club) == {player.pk: points}
+    assert pay_due_rsvp_points(player.club) == {}
