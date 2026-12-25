@@ -106,18 +106,16 @@ def change_notice_skipped(session) -> bool:
 
 
 def _send_cancel_notices(session):
-    """Send session_cancelled notices to active members who did not answer No and are not opted out of notices."""
+    """Send session_cancelled notices respecting notice opt-out and No answers."""
+    from accounts.models import Membership
     from mail.builders_sessions import build_cancelled
-    from mail.models import EmailMessage, NoticeSent, EmailPreference
+    from mail.models import EmailMessage, EmailPreference, NoticeSent
     from mail.reminders import _is_opted_out, _member_said_no
     from mail.service import queue_email
-    from play_sessions.models import PlayerRSVP
-    from accounts.models import Membership
-    from django.contrib.auth import get_user_model
 
     club = session.club
 
-    # Loop over all active members in the club
+    # Same eligibility as reminders: every member unless they answered "no"
     memberships = Membership.objects.current().filter(club=club).distinct().select_related("user")
 
     subject, text, html = build_cancelled(club, session)
