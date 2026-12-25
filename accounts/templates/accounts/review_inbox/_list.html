@@ -21,7 +21,7 @@
         <input type="hidden" name="action" value="approve">
         {% if item.revision is not None %}<input type="hidden" name="revision" value="{{ item.revision }}">{% endif %}
         <input type="hidden" name="filter" value="{{ source_filter }}">
-        <button type="submit" class="btn btn-sm btn-success" data-inbox-approve aria-label="Approve {{ item.title }}">Approve</button>
+        <button type="submit" class="btn btn-sm btn-success" data-inbox-approve aria-label="{{ item.approve_label }} {{ item.title }}">{{ item.approve_label }}</button>
       </form>
       {% endif %}
       {% if item.quick_reject %}
@@ -32,7 +32,7 @@
         <input type="hidden" name="item_key" value="{{ item.item_key }}">
         <input type="hidden" name="action" value="reject">
         <input type="hidden" name="filter" value="{{ source_filter }}">
-        <button type="submit" class="btn btn-sm btn-danger" data-inbox-reject aria-label="Reject {{ item.title }}">Reject</button>
+        <button type="submit" class="btn btn-sm btn-danger" data-inbox-reject aria-label="{{ item.reject_label }} {{ item.title }}">{{ item.reject_label }}</button>
       </form>
       {% endif %}
       <a class="btn btn-sm btn-outline-secondary" href="{{ item.open_url }}" aria-label="Open {{ item.title }}">Open</a>
