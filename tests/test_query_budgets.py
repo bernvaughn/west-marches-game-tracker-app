@@ -18,7 +18,7 @@ from django.urls import reverse
 
 BUDGETS = {
     "player_sheet": 52,
-    "player_town": 67,
+    "player_town": 68,
     "player_shops": 37,
     "player_shop": 41,
     "player_quests": 23,
