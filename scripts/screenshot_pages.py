@@ -592,6 +592,7 @@ EXCLUDED = {
     "accounts:home_unpin": "POST only.",
     "accounts:home_pin_move": "POST only.",
     "accounts:dismiss_home_notice": "POST only.",
+    "accounts:dismiss_hint": "POST only.",
     "achievements:remove": "Confirm page for a GM-given achievement; capture it by hand.",
     "achievements_year:current": "Redirects to the year review page.",
     "sandbox:landing": "Demo instance only; 404 on the live site.",
@@ -970,6 +971,7 @@ def _build_pages() -> list[Page]:
         P("site-feedback-new", "alice", lambda d: reverse("feedback_new")),
         # accounts club settings
         P("accounts-club-settings", "gm", _c("accounts:club_settings")),
+        P("accounts-plan-use", "gm", _c("accounts:club_plan_use")),
         # Mail preferences (E8)
         P("mail:preferences", "alice", _c("mail:preferences"), widths=BOTH),
         # characters
@@ -1694,6 +1696,7 @@ def _build_pages() -> list[Page]:
         ),
         P("goals-index", "alice", _c("goals:index")),
         P("goals-detail", "alice", _c("goals:detail", "goal.pk")),
+        P("goals-new-reward-action", "gm", _c("goals:new_reward_action", "goal.pk")),
         P("goals-create", "gm", _c("goals:create")),
         P("goals-edit", "gm", _c("goals:edit", "goal.pk")),
         P("goals-close", "gm", _c("goals:close", "goal.pk")),

@@ -8,16 +8,16 @@ at most one small done-evidence query. Results are cached on the request
 because the dashboard view calls ``should_show`` then ``get_context``.
 """
 
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Max, Prefetch, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
+from accounts import hints
 from accounts.dashboard_providers import BaseDashboardProvider
 from accounts.features import enabled_features
 from character_ac import unworn
 from character_build import choices as build_choices
-from character_build import hit_points
 from character_build.build import choice_slots, load_build
 from core.whats_new import badge, local_day, opened_on, since_day
 from downtime import services as downtime_services
@@ -28,7 +28,7 @@ from ledger.templatetags.coins import coins
 from play_sessions.last_session import latest_ended_session
 from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
-from player_characters import life, setup
+from player_characters import levelup, life, setup
 from player_characters.classes import class_rows
 from player_characters.junk import get_junk_summary
 from player_characters.models import ABILITIES
@@ -37,8 +37,6 @@ from player_characters.sheet import coin_summary, xp_progress
 from quests.models import Quest, QuestRequirement
 from rewards.todo import reward_rows
 from shops.services import has_healing_potions
-from spells import casting, pick_service, swaps
-from spells import picks as spell_picks
 from starting_equipment.models import StartingEquipmentTemplate
 
 _CACHE_ATTR = "_wm_ready_context_cache"
@@ -161,55 +159,6 @@ def _hp_from_levels(character):
     )
 
 
-def _hit_point_rows(club, character, build):
-    """A row while levels wait for their hit points."""
-    pending = hit_points.pending_levels(character, build=build)
-    if not pending:
-        return []
-    return [
-        {
-            "key": "hit_points",
-            "label": "Choose hit points",
-            "detail": ", ".join(f"{lv.class_name} {lv.class_level}" for lv in pending),
-            "url": reverse(
-                "character_build:hit_points", kwargs={"club_slug": club.slug, "pk": character.pk}
-            ),
-            "done": False,
-        }
-    ]
-
-
-def _spell_rows(club, character, build):
-    """A row while a source has fewer spells than its count, and one for an open swap offer."""
-    if not casting.sources(character, build=build):
-        return []
-    rows = []
-    counts = spell_picks.counts_for([character])
-    labels = pick_service.missing(character, counts, build=build)
-    if labels:
-        rows.append(
-            {
-                "key": "spells",
-                "label": "Choose spells",
-                "detail": ", ".join(labels),
-                "url": reverse("spells:choose", args=[club.slug, character.pk]),
-                "done": False,
-            }
-        )
-    offer = swaps.open_offers(character).first()
-    if offer is not None:
-        rows.append(
-            {
-                "key": "spell_swap",
-                "label": "Swap a spell",
-                "detail": f"{offer.source_label} level {offer.class_level}",
-                "url": reverse("spells:swap", args=[club.slug, character.pk, offer.pk]),
-                "done": False,
-            }
-        )
-    return rows
-
-
 def _unworn_gear_rows(club, character):
     """A row when the character holds armour or a shield and wears none."""
     gear = unworn.unworn_gear(character)
@@ -318,38 +267,52 @@ def _character_info_rows(character):
     return rows[:2]
 
 
-def _level_choice_rows(club, character, since_date, build=None):
-    """A row while level choices are open; a done row after a pick since the last session."""
-    build = build if build is not None else load_build(character)
-    open_slots, _waiting = build_choices.split_pending(character, build=build)
-    url = reverse(
-        "character_build:choices_deck", kwargs={"club_slug": club.slug, "pk": character.pk}
-    )
-    if open_slots:
-        n = len(open_slots)
-        return [
-            {
-                "key": "level_choices",
-                "label": "Make your level choices",
-                "detail": f"{n} choice{'s' if n != 1 else ''} open",
-                "url": url,
-                "done": False,
-            }
-        ]
-    if since_date is not None and any(
+def _level_choice_done_rows(club, character, since_date, build):
+    """A done row after a level pick since the last session. Open choices are a step row."""
+    if since_date is None or not any(
         slot.pick is not None and timezone.localdate(slot.pick.chosen_at) >= since_date
         for slot in choice_slots(character, build=build)
     ):
-        return [
-            {
-                "key": "level_choices",
-                "label": "Made your level choices",
-                "detail": None,
-                "url": url,
-                "done": True,
-            }
-        ]
-    return []
+        return []
+    open_slots, _waiting = build_choices.split_pending(character, build=build)
+    if open_slots:
+        return []
+    return [
+        {
+            "key": "level_choices",
+            "label": "Made your level choices",
+            "detail": None,
+            "url": reverse(
+                "character_build:choices_deck", kwargs={"club_slug": club.slug, "pk": character.pk}
+            ),
+            "done": True,
+        }
+    ]
+
+
+_LEVELUP_LABELS = {
+    "level_choices": "Make your level choices",
+    "hit_points": "Choose hit points",
+    "spells": "Choose spells",
+    "spell_swap": "Swap a spell",
+}
+
+
+def _levelup_rows(character, build):
+    """One row for each open level-up step, from the same list the level-up run walks."""
+    return [
+        {
+            "key": step.key,
+            "label": _LEVELUP_LABELS.get(step.key, step.label),
+            "detail": step.detail or None,
+            "url": step.url,
+            "done": False,
+            "optional": step.optional,
+            "top": True,
+        }
+        for step in levelup.steps(character, build=build)
+        if not step.done
+    ]
 
 
 def _setup_row(club, character, build):
@@ -374,21 +337,28 @@ def _rumour_rows(club, membership):
         .aggregate(
             open=Count("pk", distinct=True),
             mine=Count("interests", filter=Q(interests__membership=membership), distinct=True),
+            newest=Max("created"),
         )
     )
     if not counts["open"]:
         return []
     picked = counts["mine"] > 0
+    if not picked:
+        dismissed = hints.dismissed_at(membership, "todo:rumours")
+        if dismissed is not None and counts["newest"] <= dismissed:
+            return []
     n = counts["open"]
-    return [
-        {
-            "key": "rumours",
-            "label": "Picked a rumour to chase" if picked else "Pick a rumour to chase",
-            "detail": None if picked else f"{n} open rumour{'s' if n != 1 else ''}",
-            "url": reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug}),
-            "done": picked,
-        }
-    ]
+    row = {
+        "key": "rumours",
+        "label": "Picked a rumour to chase" if picked else "Pick a rumour to chase",
+        "detail": None if picked else f"{n} open rumour{'s' if n != 1 else ''}",
+        "url": reverse("play_sessions:rumour_board", kwargs={"club_slug": club.slug}),
+        "done": picked,
+    }
+    if not picked:
+        row["dismiss_key"] = "todo:rumours"
+        row["dismiss_label"] = "Not now"
+    return [row]
 
 
 def _defers_rewards(request):
@@ -524,15 +494,18 @@ def build_ready(request, club, character, membership, now):
         )
 
     # --- Level choices ---------------------------------------------------
+    # The top group: set-up, or the open level-up steps, then unworn armour.
+    top_rows = []
     if life.can_act(character):
         build = load_build(character)
         if in_setup:
-            rows.append(_setup_row(club, character, build))
+            top_rows.append(_setup_row(club, character, build))
         else:
-            rows.extend(_level_choice_rows(club, character, since_date, build))
-            rows.extend(_hit_point_rows(club, character, build))
-            rows.extend(_spell_rows(club, character, build))
-            rows.extend(_unworn_gear_rows(club, character))
+            rows.extend(_level_choice_done_rows(club, character, since_date, build))
+            top_rows.extend(_levelup_rows(character, build))
+            top_rows.extend(_unworn_gear_rows(club, character))
+        for row in top_rows:
+            row["top"] = True
 
     # --- Sell junk -------------------------------------------------------
     if "shops" in enabled:
@@ -632,7 +605,9 @@ def build_ready(request, club, character, membership, now):
             }
         )
 
-    for row in rows:
+    # Counted top rows first, then the other rows. An optional top row is never counted.
+    rows = [row for row in top_rows if not row.get("optional")] + rows
+    for row in rows + top_rows:
         row.setdefault("modal_url", None)
         row.setdefault("whats_new_badge", None)
 
@@ -647,8 +622,11 @@ def build_ready(request, club, character, membership, now):
                 "url": reverse("shops:index", args=[club.slug]),
                 "modal_url": None,
                 "done": False,
+                "pointer": True,
             }
         )
+
+    display_rows = top_rows + pointer_rows + [row for row in rows if not row.get("top")]
 
     done_count = sum(1 for row in rows if row["done"])
     total = len(rows)
@@ -659,6 +637,8 @@ def build_ready(request, club, character, membership, now):
 
     return {
         "rows": rows,
+        "top_rows": top_rows,
+        "display_rows": display_rows,
         "pointer_rows": pointer_rows,
         "done_count": done_count,
         "total": total,
@@ -673,6 +653,8 @@ def build_ready(request, club, character, membership, now):
 def _empty():
     return {
         "rows": [],
+        "top_rows": [],
+        "display_rows": [],
         "pointer_rows": [],
         "done_count": 0,
         "total": 0,
@@ -726,7 +708,7 @@ class ReadyDashboardProvider(BaseDashboardProvider):
         has_potions = "shops" in set(enabled_features(club)) and has_healing_potions(
             club, timezone.localdate()
         )
-        # Optional rows live outside build_ready, so no count or badge sees them.
+        # Optional rows live outside ``rows``, so no count or badge sees them.
         optional_rows = []
         if has_potions:
             url = reverse("accounts:quick_action_buy_potions", args=[club.slug])

@@ -84,8 +84,8 @@ def test_view_seeds_club(site_admin, login):
     assert Shop.objects.filter(club=club).count() == 1
     assert Quest.objects.filter(club=club).count() == 0
     assert HexMap.objects.filter(club=club).count() == 0
-    assert DowntimeAction.objects.filter(club=club, is_starter=True).count() == 1
-    assert DowntimeAction.objects.filter(club=club).count() == 1
+    assert DowntimeAction.objects.filter(club=club, is_starter=True).count() == 3
+    assert DowntimeAction.objects.filter(club=club).count() == 3
 
     # Magic entitlements from DMG table
     entitlements = MagicEntitlement.objects.filter(template=template).all()
@@ -206,6 +206,7 @@ def test_seed_new_club_return_value(club):
         "general_store_departments",
         "item_armor",
         "item_weapons",
+        "item_common_magic",
     }
     assert result["starting_equipment"].template_created is True
     assert result["general_store"].shop_created is True

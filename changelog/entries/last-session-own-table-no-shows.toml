@@ -1,0 +1,3 @@
+summary = "The Last session card shows your own table's recap first and says if you said yes but did not come. The session page lists who said yes and did not come, and the printed roster shows the session title, date, table and GM."
+audience = "everyone"
+stories = ["U1462"]

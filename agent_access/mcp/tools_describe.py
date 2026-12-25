@@ -145,10 +145,19 @@ def _effects_rule() -> str:
         f"amount is one of: {amounts}. "
         f"value is a whole number from {effect_rules.VALUE_MIN} to {effect_rules.VALUE_MAX}, "
         "used by fixed, per_level and per_class_level. "
+        "The speed target adds feet to walking Speed. It takes only the amount fixed, a value "
+        "from -120 to 120 and no key, and does not work with while_on. "
+        'Example: {"target":"speed","amount":"fixed","value":10}. '
         f"cap is {effect_rules.CAP_MIN} to {effect_rules.CAP_MAX}, only on an ability. "
         f"condition is one of: {conditions}. "
         "An id fills in when left out. proficient and expertise grant a proficiency: "
         "proficient works on a skill, a save or weapon_training, expertise on a skill only. "
+        'Skill key "all" and amount proficient give all skills: '
+        '{"target":"skill","key":"all","amount":"proficient"}. '
+        "proficient_or_expertise (skill only, value 0, no while_on or key all) gives "
+        "proficiency, or Expertise if already proficient. Example: "
+        '{"target":"skill","key":"choice","choose":{"count":1,"from":["arcana","history"],'
+        '"same_max":1},"amount":"proficient_or_expertise"}. '
         "advantage gives advantage on initiative rolls. It works on initiative only, has "
         "value 0 and adds no number. A condition other than always shows the line and "
         "gives no advantage. "

@@ -4,6 +4,7 @@
 {% block content %}
 {% url 'club_home' club.slug as club_url %}
 {% include "components/page_header.html" with title="Club settings" subtitle="Set the club time zone, weight options, and features." back_url=club_url back_label="Back to club home" %}
+<p class="wm-narrow-block"><a href="{% url 'accounts:club_plan_use' club.slug %}">Plan use: see this club's use against its plan limits</a></p>
 
 {% if all_errors %}
 {% include "components/alert.html" with level="danger" title="Nothing was saved" text="Fix the errors below." %}

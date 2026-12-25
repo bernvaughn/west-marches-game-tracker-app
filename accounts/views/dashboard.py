@@ -100,6 +100,7 @@ def _get_dashboard_context(request, club, character, membership):
         "dashboard_providers": dashboard_providers,
         "xp_progress": xp_progress(character),
         "recent_awards": recent,
+        "header_stats": header_ctx,
         **header_ctx,
     }
 
