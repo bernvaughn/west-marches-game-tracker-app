@@ -15,6 +15,11 @@ fills a blank pool key and enables table uses when the existing table matches th
 For unedited SRD rows of the same edition, it upgrades the old `long` recharge to
 `short_one` where the SRD now uses that rule.
 It fills blank Weapon Mastery choices on unedited SRD features of the same edition.
+It fills tool proficiencies (`grants_tools` or a `tool` choice) on unedited SRD features of
+the same edition that hold no tool grant and no choice.
+
+It sets a fixed Eldritch Invocations count to the level table on an unedited SRD row that still
+holds the old seeded count (see `PREVIOUS_SRD_CHOICE`).
 
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
 when its list is empty. A list a club set is never overwritten. Each fill is checked with
@@ -182,6 +187,107 @@ def _fill_mastery_choice(existing, srd, edition, report, label):
         row.save(update_fields=list(updates))
         report.filled += 1
         report.lines.append(f"  {label}: filled weapon mastery choice for {srd.name}")
+
+
+# Choice counts an earlier release seeded as fixed and a later one reads from the level table.
+# Each value is (old count, old description).
+PREVIOUS_SRD_CHOICE = {
+    ("eldritch invocations", "2024"): (
+        1,
+        "Gain one invocation. You gain more at later levels as the Warlock Features "
+        "table shows, and can swap one on each level up. Record later picks as a note.",
+    ),
+    ("eldritch invocations", "2014"): (
+        2,
+        "Gain two invocations. You know more at levels 5, 7, 9, 12, 15 and 18 (3 to 8 "
+        "in total), and can swap one when you gain a level. Record later picks as a note.",
+    ),
+}
+
+
+def _fill_table_choice_count(existing, srd, edition, report, label):
+    """Move an old fixed choice count to the level table on unedited SRD rows."""
+    previous = PREVIOUS_SRD_CHOICE.get((srd.name.lower(), edition))
+    if srd.choice_count_kind != "table" or previous is None:
+        return
+    old_count, old_description = previous
+
+    for row in existing:
+        if (
+            row.name.lower() != srd.name.lower()
+            or not row.is_srd
+            or row.edition != edition
+            or row.srd_edited
+            or row.choice_kind != "option"
+            or row.choice_count_kind != "fixed"
+            or row.choice_count != old_count
+        ):
+            continue
+
+        updates = {"choice_count": 0, "choice_count_kind": "table"}
+        fields = {
+            "name": row.name,
+            "level": row.level,
+            "restore_with": row.restore_with,
+            "resource": row.resource,
+            **_numbers(row),
+            "choice_kind": row.choice_kind,
+            "choice_from": list(row.choice_from),
+            **updates,
+        }
+        problems = rules.feature_field_errors(fields)
+        if problems:
+            reasons = "; ".join(problems.values())
+            report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+            continue
+        if row.description == old_description:
+            updates["description"] = srd.description
+        for name, value in updates.items():
+            setattr(row, name, value)
+        row.save(update_fields=list(updates))
+        report.filled += 1
+        report.lines.append(f"  {label}: set table choice count for {srd.name}")
+
+
+def _fill_tools(existing, srd, edition, report, label):
+    """Fill a missing tool grant or tool choice on unedited SRD rows."""
+    if not srd.grants_tools and srd.choice_kind != "tool":
+        return
+
+    updates = {"grants_tools": list(srd.grants_tools)}
+    if srd.choice_kind == "tool":
+        updates.update(_choice_fields(srd))
+    for row in existing:
+        if (
+            row.name.lower() != srd.name.lower()
+            or not row.is_srd
+            or row.edition != edition
+            or row.srd_edited
+            or row.grants_tools
+            or row.choice_kind
+            or row.choice_count != 0
+            or row.choice_from
+        ):
+            continue
+
+        fields = {
+            "name": row.name,
+            "level": row.level,
+            "restore_with": row.restore_with,
+            "resource": row.resource,
+            **_numbers(row),
+            **updates,
+        }
+        problems = rules.feature_field_errors(fields)
+        if problems:
+            reasons = "; ".join(problems.values())
+            report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+            continue
+        for name, value in updates.items():
+            setattr(row, name, value)
+        row.save(update_fields=list(updates))
+        report.filled += 1
+        report.lines.append(f"  {label}: filled tool proficiency for {srd.name}")
 
 
 def _fill_pool(existing, srd, edition, report, label):
@@ -409,6 +515,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             "description": srd.description,
             "grants_skills": list(srd.grants_skills),
             "grants_saves": list(srd.grants_saves),
+            "grants_tools": list(srd.grants_tools),
             **_choice_fields(srd),
             "class_role": srd.class_role,
             "effects": normalize(list(srd.effects)),
@@ -422,6 +529,8 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
                     report.lines.append(f"  {label}: kept edited feature {row.name}")
             _fill_numbers(existing, srd, edition, fields, report, label)
             _fill_mastery_choice(existing, srd, edition, report, label)
+            _fill_tools(existing, srd, edition, report, label)
+            _fill_table_choice_count(existing, srd, edition, report, label)
             _fill_pool(existing, srd, edition, report, label)
             _fill_recharge(existing, srd, edition, report, label)
             _fill_feature_effects(existing, srd, edition, report, label)

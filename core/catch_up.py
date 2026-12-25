@@ -362,6 +362,27 @@ ENTRIES = (
         "Weapon training on 2024 SRD class Core Traits",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_weapon_catalogue",
+        "seed_item_weapons",
+        _d("2026-12-24"),
+        "The 17 SRD weapons that no starting kit holds",
+        "seed_item_weapons --club {slug} --apply",
+    ),
+    Entry(
+        "srd_invocation_counts",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Eldritch Invocation picks by level on the SRD Warlock (both editions)",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
+        "srd_background_tools",
+        "seed_srd_features",
+        _d("2026-12-24"),
+        "Tool proficiency on the SRD Acolyte, Criminal, Sage and Soldier backgrounds",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

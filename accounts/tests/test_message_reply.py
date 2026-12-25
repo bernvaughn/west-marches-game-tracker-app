@@ -6,7 +6,7 @@ from accounts.messages import set_reply
 from accounts.models import Membership, Message
 from player_items.models import PlayerNotice
 
-pytestmark = pytest.mark.story("U1384")
+pytestmark = pytest.mark.story("U1385")
 
 HX = {"HTTP_HX_REQUEST": "true"}
 
