@@ -2,8 +2,29 @@
 
 from django.utils.formats import date_format
 
-from mail.builders import render_email
+from mail.builders import render_email, subject_line
 from play_sessions.core import to_club_local
+from play_sessions.models import PlayerRSVP
+from play_sessions.timefmt import format_session_time
+
+
+def short_when(club, moment) -> str:
+    """Return a short club-local time such as "Thu 7 Jan, 7 PM"."""
+    local = to_club_local(club, moment)
+    clock = local.strftime("%-I %p") if local.minute == 0 else local.strftime("%-I:%M %p")
+    return f"{date_format(local, 'D j M')}, {clock}"
+
+
+def _reminder_tail(membership, session) -> str:
+    answer = None
+    if membership is not None:
+        rsvp = PlayerRSVP.objects.filter(session=session, member=membership).first()
+        answer = rsvp.answer if rsvp else None
+    if answer == PlayerRSVP.Answer.YES:
+        return "you said yes"
+    if answer == PlayerRSVP.Answer.MAYBE:
+        return "you said maybe"
+    return "are you coming?"
 
 
 def build_reminder(club, session, days: int, membership=None) -> tuple[str, str, str]:
@@ -19,29 +40,25 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
         Tuple of (subject, text, html).
     """
     local_start = to_club_local(club, session.starts_at)
-    local_end = to_club_local(club, session.ends_at) if session.ends_at else None
-
-    time_str = local_start.strftime("%l:%M %p").strip()
-    if local_end:
-        time_str = f"{time_str} - {local_end.strftime('%l:%M %p').strip()}"
     date_str = date_format(local_start, "l, j M Y")
+    when = format_session_time(session.starts_at, club)
+    if session.ends_at:
+        when = f"{when} - {format_session_time(session.ends_at, club)}"
 
-    detail_rows = [
-        {"label": "Date", "value": f"{date_str} at {time_str}"},
-        {"label": "Location", "value": session.location or "Not specified"},
-    ]
+    detail_rows = [{"label": "Date", "value": f"{date_str} at {when}"}]
+    if session.location:
+        detail_rows.append({"label": "Location", "value": session.location})
 
+    subject = subject_line(
+        club, f"{short_when(club, session.starts_at)} \u2013 {_reminder_tail(membership, session)}"
+    )
     context = {
         "club": club,
         "session": session,
-        "local_start": local_start,
-        "date_str": date_str,
-        "local_end": local_end,
         "days": days,
-        "location": session.location or "Not specified",
         "membership": membership,
         "user": membership.user if membership is not None else None,
-        "subject": f"Reminder: {session.title}",
+        "subject": subject,
         "detail_rows": detail_rows,
     }
 
@@ -61,9 +78,9 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
     local_start = to_club_local(club, session.starts_at)
     local_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    time_str = local_start.strftime("%l:%M %p").strip()
+    time_str = format_session_time(session.starts_at, club)
     if local_end:
-        time_str = f"{time_str} - {local_end.strftime('%l:%M %p').strip()}"
+        time_str = f"{time_str} - {format_session_time(session.ends_at, club)}"
     date_str = date_format(local_start, "l, j M Y")
 
     detail_rows = [
@@ -101,11 +118,11 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
     local_new_start = to_club_local(club, new_start)
     local_new_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    old_time_str = local_old_start.strftime("%l:%M %p").strip()
+    old_time_str = format_session_time(old_start, club)
     old_date_str = date_format(local_old_start, "l, j M Y")
-    new_time_str = local_new_start.strftime("%l:%M %p").strip()
+    new_time_str = format_session_time(new_start, club)
     if local_new_end:
-        new_time_str = f"{new_time_str} - {local_new_end.strftime('%l:%M %p').strip()}"
+        new_time_str = f"{new_time_str} - {format_session_time(session.ends_at, club)}"
     new_date_str = date_format(local_new_start, "l, j M Y")
 
     detail_rows = [

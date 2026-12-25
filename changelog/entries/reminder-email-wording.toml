@@ -1,0 +1,3 @@
+summary = "The session reminder email now names the club, the day and the time in its subject, and says how long the answer links work."
+audience = "everyone"
+stories = ["U1518"]

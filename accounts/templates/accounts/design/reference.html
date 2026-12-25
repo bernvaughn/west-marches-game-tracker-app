@@ -78,7 +78,7 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
 <section id="component-banner" class="wm-section">
   <h3>banner (banner_open, banner_close)</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/banner_open.html" with color="forest" title=shop.name subtitle="Keeper: Mira" %}{% include "components/banner_close.html" %}{% endverbatim %}</pre>
-  <p class="text-muted">The band sits outside the card and bleeds to the page edges. Deep colour with light text, or <code>soft=1</code> for a light tint with dark text.</p>
+  <p class="text-muted">The band sits outside the card and bleeds to the page edges. Deep color with light text, or <code>soft=1</code> for a light tint with dark text.</p>
   <div class="row g-2">{% for c in banner_colors %}<div class="col-6 col-md-4"><div class="wm-banner wm-banner--{{ c }}" style="margin:0"><h4 class="mb-0 text-reset">{{ c|capfirst }}</h4></div><div class="wm-banner wm-banner--soft wm-banner--{{ c }}" style="margin:0"><h4 class="mb-0 text-reset">{{ c|capfirst }} soft</h4></div></div>{% endfor %}</div>
 </section>
 
@@ -349,7 +349,7 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
 
 <section id="component-nav-key" class="wm-section">
   <h3>_nav_key</h3>
-  <p>A key for the menu colours. It lists only the roles the person has.</p>
+  <p>A key for the menu colors. It lists only the roles the person has.</p>
   <pre tabindex="0">{% verbatim %}{% include "components/_nav_key.html" with audiences=audiences is_superuser=user.is_superuser %}{% endverbatim %}</pre>
 </section>
 
@@ -406,7 +406,7 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
 
 <section id="component-portrait" class="wm-section">
   <h3>portrait</h3>
-  <p>A silhouette of a character on a coloured disc. The disc is decorative, so put the name beside it.</p>
+  <p>A silhouette of a character on a colored disc. The disc is decorative, so put the name beside it.</p>
   <pre tabindex="0">{% verbatim %}{% include "components/portrait.html" with character=character size="lg" %}{% endverbatim %}</pre>
 </section>
 
@@ -425,7 +425,7 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
 
 <section id="component-trait-pills" class="wm-section">
   <h3>trait_pills</h3>
-  <p>Coloured trait pills for an item. The colours are the <code>--wm-trait-*</code> tokens.</p>
+  <p>Colored trait pills for an item. The colors are the <code>--wm-trait-*</code> tokens.</p>
   <pre tabindex="0">{% verbatim %}{% include "components/trait_pills.html" with traits=traits more=2 %}{% endverbatim %}</pre>
   {% include "components/trait_pills.html" with traits=sample_traits more=2 %}
 </section>
