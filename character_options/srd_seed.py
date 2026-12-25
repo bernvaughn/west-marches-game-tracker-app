@@ -15,6 +15,8 @@ fills a blank pool key and enables table uses when the existing table matches th
 For unedited SRD rows of the same edition, it upgrades the old `long` recharge to
 `short_one` where the SRD now uses that rule.
 It fills blank Weapon Mastery choices on unedited SRD features of the same edition.
+It fills tool proficiencies (`grants_tools` or a `tool` choice) on unedited SRD features of
+the same edition that hold no tool grant and no choice.
 
 It sets a fixed Eldritch Invocations count to the level table on an unedited SRD row that still
 holds the old seeded count (see `PREVIOUS_SRD_CHOICE`).
@@ -247,6 +249,47 @@ def _fill_table_choice_count(existing, srd, edition, report, label):
         report.lines.append(f"  {label}: set table choice count for {srd.name}")
 
 
+def _fill_tools(existing, srd, edition, report, label):
+    """Fill a missing tool grant or tool choice on unedited SRD rows."""
+    if not srd.grants_tools and srd.choice_kind != "tool":
+        return
+
+    updates = {"grants_tools": list(srd.grants_tools)}
+    if srd.choice_kind == "tool":
+        updates.update(_choice_fields(srd))
+    for row in existing:
+        if (
+            row.name.lower() != srd.name.lower()
+            or not row.is_srd
+            or row.edition != edition
+            or row.srd_edited
+            or row.grants_tools
+            or row.choice_kind
+            or row.choice_count != 0
+            or row.choice_from
+        ):
+            continue
+
+        fields = {
+            "name": row.name,
+            "level": row.level,
+            "restore_with": row.restore_with,
+            "resource": row.resource,
+            **_numbers(row),
+            **updates,
+        }
+        problems = rules.feature_field_errors(fields)
+        if problems:
+            reasons = "; ".join(problems.values())
+            report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+            continue
+        for name, value in updates.items():
+            setattr(row, name, value)
+        row.save(update_fields=list(updates))
+        report.filled += 1
+        report.lines.append(f"  {label}: filled tool proficiency for {srd.name}")
+
+
 def _fill_pool(existing, srd, edition, report, label):
     """Fill pool fields on unedited SRD rows without replacing a club's values."""
     if not srd.resource:
@@ -456,6 +499,21 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
     """Add missing features and fill supported fields on existing SRD rows."""
     base = OptionFeature.objects.for_club(club).filter(**{source_field: source})
     existing_by_edition = {}
+    pending = []
+
+    def flush():
+        """Insert the queued features, then their options, in two queries."""
+        if not pending:
+            return
+        OptionFeature.objects.bulk_create([feature for feature, _options in pending])
+        options = []
+        for feature, feature_options in pending:
+            for option in feature_options:
+                option.feature = feature
+                options.append(option)
+        FeatureOption.objects.bulk_create(options)
+        pending.clear()
+
     for i, srd in enumerate(srd_features):
         edition = resolve_edition(srd, inherited)
         if not _allowed(edition, editions):
@@ -472,6 +530,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             "description": srd.description,
             "grants_skills": list(srd.grants_skills),
             "grants_saves": list(srd.grants_saves),
+            "grants_tools": list(srd.grants_tools),
             **_choice_fields(srd),
             "class_role": srd.class_role,
             "effects": normalize(list(srd.effects)),
@@ -479,12 +538,15 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             **_numbers(srd),
         }
         if key in names:
+            if pending:
+                flush()
             for row in existing:
                 if row.name.lower() == key and row.is_srd and row.srd_edited:
                     report.kept_edited.append(f"{label} / {row.name}")
                     report.lines.append(f"  {label}: kept edited feature {row.name}")
             _fill_numbers(existing, srd, edition, fields, report, label)
             _fill_mastery_choice(existing, srd, edition, report, label)
+            _fill_tools(existing, srd, edition, report, label)
             _fill_table_choice_count(existing, srd, edition, report, label)
             _fill_pool(existing, srd, edition, report, label)
             _fill_recharge(existing, srd, edition, report, label)
@@ -501,7 +563,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             reasons = "; ".join(problems.values())
             report.conflicts.append(f"{label} / {srd.name}: {reasons}")
             continue
-        feature = OptionFeature.objects.create(
+        feature = OptionFeature(
             club=club,
             **{source_field: source},
             sort_order=i * 10,
@@ -513,16 +575,20 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
         existing.append(feature)
         report.added["features"] += 1
         report.lines.append(f"  {label}: added feature {srd.name}")
+        feature_options = []
         for j, option in enumerate(srd.options):
-            FeatureOption.objects.create(
-                feature=feature,
-                name=option.name,
-                description=option.description,
-                effects=normalize(list(option.effects)),
-                sort_order=j * 10,
-                **_help(option, "FeatureOption"),
+            feature_options.append(
+                FeatureOption(
+                    name=option.name,
+                    description=option.description,
+                    effects=normalize(list(option.effects)),
+                    sort_order=j * 10,
+                    **_help(option, "FeatureOption"),
+                )
             )
             report.added["options"] += 1
+        pending.append((feature, feature_options))
+    flush()
 
 
 def _find(model, club, name, **extra):

@@ -1,11 +1,12 @@
 """Downtime point services."""
 
 import bisect
+import datetime
 import itertools
 import secrets
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Count, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -24,6 +25,7 @@ from downtime.models import (
 )
 from ledger.services import Line
 from ledger.services import record as ledger_record
+from play_sessions.core import from_club_local, to_club_local
 from player_characters import life
 from player_characters.models import Character
 
@@ -31,6 +33,10 @@ __all__ = [
     "DowntimeError",
     "InsufficientPoints",
     "CharacterBlocked",
+    "WeeklyLimitReached",
+    "week_start",
+    "starts_this_week",
+    "starts_left_this_week",
     "balance",
     "award",
     "chances",
@@ -53,6 +59,57 @@ class InsufficientPoints(DowntimeError):
 
 class CharacterBlocked(DowntimeError):
     pass
+
+
+class WeeklyLimitReached(DowntimeError):
+    pass
+
+
+def week_start(club, now=None):
+    """The aware start of the club week: Monday 00:00 in the club time zone."""
+    local = to_club_local(club, now or timezone.now())
+    monday = local.date() - datetime.timedelta(days=local.weekday())
+    return from_club_local(club, datetime.datetime.combine(monday, datetime.time.min))
+
+
+def starts_this_week(character, actions, now=None):
+    """Map action id to this character's starts of it this club week, for limited actions."""
+    actions = [a for a in actions if a.per_week_limit is not None]
+    if not actions:
+        return {}
+    sources = {}
+    for action in actions:
+        sources[f"downtime_action:{action.pk}"] = action.pk
+        sources[f"downtime_adventure_run:{action.pk}"] = action.pk
+    rows = (
+        DowntimePointEntry.objects.filter(
+            character=character,
+            kind=DowntimePointEntry.Kind.SPEND,
+            source__in=sources,
+            created__gte=week_start(character.club, now),
+        )
+        .values("source")
+        .annotate(n=Count("pk"))
+    )
+    counts = {action.pk: 0 for action in actions}
+    for row in rows:
+        counts[sources[row["source"]]] += row["n"]
+    return counts
+
+
+def starts_left_this_week(character, action, now=None):
+    """Starts left this club week, or None when the action has no limit."""
+    if action.per_week_limit is None:
+        return None
+    used = starts_this_week(character, [action], now)[action.pk]
+    return max(action.per_week_limit - used, 0)
+
+
+def _check_weekly_limit(character, action):
+    if starts_left_this_week(character, action) == 0:
+        raise WeeklyLimitReached(
+            f"You have done {action.name} the most times allowed this week. Try again next week."
+        )
 
 
 def _weighted_pick(rng, entries):
@@ -170,6 +227,7 @@ def spend(character, action, by, rng=None, *, today=None):
             if action.is_adventure:
                 raise DowntimeError(f"{action.name} has an adventure.")
             raise DowntimeError(f"{action.name} has no rewards yet.")
+        _check_weekly_limit(character, action)
         if balance(character) < action.cost:
             raise InsufficientPoints(f"{character} does not have enough downtime points.")
         rng = rng or secrets.SystemRandom()
@@ -223,6 +281,7 @@ def start_run(character, action, by, *, today=None):
             raise CharacterBlocked(str(exc)) from exc
         if not action.is_live_on(today):
             raise DowntimeError(f"{action.name} is not available today.")
+        _check_weekly_limit(character, action)
         if balance(character) < action.cost:
             raise InsufficientPoints(f"{character} does not have enough downtime points.")
         # Check that the action has an adventure tree (at least one root prompt)

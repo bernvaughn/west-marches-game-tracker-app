@@ -43,7 +43,16 @@ class PointsForm(forms.Form):
 class DowntimeActionForm(forms.ModelForm):
     class Meta:
         model = DowntimeAction
-        fields = ["name", "description", "cost", "start_date", "end_date", "building"]
+        fields = [
+            "name",
+            "description",
+            "cost",
+            "per_week_limit",
+            "start_date",
+            "end_date",
+            "building",
+        ]
+        labels = {"per_week_limit": "Per-week limit"}
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
