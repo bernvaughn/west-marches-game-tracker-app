@@ -1,12 +1,17 @@
 {% comment %}Saving goal dashboard card (U1257, U1258){% endcomment %}
 {% with ctx=provider_context %}
-<div id="dashboard-card-saving" class="wm-dashboard-section card wm-card-raised no-print"{% if not ctx.state %} hidden{% endif %} data-refresh-url="{{ ctx.refresh_url }}">
+<div id="dashboard-card-saving" class="wm-dashboard-section card wm-card-raised no-print"{% if ctx.state == "points_line" %} data-hint{% endif %}{% if not ctx.state %} hidden{% endif %} data-refresh-url="{{ ctx.refresh_url }}">
   {% if ctx.state %}
   <div class="card-body">
     {% if ctx.state == "ready" %}
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
       <p class="mb-0">Ready: start <a href="{{ ctx.play_url }}" class="fw-semibold">{{ ctx.action.name }}</a></p>
       <a class="btn btn-primary btn-sm" href="{{ ctx.start_url }}"{% if ctx.start_modal %} hx-get="{{ ctx.start_url }}" hx-target="#app-modal .modal-content" data-app-modal{% endif %}>Start<span class="visually-hidden"> {{ ctx.action.name }}</span></a>
+    </div>
+    {% elif ctx.state == "points_line" %}
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <p class="mb-0 text-muted">You have {{ ctx.balance }} point{{ ctx.balance|pluralize }}. <a href="{{ ctx.sort_url }}">See what they can get.</a></p>
+      {% include "components/dismiss_hint.html" with key="downtime:points_line" character=ctx.character %}
     </div>
     {% else %}
     <p class="mb-2">Saving for <a href="{{ ctx.play_url }}" class="fw-semibold">{{ ctx.action.name }}</a>: {{ ctx.have }} of {{ ctx.cost }} point{{ ctx.cost|pluralize }}{% if ctx.done_this_week %} (Done this week){% endif %}</p>
