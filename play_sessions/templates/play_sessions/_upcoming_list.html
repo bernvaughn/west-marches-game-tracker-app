@@ -20,7 +20,7 @@
       <span class="sessions-yes">{{ s.yes_count }} yes</span>
       {% if s.is_past %}{% include "components/badge.html" with status="neutral" text="Past" %}{% endif %}
       {% if s.cancelled %}
-      {% include "components/badge.html" with status="danger" text="Cancelled" %}
+      {% include "components/badge.html" with status="danger" text="Canceled" %}
       {% if s.cancel_reason %}<span class="small text-muted">{{ s.cancel_reason }}</span>{% endif %}
       {% endif %}
     </div>

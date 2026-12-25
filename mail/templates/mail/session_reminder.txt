@@ -1,13 +1,8 @@
 {% autoescape off %}
-{% load play_sessions_tags %}
-Reminder: {{ session.title }}
-
-Date: {{ date_str }} at {{ local_start|session_time:club }}{% if local_end %} - {{ local_end|session_time:club }}{% endif %}
-
-Location: {{ location }}
-
-This reminder was sent {{ days }} day{{ days|pluralize }} before the session.
-
+{{ session.title }}
+{% for row in detail_rows %}
+{{ row.label }}: {{ row.value }}
+{% endfor %}
 {{ extra_text }}
 
 ---

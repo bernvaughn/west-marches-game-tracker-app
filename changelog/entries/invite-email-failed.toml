@@ -1,0 +1,3 @@
+summary = "The Invites page now says the sign-in link is queued, gives the real reason when an email is refused, and marks a person whose welcome email failed, with a button to show their sign-in link."
+audience = "admin"
+stories = ["U1353", "U1354"]

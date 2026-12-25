@@ -165,10 +165,22 @@ def who_is_coming(session):
     }
 
 
-def attendance_rows(session, club):
+def seated_maybe_member_ids(session):
+    """Return ids of members who answered Maybe and have a played seat in this session."""
+    maybe_ids = PlayerRSVP.objects.filter(
+        session=session, answer=PlayerRSVP.Answer.MAYBE
+    ).values_list("member_id", flat=True)
+    return set(
+        SessionAttendance.objects.filter(
+            session=session, played=True, character__owner_id__in=list(maybe_ids)
+        ).values_list("character__owner_id", flat=True)
+    )
+
+
+def attendance_rows(session, club, *, also_member_ids=()):
     """Return attendance rows for the attendance page.
 
-    Starts from the members who answered yes. One row per member, listing that
+    Starts from the members who answered yes, plus also_member_ids. One row per member, listing that
     member's active characters as checkboxes. None are ticked at first unless an
     existing attendance row or an AttendanceHint says otherwise.
 
@@ -184,11 +196,11 @@ def attendance_rows(session, club):
         return []
 
     active_pks = {c.pk for c in active}
-    yes_member_ids = set(
+    listed_member_ids = set(
         PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
             "member_id", flat=True
         )
-    )
+    ) | set(also_member_ids)
 
     _, owner_to_chars = _members_and_characters(club, session)
 
@@ -206,19 +218,19 @@ def attendance_rows(session, club):
 
     rsvp_map = {
         r.member_id: r
-        for r in PlayerRSVP.objects.filter(session=session, member_id__in=yes_member_ids)
+        for r in PlayerRSVP.objects.filter(session=session, member_id__in=listed_member_ids)
     }
 
     members = {
         m.id: m
         for m in Membership.objects.for_club(club)
-        .filter(id__in=yes_member_ids)
+        .filter(id__in=listed_member_ids)
         .select_related("user")
     }
 
     status = activity.statuses(club, members.values())
     rows = []
-    for member_id in yes_member_ids:
+    for member_id in listed_member_ids:
         member = members.get(member_id)
         if member is None:
             continue
@@ -273,10 +285,12 @@ def _seated_elsewhere(session, table):
     return elsewhere
 
 
-def save_table_attendance(table, selected_ids, by, *, strict=True, also_ids=()):
+def save_table_attendance(table, selected_ids, by, *, strict=True, also_ids=(), also_member_ids=()):
     """Seat the ticked characters at a table.
 
-    Scope: characters of members who answered yes, plus characters already
+    Scope: characters of members who answered yes, members who answered maybe and
+    have a played seat, members in also_member_ids (a maybe added at attendance),
+    plus characters already
     seated at this table, minus characters seated at another table. Characters in also_ids
     join the scope even when their player did not say yes (an approved table update). Rows
     outside the scope are never written. A ticked character seated at another
@@ -304,10 +318,14 @@ def save_table_attendance(table, selected_ids, by, *, strict=True, also_ids=()):
         )
     selected_ids -= set(elsewhere)
 
-    yes_member_ids = set(
-        PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
-            "member_id", flat=True
+    yes_member_ids = (
+        set(
+            PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
+                "member_id", flat=True
+            )
         )
+        | seated_maybe_member_ids(session)
+        | set(also_member_ids)
     )
     seat_here = Q(table=table)
     if table.is_default:
@@ -431,7 +449,7 @@ def _table_is_locked(table):
     return table_state(table) != DRAFT
 
 
-def seating_rows(session, club):
+def seating_rows(session, club, *, also_member_ids=()):
     """Return (rows, open_tables) for the seating page.
 
     Rows are the attendance rows of members who said yes, plus members who have a
@@ -451,7 +469,11 @@ def seating_rows(session, club):
         )
     }
     open_pks = {t.pk for t in open_tables}
-    rows = attendance_rows(session, club)
+    rows = attendance_rows(
+        session,
+        club,
+        also_member_ids=seated_maybe_member_ids(session) | set(also_member_ids),
+    )
     listed = {cr["character"].pk for row in rows for cr in row["characters"]}
     extra = [c for c in active_characters(club, session) if c.pk in seats and c.pk not in listed]
     if extra:
@@ -498,7 +520,7 @@ def seating_rows(session, club):
     return rows, open_tables
 
 
-def save_session_seating(session, seats, by):
+def save_session_seating(session, seats, by, *, also_member_ids=()):
     """Seat characters at tables in one save.
 
     ``seats`` maps character pk to a SessionTable (played there) or None (did not
@@ -508,7 +530,7 @@ def save_session_seating(session, seats, by):
     """
     changed = []
     with transaction.atomic():
-        rows, _ = seating_rows(session, session.club)
+        rows, _ = seating_rows(session, session.club, also_member_ids=also_member_ids)
         scope = {
             cr["character"].pk: (cr["character"], {t.pk for t in cr["choices"]})
             for row in rows

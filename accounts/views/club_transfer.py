@@ -73,7 +73,7 @@ def transfer_cancel(request, club_slug, pk):
     except transfers.TransferError as err:
         _error(request, err)
     else:
-        messages.success(request, "The offer is cancelled.")
+        messages.success(request, "The offer is canceled.")
     return redirect("accounts:club_transfer", club_slug=request.club.slug)
 
 

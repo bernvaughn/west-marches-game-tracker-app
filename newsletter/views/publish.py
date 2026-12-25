@@ -31,7 +31,7 @@ def publish(request, pk, club_slug=None):
     # Check if session is cancelled
     session = PlaySession.objects.get(pk=issue.session_id)
     if session.cancelled:
-        messages.error(request, "Cannot publish a cancelled session.")
+        messages.error(request, "Cannot publish a canceled session.")
         return HttpResponseRedirect(
             reverse("newsletter:issue", kwargs={"club_slug": request.club.slug, "pk": pk})
         )
