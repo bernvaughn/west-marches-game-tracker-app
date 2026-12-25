@@ -565,6 +565,7 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "player_items:dismiss_all_notices": "POST only; dismisses many notices.",
     "play_sessions:session_uncancel": "POST only; undoes a cancel.",
     "accounts:member_archive_characters": "Needs a member who left; no demo member has.",
     "rewards:reward_moment": "Needs a notice linked to a reward grant; the dashboard shows it.",

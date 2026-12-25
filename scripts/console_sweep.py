@@ -119,7 +119,7 @@ def _open_modals(page, base, path, problems, label):
     opened = False
     for i in sorted(first.values())[:MAX_MODALS]:
         if opened:
-            page.goto(base + path, wait_until="load")
+            page.goto(base + path, wait_until="networkidle")
         trigger = page.locator("[data-app-modal]:not([hx-post])").nth(i)
         if not trigger.is_visible():
             continue
@@ -129,7 +129,7 @@ def _open_modals(page, base, path, problems, label):
     # Submit the first sell form only; never submit the confirm form, so the seed stays put.
     if page.locator("form.wm-sell-form").count():
         if opened:
-            page.goto(base + path, wait_until="load")
+            page.goto(base + path, wait_until="networkidle")
         # Fill the max quantity: one above the junk count opens the confirm modal. A smaller
         # one sells at once, which would change the seed.
         form = page.locator("form.wm-sell-form").first

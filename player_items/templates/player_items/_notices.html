@@ -1,10 +1,22 @@
 {% comment %}Player notices strip on the character sheet: undismissed notices for the character's owner.{% endcomment %}
 {% if notices %}
-<div class="wm-sheet-notices no-print mb-3">
-  <h2 class="wm-sheet-box-title fw-semibold">
-    {% include "components/icon.html" with name="bell" label="Notices" %}
-    Notices
-  </h2>
+<div id="sheet-notices" class="wm-sheet-notices no-print mb-3">
+  <div class="d-flex align-items-center justify-content-between">
+    <h2 class="wm-sheet-box-title fw-semibold">
+      {% include "components/icon.html" with name="bell" label="Notices" %}
+      Notices
+    </h2>
+    {% if can_dismiss_all %}
+<form method="post" action="{% url 'player_items:dismiss_all_notices' club.slug %}"
+      hx-post="{% url 'player_items:dismiss_all_notices' club.slug %}"
+      hx-target="#sheet-notices" hx-swap="outerHTML" class="m-0">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <input type="hidden" name="character" value="{{ character.pk }}">
+  <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss all</button>
+</form>
+    {% endif %}
+  </div>
   <ul class="list-group list-group-flush small">
     {% for notice in notices %}
     <li

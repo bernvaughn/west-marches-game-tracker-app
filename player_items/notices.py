@@ -123,3 +123,19 @@ def notify_award(actor, character, text):
     if owner.user_id == actor.pk:
         return None
     return notify_decision(owner, character, text)
+
+
+def sheet_notices_context(request, character):
+    """Context for the sheet notices strip: the owner's open notices.
+
+    ``can_dismiss_all`` is true for the owner when two or more listed notices
+    belong to this character.
+    """
+    notices = list(
+        PlayerNotice.objects.for_club(request.club)
+        .filter(membership=character.owner, dismissed_at__isnull=True)
+        .select_related("character")
+    )
+    own = sum(1 for n in notices if n.character_id == character.pk)
+    is_owner = getattr(request, "membership", None) == character.owner
+    return {"notices": notices, "character": character, "can_dismiss_all": is_owner and own >= 2}
