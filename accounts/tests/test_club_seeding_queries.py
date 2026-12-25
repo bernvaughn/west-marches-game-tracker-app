@@ -21,7 +21,7 @@ from starting_equipment.models import (
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U1390")]
 
 # Main measured 4,741 queries for the same three calls. Half is 2,370.
-QUERY_CEILING = 2300
+QUERY_CEILING = 2360  # was 2300; the 17 SRD weapons add about 45 queries, mostly tagging
 
 ROW_MODELS = (
     Item,
