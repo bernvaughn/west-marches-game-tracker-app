@@ -7,7 +7,7 @@ suppression handling, and after-commit delivery.
 from django.urls import reverse
 
 from accounts.models import Membership
-from mail.builders import register_email_extra, render_email
+from mail.builders import base_context, register_email_extra, render_email
 from mail.models import EmailMessage
 from mail.preferences import unsubscribe_extra
 from mail.service import queue_email
@@ -40,7 +40,8 @@ def send_newsletter_email(issue):
     document = display_document(issue)
 
     # Build absolute issue URL
-    issue_url = reverse("newsletter:issue", kwargs={"club_slug": club.slug, "pk": issue.pk})
+    issue_path = reverse("newsletter:issue", kwargs={"club_slug": club.slug, "pk": issue.pk})
+    issue_url = f"{base_context(club, 'newsletter')['site_url']}{issue_path}"
 
     # Get members of the club with their email preferences
     memberships = (
