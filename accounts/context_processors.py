@@ -23,7 +23,9 @@ def clubs(request):
         user_clubs = Club.objects.filter(archived_at__isnull=True)
     else:
         user_clubs = Club.objects.filter(
-            memberships__user=user, archived_at__isnull=True
+            memberships__user=user,
+            memberships__deactivated_at__isnull=True,
+            archived_at__isnull=True,
         ).distinct()
     club = getattr(request, "club", None)
     return {

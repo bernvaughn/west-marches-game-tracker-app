@@ -1340,6 +1340,11 @@ Next round: 300
 | U1390 | A new club is created with at most half the queries | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1391 | The Create club button says it is working | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1392 | A dead or archived character cannot sell | [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md) |
+| U1395 | A member can leave a club after a confirm page | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
+| U1396 | The owner and the last club admin cannot leave | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
+| U1397 | A club I left is off Your clubs and the switcher | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
+| U1398 | The club URL says why I have no access | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
+| U1399 | The club admins are told when a member leaves | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
 | U1410 | Starter downtime actions count for First steps | [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md) |
 | U1411 | The First steps card says when all is done | [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md) |
 | U1450 | Seat every character on one screen after the draw | [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md) |
@@ -1648,6 +1653,7 @@ Next round: 300
 - [round-278-club-creation-speed.md](round-278-club-creation-speed.md): Round 278: Creating a club is fast (2026-12-24)
 - [round-278-reward-request-routing.md](round-278-reward-request-routing.md): Round 278: A reward request reaches the table's GM (2026-12-24)
 - [round-279-admin-reply-to-a-message.md](round-279-admin-reply-to-a-message.md): Round 279: A club admin replies to a player's message (2026-12-24)
+- [round-279-leave-a-club.md](round-279-leave-a-club.md): Round 279: Leave a club (2026-12-25)
 - [round-279-magic-request-type.md](round-279-magic-request-type.md): Round 279: A magic item request keeps its type (2026-12-24)
 - [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md): Round 280: Dead and archived characters stop selling (2026-12-24)
 - [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md): Round 282: First steps count starter actions and say when all is done (2026-12-25)

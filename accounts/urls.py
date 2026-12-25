@@ -16,6 +16,7 @@ from .views import (
     home_notices,
     inbox,
     invites_manage,
+    leave,
     passwords,
     people,
     pins,
@@ -28,6 +29,7 @@ from .views import (
 app_name = "accounts"
 urlpatterns = [
     path("", people.member_list, name="index"),
+    path("people/leave/", leave.leave_club, name="leave_club"),
     path("dashboard/", dashboard.player_dashboard, name="player_dashboard"),
     path(
         "dashboard/partial/quick_action_sell_junk/",

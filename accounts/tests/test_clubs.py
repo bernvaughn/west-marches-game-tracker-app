@@ -188,3 +188,13 @@ def test_room_refusal_links_to_accounts(site_admin, login):
     r = _post(c, confirm_existing="1", plan="free", confirm_plan="1")
     assert Club.objects.filter(owner=owner).count() == 1
     assert reverse("site_accounts") + "?q=boss%40example.com" in r.content.decode()
+
+
+@pytest.mark.story("U1397")
+def test_switcher_hides_club_after_leaving(player, login, club, other_club):
+    Membership.objects.create(user=player, club=other_club)
+    c = login(player)
+    assert reverse("club_home", args=["club-b"]) in c.get(reverse("home")).content.decode()
+    c.post(reverse("accounts:leave_club", args=["club-b"]))
+    body = c.get(reverse("club_home", args=["club-a"]), follow=True).content.decode()
+    assert reverse("club_home", args=["club-b"]) not in body
