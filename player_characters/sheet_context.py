@@ -34,7 +34,7 @@ from .favorites import favorite_item_ids
 from .junk import get_junk_summary
 from .life import can_act, inventory_lock_reason, inventory_lock_url, sell_block_reason
 from .notes import item_notes
-from .player_shop import listed_quantity, stall_block_reason
+from .player_shop import for_sale_count, stall_block_reason
 from .selection import selected_character
 from .sheet import (
     ability_groups,
@@ -303,7 +303,7 @@ def inventory_context(request, character, shared):
     else:
         quest_needs = {}
     if feature_enabled(club, "shops") and character.shop_open:
-        shop_listed = listed_quantity(character)
+        shop_listed = for_sale_count(character)
     else:
         shop_listed = 0
     ctx = {
