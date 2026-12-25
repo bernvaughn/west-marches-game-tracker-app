@@ -49,6 +49,15 @@
         <input type="checkbox" name="availability" value="upcoming"{% if avail_upcoming %} checked{% endif %}> Upcoming
       </label>
     </div>
+    <div class="wm-filter-group" role="radiogroup" aria-label="Sort">
+      <span class="d-block fw-bold text-muted small mb-1">Sort</span>
+      <label class="wm-filter-chip">
+        <input type="radio" name="sort" value="name"{% if not sort_cost %} checked{% endif %}> Name
+      </label>
+      <label class="wm-filter-chip">
+        <input type="radio" name="sort" value="cost"{% if sort_cost %} checked{% endif %}> Cost
+      </label>
+    </div>
   </div>
 </form>
 <div class="wm-chalkboard">

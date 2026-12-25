@@ -229,10 +229,14 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             qs = qs.filter(cond)
 
         # Actions with plain entries come first, then adventure-only actions.
-        listed = list(qs)
-        actions = [a for a in listed if a.has_plain_entry] + [
-            a for a in listed if not a.has_plain_entry
-        ]
+        sort_cost = request.GET.get("sort") == "cost"
+        if sort_cost:
+            actions = list(qs.order_by("-cost", "name", "pk"))
+        else:
+            listed = list(qs)
+            actions = [a for a in listed if a.has_plain_entry] + [
+                a for a in listed if not a.has_plain_entry
+            ]
 
         # Both or neither type ticked shows everything.
         if len(set(types)) == 1:
@@ -340,6 +344,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "avail_now": "now" in avails,
             "avail_upcoming": "upcoming" in avails,
             "has_filters": bool(costs or types or avails),
+            "sort_cost": sort_cost,
             "is_htmx": is_htmx(request),
             "adventures_allowed": plan_allows(request.club, "adventures"),
             "earn_hint": None if is_htmx(request) else _earn_hint(request, character),
