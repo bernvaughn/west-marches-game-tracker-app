@@ -8,7 +8,7 @@ from ledger.services import Line, record
 from player_characters.models import JunkMark
 from player_characters.player_shop import buy_from
 
-pytestmark = [pytest.mark.story("U1539"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1540"), pytest.mark.django_db]
 
 BAD = ("your shop", "my shop", "'s shop", "Player Shops", "Player shop")
 

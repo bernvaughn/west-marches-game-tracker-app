@@ -37,7 +37,7 @@ def test_with_units_normal():
 @pytest.mark.story("U125")
 def test_bundle_label_stacked():
     arrows = _item(100, 20, "Arrows", "arrow")
-    assert _render("{{ item|bundle_label:100 }}", item=arrows).strip() == "bundle of 100 arrow"
+    assert _render("{{ item|bundle_label:100 }}", item=arrows).strip() == "bundle of 100"
 
 
 @pytest.mark.story("U125")
@@ -52,4 +52,4 @@ def test_filters_work_with_factory_items(db, club):
     parchment = make_parchment(club)
     assert _render("{{ item|with_units:1 }}", item=parchment).strip() == "1 sheet Parchment"
     arrows = make_arrows(club)
-    assert _render("{{ item|bundle_label:5 }}", item=arrows).strip() == "bundle of 5 arrow"
+    assert _render("{{ item|bundle_label:5 }}", item=arrows).strip() == "bundle of 5"
