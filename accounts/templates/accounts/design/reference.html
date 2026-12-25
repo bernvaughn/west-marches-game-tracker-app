@@ -371,6 +371,13 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <pre tabindex="0">{% verbatim %}{% include "components/form_error_summary.html" with error_summary=error_summary %}{% endverbatim %}</pre>
 </section>
 
+<section id="component-password-rules" class="wm-section">
+  <h3>password_rules</h3>
+  <p>The password rules as a checklist. A failed rule shows a cross and "Not met". A met rule shows a check and "Met". Before a try, a rule shows its text only.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/password_rules.html" with rules=rules %}  {# rules from password_rules(); met is None, True or False #}{% endverbatim %}</pre>
+  {% include "components/password_rules.html" with rules=demo_rules %}
+</section>
+
 <section id="component-item-picker" class="wm-section">
   <h3>item_picker</h3>
   <p>The shared item picker widget. A form field renders it with the club search URL.</p>

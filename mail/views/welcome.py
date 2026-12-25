@@ -2,11 +2,6 @@
 
 from django.contrib import messages
 from django.contrib.auth import login
-from django.contrib.auth.password_validation import (
-    password_validators_help_text_html,
-    validate_password,
-)
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,7 +9,12 @@ from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
 from accounts.models import Membership
-from accounts.passwords import save_password_history
+from accounts.passwords import (
+    check_password_rules,
+    password_rules,
+    rules_failed_message,
+    save_password_history,
+)
 from accounts.permissions import can_reset_password, club_admin_required
 from accounts.ratelimit import check_rate_limit, get_rate_limit_key
 from accounts.signals import WELCOME, send_password_set
@@ -69,7 +69,7 @@ def welcome_set_password(request, token):
     if request.method == "GET":
         ctx = {
             "valid": True,
-            "password_rules": password_validators_help_text_html(),
+            "rules": password_rules()[0],
             "token": token,
             "club": club,
         }
@@ -81,29 +81,19 @@ def welcome_set_password(request, token):
     password = request.POST.get("password", "")
     confirm = request.POST.get("confirm", "")
 
+    # Check the rules on every submit, so one try reports every problem.
+    rules, other_messages, rules_failed = check_password_rules(password, peeked.user)
+    problems = []
+    if rules_failed or other_messages:
+        problems.append(rules_failed_message(other_messages))
     if password != confirm:
+        problems.append("Passwords do not match.")
+    if problems:
         ctx = {
             "valid": True,
-            "password_rules": password_validators_help_text_html(),
+            "rules": rules,
             "token": token,
-            "error": "Passwords do not match.",
-            "club": club,
-        }
-        response = render(request, "mail/welcome_set_password.html", ctx)
-        add_never_cache_headers(response)
-        return response
-
-    # Validate password using all configured validators
-    try:
-        validate_password(password, peeked.user)
-    except ValidationError as e:
-        # Deduplicate messages while preserving order
-        error = " ".join(dict.fromkeys(e.messages))
-        ctx = {
-            "valid": True,
-            "password_rules": password_validators_help_text_html(),
-            "token": token,
-            "error": error,
+            "error": " ".join(problems),
             "club": club,
         }
         response = render(request, "mail/welcome_set_password.html", ctx)
