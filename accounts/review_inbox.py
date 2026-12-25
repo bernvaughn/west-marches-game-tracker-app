@@ -15,6 +15,8 @@ The InboxItem dataclass is frozen and contains:
 - quick_approve: bool - whether a quick approve is valid
 - quick_reject: bool - whether a quick reject is valid
 - revision: int | None - revision an approve form posts back, or None
+- approve_label, reject_label, reason_label: str - button and reason box text
+- reason_on_approve: bool - the approve button also sends the reason box
 
 The InboxSource protocol requires:
 - key: str - identifier of the source
@@ -50,6 +52,10 @@ class InboxItem:
     quick_approve: bool = True
     quick_reject: bool = True
     revision: int | None = None
+    approve_label: str = "Approve"
+    reject_label: str = "Reject"
+    reason_label: str = "Reason (optional)"
+    reason_on_approve: bool = False
 
 
 @runtime_checkable

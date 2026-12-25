@@ -1,0 +1,8 @@
+{% load coins %}<ul class="wm-ledger-lines">
+  {% for line in row.lines %}
+  <li>
+    {% if line.item %}<span class="{% if line.quantity > 0 %}wm-credit{% else %}wm-debit{% endif %}">{% if row.kind == "result" %}{{ line.signed_units }}{% else %}{{ line|signed_units }}{% endif %} {% include "items/_item_name.html" with item=line.item info=True %}</span>{% endif %}
+    {% if line.coins %}<span class="{% if line.coins > 0 %}wm-credit{% else %}wm-debit{% endif %}">{% if line.coins > 0 %}+{% endif %}{{ line.coins|coins }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>

@@ -709,6 +709,7 @@ main:focus { outline: none; }
   background: var(--wm-surface-raised);
   border-top: 1px solid var(--wm-border);
 }
+.wm-save-bar > .wm-save-bar-note { flex: 1 1 100%; min-width: 0; }
 @media (max-width: 767.98px) {
   .wm-has-bottom-bar .wm-save-bar {
     bottom: calc(var(--wm-bottom-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));

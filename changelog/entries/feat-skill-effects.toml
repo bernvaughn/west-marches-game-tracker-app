@@ -1,0 +1,4 @@
+summary = "A feat can now give proficiency in all skills, or proficiency in a skill and Expertise if the character already has it."
+audience = "gm"
+stories = ["U1463"]
+agent_tools = ["propose_feat"]

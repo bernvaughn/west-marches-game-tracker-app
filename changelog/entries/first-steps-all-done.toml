@@ -1,0 +1,3 @@
+summary = "Starter downtime actions now count on the First steps card. When every step is done, the card says so and stays until you dismiss it."
+audience = "admin"
+stories = ["U1410", "U1411"]

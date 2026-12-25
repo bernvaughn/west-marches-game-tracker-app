@@ -11,7 +11,7 @@ Later epics add targets with ``register_target``; the shape does not change.
 import re
 from dataclasses import dataclass
 
-from character_options import rules
+from character_options import movement, rules
 from core.formatting import MINUS, format_modifier
 from items import weapons
 
@@ -24,6 +24,7 @@ CAP_MAX = 30
 ID_MAX = 8
 ADJUSTMENT_MAX = 99
 CHOICE = "choice"
+ALL_SKILLS = "all"
 
 AMOUNTS = [
     ("fixed", "Fixed number"),
@@ -33,6 +34,7 @@ AMOUNTS = [
     ("ability_mod", "Ability modifier"),
     ("proficient", "Proficiency"),
     ("expertise", "Expertise"),
+    ("proficient_or_expertise", "Proficiency, or Expertise if already proficient"),
     ("advantage", "Advantage on the roll"),
     ("flat_base", "Flat base AC (no Dexterity)"),
     ("resistance", "Resistance"),
@@ -90,10 +92,21 @@ _WHILE_ON_TARGETS = frozenset(
 )
 
 EFFECT_FIELDS = frozenset(
-    {"id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition"}
+    {"id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition", "with_save"}
 )
 CHOOSE_FIELDS = frozenset({"count", "from", "same_max"})
-_ORDER = ["id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition"]
+_ORDER = [
+    "id",
+    "target",
+    "key",
+    "choose",
+    "amount",
+    "value",
+    "ability",
+    "cap",
+    "condition",
+    "with_save",
+]
 _ID_RE = re.compile(r"^[a-z0-9]+$")
 
 
@@ -166,6 +179,7 @@ register_target(
     "resistance", "Damage resistance", keys=rules.DAMAGE_TYPE_KEYS, key_labels=rules.DAMAGE_TYPES
 )
 register_target("temp_hp", "Temp HP")
+register_target("speed", "Speed")
 register_target(
     "attack",
     "Weapon attack",
@@ -318,6 +332,8 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
         wanted = "fixed" if target.key == "attack" else "proficient"
         if amount is not None and amount != wanted:
             errors.append(f"A {target.label.lower()} effect takes the amount {wanted}.")
+    if target is not None and target.key == "speed" and amount is not None and amount != "fixed":
+        errors.append("A speed effect takes the amount fixed.")
     if target is not None and target.key == "resistance" and condition != "always":
         errors.append("Damage resistance always applies.")
     if target is not None and target.key == "temp_hp":
@@ -328,7 +344,30 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
             errors.append("Only an ability effect has a cap.")
         elif not _is_int(cap) or not CAP_MIN <= cap <= CAP_MAX:
             errors.append(f"The cap is {CAP_MIN} to {CAP_MAX}.")
+    if "with_save" in effect:
+        errors.extend(_with_save_errors(effect, target, amount, condition))
     return errors
+
+
+def _with_save_errors(effect, target, amount, condition):
+    if effect["with_save"] is not True:
+        return ["The save proficiency flag is true or left out."]
+    choose = effect.get("choose")
+    count = choose.get("count") if isinstance(choose, dict) else None
+    fits = (
+        target is not None
+        and target.key == "ability"
+        and effect.get("key") == "choice"
+        and amount == "fixed"
+        and count == 1
+        and condition == "always"
+    )
+    if fits:
+        return []
+    return [
+        "Save proficiency needs an ability effect with the key choice, the amount fixed, "
+        "a choice of 1 and the condition always."
+    ]
 
 
 def _temp_hp_errors(effect, source_kind, amount, condition):
@@ -363,6 +402,12 @@ def _key_errors(effect, target, key, choice_kind):
         return errors
     if "choose" in effect:
         errors.append("Choose is only for a player choice.")
+    if key == ALL_SKILLS and target.key == "skill":
+        if effect.get("amount") != "proficient":
+            errors.append("All skills takes the amount proficient.")
+        if effect.get("condition", "always") != "always":
+            errors.append("All skills always applies.")
+        return errors
     if target.keys:
         if key not in target.keys and not (key == "" and target.source_keys):
             errors.append(f"Unknown {target.label.lower()} key.")
@@ -407,7 +452,7 @@ def _while_on_errors(target, amount, state_name):
         errors.append("While on needs a feature with a state name.")
     if target is not None and target.key not in _WHILE_ON_TARGETS:
         errors.append("While on does not work for this target.")
-    if amount in ("proficient", "expertise"):
+    if amount in ("proficient", "expertise", "proficient_or_expertise"):
         errors.append("While on does not work with proficiency or expertise.")
     return errors
 
@@ -424,8 +469,11 @@ def _amount_errors(effect, amount, target, condition="always"):
                 f"The proficiency multiple is a whole number from 1 to {PROFICIENCY_TIMES_MAX}."
             )
     elif amount in VALUE_AMOUNTS:
-        if not _is_int(value) or value == 0 or not VALUE_MIN <= value <= VALUE_MAX:
-            errors.append(f"The value is a whole number from {VALUE_MIN} to {VALUE_MAX}, not 0.")
+        low, high = VALUE_MIN, VALUE_MAX
+        if target is not None and target.key == "speed":
+            low, high = -movement.MAX_FEET, movement.MAX_FEET
+        if not _is_int(value) or value == 0 or not low <= value <= high:
+            errors.append(f"The value is a whole number from {low} to {high}, not 0.")
     elif value != 0 or not _is_int(value):
         errors.append("This amount has no value.")
     ability = effect.get("ability", "")
@@ -448,6 +496,8 @@ def _amount_errors(effect, amount, target, condition="always"):
             )
         if amount == "expertise" and target_key != "skill":
             errors.append("Expertise is only for a skill.")
+        if amount == "proficient_or_expertise" and target_key != "skill":
+            errors.append("Proficiency or Expertise is only for a skill.")
         if amount == "advantage" and target_key == "save" and condition != "while_on":
             errors.append("Advantage on a save needs the condition while the feature is on.")
         elif amount == "advantage" and target_key not in ("initiative", "save"):
@@ -507,10 +557,14 @@ def _describe_plain(effect, target, amount, value):
         return f"Proficiency with {subject}"
     if target.key == "attack":
         return f"{format_modifier(value)} to {subject}"
+    if target.key == "skill" and effect.get("key") == ALL_SKILLS:
+        return "Proficiency in all skills"
     if amount == "proficient":
         return f"Proficiency in {subject}"
     if amount == "expertise":
         return f"Expertise in {subject}"
+    if amount == "proficient_or_expertise":
+        return f"Proficiency in {subject}, or Expertise if already proficient"
     if amount == "advantage":
         return f"Advantage on {subject} rolls"
     if amount == "resistance":
@@ -559,6 +613,8 @@ def _describe_choice(effect, target, amount, value):
         text = f"Proficiency in {count} {noun}"
     elif amount == "expertise":
         text = f"Expertise in {count} {noun}"
+    elif amount == "proficient_or_expertise":
+        text = f"Proficiency in {count} {noun}, or Expertise if already proficient,"
     elif amount == "resistance":
         text = f"Resistance to {count} {noun}"
     elif amount in VALUE_AMOUNTS:
@@ -569,6 +625,8 @@ def _describe_choice(effect, target, amount, value):
         text = f"{_amount_text(effect, amount, value)} to {count} {noun}"
     if allowed:
         text += " from " + ", ".join(target.key_label(k) for k in allowed)
+    if effect.get("with_save") is True:
+        text += " and proficiency in its save"
     cap = effect.get("cap")
     if cap:
         text += f", max {cap}"

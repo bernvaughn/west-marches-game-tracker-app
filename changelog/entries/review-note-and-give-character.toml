@@ -1,0 +1,3 @@
+summary = "On the table update review page, the note for the proposer now sits beside Send back. Giving a character to another member now asks you to confirm first."
+audience = "gm"
+stories = ["U1456"]

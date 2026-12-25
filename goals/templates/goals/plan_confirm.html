@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Plan these rewards?{% endblock %}
+{% block content %}
+{% url 'goals:detail' club.slug goal.pk as back_url %}
+{% include "components/page_header.html" with title="Plan these rewards?" back_url=back_url back_label="Back to "|add:goal.name %}
+<div class="card"><div class="card-body">
+  {% for w in live %}<p>Players cannot start {{ w.name }} until the goal finishes.</p>{% endfor %}
+  <form method="post" action="{% url 'goals:plan_rewards' club.slug goal.pk %}" class="d-flex flex-wrap gap-2">
+    {% csrf_token %}
+    <input type="hidden" name="confirm" value="1">
+    {% for key in picks %}<input type="hidden" name="pick" value="{{ key }}">{% endfor %}
+    <button type="submit" class="btn btn-primary">Plan anyway</button>
+    <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

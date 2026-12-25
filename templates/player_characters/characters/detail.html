@@ -10,8 +10,9 @@
   {% if can_adjust %}
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:adjust' club.slug character.pk %}" data-wm-tooltip title="Add or remove coins and items, for example loot from a session or a correction.">Adjust</a>
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:consume' club.slug character.pk %}" data-wm-tooltip title="Mark items as lost or used up, based on what happened during the session.">Consume</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:transfer' club.slug character.pk %}" data-wm-tooltip title="Move coins and items to another character.">{% if character.is_dead %}Pass on{% else %}Move coins and items{% endif %}</a>
   {% endif %}
-  {% if can_handover %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:handover' club.slug character.pk %}" data-wm-tooltip title="Give this character to another player.">Hand over</a>{% endif %}
+  {% if can_handover %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:handover' club.slug character.pk %}" data-wm-tooltip title="Change which member owns this character. The coins, gear and history go with it.">Give this character to another member</a>{% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">History</a>
   {% if is_owner or can_adjust %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'character_build:preview' club.slug %}?from={{ character.pk }}" data-wm-tooltip title="Try changes to this build without saving them.">What if?</a>{% endif %}
   <div class="btn-group btn-group-sm" role="group" data-wm-tooltip title="Print options">

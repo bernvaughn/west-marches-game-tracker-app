@@ -50,4 +50,4 @@ A new club starts with one small example on each main page, and a club admin can
 **U1064 Know what a starter delete removes.** As a game master looking over the starter content, I want to know what a delete removes, so that I am not surprised. *(club)*
 - The map row and its delete confirm step say "Deleting this map also deletes its N locations".
 - After the map or the watchtower is deleted, the starter rumour row shows a note that it mentions a place that is gone. It keeps its Edit link and is not deleted.
-- "Add a downtime action" is done only when the club has a downtime action without the Starter mark.
+- "Add a downtime action" is done only when the club has a downtime action without the Starter mark. Superseded by U1410.

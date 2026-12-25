@@ -9,6 +9,7 @@ from .models import (
     ClubInviteLink,
     ClubPosterSettings,
     ClubTransfer,
+    HintDismissal,
     JoinRequest,
     Membership,
     Message,
@@ -83,7 +84,7 @@ class MessageAdmin(admin.ModelAdmin):
     list_display = ["id", "club", "sender", "character", "kind", "status", "created"]
     list_filter = ["club", "kind", "status"]
     search_fields = ["body", "sender__user__email", "character__name"]
-    autocomplete_fields = ["club", "sender", "character"]
+    autocomplete_fields = ["club", "sender", "character", "replied_by"]
     date_hierarchy = "created"
     ordering = ["-created"]
 
@@ -185,6 +186,16 @@ class NavPinAdmin(ReadOnlyAdmin):
     search_fields = ["membership__user__email", "url_name"]
     autocomplete_fields = ["membership"]
     ordering = ["membership", "position"]
+
+
+@admin.register(HintDismissal)
+class HintDismissalAdmin(ReadOnlyAdmin):
+    """Dashboard hints that members hid (read-only log)."""
+
+    list_display = ["membership", "club", "character", "key", "dismissed_at"]
+    list_filter = ["club"]
+    list_select_related = ["membership__user", "club", "character"]
+    search_fields = ["membership__user__email", "key"]
 
 
 @admin.register(SiteFeedbackStatusChange)

@@ -1,0 +1,3 @@
+summary = "You can read every session recap on one page, oldest first, with finished club goals and fallen characters on their dates. Find it from the last-session card and the sessions page."
+audience = "everyone"
+stories = ["U1300", "U1301", "U1302"]

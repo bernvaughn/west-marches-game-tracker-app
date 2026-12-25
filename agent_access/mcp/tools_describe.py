@@ -140,15 +140,24 @@ def _effects_rule() -> str:
     return (
         "An effect says what a feat, feature or feature option does to a sheet number. "
         f"An item holds at most {effect_rules.EFFECTS_MAX} effects, as a list in `effects`. "
-        "An effect is {id, target, key, amount, value, ability, cap, condition}. "
+        "An effect is {id, target, key, amount, value, ability, cap, condition, with_save}. "
         f"target is one of: {targets}. "
         f"amount is one of: {amounts}. "
         f"value is a whole number from {effect_rules.VALUE_MIN} to {effect_rules.VALUE_MAX}, "
         "used by fixed, per_level and per_class_level. "
+        "The speed target adds feet to walking Speed. It takes only the amount fixed, a value "
+        "from -120 to 120 and no key, and does not work with while_on. "
+        'Example: {"target":"speed","amount":"fixed","value":10}. '
         f"cap is {effect_rules.CAP_MIN} to {effect_rules.CAP_MAX}, only on an ability. "
         f"condition is one of: {conditions}. "
         "An id fills in when left out. proficient and expertise grant a proficiency: "
         "proficient works on a skill, a save or weapon_training, expertise on a skill only. "
+        'Skill key "all" and amount proficient give all skills: '
+        '{"target":"skill","key":"all","amount":"proficient"}. '
+        "proficient_or_expertise (skill only, value 0, no while_on or key all) gives "
+        "proficiency, or Expertise if already proficient. Example: "
+        '{"target":"skill","key":"choice","choose":{"count":1,"from":["arcana","history"],'
+        '"same_max":1},"amount":"proficient_or_expertise"}. '
         "advantage gives advantage on initiative rolls. It works on initiative only, has "
         "value 0 and adds no number. A condition other than always shows the line and "
         "gives no advantage. "
@@ -158,11 +167,10 @@ def _effects_rule() -> str:
         "A condition other than always adds nothing until worn armor is known. "
         "Left out on an update, effects stay; send [] to clear them. "
         "On a feature option update, an option left without `effects` keeps its effects. "
-        "Example, an ability score improvement feat: "
-        '{"target":"ability","key":"choice","choose":{"count":2,"from":[],"same_max":2},'
-        '"amount":"fixed","value":1,"cap":20}. '
-        'Example, Tough: {"target":"max_hp","amount":"per_level","value":2}. '
-        'Example, Feral Instinct: {"target":"initiative","amount":"advantage","value":0}. '
+        "with_save true gives proficiency in the chosen ability's save. Only on an ability "
+        "choice with amount fixed, count 1 and condition always. Example, Resilient: "
+        '{"target":"ability","key":"choice","choose":{"count":1,"from":[],"same_max":1},'
+        '"amount":"fixed","value":1,"cap":20,"with_save":true}. '
         "target ac_base uses 10 + Dex plus a fixed or ability_mod amount. An amount of "
         f"flat_base with value 1 to {effect_rules.VALUE_MAX} sets the full base and ignores Dex. "
         "Both formulas require no_armor or no_armor_no_shield. "

@@ -1582,3 +1582,83 @@ def test_town_row_coin_amount_has_unit_markup(club, player, character):
     (row,) = _ready_result(club, player, character)["pointer_rows"]
     assert row["detail"].startswith("You have ")
     assert "wm-coin-unit" in row["detail"]
+
+
+# ---------------------------------------------------------------------------
+# Rumour row can be dismissed (U1305-U1306, U1309)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1305")
+def test_rumour_not_now_hides_row_for_that_member(club, player, character, game_master):
+    from accounts import hints
+    from play_sessions.models import Rumour
+
+    Rumour.objects.create(club=club, text="Strange lights")
+    row = _row(club, player, character, "rumours")
+    assert row["dismiss_key"] == "todo:rumours"
+    assert row["dismiss_label"] == "Not now"
+    hints.dismiss(_membership(player, club), "todo:rumours")
+    assert _row(club, player, character, "rumours") is None
+    assert hints.dismissed_at(_membership(game_master, club), "todo:rumours") is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1305")
+def test_done_rumour_row_has_no_dismiss(club, player, character):
+    from accounts import hints
+    from play_sessions.models import Rumour, RumourInterest
+
+    rumour = Rumour.objects.create(club=club, text="Strange lights")
+    RumourInterest.objects.create(rumour=rumour, membership=_membership(player, club))
+    hints.dismiss(_membership(player, club), "todo:rumours")
+    row = _row(club, player, character, "rumours")
+    assert row["done"] is True
+    assert "dismiss_key" not in row
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1306")
+def test_new_rumour_brings_row_back(club, player, character):
+    from accounts import hints
+    from accounts.models import HintDismissal
+    from play_sessions.models import Rumour
+
+    Rumour.objects.create(club=club, text="Old")
+    hints.dismiss(_membership(player, club), "todo:rumours")
+    HintDismissal.objects.update(dismissed_at=timezone.now() + timedelta(hours=1))
+    assert _row(club, player, character, "rumours") is None
+    HintDismissal.objects.update(dismissed_at=timezone.now() - timedelta(hours=1))
+    assert _row(club, player, character, "rumours") is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1309")
+def test_rumour_row_renders_dismiss_and_list_can_finish(club, player, character, login):
+    from accounts import hints
+    from play_sessions.models import Rumour
+
+    session = _upcoming_session(club)
+    PlayerRSVP.objects.create(session=session, member=_membership(player, club), answer="yes")
+    Rumour.objects.create(club=club, text="Strange lights")
+    html = _dashboard_partial_html(club, player)
+    assert 'data-hint="todo:rumours"' in html
+    assert 'name="key" value="todo:rumours"' in html
+    assert "Not now" in html
+    hints.dismiss(_membership(player, club), "todo:rumours")
+    assert _ready_result(club, player, character)["all_done"] is True
+    assert 'class="wm-ready-banner"' in _dashboard_partial_html(club, player)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1309")
+def test_dismiss_hint_htmx_triggers_todo_reload(club, player, login):
+    c = login(player)
+    resp = c.post(
+        reverse("accounts:dismiss_hint", args=[club.slug]),
+        {"key": "todo:rumours"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp.status_code == 200
+    assert resp["HX-Trigger"] == "todoChanged"

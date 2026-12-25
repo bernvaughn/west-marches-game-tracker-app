@@ -11,7 +11,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U883")]
 
 
 def _rows(club, player, hero):
-    return {r["key"]: r for r in _ready_result(club, player, hero)["rows"]}
+    return {r["key"]: r for r in _ready_result(club, player, hero)["top_rows"]}
 
 
 def _sheet(client, club, hero):
