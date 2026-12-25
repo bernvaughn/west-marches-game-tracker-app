@@ -1278,6 +1278,7 @@ Next round: 280
 | U1382 | The plan is set before starter content | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
 | U1383 | Club created and the room refusal link to Accounts | [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md) |
 | U1384 | A club admin sees and revokes every agent connection in the club | [round-277-club-connections.md](round-277-club-connections.md) |
+| U1385 | A club admin writes a reply to the player | [round-279-admin-reply-to-a-message.md](round-279-admin-reply-to-a-message.md) |
 | U1390 | A new club is created with at most half the queries | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1391 | The Create club button says it is working | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1392 | I get a notice when a new quest goes on the board | [round-279-new-quest-notice.md](round-279-new-quest-notice.md) |
@@ -1541,6 +1542,7 @@ Next round: 280
 - [round-276-plan-on-new-club-form.md](round-276-plan-on-new-club-form.md): Round 276: The site admin picks the plan on the new club form (2026-12-24)
 - [round-277-club-connections.md](round-277-club-connections.md): Round 277: Club admins see and revoke every agent connection (2026-12-24)
 - [round-278-club-creation-speed.md](round-278-club-creation-speed.md): Round 278: Creating a club is fast (2026-12-24)
+- [round-279-admin-reply-to-a-message.md](round-279-admin-reply-to-a-message.md): Round 279: A club admin replies to a player's message (2026-12-24)
 - [round-279-new-quest-notice.md](round-279-new-quest-notice.md): Round 279: A notice when a new quest appears (2026-12-24)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
