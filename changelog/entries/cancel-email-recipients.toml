@@ -1,3 +1,3 @@
-summary = "The session cancelled email now goes to every member who did not answer No. Members who turned notices off do not get it."
+summary = "The session canceled email now goes to every member who did not answer No. Members who turned notices off do not get it."
 audience = "gm"
 stories = ["U1460"]
