@@ -224,6 +224,11 @@
 .wm-debit { color: var(--wm-danger); }
 .wm-ledger-lines { list-style: none; margin: 0; padding: 0; }
 .wm-history-pager { display: flex; gap: var(--wm-space-2); align-items: center; }
+/* History group: the opened rows must wrap inside the Note cell, not widen the table. */
+.wm-history-group-rows { list-style: none; margin: var(--wm-space-2) 0 0; padding: 0; }
+.wm-history-group-rows > li { padding: var(--wm-space-2) 0; border-top: 1px solid var(--wm-border); overflow-wrap: anywhere; min-width: 0; }
+.wm-history-group-rows .wm-date, .wm-history-group-rows .wm-ledger-lines span { white-space: normal; }
+@media (max-width: 575.98px) { .wm-history-group-rows .wm-path { padding-left: var(--wm-space-4); } }
 
 /* Item cards: trading-card size (2.5 x 3.5 in). Inch sizes are physical paper sizes, not tokens. */
 .wm-item-card { width: 2.5in; height: 3.5in; box-sizing: border-box; overflow: hidden; font-size: 0.7rem; line-height: 1.2; padding: 0.12in 0.14in; display: flex; flex-direction: column; }
