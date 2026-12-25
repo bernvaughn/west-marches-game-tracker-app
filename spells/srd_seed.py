@@ -9,10 +9,11 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from character_options.editions import clash_q, edition_q
-from character_options.models import CharacterClass
-from spells.models import Spell
+from character_options.editions import BOTH, clash_q, edition_q
+from character_options.models import CharacterClass, FeatureOption, OptionFeature
+from spells.models import FeatureSpell, Spell
 from spells.srd import load_srd_spells
+from spells.srd.feature_grants import FEATURE_GRANTS
 
 EDITION = "2024"
 FILLED_FIELDS = (
@@ -141,6 +142,85 @@ def seed_srd_spells(club, apply=True) -> SpellSeedReport:
             through.objects.bulk_create(new_links, ignore_conflicts=True)
         if missing_classes:
             report.lines.append("No matching class: " + ", ".join(sorted(missing_classes)))
+        if not apply:
+            transaction.set_rollback(True)
+    return report
+
+
+@dataclass
+class FeatureSpellSeedReport:
+    """What a feature spell seed run did."""
+
+    added: int = 0
+    kept_slots: int = 0
+    lines: list = field(default_factory=list)
+
+
+def seed_srd_feature_spells(club, apply=True) -> FeatureSpellSeedReport:
+    """Add the SRD 5.2.1 spell grants of species and subclass features to ``club``.
+
+    A slot is one feature with no option, or one option. A slot that has any grant is left
+    as the club has it. Roll back when ``apply`` is false.
+    """
+    report = FeatureSpellSeedReport()
+    with transaction.atomic():
+        spells = {}
+        for spell in Spell.objects.for_club(club).filter(edition_q(EDITION)).order_by("pk"):
+            key = spell.name.lower()
+            if key not in spells or spell.edition == EDITION:
+                spells[key] = spell
+        features = OptionFeature.objects.for_club(club).filter(is_srd=True, edition=EDITION)
+        features = features.select_related("species", "subclass")
+        by_owner = {}
+        for feature in features:
+            owner = feature.species if feature.species_id else feature.subclass
+            kind = "species" if feature.species_id else "subclass"
+            if owner is None or owner.edition not in (BOTH, EDITION):
+                continue
+            by_owner[(kind, owner.name.lower(), feature.name.lower())] = feature
+        options = {}
+        for option in FeatureOption.objects.filter(feature__in=by_owner.values()):
+            options[(option.feature_id, option.name.lower())] = option
+        granted = set(
+            FeatureSpell.objects.filter(feature__club=club).values_list("feature_id", "option_id")
+        )
+        new_rows = []
+        for kind, owner_name, feature_name, option_name, grants in FEATURE_GRANTS:
+            label = f"{owner_name} {feature_name}" + (f" ({option_name})" if option_name else "")
+            feature = by_owner.get((kind, owner_name.lower(), feature_name.lower()))
+            if feature is None:
+                report.lines.append(f"No matching feature: {label}")
+                continue
+            option = None
+            if option_name:
+                option = options.get((feature.pk, option_name.lower()))
+                if option is None:
+                    report.lines.append(f"No matching option: {label}")
+                    continue
+            slot = (feature.pk, option.pk if option else None)
+            if slot in granted:
+                report.kept_slots += 1
+                continue
+            for level, names in grants:
+                for name in names:
+                    spell = spells.get(name.lower())
+                    if spell is None:
+                        report.lines.append(f"No matching spell: {name} ({label})")
+                    elif level < feature.level:
+                        report.lines.append(f"Level below the feature: {name} ({label})")
+                    else:
+                        new_rows.append(
+                            FeatureSpell(
+                                feature=feature,
+                                option=option,
+                                spell=spell,
+                                level=level,
+                                always_prepared=True,
+                            )
+                        )
+        if new_rows:
+            FeatureSpell.objects.bulk_create(new_rows)
+            report.added = len(new_rows)
         if not apply:
             transaction.set_rollback(True)
     return report
