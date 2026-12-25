@@ -1,5 +1,7 @@
 """Downtime actions: club admin pages."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import cast
 
 from django.contrib import messages
@@ -29,7 +31,16 @@ def actions(request, club_slug):
     return render(request, "downtime/manage/list.html", {"rows": rows})
 
 
-def _form_view(request, action):
+@dataclass(frozen=True)
+class GoalHold:
+    """A downtime action made for a club goal: held from its first save."""
+
+    goal_name: str
+    return_url: str
+    after_save: Callable[[DowntimeAction], object]
+
+
+def _form_view(request, action, goal_hold=None):
     club = request.club
     instance = action or DowntimeAction(club=club)
     data = request.POST if request.method == "POST" else None
@@ -58,12 +69,21 @@ def _form_view(request, action):
                 valid.append(False)
         if all(valid):
             form.instance.is_starter = False
+            if goal_hold is not None:
+                form.instance.held_by_goal = True
             saved = form.save()
             if entries is not None:
                 entries.instance = saved
                 entries.save()
-            messages.success(request, f"Saved downtime action {saved.name}.")
-            return redirect("downtime:actions", club_slug=club.slug)
+            if goal_hold is None:
+                messages.success(request, f"Saved downtime action {saved.name}.")
+                return redirect("downtime:actions", club_slug=club.slug)
+            goal_hold.after_save(saved)
+            messages.success(
+                request,
+                f"Saved downtime action {saved.name}. Players see it when the goal finishes.",
+            )
+            return redirect(goal_hold.return_url)
     if entries is not None:
         entries.live_chances()
     return render(
@@ -76,6 +96,7 @@ def _form_view(request, action):
             "is_adventure": is_adventure,
             "adventures_allowed": plan_allows(club, "adventures"),
             "limit_message": limit_message,
+            "goal_hold": goal_hold,
         },
     )
 
@@ -86,6 +107,14 @@ def action_new(request, club_slug):
         with transaction.atomic():
             return _form_view(request, None)
     return _form_view(request, None)
+
+
+def new_action_for_goal(request, goal_hold):
+    """The new-action form for a goal. The caller checks who may use it."""
+    if request.method == "POST":
+        with transaction.atomic():
+            return _form_view(request, None, goal_hold=goal_hold)
+    return _form_view(request, None, goal_hold=goal_hold)
 
 
 @club_admin_required
