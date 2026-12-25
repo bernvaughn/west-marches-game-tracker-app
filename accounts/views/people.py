@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
+from django.utils.html import format_html
 from django.views.decorators.http import require_http_methods
 
 from agent_access.revocation import revoke_for_user_in_club
@@ -203,7 +204,18 @@ def member_list(request, club_slug):
         members = activity.mark(request.club, members)  # stable: names stay in order
     if not admin:
         members = [m for m in members if m.status != activity.DEACTIVATED]
+    status_filter = ""
+    if admin and request.GET.get("status") == "deactivated":
+        status_filter = "deactivated"
+        members = [m for m in members if m.status == activity.DEACTIVATED]
+    if admin:
+        for m in members:
+            if m.status == activity.DEACTIVATED:
+                m.left_characters = [
+                    c for c in m.characters.all() if c.died_on is None and c.archived_at is None
+                ]
     ctx = {
+        "status_filter": status_filter,
         "members": members,
         "show_email": show_email,
         "show_inactive": staff,
@@ -643,7 +655,20 @@ def member_deactivate(request, club_slug, pk):
             note=form.cleaned_data["note"],
         )
         if not error:
-            messages.success(request, f"{who} was deactivated.")
+            living = Character.objects.filter(owner=membership).living().not_archived().count()
+            if living:
+                url = reverse("accounts:member_archive_characters", args=[club_slug, membership.pk])
+                messages.success(
+                    request,
+                    format_html(
+                        '{} was deactivated. <a href="{}">Archive their characters ({})</a>',
+                        who,
+                        url,
+                        living,
+                    ),
+                )
+            else:
+                messages.success(request, f"{who} was deactivated.")
             return redirect("accounts:index", club_slug=request.club.slug)
     ctx = {"form": form, "who": who, "error": error}
     return render(request, "accounts/people/deactivate.html", ctx)

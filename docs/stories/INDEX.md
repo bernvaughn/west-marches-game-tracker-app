@@ -1345,6 +1345,10 @@ Next round: 303
 | U1390 | A new club is created with at most half the queries | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1391 | The Create club button says it is working | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1392 | A dead or archived character cannot sell | [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md) |
+| U1400 | A club admin sees the characters of people who left | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
+| U1401 | The People page lists only people who left, with an archive button | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
+| U1402 | One confirm archives all of a leaver's characters | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
+| U1403 | The Deactivate message links to the archive | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
 | U1405 | The connections page lists set-up steps and a Copy button for the address | [round-281-connector-help.md](round-281-connector-help.md) |
 | U1406 | A new token shows the token and the header value, each with a Copy button | [round-281-connector-help.md](round-281-connector-help.md) |
 | U1407 | A help page explains connections, limits, revoking and failures | [round-281-connector-help.md](round-281-connector-help.md) |
@@ -1666,6 +1670,7 @@ Next round: 303
 - [round-278-reward-request-routing.md](round-278-reward-request-routing.md): Round 278: A reward request reaches the table's GM (2026-12-24)
 - [round-279-admin-reply-to-a-message.md](round-279-admin-reply-to-a-message.md): Round 279: A club admin replies to a player's message (2026-12-24)
 - [round-279-magic-request-type.md](round-279-magic-request-type.md): Round 279: A magic item request keeps its type (2026-12-24)
+- [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md): Round 280: Archive the characters of people who left (2026-12-25)
 - [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md): Round 280: Dead and archived characters stop selling (2026-12-24)
 - [round-281-connector-help.md](round-281-connector-help.md): Round 281: Agent connections page has plain steps and a help page (2026-12-25)
 - [round-282-first-steps-all-done.md](round-282-first-steps-all-done.md): Round 282: First steps count starter actions and say when all is done (2026-12-25)
