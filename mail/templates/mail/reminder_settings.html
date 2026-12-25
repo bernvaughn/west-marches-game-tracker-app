@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load play_sessions_tags %}
 {% block title %}Reminder settings{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -54,7 +55,7 @@
     <p>No session is planned.</p>
   {% else %}
     <p>
-      <strong>{{ next_reminder.session.title }}</strong>, {{ next_reminder.when|date:"l, F j, g:i A" }}.
+      <strong>{{ next_reminder.session.title }}</strong>, {{ next_reminder.session.starts_at|session_when:club }}.
       Reminders go {% for d in next_reminder.days %}{{ d }}{% if not forloop.last %}, {% endif %}{% endfor %} day{{ next_reminder.days|last|pluralize }} before.
     </p>
     <p>{{ next_reminder.total }} member{{ next_reminder.total|pluralize }} will get it.</p>

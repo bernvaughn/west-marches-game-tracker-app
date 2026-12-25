@@ -8,7 +8,6 @@ from accounts.names import person_name
 from accounts.permissions import club_admin_required
 from mail.models import WHATS_NEW_MAX_DAYS, WHATS_NEW_MIN_DAYS, ClubMailSettings
 from mail.reminders import reminder_recipients
-from play_sessions.core import to_club_local
 from play_sessions.models import PlaySession
 
 ALLOWED_DAYS = [1, 2, 3, 5, 7]
@@ -71,7 +70,6 @@ def _next_reminder(club, settings_obj):
     return {
         "state": "ready",
         "session": session,
-        "when": to_club_local(club, session.starts_at),
         "days": days,
         "total": sum(1 for r in rows if r.send),
         "groups": groups,
