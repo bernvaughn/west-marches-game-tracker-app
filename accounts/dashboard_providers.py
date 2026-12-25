@@ -368,7 +368,7 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
 
             # Admin note preview (if handled/closed)
             admin_note_preview = None
-            if msg.status in (Message.Status.HANDLED, Message.Status.CLOSED):
+            if msg.reply or msg.status in (Message.Status.HANDLED, Message.Status.CLOSED):
                 admin_note_preview = self._get_admin_note_preview(msg)
 
             message_rows.append(
@@ -405,7 +405,8 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
 
     def _get_admin_note_preview(self, message):
         """Get a preview of admin response from the message."""
-        # Check if there are granted entries (admin responses)
+        if message.reply:
+            return f"Reply: {Truncator(message.reply).chars(80)}"
         if message.granted_entries.exists():
             return "Admin response: items/coins granted"
         if message.granted_visits.exists():
@@ -414,6 +415,8 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
             return "Admin response: map credit granted"
         if message.granted_found_marks.exists():
             return "Admin response: map discovery granted"
+        if message.status == Message.Status.CLOSED:
+            return "Closed by a club admin"
         return "Admin handled this message"
 
 

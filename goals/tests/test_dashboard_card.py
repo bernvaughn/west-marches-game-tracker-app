@@ -102,7 +102,7 @@ def test_helper_share_and_text(club, character, item, make_goal, make_gift):
     make_gift(goal, character, coins=200, points=5, items={item: 2})
     needs = goal_needs(goal)
     (helper,) = goal_helpers(goal)
-    assert round(helper_share(helper, needs), 2) == round((1 + 0.5 + 0.5) / 3 * 100, 2)
+    assert round(helper_share(helper, needs), 2) == round(5400 / 10600 * 100, 2)
     assert helper_share(helper, []) == 0
     assert share_text(0) == "0%"
     assert share_text(0.4) == "under 1%"
@@ -114,3 +114,30 @@ def test_tie_goes_to_newest(club, player, character, login, make_goal, make_gift
     make_goal(club, "Newer goal", coins=100)
     html = _html(login(player), club)
     assert "Newer goal" in html and "Older goal" not in html
+
+
+@pytest.mark.story("U1288")
+def test_helper_share_counts_value_not_need_count(club, character, make_goal, make_gift):
+    from goals.progress import goal_helpers
+
+    goal = make_goal(club, coins=100, points=1)
+    make_gift(goal, character, coins=100)
+    (helper,) = goal_helpers(goal)
+    assert round(helper_share(helper, goal_needs(goal)), 2) == round(100 / 1100 * 100, 2)
+
+
+@pytest.mark.story("U1286")
+def test_card_page_and_index_show_the_same_percent(
+    club, player, character, item, login, make_goal, make_gift
+):
+    goal = make_goal(club, coins=500, points=1, items={item: 2})
+    make_gift(goal, character, coins=100, items={item: 2})
+    client = login(player)
+    unit = item.value_cp or 100
+    percent = (100 + 2 * unit) * 100 // (500 + 1000 + 2 * unit)
+    expected = f"{percent}% built"
+    detail = reverse("goals:detail", args=[club.slug, goal.pk])
+    index = reverse("goals:index", args=[club.slug])
+    assert expected in _html(client, club)
+    assert expected in client.get(detail).content.decode()
+    assert expected in client.get(index).content.decode()

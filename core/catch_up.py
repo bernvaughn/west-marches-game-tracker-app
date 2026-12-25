@@ -363,6 +363,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_common_magic",
+        "seed_srd_common_magic",
+        _d("2026-12-24"),
+        "SRD Common magic items (Potion of Healing, Potion of Climbing, Bead of Nourishment)",
+        "seed_srd_common_magic --club {slug} --apply",
+    ),
+    Entry(
         "srd_weapon_catalogue",
         "seed_item_weapons",
         _d("2026-12-24"),
