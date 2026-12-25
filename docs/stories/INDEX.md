@@ -1281,6 +1281,11 @@ Next round: 292
 | U1291 | The notice is sent once | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1292 | A finished goal stays on the dashboard for three days | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1293 | The finished card links to what the goal opened | [round-258-goal-finished.md](round-258-goal-finished.md) |
+| U1315 | A run of one downtime action shows as one row | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
+| U1316 | The row opens to show each result | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
+| U1317 | The History page has a filter | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
+| U1318 | The pager keeps the filter | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
+| U1319 | The page runs a fixed number of queries | [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md) |
 | U1365 | Confirming in the browser I signed up in signs me in | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1366 | The join page says where my request is | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1367 | Join text follows the link's approval setting | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
@@ -1572,6 +1577,7 @@ Next round: 292
 - [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
 - [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
 - [round-258-goal-finished.md](round-258-goal-finished.md): Round 258: A finished club goal is a club moment (2026-12-25)
+- [round-263-history-groups-and-filter.md](round-263-history-groups-and-filter.md): Round 263: History groups downtime results and has a filter (2026-12-25)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [round-275-password-rules-marked.md](round-275-password-rules-marked.md): Round 275: Password forms mark the rule that failed (2026-12-24)
