@@ -58,7 +58,7 @@ _SMALL = """() => [...document.querySelectorAll('a[href], button, input, select'
 
 @pytest.mark.browser
 @pytest.mark.django_db
-@pytest.mark.story("U1532")
+@pytest.mark.story("U1533")
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("width", [390, 320])
 def test_stall_page_fits_phone(live_server, scheme, width):

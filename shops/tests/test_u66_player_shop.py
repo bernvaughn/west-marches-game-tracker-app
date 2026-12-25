@@ -489,7 +489,7 @@ def test_stall_item_owner_ids_differ_from_user_ids(club, login, item):
     assert JunkMark.objects.filter(character=hero, item=item).exists()
 
 
-@pytest.mark.story("U1532")
+@pytest.mark.story("U1533")
 def test_stall_card_shows_price_of_one(login, club, seller, buyer, item):
     stacked = Item.objects.create(
         club=club, name="Arrows", value_cp=100, value_units=20, unit_name="arrows", is_stacked=True
