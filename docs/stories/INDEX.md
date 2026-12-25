@@ -1377,6 +1377,10 @@ Next round: 307
 | U1427 | A saved zone that is not listed stays valid | [round-285-common-time-zones.md](round-285-common-time-zones.md) |
 | U1430 | The home answer count matches the Answers card | [round-286-home-answer-count.md](round-286-home-answer-count.md) |
 | U1431 | One shared member set feeds both views | [round-286-home-answer-count.md](round-286-home-answer-count.md) |
+| U1435 | On a local build an email prints to the console and stays readable in the email log | [round-287-local-mail-and-contact-email.md](round-287-local-mail-and-contact-email.md) |
+| U1436 | The resend message says the sign-in link is queued | [round-287-local-mail-and-contact-email.md](round-287-local-mail-and-contact-email.md) |
+| U1437 | Saving an empty contact email changes nothing and says what to do | [round-287-local-mail-and-contact-email.md](round-287-local-mail-and-contact-email.md) |
+| U1438 | Removing the contact email asks for a confirm and shows one message | [round-287-local-mail-and-contact-email.md](round-287-local-mail-and-contact-email.md) |
 | U1440 | A stacked item label does not repeat the unit that the item name holds | [round-288-unit-label-and-titles.md](round-288-unit-label-and-titles.md) |
 | U1441 | A shop bundle label does not repeat that unit | [round-288-unit-label-and-titles.md](round-288-unit-label-and-titles.md) |
 | U1442 | The adventure page titles have " - " before the site name, and a test guards every title that uses block.super | [round-288-unit-label-and-titles.md](round-288-unit-label-and-titles.md) |
@@ -1709,6 +1713,7 @@ Next round: 307
 - [round-284-general-store-starter.md](round-284-general-store-starter.md): Round 284: The General Store is on the starter review page (2026-12-25)
 - [round-285-common-time-zones.md](round-285-common-time-zones.md): Round 285: Common time zones first (2026-12-25)
 - [round-286-home-answer-count.md](round-286-home-answer-count.md): Round 286: Home answer count matches the session page (2026-12-25)
+- [round-287-local-mail-and-contact-email.md](round-287-local-mail-and-contact-email.md): Round 287: Local mail and the contact email (2026-12-25)
 - [round-288-unit-label-and-titles.md](round-288-unit-label-and-titles.md): Round 288: Unit labels and adventure titles (2026-12-25)
 - [round-290-session-day-for-game-masters.md](round-290-session-day-for-game-masters.md): Round 290: Session day for game masters (2026-12-24)
 - [round-291-skill-effects.md](round-291-skill-effects.md): Round 291: A feat can give all skills, or proficiency or Expertise (2026-12-25)

@@ -712,6 +712,7 @@ class TestWelcomeShowLinkView:
 
 @pytest.mark.django_db
 class TestWelcomeResendView:
+    @pytest.mark.story("U1436")
     def test_admin_can_resend_welcome(
         self, client_with_admin, test_club_with_user, test_user, settings_email_on
     ):
@@ -729,6 +730,9 @@ class TestWelcomeResendView:
         )
         # Check a welcome message was queued
         assert EmailMessage.objects.filter(user=test_user, kind=EmailMessage.Kind.WELCOME).exists()
+        texts = [str(m) for m in response.context["messages"]]
+        assert any(t.startswith("New sign-in link queued for") for t in texts)
+        assert not any("emailed" in t for t in texts)
 
     def test_resend_revokes_older_links(
         self, client_with_admin, test_club_with_user, test_user, settings_email_on

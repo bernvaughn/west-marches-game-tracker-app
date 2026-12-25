@@ -292,3 +292,25 @@ class TestClearFlagScope:
         r = login(club_admin).get(reverse("mail:log", args=[club.slug]))
         assert 'method="post"' in r.content.decode()
         assert "Show them the link instead" in r.content.decode()
+
+
+@pytest.mark.story("U1435")
+@pytest.mark.parametrize("debug", [True, False])
+def test_log_shows_email_text_only_in_debug(club_admin, login, club, settings, debug):
+    """Local mail text is readable in the log; production never shows it."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from mail.models import EmailPayload
+
+    settings.DEBUG = debug
+    msg = EmailMessage.objects.create(
+        club=club, kind="welcome", to_address="x@test.com", subject="S", status="sent"
+    )
+    EmailPayload.objects.create(
+        message=msg, text="Open https://x.test/abc", expires_at=timezone.now() + timedelta(days=1)
+    )
+    c = _login(login(club_admin), club_admin)
+    r = c.get(reverse("mail:log", args=[club.slug]))
+    assert ("https://x.test/abc" in r.content.decode()) is debug

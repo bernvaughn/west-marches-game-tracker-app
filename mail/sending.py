@@ -140,6 +140,23 @@ def _post_to_resend(message: EmailMessage, payload: EmailPayload, api_key: str) 
         return SendResult(ok=False, provider_id="", error=f"error: {type(e).__name__}")
 
 
+def _console_send(message: EmailMessage, payload: EmailPayload) -> SendResult:
+    """Write one email through Django's mailer (the console backend in DEBUG)."""
+    from django.core.mail import EmailMessage as DjangoEmail
+
+    try:
+        DjangoEmail(
+            subject=message.subject,
+            body=payload.text,
+            from_email=getattr(settings, "EMAIL_FROM", "noreply@localhost"),
+            to=[message.to_address],
+            reply_to=[payload.reply_to] if payload.reply_to else None,
+        ).send()
+    except Exception as e:
+        return SendResult(ok=False, provider_id="", error=f"error: {type(e).__name__}")
+    return SendResult(ok=True, provider_id="console", error="")
+
+
 def send_now(message: EmailMessage) -> SendResult:
     """Attempt one synchronous Resend send and return a definite result.
 
@@ -184,6 +201,20 @@ def send_now(message: EmailMessage) -> SendResult:
 
     # Check RESEND_API_KEY
     api_key = getattr(settings, "RESEND_API_KEY", "")
+    if not api_key and settings.DEBUG:
+        if not claim_message(message):
+            return SendResult(
+                ok=False,
+                provider_id="",
+                error="busy: another sender is sending this email",
+                busy=True,
+            )
+        result = _console_send(message, payload)
+        if not result.ok:
+            message.status = EmailMessage.Status.QUEUED
+            message.claimed_until = None
+            message.save(update_fields=["status", "claimed_until"])
+        return result
     if not api_key:
         return SendResult(
             ok=False,
@@ -249,7 +280,8 @@ def send_message(message: EmailMessage) -> None:
 
     # Build Resend API request
     api_key = getattr(settings, "RESEND_API_KEY", "")
-    if not api_key:
+    console = not api_key and settings.DEBUG
+    if not api_key and not console:
         # Missing API key is a permanent failure, not retryable
         message.status = EmailMessage.Status.FAILED
         message.last_error = "no_key: RESEND_API_KEY not configured"
@@ -263,7 +295,9 @@ def send_message(message: EmailMessage) -> None:
             pass
         return
 
-    result = _post_to_resend(message, payload, api_key)
+    result = (
+        _console_send(message, payload) if console else _post_to_resend(message, payload, api_key)
+    )
     if not result.ok:
         _handle_failure(message, result.error)
         return
@@ -284,8 +318,9 @@ def send_message(message: EmailMessage) -> None:
             "claimed_until",
         ]
     )
-    # Delete payload after successful send
-    payload.delete()
+    # Delete payload after successful send. Local console mail keeps its text readable.
+    if not console:
+        payload.delete()
 
 
 def _handle_failure(message: EmailMessage, error: str) -> None:
