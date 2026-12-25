@@ -15,7 +15,7 @@
         {% include "components/badge.html" with status="neutral" text=row.state_label %}
       {% endif %}
     </div>
-    <div class="text-muted">GM: {{ row.gm_name }}</div>
+    <div class="text-muted">{% if row.gm_line %}{{ row.gm_line }}{% else %}GM: {{ row.gm_name }}{% endif %}</div>
     <div class="mb-2">
       {% if row.characters %}{% for c in row.characters %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}No one seated yet{% endif %}
     </div>
@@ -58,17 +58,23 @@
       <label for="id_table_name" class="form-label">{{ ts.add_form.name.label }}</label>
       <input type="text" name="name" id="id_table_name" maxlength="100" class="form-control">
     </div>
-    {% if ts.add_form.has_guests %}
+    {% if ts.add_form.has_others %}
     <div class="flex-grow-1">
       <label for="id_table_runner" class="form-label">{{ ts.add_form.runner.label }}</label>
-      <select name="runner" id="id_table_runner" class="form-select">
-        {% for value, label in ts.add_form.fields.runner.choices %}
+      <select name="runner" id="id_table_runner" class="form-select"{% if ts.add_form.runner.help_text %} aria-describedby="id_table_runner_help"{% endif %}>
+        {% for value, label in ts.add_form.me_choices %}
           <option value="{{ value }}">{{ label }}</option>
         {% endfor %}
+        {% for group, options in ts.add_form.runner_groups %}
+          <optgroup label="{{ group }}">
+            {% for value, label in options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </optgroup>
+        {% endfor %}
       </select>
+      {% if ts.add_form.runner.help_text %}<div id="id_table_runner_help" class="form-text">{{ ts.add_form.runner.help_text }}</div>{% endif %}
     </div>
     {% endif %}
-    <button type="submit" class="btn btn-primary btn-lg">{% if ts.add_form.has_guests %}Add table{% else %}Add my table{% endif %}</button>
+    <button type="submit" class="btn btn-primary btn-lg">{% if ts.add_form.has_others %}Add table{% else %}Add my table{% endif %}</button>
   </form>
   {% include "components/card_close.html" %}
 {% endif %}

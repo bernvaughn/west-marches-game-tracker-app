@@ -40,7 +40,7 @@ class NoteForm(forms.Form):
         required=False,
         label="Note for the proposer",
         help_text="Needed to send back.",
-        widget=forms.Textarea(attrs={"rows": 3}),
+        widget=forms.Textarea(attrs={"rows": 2}),
     )
 
 

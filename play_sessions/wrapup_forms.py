@@ -1,5 +1,7 @@
 """One form for the whole wrap-up: attendance, loot, XP, points, recap and map credit."""
 
+from statistics import median
+
 from django import forms
 from django.forms import formset_factory
 
@@ -14,11 +16,58 @@ from play_sessions.services_attendance import active_characters, attendance_rows
 from play_sessions.tables import default_table
 from play_sessions.wrapup import WrapupData
 from player_characters.forms import BaseItemLineFormSet, ItemLineForm
+from player_characters.xp_levels import MAX_LEVEL, XP_THRESHOLDS, level_for_xp
 
 BLANK_ROWS = 2
 MAX_ITEM_ROWS = 20
 NO_ONE_PLAYED = "Tick at least one character who played."
 NOT_MARKED = "No one is marked as played yet. Take attendance first."
+FIX_ROWS = "Fix the marked rows."
+ODD_RATIO = 5
+_COIN_FACTORS = (1000, 100, 10, 1)
+
+
+class RowCoinsField(CoinsField):
+    """Coins for one row. A blank row gives None, so the for-everyone value can apply."""
+
+    def compress(self, data_list):
+        if not data_list or not any(n is not None for n in data_list):
+            return None
+        return super().compress(data_list)
+
+
+class WrapupItemFormSet(BaseItemLineFormSet):
+    """New item rows start at quantity 1. Filled rows keep their own initial."""
+
+    def get_form_kwargs(self, index):
+        kwargs = super().get_form_kwargs(index)
+        if index is None or index >= self.initial_form_count():
+            kwargs["initial"] = {"quantity": 1}
+        return kwargs
+
+
+def _coins_cp(value):
+    """Copper for a raw coins value: None when blank, an int, or four parts."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, (list, tuple)):
+        parts = [_positive_int(part) for part in value]
+        if all(part is None for part in parts):
+            return None
+        return sum((part or 0) * f for part, f in zip(parts, _COIN_FACTORS, strict=False))
+    return _positive_int(value)
+
+
+def _odd_in_column(amounts):
+    """Indexes of amounts that are at least ODD_RATIO times the median of the others."""
+    odd = []
+    for i, amount in enumerate(amounts):
+        if amount is None or amount <= 0:
+            continue
+        others = [a for j, a in enumerate(amounts) if j != i and a and a > 0]
+        if len(others) >= 2 and amount >= ODD_RATIO * median(others):
+            odd.append(i)
+    return odd
 
 
 def _plural(n, word):
@@ -80,10 +129,15 @@ class WrapupRow:
         self.formset = form.formsets[character.pk]
         self.is_played = bool(self.played.value())
         self.not_yes = False
+        level = character.level or level_for_xp(character.xp or 0)
+        self.two_level_xp = (
+            XP_THRESHOLDS[level + 2] - (character.xp or 0) if level + 2 <= MAX_LEVEL else None
+        )
 
 
 class WrapupForm(forms.Form):
     xp_all = forms.IntegerField(min_value=0, required=False, label="XP for everyone who played")
+    coins_all = CoinsField(required=False, label="Coins for everyone who played")
     recap = forms.CharField(widget=forms.Textarea(attrs={"rows": 5}), required=False)
 
     def __init__(self, data=None, *, session, club, parcel=None, table=None, include_ids=None):
@@ -119,7 +173,7 @@ class WrapupForm(forms.Form):
         items = Item.objects.for_club(club).filter(retired=False)
         factory = formset_factory(
             ItemLineForm,
-            formset=BaseItemLineFormSet,
+            formset=WrapupItemFormSet,
             extra=BLANK_ROWS,
             max_num=MAX_ITEM_ROWS,
             validate_max=True,
@@ -157,7 +211,7 @@ class WrapupForm(forms.Form):
         self.fields[f"c{pk}-played"] = forms.BooleanField(
             required=False, initial=checked, label="Played"
         )
-        self.fields[f"c{pk}-coins"] = CoinsField(
+        self.fields[f"c{pk}-coins"] = RowCoinsField(
             required=False, initial=self.prefill["coins"] if self.prefill else None, label="Coins"
         )
         self.fields[f"c{pk}-xp"] = forms.IntegerField(min_value=0, required=False, label="XP")
@@ -240,49 +294,62 @@ class WrapupForm(forms.Form):
             self.add_error(None, NOT_MARKED)
         elif not any(cleaned.get(f"c{pk}-played") for pk in self.characters):
             self.add_error(None, NO_ONE_PLAYED)
-        for pk, formset in self.formsets.items():
-            if not formset.is_valid():
-                name = self.characters[pk].name
-                messages = list(formset.non_form_errors())
-                for sub in formset.forms:
-                    messages.extend(sub.non_field_errors())
-                    for errs in sub.errors.values():
-                        messages.extend(errs)
-                detail = " ".join(messages) or "Check the items."
-                self.add_error(None, f"{name}: {detail}")
+        if any(not formset.is_valid() for formset in self.formsets.values()):
+            self.add_error(None, FIX_ROWS)
         return cleaned
 
     @property
     def played_count(self):
         return sum(1 for row in self.rows if row.is_played)
 
-    def give_text(self):
-        """The 'This will give' sentence for the current (initial or posted) values."""
+    def _effective(self):
+        """One record per played row: XP, copper and points after the for-everyone fallback."""
         xp_all = _positive_int(self["xp_all"].value())
         points_all = _positive_int(self["points_all"].value()) if self.points_on else None
-        xp, points, loot = [], [], 0
+        coins_all = _coins_cp(self["coins_all"].value())
+        out = []
         for row in self.rows:
             if not row.is_played:
                 continue
-            amount = _positive_int(row.xp.value())
-            amount = xp_all if amount is None else amount
-            if amount and amount > 0:
-                xp.append(amount)
+            xp = _positive_int(row.xp.value())
+            xp = xp_all if xp is None else xp
+            points = None
             if row.points:
-                amount = _positive_int(row.points.value())
-                amount = points_all if amount is None else amount
-                if amount and amount > 0:
-                    points.append(amount)
-            coins = row.coins.value()
-            if isinstance(coins, (list, tuple)):
-                has_coins = any((_positive_int(c) or 0) > 0 for c in coins)
-            else:
-                has_coins = bool(_positive_int(coins))
-            has_items = any(sub["item"].value() for sub in row.formset.forms)
-            if has_coins or has_items:
+                points = _positive_int(row.points.value())
+                points = points_all if points is None else points
+            coins = _coins_cp(row.coins.value())
+            coins = coins_all if coins is None else coins
+            out.append({"row": row, "xp": xp, "coins": coins, "points": points})
+        return out
+
+    def give_text(self):
+        """The 'This will give' sentence for the current (initial or posted) values."""
+        xp, points, loot = [], [], 0
+        for rec in self._effective():
+            if rec["xp"] and rec["xp"] > 0:
+                xp.append(rec["xp"])
+            if rec["points"] and rec["points"] > 0:
+                points.append(rec["points"])
+            has_items = any(sub["item"].value() for sub in rec["row"].formset.forms)
+            if (rec["coins"] or 0) > 0 or has_items:
                 loot += 1
         places = len(self["locations"].value() or []) if self.map_on else 0
         return give_sentence(xp, points, loot, places)
+
+    def odd_amounts(self):
+        """Soft warnings for amounts far above the rest. They never block a save."""
+        records = self._effective()
+        warnings = []
+        names = [rec["row"].character.name for rec in records]
+        for i in _odd_in_column([rec["xp"] for rec in records]):
+            warnings.append(f"{names[i]} gets much more XP than the others.")
+        for i in _odd_in_column([rec["coins"] for rec in records]):
+            warnings.append(f"{names[i]} gets many more coins than the others.")
+        for rec in records:
+            need = rec["row"].two_level_xp
+            if rec["xp"] and need is not None and rec["xp"] >= need:
+                warnings.append(f"This XP raises {rec['row'].character.name} by 2 or more levels.")
+        return warnings
 
     def wrapup_data(self):
         cleaned = self.cleaned_data
@@ -296,7 +363,9 @@ class WrapupForm(forms.Form):
             if not played:
                 continue
             lines = []
-            coins = cleaned.get(f"c{pk}-coins") or 0
+            coins = cleaned.get(f"c{pk}-coins")
+            if coins is None:
+                coins = cleaned.get("coins_all") or 0
             if coins > 0:
                 lines.append(Line(coins=coins))
             for sub in self.formsets[pk].forms:

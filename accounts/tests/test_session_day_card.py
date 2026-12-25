@@ -79,7 +79,7 @@ def test_other_tables_and_add_my_table(club, game_master, club_admin):
     assert day["mine"] is None
     assert day["add_table_url"] == day["session_url"]
     names = [o["gm_name"] for o in day["others"]]
-    assert "Admin" in names and "" in names
+    assert names == ["Admin"]
     assert {o["state_label"] for o in day["others"]} == {"Draft"}
 
 
@@ -109,3 +109,42 @@ def test_dashboard_guest_gm_sees_card_player_does_not(club, player, character, o
     assert "Session day" not in login(other_player).get(url).content.decode()
     _wrap(table, player)
     assert "Session day" not in login(player).get(url).content.decode()
+
+
+@pytest.mark.story("U1452")
+def test_idle_club_table_not_in_others(club, game_master, club_admin):
+    session = _session(club, 0)
+    SessionTable.objects.create(session=session, gm=club_admin)
+    day = build_session_day(game_master, club, timezone.now())
+    assert [o["gm_name"] for o in day["others"]] == ["Admin"]
+
+
+@pytest.mark.story("U1452")
+def test_lone_club_table_reads_any_gm_can_run_it(club, game_master):
+    session = _session(club, 0)
+    default_table(session)
+    day = build_session_day(game_master, club, timezone.now())
+    assert [o["gm_name"] for o in day["others"]] == ["Any GM can run it"]
+
+
+@pytest.mark.story("U1452")
+def test_own_table_is_mine_and_club_table_last(club, game_master, club_admin, character):
+    session = _session(club, 0)
+    SessionTable.objects.create(session=session, gm=club_admin)
+    mine = SessionTable.objects.create(session=session, gm=game_master)
+    SessionAttendance.objects.create(
+        session=session, character=character, played=True, table=default_table(session)
+    )
+    day = build_session_day(game_master, club, timezone.now())
+    assert day["mine"]["table"] == mine
+    assert [o["gm_name"] for o in day["others"]] == ["Admin", "Any GM can run it"]
+
+
+@pytest.mark.story("U1452")
+def test_fallback_skips_session_with_only_idle_club_table_left(club, game_master):
+    session = _session(club, -24 * 2)
+    real = SessionTable.objects.create(session=session, gm=game_master)
+    default_table(session)
+    assert session_day_session(club, timezone.now()) == session
+    _wrap(real, game_master)
+    assert session_day_session(club, timezone.now()) is None

@@ -92,10 +92,21 @@ _WHILE_ON_TARGETS = frozenset(
 )
 
 EFFECT_FIELDS = frozenset(
-    {"id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition"}
+    {"id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition", "with_save"}
 )
 CHOOSE_FIELDS = frozenset({"count", "from", "same_max"})
-_ORDER = ["id", "target", "key", "choose", "amount", "value", "ability", "cap", "condition"]
+_ORDER = [
+    "id",
+    "target",
+    "key",
+    "choose",
+    "amount",
+    "value",
+    "ability",
+    "cap",
+    "condition",
+    "with_save",
+]
 _ID_RE = re.compile(r"^[a-z0-9]+$")
 
 
@@ -333,7 +344,30 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
             errors.append("Only an ability effect has a cap.")
         elif not _is_int(cap) or not CAP_MIN <= cap <= CAP_MAX:
             errors.append(f"The cap is {CAP_MIN} to {CAP_MAX}.")
+    if "with_save" in effect:
+        errors.extend(_with_save_errors(effect, target, amount, condition))
     return errors
+
+
+def _with_save_errors(effect, target, amount, condition):
+    if effect["with_save"] is not True:
+        return ["The save proficiency flag is true or left out."]
+    choose = effect.get("choose")
+    count = choose.get("count") if isinstance(choose, dict) else None
+    fits = (
+        target is not None
+        and target.key == "ability"
+        and effect.get("key") == "choice"
+        and amount == "fixed"
+        and count == 1
+        and condition == "always"
+    )
+    if fits:
+        return []
+    return [
+        "Save proficiency needs an ability effect with the key choice, the amount fixed, "
+        "a choice of 1 and the condition always."
+    ]
 
 
 def _temp_hp_errors(effect, source_kind, amount, condition):
@@ -591,6 +625,8 @@ def _describe_choice(effect, target, amount, value):
         text = f"{_amount_text(effect, amount, value)} to {count} {noun}"
     if allowed:
         text += " from " + ", ".join(target.key_label(k) for k in allowed)
+    if effect.get("with_save") is True:
+        text += " and proficiency in its save"
     cap = effect.get("cap")
     if cap:
         text += f", max {cap}"

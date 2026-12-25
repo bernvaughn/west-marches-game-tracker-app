@@ -11,7 +11,9 @@ EXPECTED = {
     "Edit": EDIT,
     "Adjust": "Add or remove coins and items, for example loot from a session or a correction.",
     "Consume": "Mark items as lost or used up, based on what happened during the session.",
-    "Hand over": "Give this character to another player.",
+    "Give this character to another member": (
+        "Change which member owns this character. The coins, gear and history go with it."
+    ),
     "History": HISTORY,
     "Print item cards": "Print cards for all items, nine to a page, to bring to the table.",
     "Table sheet": "Print a sheet with empty boxes to track play in pencil.",
