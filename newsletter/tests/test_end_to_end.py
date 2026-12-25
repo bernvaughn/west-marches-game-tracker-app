@@ -306,6 +306,16 @@ def test_reminder_switches_and_release_cutoff(nl_club, nl_gm, settings, set_rele
     eligible = PlaySession.objects.create(
         club=nl_club, title="After release", starts_at=now - timedelta(days=3)
     )
+    earlier = PlaySession.objects.create(
+        club=nl_club, title="Long ago", starts_at=now - timedelta(days=40)
+    )
+    NewsletterIssue.objects.create(
+        club=nl_club,
+        session=earlier,
+        kind=NewsletterIssue.Kind.PRE,
+        status=NewsletterIssue.Status.PUBLISHED,
+        published_at=now - timedelta(days=41),
+    )
     gm = Client()
     gm.force_login(nl_gm.user)
     home = reverse("club_home", args=[nl_club.slug])
