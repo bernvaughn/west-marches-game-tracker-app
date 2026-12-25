@@ -1347,6 +1347,11 @@ Next round: 304
 | U1390 | A new club is created with at most half the queries | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1391 | The Create club button says it is working | [round-278-club-creation-speed.md](round-278-club-creation-speed.md) |
 | U1392 | A dead or archived character cannot sell | [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md) |
+| U1395 | A member can leave a club after a confirm page | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
+| U1396 | The owner and the last club admin cannot leave | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
+| U1397 | A club I left is off Your clubs and the switcher | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
+| U1398 | The club URL says why I have no access | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
+| U1399 | The club admins are told when a member leaves | [round-279-leave-a-club.md](round-279-leave-a-club.md) |
 | U1400 | A club admin sees the characters of people who left | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
 | U1401 | The People page lists only people who left, with an archive button | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
 | U1402 | One confirm archives all of a leaver's characters | [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md) |
@@ -1680,6 +1685,7 @@ Next round: 304
 - [round-278-club-creation-speed.md](round-278-club-creation-speed.md): Round 278: Creating a club is fast (2026-12-24)
 - [round-278-reward-request-routing.md](round-278-reward-request-routing.md): Round 278: A reward request reaches the table's GM (2026-12-24)
 - [round-279-admin-reply-to-a-message.md](round-279-admin-reply-to-a-message.md): Round 279: A club admin replies to a player's message (2026-12-24)
+- [round-279-leave-a-club.md](round-279-leave-a-club.md): Round 279: Leave a club (2026-12-25)
 - [round-279-magic-request-type.md](round-279-magic-request-type.md): Round 279: A magic item request keeps its type (2026-12-24)
 - [round-280-archive-leavers-characters.md](round-280-archive-leavers-characters.md): Round 280: Archive the characters of people who left (2026-12-25)
 - [round-280-dead-characters-stop-selling.md](round-280-dead-characters-stop-selling.md): Round 280: Dead and archived characters stop selling (2026-12-24)
