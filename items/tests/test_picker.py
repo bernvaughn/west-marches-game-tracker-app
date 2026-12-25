@@ -447,3 +447,17 @@ def test_slot_option_form_refuses_second_club_generated_item(club, other_club, i
         container=container,
     )
     assert not form.is_valid()
+
+
+@pytest.mark.story("U1456")
+def test_no_match_tells_a_gm_to_ask_an_admin(login, game_master, club):
+    r = login(game_master).get(url("picker_search", club) + "?q=zzzznothing")
+    assert "Ask a club admin to add it." in visible_text(r)
+
+
+@pytest.mark.story("U1456")
+def test_no_match_does_not_tell_an_admin_to_ask(login, club_admin, club):
+    r = login(club_admin).get(url("picker_search", club) + "?q=zzzznothing")
+    text = visible_text(r)
+    assert "No items match" in text
+    assert "Ask a club admin" not in text

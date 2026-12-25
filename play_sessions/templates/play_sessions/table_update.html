@@ -20,17 +20,27 @@
   {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
   <div class="row g-2 mb-3">
-    <div class="col-12 col-md-6">
+    <div class="col-12 col-md-4">
       <label class="form-label" for="{{ form.xp_all.id_for_label }}">{{ form.xp_all.label }}</label>
       {{ form.xp_all }}{{ form.xp_all.errors }}
     </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label">{{ form.coins_all.label }}</label>
+      {{ form.coins_all }}{{ form.coins_all.errors }}
+    </div>
     {% if form.points_all %}
-    <div class="col-12 col-md-6">
+    <div class="col-12 col-md-4">
       <label class="form-label" for="{{ form.points_all.id_for_label }}">{{ form.points_all.label }}</label>
       {{ form.points_all }}{{ form.points_all.errors }}
     </div>
     {% endif %}
   </div>
+
+  {% if form.odd_amounts %}
+  <div class="alert alert-warning" role="status">
+    <ul class="mb-0">{% for sentence in form.odd_amounts %}<li>{{ sentence }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
 
   {% if skipped %}
   <div class="alert alert-warning" role="alert">
@@ -90,15 +100,14 @@
   </div>
   {% endif %}
 
-  <div class="mb-3">
-    <label class="form-label" for="{{ note_form.note.id_for_label }}">{{ note_form.note.label }}</label>
-    {{ note_form.note }}{{ note_form.note.errors }}
-    <div class="form-text">{{ note_form.note.help_text }}</div>
-  </div>
-
   <div class="alert alert-info" aria-live="polite">{{ give_text }}</div>
 
   {% include "components/save_bar_open.html" %}
+    <div class="wm-save-bar-note">
+      <label class="form-label mb-1" for="{{ note_form.note.id_for_label }}">{{ note_form.note.label }}</label>
+      {{ note_form.note }}{{ note_form.note.errors }}
+      <div class="form-text d-none d-sm-block">{{ note_form.note.help_text }}</div>
+    </div>
     <button class="btn btn-primary" type="submit" name="action" value="approve" data-wm-short="Approve">Approve and apply</button>
     <button class="btn btn-outline-secondary" type="submit" name="action" value="send_back">Send back</button>
     <button class="btn btn-outline-danger" type="submit" name="action" value="reject">Reject</button>

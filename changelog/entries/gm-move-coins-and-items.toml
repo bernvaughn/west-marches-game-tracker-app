@@ -1,0 +1,3 @@
+summary = "Game masters can move coins and items from one character to another in one form. On a dead character the same form passes its things on or removes them."
+audience = "gm"
+stories = ["U1458"]

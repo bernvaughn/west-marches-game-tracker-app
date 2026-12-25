@@ -46,7 +46,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 
 from accounts.mixins import ClubScopedMixin, PermissionMixin
-from accounts.permissions import admin_or_gm_required
+from accounts.permissions import admin_or_gm_required, is_club_admin
 from accounts.plan_limits import LimitReached
 
 from ..enchanting import (
@@ -92,6 +92,7 @@ class PickerSearchView(ClubScopedMixin, PermissionMixin, View):
             "query": query,
             "include_retired": include_retired,
             "multi": multi,
+            "ask_admin": not is_club_admin(request.user, request.club),
         }
         return render(request, "items/_picker_results.html", context)
 
