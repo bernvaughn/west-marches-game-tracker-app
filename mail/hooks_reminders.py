@@ -82,6 +82,10 @@ def _send_session_notices(sender, instance, created, **kwargs):
     if not old_cancelled and instance.cancelled:
         _send_cancel_notices(instance)
 
+    # Cancelled: True -> False
+    elif old_cancelled and not instance.cancelled:
+        _send_back_on_notices(instance)
+
     # Changed start time (not cancelled)
     elif (
         not instance.cancelled and old_starts_at is not None and instance.starts_at != old_starts_at
@@ -97,7 +101,7 @@ def _send_session_notices(sender, instance, created, **kwargs):
             return
         _send_change_notices(instance, old_starts_at, instance.starts_at)
 
-    # No notice on un-cancel or non-time changes
+    # No notice on non-time changes
 
 
 def change_notice_skipped(session) -> bool:
@@ -158,6 +162,48 @@ def _send_cancel_notices(session):
                 key=cancel_key,
                 user=user,
             )
+
+
+def _send_back_on_notices(session):
+    """Email the people who got the cancel email that the session is back on.
+
+    Deletes the session's cancel records, so a later cancel emails again.
+    """
+    from accounts.models import Membership
+    from mail.builders_sessions import build_back_on
+    from mail.models import EmailMessage, EmailPreference, NoticeSent
+    from mail.reminders import _is_opted_out, _is_suppressed
+    from mail.service import queue_email
+
+    club = session.club
+    sent = NoticeSent.objects.filter(kind=NoticeSent.Kind.CANCEL, key=f"{session.id}")
+    user_ids = list(sent.values_list("user_id", flat=True))
+    memberships = (
+        Membership.objects.current()
+        .filter(club=club, user_id__in=user_ids)
+        .distinct()
+        .select_related("user")
+    )
+
+    subject, text, html = build_back_on(club, session)
+
+    for membership in memberships:
+        if _is_opted_out(membership, EmailPreference.Kind.NOTICE):
+            continue
+        user = membership.user
+        if _is_suppressed(user.email):
+            continue
+        queue_email(
+            kind=EmailMessage.Kind.CHANGE,
+            to=user.email,
+            club=club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=user,
+        )
+
+    sent.delete()
 
 
 def _send_change_notices(session, old_start, new_start):

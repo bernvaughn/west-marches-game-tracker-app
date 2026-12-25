@@ -1,0 +1,13 @@
+{% autoescape off %}
+{% load play_sessions_tags %}
+{{ session.title }} on {{ date_str }} at {{ local_start|session_time:club }} is back on. It was canceled by mistake or is planned again.
+
+Date: {{ date_str }} at {{ local_start|session_time:club }}{% if local_end %} - {{ local_end|session_time:club }}{% endif %}
+
+{% if location %}Location: {{ location }}
+
+{% endif %}---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}
