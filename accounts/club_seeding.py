@@ -6,7 +6,9 @@ tests can monkeypatch ``accounts.club_seeding.<name>``.
 
 from character_options.services import seed_default_options
 from character_options.srd_seed import seed_srd_features
+from items.enchanting import generated_sync_paused
 from items.enchantment_seed import seed_club_enchantments
+from items.models import Item
 from items.srd_armor import seed_srd_armor
 from items.srd_tags import tag_srd_items
 from items.srd_weapons import seed_srd_weapons
@@ -60,6 +62,13 @@ def seed_new_club(club) -> dict:
                  "item_armor": <ArmorSeedResult>,
                  "item_weapons": <WeaponSeedResult>}``.
     """
+    if Item.objects.filter(club=club, base_item__isnull=False).exists():
+        return _seed_all(club)
+    with generated_sync_paused():
+        return _seed_all(club)
+
+
+def _seed_all(club) -> dict:
     copy_default_xp_table(club)
     options = seed_default_options(club)
     srd_features = seed_srd_features(club)

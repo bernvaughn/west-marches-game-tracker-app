@@ -2,17 +2,17 @@
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import (
-    password_validators_help_text_html,
-    validate_password,
-)
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
-from accounts.passwords import save_password_history
+from accounts.passwords import (
+    check_password_rules,
+    password_rules,
+    rules_failed_message,
+    save_password_history,
+)
 from accounts.signals import EMAIL_RESET, send_password_set
 from mail.sessions import end_all_sessions
 from mail.sign_in_links import (
@@ -82,7 +82,7 @@ def reset_password(request, token):
     if request.method == "GET":
         ctx = {
             "valid": True,
-            "password_rules": password_validators_help_text_html(),
+            "rules": password_rules()[0],
             "token": token,
         }
         response = render(request, "mail/reset_password.html", ctx)
@@ -93,28 +93,19 @@ def reset_password(request, token):
     password = request.POST.get("password", "")
     confirm = request.POST.get("confirm", "")
 
+    # Check the rules on every submit, so one try reports every problem.
+    rules, other_messages, rules_failed = check_password_rules(password, peeked.user)
+    problems = []
+    if rules_failed or other_messages:
+        problems.append(rules_failed_message(other_messages))
     if password != confirm:
+        problems.append("Passwords do not match.")
+    if problems:
         ctx = {
             "valid": True,
-            "password_rules": password_validators_help_text_html(),
+            "rules": rules,
             "token": token,
-            "error": "Passwords do not match.",
-        }
-        response = render(request, "mail/reset_password.html", ctx)
-        add_never_cache_headers(response)
-        return response
-
-    # Validate password using all configured validators
-    try:
-        validate_password(password, peeked.user)
-    except ValidationError as e:
-        # Deduplicate messages while preserving order
-        error = " ".join(dict.fromkeys(e.messages))
-        ctx = {
-            "valid": True,
-            "password_rules": password_validators_help_text_html(),
-            "token": token,
-            "error": error,
+            "error": " ".join(problems),
         }
         response = render(request, "mail/reset_password.html", ctx)
         add_never_cache_headers(response)

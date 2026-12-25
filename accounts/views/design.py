@@ -12,6 +12,7 @@ from core.sorting import sort_from_request
 from ledger.coins import CoinsField
 
 from ..design_tokens import token_groups
+from ..passwords import password_rules
 from ..permissions import site_admin_required
 
 _DECK_SAMPLE = [
@@ -42,6 +43,14 @@ class DemoForm(forms.Form):
 
 class CoinDemoForm(forms.Form):
     price = CoinsField(required=False, initial=5025)
+
+
+def _demo_rules():
+    """Sample rules: the first is met, the second is not met, the rest show text only."""
+    rules = password_rules()[0][:4]
+    rules[0]["met"] = True
+    rules[1]["met"] = False
+    return rules
 
 
 def _demoted_sample(template, context):
@@ -85,6 +94,7 @@ def design_reference(request):
         "groups": token_groups(),
         "panel_tabs": panel_tabs,
         "coin_form": CoinDemoForm(),
+        "demo_rules": _demo_rules(),
         "sample_date": datetime.date(2026, 11, 13),
         "form": form,
         "characters": ["Alice the Bold", "Bram Stonefoot", "Cinder"],
