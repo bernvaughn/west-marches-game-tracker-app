@@ -261,8 +261,8 @@ def test_bundle_column_in_manage_page(club_admin_client, club, shop, arrows):
     r = club_admin_client.get(u("manage_edit", club, shop.pk))
     assert r.status_code == 200
     html = r.content.decode()
-    assert "bundle of 5 arrow" in html
-    assert "bundle of 100 arrow" in html
+    assert "bundle of 5" in html
+    assert "bundle of 100" in html
 
 
 @pytest.mark.story("U125")

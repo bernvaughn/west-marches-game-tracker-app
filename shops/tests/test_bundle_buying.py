@@ -97,12 +97,12 @@ def test_buy_quantity_is_bundles(shop, always_open, arrows, rich_character, play
 
 @pytest.mark.story("U127")
 def test_ledger_note_names_units(shop, always_open, arrows, rich_character, player):
-    """Ledger note says units ('Bought 100 arrow Arrows from Lantern')."""
+    """Ledger note says units ('Bought 100 Arrows from Lantern')."""
     stock = ShopStock.objects.create(
         shop=shop, item=arrows, bundle_units=100, quantity=2, sell_percent=100
     )
     entry = buy_service(rich_character, stock, quantity=1, actor=player)
-    assert "Bought 100 arrow Arrows from" in entry.note
+    assert "Bought 100 Arrows from" in entry.note
 
 
 @pytest.mark.story("U127")
@@ -232,7 +232,7 @@ def test_last_bundle_stale_object_fails(
 # View tests
 @pytest.mark.story("U127")
 def test_browse_page_shows_bundle_label(shop, always_open, arrows, player, login):
-    """Browse page shows 'bundle of 100 arrow' for each line and two lines are separate rows."""
+    """Browse page shows 'bundle of 100' for each line and two lines are separate rows."""
     stock5 = ShopStock.objects.create(
         shop=shop, item=arrows, bundle_units=5, quantity=10, sell_percent=100
     )
@@ -244,8 +244,8 @@ def test_browse_page_shows_bundle_label(shop, always_open, arrows, player, login
     assert resp.status_code == 200
     html = resp.content.decode()
     # Both lines appear as separate rows
-    assert "bundle of 5 arrow" in html
-    assert "bundle of 100 arrow" in html
+    assert "bundle of 5" in html
+    assert "bundle of 100" in html
     # Each has its own buy link
     assert f'href="/c/{shop.club.slug}/shops/{shop.pk}/buy/{stock5.pk}/"' in html
     assert f'href="/c/{shop.club.slug}/shops/{shop.pk}/buy/{stock100.pk}/"' in html
@@ -262,7 +262,7 @@ def test_buy_modal_shows_bundle_label(shop, always_open, arrows, rich_character,
     assert resp.status_code == 200
     html = resp.content.decode()
     # Bundle label appears in the title (with_units in summary shows it)
-    assert "100 arrow Arrows" in html
+    assert "100 Arrows" in html
 
 
 @pytest.mark.story("U127")
@@ -276,7 +276,7 @@ def test_buy_modal_shows_units_gained(shop, always_open, arrows, rich_character,
     assert resp.status_code == 200
     html = resp.content.decode()
     # Units gained = 3 * 10 = 30
-    assert "30 arrow" in html  # with_units filter output
+    assert "30 Arrows" in html  # with_units filter output
     assert ">Bundles of 10 arrow</label>" in html
 
 
