@@ -9,6 +9,8 @@ New date: {{ new_date_str }} at {{ local_new_start|session_time:club }}{% if loc
 
 {% endif %}If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.
 
+{{ extra_text }}
+
 ---
 {% for line in footer_lines %}
 {{ line }}

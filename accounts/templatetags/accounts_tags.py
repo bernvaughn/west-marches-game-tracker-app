@@ -4,6 +4,7 @@ from django import template
 from django.utils.safestring import mark_safe
 
 from ..features import FEATURE_KEYS
+from ..names import person_label as _person_label
 from ..permissions import (
     _membership,
     can_reset_password,
@@ -22,6 +23,13 @@ from ..permissions import (
 )
 
 register = template.Library()
+
+
+@register.simple_tag
+def person_label(user, show_email=False):
+    """The name to show for a person. The caller says whether the viewer may see emails."""
+    return _person_label(user, bool(show_email))
+
 
 _FLASH_KEY = "wm_flash_slot"
 _FLASH_TEMPLATE = "components/messages.html"
