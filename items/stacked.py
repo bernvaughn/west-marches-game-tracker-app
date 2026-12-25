@@ -9,8 +9,10 @@ that ``value_units`` units cover; for normal items ``value_units`` is 1.
 Decisions made without the owner, recorded here so slice owners can rely on
 them:
 
-- Unit names are never pluralised, so ``bundle_label`` says "bundle of 100
-  arrow" (the spec example shows "arrows"; flagged to the owner).
+- Unit names are never pluralised, so ``bundle_label`` says "bundle of 10
+  sheet" for Parchment. When a word of the item name starts with the unit
+  name (ignoring case), the labels leave the unit out: "105 Arrows",
+  "10 Spikes, Iron", "bundle of 100".
 - A 0 cp sale is refused by the slices; ``sale_price`` itself returns 0 with
   no minimum (no 1 cp floor).
 - ``bundle_price`` uses ceil with no 1 cp minimum; ``percent_price`` for
@@ -25,6 +27,7 @@ its static methods (``sale_price``, ``bundle_price``, ``unit_label``,
 ``bundle_label``).
 """
 
+import re
 from numbers import Integral
 
 
@@ -70,14 +73,23 @@ def sale_price(item, units, buy_percent):
     return (v * units * buy_percent) // (100 * vu)
 
 
+def _name_has_unit(item):
+    """True when a word of the item name starts with the unit name (any case)."""
+    unit = (item.unit_name or "").strip()
+    return bool(unit) and re.search(rf"\b{re.escape(unit)}", item.name, re.I) is not None
+
+
 def unit_label(item, qty):
     """Label for a quantity of an item.
 
-    Stacked: "40 ft Rope". Normal: "3 × Rope".
+    Stacked: "40 ft Rope", or "20 Arrows" when the name already holds the
+    unit. Normal: "3 × Rope".
     """
     if not isinstance(qty, Integral) or isinstance(qty, bool) or qty < 1:
         raise ValueError("qty must be a positive integer")
     if item.is_stacked:
+        if _name_has_unit(item):
+            return f"{qty} {item.name}"
         return f"{qty} {item.unit_name} {item.name}"
     return f"{qty} × {item.name}"
 
@@ -85,10 +97,13 @@ def unit_label(item, qty):
 def bundle_label(item, bundle_units):
     """Label for a shop bundle line.
 
-    Stacked: "bundle of 100 arrow" (unit name never pluralised).
+    Stacked: "bundle of 10 sheet" (unit name never pluralised), or
+    "bundle of 100" when the item name already holds the unit.
     Non-stacked: the item name (bundle_units is 1 for non-stacked items).
     """
     _require_positive(bundle_units, "bundle_units")
     if item.is_stacked:
+        if _name_has_unit(item):
+            return f"bundle of {bundle_units}"
         return f"bundle of {bundle_units} {item.unit_name}"
     return item.name
