@@ -63,6 +63,7 @@
   </dl>
   {% if block.empty_reason %}{% include "components/alert.html" with level="info" text=block.empty_reason %}{% endif %}
   {% if block.list_note %}<p class="small text-muted">{{ block.list_note }}.</p>{% endif %}
+  {% if block.spellbook_note %}<p class="small text-muted">This site tracks your prepared spells. Keep your spellbook in Notes.</p>{% endif %}
   {% if block.granted %}
   <h3 class="wm-sheet-subtitle">Always prepared: {{ block.granted|length }}</h3>
   <p class="small text-muted">These do not count against your prepared spells.</p>
