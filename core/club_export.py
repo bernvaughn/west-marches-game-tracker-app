@@ -139,6 +139,7 @@ POLICY = {
     "accounts.JoinRequest": Export(),
     "accounts.Membership": Export(),
     "accounts.Message": Export(),
+    "accounts.HintDismissal": Export(),
     "accounts.NavPin": Export(),
     "achievements.AchievementState": Export(),
     "achievements.CharacterAchievement": Export(),

@@ -1258,6 +1258,11 @@ Next round: 279
 | U1135 | The proposer reads their own proposed change and hears the decision | [round-233-proposer-reads-own-change.md](round-233-proposer-reads-own-change.md) |
 | U1136 | A stall does not list items that cannot be sold | [round-234-stall-item-rules.md](round-234-stall-item-rules.md) |
 | U1137 | A club admin approves a proposed quest from a readable preview | [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md) |
+| U1250 | A member hides a hint and it stays hidden for them | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1251 | A hint can be hidden for one character only | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1252 | A member cannot hide a hint for another member's character | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1253 | The Dismiss control works with and without JavaScript | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
+| U1254 | A later story reads many dismissals in one query | [round-250-hint-dismissal.md](round-250-hint-dismissal.md) |
 | U1270 | A GM sets or clears a per-week limit on an action | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
 | U1271 | A character at the limit cannot start again this club week | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
 | U1272 | The card shows how many starts are left | [round-254-per-week-limit.md](round-254-per-week-limit.md) |
@@ -1532,6 +1537,7 @@ Next round: 279
 - [round-234-stall-item-rules.md](round-234-stall-item-rules.md): Round 234: Stalls refuse items that cannot be sold (2026-12-24)
 - [round-235-quest-approval-preview.md](round-235-quest-approval-preview.md): Round 235: Approve a proposed quest from a readable preview (2026-12-24)
 - [round-236-level-up-run.md](round-236-level-up-run.md): Round 236: A level-up runs as one sequence of pages (2026-12-24)
+- [round-250-hint-dismissal.md](round-250-hint-dismissal.md): Round 250: Players can hide a dashboard hint (2026-12-25)
 - [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)

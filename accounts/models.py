@@ -408,6 +408,45 @@ class NavPin(models.Model):
         return f"{self.membership_id} pinned {self.url_name}"
 
 
+class HintDismissal(models.Model):
+    """A member hid one dashboard hint, for themselves or for one character."""
+
+    club_path = "club"
+
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="hint_dismissals")
+    membership = models.ForeignKey(
+        Membership, on_delete=models.CASCADE, related_name="hint_dismissals"
+    )
+    character = models.ForeignKey(
+        "player_characters.Character",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="hint_dismissals",
+    )
+    key = models.CharField(max_length=64)
+    dismissed_at = models.DateTimeField(default=timezone.now, db_default=Now())
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["membership", "character", "key"],
+                condition=models.Q(character__isnull=False),
+                name="accounts_hint_unique_character",
+            ),
+            models.UniqueConstraint(
+                fields=["membership", "key"],
+                condition=models.Q(character__isnull=True),
+                name="accounts_hint_unique_member",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.membership_id} hid {self.key}"
+
+
 class WhitelistEntry(models.Model):
     club_path = "club"
 
