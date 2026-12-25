@@ -108,6 +108,7 @@ def shared_context(request, club, character, *, can_view, is_admin, is_gm, templ
             and feature_enabled(character.club, "shops")
             and not sell_block_reason(character)
         ),
+        "shop_block_reason": sell_block_reason(character),
         "can_handover": is_admin,
         "show_starting_animation": request.GET.get("starting_equipment") == "1",
         "can_request_starting_equipment": is_owner or is_admin or is_gm,
