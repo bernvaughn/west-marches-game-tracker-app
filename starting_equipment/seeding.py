@@ -7,7 +7,6 @@ programmatically (e.g., during club creation).
 
 from dataclasses import dataclass
 
-from django.core.exceptions import MultipleObjectsReturned
 from django.db import transaction
 
 from accounts.models import Club
@@ -540,55 +539,67 @@ def _create_items(club: Club) -> int:
         specs.update(coin_fields)
         item_specs[bag.name] = specs
 
-    # Create items
-    created_count = 0
-    for name, specs in item_specs.items():
-        try:
-            item, created = Item.objects.get_or_create(
-                club=club,
-                name=name,
-                defaults=specs,
-            )
-        except MultipleObjectsReturned as err:
+    # Create items. One read finds the rows that exist; the missing ones go in together.
+    rows_by_name: dict[str, list[Item]] = {}
+    for row in Item.objects.filter(club=club, name__in=list(item_specs)):
+        rows_by_name.setdefault(row.name, []).append(row)
+    for name, rows in rows_by_name.items():
+        if len(rows) > 1:
             raise StartingEquipmentSeedError(
                 f"Multiple items named '{name}' exist for club {club}. "
                 "Please resolve duplicates in the admin before seeding."
-            ) from err
-        if created:
-            created_count += 1
-        else:
-            # Never overwrite weights the admin set on an existing row.
-            updated = []
-            if name in STACKED_AMMO_SPECS and not item.srd_edited:
-                _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
-                if not item.is_stacked:
-                    item.is_stacked = True
-                    updated.append("is_stacked")
-                if not item.unit_name:
-                    item.unit_name = unit_name
-                    updated.append("unit_name")
-                if item.value_units != value_units:
-                    item.value_units = value_units
-                    updated.append("value_units")
-            if updated:
-                item.save(update_fields=updated)
+            )
+    missing = [
+        Item(club=club, name=name, **specs)
+        for name, specs in item_specs.items()
+        if name not in rows_by_name
+    ]
+    Item.objects.bulk_create(missing)
+    created_count = len(missing)
+    for name, rows in rows_by_name.items():
+        item = rows[0]
+        # Never overwrite weights the admin set on an existing row.
+        updated = []
+        if name in STACKED_AMMO_SPECS and not item.srd_edited:
+            _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
+            if not item.is_stacked:
+                item.is_stacked = True
+                updated.append("is_stacked")
+            if not item.unit_name:
+                item.unit_name = unit_name
+                updated.append("unit_name")
+            if item.value_units != value_units:
+                item.value_units = value_units
+                updated.append("value_units")
+        if updated:
+            item.save(update_fields=updated)
 
     return created_count
 
 
-def _get_item(club: Club, name: str) -> Item:
-    """Get item by name, raise if not found."""
-    try:
-        return Item.objects.for_club(club).get(name=name)
-    except Item.DoesNotExist as err:
+def _item_map(club: Club) -> dict[str, list[Item]]:
+    """The club's items by exact name, read in one query."""
+    by_name: dict[str, list[Item]] = {}
+    for item in Item.objects.for_club(club):
+        by_name.setdefault(item.name, []).append(item)
+    return by_name
+
+
+def _get_item(club: Club, name: str, items: dict[str, list[Item]] | None = None) -> Item:
+    """Get item by name, raise if not found. ``items`` is a map from ``_item_map``."""
+    if items is None:
+        items = _item_map(club)
+    rows = items.get(name, [])
+    if not rows:
         raise StartingEquipmentSeedError(
             f"Item '{name}' not found for club {club}. Run without --force first to create items."
-        ) from err
-    except MultipleObjectsReturned as err:
+        )
+    if len(rows) > 1:
         raise StartingEquipmentSeedError(
             f"Multiple items named '{name}' exist for club {club}. "
             "Please resolve duplicates in the admin before seeding."
-        ) from err
+        )
+    return rows[0]
 
 
 def _split_group(choice_group: str) -> tuple[str, str]:
@@ -614,12 +625,18 @@ def kit_line_tuples(data: dict) -> list[tuple]:
     return rows
 
 
-def _desired_lines(club, data: dict) -> list[tuple]:
+def _desired_lines(club, data: dict, items: dict[str, list[Item]]) -> list[tuple]:
     """Like ``kit_line_tuples`` with the item name replaced by the club's item id."""
-    return [(_get_item(club, row[0]).pk, *row[1:]) for row in kit_line_tuples(data)]
+    return [(_get_item(club, row[0], items).pk, *row[1:]) for row in kit_line_tuples(data)]
 
 
-def _sync_lines(line_model, entry_field: str, entry, data: dict) -> None:
+def _sync_lines(
+    line_model,
+    entry_field: str,
+    entry,
+    data: dict,
+    items: dict[str, list[Item]] | None = None,
+) -> None:
     """Make the lines of `entry` match the kit `data` exactly, in order.
 
     The claim grants the first option (lowest line id) of each choice group, so line
@@ -631,7 +648,8 @@ def _sync_lines(line_model, entry_field: str, entry, data: dict) -> None:
 
     Callers only reach this for a new template or a forced run.
     """
-    desired = _desired_lines(entry.template.club, data)
+    club = entry.template.club
+    desired = _desired_lines(club, data, items if items is not None else _item_map(club))
     existing = list(line_model.objects.filter(**{entry_field: entry}).order_by("id"))
 
     def shape(row):
@@ -669,7 +687,10 @@ def _gold_option(data: dict) -> int | None:
 
 
 def _create_class_entries(
-    template: StartingEquipmentTemplate, class_equipment: dict, force: bool
+    template: StartingEquipmentTemplate,
+    class_equipment: dict,
+    force: bool,
+    items: dict[str, list[Item]],
 ) -> tuple[int, int]:
     """Create StartingEquipmentClassEntry for each class.
 
@@ -700,13 +721,16 @@ def _create_class_entries(
             updated_count += 1
 
         if created or force:
-            _sync_lines(StartingEquipmentClassLine, "class_entry", entry, class_data)
+            _sync_lines(StartingEquipmentClassLine, "class_entry", entry, class_data, items)
 
     return created_count, updated_count
 
 
 def _create_background_entries(
-    template: StartingEquipmentTemplate, background_equipment: dict, force: bool
+    template: StartingEquipmentTemplate,
+    background_equipment: dict,
+    force: bool,
+    items: dict[str, list[Item]],
 ) -> tuple[int, int]:
     """Create StartingEquipmentBackgroundEntry for each background.
 
@@ -735,22 +759,41 @@ def _create_background_entries(
             updated_count += 1
 
         if created or force:
-            _sync_lines(StartingEquipmentBackgroundLine, "background_entry", entry, bg_data)
+            _sync_lines(StartingEquipmentBackgroundLine, "background_entry", entry, bg_data, items)
 
     return created_count, updated_count
 
 
-def _create_level_coins(template: StartingEquipmentTemplate, force: bool) -> tuple[int, int]:
+def _create_level_coins(
+    template: StartingEquipmentTemplate,
+    force: bool,
+    items: dict[str, list[Item]],
+    fresh: bool = False,
+) -> tuple[int, int]:
     """Create StartingEquipmentLevelCoins for levels 2-20.
+
+    ``fresh`` means the template is new and empty: insert all rows at once.
 
     Returns (created_count, updated_count).
     """
     created_count = 0
     updated_count = 0
 
+    if fresh:
+        StartingEquipmentLevelCoins.objects.bulk_create(
+            StartingEquipmentLevelCoins(
+                template=template,
+                level=level,
+                coins_cp=0,
+                coin_bag=_get_item(template.club, bag_for_level(level).name, items),
+            )
+            for level in range(2, 21)
+        )
+        return 19, 0
+
     for level in range(2, 21):
         bag = bag_for_level(level)
-        bag_item = _get_item(template.club, bag.name)
+        bag_item = _get_item(template.club, bag.name, items)
         lc, created = StartingEquipmentLevelCoins.objects.get_or_create(
             template=template,
             level=level,
@@ -767,13 +810,30 @@ def _create_level_coins(template: StartingEquipmentTemplate, force: bool) -> tup
     return created_count, updated_count
 
 
-def _create_magic_entitlements(template: StartingEquipmentTemplate, force: bool) -> tuple[int, int]:
+def _create_magic_entitlements(
+    template: StartingEquipmentTemplate, force: bool, fresh: bool = False
+) -> tuple[int, int]:
     """Create MagicEntitlement rows from DMG_MAGIC_TABLE.
+
+    ``fresh`` means the template is new and empty: insert all rows at once.
 
     Returns (created_count, updated_count).
     """
     created_count = 0
     updated_count = 0
+
+    if fresh:
+        MagicEntitlement.objects.bulk_create(
+            MagicEntitlement(
+                template=template,
+                min_level=min_level,
+                max_level=max_level,
+                rarity=rarity.value,
+                count=count,
+            )
+            for min_level, max_level, rarity, count in DMG_MAGIC_TABLE
+        )
+        return len(DMG_MAGIC_TABLE), 0
 
     for min_level, max_level, rarity, count in DMG_MAGIC_TABLE:
         ent, created = MagicEntitlement.objects.get_or_create(
@@ -813,29 +873,33 @@ def seed_template_contents(
     background_data: dict,
     force: bool = False,
     summary: SeedSummary | None = None,
+    fresh: bool = False,
 ) -> SeedSummary:
     """Fill a template with class and background kits, level coins and magic entitlements.
 
     Items must exist already (see `ensure_seed_items`). Entries and rows that exist
     are left alone unless `force` is True.
+    `fresh` says the template was just created, so its level coins and magic
+    entitlements are inserted in bulk.
     """
     summary = summary or SeedSummary()
+    items = _item_map(template.club)
     (
         summary.class_entries_created,
         summary.class_entries_updated,
-    ) = _create_class_entries(template, class_data, force)
+    ) = _create_class_entries(template, class_data, force, items)
     (
         summary.background_entries_created,
         summary.background_entries_updated,
-    ) = _create_background_entries(template, background_data, force)
+    ) = _create_background_entries(template, background_data, force, items)
     (
         summary.level_coins_created,
         summary.level_coins_updated,
-    ) = _create_level_coins(template, force)
+    ) = _create_level_coins(template, force, items, fresh)
     (
         summary.magic_entitlements_created,
         summary.magic_entitlements_updated,
-    ) = _create_magic_entitlements(template, force)
+    ) = _create_magic_entitlements(template, force, fresh)
     return summary
 
 
@@ -864,6 +928,7 @@ def _seed_one_template(club: Club, name: str, force: bool) -> tuple[SeedSummary,
         background_data=background_data,
         force=force,
         summary=summary,
+        fresh=created and not force,
     )
     return summary, False
 

@@ -85,6 +85,8 @@ def _spin_again(request, res, owner, balance):
         return None
     if not action.plain_entries().exists() or balance < action.cost:
         return None
+    if services.starts_left_this_week(character, action) == 0:
+        return None
     return {
         "cost": action.cost,
         "url": reverse("downtime:spend", args=[request.club.slug, action.pk]),
@@ -244,6 +246,16 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             tree = load_trees(actions, entries_by_outcome)
             tag_ids = held_tag_ids(holdings) if tree.has_tag_gate else None
         block_reason = life.act_block_reason(character)
+        week_counts = services.starts_this_week(character, actions) if character else {}
+        continuing = set()
+        if character and week_counts:
+            continuing = set(
+                AdventureRun.objects.filter(
+                    character=character,
+                    result_id=None,
+                    action_id__in=[a.pk for a in actions if a.pk in week_counts],
+                ).values_list("action_id", flat=True)
+            )
 
         club = request.club
         club_today = local_day(club, timezone.now())
@@ -278,6 +290,12 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
 
             # Determine reason for not being able to take the action
             reason = block_reason
+            left = None
+            if action.pk in week_counts:
+                left = max(action.per_week_limit - week_counts[action.pk], 0)
+            done = left == 0
+            if not reason and done:
+                reason = "Done this week."
             if not reason and balance is not None and balance < action.cost:
                 reason = "Not enough downtime points."
             cards.append(
@@ -285,6 +303,9 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                     "action": action,
                     "rewards": rewards,
                     "reason": reason,
+                    "left_this_week": left,
+                    "done_this_week": done,
+                    "continuing": action.pk in continuing,
                     "awards_summary": awards_summary,
                     "is_adventure": is_adventure,
                     "has_plain": has_plain,
