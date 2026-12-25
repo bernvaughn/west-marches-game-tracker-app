@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -336,13 +337,19 @@ class InviteRow:
     status: str  # invited, joined, expired or declined
     can_resend: bool = False
     can_remove: bool = False
+    email_failed: bool = False
+    show_link_pk: int | None = None
 
     @property
     def status_text(self):
+        if self.email_failed:
+            return "Email failed"
         return self.status.capitalize()
 
     @property
     def badge(self):
+        if self.email_failed:
+            return "declined"
         return {"invited": "pending", "joined": "approved"}.get(self.status, self.status)
 
 
@@ -354,6 +361,33 @@ def _offer_status(offer):
     if offer.status == Status.EXPIRED or offer.is_expired():
         return "expired"
     return "invited"
+
+
+def _welcome_failures(club, users):
+    """Map user id to the newest failed welcome message pk (or None) for users whose
+    newest welcome message failed or bounced. One query."""
+    from mail.models import EmailMessage
+
+    newest = {}
+    messages = (
+        EmailMessage.objects.filter(
+            kind=EmailMessage.Kind.WELCOME,
+            user__in=users,
+        )
+        .filter(Q(club=club) | Q(club__isnull=True))
+        .order_by("-created", "-pk")
+        .values_list("pk", "user_id", "club_id", "status")
+    )
+    failed_states = (EmailMessage.Status.FAILED, EmailMessage.Status.BOUNCED)
+    result = {}
+    for pk, user_id, club_id, status in messages:
+        if user_id not in newest:
+            newest[user_id] = status in failed_states
+            if newest[user_id]:
+                result[user_id] = None
+        if status in failed_states and club_id == club.pk and result.get(user_id, 0) is None:
+            result[user_id] = pk
+    return result
 
 
 def invite_rows(club):
@@ -391,14 +425,18 @@ def invite_rows(club):
         .filter(club=club, user__in=users.values())
         .values_list("user_id", flat=True)
     )
+    failed = _welcome_failures(club, [u for u in users.values() if u.last_login is None])
     for entry in entries:
         user = users.get(entry.email.lower())
         if user is None or user.pk not in member_ids:
             continue
         status = "invited" if user.last_login is None else "joined"
         open_ = status == "invited" and user.pk != club.owner_id
-        rows.append(
-            InviteRow("account", entry.pk, entry.email, entry.created, status, open_, open_)
-        )
+        row = InviteRow("account", entry.pk, entry.email, entry.created, status, open_, open_)
+        if status == "invited" and user.pk in failed:
+            row.email_failed = True
+            if user.must_change_password:
+                row.show_link_pk = failed[user.pk]
+        rows.append(row)
     rows.sort(key=lambda r: (-r.invited.timestamp(), r.email.lower()))
     return rows

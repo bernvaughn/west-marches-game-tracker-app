@@ -95,8 +95,8 @@ def test_shop_create_preview_says_colour():
         "agent_access/changes/preview/shop_create.html",
         {"preview": {"color": "red", "open_date": "1 Jan 2026"}},
     )
-    assert "Colour" in html
-    assert "Color<" not in html
+    assert "Color<" in html
+    assert "Colour" not in html
 
 
 @pytest.mark.django_db

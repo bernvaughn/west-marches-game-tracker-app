@@ -354,7 +354,7 @@ def test_header_uses_page_header_and_plus_icon():
 # ---- Rule 8: words (U661) ----
 
 WORDS_ALLOWLIST = {}
-WORDS_RE = re.compile(r"\b(?:log in|log out|logged out|colors?)\b|(?-i:\bGm notes\b)", re.I)
+WORDS_RE = re.compile(r"\b(?:log in|log out|logged out|colours?)\b|(?-i:\bGm notes\b)", re.I)
 VISIBLE_ATTRS = ("title", "aria-label", "placeholder", "alt", "value")
 
 
@@ -440,7 +440,7 @@ BROKEN = [
         '{% include "components/page_header.html" with action_label="New cat" %}',
     ),
     (check_words, "a/templates/a/x.html", "<p>Log in to continue</p>"),
-    (check_words, "a/templates/a/x.html", '<input placeholder="Pick a color">'),
+    (check_words, "a/templates/a/x.html", '<input placeholder="Pick a colour">'),
 ]
 
 
