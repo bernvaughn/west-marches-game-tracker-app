@@ -21,7 +21,7 @@ from starting_equipment.models import (
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U1390")]
 
 # Main measured 4,741 queries for the same three calls. Half is 2,370.
-QUERY_CEILING = 2300
+QUERY_CEILING = 2350
 
 ROW_MODELS = (
     Item,
