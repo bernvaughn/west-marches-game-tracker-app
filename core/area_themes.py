@@ -107,7 +107,7 @@ def contrast_failures(values, site=None):
     for name in SITE_TEXT if site else ():
         colour = site.get(f"--wm-{name}", "")
         if not _HEX.match(colour):
-            failures.append(f"site colour --wm-{name} is not a literal #rrggbb: {colour}")
+            failures.append(f"site color --wm-{name} is not a literal #rrggbb: {colour}")
             continue
         for bg in SITE_BACKGROUNDS:
             ratio = contrast_ratio(colour, values[bg])
