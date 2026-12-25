@@ -244,7 +244,7 @@ def test_message_for_one_table_is_unchanged(login, club, session, game_master, p
     assert "Session wrapped up." in [str(m) for m in resp.context["messages"]]
 
 
-@pytest.mark.story("U1515")
+@pytest.mark.story("U1516")
 def test_guest_form_says_own_character_is_not_rewarded(
     login, club, session, guest_setup, game_master
 ):

@@ -1,0 +1,4 @@
+summary = "A feat effect can raise one chosen ability and give proficiency in the same ability's save, as Resilient does."
+audience = "gm"
+stories = ["U1515"]
+agent_tools = ["propose_feat"]

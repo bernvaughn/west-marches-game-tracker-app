@@ -15,7 +15,7 @@
         {% include "components/badge.html" with status="neutral" text=row.state_label %}
       {% endif %}
     </div>
-    <div class="text-muted">GM: {{ row.gm_name }}</div>
+    <div class="text-muted">{% if row.gm_line %}{{ row.gm_line }}{% else %}GM: {{ row.gm_name }}{% endif %}</div>
     <div class="mb-2">
       {% if row.characters %}{% for c in row.characters %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}No one seated yet{% endif %}
     </div>

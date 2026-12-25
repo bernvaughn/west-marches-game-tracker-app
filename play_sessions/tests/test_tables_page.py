@@ -202,14 +202,42 @@ def test_player_sees_default_with_untabled_seat(
     assert "Club table" in html
 
 
-def test_gm_and_club_admin_see_empty_default(
+@pytest.mark.story("U1452")
+def test_gm_and_club_admin_hide_empty_default(
     club, session, game_master, club_admin, other_gm, login
 ):
     _named_table(session, other_gm, "Crypt")
     for user in (game_master, club_admin):
         html = _detail(login(user), club, session).content.decode()
-        assert "Club table" in html
+        assert "Club table" not in html
         assert "Crypt" in html
+
+
+@pytest.mark.story("U1452")
+def test_own_table_first_and_club_table_last(
+    club, session, game_master, other_gm, character, login
+):
+    _named_table(session, other_gm, "Crypt")
+    _named_table(session, game_master, "Mine")
+    _seat(session, character, tables.default_table(session))
+    html = _detail(login(game_master), club, session).content.decode()
+    assert html.index("Mine") < html.index("Crypt") < html.index("Club table")
+
+
+@pytest.mark.story("U1452")
+def test_club_table_with_seat_reads_any_gm_can_run_it(club, session, game_master, character, login):
+    _named_table(session, game_master, "Crypt")
+    _seat(session, character, tables.default_table(session))
+    html = _detail(login(game_master), club, session).content.decode()
+    assert "Any GM can run it" in html
+    assert "GM: Any GM" not in html
+
+
+@pytest.mark.story("U1452")
+def test_gm_keeps_remove_on_own_empty_table(club, session, game_master, login):
+    table = _named_table(session, game_master, "Crypt")
+    html = _detail(login(game_master), club, session).content.decode()
+    assert _remove_url(club, session, table) in html
 
 
 def test_is_idle_default_true_when_empty_and_other_tables(club, session, game_master):
