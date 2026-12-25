@@ -1,0 +1,3 @@
+summary = "The time zone list now starts with about 30 common zones by name. Every other zone follows under All time zones."
+audience = "admin"
+stories = ["U1425", "U1426", "U1427"]
