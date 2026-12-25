@@ -237,18 +237,31 @@ def mark_dead(character, *, by, died_on=None, note=""):
         if c.is_dead:
             raise LifeError(f"{c.name} is already dead")
 
-    return _apply(
-        character,
-        kind=CharacterStatusChange.Kind.DIED,
-        by=by,
-        note=note,
-        date=died_on,
-        _check=check,
-        clear_junk=True,
-        died_on=died_on,
-        death_note=note,
-        shop_open=False,
-    )
+    with transaction.atomic():
+        change = _apply(
+            character,
+            kind=CharacterStatusChange.Kind.DIED,
+            by=by,
+            note=note,
+            date=died_on,
+            _check=check,
+            clear_junk=True,
+            died_on=died_on,
+            death_note=note,
+            shop_open=False,
+        )
+        if character.owner_id and (by is None or by.pk != character.owner_id):
+            from player_items.notices import notify_decision
+
+            actor = str(by) if by is not None else "A game master"
+            text = (
+                f"{actor} marked {character.name} as dead on {date_format(died_on, 'DATE_FORMAT')}."
+            )
+            if note:
+                text += f" Note: {note.rstrip('.')}."
+            text += f" Coins and gear stay with {character.name} until a game master moves them."
+            notify_decision(character.owner, character, text)
+    return change
 
 
 def undo_death(character, *, by, note=""):

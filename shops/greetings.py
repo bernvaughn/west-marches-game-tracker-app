@@ -37,7 +37,7 @@ BUILT_IN = {
         "You return. Let me show you what is new.",
     ),
     "first": (
-        "Welcome, traveller. Look around.",
+        "Welcome, traveler. Look around.",
         "Come in, come in. {keeper} has wares for every road.",
         "A new face. Welcome to my shop.",
         "Greetings. Take your time and browse.",

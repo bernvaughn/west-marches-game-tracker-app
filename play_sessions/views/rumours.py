@@ -131,14 +131,14 @@ def _form_view(request, club_slug, rumour, saved_message, title):
 @admin_or_gm_required
 def create(request, club_slug):
     return _form_view(
-        request, club_slug, Rumour(club=request.club), "Rumour posted.", "Post a rumour"
+        request, club_slug, Rumour(club=request.club), "Rumor posted.", "Post a rumor"
     )
 
 
 @admin_or_gm_required
 def edit(request, club_slug, pk):
     rumour = club_get_object_or_404(request, Rumour, pk=pk)
-    return _form_view(request, club_slug, rumour, "Rumour saved.", "Edit rumour")
+    return _form_view(request, club_slug, rumour, "Rumor saved.", "Edit rumor")
 
 
 def _set_closed(request, club_slug, pk, closed):

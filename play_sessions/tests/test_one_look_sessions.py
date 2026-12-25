@@ -42,7 +42,7 @@ def test_back_links_use_shared_component(setup):
         (_get(client, "feed_reset_confirm", club.slug), calendar, "Back to Sessions"),
         (_get(client, "recap_edit", club.slug, session.pk), detail, "Back to Moon Hunt"),
         (_get(client, "attendance", club.slug, session.pk), detail, "Back to Moon Hunt"),
-        (_get(client, "rumour_create", club.slug), board, "Back to rumour board"),
+        (_get(client, "rumour_create", club.slug), board, "Back to rumor board"),
     ]
     for html, href, label in cases:
         assert 'class="wm-back-link no-print"' in html

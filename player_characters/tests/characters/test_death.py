@@ -493,6 +493,16 @@ def test_post_error_rerenders_modal_htmx(login, player, character):
     assert "modal-header" in body
 
 
+@pytest.mark.story("U1457")
+def test_death_dialog_says_game_master_moves_coins_and_gear(login, player, character):
+    """The dialog says a game master moves the coins and gear, and offers no selling."""
+    c = login(player)
+    r = c.get(death_url(character.club, character), HTTP_HX_REQUEST="true")
+    body = r.content.decode()
+    assert "until a game master moves them" in body
+    assert "junk" not in body.lower()
+
+
 @pytest.mark.story("U1455")
 def test_post_with_safe_next_goes_there(login, player, character):
     nxt = "/c/x/sessions/1/wrap-up/?table=2"

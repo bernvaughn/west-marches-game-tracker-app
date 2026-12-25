@@ -7,7 +7,7 @@ from character_ac.models import WornItem
 from character_ac.tests.factories import give, make_armor, make_shield, set_method
 from character_build import numbers
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1519")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1520")]
 LABEL = "Wear Chain Mail and Shield"
 
 

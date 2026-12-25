@@ -1,3 +1,3 @@
-summary = "Printed item and loot cards now show a weapon's damage, properties and mastery, and an armour's AC. A card printed for your character also shows your to-hit and damage."
+summary = "Printed item and loot cards now show a weapon's damage, properties and mastery, and an armor's AC. A card printed for your character also shows your to-hit and damage."
 audience = "everyone"
 stories = ["U1038"]
