@@ -68,7 +68,7 @@ def request_new(request, club_slug, pk):
                     ask_loot=ask_loot,
                     source=data["source"].strip(),
                 )
-                messages.success(request, "Request sent to the game masters.")
+                messages.success(request, "Request sent to your game master and the club admins.")
                 return redirect("rewards:character_rewards", club_slug=club.slug, pk=character.pk)
     else:
         form = RequestForm(initial=_initial(request, sessions), **kwargs)

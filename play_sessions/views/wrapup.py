@@ -267,7 +267,7 @@ def wrapup(request, club_slug, pk):
         selected_parcel=parcel_from_query(request),
         award_points=award_points,
         give_text=form.give_text(),
-        wrapup_requests=open_requests(session) if mode == "gm" else [],
+        wrapup_requests=open_requests(session, table) if mode == "gm" else [],
         wrapup_ticked=set(ticked) if request.method == "POST" else None,
     )
     return render(request, "play_sessions/wrapup.html", context)
