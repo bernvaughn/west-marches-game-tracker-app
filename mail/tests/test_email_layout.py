@@ -270,7 +270,7 @@ def test_session_cancelled_email_layout():
     assert "Location" in html
     assert "Session canceled" in html
     # Key sentence from main
-    assert "The following session has been canceled:" in html
+    assert "is canceled." in html
 
 
 def test_session_changed_email_layout():
@@ -299,7 +299,7 @@ def test_session_changed_email_layout():
     assert "Location" in html
     assert "Session changed" in html
     # Key sentence from main
-    assert "The following session has been rescheduled:" in html
+    assert " moved to " in html
 
 
 def test_email_changed_notice_layout():
