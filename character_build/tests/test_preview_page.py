@@ -189,3 +189,18 @@ def test_form_rows_redirect_to_the_canonical_url(seeded, club_admin, login):
 @pytest.mark.django_db
 def test_feature_options_exist(seeded):
     assert OptionFeature.objects.filter(club=seeded).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1090")
+def test_background_with_no_rules_data_is_labelled_and_explained(seeded, club_admin, login):
+    club = seeded
+    guard = Background.objects.get(club=club, name="Guard")
+    acolyte = Background.objects.get(club=club, name="Acolyte")
+    client = login(club_admin)
+    html = _get(client, club, background=guard.pk).content.decode()
+    assert "Guard (no rules data)" in html
+    assert "Acolyte (no rules data)" not in html
+    assert "This background has no rules data here." in html
+    html = _get(client, club, background=acolyte.pk).content.decode()
+    assert "preview-background-note" not in html

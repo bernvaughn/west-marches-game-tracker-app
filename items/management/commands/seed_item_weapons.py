@@ -3,6 +3,7 @@
 Dry run by default: the run happens in one transaction that rolls back unless ``--apply``
 is given. Use ``--club <slug>`` or ``--all``. An item is filled only when all its weapon
 fields are blank and its name matches an SRD name exactly.
+An SRD weapon that no starting kit holds is created when the club has no item of that name.
 Every other matching item is reported as kept. Running it twice changes nothing.
 """
 
@@ -11,6 +12,7 @@ from django.db import transaction
 
 from accounts.models import Club
 from core.catch_up import record_catch_up
+from items.srd_tags import tag_named_items
 from items.srd_weapons import seed_srd_weapons
 
 
@@ -43,13 +45,17 @@ class Command(BaseCommand):
             with transaction.atomic():
                 result = seed_srd_weapons(club)
                 if apply:
+                    tag_named_items(club, result.created)
                     record_catch_up(club, "seed_item_weapons")
                 else:
                     transaction.set_rollback(True)
+            for name in result.created:
+                self.stdout.write(f'  "{name}": created')
             for name in result.filled:
                 self.stdout.write(f'  "{name}": filled')
             for name in result.kept:
                 self.stdout.write(f'  "{name}": kept, weapon data already set')
+            self.stdout.write(f"  Created: {len(result.created)}")
             self.stdout.write(f"  Filled: {len(result.filled)}")
             self.stdout.write(f"  Kept: {len(result.kept)}")
             self.stdout.write(self.style.SUCCESS("Done." if apply else "Dry run done."))

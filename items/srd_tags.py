@@ -13,6 +13,24 @@ from items.tags import seed_club_tags
 
 # Exact seeded item name -> tuple of tag names (all tags are in SRD_TAG_NAMES)
 SRD_ITEM_TAGS: dict[str, tuple[str, ...]] = {
+    # SRD weapons no starting kit holds
+    "Greatclub": ("weapon",),
+    "Light Hammer": ("weapon", "light", "metal"),
+    "Sling": ("weapon",),
+    "Glaive": ("weapon", "martial", "metal"),
+    "Halberd": ("weapon", "martial", "metal"),
+    "Lance": ("weapon", "martial"),
+    "Maul": ("weapon", "martial", "metal"),
+    "Morningstar": ("weapon", "martial", "metal"),
+    "Pike": ("weapon", "martial"),
+    "Trident": ("weapon", "martial", "metal"),
+    "War Pick": ("weapon", "martial", "metal"),
+    "Whip": ("weapon", "martial"),
+    "Blowgun": ("weapon", "martial"),
+    "Hand Crossbow": ("weapon", "martial", "light"),
+    "Heavy Crossbow": ("weapon", "martial"),
+    "Musket": ("weapon", "martial", "metal"),
+    "Pistol": ("weapon", "martial", "metal"),
     # Martial swords: weapon, martial, sword, metal
     "Longsword": ("weapon", "martial", "sword", "metal"),
     "Greatsword": ("weapon", "martial", "sword", "metal"),
@@ -185,3 +203,21 @@ def tag_srd_items(club, only_untagged: bool = True) -> SrdTagResult:
         tags_created=tags_created,
         changes=changes,
     )
+
+
+def tag_named_items(club, names) -> int:
+    """Tag the club's active, untagged items of these SRD names. Return how many were tagged."""
+    seed_club_tags(club)
+    tag_by_lower = {t.name.lower(): t for t in ItemTag.objects.filter(club=club, retired=False)}
+    tagged = 0
+    items = Item.objects.filter(club=club, name__in=list(names), retired=False)
+    for item in items.prefetch_related("tags"):
+        if item.name not in SRD_ITEM_TAGS or item.tags.exists():
+            continue
+        tags = [
+            tag_by_lower[n.lower()] for n in SRD_ITEM_TAGS[item.name] if n.lower() in tag_by_lower
+        ]
+        if tags:
+            item.tags.add(*tags)
+            tagged += 1
+    return tagged
