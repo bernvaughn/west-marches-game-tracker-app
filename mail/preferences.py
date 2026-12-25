@@ -49,6 +49,7 @@ def unsubscribe_link(user, club, kind: str) -> str:
         "cancel": "notice",
         "change": "notice",
         "reward_request": "notice",
+        "join_request": "notice",
         "newsletter": "newsletter",
     }
     pref_kind = pref_kind_map.get(kind, kind)
@@ -83,6 +84,7 @@ def unsubscribe_extra(kind: str):
         "cancel": "notice",
         "change": "notice",
         "reward_request": "notice",
+        "join_request": "notice",
     }
     pref_kind = pref_kind_map.get(kind, kind)
 
@@ -90,6 +92,7 @@ def unsubscribe_extra(kind: str):
     kind_names = {
         "reminder": "session reminders",
         "notice": "session notices",
+        "join_request": "session and club notices",
         "cancel": "session cancellation notices",
         "change": "session change notices",
         "newsletter": "newsletter emails",

@@ -244,6 +244,14 @@ def _join_approved(w):
     return _last("join_approved", w.member.email)
 
 
+def _join_request(w):
+    from accounts.join_confirm import email_admins
+
+    jr = JoinRequest.objects.create(club=w.club, user=w.member)
+    email_admins(_request(), jr)
+    return _last("join_request", w.gm.email)
+
+
 # kind (or kind:variant), builder returning (subject, text, html), can be turned off.
 # "added by part 2": cancel and change get an unsubscribe link in part 2 of the email faults.
 CASES = [
@@ -264,6 +272,7 @@ CASES = [
     ("join_confirm", _join_confirm, False),
     ("join_approved", _join_approved, False),
     ("join_existing", _join_existing, False),
+    ("join_request", _join_request, True),
     ("password_changed", _password_changed, False),
     ("security_upgraded", _security_upgraded, False),
     ("test", _test_email, False),

@@ -7,16 +7,19 @@ from django.conf import settings
 from django.urls import reverse
 
 from mail import tokens
-from mail.builders import render_email
+from mail.builders import register_email_extra, render_email
+from mail.preferences import unsubscribe_extra, wants
 from mail.service import queue_email
 
-from .models import User
+from .models import JoinRequest, Membership, User
 from .ratelimit import check_rate_limit, get_rate_limit_key
 
 logger = logging.getLogger(__name__)
 
 PURPOSE = "join_confirm"
 TTL = timedelta(hours=24)
+register_email_extra("join_request", unsubscribe_extra("join_request"), order=900)
+
 SEND_FAILED = "We could not send the email. Try Send it again later."
 
 
@@ -130,3 +133,50 @@ def email_approved(request, jr):
     except Exception:
         logger.exception("Could not queue the join_approved email for request %s", jr.pk)
         return None
+
+
+def email_admins(request, jr):
+    """Tell each club admin who wants notice emails that a request waits. Never raises."""
+    club = jr.club
+    try:
+        asker = jr.user
+        name = asker.display_name or asker.email
+        requests_url = request.build_absolute_uri(reverse("invites:requests", args=[club.slug]))
+        admins = Membership.objects.current().filter(
+            club=club, is_club_admin=True, user__is_active=True
+        )
+        for membership in admins.select_related("user"):
+            admin = membership.user
+            if not admin.email or not wants(membership, "notice"):
+                continue
+            subject = f"{name} asked to join {club.name}"
+            context = {
+                "subject": subject,
+                "club": club,
+                "membership": membership,
+                "user": admin,
+                "asker_name": name,
+                "asker_email": asker.email,
+                "requests_url": requests_url,
+            }
+            subject, text, html = render_email("join_request", "join_request", context, club)
+            queue_email(
+                kind="join_request",
+                to=admin.email,
+                club=club,
+                user=admin,
+                subject=subject,
+                text=text,
+                html=html,
+            )
+    except Exception:
+        logger.exception("Could not queue the join_request emails for request %s", jr.pk)
+
+
+def email_admins_for_user(request, user):
+    """Email the admins of every pending link request this user now has confirmed."""
+    waiting = JoinRequest.objects.filter(
+        user=user, source=JoinRequest.Source.LINK, status=JoinRequest.Status.PENDING
+    ).select_related("user", "club")
+    for jr in waiting:
+        email_admins(request, jr)
