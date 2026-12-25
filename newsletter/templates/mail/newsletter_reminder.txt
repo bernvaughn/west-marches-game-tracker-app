@@ -2,6 +2,7 @@
 The post-session newsletter for {{ session.title }} has yet to be published.
 
 Edit the post-session newsletter: {{ editor_url }}
+{% if extra_text %}{{ extra_text }}{% endif %}
 
 ---
 {% for line in footer_lines %}

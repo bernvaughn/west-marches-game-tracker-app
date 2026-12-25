@@ -31,7 +31,7 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     club = context.get("club")
     session = context.get("session")
 
-    if not all([membership, club, session]):
+    if not all([membership, club, session]) or context.get("variant") == "host":
         return "", ""
 
     user = membership.user

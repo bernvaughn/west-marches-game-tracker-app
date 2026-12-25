@@ -9,6 +9,7 @@ from django.test import RequestFactory
 
 from accounts.models import Club, ClubTransfer, JoinRequest, Membership, User
 from mail.models import EmailMessage
+from player_characters.models import Character
 
 pytestmark = pytest.mark.django_db
 
@@ -32,6 +33,7 @@ def world(settings):
     member = User.objects.create_user(email="mem@example.com", password="pw", display_name="Mem")
     gm_ms = Membership.objects.create(user=gm, club=club, is_game_master=True, is_club_admin=True)
     mem_ms = Membership.objects.create(user=member, club=club)
+    Character.objects.create(club=club, owner=mem_ms, name="Every Hero")
     from play_sessions.models import PlaySession
 
     session = PlaySession.objects.create(
@@ -107,7 +109,7 @@ def _newsletter(w):
 def _newsletter_reminder(w):
     from newsletter.builders_reminder import build_reminder_email
 
-    return build_reminder_email(w.session)
+    return build_reminder_email(w.session, w.gm_ms)
 
 
 def _reward_request(w):
@@ -266,7 +268,7 @@ CASES = [
     ("email_change:confirm", _confirm_email, False),
     ("email_change:notice", _email_changed_notice, False),
     ("newsletter", _newsletter, True),
-    ("newsletter_reminder", _newsletter_reminder, False),
+    ("newsletter_reminder", _newsletter_reminder, True),
     ("club_transfer", _club_transfer, False),
     ("calendar_reset", _calendar_reset, False),
     ("reward_request", _reward_request, True),

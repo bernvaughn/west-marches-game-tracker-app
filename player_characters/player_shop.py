@@ -1,4 +1,4 @@
-"""Player shops (U66): a character lists junk for other players to buy at base value."""
+"""Player stalls (U66): a character lists junk for other players to buy at base value."""
 
 from dataclasses import dataclass
 
@@ -37,7 +37,7 @@ def stall_block_reason(item, has_slots=None):
         if has_slots is None:
             has_slots = item.slots.exists()
         if has_slots or (item.coins_min_cp is not None and item.coins_max_cp is not None):
-            return "This item holds coins or items, so it cannot be sold in a shop."
+            return "This item holds coins or items, so it cannot be sold in a stall."
     return ""
 
 
@@ -47,7 +47,7 @@ def stall_price(item, units):
 
 
 def listed_rows(character):
-    """Junk the shop offers: min(junk quantity, owned - held). Empty when closed or locked."""
+    """Junk the stall offers: min(junk quantity, owned - held). Empty when closed or locked."""
     if not character.shop_open or character.is_dead or character.is_archived:
         return []
     if character.owner and character.owner.deactivated_at is not None:
@@ -83,7 +83,7 @@ def listed_quantity(character):
 
 
 def buy_from(buyer, seller, item, quantity, actor=None):
-    """Buy `quantity` of `item` from the seller's shop at base value. All or nothing.
+    """Buy `quantity` of `item` from the seller's stall at base value. All or nothing.
 
     Raises PlayerShopError, or ledger InsufficientFunds.
     """
@@ -96,23 +96,23 @@ def buy_from(buyer, seller, item, quantity, actor=None):
             require_can_sell(seller)
         except InventoryLocked:
             raise PlayerShopError(
-                f"{seller.name}'s shop is closed until the seller claims their starting items."
+                f"{seller.name}'s stall is closed until the seller claims their starting items."
             ) from None
         except LifeError:
-            raise PlayerShopError("This shop is closed.") from None
+            raise PlayerShopError("This stall is closed.") from None
         if buyer.club_id != seller.club_id or item.club_id != seller.club_id:
-            raise PlayerShopError("This shop is not in your club.")
+            raise PlayerShopError("This stall is not in your club.")
         if buyer.owner_id == seller.owner_id:
-            raise PlayerShopError("This is your shop.")
+            raise PlayerShopError("This is your stall.")
         if not seller.shop_open or (seller.owner and seller.owner.deactivated_at is not None):
-            raise PlayerShopError("This shop is closed.")
+            raise PlayerShopError("This stall is closed.")
         reason = stall_block_reason(item)
         if reason:
             raise PlayerShopError(reason)
         listed = next((r.quantity for r in listed_rows(seller) if r.item.pk == item.pk), 0)
         if quantity > listed:
             raise PlayerShopError(
-                f"Already sold: only {listed} listed." if listed else "Not listed any more."
+                f"Already sold: only {listed} for sale." if listed else "Not for sale any more."
             )
         price = stall_price(item, quantity)
         label = StackedPricingService.unit_label(item, quantity)
@@ -127,7 +127,7 @@ def buy_from(buyer, seller, item, quantity, actor=None):
                     character=buyer,
                     kind="player_shop",
                     lines=[Line(coins=-price), Line(item=item, quantity=quantity)],
-                    note=f"Bought {label} from {seller}'s shop",
+                    note=f"Bought {label} from {seller}'s stall",
                     actor=actor,
                     other_character=seller,
                 ),
@@ -135,7 +135,7 @@ def buy_from(buyer, seller, item, quantity, actor=None):
                     character=seller,
                     kind="player_shop",
                     lines=[Line(coins=price), Line(item=item, quantity=-quantity)],
-                    note=f"Sold {label} to {buyer} from shop",
+                    note=f"Sold {label} to {buyer} from your stall",
                     actor=actor,
                     other_character=buyer,
                 ),

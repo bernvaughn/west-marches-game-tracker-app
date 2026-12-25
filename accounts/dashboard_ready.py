@@ -533,8 +533,7 @@ def build_ready(request, club, character, membership, now):
             elif stall_done:
                 listed_total = sum(listed.values())
                 label = (
-                    f"Listed {listed_total} junk item"
-                    f"{'s' if listed_total != 1 else ''} in your stall"
+                    f"{listed_total} item{'s' if listed_total != 1 else ''} for sale in your stall"
                 )
                 done = True
             else:  # sold_done

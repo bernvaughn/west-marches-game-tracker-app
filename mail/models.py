@@ -162,13 +162,14 @@ class EmailPreference(models.Model):
         NOTICE = "notice", "Notice"
         NEWSLETTER = "newsletter", "Newsletter"
         DIGEST = "digest", "What's new"
+        NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
 
     membership = models.ForeignKey(
         "accounts.Membership",
         on_delete=models.CASCADE,
         related_name="email_preferences",
     )
-    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
     enabled = models.BooleanField(default=True)
 
     class Meta:
@@ -200,6 +201,7 @@ class ClubMailSettings(models.Model):
         blank=True,
         validators=[MinValueValidator(WHATS_NEW_MIN_DAYS), MaxValueValidator(WHATS_NEW_MAX_DAYS)],
     )
+    yes_note = models.BooleanField(default=False, db_default=False)
 
     def __str__(self):
         return f"Mail settings for {self.club}"

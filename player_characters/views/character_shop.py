@@ -33,6 +33,6 @@ def shop_toggle(request, club_slug, pk):
     character.save(update_fields=["shop_open"])
     messages.success(
         request,
-        f"{character.name}'s shop is {'open' if character.shop_open else 'closed'}.",
+        f"{character.name}'s stall is {'open' if character.shop_open else 'closed'}.",
     )
     return htmx_or_redirect(request, sheet_url)

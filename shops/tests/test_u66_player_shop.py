@@ -152,7 +152,7 @@ def test_plain_buy_page_and_modal(login, club, seller, buyer, item):
     c = login(buyer.owner.user)
     page = c.get(buy_url(club, seller, item)).content.decode()
     assert "<html" in page and "Buying as <strong>Borin" in page
-    assert "<dt>Left in stock</dt><dd>3</dd>" in page
+    assert "<dt>For sale</dt><dd>3</dd>" in page
     frag = c.get(buy_url(club, seller, item), **HX).content.decode()
     assert "<html" not in frag and "modal-header" in frag
 
@@ -211,9 +211,9 @@ def test_service_refusals(seller, buyer, item, other_club, second_seller_same_ow
         player_shop.buy_from(buyer, seller, item, 4)
     with pytest.raises(player_shop.PlayerShopError):
         player_shop.buy_from(buyer, seller, item, 0)
-    with pytest.raises(player_shop.PlayerShopError, match="your shop"):
+    with pytest.raises(player_shop.PlayerShopError, match="your stall"):
         player_shop.buy_from(seller, seller, item, 1)
-    with pytest.raises(player_shop.PlayerShopError, match="your shop"):
+    with pytest.raises(player_shop.PlayerShopError, match="your stall"):
         player_shop.buy_from(second_seller_same_owner, seller, item, 1)
     foreign = Character.objects.create(
         club=other_club, owner=_foreign_owner(other_club), name="Fenn"
@@ -244,7 +244,7 @@ def second_seller_same_owner(club, character):
 def test_own_character_buy_page_refused(login, club, seller, player, item):
     c = login(player)
     body = c.get(buy_url(club, seller, item)).content.decode()
-    assert "This is your shop" in body and "Buy as" not in body
+    assert "This is your stall" in body and "Buy as" not in body
     c.post(buy_url(club, seller, item), {"quantity": 1})
     assert LedgerEntry.objects.filter(kind="player_shop").count() == 0
 
@@ -289,9 +289,9 @@ def test_ledgers_show_player_shop_kind(login, club, seller, buyer, item, game_ma
         reverse("ledger:character_history", args=[club.slug, buyer.pk]),
         reverse("ledger:index", args=[club.slug]),
     ):
-        assert "Player shop" in c.get(url).content.decode()
+        assert "Player stall" in c.get(url).content.decode()
     resp = c.get(reverse("ledger:index", args=[club.slug]), {"kind": "player_shop"})
-    assert "Player shop" in resp.content.decode()
+    assert "Player stall" in resp.content.decode()
     resp = c.get(reverse("ledger:index", args=[club.slug]), {"kind": "purchase"})
     assert "Sold 1" not in resp.content.decode()
 
