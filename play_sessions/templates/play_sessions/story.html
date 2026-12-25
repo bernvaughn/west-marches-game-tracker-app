@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load play_sessions_tags %}
+{% block title %}The story so far - {{ club.name }}{% endblock %}
+{% block content %}
+{% url 'play_sessions:calendar' club.slug as calendar_url %}
+{% include "components/page_header.html" with title="The story so far" subtitle="Every session recap, oldest first" back_url=calendar_url back_label="Sessions" %}
+{% if show_latest %}
+<p><a href="?page={{ last_page }}">Latest</a></p>
+{% endif %}
+{% if items %}
+<div class="story-so-far">
+  {% for item in items %}
+    {% if item.kind == "session" %}
+    <article class="mb-4" id="story-session-{{ item.session.pk }}">
+      <h2 class="h5 mb-1"><a href="{% url 'play_sessions:session_detail' club.slug item.session.pk %}">{{ item.session.title }}</a></h2>
+      <div class="text-muted small mb-2">{{ item.session.starts_at|session_date:club }}</div>
+      <div class="wm-prose" style="overflow-wrap: anywhere;">
+        {% for entry in item.recaps %}
+          {% if entry.gm_name and not entry.is_default or item.recaps|length > 1 %}
+            <h3 class="h6 mb-1">{{ entry.label }}{% if entry.gm_name %} <span class="text-muted small fw-normal">GM {{ entry.gm_name }}</span>{% endif %}</h3>
+          {% endif %}
+          {{ entry.text|linebreaks }}
+        {% endfor %}
+      </div>
+    </article>
+    {% elif item.kind == "goal" %}
+    <p class="mb-4 text-muted">
+      {% include "components/icon.html" with name="trophy" %}
+      The club finished <a href="{% url 'goals:detail' club.slug item.goal.pk %}">{{ item.goal.name }}</a>.
+      <span class="small">{{ item.date|date:"j M Y" }}</span>
+    </p>
+    {% else %}
+    <p class="mb-4 text-muted" style="overflow-wrap: anywhere;">
+      {% include "components/icon.html" with name="book" %}
+      <a href="{% url 'characters:fallen' club.slug %}">{{ item.character.name }}</a> fell.
+      {% if item.character.death_note %}{{ item.character.death_note }}{% endif %}
+      <span class="small">{{ item.date|date:"j M Y" }}</span>
+    </p>
+    {% endif %}
+  {% endfor %}
+</div>
+{% else %}
+{% include "components/empty_state.html" with icon="journal-text" text="No recaps yet. The game master writes one after each session." %}
+{% endif %}
+{% include "components/_pager.html" with noun="sessions" %}
+{% endblock %}

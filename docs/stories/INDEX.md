@@ -1291,6 +1291,9 @@ Next round: 294
 | U1291 | The notice is sent once | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1292 | A finished goal stays on the dashboard for three days | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1293 | The finished card links to what the goal opened | [round-258-goal-finished.md](round-258-goal-finished.md) |
+| U1300 | I read every session recap on one page, oldest first | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
+| U1301 | Finished goals and The Fallen show on their dates in the story | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
+| U1302 | The last-session card and the sessions page link to the story | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1303 | The wrap-up list shows the newsletter only after the club has published one | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1304 | The newsletter row is optional and says what it is for | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1365 | Confirming in the browser I signed up in signs me in | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |

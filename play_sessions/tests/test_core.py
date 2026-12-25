@@ -208,6 +208,7 @@ def test_features_content():
         "rumours",
         "lineup",
         "initiative",
+        "story",
     )
 
 
