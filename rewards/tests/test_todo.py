@@ -141,3 +141,67 @@ def test_full_dashboard_loads_reward_rows_in_a_fragment(
     assert 'hx-trigger="load"' in page
     fragment = client.get(reverse("accounts:dashboard_partial", args=[club.slug, "ready"]))
     assert "Check your rewards from Goblin cave" in fragment.content.decode()
+
+
+@pytest.mark.story("U1307")
+def test_outside_row_carries_dismiss_data(club, player, character):
+    row = rows_for(club, player, character)["rewards_outside"]
+    assert row["dismiss_label"] == "Not needed"
+    assert row["dismiss_url"] == reverse(
+        "rewards:outside_dismiss", kwargs={"club_slug": club.slug, "pk": character.pk}
+    )
+
+
+@pytest.mark.story("U1307")
+def test_outside_dismiss_htmx_answers_empty_with_trigger(club, player, character, login):
+    url = reverse("rewards:outside_dismiss", kwargs={"club_slug": club.slug, "pk": character.pk})
+    resp = login(player).post(url, HTTP_HX_REQUEST="true")
+    assert resp.status_code == 200
+    assert resp.content == b""
+    assert resp["HX-Trigger"] == "todoChanged"
+    assert OutsideRewardsDismissal.objects.filter(character=character).exists()
+
+
+@pytest.mark.story("U1307")
+def test_outside_dismiss_plain_post_follows_next(club, player, character, login):
+    url = reverse("rewards:outside_dismiss", kwargs={"club_slug": club.slug, "pk": character.pk})
+    dash = reverse("accounts:player_dashboard", args=[club.slug])
+    resp = login(player).post(url, {"next": dash})
+    assert resp.status_code == 302
+    assert resp["Location"] == dash
+    assert OutsideRewardsDismissal.objects.filter(character=character).exists()
+
+
+@pytest.mark.story("U1307")
+def test_outside_dismiss_other_members_character_is_404(
+    club, player, character, login, other_player
+):
+    url = reverse("rewards:outside_dismiss", kwargs={"club_slug": club.slug, "pk": character.pk})
+    assert login(other_player).post(url).status_code == 404
+
+
+@pytest.mark.story("U1308")
+@pytest.mark.parametrize(("days", "shown"), [(29, True), (30, False)])
+def test_outside_row_ends_after_thirty_days(club, player, character, days, shown):
+    Character.objects.filter(pk=character.pk).update(
+        created=timezone.now() - timedelta(days=days, minutes=-5 if days == 29 else 5)
+    )
+    character.refresh_from_db()
+    assert ("rewards_outside" in rows_for(club, player, character)) is shown
+
+
+@pytest.mark.story("U1309")
+def test_outside_dismiss_lets_card_finish(club, player, character, login):
+    html = (
+        login(player)
+        .get(reverse("accounts:dashboard_partial", args=[club.slug, "ready"]))
+        .content.decode()
+    )
+    assert "Not needed" in html
+    OutsideRewardsDismissal.objects.create(character=character)
+    html = (
+        login(player)
+        .get(reverse("accounts:dashboard_partial", args=[club.slug, "ready"]))
+        .content.decode()
+    )
+    assert "Not needed" not in html

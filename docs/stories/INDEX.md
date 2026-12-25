@@ -1293,6 +1293,11 @@ Next round: 295
 | U1293 | The finished card links to what the goal opened | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1303 | The wrap-up list shows the newsletter only after the club has published one | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
 | U1304 | The newsletter row is optional and says what it is for | [round-260-the-story-so-far.md](round-260-the-story-so-far.md) |
+| U1305 | "Not now" hides the rumour row for me | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
+| U1306 | The rumour row comes back when a new rumour opens | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
+| U1307 | "Not needed" hides the outside-rewards row | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
+| U1308 | The outside-rewards row ends 30 days after the character was created | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
+| U1309 | The count is right after a dismissal | [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md) |
 | U1320 | The RSVP toast names the point | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
 | U1321 | An RSVP that pays nothing keeps the old toast | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
 | U1322 | The header points tile updates with no reload | [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md) |
@@ -1601,6 +1606,7 @@ Next round: 295
 - [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
 - [round-258-goal-finished.md](round-258-goal-finished.md): Round 258: A finished club goal is a club moment (2026-12-25)
 - [round-260-the-story-so-far.md](round-260-the-story-so-far.md): Round 260: The story so far (2026-12-25)
+- [round-261-todo-rows-can-finish.md](round-261-todo-rows-can-finish.md): Round 261: Two optional to-do rows can be dismissed (2026-12-25)
 - [round-264-rsvp-point-and-new-badge.md](round-264-rsvp-point-and-new-badge.md): Round 264: The RSVP point shows at once; New waits for a settled club (2026-12-25)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
