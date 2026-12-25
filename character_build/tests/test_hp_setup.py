@@ -78,7 +78,7 @@ def test_page_outside_setup(club, fighter, player, login):
     fighter.save(update_fields=["setup_open"])
     html = login(player).get(_url(club, fighter)).content.decode()
     assert html.count("Confirm") == 1
-    assert "wm-setup-progress" not in html
+    assert "Setup progress" not in html
 
 
 def test_continue_link_when_no_level_waits(club, fighter, owner, player, login):
