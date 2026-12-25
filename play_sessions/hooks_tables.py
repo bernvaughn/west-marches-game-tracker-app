@@ -2,6 +2,7 @@
 
 from django.urls import reverse
 
+from accounts.names import person_name
 from accounts.permissions import is_game_master
 
 from . import core, tables
@@ -53,7 +54,7 @@ def _row(user, table):
             "play_sessions:table_guest",
             args=[table.session.club.slug, table.session_id, table.pk],
         )
-    gm_name = "Any GM" if table.gm is None else table.gm.display_name or "A GM"
+    gm_name = "Any GM" if table.gm is None else person_name(table.gm)
     if table.gm_is_guest:
         gm_name += " (guest GM)"
     return {
