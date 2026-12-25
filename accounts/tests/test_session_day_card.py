@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.features import set_feature
+from accounts.models import Membership, User
 from accounts.session_desk import build_session_day, session_day_session
 from play_sessions.models import PlaySession, SessionAttendance, SessionTable, SessionWrapup
 from play_sessions.tables import default_table
@@ -109,6 +110,17 @@ def test_dashboard_guest_gm_sees_card_player_does_not(club, player, character, o
     assert "Session day" not in login(other_player).get(url).content.decode()
     _wrap(table, player)
     assert "Session day" not in login(player).get(url).content.decode()
+
+
+@pytest.mark.story("U1450")
+def test_card_links_to_seating_for_gm_not_guest(club, game_master):
+    session = _session(club, 0)
+    SessionTable.objects.create(session=session, gm=game_master, name="Alpha")
+    day = build_session_day(game_master, club, timezone.now())
+    assert day["seating_url"] == reverse("play_sessions:seating", args=[club.slug, session.pk])
+    guest = User.objects.create_user("guest@example.com", password="pw", display_name="Guest")
+    Membership.objects.create(user=guest, club=club)
+    assert build_session_day(guest, club, timezone.now())["seating_url"] is None
 
 
 @pytest.mark.story("U1452")
