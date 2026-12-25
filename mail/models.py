@@ -162,13 +162,14 @@ class EmailPreference(models.Model):
         NOTICE = "notice", "Notice"
         NEWSLETTER = "newsletter", "Newsletter"
         DIGEST = "digest", "What's new"
+        NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
 
     membership = models.ForeignKey(
         "accounts.Membership",
         on_delete=models.CASCADE,
         related_name="email_preferences",
     )
-    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
     enabled = models.BooleanField(default=True)
 
     class Meta:

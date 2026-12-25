@@ -51,9 +51,34 @@ KIND_CONFIG = {
         "description": "Receive newsletter issues when a game master sends them.",
         "always_on": False,
     },
+    "newsletter_reminder": {
+        "label": "Newsletter reminders",
+        "description": (
+            "A reminder to game masters and club admins when a post-session newsletter "
+            "is not yet published."
+        ),
+        "always_on": False,
+    },
 }
 
-KIND_ORDER = ["welcome", "password_reset", "reminder", "notice", "digest", "newsletter"]
+KIND_ORDER = [
+    "welcome",
+    "password_reset",
+    "reminder",
+    "notice",
+    "digest",
+    "newsletter",
+    "newsletter_reminder",
+]
+
+
+def _kind_unavailable(kind, club, membership, user) -> bool:
+    """Return True when a kind has no row for this member in this club."""
+    if kind in ("newsletter", "newsletter_reminder") and not newsletter_available(club):
+        return True
+    if kind == "newsletter_reminder":
+        return not (membership.is_game_master or membership.is_club_admin or user.is_superuser)
+    return False
 
 
 @club_member_required
@@ -80,7 +105,7 @@ def preferences(request, club_slug):
         if pref_blocked_feature(kind, club) is not None:
             return redirect("mail:preferences", club_slug=club.slug)
         # Newsletter also requires the sessions feature to be on
-        if kind == "newsletter" and not newsletter_available(club):
+        if _kind_unavailable(kind, club, membership, user):
             return redirect("mail:preferences", club_slug=club.slug)
         if kind in KIND_CONFIG and not KIND_CONFIG[kind]["always_on"]:
             enabled = request.POST.get("enabled") == "on"
@@ -102,7 +127,7 @@ def preferences(request, club_slug):
         if pref_blocked_feature(kind_key, club) is not None:
             continue
         # Newsletter also requires the sessions feature to be on
-        if kind_key == "newsletter" and not newsletter_available(club):
+        if _kind_unavailable(kind_key, club, membership, user):
             continue
 
         if config["always_on"]:
@@ -166,7 +191,7 @@ def unsubscribe(request, token):
 
     # Retired or unknown kind (for example an old "digest" link): no longer sent.
     # Consume nothing and write no preference row.
-    if kind not in ("reminder", "notice", "digest", "newsletter"):
+    if kind not in ("reminder", "notice", "digest", "newsletter", "newsletter_reminder"):
         ctx = {"retired": True, "kind": kind}
         response = render(request, "mail/unsubscribe.html", ctx)
         add_never_cache_headers(response)
@@ -178,6 +203,7 @@ def unsubscribe(request, token):
         "notice": "session notices (canceled/changed)",
         "digest": "what's-new emails",
         "newsletter": "newsletter emails",
+        "newsletter_reminder": "newsletter reminders",
     }
     display = kind_names.get(kind, kind)
 
