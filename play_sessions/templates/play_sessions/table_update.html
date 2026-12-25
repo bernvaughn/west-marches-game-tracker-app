@@ -90,15 +90,14 @@
   </div>
   {% endif %}
 
-  <div class="mb-3">
-    <label class="form-label" for="{{ note_form.note.id_for_label }}">{{ note_form.note.label }}</label>
-    {{ note_form.note }}{{ note_form.note.errors }}
-    <div class="form-text">{{ note_form.note.help_text }}</div>
-  </div>
-
   <div class="alert alert-info" aria-live="polite">{{ give_text }}</div>
 
   {% include "components/save_bar_open.html" %}
+    <div class="wm-save-bar-note">
+      <label class="form-label mb-1" for="{{ note_form.note.id_for_label }}">{{ note_form.note.label }}</label>
+      {{ note_form.note }}{{ note_form.note.errors }}
+      <div class="form-text d-none d-sm-block">{{ note_form.note.help_text }}</div>
+    </div>
     <button class="btn btn-primary" type="submit" name="action" value="approve" data-wm-short="Approve">Approve and apply</button>
     <button class="btn btn-outline-secondary" type="submit" name="action" value="send_back">Send back</button>
     <button class="btn btn-outline-danger" type="submit" name="action" value="reject">Reject</button>

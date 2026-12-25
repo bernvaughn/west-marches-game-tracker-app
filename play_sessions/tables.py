@@ -100,6 +100,30 @@ def is_idle_default(table, tables):
     return not table_characters(table)
 
 
+def shown_tables(user, session):
+    """Return the tables to list: own table, then others by creation, then the club table.
+
+    An idle club table (no seats, another table exists) is left out for everyone.
+    """
+    all_tables = list(tables_for(session))
+    uid = user.pk if user.is_authenticated else None
+
+    def rank(table):
+        if uid is not None and table.gm_id == uid:
+            return 0
+        return 2 if table.is_default else 1
+
+    shown = [t for t in all_tables if not is_idle_default(t, all_tables)]
+    return sorted(shown, key=rank)
+
+
+def gm_line(table):
+    """Return the GM line for a club table without a GM, else None."""
+    if table.is_default and table.gm_id is None:
+        return "Any GM can run it"
+    return None
+
+
 def table_link(name, table):
     url = reverse(_LINKS[name], args=[table.session.club.slug, table.session_id])
     return f"{url}?table={table.pk}"

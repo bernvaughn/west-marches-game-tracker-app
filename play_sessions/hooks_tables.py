@@ -62,6 +62,7 @@ def _row(user, table):
         "table": table,
         "label": table.label,
         "gm_name": gm_name,
+        "gm_line": tables.gm_line(table),
         "characters": list(tables.table_characters(table)),
         "state": state,
         "show_state": can_run or is_game_master(user, table.session.club),
@@ -77,12 +78,7 @@ def _context_fn(request, session):
     can_add = can_add_table(request.user, session)
     rows = []
     if named:
-        all_tables = list(tables.tables_for(session))
-        rows = [
-            _row(request.user, t)
-            for t in all_tables
-            if not (tables.is_idle_default(t, all_tables) and not can_run_table(request.user, t))
-        ]
+        rows = [_row(request.user, t) for t in tables.shown_tables(request.user, session)]
     return {
         "tables_section": {
             "named": named,

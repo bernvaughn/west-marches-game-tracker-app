@@ -25,6 +25,7 @@ class PlayerCharactersConfig(AppConfig):
                 "characters:handover",
                 "characters:adjust",
                 "characters:consume",
+                "characters:transfer",
                 "characters:print_items",
                 "characters:print_session_pack",
                 "character_build:abilities",
