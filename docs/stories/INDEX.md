@@ -1219,6 +1219,11 @@ Next round: 278
 | U1081 | Swap a spell comes last and is optional | [round-236-level-up-run.md](round-236-level-up-run.md) |
 | U1082 | The run ends on the sheet | [round-236-level-up-run.md](round-236-level-up-run.md) |
 | U1083 | The spells step says what it does | [round-236-level-up-run.md](round-236-level-up-run.md) |
+| U1089 | The SRD backgrounds grant their tool | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
+| U1090 | A background with no rules data says so in every list | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
+| U1091 | Picking such a background shows what to do | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
+| U1092 | Existing clubs get the tool grants | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
+| U1093 | The Soldier tool pick shows on the sheet | [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md) |
 | U1094 | Every group of a long pick shows at once | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1095 | Each group has a heading with its name and count | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
 | U1096 | Search still filters across groups | [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md) |
@@ -1501,6 +1506,7 @@ Next round: 278
 - [round-219-refusals-name-who-can-open.md](round-219-refusals-name-who-can-open.md): Round 219: Refusals name who can open the page (2026-12-24)
 - [round-220-mark-all-ticks-only-character.md](round-220-mark-all-ticks-only-character.md): Round 220: Mark everyone ticks a player's only character (2026-12-24)
 - [round-221-table-update-reviewers.md](round-221-table-update-reviewers.md): Round 221: A waiting table update names who can review it (2026-12-24)
+- [round-222-backgrounds-rules-data.md](round-222-backgrounds-rules-data.md): Round 222: Backgrounds: real tool grants and a "no rules data" label (2026-12-24)
 - [round-223-pick-hand-shows-every-group.md](round-223-pick-hand-shows-every-group.md): Round 223: The pick hand shows every group (2026-12-24)
 - [round-225-warlock-invocations-wizard-note.md](round-225-warlock-invocations-wizard-note.md): Round 225: Warlock invocations follow the level table (2026-12-24)
 - [round-226-clearer-choice-cards.md](round-226-clearer-choice-cards.md): Round 226: Clearer choice cards (2026-12-24)
