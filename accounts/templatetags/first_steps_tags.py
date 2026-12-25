@@ -13,11 +13,10 @@ def first_steps_card(context):
     if membership is None or not membership.is_club_admin or membership.first_steps_dismissed_at:
         return {"show": False}
     rows = step_rows(request.club)
-    if all_done(rows):
-        return {"show": False}
     return {
         "show": True,
         "rows": rows,
+        "all_done": all_done(rows),
         "done_count": sum(1 for r in rows if r["done"]),
         "club": request.club,
         "next": request.get_full_path(),
