@@ -58,6 +58,7 @@
           <label class="btn btn-outline-primary" for="wm-theme-dark">Dark</label>
         </div>
       </div>
+      {% if club and request.membership %}<a class="d-block small mb-2" href="{% url 'accounts:leave_club' club.slug %}">Leave this club</a>{% endif %}
       <form method="post" action="{% url 'logout' %}" class="logout wm-menu-logout">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary w-100">Sign out</button></form>
   </div>
 </div>

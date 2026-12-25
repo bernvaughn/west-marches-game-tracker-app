@@ -16,7 +16,7 @@ from newsletter.builders_reminder import build_reminder_email
 from newsletter.models import NewsletterIssue
 from play_sessions.models import PlayerRSVP, PlaySession
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1536")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1537")]
 
 
 def assert_same_words(text, html):

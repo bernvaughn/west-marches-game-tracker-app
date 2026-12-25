@@ -5,6 +5,7 @@
 {% url 'shops:manage_list' club.slug as back_url %}
 {% if shop %}{% include "components/page_header.html" with title="Edit "|add:shop.name back_url=back_url back_label="Back to Manage shops" %}{% else %}{% include "components/page_header.html" with title="New shop" back_url=back_url back_label="Back to Manage shops" %}{% endif %}
 {% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% endif %}
+{% if shop.is_starter %}<p>{% include "components/starter_badge.html" %}</p>{% endif %}
 {% if shop %}
 {% include "components/tab_nav.html" with tabs=section_tabs label="Shop sections" %}
 <section id="stock" class="wm-section wm-stock-section">

@@ -191,6 +191,16 @@ def test_room_refusal_links_to_accounts(site_admin, login):
     assert reverse("site_accounts") + "?q=boss%40example.com" in r.content.decode()
 
 
+@pytest.mark.story("U1397")
+def test_switcher_hides_club_after_leaving(player, login, club, other_club):
+    Membership.objects.create(user=player, club=other_club)
+    c = login(player)
+    assert reverse("club_home", args=["club-b"]) in c.get(reverse("home")).content.decode()
+    c.post(reverse("accounts:leave_club", args=["club-b"]))
+    body = c.get(reverse("club_home", args=["club-a"]), follow=True).content.decode()
+    assert reverse("club_home", args=["club-b"]) not in body
+
+
 @pytest.mark.story("E13")
 @pytest.mark.parametrize("mail_on", [True, False])
 def test_new_club_link_discards_hidden_password(site_admin, login, settings, mail_on):
