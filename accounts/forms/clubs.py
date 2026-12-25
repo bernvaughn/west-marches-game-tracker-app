@@ -5,7 +5,7 @@ from mail.sign_in_links import site_email_off
 from play_sessions.timefmt import timezone_choices
 
 from ..forms.club_settings import TimezoneChoiceField
-from ..models import Club, User
+from ..models import Club, Plan, User
 from ..transfers import UNCONFIRMED_OWNER_MESSAGE
 
 
@@ -19,6 +19,13 @@ class ClubCreateForm(forms.Form):
         label="Owner email",
         help_text="Leave blank to make the club admin the owner. It must be an existing account.",
     )
+    plan = forms.ChoiceField(
+        required=False,
+        choices=Plan.choices,
+        initial=Plan.FREE,
+        label="Plan",
+        help_text="The plan belongs to the owner's account and covers all of their clubs.",
+    )
     timezone = TimezoneChoiceField(
         widget=forms.Select(attrs={"data-pick-browser-zone": "1"}),
         error_messages={
@@ -29,6 +36,8 @@ class ClubCreateForm(forms.Form):
     contact_email = forms.EmailField(required=False, label="Contact email")
     # Set when the site admin has seen the "already has an account" notice.
     confirm_existing = forms.BooleanField(required=False, widget=forms.HiddenInput)
+    # Set when the site admin has seen the "plan will change" notice.
+    confirm_plan = forms.BooleanField(required=False, widget=forms.HiddenInput)
     sign_in = forms.ChoiceField(
         required=False,
         label="How the club admin signs in",
@@ -45,6 +54,9 @@ class ClubCreateForm(forms.Form):
             self.fields[
                 "sign_in"
             ].help_text = "Email is off for this site, so a temporary password is shown."
+
+    def clean_plan(self):
+        return self.cleaned_data.get("plan") or ""
 
     def clean_sign_in(self):
         return self.cleaned_data.get("sign_in") or "link"

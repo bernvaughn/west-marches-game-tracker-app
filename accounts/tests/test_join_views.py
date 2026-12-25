@@ -495,10 +495,59 @@ def test_join_page_member_line_needs_three_members(club, club_admin, player):
     link = make_link(club, club_admin)
     body = Client().get(join_url(link.token)).content.decode()
     assert "people play in this club" not in body
-    third = User.objects.create_user("third@example.com", password="pw", display_name="Third")
-    Membership.objects.create(user=third, club=club)
+    for n in range(3):
+        extra = User.objects.create_user(f"p{n}@example.com", password="pw", display_name=f"P{n}")
+        extra.last_login = timezone.now()
+        extra.save()
+        Membership.objects.create(user=extra, club=club)
     body = Client().get(join_url(link.token)).content.decode()
     assert "3 people play in this club." in body
+
+
+@pytest.mark.story("U1368")
+def test_join_count_leaves_out_admins_gms_and_never_signed_in(club, club_admin):
+    link = make_link(club, club_admin)
+    now = timezone.now()
+    for n, flags in enumerate([{"is_game_master": True}, {"is_club_admin": True}, {}]):
+        u = User.objects.create_user(f"x{n}@example.com", password="pw", display_name=f"X{n}")
+        u.last_login = now if flags else None
+        u.save()
+        Membership.objects.create(user=u, club=club, **flags)
+    for n in range(2):
+        u = User.objects.create_user(f"y{n}@example.com", password="pw", display_name=f"Y{n}")
+        u.last_login = now
+        u.save()
+        Membership.objects.create(user=u, club=club)
+    assert "people play in this club" not in Client().get(join_url(link.token)).content.decode()
+    u = User.objects.create_user("y9@example.com", password="pw", display_name="Y9")
+    u.last_login = now
+    u.save()
+    Membership.objects.create(user=u, club=club)
+    assert "3 people play in this club." in Client().get(join_url(link.token)).content.decode()
+
+
+@pytest.mark.story("U1366")
+def test_signed_out_page_points_to_sign_in_and_shows_check_email_only_with_marker(club, club_admin):
+    link = make_link(club, club_admin)
+    client = Client()
+    body = client.get(join_url(link.token)).content.decode()
+    assert "Already asked?" in body
+    assert "We sent an email to" not in body
+    session = client.session
+    session["join_check_email"] = "someone@example.com"
+    session.save()
+    body = client.get(join_url(link.token)).content.decode()
+    assert "We sent an email to someone@example.com" in body
+
+
+@pytest.mark.story("U1367")
+def test_join_text_follows_the_link(club, club_admin):
+    normal = Client().get(join_url(make_link(club, club_admin).token)).content.decode()
+    assert "A club admin approves requests." in normal
+    auto = make_link(club, club_admin, auto_approve=True)
+    body = Client().get(join_url(auto.token)).content.decode()
+    assert "You can join right away after you confirm your email." in body
+    assert "A club admin approves requests." not in body
 
 
 @pytest.mark.story("U1050")
