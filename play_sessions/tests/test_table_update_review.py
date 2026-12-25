@@ -24,6 +24,7 @@ from play_sessions.tables import DRAFT, table_state
 from play_sessions.wrapup import WrapupData, WrapupError
 from player_characters.models import Character
 from player_items.models import PlayerNotice
+from tests.html_utils import strip_tokens
 
 pytestmark = [
     pytest.mark.django_db,
@@ -370,7 +371,7 @@ def test_review_lists_a_character_who_cannot_be_applied(club, game_master, login
 
 
 def test_proposed_characters_render_first(club, game_master, login, update, chars):
-    body = login(game_master).get(url(club, update)).content.decode()
+    body = strip_tokens(login(game_master).get(url(club, update)).content.decode())
     assert body.index("Aria") < body.index("Gus")
     assert 'data-wm-short="Approve"' in body
 
