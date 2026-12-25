@@ -1697,6 +1697,7 @@ def _build_pages() -> list[Page]:
         ),
         P("goals-index", "alice", _c("goals:index")),
         P("goals-detail", "alice", _c("goals:detail", "goal.pk")),
+        P("goals-new-reward-action", "gm", _c("goals:new_reward_action", "goal.pk")),
         P("goals-create", "gm", _c("goals:create")),
         P("goals-edit", "gm", _c("goals:edit", "goal.pk")),
         P("goals-close", "gm", _c("goals:close", "goal.pk")),

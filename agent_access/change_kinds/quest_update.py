@@ -196,7 +196,10 @@ def apply(change, actor):
     longer match the snapshot taken at proposal time ("changed since proposal").
     Requirements and rewards are replaced when present in the payload.
     """
+    from django.utils import timezone
+
     from quests.models import Quest
+    from quests.notices import notify_new_quest
 
     name = change.effective_payload["name"]
     quest = Quest.objects.for_club(change.club).filter(name__iexact=name).first()
@@ -210,6 +213,8 @@ def apply(change, actor):
             "This quest changed since it was proposed. Open it again and re-propose.",
         )
 
+    today = timezone.localdate()
+    was_live = quest.is_live_on(today)
     for field, value in change.effective_payload.items():
         if field == "name":
             continue
@@ -230,6 +235,8 @@ def apply(change, actor):
         elif field == "rewards":
             replace_rewards(quest, value)
     quest.save()
+    if not was_live and quest.is_live_on(today):
+        notify_new_quest(quest, exclude_user=actor)
 
     change.applied = full_snapshot(quest)
     change.target = quest
