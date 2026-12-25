@@ -78,9 +78,9 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
     local_start = to_club_local(club, session.starts_at)
     local_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    time_str = local_start.strftime("%l:%M %p").strip()
+    time_str = format_session_time(session.starts_at, club)
     if local_end:
-        time_str = f"{time_str} - {local_end.strftime('%l:%M %p').strip()}"
+        time_str = f"{time_str} - {format_session_time(session.ends_at, club)}"
     date_str = date_format(local_start, "l, j M Y")
 
     detail_rows = [
@@ -118,11 +118,11 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
     local_new_start = to_club_local(club, new_start)
     local_new_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    old_time_str = local_old_start.strftime("%l:%M %p").strip()
+    old_time_str = format_session_time(old_start, club)
     old_date_str = date_format(local_old_start, "l, j M Y")
-    new_time_str = local_new_start.strftime("%l:%M %p").strip()
+    new_time_str = format_session_time(new_start, club)
     if local_new_end:
-        new_time_str = f"{new_time_str} - {local_new_end.strftime('%l:%M %p').strip()}"
+        new_time_str = f"{new_time_str} - {format_session_time(session.ends_at, club)}"
     new_date_str = date_format(local_new_start, "l, j M Y")
 
     detail_rows = [
