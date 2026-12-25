@@ -15,5 +15,6 @@
     <button type="submit" class="btn wm-chalk-button wm-chalk-button--primary">Start adventure<span class="visually-hidden"> {{ action.name }}</span></button>
     <a href="{% url 'downtime:play' club.slug %}" class="btn wm-chalk-button">Cancel</a>
   </form>
+  {% include "downtime/play/_saving_buttons.html" %}
 </div>
 {% endblock %}
