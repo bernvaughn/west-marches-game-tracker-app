@@ -91,7 +91,7 @@ def test_gm_gets_404_when_closed(login, club, seller, game_master):
 
 def test_owner_sees_own_shop_without_buy(login, club, seller, player, item):
     body = login(player).get(stall(club, seller)).content.decode()
-    assert "This is your shop" in body
+    assert "This is your stall" in body
     assert buy_url(club, seller, item) not in body
     assert reverse("characters:detail", args=[club.slug, seller.pk]) in body
 
@@ -99,7 +99,7 @@ def test_owner_sees_own_shop_without_buy(login, club, seller, player, item):
 def test_owner_can_open_closed_empty_stall(login, club, character, player):
     resp = login(player).get(stall(club, character))
     assert resp.status_code == 200
-    assert "This is your shop" in resp.content.decode()
+    assert "This is your stall" in resp.content.decode()
     assert "closed" in resp.content.decode()
 
 
@@ -380,7 +380,7 @@ def test_stall_heading_above_banner_and_own_alert_before_banner(login, club, sel
     banner = page.index("wm-player-shop-banner")
     assert page.index("wm-page-header") < page.index("<h1") < banner
     assert page.count("<h1") == 1
-    assert page.index("This is your shop.") < banner
+    assert page.index("This is your stall.") < banner
 
 
 @pytest.mark.story("U986")
@@ -490,6 +490,21 @@ def test_stall_item_owner_ids_differ_from_user_ids(club, login, item):
 
 
 @pytest.mark.story("U1533")
+def test_stall_card_shows_price_of_one(login, club, seller, buyer, item):
+    stacked = Item.objects.create(
+        club=club, name="Arrows", value_cp=100, value_units=20, unit_name="arrows", is_stacked=True
+    )
+    record(seller, "award", [Line(item=stacked, quantity=40)])
+    JunkMark.objects.create(character=seller, item=stacked, quantity=40)
+    body = login(buyer.owner.user).get(stall(club, seller)).content.decode()
+    assert "wm-stall-card" in body
+    assert "1 gp per 20 arrows" in body
+    assert "40 arrows" in body
+    assert 'wm-stall-card-price">1 gp</span>' in body
+    assert 'wm-stall-card-price">2 gp</span>' not in body
+
+
+@pytest.mark.story("U1534")
 def test_inventory_tab_puts_stall_block_before_the_table(login, club, character, player):
     url = reverse("characters:detail", args=[club.slug, character.pk])
     body = login(player).get(url, {"tab": "inventory"}).content.decode()
@@ -503,7 +518,7 @@ def test_inventory_tab_puts_stall_block_before_the_table(login, club, character,
     assert "data-wm-tooltip" not in block and "title=" not in block
 
 
-@pytest.mark.story("U1533")
+@pytest.mark.story("U1534")
 def test_inventory_tab_stall_sentence_for_game_master(login, club, character, club_admin):
     url = reverse("characters:detail", args=[club.slug, character.pk])
     body = login(club_admin).get(url, {"tab": "inventory"}).content.decode()

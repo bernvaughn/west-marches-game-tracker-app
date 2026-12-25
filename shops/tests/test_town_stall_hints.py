@@ -5,7 +5,7 @@ from django.utils import timezone
 from ledger.services import Line, record
 from player_characters.models import JunkMark
 
-pytestmark = pytest.mark.story("U1533")
+pytestmark = pytest.mark.story("U1534")
 
 LINE = "Have something you do not need?"
 

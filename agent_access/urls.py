@@ -11,6 +11,7 @@ from . import (
     urls_reversal,
     views,
 )
+from .views import help as help_views
 
 _gate = plan_required("agent_access", "Agent access")
 
@@ -24,6 +25,7 @@ def _gated(module):
 app_name = "agent_access"
 urlpatterns = [
     path("", _gate(views.index), name="index"),
+    path("help/", _gate(help_views.help_page), name="help"),
     path("connections/", include(_gated(urls_connections))),
     path("batches/", include(_gated(urls_batches))),
     path("batches/", include(_gated(urls_reversal))),

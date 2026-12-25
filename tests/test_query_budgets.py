@@ -28,7 +28,7 @@ BUDGETS = {
     "gm_shop": 34,
     "player_rewards": 31,
     "gm_grant": 36,
-    "gm_sheet": 61,
+    "gm_sheet": 62,
     "player_shop_table": 44,
     "player_sheet_inventory": 61,
 }

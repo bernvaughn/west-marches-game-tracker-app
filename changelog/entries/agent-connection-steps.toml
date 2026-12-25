@@ -1,0 +1,3 @@
+summary = "The agent connections page now has plain set-up steps and a Copy button for the address, token and header value. A new help page explains what agents can and cannot do."
+audience = "gm"
+stories = ["U1405", "U1406", "U1407", "U1408"]

@@ -1,0 +1,3 @@
+summary = "Club admins see people waiting to join on the club home and get an email when a person asks to join. Turn the email off under My email preferences, Session notices."
+audience = "admin"
+stories = ["U1360", "U1361"]
