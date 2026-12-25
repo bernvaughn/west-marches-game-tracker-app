@@ -104,7 +104,6 @@ def roster_rows(request, session, characters, table_key=0):
     rows = []
     for c in characters:
         combat = combat_numbers(c)
-        species = c.species_option
         row = {
             "key": f"c{c.pk}",
             "guest": False,
@@ -118,7 +117,7 @@ def roster_rows(request, session, characters, table_key=0):
             "max_hp": combat["max_hp"],
             "initiative_bonus": combat["initiative"],
             "initiative_label": initiative_label(combat, short=True),
-            "speed": species.speed if species is not None else None,
+            "speed": combat["speed"],
         }
         row.update(_blank_values(saved.get(c.pk)))
         rows.append(row)

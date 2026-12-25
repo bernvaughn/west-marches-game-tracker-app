@@ -24,7 +24,7 @@ _KEY_CHOICES = [
     ("", "No key"),
     (effect_rules.CHOICE, "Player choice"),
     ("Ability or save", _ABILITY_CHOICES),
-    ("Skill", _SKILL_CHOICES),
+    ("Skill", [(effect_rules.ALL_SKILLS, "All skills")] + _SKILL_CHOICES),
     ("Damage type", rules.DAMAGE_TYPES),
     ("Weapon attack", list(effect_rules.TARGETS["attack"].key_labels.items())),
     ("Weapon proficiency", list(effect_rules.TARGETS["weapon_training"].key_labels.items())),
