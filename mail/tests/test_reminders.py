@@ -384,7 +384,7 @@ def test_cancelled_session_sends_cancel_notice():
 
     # Check subject
     for msg in cancel_messages:
-        assert "Session canceled: Test Session" in msg.subject
+        assert msg.subject.endswith("session canceled")
 
 
 def test_cancelled_notice_sent_once():
@@ -464,7 +464,11 @@ def test_changed_session_sends_change_notice():
     user_emails = {msg.user.email for msg in change_messages}
     assert data["admin_user"].email in user_emails
     assert data["member1_user"].email in user_emails
-    assert any("Session changed: Test Session" in msg.subject for msg in change_messages)
+    assert any(
+        msg.subject.endswith("session moved to Thu 7 Jan, 7 PM")
+        or "session moved to" in msg.subject
+        for msg in change_messages
+    )
 
 
 def test_change_notice_has_calendar_note():

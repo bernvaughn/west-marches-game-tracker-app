@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">The following session has been rescheduled:</p>
+<p style="margin:0 0 16px 0;">{{ session.title }} moved to {{ new_date_str }} at {{ local_new_start|session_time:club }}.</p>
 
 {% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
