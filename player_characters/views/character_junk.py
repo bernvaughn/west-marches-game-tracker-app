@@ -1,9 +1,9 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.views.decorators.http import require_POST
 
 from accounts.features import feature_enabled
 from accounts.htmx import htmx_or_redirect, hx_response, is_htmx, render_modal_or_page
@@ -13,7 +13,7 @@ from items.models import Item
 from ledger.services import held_items, item_quantities
 
 from ..access import owns_character, require_inventory_access
-from ..forms_junk import JunkForm
+from ..forms_junk import JunkForm, StallSaleForm
 from ..junk import JunkError, set_junk
 from ..life import (
     InventoryLocked,
@@ -80,10 +80,9 @@ def junk(request, club_slug, pk, item_pk):
     )
 
 
-@require_POST
 @club_member_required
 def stall_item(request, club_slug, pk, item_pk):
-    """Mark an item as junk and send the owner to the stall switch."""
+    """Show the sale form; on POST, mark the units for sale and open the stall."""
     character = club_get_object_or_404(request, Character, pk=pk)
     item = club_get_object_or_404(request, Item, pk=item_pk)
     require_inventory_access(request.user, character)
@@ -111,22 +110,46 @@ def stall_item(request, club_slug, pk, item_pk):
     if available < 1:
         messages.error(request, f"You have no {item.name} free to sell.")
         return htmx_or_redirect(request, url)
-    mark = JunkMark.objects.filter(character=character, item=item).first()
-    if mark and mark.quantity > 0:
-        quantity = min(mark.quantity, available)
+    if request.method == "POST":
+        form = StallSaleForm(request.POST, available=available)
+        if form.is_valid():
+            opened = False
+            try:
+                with transaction.atomic():
+                    set_junk(character, item, form.cleaned_data["quantity"], request.user)
+                    if not character.shop_open:
+                        character.shop_open = True
+                        character.save(update_fields=["shop_open"])
+                        opened = True
+            except (JunkError, LifeError) as exc:
+                form.add_error(None, str(exc))
+            else:
+                message = f"{item.name} is for sale in your stall."
+                if opened:
+                    message += " Your stall is now open."
+                if is_htmx(request):
+                    return hx_response(
+                        trigger={
+                            "appModalClose": True,
+                            "toast": {"message": message, "type": "success"},
+                            "sheetInventoryChanged": True,
+                        }
+                    )
+                messages.success(request, message)
+                return redirect(url)
     else:
-        quantity = available if item.is_stacked else 1
-    try:
-        set_junk(character, item, quantity, request.user)
-    except (JunkError, LifeError) as exc:
-        messages.error(request, str(exc))
-        return htmx_or_redirect(request, url)
-    if character.shop_open:
-        messages.success(request, f"{item.name} is in your stall.")
-    else:
-        messages.success(
-            request,
-            f'{item.name} is marked as junk. Turn on "Sell my junk in my shop" '
-            "to put it in your stall.",
-        )
-    return htmx_or_redirect(request, url)
+        mark = JunkMark.objects.filter(character=character, item=item).first()
+        quantity = min(mark.quantity, available) if mark and mark.quantity > 0 else 1
+        form = StallSaleForm(initial={"quantity": quantity}, available=available)
+    return render_modal_or_page(
+        request,
+        "player_characters/characters/_stall_sale_modal.html",
+        "player_characters/characters/stall_sale.html",
+        {
+            "character": character,
+            "item": item,
+            "available": available,
+            "form": form,
+            "next_url": url,
+        },
+    )
