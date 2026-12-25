@@ -14,7 +14,7 @@ from django.db.models.functions import Lower
 
 from . import invites
 from .models import JoinRequest, Membership, User
-from .passwords import get_or_create_member
+from .passwords import discard_temporary_password, get_or_create_member
 from .plan_limits import LimitReached, require_room
 
 MAX_LINES = 50
@@ -184,6 +184,8 @@ def _invite_one(club, line, flags, created_by, send_welcome, queue_welcome, send
     if send_welcome:
         status, reason = queue_welcome(membership.user)
         if status == "queued":
+            if temp is not None:
+                discard_temporary_password(membership.user)
             return LineResult(email, name, "Invited", f"Sign-in link queued for {email}.")
         detail = f"Could not send the sign-in link: {reason}. Use this temporary password."
         return LineResult(email, name, "Invited", detail, temp)

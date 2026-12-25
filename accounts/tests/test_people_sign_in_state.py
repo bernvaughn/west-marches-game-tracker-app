@@ -231,3 +231,15 @@ def test_shown_password_keeps_badge_after_later_link(club, club_admin, login):
     _resend(client, club, m)
     EmailMessage.objects.filter(user=user).update(created=timezone.now() + timedelta(hours=1))
     assert "Temporary password active" in _page(client, club)
+
+
+@override_settings(MAIL_ENABLED=True)
+def test_bulk_invite_by_link_leaves_no_usable_password(club, club_admin, login):
+    client = login(club_admin)
+    url = reverse("accounts:whitelist", args=[club.slug])
+    data = {"bulk-lines": "solo@example.com", "bulk-role": "player", "bulk-send_welcome_link": "on"}
+    client.post(url, data)
+    user = User.objects.get(email="solo@example.com")
+    assert not user.has_usable_password()
+    assert not EmailMessage.objects.filter(user=user, kind="password_changed").exists()
+    assert "Temporary password" not in _page(client, club).replace("Temporary password</a>", "")
