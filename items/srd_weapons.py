@@ -194,29 +194,33 @@ def seed_srd_weapons(club) -> WeaponSeedResult:
     table = srd_weapons(club_edition(club))
     result = WeaponSeedResult()
     have = {n.lower() for n in Item.objects.filter(club=club).values_list("name", flat=True)}
+    new_items = []
     for name, (value_cp, weight_lb) in MISSING_WEAPON_PRICES.items():
         if name.lower() in have:
             continue
         data = table[name]
-        Item.objects.create(
-            club=club,
-            name=name,
-            symbol=_symbol(name, data),
-            rarity=_everyday_band(value_cp),
-            magic_type="",
-            value_cp=value_cp,
-            weight_hundredth_lb=None if weight_lb is None else weight_lb * 100,
-            is_srd=True,
-            weapon_category=data.category,
-            damage_dice=data.damage_dice,
-            damage_type=data.damage_type,
-            versatile_dice=data.versatile_dice,
-            weapon_properties=data.properties,
-            range_normal_ft=data.range_normal_ft,
-            range_long_ft=data.range_long_ft,
-            mastery=data.mastery,
+        new_items.append(
+            Item(
+                club=club,
+                name=name,
+                symbol=_symbol(name, data),
+                rarity=_everyday_band(value_cp),
+                magic_type="",
+                value_cp=value_cp,
+                weight_hundredth_lb=None if weight_lb is None else weight_lb * 100,
+                is_srd=True,
+                weapon_category=data.category,
+                damage_dice=data.damage_dice,
+                damage_type=data.damage_type,
+                versatile_dice=data.versatile_dice,
+                weapon_properties=data.properties,
+                range_normal_ft=data.range_normal_ft,
+                range_long_ft=data.range_long_ft,
+                mastery=data.mastery,
+            )
         )
         result.created.append(name)
+    Item.objects.bulk_create(new_items)
     changed = []
     items = Item.objects.filter(club=club, name__in=table, enchantment__isnull=True)
     for item in items.order_by("name", "pk"):

@@ -55,18 +55,16 @@ def working(number, url=""):
     }
 
 
-def speed_working(character):
-    """Return the display dict of the Speed row, read from the species."""
-    species = character.species_option
-    speed = species.speed if species is not None else None
-    if species is None:
-        label, detail = "Species", "Choose a species to see a speed."
-    elif speed is None:
-        label, detail = f"Species: {species.name}", "The club has not set a speed for this species."
-    else:
-        label, detail = f"Species: {species.name}", "Features that change speed are not counted."
-    text = DASH if speed is None else f"{speed} ft"
-    return _species_row("Speed", text, label, detail)
+def _feet(text):
+    return text if text == DASH else f"{text} ft"
+
+
+def speed_working(number, url=""):
+    """Return the display dict of the Speed row, worked from the species and effects."""
+    row = working(number, url)
+    row["total_text"] = _feet(row["total_text"])
+    row["base"]["value_text"] = _feet(row["base"]["value_text"])
+    return row
 
 
 def _species_row(label, text, source, detail):
@@ -81,12 +79,12 @@ def _species_row(label, text, source, detail):
     }
 
 
-def _species_movement(character):
+def _species_movement(character, walk=None):
     species = character.species_option
     source = f"Species: {species.name}" if species else "Species"
     if species:
         for speed in movement.speed_rows(species):
-            feet = speed["feet"]
+            feet = walk if speed["equals_walk"] else speed["feet"]
             text = DASH if feet is None else f"{feet} ft"
             detail = ""
             if speed["equals_walk"]:
@@ -113,6 +111,7 @@ def _species_movement(character):
 def context(request, character):
     """Return the template context for _panel_numbers.html."""
     all_numbers = numbers.sheet_numbers(character)
+    walk = all_numbers[("speed", "")]
     user = getattr(request, "user", None)
     allowed = bool(user is not None and can_adjust(user, character))
     club_slug = character.club.slug
@@ -151,8 +150,13 @@ def context(request, character):
                 "title": "Combat",
                 "numbers": [
                     *build(combat),
-                    {**speed_working(character), "explain": "speed"},
-                    *_species_movement(character),
+                    {
+                        **speed_working(
+                            walk, adjust_url(club_slug, character.pk, walk) if allowed else ""
+                        ),
+                        "explain": "speed",
+                    },
+                    *_species_movement(character, walk.total),
                 ],
             },
         ],
