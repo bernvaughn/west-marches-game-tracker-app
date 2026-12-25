@@ -11,7 +11,7 @@ Later epics add targets with ``register_target``; the shape does not change.
 import re
 from dataclasses import dataclass
 
-from character_options import rules
+from character_options import movement, rules
 from core.formatting import MINUS, format_modifier
 from items import weapons
 
@@ -166,6 +166,7 @@ register_target(
     "resistance", "Damage resistance", keys=rules.DAMAGE_TYPE_KEYS, key_labels=rules.DAMAGE_TYPES
 )
 register_target("temp_hp", "Temp HP")
+register_target("speed", "Speed")
 register_target(
     "attack",
     "Weapon attack",
@@ -318,6 +319,8 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
         wanted = "fixed" if target.key == "attack" else "proficient"
         if amount is not None and amount != wanted:
             errors.append(f"A {target.label.lower()} effect takes the amount {wanted}.")
+    if target is not None and target.key == "speed" and amount is not None and amount != "fixed":
+        errors.append("A speed effect takes the amount fixed.")
     if target is not None and target.key == "resistance" and condition != "always":
         errors.append("Damage resistance always applies.")
     if target is not None and target.key == "temp_hp":
@@ -424,8 +427,11 @@ def _amount_errors(effect, amount, target, condition="always"):
                 f"The proficiency multiple is a whole number from 1 to {PROFICIENCY_TIMES_MAX}."
             )
     elif amount in VALUE_AMOUNTS:
-        if not _is_int(value) or value == 0 or not VALUE_MIN <= value <= VALUE_MAX:
-            errors.append(f"The value is a whole number from {VALUE_MIN} to {VALUE_MAX}, not 0.")
+        low, high = VALUE_MIN, VALUE_MAX
+        if target is not None and target.key == "speed":
+            low, high = -movement.MAX_FEET, movement.MAX_FEET
+        if not _is_int(value) or value == 0 or not low <= value <= high:
+            errors.append(f"The value is a whole number from {low} to {high}, not 0.")
     elif value != 0 or not _is_int(value):
         errors.append("This amount has no value.")
     ability = effect.get("ability", "")
