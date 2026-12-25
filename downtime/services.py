@@ -22,6 +22,7 @@ from downtime.models import (
     AdventureRunStep,
     DowntimePointEntry,
     DowntimeResult,
+    SavingGoal,
 )
 from ledger.services import Line
 from ledger.services import record as ledger_record
@@ -241,6 +242,7 @@ def spend(character, action, by, rng=None, *, today=None):
             created_by=by,
             source=f"downtime_action:{action.pk}",
         )
+        SavingGoal.objects.filter(character=character, action=action).delete()
         lines = []
         if entry.coins:
             lines.append(Line(coins=entry.coins))
@@ -301,6 +303,7 @@ def start_run(character, action, by, *, today=None):
             created_by=by,
             source=f"downtime_adventure_run:{action.pk}",
         )
+        SavingGoal.objects.filter(character=character, action=action).delete()
         # Create the run
         run = AdventureRun.objects.create(
             character=character,
