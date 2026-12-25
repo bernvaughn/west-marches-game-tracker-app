@@ -1,11 +1,12 @@
 """Email log views for club admins."""
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.shortcuts import redirect, render
 
 from accounts.permissions import club_admin_required
-from mail.models import DoNotEmail, EmailMessage, JobRun
+from mail.models import DoNotEmail, EmailMessage, EmailPayload, JobRun
 from mail.suppression import clear
 
 
@@ -21,6 +22,16 @@ def email_log(request, club_slug):
 
     # Background jobs panel only for site admin
     job_runs = JobRun.objects.all() if request.user.is_superuser else None
+
+    # Local mail keeps its text. A production payload holds a live sign-in token.
+    if settings.DEBUG:
+        texts = dict(
+            EmailPayload.objects.filter(message__in=list(page_obj)).values_list(
+                "message_id", "text"
+            )
+        )
+        for msg in page_obj:
+            msg.local_text = texts.get(msg.pk, "")
 
     context = {
         "club": club,

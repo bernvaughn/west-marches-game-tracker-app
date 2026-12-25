@@ -2,14 +2,14 @@
 What's new in {{ club.name }}
 {% if new %}
 New
-{% for e in new %}- {{ e.name }}: {{ e.line }}
+{% for e in new %}- {{ e }}
 {% endfor %}{% if new_more %}and {{ new_more }} more
 {% endif %}{% endif %}{% if ending %}
 Ending soon
-{% for e in ending %}- {{ e.name }}: {{ e.line }}
+{% for e in ending %}- {{ e }}
 {% endfor %}{% if ending_more %}and {{ ending_more }} more
 {% endif %}{% endif %}
-Open the Town: {{ town_url }}
+See what's new: {{ town_url }}
 
 {{ extra_text }}
 

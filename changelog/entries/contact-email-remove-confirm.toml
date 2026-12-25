@@ -1,0 +1,3 @@
+summary = "Saving an empty contact email no longer clears it. Use Remove contact email, which asks you to confirm."
+audience = "admin"
+stories = ["U1437", "U1438"]
