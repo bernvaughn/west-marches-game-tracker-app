@@ -264,3 +264,51 @@ def test_empty_search_shows_no_raw_tag(login, site_admin):
     text = visible_text(resp.content.decode())
     assert "No accounts match." in text
     assert "{%" not in text
+
+
+def _new_club(client, **over):
+    data = {
+        "name": "Club P",
+        "admin_email": "owner@example.com",
+        "admin_display_name": "Olive",
+        "timezone": "UTC",
+        "sign_in": "password",
+    }
+    data.update(over)
+    return client.post(reverse("site_club_new"), data)
+
+
+@pytest.mark.story("U1381")
+def test_new_club_existing_owner_field_starts_at_their_plan(login, site_admin):
+    owner = _owner()
+    c = login(site_admin)
+    r = _new_club(c, plan="free", confirm_existing="1")
+    assert not Club.objects.exists()
+    assert r.context["form"]["plan"].value() == "plus"
+    assert r.context["plan_owner"] == owner
+    r = _new_club(c, plan="plus", confirm_existing="1", confirm_plan="1")
+    assert Club.objects.count() == 1
+    owner.refresh_from_db()
+    assert owner.plan == "plus"
+
+
+@pytest.mark.story("U1381")
+def test_new_club_changed_plan_changes_owner(login, site_admin):
+    owner = _owner(plan=Plan.FREE)
+    c = login(site_admin)
+    _new_club(c, plan="max", confirm_existing="1")
+    assert not Club.objects.exists()
+    owner.refresh_from_db()
+    assert owner.plan == "free"
+    _new_club(c, plan="max", confirm_existing="1", confirm_plan="1")
+    owner.refresh_from_db()
+    assert owner.plan == "max"
+    assert Club.objects.get().owner == owner
+
+
+@pytest.mark.story("U1381")
+def test_new_club_chosen_plan_counts_for_room_check(login, site_admin):
+    owner = _owner(plan=Plan.FREE)
+    Club.objects.create(name="Old", slug="old", owner=owner)
+    _new_club(login(site_admin), plan="plus", confirm_existing="1", confirm_plan="1")
+    assert Club.objects.filter(owner=owner).count() == 2

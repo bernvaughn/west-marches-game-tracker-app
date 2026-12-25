@@ -194,3 +194,18 @@ def test_the_tally_counts_a_ticked_box_after_a_failed_preview(club, setup, playe
     assert tally is not None
     assert "1 new" in tally.get_text(" ", strip=True)
     assert "1 of 3" in tally.get_text(" ", strip=True)
+
+
+@pytest.mark.story("U1107")
+def test_wizard_page_says_spellbook_is_not_tracked(club, setup, player, login):
+    character = setup[0]
+    html = login(player).get(_url(club, character)).content.decode()
+    assert "This site tracks your prepared spells. Keep your spellbook in Notes." in html
+
+
+@pytest.mark.story("U1107")
+def test_other_caster_page_has_no_spellbook_line(club, owner, player, login):
+    cls = factories.paladin_class(club)
+    character = factories.caster(club, owner, [(cls, 5)], charisma=16)
+    html = login(player).get(_url(club, character)).content.decode()
+    assert "Keep your spellbook in Notes" not in html

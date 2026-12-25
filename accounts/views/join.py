@@ -4,6 +4,7 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import login as auth_login
 from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.shortcuts import redirect, render
@@ -57,7 +58,16 @@ def join(request, token):
         return render(request, "accounts/invites/join.html", {"dead": True}, status=404)
 
     club = link.club
-    member_count = Membership.objects.current().filter(club=club).count()
+    member_count = (
+        Membership.objects.current()
+        .filter(
+            club=club,
+            is_game_master=False,
+            is_club_admin=False,
+            user__last_login__isnull=False,
+        )
+        .count()
+    )
     is_member = False
     pending = None
     if request.user.is_authenticated:
@@ -108,6 +118,12 @@ def join(request, token):
             "member_count": member_count,
             "dead": False,
             "state": state,
+            "auto": link.auto_approve,
+            "sent_to": (
+                request.session.get("join_check_email")
+                if not request.user.is_authenticated
+                else None
+            ),
         },
     )
     return _no_shared_cache(response)
@@ -145,6 +161,8 @@ def join_new_account(request, token):
             elif form.existing_user is not None:
                 send_existing_notice(request, form.existing_user, link)
             request.session["join_check_email"] = form.cleaned_data["email"]
+            if user is not None:
+                request.session["join_signup_user"] = user.pk
             return redirect("join_check_email", token=token)
     else:
         form = JoinSignUpForm()
@@ -206,9 +224,35 @@ def join_resend(request, token):
     return redirect("join", token=token)
 
 
+def _pending_on_auto_link(user, club):
+    """True when the person's pending link request sits on an auto-approve link."""
+    return JoinRequest.objects.filter(
+        club=club,
+        user=user,
+        source=JoinRequest.Source.LINK,
+        status=JoinRequest.Status.PENDING,
+        link__auto_approve=True,
+    ).exists()
+
+
+def _sign_in_same_browser(request, user):
+    """Sign the person in when this is the browser that signed up. Returns True if signed in."""
+    if request.user.is_authenticated:
+        return request.user.pk == user.pk
+    if request.session.get("join_signup_user") != user.pk or not user.is_active:
+        return False
+    auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return True
+
+
 @require_http_methods(["GET", "POST"])
 def join_confirm(request, raw):
-    """GET shows a Confirm button. POST confirms the email. Does not sign the person in."""
+    """GET shows a Confirm button. POST confirms the email.
+
+    Only the browser that signed up (the session marker) is signed in. Any other
+    browser is not (story U585). In that browser, an automatic approval goes to
+    the club home without an approved email.
+    """
     posted = request.method == "POST"
     tok = confirm(raw) if posted else tokens.peek(raw, PURPOSE)
     if tok is None:
@@ -223,10 +267,24 @@ def join_confirm(request, raw):
             else ("accounts/invites/join_confirm.html")
         )
         context = {"ok": True}
-        if posted:
+        if not posted:
+            context["auto"] = _pending_on_auto_link(tok.user, tok.club)
+        else:
+            signed_in = _sign_in_same_browser(request, tok.user)
+            if signed_in:
+                request.session.pop("join_signup_user", None)
+                request.session.pop("join_check_email", None)
             approved = invites.auto_approve(tok.user, tok.club)
+            if signed_in and approved is not None:
+                messages.success(request, f"You joined {approved.club.name} as a player.")
+                return redirect("club_home", approved.club.slug)
+            if signed_in and link_token:
+                messages.success(request, "Email confirmed.")
+                return redirect("join", token=link_token)
             if approved is not None:
                 email_approved(request, approved)
                 context["joined_club"] = approved.club
+            else:
+                context["waiting_on_auto"] = _pending_on_auto_link(tok.user, tok.club)
     context["link_token"] = link_token
     return _no_shared_cache(render(request, template, context))
