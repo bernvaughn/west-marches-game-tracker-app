@@ -8,12 +8,14 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
-from accounts.permissions import is_club_admin, is_game_master
+from accounts.permissions import can_see_gm_details, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime.services import DowntimeError, InsufficientPoints
 from ledger.parcels import parcel_from_query, parcels_for
 from ledger.services import LedgerError
+from player_characters.access import owns_character
+from player_characters.xp_levels import level_for_xp
 from rewards.wrapup import mark_handled, merge_into, open_requests, reopen_for, ticked_pks
 
 from .. import table_access, tables
@@ -61,6 +63,26 @@ def wrapup_summary(wrapup):
         row(award.character)["xp"] += award.amount
     ordered = sorted(rows.values(), key=lambda r: r["character"].name.lower())
     return {"wrapup": wrapup, "by": wrapup.created_by, "when": wrapup.created, "rows": ordered}
+
+
+def level_ups(characters):
+    """Characters whose XP is past their stored level, by name, with the level they can reach."""
+    found = []
+    for char in characters:
+        if char.is_dead or char.archived_at is not None or char.level is None:
+            continue
+        reach = level_for_xp(char.xp or 0)
+        if char.level < reach:
+            found.append({"name": char.name, "to": reach})
+    return sorted(found, key=lambda r: r["name"].lower())
+
+
+def _mark_dead_flags(form, user, club):
+    """Flag each row whose character this user may mark as dead (same rule as can_mark_dead)."""
+    allowed_all = user.is_superuser or can_see_gm_details(user, club)
+    for row in form.rows:
+        char = row.character
+        row.can_mark_dead = not char.is_dead and (allowed_all or owns_character(user, char))
 
 
 def _payload_from_data(data):
@@ -158,6 +180,7 @@ def wrapup(request, club_slug, pk):
     context["sent_back"] = sent_back
     if active and request.method == "GET":
         context["summary"] = wrapup_summary(active)
+        context["level_ups"] = level_ups(context["table_characters"])
         return render(request, "play_sessions/wrapup.html", context)
     if mode == "read_only":
         return render(request, "play_sessions/wrapup.html", context)
@@ -230,8 +253,10 @@ def wrapup(request, club_slug, pk):
         SessionSettings.objects.filter(club=club).values_list("award_points", flat=True).first()
         or 0
     )
+    _mark_dead_flags(form, user, club)
     context.update(
         form=form,
+        here=here,
         parcels=parcels_for(club),
         selected_parcel=parcel_from_query(request),
         award_points=award_points,
