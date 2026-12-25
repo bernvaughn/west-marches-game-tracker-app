@@ -15,7 +15,7 @@ from player_characters.player_shop import buy_from
 from player_characters.stall_notices import open_sale_notice
 from player_items.models import PlayerNotice
 
-pytestmark = [pytest.mark.story("U1532"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1533"), pytest.mark.django_db]
 
 
 @pytest.fixture
