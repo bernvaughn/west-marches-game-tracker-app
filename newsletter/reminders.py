@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.models import Membership
 from mail.jobs import register_job
 from mail.models import EmailMessage, NoticeSent
+from mail.preferences import wants
 from mail.service import queue_email
 from newsletter.access import newsletter_available, release_cutoff
 from newsletter.builders_reminder import build_reminder_email
@@ -42,6 +43,11 @@ def send_newsletter_reminders() -> int:
     for session in sessions.iterator():
         if not newsletter_available(session.club):
             continue
+        published_any = NewsletterIssue.objects.filter(
+            club=session.club, status=NewsletterIssue.Status.PUBLISHED
+        )
+        if not published_any.exists():
+            continue
 
         recipients = (
             Membership.objects.current()
@@ -49,6 +55,8 @@ def send_newsletter_reminders() -> int:
             .filter(Q(is_game_master=True) | Q(is_club_admin=True) | Q(user__is_superuser=True))
         )
         for membership in recipients.select_related("user"):
+            if not wants(membership, "newsletter_reminder"):
+                continue
             with transaction.atomic():
                 claim, created = NoticeSent.objects.get_or_create(
                     kind=NoticeSent.Kind.NEWSLETTER_REMINDER,
@@ -58,7 +66,7 @@ def send_newsletter_reminders() -> int:
                 if not created:
                     continue
 
-                subject, body_text, html = build_reminder_email(session)
+                subject, body_text, html = build_reminder_email(session, membership)
                 result = queue_email(
                     kind=EmailMessage.Kind.NEWSLETTER_REMINDER,
                     to=membership.user.email,

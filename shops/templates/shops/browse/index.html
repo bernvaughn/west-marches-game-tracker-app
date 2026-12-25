@@ -15,7 +15,7 @@
   <div id="wm-town-filters" class="collapse d-md-block wm-town-filters">
   <nav class="wm-shop-tabs" aria-label="Town filters">
     <a class="wm-shop-tab{% if active_tab == 'all' %} active{% endif %}" href="{{ tab_urls.all }}">All</a>
-    <a class="wm-shop-tab{% if active_tab == 'my_shops' %} active{% endif %}" href="{{ tab_urls.my_shops }}">Player Shops</a>
+    <a class="wm-shop-tab{% if active_tab == 'my_shops' %} active{% endif %}" href="{{ tab_urls.my_shops }}">Player stalls</a>
     <a class="wm-shop-tab{% if active_tab == 'favorites' %} active{% endif %}" href="{{ tab_urls.favorites }}">Favorites</a>
   </nav>
 
@@ -30,6 +30,13 @@
     {% endfor %}
   </nav>
   </div>
+{% endif %}
+
+{% if stall_line %}
+<p class="wm-sheet-note" id="town-stalls">Players' stalls:
+  {% for s in open_stalls %}<a href="{% url 'shops:player_shop' club.slug s.pk %}">{{ s.name }}'s stall</a>{% if not forloop.last %}, {% endif %}{% empty %}none are open today.{% endfor %}
+  {% if show_sell_hint %}Have something you do not need? Sell it to other players from <a href="{% url 'characters:detail' club.slug character.pk %}?tab=inventory#sheet-stall">your inventory</a>.{% endif %}
+</p>
 {% endif %}
 
 {% if has_buildings %}

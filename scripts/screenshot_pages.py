@@ -565,6 +565,7 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "play_sessions:session_uncancel": "POST only; undoes a cancel.",
     "accounts:member_archive_characters": "Needs a member who left; no demo member has.",
     "rewards:reward_moment": "Needs a notice linked to a reward grant; the dashboard shows it.",
     "spell_admin:turn_off": "POST only.",
@@ -662,7 +663,6 @@ EXCLUDED = {
     "characters:select": "POST only.",
     "characters:todo_badges": "htmx fragment for the character switcher, not a page.",
     "characters:shop_toggle": "POST only.",
-    "characters:stall_item": "POST only; marks an item as junk and opens the stall switch.",
     "characters:preview": "JSON endpoint for tooltip preview, not a page.",
     "items:restore": "POST only.",
     "items:delete": "POST only.",
@@ -686,6 +686,8 @@ EXCLUDED = {
     "quests:turn_in": "POST only; turn-in is an inline form on `quests-detail`.",
     "quests:turn_in_all": "POST only; turn-in-all is a button on `quests-index`.",
     "quests:delete": "POST only.",
+    "downtime:saving_set": "POST only.",
+    "downtime:saving_stop": "POST only.",
     "downtime:spend": "POST only.",
     "downtime:request_approve": "POST only.",
     "downtime:request_decline": "POST only.",
@@ -854,6 +856,18 @@ def _c(name, *args):
 
     def build(d):
         return reverse(name, args=[d.slug, *[_get(d, a) for a in args]])
+
+    return build
+
+
+def _open_session_url(name):
+    """The URL of the upcoming demo session that is not cancelled or played."""
+
+    def build(d):
+        from play_sessions.models import PlaySession
+
+        session = PlaySession.objects.get(club_id=d.club.pk, title="Return to the Wolf Den")
+        return reverse(name, args=[d.slug, session.pk])
 
     return build
 
@@ -1085,6 +1099,11 @@ def _build_pages() -> list[Page]:
         P("play-sessions-calendar-player", "alice", _c("play_sessions:calendar")),
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
         P("play-sessions-edit", "gm", _c("play_sessions:session_edit", "play_session.pk")),
+        P(
+            "play-sessions-cancel-confirm",
+            "gm",
+            _open_session_url("play_sessions:session_cancel_confirm"),
+        ),
         P("play-sessions-attendance", "gm", _c("play_sessions:attendance", "play_session.pk")),
         P("play-sessions-seating", "gm", _c("play_sessions:seating", "play_session.pk")),
         P("play-sessions-recap-edit", "gm", _c("play_sessions:recap_edit", "wrapped_session.pk")),
@@ -1517,6 +1536,7 @@ def _build_pages() -> list[Page]:
             ),
         ),
         P("characters-junk", "alice", _c("characters:junk", "aria.pk", "torch.pk")),
+        P("characters-stall-sale", "alice", _c("characters:stall_item", "aria.pk", "torch.pk")),
         P(
             "characters-junk-modal",
             "alice",

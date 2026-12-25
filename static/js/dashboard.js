@@ -11,7 +11,7 @@
   const EVENT_CARD = {
     questCompleted: ["ready"],
     junkChanged: ["ready"],
-    downtimeSpent: ["ready"],
+    downtimeSpent: ["ready", "saving"],
     rsvpChanged: ["ready", "header"],
     todoChanged: ["ready"],
   };

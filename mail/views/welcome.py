@@ -296,7 +296,7 @@ def welcome_resend(request, club_slug):
 
     result = send_sign_in_link(request, user, club=request.club)
     if result.status == "queued":
-        messages.success(request, f"New sign-in link emailed to {user.email}. It works for 7 days.")
+        messages.success(request, f"New sign-in link queued for {user.email}. It works for 7 days.")
     else:
         messages.warning(request, use_reset)
     return home

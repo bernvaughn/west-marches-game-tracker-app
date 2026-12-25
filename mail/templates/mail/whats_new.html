@@ -10,16 +10,16 @@
 {% if new %}
 <h2 style="font-size:18px;margin:16px 0 8px 0;color:#2b2622;">New</h2>
 <ul style="margin:0 0 16px 0;padding-left:20px;">
-{% for e in new %}  <li style="margin:0 0 4px 0;"><strong>{{ e.name }}</strong>: {{ e.line }}</li>
+{% for e in new %}  <li style="margin:0 0 4px 0;">{{ e }}</li>
 {% endfor %}</ul>
 {% if new_more %}<p style="margin:0 0 16px 0;">and {{ new_more }} more</p>{% endif %}
 {% endif %}
 {% if ending %}
 <h2 style="font-size:18px;margin:16px 0 8px 0;color:#2b2622;">Ending soon</h2>
 <ul style="margin:0 0 16px 0;padding-left:20px;">
-{% for e in ending %}  <li style="margin:0 0 4px 0;"><strong>{{ e.name }}</strong>: {{ e.line }}</li>
+{% for e in ending %}  <li style="margin:0 0 4px 0;">{{ e }}</li>
 {% endfor %}</ul>
 {% if ending_more %}<p style="margin:0 0 16px 0;">and {{ ending_more }} more</p>{% endif %}
 {% endif %}
-{% include "mail/email/_button.html" with href=town_url label="Open the Town" %}
+{% include "mail/email/_button.html" with href=town_url label="See what's new" %}
 {% endblock %}

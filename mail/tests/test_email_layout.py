@@ -13,7 +13,7 @@ from mail.builders_email_change import (
     build_confirm_email,
     build_email_changed_notice,
 )
-from mail.builders_sessions import build_cancelled, build_changed, build_reminder
+from mail.builders_sessions import OldSession, build_cancelled, build_changed, build_reminder
 from play_sessions.models import PlaySession
 
 pytestmark = pytest.mark.django_db
@@ -285,21 +285,19 @@ def test_session_changed_email_layout():
 
     from datetime import timedelta
 
-    old_start = session.starts_at - timedelta(days=1)
-    new_start = session.starts_at
+    old = OldSession(session.starts_at - timedelta(days=1), session.ends_at, "Library")
 
-    subject, text, html = build_changed(club, session, old_start, new_start)
+    subject, text, html = build_changed(club, session, old)
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
     _assert_contrast_pairs()
     # Check for detail block labels
-    assert "Old date" in html
-    assert "New date" in html
+    assert "Start changed from" in html
+    assert "Date" in html
     assert "Location" in html
     assert "Session changed" in html
-    # Key sentence from main
-    assert " moved to " in html
+    assert "This session has changed:" in html
 
 
 def test_email_changed_notice_layout():
@@ -498,7 +496,7 @@ def test_all_emails_have_title():
         ),
         build_reminder(club, session, 3, membership=membership),
         build_cancelled(club, session),
-        build_changed(club, session, session.starts_at, session.starts_at),
+        build_changed(club, session, OldSession(session.starts_at, session.ends_at, "")),
         build_email_changed_notice(
             {
                 "user": user,
