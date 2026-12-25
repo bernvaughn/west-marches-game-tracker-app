@@ -1272,6 +1272,10 @@ Next round: 291
 | U1286 | Every screen shows the same percent | [round-257-goal-percent.md](round-257-goal-percent.md) |
 | U1287 | The coin need reads in plain text | [round-257-goal-percent.md](round-257-goal-percent.md) |
 | U1288 | A helper's share counts value | [round-257-goal-percent.md](round-257-goal-percent.md) |
+| U1290 | Every member gets a notice when the club goal finishes | [round-258-goal-finished.md](round-258-goal-finished.md) |
+| U1291 | The notice is sent once | [round-258-goal-finished.md](round-258-goal-finished.md) |
+| U1292 | A finished goal stays on the dashboard for three days | [round-258-goal-finished.md](round-258-goal-finished.md) |
+| U1293 | The finished card links to what the goal opened | [round-258-goal-finished.md](round-258-goal-finished.md) |
 | U1365 | Confirming in the browser I signed up in signs me in | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1366 | The join page says where my request is | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
 | U1367 | Join text follows the link's approval setting | [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md) |
@@ -1559,6 +1563,7 @@ Next round: 291
 - [round-253-common-magic-items.md](round-253-common-magic-items.md): Round 253: Common magic items in a new club (2026-12-24)
 - [round-254-per-week-limit.md](round-254-per-week-limit.md): Round 254: A downtime action can have a per-week limit (2026-12-24)
 - [round-257-goal-percent.md](round-257-goal-percent.md): Round 257: The club goal percent counts value (2026-12-24)
+- [round-258-goal-finished.md](round-258-goal-finished.md): Round 258: A finished club goal is a club moment (2026-12-25)
 - [round-273-join-page-tells-the-truth.md](round-273-join-page-tells-the-truth.md): Round 273: The join page tells the truth (2026-12-24)
 - [round-274-welcome-signs-in.md](round-274-welcome-signs-in.md): Round 274: The welcome link signs the person in (2026-12-24)
 - [round-275-password-rules-marked.md](round-275-password-rules-marked.md): Round 275: Password forms mark the rule that failed (2026-12-24)

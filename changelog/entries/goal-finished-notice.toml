@@ -1,0 +1,3 @@
+summary = "When the club finishes a goal, every member gets a notice that says who gave most and what it opened. The finished goal stays on the home page for three days."
+audience = "everyone"
+stories = ["U1290", "U1292"]
