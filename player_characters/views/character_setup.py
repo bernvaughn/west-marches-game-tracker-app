@@ -29,6 +29,7 @@ def hub(request, club_slug, pk):
 
     rows = setup.steps(character)
     progress = setup.progress_from_steps(rows)
+    blockers = setup.blockers(rows)
     return render(
         request,
         "player_characters/characters/setup_hub.html",
@@ -39,7 +40,9 @@ def hub(request, club_slug, pk):
             "steps": rows,
             "progress": progress,
             "current": progress.step.key if progress.step else None,
-            "all_required_done": progress.left == 0,
+            "blockers": blockers,
+            "still_open": setup.still_open(rows),
+            "can_finish": not blockers,
             "class_hint": setup.needs_class_for_gear(character),
         },
     )
@@ -64,10 +67,15 @@ def finish(request, club_slug, pk):
 
     action = request.POST.get("action")
     if action == "ready":
-        if setup.progress(character).left:
-            messages.error(request, "Complete the required steps before you finish setup.")
+        rows = setup.steps(character)
+        blocked = setup.blockers(rows)
+        if blocked:
+            names = ", ".join(row.label for row in blocked)
+            messages.error(request, f"Finish {names} before you mark {character.name} ready.")
             return redirect(setup.hub_url(character))
         message = f"{character.name} is ready to play."
+        if setup.still_open(rows):
+            message += " Open steps stay on your dashboard."
     elif action == "stop":
         message = (
             f"You stopped the setup guide for {character.name}. Open to-dos stay on your list."
