@@ -96,6 +96,6 @@ def test_ics_summary_description_and_status(club):
         notes="Bring dice.",
     )
     ics = build_ics(club, timezone.datetime(2024, 6, 20, 12, 0, tzinfo=UTC))
-    assert "SUMMARY:Cancelled: June Library D&D" in ics
+    assert "SUMMARY:Canceled: June Library D&D" in ics
     assert "DESCRIPTION:Look for the other.\\nBring dice." in ics
     assert "STATUS:CANCELLED" in ics

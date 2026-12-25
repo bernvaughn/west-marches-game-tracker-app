@@ -176,3 +176,12 @@ def test_demo_outcomes_have_flavour():
     )
     assert crossing.coins == 0 and crossing.flavour
     assert DowntimeAction.objects.filter(name="Work at a bakery").exists()
+
+
+def test_flavor_labels_use_american_spelling():
+    from downtime.adventure.builder_forms import RewardForm
+    from downtime.forms import EntryForm
+
+    assert RewardForm.base_fields["flavour"].label == "Flavor line"
+    assert EntryForm.base_fields["flavour"].label == "Flavor line"
+    assert DowntimeEntry._meta.get_field("flavour").verbose_name == "flavor"

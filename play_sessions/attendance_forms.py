@@ -26,9 +26,9 @@ class AddMemberForm(forms.Form):
         empty_label="Choose a member",
     )
 
-    def __init__(self, club, session, *args, **kwargs):
+    def __init__(self, club, session, *args, also_member_ids=(), **kwargs):
         super().__init__(*args, **kwargs)
-        yes_member_ids = set(
+        yes_member_ids = set(also_member_ids) | set(
             PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
                 "member_id", flat=True
             )
@@ -68,11 +68,11 @@ class AttendanceForm(AddMemberForm):
     member's active characters as checkboxes, plus the ``add_member`` field.
     """
 
-    def __init__(self, club, session, *args, table=None, **kwargs):
-        super().__init__(club, session, *args, **kwargs)
+    def __init__(self, club, session, *args, table=None, also_member_ids=(), **kwargs):
+        super().__init__(club, session, *args, also_member_ids=also_member_ids, **kwargs)
         # One checkbox field per yes member, holding that member's active characters.
         elsewhere = _seated_elsewhere(session, table) if table is not None else {}
-        for row in attendance_rows(session, club):
+        for row in attendance_rows(session, club, also_member_ids=also_member_ids):
             member = row["member"]
             pks = [
                 cr["character"].pk
@@ -96,8 +96,8 @@ class SeatingForm(AddMemberForm):
 
     came = forms.MultipleChoiceField(required=False)
 
-    def __init__(self, club, session, *args, rows, **kwargs):
-        super().__init__(club, session, *args, **kwargs)
+    def __init__(self, club, session, *args, rows, also_member_ids=(), **kwargs):
+        super().__init__(club, session, *args, also_member_ids=also_member_ids, **kwargs)
         self.characters = {}
         for row in rows:
             for cr in row["characters"]:

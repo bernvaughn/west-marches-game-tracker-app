@@ -522,7 +522,7 @@ def test_player_dashboard_cancelled_marked_no_answer_badge(client, club, player,
     assert response.status_code == 200
     content = response.content.decode()
     assert "Cancelled session" in content
-    assert "Cancelled" in content
+    assert "Canceled" in content
     assert "You: Yes" not in content
 
 
@@ -782,7 +782,7 @@ def test_calendar_coming_up_cancelled_marked_and_no_answer_badge(client, club, g
 
     assert response.status_code == 200
     content = response.content.decode()
-    assert "Cancelled" in content
+    assert "Canceled" in content
     assert "coming-up-row--cancelled" in content
     # No 'You: Yes' badge for cancelled session
     assert "You: Yes" not in content

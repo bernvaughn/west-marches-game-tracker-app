@@ -151,7 +151,7 @@ def wrapup(request, club_slug, pk):
     mode = "gm" if finalize else "guest" if guest else "read_only"
     here = tables.table_link("wrapup", table)
     if session.cancelled:
-        messages.error(request, "A cancelled session cannot be wrapped up.")
+        messages.error(request, "A canceled session cannot be wrapped up.")
         return redirect("play_sessions:session_detail", club_slug=club_slug, pk=pk)
 
     active = tables.table_wrapup(table)
@@ -267,7 +267,7 @@ def wrapup(request, club_slug, pk):
         selected_parcel=parcel_from_query(request),
         award_points=award_points,
         give_text=form.give_text(),
-        wrapup_requests=open_requests(session) if mode == "gm" else [],
+        wrapup_requests=open_requests(session, table) if mode == "gm" else [],
         wrapup_ticked=set(ticked) if request.method == "POST" else None,
     )
     return render(request, "play_sessions/wrapup.html", context)
