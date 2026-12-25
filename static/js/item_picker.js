@@ -749,10 +749,10 @@
         if (ench.rarity_label) {
           detailParts.push(ench.rarity_label);
         }
-        if (ench.flat_cp) {
-          detailParts.push("+" + ench.flat_cp + " cp per unit");
+        if (ench.flat_display) {
+          detailParts.push("+" + ench.flat_display + " per unit");
         }
-        const btn = optionButton(ench.name_pattern, detailParts.join(" · "));
+        const btn = optionButton(ench.label, detailParts.join(" · "));
         btn.dataset.enchPk = String(ench.pk);
         btn.dataset.ench = JSON.stringify(ench);
         steps.appendChild(btn);
@@ -767,7 +767,7 @@
       clearSteps();
       setPreview("");
       const steps = stepsEl();
-      steps.appendChild(stepTitle("Pick a base item for " + state.enchantment.name_pattern));
+      steps.appendChild(stepTitle("Pick a base item for " + state.enchantment.label));
 
       const search = document.createElement("input");
       search.type = "search";
@@ -844,7 +844,7 @@
       clearSteps();
       const steps = stepsEl();
       const label = state.enchantment.choice_label || "choice";
-      steps.appendChild(stepTitle("Pick a " + label + " for " + state.enchantment.name_pattern));
+      steps.appendChild(stepTitle("Pick a " + label + " for " + state.enchantment.label));
       for (const choice of choices) {
         const btn = optionButton(choice, "");
         btn.dataset.choice = choice;
