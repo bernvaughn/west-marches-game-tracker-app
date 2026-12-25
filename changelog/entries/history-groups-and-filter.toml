@@ -1,0 +1,3 @@
+summary = "Your History page now folds a run of the same downtime action into one row that opens, and you can filter it by coins, items, downtime or sessions."
+audience = "everyone"
+stories = ["U1315", "U1317"]

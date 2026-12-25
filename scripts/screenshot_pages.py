@@ -1076,6 +1076,7 @@ def _build_pages() -> list[Page]:
         P("options-spell-edit", "club_admin", _c("spell_admin:edit", "spell.pk")),
         P("options-spell-delete", "club_admin", _c("spell_admin:delete", "spell.pk")),
         P("play-sessions-calendar", "gm", _c("play_sessions:calendar")),
+        P("play-sessions-story", "alice", _c("play_sessions:story")),
         P("play-sessions-calendar-player", "alice", _c("play_sessions:calendar")),
         P("play-sessions-create", "gm", _c("play_sessions:session_create")),
         P("play-sessions-edit", "gm", _c("play_sessions:session_edit", "play_session.pk")),
