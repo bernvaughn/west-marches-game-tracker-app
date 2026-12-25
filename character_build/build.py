@@ -708,6 +708,9 @@ def _skill_keys(effect, parts):
 def _add_proficiency_effect(effect, parts, name, add_skill, add_save):
     """Add the proficiency or expertise an effect grants. Other effects add nothing here."""
     amount = effect.get("amount")
+    if effect.get("with_save") is True:
+        for one in _skill_keys(effect, parts):
+            add_save(one, name)
     if amount not in ("proficient", "expertise"):
         return
     for one in _skill_keys(effect, parts):

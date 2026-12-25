@@ -639,7 +639,7 @@ def ability_scores(character, *, build=None):
 
 def _would_count(source, effect, character):
     """Return True when a choice effect would apply if its parts were set."""
-    if effect["target"] in ("spellcasting", "resistance"):
+    if effect["target"] in ("spellcasting", "resistance") or effect.get("with_save") is True:
         return True
     if effect["target"] not in _BASES or effect.get("condition", "always") != "always":
         return False
@@ -705,6 +705,7 @@ def validate_parts(character, source, parts, *, build=None):
     cleaned = {}
     state = build if build is not None else _state_of(character)
     numbers = sheet_numbers(character, build=state)
+    saves = None
     for effect in choices:
         keys = effect_rules.chosen_keys(effect, parts)
         label = effect_rules.describe(effect)
@@ -712,6 +713,10 @@ def validate_parts(character, source, parts, *, build=None):
             messages.append(f"{label}: the choice is not complete.")
             continue
         cleaned[effect["id"]] = keys
+        if effect.get("with_save") is True:
+            if saves is None:
+                saves = build_module.proficiencies(character, build=state).saves
+            messages.extend(_save_taken_messages(keys, saves, source.name))
         cap = effect.get("cap")
         if effect["target"] != "ability" or not cap or effect.get("amount") != "fixed":
             continue
@@ -730,6 +735,15 @@ def validate_parts(character, source, parts, *, build=None):
     if messages:
         raise ValidationError(messages)
     return cleaned
+
+
+def _save_taken_messages(keys, saves, own_name):
+    labels = {key: label for key, _short, label in rules.ABILITIES}
+    return [
+        f"You already have proficiency in {labels.get(key, key)} saves. Choose another ability."
+        for key in dict.fromkeys(keys)
+        if any(name != own_name for name in saves.get(key, ()))
+    ]
 
 
 def _state_of(character):

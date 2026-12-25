@@ -13,7 +13,7 @@
     <div class="row g-2">
       {% for field in row.visible_fields %}
       <div class="col-6 col-md-3">
-        {% if field.name == "DELETE" %}
+        {% if field.name == "DELETE" or field.name == "with_save" %}
         <div class="form-check mt-4">
           {{ field }}
           <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
