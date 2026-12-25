@@ -1759,3 +1759,4 @@ def test_cancel_notice_deactivated_member_skipped():
     assert data["admin_user"].email in user_emails
     assert data["member1_user"].email in user_emails
     assert data["member2_user"].email not in user_emails
+
