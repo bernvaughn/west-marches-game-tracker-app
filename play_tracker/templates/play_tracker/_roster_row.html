@@ -16,7 +16,7 @@
   </th>
   <td class="wm-roster-extra" data-label="Player">{{ row.player }}</td>
   <td data-label="Class and level">{% if row.class_summary %}{{ row.class_summary }}{% endif %}{% if row.level %} {{ row.level }}{% endif %}</td>
-  <td data-label="AC">{{ row.ac|default_if_none:"" }}</td>
+  <td data-label="AC">{{ row.ac|default_if_none:"" }}{% if row.unworn_armour %} <span class="badge bg-warning-subtle text-warning-emphasis">Not wearing armour</span>{% endif %}</td>
   <td class="wm-roster-extra" data-label="Passive Perception">{{ row.passive_perception|default_if_none:"" }}</td>
   <td data-label="Max HP">{{ row.max_hp|default_if_none:"" }}</td>
   <td data-label="Initiative bonus">{{ row.initiative_label|default_if_none:"" }}</td>

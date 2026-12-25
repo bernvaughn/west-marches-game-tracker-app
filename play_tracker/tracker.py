@@ -7,6 +7,7 @@ import re
 from dataclasses import asdict, dataclass, field
 
 from accounts.dashboard_providers import is_consumable
+from character_ac import unworn
 from character_build import build as build_module
 from character_build import choices, numbers
 from character_build import feature_numbers as build_feature_numbers
@@ -392,6 +393,7 @@ def _reference(character, state, shown):
         )
     return {
         "ac": shown[("ac", "")].total,
+        "no_armour_worn": bool(unworn.unworn_gear(character)),
         "initiative": format_modifier(shown[("initiative", "")].total),
         "passive_perception": shown[("passive_perception", "")].total,
         "speed": walk,
