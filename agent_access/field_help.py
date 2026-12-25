@@ -207,7 +207,7 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Shop keeper's description, up to 5000 chars.",
         None,
     ),
-    "color": ("Colour", "Shop banner colour from the allowed list.", None),
+    "color": ("Color", "Shop banner color from the allowed list.", None),
     "silhouette": ("Silhouette", "Shop silhouette from the allowed list.", None),
     "building": (
         "Building",
@@ -321,7 +321,7 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     "entries": (
         "Reward entries",
         "List of reward table entries. Each: label, weight (relative chance, >=1), "
-        "coins (copper, >=0), items (item_id + qty), flavour (optional, up to 200 characters). "
+        "coins (copper, >=0), items (item_id + qty), `flavour` (optional, up to 200 characters). "
         "Weight is relative chance, not a percent.",
         None,
     ),
@@ -329,13 +329,13 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Adventure",
         "Optional prompts with choices. The first prompt is the root; goes_to names a local "
         "prompt key or an outcome table. A gate is item_id, tag, or ability with min 1 to 30. "
-        "Entries default to shown; shown false is secret. Entries take an optional flavour. "
+        "Entries default to shown; shown false is secret. Entries take an optional `flavour`. "
         "Weight is relative chance and coins are copper. Bundles may use item_ref for new items.",
         None,
     ),
     "label": ("Label", "Short label for this reward entry.", None),
     "flavour": (
-        "Flavour",
+        "Flavor",
         "Optional line the player reads under the result, up to 200 characters.",
         None,
     ),

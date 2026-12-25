@@ -4,7 +4,7 @@
   <td>
     <div class="wm-inv-line">
       <div class="wm-inv-main">
-        <span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}{% if r.is_favorite %}<span class="wm-fav-mark">{% include "components/icon.html" with name="star-fill" label="Favourite" %}</span>{% endif %}</span>
+        <span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}{% if r.is_favorite %}<span class="wm-fav-mark">{% include "components/icon.html" with name="star-fill" label="Favorite" %}</span>{% endif %}</span>
         {% if r.item.retired %}{% include "components/badge.html" with text="Retired" %}{% endif %}
         {% if ac.badge %}{% include "components/badge.html" with text=ac.badge status="info" %}{% endif %}
         {% for pk, qty in junk.items %}{% if pk == r.item.pk %}{% if qty < r.owned %}<span class="wm-badge wm-badge--neutral">Junk &times;{{ qty }}</span>{% else %}{% include "components/badge.html" with text="Junk" %}{% endif %}{% endif %}{% endfor %}
@@ -40,13 +40,14 @@
           <form method="post" action="{{ favorite_url }}" class="wm-favorite-form" id="favorite-{{ r.item.pk }}">
             {% csrf_token %}
             <input type="hidden" name="favorite" value="{% if r.is_favorite %}0{% else %}1{% endif %}">
-            <button type="submit" class="dropdown-item wm-row-menu-favorite" aria-pressed="{% if r.is_favorite %}true{% else %}false{% endif %}">{% if r.is_favorite %}{% include "components/icon.html" with name="star-fill" %} Remove favourite{% else %}{% include "components/icon.html" with name="star" %} Favourite{% endif %}</button>
+            <button type="submit" class="dropdown-item wm-row-menu-favorite" aria-pressed="{% if r.is_favorite %}true{% else %}false{% endif %}">{% if r.is_favorite %}{% include "components/icon.html" with name="star-fill" %} Remove favorite{% else %}{% include "components/icon.html" with name="star" %} Favorite{% endif %}</button>
           </form>
         </li>
         {% if is_owner and r.available > 0 %}{% url 'characters:player_consume' club.slug character.pk r.item.pk as consume_url %}<li><a class="dropdown-item" href="{{ consume_url }}" hx-get="{{ consume_url }}" hx-target="#app-modal .modal-content" data-wm-focus-key="inventory-actions-{{ r.item.pk }}" data-app-modal>{% include "components/icon.html" with name="dash-circle" %} Use up or lose</a></li>{% endif %}
         {% if ac.can_apply %}{% url 'character_ac:worn' club.slug character.pk r.item.pk as worn_url %}<li><a class="dropdown-item" href="{{ worn_url }}" hx-get="{{ worn_url }}" hx-target="#app-modal .modal-content" data-app-modal>{% include "components/icon.html" with name="shield" %} Wear (apply to AC)</a></li>{% endif %}
         {% if r.item.is_container and r.available > 0 and can_edit %}{% url 'characters:open_container' club.slug character.pk r.item.pk as open_url %}<li><form method="post" action="{{ open_url }}" hx-post="{{ open_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML">{% csrf_token %}<button class="dropdown-item" type="submit" aria-label="Open {{ r.item.name }}">{% include "components/icon.html" with name="box" %} Open</button></form></li>{% endif %}
         <li><a class="dropdown-item" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-focus-key="inventory-actions-{{ r.item.pk }}" aria-label="Mark as junk">{% include "components/icon.html" with name="tag" %} Mark as junk</a></li>
+        {% if is_owner and r.available > 0 and not r.stall_reason and not shop_block_reason %}{% feature_on "shops" %}{% url 'characters:stall_item' club.slug character.pk r.item.pk as stall_url %}<li><form method="post" action="{{ stall_url }}">{% csrf_token %}<button type="submit" class="dropdown-item">{% include "components/icon.html" with name="shop" %} Sell in your stall</button></form></li>{% endfeature_on %}{% endif %}
         {% if r.stall_reason %}<li><span class="dropdown-item-text small text-body-secondary">{{ r.stall_reason }}</span></li>{% endif %}
         {% if is_owner %}
           {% url 'characters:note' club.slug character.pk r.item.pk as note_url %}

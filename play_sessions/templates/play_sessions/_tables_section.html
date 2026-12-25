@@ -1,6 +1,7 @@
 {% include "components/section_open.html" with title="Tables" id="section-tables" %}
 {% with ts=tables_section %}
 {% if ts.named %}
+  {% if ts.seating_url %}<a href="{{ ts.seating_url }}" class="btn btn-outline-primary mb-2">Seat everyone</a>{% endif %}
   {% for row in ts.rows %}
     {% include "components/card_open.html" %}
     <div class="d-flex flex-wrap align-items-center gap-2 mb-1">

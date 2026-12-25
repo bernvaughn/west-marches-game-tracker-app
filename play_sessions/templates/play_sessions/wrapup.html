@@ -65,7 +65,7 @@
 <form method="post" class="wm-form" data-submit-once data-wm-draft-key="wrapup:{{ table.pk }}:{{ request.user.pk }}">
   {% csrf_token %}{% once_token %}
   <input type="hidden" name="table" value="{{ table.pk }}">
-  {% if mode == "guest" %}<p class="text-body-secondary">A GM checks your wrap-up before anyone gets loot, points or XP.</p>{% endif %}
+  {% if mode == "guest" %}<p class="text-body-secondary">A GM checks your wrap-up before anyone gets loot, points or XP. Your own character is not rewarded at a table you run as a guest.</p>{% endif %}
   {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   <fieldset {% if not form.marked %}disabled{% endif %}>
 

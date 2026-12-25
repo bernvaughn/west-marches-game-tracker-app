@@ -897,3 +897,21 @@ def test_healthz_counts_an_ipv6_network_once():
         ]
     assert codes[2] == 429
     assert 429 not in codes[:2]
+
+
+@pytest.mark.story("U1350")
+@override_settings(
+    CACHES=WL_CACHE_SETTINGS,
+    RATELIMIT_WHITELIST_ATTEMPTS=WL_ATTEMPTS,
+    RATELIMIT_WHITELIST_WINDOW=WL_WINDOW,
+)
+def test_whitelist_bulk_batch_counts_as_one_request(club, club_admin, login):
+    """One pasted batch of several lines uses one unit of the limit."""
+    cache.clear()
+    client = login(club_admin)
+    lines = "\n".join(f"bulk{i}@example.com" for i in range(5))
+    with mock.patch("time.time", return_value=1_000_000.0):
+        resp = client.post(wl(club), {"bulk-lines": lines, "bulk-role": "player"})
+        assert resp.status_code == 200
+        assert resp["X-RateLimit-Remaining"] == str(WL_ATTEMPTS - 1)
+        assert Membership.objects.filter(club=club, user__email__startswith="bulk").count() == 5

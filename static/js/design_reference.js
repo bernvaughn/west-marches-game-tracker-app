@@ -10,7 +10,7 @@
   var messages = {
     success: 'Action completed successfully',
     warning: 'Request declined',
-    danger: 'Operation cancelled',
+    danger: 'Operation canceled',
     info: 'Choice confirmed. Choose what to do next.'
   };
 

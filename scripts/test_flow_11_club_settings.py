@@ -209,7 +209,7 @@ def _kind_card(soup: BeautifulSoup, label: str):
     ("kind", "label"),
     [
         ("reminder", "Session reminders"),
-        ("notice", "Session notices (cancelled/changed)"),
+        ("notice", "Session notices (canceled/changed)"),
         ("newsletter", "Newsletter"),
     ],
 )
@@ -221,7 +221,7 @@ def test_preferences_toggle_flips_and_survives_reload(club, player, login, kind,
     assert r.status_code == 200
     soup = _parse(r.content)
     assert _kind_card(soup, "Session reminders") is not None
-    assert _kind_card(soup, "Session notices (cancelled/changed)") is not None
+    assert _kind_card(soup, "Session notices (canceled/changed)") is not None
 
     for enabled, badge, action in (("off", "Off", "disabled"), ("on", "On", "enabled")):
         r = client.post(url, {"kind": kind, "enabled": enabled}, follow=True)

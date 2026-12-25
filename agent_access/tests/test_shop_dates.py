@@ -406,7 +406,7 @@ def test_undo_refusals_still_hold_and_leave_rotation(club_admin, gm_connection, 
     rot_pk = change.applied["rotation_id"]
     shop_ct = ContentType.objects.get_for_model(Shop)
     FavoriteShop.objects.create(character=character, content_type=shop_ct, object_id=shop.pk)
-    with pytest.raises(ChangeNotUndoable, match="The shop is a favourite"):
+    with pytest.raises(ChangeNotUndoable, match="The shop is a favorite"):
         undo(change, club_admin)
     assert Rotation.objects.filter(pk=rot_pk).exists()
 

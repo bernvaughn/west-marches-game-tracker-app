@@ -653,7 +653,7 @@ def check_width(server, width, spec, browser, password: str | None = None):
         def kind_card(label):
             return player_page.locator(f".wm-card:has(h2.wm-card-title:has-text('{label}'))").first
 
-        for label in ("Session reminders", "Session notices (cancelled/changed)", "Newsletter"):
+        for label in ("Session reminders", "Session notices (canceled/changed)", "Newsletter"):
             card = kind_card(label)
             if label == "Newsletter" and not card.count():
                 continue

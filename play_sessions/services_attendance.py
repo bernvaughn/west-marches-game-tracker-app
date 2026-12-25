@@ -17,7 +17,7 @@ from .models import (
     PlaySession,
     SessionAttendance,
 )
-from .tables import default_table
+from .tables import DRAFT, default_table, table_state, tables_for
 
 ANSWER_STATUS = {
     PlayerRSVP.Answer.YES: "success",
@@ -165,10 +165,22 @@ def who_is_coming(session):
     }
 
 
-def attendance_rows(session, club):
+def seated_maybe_member_ids(session):
+    """Return ids of members who answered Maybe and have a played seat in this session."""
+    maybe_ids = PlayerRSVP.objects.filter(
+        session=session, answer=PlayerRSVP.Answer.MAYBE
+    ).values_list("member_id", flat=True)
+    return set(
+        SessionAttendance.objects.filter(
+            session=session, played=True, character__owner_id__in=list(maybe_ids)
+        ).values_list("character__owner_id", flat=True)
+    )
+
+
+def attendance_rows(session, club, *, also_member_ids=()):
     """Return attendance rows for the attendance page.
 
-    Starts from the members who answered yes. One row per member, listing that
+    Starts from the members who answered yes, plus also_member_ids. One row per member, listing that
     member's active characters as checkboxes. None are ticked at first unless an
     existing attendance row or an AttendanceHint says otherwise.
 
@@ -184,11 +196,11 @@ def attendance_rows(session, club):
         return []
 
     active_pks = {c.pk for c in active}
-    yes_member_ids = set(
+    listed_member_ids = set(
         PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
             "member_id", flat=True
         )
-    )
+    ) | set(also_member_ids)
 
     _, owner_to_chars = _members_and_characters(club, session)
 
@@ -206,19 +218,19 @@ def attendance_rows(session, club):
 
     rsvp_map = {
         r.member_id: r
-        for r in PlayerRSVP.objects.filter(session=session, member_id__in=yes_member_ids)
+        for r in PlayerRSVP.objects.filter(session=session, member_id__in=listed_member_ids)
     }
 
     members = {
         m.id: m
         for m in Membership.objects.for_club(club)
-        .filter(id__in=yes_member_ids)
+        .filter(id__in=listed_member_ids)
         .select_related("user")
     }
 
     status = activity.statuses(club, members.values())
     rows = []
-    for member_id in yes_member_ids:
+    for member_id in listed_member_ids:
         member = members.get(member_id)
         if member is None:
             continue
@@ -273,10 +285,12 @@ def _seated_elsewhere(session, table):
     return elsewhere
 
 
-def save_table_attendance(table, selected_ids, by, *, strict=True, also_ids=()):
+def save_table_attendance(table, selected_ids, by, *, strict=True, also_ids=(), also_member_ids=()):
     """Seat the ticked characters at a table.
 
-    Scope: characters of members who answered yes, plus characters already
+    Scope: characters of members who answered yes, members who answered maybe and
+    have a played seat, members in also_member_ids (a maybe added at attendance),
+    plus characters already
     seated at this table, minus characters seated at another table. Characters in also_ids
     join the scope even when their player did not say yes (an approved table update). Rows
     outside the scope are never written. A ticked character seated at another
@@ -304,10 +318,14 @@ def save_table_attendance(table, selected_ids, by, *, strict=True, also_ids=()):
         )
     selected_ids -= set(elsewhere)
 
-    yes_member_ids = set(
-        PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
-            "member_id", flat=True
+    yes_member_ids = (
+        set(
+            PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES).values_list(
+                "member_id", flat=True
+            )
         )
+        | seated_maybe_member_ids(session)
+        | set(also_member_ids)
     )
     seat_here = Q(table=table)
     if table.is_default:
@@ -421,3 +439,161 @@ def set_player_rsvp(session, member, answer, by):
         defaults={"answer": answer, "answered_by": by, "answered_at": timezone.now()},
     )
     return rsvp
+
+
+class SeatingError(ValueError):
+    """Raised when a seating save names a table that cannot take the character."""
+
+
+def _table_is_locked(table):
+    return table_state(table) != DRAFT
+
+
+def seating_rows(session, club, *, also_member_ids=()):
+    """Return (rows, open_tables) for the seating page.
+
+    Rows are the attendance rows of members who said yes, plus members who have a
+    played seat but did not say yes. Each character dict gains:
+    - "seat": the table where the character plays, or None
+    - "locked": True when that table has a sent or finished wrap-up
+    - "choices": the open tables this character may sit at
+    open_tables is the list of tables that still take changes.
+    """
+    all_tables = list(tables_for(session))
+    open_tables = [t for t in all_tables if not _table_is_locked(t)]
+    default = next(t for t in all_tables if t.is_default)
+    seats = {
+        a.character_id: (a.table if a.table_id else default)
+        for a in SessionAttendance.objects.filter(session=session, played=True).select_related(
+            "table"
+        )
+    }
+    open_pks = {t.pk for t in open_tables}
+    rows = attendance_rows(
+        session,
+        club,
+        also_member_ids=seated_maybe_member_ids(session) | set(also_member_ids),
+    )
+    listed = {cr["character"].pk for row in rows for cr in row["characters"]}
+    extra = [c for c in active_characters(club, session) if c.pk in seats and c.pk not in listed]
+    if extra:
+        by_owner = {}
+        for char in extra:
+            by_owner.setdefault(char.owner_id, []).append(char)
+        members = {
+            m.id: m
+            for m in Membership.objects.for_club(club)
+            .filter(id__in=by_owner.keys())
+            .select_related("user")
+        }
+        status = activity.statuses(club, members.values())
+        row_by_member = {row["member"].id: row for row in rows}
+        for member_id, chars in by_owner.items():
+            member = members.get(member_id)
+            if member is None:
+                continue
+            char_rows = [{"character": c, "checked": True} for c in chars]
+            if member_id in row_by_member:
+                row_by_member[member_id]["characters"].extend(char_rows)
+                continue
+            rows.append(
+                {
+                    "member": member,
+                    "status": status[member_id],
+                    "player_name": str(member.user),
+                    "characters": char_rows,
+                    "answer": None,
+                    "answer_label": None,
+                    "answer_status": "neutral",
+                }
+            )
+        rows.sort(key=lambda row: (activity.ORDER[row["status"]], row["player_name"]))
+    for row in rows:
+        owner_user_id = row["member"].user_id
+        for cr in row["characters"]:
+            seat = seats.get(cr["character"].pk)
+            cr["seat"] = seat
+            cr["locked"] = seat is not None and seat.pk not in open_pks
+            cr["choices"] = [
+                t for t in open_tables if not (t.gm_is_guest and t.gm_id == owner_user_id)
+            ]
+    return rows, open_tables
+
+
+def save_session_seating(session, seats, by, *, also_member_ids=()):
+    """Seat characters at tables in one save.
+
+    ``seats`` maps character pk to a SessionTable (played there) or None (did not
+    come). Characters at a table with a sent or finished wrap-up are never written.
+    A move between tables writes no AttendanceChange. Sends attendance_saved once
+    with the characters whose played flag changed, and returns them.
+    """
+    changed = []
+    with transaction.atomic():
+        rows, _ = seating_rows(session, session.club, also_member_ids=also_member_ids)
+        scope = {
+            cr["character"].pk: (cr["character"], {t.pk for t in cr["choices"]})
+            for row in rows
+            for cr in row["characters"]
+            if not cr["locked"]
+        }
+        first_save = not session.attendance.exists()
+        existing_rows = {a.character_id: a for a in session.attendance.all()}
+        for pk, table in seats.items():
+            if pk not in scope:
+                continue
+            char, choice_pks = scope[pk]
+            if table is not None and table.pk not in choice_pks:
+                raise SeatingError(f"{char.name} cannot sit at {table.label}.")
+            new_played = table is not None
+            existing = existing_rows.get(pk)
+            if existing is None:
+                SessionAttendance.objects.create(
+                    session=session,
+                    character=char,
+                    played=new_played,
+                    table=table,
+                    confirmed_by=by,
+                    confirmed_at=timezone.now(),
+                )
+                old_played = None
+            else:
+                old_played = existing.played
+                existing.played = new_played
+                existing.table = table
+                existing.confirmed_by = by
+                existing.confirmed_at = timezone.now()
+                existing.save()
+            if old_played != new_played:
+                changed.append(char)
+                if not first_save:
+                    AttendanceChange.objects.create(
+                        session=session,
+                        character=char,
+                        old_played=old_played,
+                        new_played=new_played,
+                        changed_by=by,
+                    )
+        AttendanceHint.objects.filter(session=session, character__in=list(scope)).delete()
+    core.attendance_saved.send(sender=PlaySession, session=session, characters=changed, by=by)
+    return changed
+
+
+def all_on_one_note(session):
+    """Return "All N are on <table>." when one table holds everyone and a named one is empty."""
+    default = default_table(session)
+    counts = {}
+    for seat in SessionAttendance.objects.filter(session=session, played=True).select_related(
+        "table"
+    ):
+        table = seat.table if seat.table_id else default
+        counts[table.pk] = counts.get(table.pk, 0) + 1
+    total = sum(counts.values())
+    if total < 2 or len(counts) != 1:
+        return ""
+    full_pk = next(iter(counts))
+    all_tables = list(tables_for(session))
+    if not any(not t.is_default and t.pk != full_pk for t in all_tables):
+        return ""
+    full = next(t for t in all_tables if t.pk == full_pk)
+    return f"All {total} are on {full.label}."

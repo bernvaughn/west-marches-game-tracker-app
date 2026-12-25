@@ -100,7 +100,7 @@ REFERENCES = (
         track=True,
     ),
     Ref(
-        "Favourites",
+        "Favorites",
         "player_characters.FavoriteItem",
         key=("character_id",),
         clash="drop",

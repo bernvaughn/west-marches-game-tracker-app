@@ -279,7 +279,7 @@ def test_cancelled_session_refused(client, rsvp_setup):
     response = client.post(url)
     assert response.status_code == 200
     content = response.content.decode()
-    assert "cancelled" in content.lower()
+    assert "canceled" in content.lower()
 
     assert not PlayerRSVP.objects.filter(session=session, member=player_membership).exists()
 
@@ -379,12 +379,12 @@ def test_extra_adds_three_buttons_per_member(rsvp_setup, monkeypatch):
 
     # Member name no longer appears in the card (single card, no repetition)
     # But check the text has the expected structure
-    assert "Will you come?" in text
+    assert "Are you coming?" in text
     # One set of three links: labels only, never the random token URLs
     assert re.findall(r"^  (\w+): http\S+$", text, re.M) == ["Yes", "Maybe", "No"]
 
     # HTML has one card with three buttons: link text only
-    assert html.count("Will you come?") == 1
+    assert html.count("Are you coming?") == 1
     assert re.findall(r'<a href="[^"]+"[^>]*>([^<]+)</a>', html) == ["Yes", "Maybe", "No"]
     # Only one card (table)
     assert html.count('<table role="presentation"') == 1

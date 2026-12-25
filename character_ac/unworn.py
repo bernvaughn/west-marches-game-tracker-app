@@ -130,7 +130,7 @@ def notice_text(gear):
     if gear.armor and gear.shield:
         return f"You have {gear.armor.name} but are not wearing it or your {gear.shield.name}."
     if gear.armor:
-        return f"You have {gear.armor.name} but are not wearing armour."
+        return f"You have {gear.armor.name} but are not wearing armor."
     if gear.shield:
         return f"You have {gear.shield.name} but are not wearing it."
     return ""

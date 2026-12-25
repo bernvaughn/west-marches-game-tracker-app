@@ -191,7 +191,7 @@ def test_side_menu_links_rumour_board(club, player, login):
     )
     menu = body[body.index('id="site-menu"') :]
     assert _url(club, "rumour_board") in menu
-    assert "Rumours" in menu
+    assert "Rumors" in menu
 
 
 @pytest.mark.story("U580")
@@ -214,18 +214,18 @@ def _board(club):
 def test_empty_board_player_sees_calendar_link(club, player, login):
     html = login(player).get(_board(club)).content.decode()
     panel = html[html.index('class="wm-empty"') :]
-    assert "Rumours are short hooks" in panel
+    assert "Rumors are short hooks" in panel
     assert "See upcoming sessions" in panel
     assert f'href="{_url(club, "calendar")}"' in panel
-    assert "Post a rumour" not in html
-    assert "No rumours yet." not in html
+    assert "Post a rumor" not in html
+    assert "No rumors yet." not in html
 
 
 @pytest.mark.story("U723")
 def test_empty_board_gm_sees_post_link(club, game_master, login):
     html = login(game_master).get(_board(club)).content.decode()
     panel = html[html.index('class="wm-empty"') :]
-    assert "Rumours are short hooks" in panel
+    assert "Rumors are short hooks" in panel
     assert f'href="{_url(club, "rumour_create")}"' in panel
     assert "See upcoming sessions" not in html
 

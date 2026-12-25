@@ -53,12 +53,16 @@ def _source_description(source):
     return getattr(source, "description", "") if source is not None else ""
 
 
-def _pick_parts_form(effects, prefix, posted):
+def _blocked(character, source, state):
+    return numbers.blocked_part_keys(character, source, build=state) if source else None
+
+
+def _pick_parts_form(effects, prefix, posted, blocked=None):
     # Effect IDs are local to each pick. Ignore parts carried over from another pick.
     selected = (posted or {}).get(f"{prefix}-value", "")
     if (posted or {}).get(f"{prefix}-parts-for", selected) != selected:
         posted = None
-    return PartsForm(effects, prefix, posted)
+    return PartsForm(effects, prefix, posted, blocked)
 
 
 def _number_text(target, value):
@@ -163,7 +167,11 @@ def _card(
         c for c in option_cards.allowed_cards(feature, allowed) if c.plain_line or c.rule_label
     ]
     effects = effect_rules.choice_effects(effect_source.effects) if effect_source else []
-    parts_form = _pick_parts_form(effects, prefix, posted) if effects else None
+    parts_form = (
+        _pick_parts_form(effects, prefix, posted, _blocked(character, effect_source, state))
+        if effects
+        else None
+    )
     preview = None
     if previewing and not form_errors and (parts_only or value is not None):
         preview = _preview_block(character, state, feature, slot, value, effect_source, parts_form)
@@ -390,7 +398,9 @@ def _save(request, character, can_pick, fallback_url=None, renderer=_render):
             value = form.cleaned_value()
             source = choices.effect_source(feature, value)
             effects = effect_rules.choice_effects(source.effects) if source else []
-            parts_form = _pick_parts_form(effects, prefix, request.POST)
+            parts_form = _pick_parts_form(
+                effects, prefix, request.POST, _blocked(character, source, state)
+            )
             if parts_form and not parts_form.complete():
                 failed[key] = form
                 continue
@@ -441,7 +451,12 @@ def _save_parts(request, character, state, item, membership, saved, problems):
     """Save the parts of a pending-parts card. Nothing is saved when no part is chosen."""
     feature, slot = item.feature, item.slot
     effects = effect_rules.choice_effects(item.source.effects)
-    parts_form = PartsForm(effects, _prefix(feature, slot), request.POST)
+    parts_form = PartsForm(
+        effects,
+        _prefix(feature, slot),
+        request.POST,
+        _blocked(character, item.source, state),
+    )
     parts = parts_form.parts()
     if not parts:
         return
