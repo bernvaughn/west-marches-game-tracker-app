@@ -220,8 +220,33 @@ DRUID = SrdClass(
                 _f(
                     "Circle of the Land Spells",
                     3,
-                    "After a Long Rest, choose arid, polar, temperate or tropical land. You "
-                    "have the matching Circle spells prepared for your Druid level.",
+                    "Choose arid, polar, temperate or tropical land. You have its Circle "
+                    "spells prepared for your Druid level. The SRD lets you change the land "
+                    "after a Long Rest: change this pick in the build.",
+                    choice_kind="option",
+                    choice_count=1,
+                    options=(
+                        SrdOption(
+                            "Arid Land",
+                            "Druid level 3: Blur, Burning Hands, Fire Bolt. 5: Fireball. "
+                            "7: Blight. 9: Wall of Stone.",
+                        ),
+                        SrdOption(
+                            "Polar Land",
+                            "Druid level 3: Fog Cloud, Hold Person, Ray of Frost. 5: Sleet "
+                            "Storm. 7: Ice Storm. 9: Cone of Cold.",
+                        ),
+                        SrdOption(
+                            "Temperate Land",
+                            "Druid level 3: Misty Step, Shocking Grasp, Sleep. 5: Lightning "
+                            "Bolt. 7: Freedom of Movement. 9: Tree Stride.",
+                        ),
+                        SrdOption(
+                            "Tropical Land",
+                            "Druid level 3: Acid Splash, Ray of Sickness, Web. 5: Stinking "
+                            "Cloud. 7: Polymorph. 9: Insect Plague.",
+                        ),
+                    ),
                 ),
                 _f(
                     "Land's Aid",

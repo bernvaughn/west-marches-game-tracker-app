@@ -9,13 +9,19 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
+from character_options import rules
 from character_options.editions import BOTH, clash_q, edition_q
 from character_options.models import CharacterClass, FeatureOption, OptionFeature
+from character_options.srd import iter_srd_modules, module_edition
 from spells.models import FeatureSpell, Spell
 from spells.srd import load_srd_spells
 from spells.srd.feature_grants import FEATURE_GRANTS
 
 EDITION = "2024"
+_OLD_CIRCLE_TEXT = (
+    "After a Long Rest, choose arid, polar, temperate or tropical land. You "
+    "have the matching Circle spells prepared for your Druid level."
+)
 FILLED_FIELDS = (
     "school",
     "casting_time",
@@ -153,7 +159,69 @@ class FeatureSpellSeedReport:
 
     added: int = 0
     kept_slots: int = 0
+    filled_choices: int = 0
     lines: list = field(default_factory=list)
+
+
+# Subclass features that an earlier release seeded without their options.
+CHOICE_BACKFILL = (("Circle of the Land", "Circle of the Land Spells"),)
+
+
+def _backfill_choices(club, report):
+    """Give an unedited SRD feature with no options its choice and options."""
+    for subclass_name, feature_name in CHOICE_BACKFILL:
+        srd = _find_srd_feature(subclass_name, feature_name)
+        if srd is None or not srd.options:
+            continue
+        rows = OptionFeature.objects.for_club(club).filter(
+            is_srd=True,
+            srd_edited=False,
+            edition=EDITION,
+            name__iexact=feature_name,
+            subclass__name__iexact=subclass_name,
+            choice_kind="",
+        )
+        for row in rows:
+            if row.options.exists():
+                continue
+            fields = {
+                "choice_kind": srd.choice_kind,
+                "choice_count": srd.choice_count,
+                "choice_count_kind": srd.choice_count_kind,
+                "choice_from": list(srd.choice_from),
+            }
+            problems = rules.feature_field_errors({"name": row.name, "level": row.level, **fields})
+            if problems:
+                report.lines.append(
+                    f"Choice not added: {feature_name} ({'; '.join(problems.values())})"
+                )
+                continue
+            for name, value in fields.items():
+                setattr(row, name, value)
+            if row.description == _OLD_CIRCLE_TEXT:
+                fields["description"] = row.description = srd.description
+            row.save(update_fields=list(fields))
+            FeatureOption.objects.bulk_create(
+                FeatureOption(
+                    feature=row, name=o.name, description=o.description, sort_order=j * 10
+                )
+                for j, o in enumerate(srd.options)
+            )
+            report.filled_choices += 1
+            report.lines.append(f"Added the choice and options of {feature_name}")
+
+
+def _find_srd_feature(subclass_name, feature_name):
+    for module in iter_srd_modules():
+        if module_edition(module) != EDITION:
+            continue
+        for cls in getattr(module, "CLASSES", ()):
+            for sub in cls.subclasses:
+                if sub.name == subclass_name:
+                    for feature in sub.features:
+                        if feature.name == feature_name:
+                            return feature
+    return None
 
 
 def seed_srd_feature_spells(club, apply=True) -> FeatureSpellSeedReport:
@@ -164,6 +232,7 @@ def seed_srd_feature_spells(club, apply=True) -> FeatureSpellSeedReport:
     """
     report = FeatureSpellSeedReport()
     with transaction.atomic():
+        _backfill_choices(club, report)
         spells = {}
         for spell in Spell.objects.for_club(club).filter(edition_q(EDITION)).order_by("pk"):
             key = spell.name.lower()

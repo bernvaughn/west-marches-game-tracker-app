@@ -140,4 +140,52 @@ FEATURE_GRANTS = [
             (9, ["Geas", "Insect Plague"]),
         ],
     ),
+    (
+        "subclass",
+        "Circle of the Land",
+        "Circle of the Land Spells",
+        "Arid Land",
+        [
+            (3, ["Blur", "Burning Hands", "Fire Bolt"]),
+            (5, ["Fireball"]),
+            (7, ["Blight"]),
+            (9, ["Wall of Stone"]),
+        ],
+    ),
+    (
+        "subclass",
+        "Circle of the Land",
+        "Circle of the Land Spells",
+        "Polar Land",
+        [
+            (3, ["Fog Cloud", "Hold Person", "Ray of Frost"]),
+            (5, ["Sleet Storm"]),
+            (7, ["Ice Storm"]),
+            (9, ["Cone of Cold"]),
+        ],
+    ),
+    (
+        "subclass",
+        "Circle of the Land",
+        "Circle of the Land Spells",
+        "Temperate Land",
+        [
+            (3, ["Misty Step", "Shocking Grasp", "Sleep"]),
+            (5, ["Lightning Bolt"]),
+            (7, ["Freedom of Movement"]),
+            (9, ["Tree Stride"]),
+        ],
+    ),
+    (
+        "subclass",
+        "Circle of the Land",
+        "Circle of the Land Spells",
+        "Tropical Land",
+        [
+            (3, ["Acid Splash", "Ray of Sickness", "Web"]),
+            (5, ["Stinking Cloud"]),
+            (7, ["Polymorph"]),
+            (9, ["Insect Plague"]),
+        ],
+    ),
 ]

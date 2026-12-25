@@ -6,3 +6,8 @@ A new club and the demo club start with the SRD spell grants of species and subc
 - A new club holds the grants of Elf, Gnome and Tiefling features and of four subclasses.
 - A second seed run adds no grant.
 - A grant the club edited or removed stays as the club left it.
+
+**U1553 A Circle of the Land druid picks a land.** As a player, I want to choose arid, polar, temperate or tropical land for my Circle of the Land druid, so that the sheet shows that land's Circle spells. *(spells)*
+- The Circle of the Land Spells feature has four land options, each with its six grants.
+- An existing club with the old feature gets the options and grants when the catch-up runs; a second run adds nothing.
+- A druid at level 5 who picks Polar Land sees Fog Cloud, Hold Person, Ray of Frost and Sleet Storm.
