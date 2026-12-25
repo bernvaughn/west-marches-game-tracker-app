@@ -1063,7 +1063,13 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
     "proposals": (
         "Validate, edit and read your proposals and batches.",
         None,
-        ("validate", "update_pending_proposal", "list_proposed_changes", "get_batch"),
+        (
+            "validate",
+            "update_pending_proposal",
+            "list_proposed_changes",
+            "get_batch",
+            "list_batches",
+        ),
         (),
     ),
     "site": (
