@@ -1,4 +1,4 @@
-## Round 280: The to-do list puts unfinished set-up and level-up first (2026-12-24)
+## Round 293: The to-do list puts unfinished set-up and level-up first (2026-12-24)
 
 The "Ready for the next session" card now lists unfinished set-up and level-up steps at the top. An optional step says "Optional" and stays out of the counts.
 

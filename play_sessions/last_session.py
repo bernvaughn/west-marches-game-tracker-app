@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from core.request_memo import memo
 from play_sessions.core import to_club_local
-from play_sessions.models import PlaySession, SessionAttendance
+from play_sessions.models import PlayerRSVP, PlaySession, SessionAttendance
 from play_sessions.tables import table_recaps
 
 MILESTONES = ((1, "First steps"), (5, "Regular"), (10, "Veteran"), (25, "Legend"))
@@ -146,15 +146,35 @@ def build(club, membership, character, now):
     member_played = [a for a in attendance if a.played and a.character.owner_id == member_pk]
 
     # Prefer the selected character if they played
-    played_as = None
+    played_row = None
     if character:
         for a in member_played:
             if a.character_id == character.pk:
-                played_as = character.name
+                played_row = a
                 break
-    if played_as is None and member_played:
+    if played_row is None and member_played:
         # Fall back to any character the member played
-        played_as = member_played[0].character.name
+        played_row = member_played[0]
+    played_as = played_row.character.name if played_row else None
+
+    # A Yes with attendance taken and no seat did not come.
+    no_show = (
+        membership is not None
+        and played_as is None
+        and not attendance_pending
+        and PlayerRSVP.objects.filter(
+            session=session, member=membership, answer=PlayerRSVP.Answer.YES
+        ).exists()
+    )
+
+    # The player's own table first. A seat with no table is the Club table.
+    recaps = table_recaps(session)
+    for entry in recaps:
+        entry["is_own"] = played_row is not None and (
+            entry["table_id"] == played_row.table_id
+            or (played_row.table_id is None and entry["is_default"])
+        )
+    recaps.sort(key=lambda entry: not entry["is_own"])
 
     played_list = list(played_sessions(character, now)) if character else []
     tally = len(played_list)
@@ -209,10 +229,11 @@ def build(club, membership, character, now):
             "local_start": to_club_local(club, session.starts_at) if session.starts_at else None,
             "detail_url": detail_url,
             "recap": session.recap,
-            "recaps": table_recaps(session),
+            "recaps": recaps,
         },
         "played_as": played_as,
         "attendance_pending": attendance_pending,
+        "no_show": no_show,
         "tally": tally,
         "milestones": milestones,
         "next_milestone": next_milestone,

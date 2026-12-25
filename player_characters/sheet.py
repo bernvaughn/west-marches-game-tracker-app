@@ -47,7 +47,7 @@ def ability_modifier(score):
 
 
 def combat_numbers(character, *, build=None):
-    """The worked AC, max HP, passive Perception and initiative (int, or None when blank)."""
+    """The worked AC, max HP, passive Perception, initiative and Speed (int, or None when blank)."""
     from character_build import numbers
 
     worked = numbers.sheet_numbers(character, build=build)
@@ -57,6 +57,7 @@ def combat_numbers(character, *, build=None):
         "passive_perception": worked[("passive_perception", "")].total,
         "initiative": worked[("initiative", "")].total,
         "initiative_advantage": worked[("initiative", "")].advantage,
+        "speed": worked[("speed", "")].total,
     }
 
 
