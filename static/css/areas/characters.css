@@ -621,15 +621,13 @@
 @media (max-width: 575.98px) {
   .wm-spell-tally { flex-wrap: nowrap; }
   .wm-spell-tally-list {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    white-space: nowrap;
+    flex-wrap: wrap;
+    white-space: normal;
     min-width: 0;
     font-size: 0.875rem;
     line-height: 1.25;
   }
-  .wm-spell-tally-list li { flex: 0 0 auto; }
-  .wm-spell-tally-list strong { display: block; }
+  .wm-spell-tally-list li { flex: 0 1 auto; min-width: 0; }
   .wm-spell-tally > form { flex: 0 0 auto; }
 }
 

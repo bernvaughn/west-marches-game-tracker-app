@@ -405,3 +405,29 @@ def _make_open_shop(club, name="Test Shop"):
     )
     shop.rotations.add(rotation)
     return shop
+
+
+def test_locked_open_container_modal_title(club, player, login):
+    """The locked modal is titled "Inventory locked", not "Container opened"."""
+    from items.tests.factories import make_container
+    from ledger.services import Line, record
+
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    template = StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
+    from starting_equipment.models import StartingEquipmentClassEntry
+
+    StartingEquipmentClassEntry.objects.create(
+        template=template, class_option=fighter, min_level=1, max_level=20, coins_cp=100
+    )
+    client = login(player)
+    client.post(reverse("characters:create", args=[club.slug]), {"name": "Locked Hero"})
+    character = Character.objects.get(club=club, name="Locked Hero")
+    character.class_option = fighter
+    character.level = 1
+    character.save()
+    pack = make_container(club, name="Pack")
+    record(character, "award", [Line(item=pack, quantity=1)])
+    url = reverse("characters:open_container", args=[club.slug, character.pk, pack.pk])
+    html = client.post(url, HTTP_HX_REQUEST="true").content.decode()
+    assert "Inventory locked" in html
+    assert "Container opened" not in html

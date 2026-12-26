@@ -236,3 +236,16 @@ def test_buy_over_capacity_succeeds(club, login, player):
     assert resp.status_code == 302
     assert resp.url == reverse("shops:detail", args=[club.slug, shop.pk])
     assert LedgerEntry.objects.filter(kind="purchase").count() == 1
+
+
+@pytest.mark.story("U155")
+@pytest.mark.parametrize(
+    ("count", "text"),
+    [(1, "1 item has no weight listed"), (2, "2 items have no weight listed")],
+)
+def test_unweighted_note_agrees_with_count(club, login, player, count, text):
+    character = _character(club, player, strength=10)
+    for i in range(count):
+        record(character, "award", [Line(item=_item(club, f"Thing {i}", weight=None), quantity=1)])
+    html = login(player).get(_detail_url(club, character.pk)).content.decode()
+    assert text in html
