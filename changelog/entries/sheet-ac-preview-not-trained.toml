@@ -1,3 +1,3 @@
 summary = "Armor and shields you own but do not wear now show the AC you would have if you wore them, and weapons you are not trained in are marked Not trained."
 audience = "everyone"
-stories = ["U1755", "U1756"]
+stories = ["U1758", "U1759"]

@@ -36,7 +36,7 @@
           <div id="opt-good-{{ opt.pk }}-help" class="form-text">Shows a Good first pick tag on the card.</div>
         </div>
         {% for t in opt.effect_texts %}<div class="wm-text-sm">{{ t }}</div>{% endfor %}
-        <details class="mb-2"{% if opt.effects_formset.total_error_count %} open{% endif %}>
+        <details class="mb-2"{% if opt.effects_formset.total_error_count or opt.effects_formset.hints or opt.effects_formset.notice %} open{% endif %}>
           <summary>Effects ({{ opt.effect_texts|length }})</summary>
           {% include "character_options/_effects_fields.html" with formset=opt.effects_formset %}
         </details>

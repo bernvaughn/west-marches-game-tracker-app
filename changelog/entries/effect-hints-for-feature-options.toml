@@ -1,0 +1,3 @@
+summary = "The options of a feature now show the same hint as the feature, when an option's text states a rule such as a base AC. You can add the effect with one tap or dismiss the hint."
+audience = "gm"
+stories = ["U1755", "U1756", "U1757"]
