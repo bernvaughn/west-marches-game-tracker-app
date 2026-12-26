@@ -128,7 +128,7 @@ def test_sort_puts_missing_level_last_and_traits_at_level_one():
 def test_rendered_tab_has_group_headings(club, hero, fighter, login, player):
     feature(club, character_class=fighter, name="Second Wind", level=1)
     html = render(hero, club, login, player)
-    assert "Always on (1)" in html
+    assert "Always on <span data-wm-group-count>(1)</span>" in html
     assert "Level 1 · Fighter (Class)" in html
 
 
@@ -194,7 +194,7 @@ def test_sheet_has_details_and_print_copy(club, hero, fighter, login, player):
     assert 'id="sheet-features"' in html
     assert '<details class="wm-build-row"' in html
     assert "wm-build-print-only" in html
-    assert html.count("Heal yourself.") == 2
+    assert html.count("Heal yourself.") == 3  # details body, print copy and the desktop pane
 
 
 @pytest.mark.django_db

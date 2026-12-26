@@ -67,6 +67,14 @@ class FeatureView:
     level_chips: tuple = ()
     plain_line: str = ""
 
+    @property
+    def filter_keys(self):
+        """Space-separated filter keys the chips above the list match on."""
+        keys = [self.source_kind]
+        if self.group == "table":
+            keys.append("uses")
+        return " ".join(keys)
+
 
 def _pick_value(kind, pick):
     if kind in rules.KEY_CHOICE_KINDS:
@@ -227,6 +235,24 @@ def _groups(features):
     return groups
 
 
+FILTER_CHIPS = (
+    ("uses", "Has uses"),
+    ("class", "Class"),
+    ("subclass", "Subclass"),
+    ("species", "Species"),
+    ("background", "Background"),
+    ("feat", "Feats"),
+)
+
+
+def _filter_chips(features):
+    """Return the filter chips that match at least one feature, "All" first."""
+    present = {key for f in features for key in f.filter_keys.split()}
+    return [{"key": "all", "label": "All"}] + [
+        {"key": key, "label": label} for key, label in FILTER_CHIPS if key in present
+    ]
+
+
 def context(request, character):
     """Return the template context for _panel_features.html, or None to render nothing."""
     state = build.load_build(character)
@@ -254,6 +280,7 @@ def context(request, character):
         "srd_has_edits": has_edits,
         "features": features,
         "groups": _groups(features),
+        "chips": _filter_chips(features),
         "show_srd_credit": bool(srd_credits),
         "srd_credits": srd_credits,
     }

@@ -1,0 +1,7 @@
+{% comment %}
+Filter chips. Needs chips (a list of dicts with key and label), label and target (a CSS selector).
+The page script static/js/filter_chips.js hides items in the target whose data-wm-filter-keys lack the key.
+{% endcomment %}
+<div class="wm-filter-chips no-print" role="group" aria-label="{{ label }}" data-wm-filter-target="{{ target }}">
+  {% for chip in chips %}<button type="button" class="wm-filter-chip" aria-pressed="{% if chip.key == 'all' %}true{% else %}false{% endif %}" data-wm-filter="{{ chip.key }}">{{ chip.label }}</button>{% endfor %}
+</div>
