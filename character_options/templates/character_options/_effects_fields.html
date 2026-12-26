@@ -3,6 +3,19 @@
 <fieldset class="mb-4">
   <legend class="h5">Effects</legend>
   <div class="form-text mb-2">Blank rows are ignored. Tick Remove to delete an effect.</div>
+  {% if formset.notice %}<div class="alert alert-warning py-2" role="alert">{{ formset.notice }}</div>{% endif %}
+  {% if formset.hints %}
+  <div class="mb-3" data-effect-hints>
+    {% for hint in formset.hints %}
+    <div class="alert alert-info py-2 mb-2" data-effect-hint="{{ hint.key }}">
+      <div>{{ hint.text }}</div>
+      <div class="small text-body-secondary mb-2">The text says: &ldquo;{{ hint.matched }}&rdquo;. The sheet ignores it until an effect carries it.</div>
+      <button type="submit" name="effect_hint_apply" value="{{ hint.key }}" class="btn btn-sm btn-outline-primary">Add this effect</button>
+      {% if formset.can_dismiss %}<button type="submit" name="effect_hint_dismiss" value="{{ hint.key }}" class="btn btn-sm btn-outline-secondary">Dismiss</button>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
   {{ formset.management_form }}
   {% if formset.non_form_errors %}<div class="text-danger mb-2" role="alert">{{ formset.non_form_errors }}</div>{% endif %}
   {% for row in formset %}

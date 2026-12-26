@@ -13,11 +13,13 @@ from django.views.decorators.http import require_POST
 from accounts.htmx import is_htmx
 from character_options import effects, feature_numbers, rules, services
 from character_options import views_content as content
+from character_options.forms_effects import is_hint_action
 from character_options.forms_features import (
     FILL_TABLE_FIELD,
     FeatureForm,
     FeatureOptionForm,
     features_of,
+    form_with_hint_action,
     form_with_starter,
     option_effects_formset,
 )
@@ -165,7 +167,9 @@ def _options_ctx(club, source_kind, source, feature, *, bound_option_form=None, 
 
 def _feature_form_view(request, club, source_kind, source, instance):
     is_create = instance is None
-    if request.method == "POST" and FILL_TABLE_FIELD in request.POST:
+    if request.method == "POST" and is_hint_action(request.POST):
+        form = form_with_hint_action(request.POST, club=club, source=source, instance=instance)
+    elif request.method == "POST" and FILL_TABLE_FIELD in request.POST:
         form = form_with_starter(request.POST, club=club, source=source, instance=instance)
     elif request.method == "POST":
         form = FeatureForm(request.POST, club=club, source=source, instance=instance)

@@ -8,6 +8,8 @@
 {% for w in setup_warnings %}{% include "components/alert.html" with level="warning" title="Setup problem." text=w %}{% endfor %}
 
 <form method="post" action="{{ feature_form_url }}" class="wm-form" novalidate>
+  {# Enter in a text box presses this first button, not a hint button. #}
+  <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
   {% csrf_token %}
   {{ form.non_field_errors }}
 
