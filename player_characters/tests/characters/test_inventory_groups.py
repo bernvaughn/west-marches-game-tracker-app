@@ -7,6 +7,7 @@ from items.models import Item
 from ledger.services import Line, record
 from player_characters.favorites import set_favorite
 from player_characters.junk import set_junk
+from player_characters.sheet import combat_numbers
 
 pytestmark = [pytest.mark.story("U1660"), pytest.mark.django_db]
 
@@ -99,13 +100,20 @@ def test_shield_without_mark_is_not_worn(club, login, player, character):
 
 def test_starring_moves_to_favorites_and_keeps_ac(club, login, player, character, armor):
     give(character, armor)
-    resp = sheet(login, player, club, character)
-    before = resp.context["combat"]["ac"] if "combat" in resp.context else None
+    mark(character, armor, "armor")
+    before = combat_numbers(character)["ac"]
     set_favorite(character, armor, True)
     resp = sheet(login, player, club, character)
-    assert groups(resp)["favorites"] == ["Leather Armor"]
-    if before is not None:
-        assert resp.context["combat"]["ac"] == before
+    assert groups(resp)["worn"] == ["Leather Armor"]
+    assert groups(resp)["favorites"] == []
+    assert combat_numbers(character)["ac"] == before
+
+
+def test_starring_a_pack_item_moves_it_to_favorites(club, login, player, character, item):
+    give(character, item)
+    assert groups(sheet(login, player, club, character))["pack"] == [item.name]
+    set_favorite(character, item, True)
+    assert groups(sheet(login, player, club, character))["favorites"] == [item.name]
 
 
 def test_fully_junk_item_folds_and_partly_junk_stays(club, login, player, character, item):
