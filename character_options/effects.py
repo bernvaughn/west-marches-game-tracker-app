@@ -39,6 +39,7 @@ AMOUNTS = [
     ("flat_base", "Flat base AC (no Dexterity)"),
     ("resistance", "Resistance"),
     ("proficiency_times", "Proficiency bonus times the value (1 to 5)"),
+    ("level_table", "From the feature's level table"),
 ]
 PROFICIENCY_TIMES_MAX = 5
 TEMP_HP_FIXED_MAX = 20
@@ -67,6 +68,7 @@ CONDITIONS = [
     ("no_armor", "While wearing no armor"),
     ("no_shield", "While carrying no shield"),
     ("no_armor_no_shield", "While wearing no armor and carrying no shield"),
+    ("no_heavy_armor", "While wearing no heavy armor"),
     ("while_on", "While the feature is on"),
 ]
 CONDITION_KEYS = frozenset(key for key, _label in CONDITIONS)
@@ -75,6 +77,7 @@ _CONDITION_TEXT = {
     "no_armor": "while wearing no armor",
     "no_shield": "while carrying no shield",
     "no_armor_no_shield": "while wearing no armor and carrying no shield",
+    "no_heavy_armor": "while wearing no heavy armor",
     "while_on": "while the feature is on",
 }
 _WHILE_ON_TARGETS = frozenset(
@@ -332,8 +335,18 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
         wanted = "fixed" if target.key == "attack" else "proficient"
         if amount is not None and amount != wanted:
             errors.append(f"A {target.label.lower()} effect takes the amount {wanted}.")
-    if target is not None and target.key == "speed" and amount is not None and amount != "fixed":
-        errors.append("A speed effect takes the amount fixed.")
+    if (
+        target is not None
+        and target.key == "speed"
+        and amount is not None
+        and amount not in ("fixed", "level_table")
+    ):
+        errors.append("A speed effect takes the amount fixed or level_table.")
+    if amount == "level_table":
+        if target is not None and target.key != "speed":
+            errors.append("The amount level_table works only on a speed effect.")
+        if source_kind != "feature":
+            errors.append("The amount level_table works only on a feature.")
     if target is not None and target.key == "resistance" and condition != "always":
         errors.append("Damage resistance always applies.")
     if target is not None and target.key == "temp_hp":
@@ -592,6 +605,8 @@ def _amount_text(effect, amount, value):
         return f"{format_modifier(value)} per level"
     if amount == "per_class_level":
         return f"{format_modifier(value)} per class level"
+    if amount == "level_table":
+        return "from the level table"
     if amount == "proficiency":
         return "+ proficiency bonus"
     if amount == "ability_mod":

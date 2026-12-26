@@ -28,6 +28,11 @@ class Worn:
     shield_item: object = None
     held_ids: frozenset = field(default_factory=frozenset)
 
+    @property
+    def heavy_armor(self):
+        """True when the held armor has no Dexterity bonus (a blank rule is not heavy)."""
+        return self.armor_item is not None and self.armor_item.armor_dex == "none"
+
     def without_shield(self):
         """Return a copy with no shield."""
         return replace(self, shield=False, shield_item=None)

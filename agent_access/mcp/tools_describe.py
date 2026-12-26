@@ -145,9 +145,10 @@ def _effects_rule() -> str:
         f"amount is one of: {amounts}. "
         f"value is a whole number from {effect_rules.VALUE_MIN} to {effect_rules.VALUE_MAX}, "
         "used by fixed, per_level and per_class_level. "
-        "The speed target adds feet to walking Speed. It takes only the amount fixed, a value "
-        "from -120 to 120 and no key, and does not work with while_on. "
-        'Example: {"target":"speed","amount":"fixed","value":10}. '
+        "The speed target adds feet to walking Speed. It takes fixed (value -120 to 120) or "
+        "level_table (a feature only, value 0: the first number of the level table), no key, "
+        "not while_on. "
+        'Example: {"target":"speed","amount":"level_table","condition":"no_armor_no_shield"}. '
         f"cap is {effect_rules.CAP_MIN} to {effect_rules.CAP_MAX}, only on an ability. "
         f"condition is one of: {conditions}. "
         "An id fills in when left out. proficient and expertise grant a proficiency: "
@@ -159,14 +160,13 @@ def _effects_rule() -> str:
         '{"target":"skill","key":"choice","choose":{"count":1,"from":["arcana","history"],'
         '"same_max":1},"amount":"proficient_or_expertise"}. '
         "advantage gives advantage on initiative rolls. It works on initiative only, has "
-        "value 0 and adds no number. A condition other than always shows the line and "
-        "gives no advantage. "
+        "value 0 and adds no number. A condition other than always gives none. "
         'A player choice has key "choice" and a `choose` of {count, from, same_max}: '
         f"count is 1 to {effect_rules.CHOOSE_COUNT_MAX}, and `from` is empty for any. "
-        "A player choice is not allowed on a feature with a choice_kind. "
-        "A condition other than always adds nothing until worn armor is known. "
+        "A choice is not allowed on a feature with a choice_kind. "
+        "A condition other than always needs worn armor to be known. "
         "Left out on an update, effects stay; send [] to clear them. "
-        "On a feature option update, an option left without `effects` keeps its effects. "
+        "A feature option update without `effects` keeps its effects. "
         "with_save true gives proficiency in the chosen ability's save. Only on an ability "
         "choice with amount fixed, count 1 and condition always. Example, Resilient: "
         '{"target":"ability","key":"choice","choose":{"count":1,"from":[],"same_max":1},'
@@ -174,7 +174,7 @@ def _effects_rule() -> str:
         "target ac_base uses 10 + Dex plus a fixed or ability_mod amount. An amount of "
         f"flat_base with value 1 to {effect_rules.VALUE_MAX} sets the full base and ignores Dex. "
         "Both formulas require no_armor or no_armor_no_shield. "
-        "The sheet uses the highest eligible base and adds the shield bonus if worn. "
+        "The sheet uses the highest eligible base plus a worn shield. "
         'Example, Tortle Natural Armor: {"target":"ac_base","amount":"flat_base",'
         '"value":17,"condition":"no_armor"}. '
         "target spellcasting gives a casting ability as its key and takes only the amounts "
