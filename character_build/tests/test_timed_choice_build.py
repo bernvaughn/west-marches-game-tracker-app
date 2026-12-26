@@ -79,7 +79,10 @@ def test_timed_option_line_fits_sheet(character, player, login, timed_feature, l
         )
         assert page.goto(url + "?tab=features").ok
         page.locator(".wm-build-summary").first.click()
-        line = page.get_by_text("Chosen at each use: Radiant Soul, Heavenly Wings.", exact=True)
+        # Wide screens show the line in the detail pane too. Pick the copy a person sees.
+        line = page.get_by_text(
+            "Chosen at each use: Radiant Soul, Heavenly Wings.", exact=True
+        ).locator("visible=true")
         assert line.is_visible()
         assert line.evaluate(
             """line => {

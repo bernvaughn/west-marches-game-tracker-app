@@ -26,7 +26,9 @@ MODAL_CLOSED = "document.getElementById('app-modal').classList.contains('show') 
 
 def _click_give(page, selector):
     """Open the row's Give menu, then click the item that matches ``selector``."""
-    row = page.locator("#inbox-list tbody tr").filter(has=page.locator(selector)).first
+    # Alice's messages name Aria. Bob's handled message names no character.
+    rows = page.locator("#inbox-list tbody tr").filter(has_text="Alice")
+    row = rows.filter(has=page.locator(selector)).first
     row.locator(".wm-inbox-give-toggle").click()
     row.locator(selector).click()
 
