@@ -1,6 +1,14 @@
-{% load explain %}{% if carrying_line %}
+{% load explain %}<div class="wm-inv-summary-strip">
+{% if carrying_line %}
 <p class="wm-sheet-note">{{ carrying_line }} {% explain "carrying_capacity" %}</p>
+{% if carrying_capacity_hundredths %}
+<meter class="wm-carry-bar no-print" min="0" max="{{ carrying_capacity_hundredths }}" value="{{ carrying_total_hundredths }}" high="{{ carrying_capacity_hundredths }}" aria-label="Carried weight" aria-valuetext="{{ carrying_line }}">{{ carrying_line }}</meter>
 {% endif %}
+{% endif %}
+{% if gear_value_text and has_inventory_rows %}
+<p class="wm-sheet-note">Gear value: {{ gear_value_text }}</p>
+{% endif %}
+</div>
 {% if unweighted_count %}
 <p class="wm-sheet-note">{{ unweighted_count }} item{{ unweighted_count|pluralize }} have no weight listed</p>
 {% endif %}

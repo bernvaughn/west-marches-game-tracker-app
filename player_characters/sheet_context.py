@@ -321,7 +321,10 @@ def inventory_context(request, character, shared):
         listed_ids=listed_ids,
     )
     groups, junk_fold = inventory_groups.group_rows(row_dicts)
+    player_entries = character.player_items.for_club(club).all()
     ctx = {
+        "gear_value_text": inventory_groups.gear_value(row_dicts),
+        "inventory_filters": inventory_groups.filter_chips(row_dicts, len(player_entries)),
         "rows": row_dicts,
         "inventory_groups": groups,
         "junk_fold": junk_fold,
@@ -341,7 +344,7 @@ def inventory_context(request, character, shared):
             "item", "decided_by"
         ).order_by("-created"),
         "magic_slots": _magic_slots(character),
-        "player_entries": character.player_items.for_club(club).all(),
+        "player_entries": player_entries,
         "can_add_player_item": can_view_inventory(request.user, character),
     }
     template = shared["active_template"]
