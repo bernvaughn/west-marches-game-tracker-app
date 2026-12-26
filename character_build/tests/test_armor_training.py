@@ -127,3 +127,13 @@ def test_marks_nothing_without_class_weapon_training(club, character):
     character.class_option = cls
     character.save()
     assert untrained_ids(character, gear(club).values()) == set()
+
+
+@pytest.mark.story("U1760")
+def test_untrained_note_by_edition():
+    from character_build.armor_training import untrained_note
+
+    assert "Disadvantage on D20 Tests" in untrained_note("heavy", "2024")
+    assert "no AC from this shield" in untrained_note("shield", "2024")
+    assert "disadvantage on ability checks" in untrained_note("shield", "2014")
+    assert "sheet numbers do not change" in untrained_note("heavy", "2014")
