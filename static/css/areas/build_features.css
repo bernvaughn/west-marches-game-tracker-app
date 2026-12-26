@@ -25,11 +25,90 @@
   outline-offset: 2px;
 }
 
+.wm-build-group-title {
+  font-size: var(--wm-text-base, 1rem);
+  margin: 0.75rem 0 0.25rem;
+}
+
+.wm-build-feature-rows .wm-build-feature {
+  padding: 0;
+}
+
+.wm-build-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-2, 0.5rem);
+  min-height: var(--wm-size-touch);
+  padding: 0.25rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wm-build-summary::-webkit-details-marker {
+  display: none;
+}
+
+.wm-build-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wm-build-name,
+.wm-build-quiet {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-build-trail {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--wm-space-1, 0.25rem);
+  max-width: 45%;
+}
+
+.wm-build-trail .wm-fact-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wm-build-features .wm-build-summary:focus-visible {
+  outline: var(--wm-focus-outline);
+  outline-offset: 2px;
+}
+
+.wm-build-body {
+  padding: 0.25rem 0 0.5rem 2.5rem;
+}
+
 .wm-build-credit {
   margin-top: 0.75rem;
 }
 
 @media print {
+  .wm-build-body {
+    display: none;
+  }
+
+  .wm-build-summary {
+    min-height: 0;
+  }
+
+  .wm-build-name,
+  .wm-build-quiet {
+    white-space: normal;
+  }
+
+  .wm-build-trail {
+    max-width: none;
+  }
+
   .wm-build-features {
     break-inside: auto;
   }

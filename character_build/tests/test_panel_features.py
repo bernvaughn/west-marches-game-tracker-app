@@ -124,11 +124,11 @@ def test_sort_puts_missing_level_last_and_traits_at_level_one():
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U865")
-def test_rendered_tab_has_no_group_headings(club, hero, fighter, login, player):
+@pytest.mark.story("U1650")
+def test_rendered_tab_has_group_headings(club, hero, fighter, login, player):
     feature(club, character_class=fighter, name="Second Wind", level=1)
     html = render(hero, club, login, player)
-    assert "wm-build-group-title" not in html
+    assert "Always on (1)" in html
     assert "Level 1 · Fighter (Class)" in html
 
 
@@ -166,7 +166,7 @@ def test_picks_notes_and_not_chosen_yet(club, hero, fighter, login, player):
     html = render(hero, club, login, player)
     for text in ("History", "from tutor", "Athletics", "Alert", "Archery", "bow", "Origin"):
         assert text in html
-    assert html.count("Not chosen yet") == 1  # the second skill slot
+    assert html.count("Not chosen yet") == 2  # the second skill slot: badge and body line
 
 
 @pytest.mark.django_db
@@ -192,7 +192,7 @@ def test_sheet_has_details_and_print_copy(club, hero, fighter, login, player):
     feature(club, character_class=fighter, name="Second Wind", description="Heal yourself.")
     html = render(hero, club, login, player)
     assert 'id="sheet-features"' in html
-    assert '<details class="no-print' in html
+    assert '<details class="wm-build-row"' in html
     assert "d-none d-print-block" in html
     assert html.count("Heal yourself.") == 2
 
