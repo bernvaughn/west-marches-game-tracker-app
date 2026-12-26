@@ -1,0 +1,29 @@
+{% comment %}One spell on the sheet as a row that opens to its text. Pass `item` (spell, chips, from).{% endcomment %}
+{% with spell=item.spell %}
+<li class="wm-sheet-spell-item">
+<details class="wm-sheet-spell" name="sheet-spell" data-level="{{ spell.level }}" data-concentration="{{ spell.concentration|yesno:'1,0' }}" data-ritual="{{ spell.ritual|yesno:'1,0' }}">
+  <summary class="wm-sheet-spell-summary">
+    <span class="wm-sheet-spell-head">
+      <span class="wm-sheet-spell-name">{{ spell.name }}</span>
+      {% if item.chips %}<span class="wm-fact-chips">{% for c in item.chips %}<span class="wm-fact-chip wm-fact-chip--own">{{ c }}</span>{% endfor %}</span>{% endif %}
+    </span>
+    <span class="wm-sheet-spell-meta">{% if spell.level == 0 %}Cantrip{% else %}Level {{ spell.level }}{% endif %}{% if spell.school %} · {{ spell.get_school_display }}{% endif %}{% if spell.concentration %} · Concentration{% endif %}{% if spell.ritual %} · Ritual{% endif %}{% if spell.is_srd %} · {% if spell.srd_edited %}SRD, edited{% else %}SRD{% endif %}{% endif %}{% if item.from %} · from {{ item.from }}{% endif %}</span>
+    <span class="wm-fact-chips wm-sheet-spell-facts">
+      {% if spell.casting_time %}<span class="wm-fact-chip">{{ spell.casting_time }}</span>{% endif %}
+      {% if spell.range %}<span class="wm-fact-chip">{{ spell.range }}</span>{% endif %}
+      {% if spell.duration %}<span class="wm-fact-chip">{{ spell.duration }}</span>{% endif %}
+      {% if spell.verbal or spell.somatic or spell.material %}<span class="wm-fact-chip">{% if spell.verbal %}V{% endif %}{% if spell.verbal and spell.somatic %}, {% endif %}{% if spell.somatic %}S{% endif %}{% if spell.material %}{% if spell.verbal or spell.somatic %}, {% endif %}M{% endif %}</span>{% endif %}
+    </span>
+  </summary>
+  <div class="wm-sheet-spell-body">
+    <dl class="row mb-2 small">
+      {% if spell.casting_time %}<dt class="col-4">Casting time</dt><dd class="col-8">{{ spell.casting_time }}</dd>{% endif %}
+      {% if spell.range %}<dt class="col-4">Range</dt><dd class="col-8">{{ spell.range }}</dd>{% endif %}
+      {% if spell.verbal or spell.somatic or spell.material %}<dt class="col-4">Components</dt><dd class="col-8">{% if spell.verbal %}V{% endif %}{% if spell.verbal and spell.somatic %}, {% endif %}{% if spell.somatic %}S{% endif %}{% if spell.material %}{% if spell.verbal or spell.somatic %}, {% endif %}M ({{ spell.material }}){% endif %}</dd>{% endif %}
+      {% if spell.duration %}<dt class="col-4">Duration</dt><dd class="col-8">{{ spell.duration }}</dd>{% endif %}
+    </dl>
+    {% include "spells/_spell_text.html" %}
+  </div>
+</details>
+</li>
+{% endwith %}

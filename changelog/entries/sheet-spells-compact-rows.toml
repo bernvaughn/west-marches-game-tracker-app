@@ -1,0 +1,3 @@
+summary = "The Spells tab now shows your spell attack, save DC and slots at the top, and each spell on one short row. Tap a spell to read its text."
+audience = "everyone"
+stories = ["U1556"]
