@@ -14,13 +14,36 @@
 .wm-build-mark { font-size: var(--wm-text-sm); min-width: 5rem; text-align: right; font-weight: 600; }
 .wm-build-src { grid-column: 1 / -1; color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
 @media (min-width: 768px) {
-  .wm-build-saves, .wm-build-skill-list, .wm-build-tool-list { columns: 2; column-gap: var(--wm-space-4, 1.5rem); }
+  .wm-build-tool-list { columns: 2; column-gap: var(--wm-space-4, 1.5rem); }
+}
+/* Proficiency dot: filled (on) or hollow, so the mark does not rely on color. */
+.wm-prof-dot { display: inline-block; width: .7rem; height: .7rem; border: 2px solid currentColor; border-radius: 50%; margin-right: .4rem; vertical-align: -.05rem; flex: none; box-sizing: border-box; }
+.wm-prof-dot--on { background: currentColor; }
+/* Saving throws: 3 by 2 on a phone, one row of six from 768px and in print. */
+.wm-save-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--wm-space-2); }
+.wm-save-cell { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; padding: var(--wm-space-1); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-md, 6px); overflow-wrap: anywhere; }
+.wm-save-cell .wm-build-mod { font-size: var(--wm-text-xl); min-width: 0; text-align: center; }
+.wm-skill-tag { font-size: var(--wm-text-xs, .75rem); border: 1px solid currentColor; border-radius: 999px; padding: 0 .4rem; margin-left: .25rem; }
+.wm-skill-sort { border: 0; margin: 0 0 var(--wm-space-2); padding: 0; min-width: 0; }
+.wm-skill-more { margin: var(--wm-space-2) 0; }
+.wm-skills-by-ability { display: none; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--wm-space-3); }
+.wm-skill-col { min-width: 0; }
+.wm-skill-row .wm-build-name, .wm-skill-col { min-width: 0; }
+.wm-passive-line { margin-top: var(--wm-space-2); }
+@media (min-width: 768px) {
+  .wm-save-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .wm-skills-phone { display: none; }
+  .wm-skills-by-ability { display: grid; }
 }
 .wm-build-set { margin-bottom: var(--wm-space-3); }
 .wm-build-set legend { font-size: var(--wm-text-base, 1rem); font-weight: 600; }
 .wm-build-set-row { display: grid; grid-template-columns: 1fr; gap: var(--wm-space-1); padding: var(--wm-space-1) 0; border-bottom: 1px solid var(--wm-border); }
 @media (min-width: 576px) { .wm-build-set-row { grid-template-columns: 12rem 10rem 1fr; align-items: start; } }
 @media print {
-  .wm-build-skills, .wm-build-skills * { color: #000 !important; background: none !important; }
+  .wm-save-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .wm-skills-phone { display: none; }
+  .wm-skills-by-ability { display: grid; }
+  .wm-build-skills, .wm-build-saves-box, .wm-build-skills *, .wm-build-saves-box * { color: #000 !important; background: none !important; }
   .wm-build-row { border-bottom-color: #000; }
+  .wm-build-skills .wm-prof-dot--on, .wm-build-saves-box .wm-prof-dot--on { background: #000 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
