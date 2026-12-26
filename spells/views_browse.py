@@ -70,9 +70,4 @@ def spell_text(request, club_slug, pk):
     spell = get_object_or_404(Spell.objects.for_club(club), pk=pk)
     if not is_club_admin(request.user, club) and not spell.is_active:
         raise Http404
-    ctx = {
-        "spell": spell,
-        "scaling_columns": spell.scaling_table.get("columns", []),
-        "scaling_rows": spell.scaling_table.get("rows", []),
-    }
-    return render(request, "spells/_spell_text.html", ctx)
+    return render(request, "spells/_spell_text.html", {"spell": spell})

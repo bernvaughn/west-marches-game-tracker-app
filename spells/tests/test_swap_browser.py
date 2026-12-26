@@ -40,7 +40,7 @@ def test_swap_from_the_notice(width, transactional_db, live_server, club, player
     assert CharacterSpell.objects.filter(character=hero, spell=spark).exists()
 
 
-@pytest.mark.story("U1556")
+@pytest.mark.story("U1557")
 def test_swap_details_shows_the_text_then_swaps(
     transactional_db,
     live_server,

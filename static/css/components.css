@@ -892,3 +892,17 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
   text-transform: none; letter-spacing: normal; font-family: var(--wm-font-body);
 }
 .wm-explain-bubble[hidden] { display: none; }
+
+/* Fact chips: small quiet facts about a spell. The own-number chip stands out. */
+.wm-fact-chips { display: flex; flex-wrap: wrap; gap: var(--wm-space-1); min-width: 0; }
+.wm-fact-chip {
+  display: inline-block; font-size: var(--wm-text-xs); line-height: 1.4; padding: 1px 6px;
+  border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm);
+  color: var(--wm-text-muted); background: var(--wm-surface-raised); white-space: nowrap;
+}
+.wm-fact-chip--own { color: var(--wm-text); border-color: var(--wm-text); font-weight: 600; }
+
+/* Pips: one dot per spell slot. The dots are decoration; the text next to them says the count. */
+.wm-pips { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: middle; }
+.wm-pip { width: .6rem; height: .6rem; border-radius: 50%; background: var(--wm-text); border: 1px solid var(--wm-text); }
+@media print { .wm-pip { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
