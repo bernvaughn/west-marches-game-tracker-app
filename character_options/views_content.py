@@ -9,6 +9,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
+from character_options.forms_effects import is_hint_action
 from character_options.services import content_delete_blocker, move_option
 from character_options.srd_credit import credits_for
 
@@ -52,6 +53,8 @@ def form_view(request, club, *, form_class, form_kwargs, instance, kind_obj, lis
         return render_form(form_class(instance=instance, **form_kwargs))
 
     form = form_class(request.POST, instance=instance, **form_kwargs)
+    if is_hint_action(request.POST) and hasattr(form, "with_hint_action"):
+        return render_form(form.with_hint_action(request.POST))
     if form.is_valid():
         try:
             form.save()

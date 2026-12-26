@@ -17,10 +17,19 @@ from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass, 
 F = SrdFeature
 
 
+def _armor(*keys):
+    return tuple({"target": "armor_training", "key": key, "amount": "proficient"} for key in keys)
+
+
 def _train(*keys):
     return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
 
 
+_ARMOR = {
+    "Barbarian": ("light", "medium", "shield"),
+    "Bard": ("light",),
+    "Cleric": ("light", "medium", "shield"),
+}
 _TRAINING = {"Barbarian": ("simple", "martial"), "Bard": ("simple",), "Cleric": ("simple",)}
 
 
@@ -42,7 +51,7 @@ def _core(cls, saves, count, skills, text):
         choice_count=count,
         choice_from=skills,
         class_role="first",
-        effects=_train(*_TRAINING[cls]),
+        effects=_train(*_TRAINING[cls]) + _armor(*_ARMOR[cls]),
     )
 
 
@@ -481,7 +490,7 @@ CLERIC = SrdClass(
                 SrdOption(
                     "Protector",
                     "Gain proficiency with Martial weapons and training with Heavy armor.",
-                    effects=_train("martial"),
+                    effects=_train("martial") + _armor("heavy"),
                 ),
                 SrdOption(
                     "Thaumaturge",

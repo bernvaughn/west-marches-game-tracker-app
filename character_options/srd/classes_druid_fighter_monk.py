@@ -10,13 +10,17 @@ Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.
 licensed under the Creative Commons Attribution 4.0 International License (CC-BY-4.0),
 available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
-Descriptions are short summaries. Spellcasting, weapon, armor and tool training and
+Descriptions are short summaries. Spellcasting, tool training and
 scaling numbers stay as text, except the uses, recharge and level-table fields.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass, raise_score
 
 ASI = "Gain the Ability Score Improvement feat or another feat you qualify for."
+
+
+def _armor(*keys):
+    return tuple({"target": "armor_training", "key": key, "amount": "proficient"} for key in keys)
 
 
 def _train(*keys):
@@ -65,7 +69,7 @@ DRUID = SrdClass(
             "Hit die d8. Saves: Intelligence and Wisdom. Choose 2 skills. Simple weapons, "
             "light armor, shields and Herbalism Kit.",
             grants_saves=("intelligence", "wisdom"),
-            effects=_train("simple"),
+            effects=_train("simple") + _armor("light", "shield"),
             choice_kind="skill",
             choice_count=2,
             choice_from=(
@@ -128,7 +132,7 @@ DRUID = SrdClass(
                 SrdOption(
                     "Warden",
                     "Proficiency with Martial weapons and Medium armor training.",
-                    effects=_train("martial"),
+                    effects=_train("martial") + _armor("medium"),
                 ),
             ),
         ),
@@ -295,7 +299,7 @@ FIGHTER = SrdClass(
             "Hit die d10. Saves: Strength and Constitution. Choose 2 skills. Simple and "
             "Martial weapons, all armor and shields.",
             grants_saves=("strength", "constitution"),
-            effects=_train("simple", "martial"),
+            effects=_train("simple", "martial") + _armor("light", "medium", "heavy", "shield"),
             choice_kind="skill",
             choice_count=2,
             choice_from=(
