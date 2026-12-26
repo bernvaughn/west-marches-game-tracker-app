@@ -26,7 +26,7 @@
     <ul class="list-unstyled mb-0">
       {% for attack in attacks %}
       <li class="mb-2">
-        <strong>{{ attack.name }}</strong>
+        <strong>{{ attack.name }}</strong>{% if not attack.trained %} {% include "components/badge.html" with text="Not trained" %}{% endif %}
         <div>{{ attack.bonus_text|default:"—" }} to hit{% if attack.damage %} · {{ attack.damage }} damage{% endif %}</div>
         {% if attack.versatile_damage %}<div class="small">{{ attack.versatile_damage }} damage with two hands</div>{% endif %}
         {% if attack.properties %}<div class="small text-body-secondary">{{ attack.properties }}</div>{% endif %}

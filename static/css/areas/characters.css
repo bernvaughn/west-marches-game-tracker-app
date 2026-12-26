@@ -396,6 +396,9 @@
 .wm-inv-fold-toggle[aria-expanded="true"] .wm-icon { transform: rotate(90deg); }
 .wm-inv-sell-all { margin-inline-start: 0.5rem; }
 .wm-inv-summary { font-size: var(--wm-text-sm); color: var(--wm-text-muted); }
+.wm-ac-preview { overflow-wrap: anywhere; }
+.wm-ac-preview--up { color: var(--wm-success); font-weight: 600; }
+.wm-ac-preview--down { color: var(--wm-danger); font-weight: 600; }
 .wm-inv-phone-only { display: none; }
 .wm-inv-main-action { margin-inline-end: 0.25rem; }
 @media screen {
