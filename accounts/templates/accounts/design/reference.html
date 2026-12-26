@@ -8,6 +8,8 @@
 <nav class="mb-4" aria-label="On this page"><ul class="list-inline">
   {% for gid, title, rows in groups %}<li class="list-inline-item"><a href="#token-{{ gid }}">{{ title }}</a></li>{% endfor %}
   <li class="list-inline-item"><a href="#component-page-header">Components</a></li>
+  <li class="list-inline-item"><a href="#component-fact-chips">Fact chips</a></li>
+  <li class="list-inline-item"><a href="#component-pips">Pips</a></li>
   <li class="list-inline-item"><a href="#component-toast-container">Toast container</a></li>
   <li class="list-inline-item"><a href="#component-command-palette">Command Palette</a></li>
 </ul></nav>
@@ -73,6 +75,18 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
     </tbody>
   </table></div>
   <div class="wm-table-scroll"><table class="table table-sm wm-data-table"><tbody>{% include "components/data_table_empty.html" with cols=4 text="No lines yet." action_url="#" action_label="Add one" %}</tbody></table></div>
+</section>
+
+<section id="component-fact-chips" class="wm-section">
+  <h3>fact chips</h3>
+  <pre tabindex="0">{% verbatim %}<span class="wm-fact-chips"><span class="wm-fact-chip">Action</span><span class="wm-fact-chip wm-fact-chip--own">+7 to hit</span></span>{% endverbatim %}</pre>
+  <span class="wm-fact-chips"><span class="wm-fact-chip">Action</span><span class="wm-fact-chip">120 feet</span><span class="wm-fact-chip">V, S</span><span class="wm-fact-chip wm-fact-chip--own">+7 to hit</span><span class="wm-fact-chip wm-fact-chip--own">DC 15 Dex</span></span>
+</section>
+
+<section id="component-pips" class="wm-section">
+  <h3>pips</h3>
+  <pre tabindex="0">{% verbatim %}1st 4 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span>...</span>{% endverbatim %}</pre>
+  <p>1st 4 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span></span> 2nd 3 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span></span></p>
 </section>
 
 <section id="component-banner" class="wm-section">
