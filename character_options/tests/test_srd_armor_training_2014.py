@@ -1,12 +1,16 @@
 """The 2014 SRD rows hold armor and shield training."""
 
+import datetime
+
 import pytest
+from django.core.management import call_command
 
 from character_build.armor_training import untrained_ids
 from character_options.effects import effect_errors
 from character_options.models import OptionFeature
 from character_options.services import seed_default_options
 from character_options.srd_seed import seed_srd_features
+from core.catch_up import missing_for
 from items.models import Item
 from player_characters.models import CharacterAddedClass
 
@@ -132,3 +136,39 @@ def test_wizard_with_a_fighter_level_lacks_heavy_only(seeded, character):
     )
     gear = _gear(seeded)
     assert untrained_ids(character, gear.values()) == {gear["chain mail"].pk}
+
+
+def _roll_back(club):
+    """Put every 2014 armor row back to the list an earlier release seeded."""
+    for row in OptionFeature.objects.filter(club=club, is_srd=True, edition="2014"):
+        row.effects = [e for e in row.effects if e["target"] != "armor_training"]
+        row.save(update_fields=["effects"])
+
+
+def test_existing_club_is_filled_and_caught_up(seeded):
+    seeded.created = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
+    seeded.save(update_fields=["created"])
+    _roll_back(seeded)
+    assert _armor(_row(seeded, "Proficiencies", "Fighter").effects) == []
+    assert "srd_armor_training_2014" in [e.key for e in missing_for(seeded)]
+    call_command("seed_srd_features", club=seeded.slug, apply=True)
+    assert _armor(_row(seeded, "Proficiencies", "Fighter").effects) == LMHS
+    assert _armor(_row(seeded, "Multiclass Cleric Traits", "Cleric").effects) == LMS
+    assert "srd_armor_training_2014" not in [e.key for e in missing_for(seeded)]
+
+
+def test_second_run_fills_nothing(seeded):
+    _roll_back(seeded)
+    assert seed_srd_features(seeded).filled_effects > 0
+    assert seed_srd_features(seeded).filled_effects == 0
+
+
+def test_edited_row_keeps_its_value(seeded):
+    _roll_back(seeded)
+    row = _row(seeded, "Proficiencies", "Fighter")
+    row.srd_edited = True
+    row.save(update_fields=["srd_edited"])
+    report = seed_srd_features(seeded)
+    row.refresh_from_db()
+    assert _armor(row.effects) == []
+    assert any("Proficiencies" in str(k) for k in report.kept_edited)
