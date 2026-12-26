@@ -547,3 +547,47 @@ def test_tag_row_wraps_under_the_name(transactional_db, live_server, width):
     assert abs(empty["height"] - solo["height"]) <= 1
     assert doc_width <= width
     assert box <= 1
+
+
+@pytest.mark.story("U1760")
+@pytest.mark.browser
+def test_untrained_armor_dot_stays_with_its_badge_on_a_phone(transactional_db, live_server):
+    call_command("seed_demo", verbosity=0)
+    character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
+    mail = Item.objects.create(
+        club=character.club, name="Chain Mail", armor_base_ac=16, armor_dex="none"
+    )
+    record(character, "award", [Line(item=mail, quantity=1)])
+    client = Client()
+    client.force_login(character.owner.user)
+    session_id = client.cookies["sessionid"].value
+    url = live_server.url + reverse("characters:detail", args=["demo", character.pk])
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 375, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(url)
+            page.wait_for_load_state("networkidle")
+            page.locator('[data-wm-tab-key="inventory"]').click()
+            page.locator("#sheet-inventory").wait_for()
+            tops = page.evaluate(
+                """() => Array.from(document.querySelectorAll('.wm-ac-preview .text-nowrap'))
+                  .map(span => {
+                    const dot = document.createRange();
+                    dot.setStart(span.firstChild, 0);
+                    dot.setEnd(span.firstChild, 1);
+                    const badge = span.querySelector('.wm-badge').getBoundingClientRect();
+                    return [Math.round(dot.getBoundingClientRect().top),
+                            Math.round(badge.top)];
+                  })"""
+            )
+        finally:
+            browser.close()
+    assert tops
+    for dot_top, badge_top in tops:
+        assert abs(dot_top - badge_top) < 12
