@@ -361,6 +361,14 @@ RANGER = SrdClass(
             6,
             "Your Speed rises by 10 feet without Heavy armor. You gain a Climb Speed and a "
             "Swim Speed equal to your Speed.",
+            effects=(
+                {
+                    "target": "speed",
+                    "amount": "fixed",
+                    "value": 10,
+                    "condition": "no_heavy_armor",
+                },
+            ),
         ),
         _asi(8, "Ability Score Improvement (level 8)"),
         F(

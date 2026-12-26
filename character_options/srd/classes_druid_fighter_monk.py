@@ -523,6 +523,13 @@ MONK = SrdClass(
             2,
             "Speed increases by 10 feet without armor or a shield. The bonus grows at "
             "higher levels.",
+            effects=(
+                {
+                    "target": "speed",
+                    "amount": "level_table",
+                    "condition": "no_armor_no_shield",
+                },
+            ),
             level_table=_table(
                 ["Unarmored Movement"],
                 (2, "+10 ft."),

@@ -1,0 +1,3 @@
+summary = "Built-in Tiefling, Dwarf, Barbarian, Monk and Ranger features and the Skilled feat now change the sheet: resistances, speed bonuses and three skill picks."
+audience = "everyone"
+stories = ["U1661", "U1662", "U1663"]

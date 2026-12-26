@@ -404,6 +404,13 @@ ENTRIES = (
         'American spelling ("armor") in the 2014 starting equipment template description',
         "fix_american_spelling --club {slug} --apply",
     ),
+    Entry(
+        "srd_permanent_rules",
+        "seed_srd_features",
+        _d("2026-12-26"),
+        "Resistance, speed and skill effects on SRD rows whose text states them",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

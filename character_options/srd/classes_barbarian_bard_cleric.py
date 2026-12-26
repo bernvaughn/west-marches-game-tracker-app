@@ -175,6 +175,14 @@ BARBARIAN = SrdClass(
             "Fast Movement",
             5,
             "Your Speed increases by 10 feet while you do not wear Heavy armor.",
+            effects=(
+                {
+                    "target": "speed",
+                    "amount": "fixed",
+                    "value": 10,
+                    "condition": "no_heavy_armor",
+                },
+            ),
         ),
         F(
             "Feral Instinct",
