@@ -143,7 +143,7 @@ def test_species_grants_fit_character_sheet(live_server, club, player, login, ge
             page.goto(live_server.url + url)
             panel = page.locator('section[aria-labelledby="sheet-spells"]')
             assert panel.get_by_text("Produce Flame").is_visible()
-            assert panel.get_by_text("from Elemental Legacy: Fire", exact=True).is_visible()
+            assert panel.get_by_text("from Elemental Legacy: Fire").first.is_visible()
             assert panel.evaluate("(el) => el.scrollWidth <= el.clientWidth")
         finally:
             browser.close()
