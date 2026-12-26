@@ -434,6 +434,7 @@ from . import (  # noqa: E402,F401
     tools_characters,
     tools_describe,
     tools_downtime,
+    tools_effect_gaps,
     tools_enchanted_items,
     tools_enchantment_changes,
     tools_enchantments,
