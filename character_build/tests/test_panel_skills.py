@@ -105,7 +105,8 @@ def test_sheet_renders_the_box(hero, club, player, login):
     url = reverse("characters:detail", args=[club.slug, hero.pk])
     html = login(player).get(url).content.decode()
     assert 'id="sheet-skills"' in html
-    assert html.count('class="wm-build-row"') == 24
+    assert html.count('class="wm-save-cell"') == 6
+    assert html.count("wm-skill-row") == 36
     assert "Proficiency bonus +3" in html
     assert "Expertise" in html and "Proficient" in html and "Marked by hand" in html
     assert "Edit proficiencies" in html
@@ -133,3 +134,55 @@ def test_who_can_edit(hero, club, player, other_player, game_master, club_admin)
     hero.save()
     assert not panel_skills.context(Req(player), hero)["can_edit_marks"]
     assert Membership.objects.filter(user=game_master, club=club).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1556")
+def test_context_splits_trained_groups_and_passives(hero, club, player):
+    for key in ("athletics", "stealth", "arcana", "history"):
+        ProficiencyMark.objects.create(character=hero, kind="skill", key=key, level="proficient")
+    hero.wisdom = hero.intelligence = 10
+    hero.save()
+    ctx = panel_skills.context(Req(player), hero)
+    assert len(ctx["trained_rows"]) == 4
+    assert len(ctx["more_rows"]) == 14
+    assert [g["key"] for g in ctx["skill_groups"]] == [
+        "strength",
+        "dexterity",
+        "intelligence",
+        "wisdom",
+        "charisma",
+    ]
+    assert sum(len(g["rows"]) for g in ctx["skill_groups"]) == 18
+    assert [p["label"] for p in ctx["passive_rows"]] == ["Perception", "Insight", "Investigation"]
+    assert ctx["passive_rows"][0]["value"] == "10"
+    assert ctx["passive_rows"][2]["value"] == "10"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1556")
+def test_blank_score_gives_dash_passives(club, character, player):
+    character.wisdom = None
+    character.save()
+    ctx = panel_skills.context(Req(player), character)
+    assert ctx["passive_rows"][0]["value"] == "—"
+    assert ctx["passive_rows"][1]["value"] == "—"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U1556")
+def test_sheet_puts_saves_between_abilities_and_skills(hero, club, player, login):
+    for key in ("athletics", "stealth", "arcana", "history"):
+        ProficiencyMark.objects.create(character=hero, kind="skill", key=key, level="proficient")
+    url = reverse("characters:detail", args=[club.slug, hero.pk])
+    html = login(player).get(url).content.decode()
+    assert (
+        html.index('id="sheet-abilities"')
+        < html.index('id="sheet-saves"')
+        < html.index('id="sheet-skills"')
+    )
+    assert "14 more skills" in html
+    assert "Passive" in html and "Investigation" in html
+    by_ability = html[html.index("wm-skills-by-ability") :]
+    for label in ("Athletics", "Stealth", "Arcana", "Survival"):
+        assert label in by_ability
