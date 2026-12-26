@@ -1,4 +1,4 @@
-"""Browser test: no tooltip is left on the page after the pack result pop-up closes (U1556)."""
+"""Browser test: no tooltip is left on the page after the pack result pop-up closes (U1557)."""
 
 import pytest
 from django.urls import reverse
@@ -28,7 +28,7 @@ HOLD_AND_CLICK = """
 
 
 @pytest.mark.browser
-@pytest.mark.story("U1556")
+@pytest.mark.story("U1557")
 @pytest.mark.parametrize("selector", ["[data-wm-open-done]", "#app-modal .modal-header .btn-close"])
 def test_no_tooltip_left_after_popup_closes(selector, transactional_db, live_server):
     _seed_demo()

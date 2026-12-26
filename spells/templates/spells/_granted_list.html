@@ -1,7 +1,0 @@
-<p class="mb-1 fw-semibold">Always prepared {{ granted|length }}</p>
-{% for g in granted %}
-<div>
-  {% include "spells/_spell_summary.html" with spell=g.spell own_number=g.own %}
-  <p class="small text-body-secondary mb-1">from {{ g.from }}</p>
-</div>
-{% endfor %}
