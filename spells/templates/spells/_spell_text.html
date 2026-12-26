@@ -1,0 +1,18 @@
+{% if spell.description %}
+<div class="wm-spell-text">{{ spell.description|linebreaks }}</div>
+{% else %}
+<p class="wm-spell-text mb-0">This spell has no description yet.</p>
+{% endif %}
+{% if spell.scaling_by or scaling_rows or spell.scaling_text %}
+<h3 class="h6">{% if spell.level == 0 %}Cantrip upgrade{% else %}At higher levels{% endif %}</h3>
+{% if spell.scaling_by %}<p>By {{ spell.get_scaling_by_display|lower }}.</p>{% endif %}
+{% if scaling_rows %}
+<div class="wm-table-scroll">
+  <table class="table table-sm wm-data-table">
+    <thead><tr><th>Level</th>{% for col in scaling_columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in scaling_rows %}<tr><td>{{ r.level }}</td>{% for v in r.values %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+{% if spell.scaling_text %}<p class="mb-0">{{ spell.scaling_text }}</p>{% endif %}
+{% endif %}

@@ -81,3 +81,56 @@ def test_cards_filters_and_tally(width, transactional_db, live_server, club, pla
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
+
+
+@pytest.mark.story("U1556")
+def test_details_shows_the_text_and_keeps_the_ticks(
+    transactional_db, live_server, club, player, login
+):
+    from playwright.sync_api import expect, sync_playwright
+
+    owner = Membership.objects.get(user=player, club=club)
+    wizard = factories.wizard_class(club)
+    character = factories.caster(club, owner, [(wizard, 3)], intelligence=16)
+    for name, level, desc in [
+        ("Light", 0, "A glow."),
+        ("Shield", 1, "A warding field blocks the blow."),
+        ("Sleep", 1, "Creatures drop off."),
+    ]:
+        Spell.objects.create(
+            club=club,
+            name=name,
+            level=level,
+            description=desc,
+            scaling_text="Grows with slot level." if name == "Shield" else "",
+            edition="2024",
+        ).classes.add(wizard)
+    path = reverse("spells:choose", args=[club.slug, character.pk])
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            assert page.goto(live_server.url + path).ok
+            page.evaluate("document.fonts.ready")
+            page.locator("[data-spell-card]", has_text="Light").locator("label").click(
+                position={"x": 5, "y": 5}
+            )
+            page.select_option("#spell-level", "1")
+            shield = page.locator("[data-spell-card]", has_text="Shield")
+            shield.locator("summary").click()
+            expect(shield).to_contain_text("A warding field blocks the blow.")
+            expect(shield).to_contain_text("Grows with slot level.")
+            assert not shield.locator("input").is_checked()
+            assert page.locator("#spell-level").input_value() == "1"
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            shield.locator("label").click(position={"x": 5, "y": 5})
+            assert shield.locator("input").is_checked()
+            page.select_option("#spell-level", "")
+            assert page.locator("[data-spell-card]", has_text="Light").locator("input").is_checked()
+        finally:
+            browser.close()

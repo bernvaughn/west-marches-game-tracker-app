@@ -61,3 +61,18 @@ def spell_detail(request, club_slug, pk):
         **srd_context([spell]),
     }
     return render(request, "spells/browse_detail.html", ctx)
+
+
+@club_member_required
+def spell_text(request, club_slug, pk):
+    """The description and scaling of one spell, as a fragment for a Details box."""
+    club = request.club
+    spell = get_object_or_404(Spell.objects.for_club(club), pk=pk)
+    if not is_club_admin(request.user, club) and not spell.is_active:
+        raise Http404
+    ctx = {
+        "spell": spell,
+        "scaling_columns": spell.scaling_table.get("columns", []),
+        "scaling_rows": spell.scaling_table.get("rows", []),
+    }
+    return render(request, "spells/_spell_text.html", ctx)

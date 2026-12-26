@@ -642,3 +642,5 @@
 
 /* No empty Notices box after the last notice is dismissed. */
 .wm-sheet-extra[data-sheet-section="player_notices"]:not(:has(.list-group-item)) { display: none; }
+.wm-swap-details { margin: 0 0 var(--wm-space-2) var(--wm-space-4); }
+.wm-spell-details [data-spell-text] { margin-top: var(--wm-space-1); overflow-wrap: anywhere; }

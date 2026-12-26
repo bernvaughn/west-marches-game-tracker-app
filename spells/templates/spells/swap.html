@@ -17,11 +17,13 @@
     {% csrf_token %}
     <fieldset class="mb-3">
       <legend class="h6">{{ form.old.label }}</legend>
-      {% for radio in form.old %}<div class="form-check">{{ radio.tag }}<label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>{% empty %}{% include "components/empty_state.html" with compact=True text="No spell can be swapped out." %}{% endfor %}
+      {% for radio, spell in form.old_rows %}<div class="form-check">{{ radio.tag }}<label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+      {% include "spells/_spell_more.html" with spell=spell swap=True %}{% empty %}{% include "components/empty_state.html" with compact=True text="No spell can be swapped out." %}{% endfor %}
     </fieldset>
     <fieldset class="mb-3">
       <legend class="h6">{{ form.new.label }}</legend>
-      {% for radio in form.new %}<div class="form-check">{{ radio.tag }}<label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>{% empty %}{% include "components/empty_state.html" with compact=True text="No spell can be swapped in." %}{% endfor %}
+      {% for radio, spell in form.new_rows %}<div class="form-check">{{ radio.tag }}<label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+      {% include "spells/_spell_more.html" with spell=spell swap=True %}{% empty %}{% include "components/empty_state.html" with compact=True text="No spell can be swapped in." %}{% endfor %}
     </fieldset>
     <div class="d-flex flex-wrap gap-2">
       <button type="submit" name="action" value="swap" class="btn btn-primary">Swap spell</button>

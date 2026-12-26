@@ -98,3 +98,40 @@ def test_members_see_no_admin_urls_and_admin_urls_refuse(who, club, spell, login
 def test_menu_links_to_spells_for_a_player(club, player, login):
     body = login(player).get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
     assert f'href="{list_url(club)}"' in body
+
+
+def text_url(spell):
+    return reverse("spells:text", args=[spell.club.slug, spell.pk])
+
+
+@pytest.mark.story("U1556")
+def test_text_fragment_shows_description_and_scaling(club, player, login):
+    sp = Spell.objects.create(
+        club=club,
+        name="Zap",
+        level=0,
+        description="A bolt of blue light.",
+        scaling_by="character_level",
+        scaling_text="The bolt grows at level 5.",
+    )
+    body = login(player).get(text_url(sp)).content.decode()
+    assert "A bolt of blue light." in body
+    assert "Cantrip upgrade" in body
+    assert "The bolt grows at level 5." in body
+
+
+@pytest.mark.story("U1556")
+def test_text_fragment_without_description_says_so(spell, player, login):
+    body = login(player).get(text_url(spell)).content.decode()
+    assert "This spell has no description yet." in body
+
+
+@pytest.mark.story("U1556")
+def test_text_fragment_scope(club, other_club, club_admin, player, login, client):
+    off = Spell.objects.create(club=club, name="Hidden", level=1, is_active=False)
+    foreign = Spell.objects.create(club=other_club, name="Foreign", level=1)
+    assert login(player).get(text_url(off)).status_code == 404
+    assert login(player).get(text_url(foreign)).status_code == 404
+    assert login(club_admin).get(text_url(off)).status_code == 200
+    client.logout()
+    assert client.get(text_url(off)).status_code == 302
