@@ -187,6 +187,7 @@ class Feat(CharacterOption):
     is_srd = models.BooleanField(default=False)
     srd_edited = models.BooleanField(default=False, db_default=False)
     effects = models.JSONField(default=list, blank=True, db_default=[])
+    effect_hints_dismissed = models.JSONField(default=list, blank=True, db_default=[])
     plain_line = models.CharField(
         "Plain line",
         max_length=160,
@@ -314,6 +315,7 @@ class OptionFeature(models.Model):
     level_table = models.JSONField(default=dict, blank=True)
     formulas = models.JSONField(default=list, blank=True, db_default=[])
     effects = models.JSONField(default=list, blank=True, db_default=[])
+    effect_hints_dismissed = models.JSONField(default=list, blank=True, db_default=[])
     plain_line = models.CharField(
         "Plain line",
         max_length=160,
@@ -425,6 +427,7 @@ class FeatureOption(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     effects = models.JSONField(default=list, blank=True, db_default=[])
+    effect_hints_dismissed = models.JSONField(default=list, blank=True, db_default=[])
     plain_line = models.CharField(
         "Plain line",
         max_length=160,
