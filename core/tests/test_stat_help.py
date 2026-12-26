@@ -65,7 +65,7 @@ def test_reference_page_shows_a_sample(login, site_admin):
     assert 'class="wm-explain no-print"' in page
 
 
-@pytest.mark.story("U1761")
+@pytest.mark.story("U1762")
 def test_explain_note_renders_custom_label_and_sentence():
     html = Template('{% load explain %}{% explain_note "Wisdom" "Core Cleric Traits" %}').render(
         Context({})

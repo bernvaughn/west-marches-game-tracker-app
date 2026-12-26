@@ -128,7 +128,7 @@ def test_chips_filter_by_keyboard_and_print_shows_all(live_server, login, player
         pw.stop()
 
 
-@pytest.mark.story("U1760")
+@pytest.mark.story("U1761")
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [320, 375, 414])
 def test_phone_chips_wrap_and_stat_boxes_share_a_row(live_server, login, width):

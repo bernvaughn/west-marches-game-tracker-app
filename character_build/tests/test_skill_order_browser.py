@@ -86,7 +86,7 @@ def test_desktop_columns_and_print_show_everything(live_server, login, player, c
 
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.story("U1761")
+@pytest.mark.story("U1762")
 @pytest.mark.parametrize("width", [320, 375, 414])
 def test_phone_passive_line_in_skills_box_and_save_source_in_note(live_server, login, width):
     from django.core.management import call_command
