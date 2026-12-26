@@ -60,26 +60,3 @@ request.user is available via context processors.{% endcomment %}
     {% endif %}
   </div>
 {% endif %}
-
-{% comment %}Fanfare on level up: shown when ?leveled=N matches the character's level and viewer is owner{% endcomment %}
-{% if xp_progress and request.GET.leveled|stringformat:"s" == character.level|stringformat:"s" and character.owner.user_id == request.user.id %}
-{% include "player_characters/characters/_fanfare_assets.html" %}
-<section class="wm-level-up-celebration no-print" aria-labelledby="level-up-title">
-  <div data-fanfare data-container-icon="⭐">
-    {% with class_text=xp_progress.celebration %}
-    <h2 id="level-up-title">Level {{ character.level }}!{% if class_text %} {{ class_text }}{% endif %}</h2>
-    {% endwith %}
-    <div data-wm-reveal>
-      <ul class="wm-reward-grid">
-        {% with level_no=character.level|stringformat:"s" %}{% with level_text="Level "|add:level_no %}
-        {% include "components/reward_card.html" with name=level_text symbol="⭐" qty=1 tier="glow" announce=level_text %}
-        {% endwith %}{% endwith %}
-        {% if xp_progress.celebration %}
-        {% include "components/reward_card.html" with name=xp_progress.celebration symbol="🛡️" qty=1 tier="plain" announce=xp_progress.celebration %}
-        {% endif %}
-      </ul>
-    </div>
-    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
-  </div>
-</section>
-{% endif %}
