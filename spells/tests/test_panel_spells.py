@@ -226,7 +226,7 @@ def _picked(club_x, owner_m, specs):
     return character
 
 
-@pytest.mark.story("U1557")
+@pytest.mark.story("U1558")
 def test_five_spells_have_no_filter_row(club_x, owner_m, player):
     character = _picked(club_x, owner_m, [(1, {})] * 5)
     ctx = panel_spells.context(_request(player), character)
@@ -234,7 +234,7 @@ def test_five_spells_have_no_filter_row(club_x, owner_m, player):
     assert "data-spell-chips" not in render_to_string("spells/_panel_spells.html", ctx)
 
 
-@pytest.mark.story("U1557")
+@pytest.mark.story("U1558")
 def test_six_spells_have_filter_chips(club_x, owner_m, player):
     specs = [(0, {}), (1, {}), (1, {}), (3, {"concentration": True}), (3, {}), (0, {})]
     character = _picked(club_x, owner_m, specs)
