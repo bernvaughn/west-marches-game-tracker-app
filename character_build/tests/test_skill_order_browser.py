@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.urls import reverse
 from playwright.sync_api import expect, sync_playwright
@@ -11,6 +13,7 @@ def _open(pw, client, url, width):
     page.context.add_cookies(
         [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]
     )
+    page.route("**/todo-badges/**", lambda route: route.abort())
     page.goto(url + "?tab=abilities")
     return browser, page
 
@@ -78,4 +81,31 @@ def test_desktop_columns_and_print_show_everything(live_server, login, player, c
         expect(page.locator(".wm-save-cell")).to_have_count(6)
         expect(page.locator(".wm-skills-by-ability .wm-skill-row")).to_have_count(18)
         expect(page.locator(".wm-skills-by-ability .wm-skill-row").first).to_be_visible()
+        browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.story("U1761")
+@pytest.mark.parametrize("width", [320, 375, 414])
+def test_phone_passive_line_in_skills_box_and_save_source_in_note(live_server, login, width):
+    from django.core.management import call_command
+
+    from player_characters.models import Character
+
+    call_command("seed_demo")
+    tilda = Character.objects.get(name="Tilda Brightwater")
+    client = login(tilda.owner.user)
+    url = live_server.url + reverse("characters:detail", args=[tilda.club.slug, tilda.pk])
+    with sync_playwright() as pw:
+        browser, page = _open(pw, client, url, width)
+        page.wait_for_selector(".wm-save-cell .wm-explain", state="attached")
+        expect(page.locator(".wm-build-skills .wm-passive-line")).to_be_visible()
+        cell = page.locator(".wm-save-cell").filter(has=page.locator(".wm-explain")).first
+        expect(cell.locator(".wm-build-src")).to_be_hidden()
+        button = cell.locator(".wm-explain")
+        expect(button).to_have_attribute("aria-label", re.compile(r"Where does the .* come from\?"))
+        button.click()
+        expect(cell.locator(".wm-explain-bubble")).to_contain_text("Proficient from")
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         browser.close()

@@ -682,7 +682,9 @@
 .wm-spell-strip-label { font-family: var(--wm-font-heading); font-size: var(--wm-text-sm); margin: 0 0 var(--wm-space-1); }
 .wm-spell-numbers { display: flex; flex-wrap: wrap; gap: var(--wm-space-2); }
 .wm-spell-number, .wm-spell-slots { border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: 0 var(--wm-space-2); min-width: 0; }
+.wm-spell-number { flex: 1 1 0; }
 .wm-spell-number[open], .wm-spell-slots[open] { flex: 1 1 100%; }
+.wm-spell-number-name, .wm-spell-number-value { white-space: nowrap; }
 .wm-spell-number > summary, .wm-spell-slots > summary, .wm-sheet-spell-summary {
   min-height: var(--wm-size-touch); display: flex; align-items: center; gap: var(--wm-space-2); cursor: pointer;
 }
@@ -698,7 +700,8 @@
 .wm-sheet-spell-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-1) var(--wm-space-2); min-width: 0; }
 .wm-sheet-spell-name { font-weight: 600; }
 .wm-sheet-spell-meta { font-size: var(--wm-text-xs); color: var(--wm-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wm-sheet-spell-facts { flex-wrap: nowrap; overflow: hidden; }
+.wm-sheet-spell-facts { flex-wrap: wrap; }
+.wm-sheet-spell-facts .wm-fact-chip { white-space: normal; max-width: 100%; }
 .wm-sheet-spell-body { padding: var(--wm-space-1) 0 var(--wm-space-2); border-top: 1px solid var(--wm-border); }
 @media (min-width: 768px) {
   .wm-sheet-spells-layout { grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); align-items: start; }
