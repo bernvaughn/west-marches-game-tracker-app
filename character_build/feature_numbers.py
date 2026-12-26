@@ -11,6 +11,8 @@ class FeatureNumbers:
     """The numbers one feature row shows for a character."""
 
     uses_text: str = ""
+    uses_count: int | None = None
+    recharge: str = ""
     level_values: dict = field(default_factory=dict)
     level_text: str = ""
 
@@ -71,6 +73,8 @@ def for_row(row, state, *, scores=None):
         parts.append(temp_text)
     return FeatureNumbers(
         uses_text=uses_text,
+        uses_count=feature_numbers.uses_value(feature, bonus, scores, level=level),
+        recharge=feature_numbers.recharge_text(feature),
         level_values=values,
         level_text=" · ".join(parts),
     )

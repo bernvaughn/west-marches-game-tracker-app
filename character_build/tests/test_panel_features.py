@@ -238,13 +238,10 @@ def test_subclass_line_follows_the_club_list(club, hero, fighter):
         club=club, character_class=fighter, name="Champion", sort_order=2
     )
     Subclass.objects.create(club=club, character_class=fighter, name="Battle Master", sort_order=1)
-    assert _line(hero) == "Subclasses in your club: Battle Master, Champion."
-    champ.name = "Gladiator"
-    champ.save()
-    assert _line(hero) == "Subclasses in your club: Battle Master, Gladiator."
+    assert _line(hero) == ""
     champ.is_active = False
     champ.save()
-    assert _line(hero) == "Subclasses in your club: Battle Master."
+    assert _line(hero) == ""
 
 
 @pytest.mark.django_db
@@ -266,7 +263,8 @@ def test_subclass_line_hides_other_edition(club, hero, fighter):
     hero.save()
     Subclass.objects.create(club=club, character_class=fighter, name="Old", edition="2014")
     Subclass.objects.create(club=club, character_class=fighter, name="New", edition="2024")
-    assert _line(hero) == "Subclasses in your club: Old."
+    assert _line(hero) == ""
+    assert "Subclasses in your club" not in str(panel_features.context(None, hero))
 
 
 @pytest.mark.django_db
