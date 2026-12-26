@@ -116,9 +116,11 @@ def test_cards_sit_in_their_tab(owner_client, url):
 @pytest.mark.django_db
 @pytest.mark.story("U822")
 @pytest.mark.parametrize("key", ["overview", "abilities", "features", "inventory", "journal"])
-def test_toolbar_stays_above_tabs_on_every_tab(login, game_master, url, key):
+def test_toolbar_stays_below_sheet_on_every_tab(login, game_master, url, key):
     html = login(game_master).get(url, {"tab": key}).content.decode()
-    toolbar = html[html.index('role="toolbar"') : html.index('role="tablist"')]
+    toolbar = html[html.index("</article>") :]
+    assert 'role="toolbar"' in toolbar
+    toolbar = toolbar[toolbar.index('role="toolbar"') :]
     for label in ("Edit", "Adjust", "Consume", "History", "Print", "More"):
         assert re.search(rf">\s*(<svg.*?</svg>\s*)?{label}\s*<", toolbar, re.S), label
 

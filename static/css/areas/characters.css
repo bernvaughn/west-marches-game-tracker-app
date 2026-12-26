@@ -191,6 +191,15 @@
   }
 }
 
+/* The action block sits under the sheet. */
+.wm-sheet-manage {
+  margin-top: var(--wm-space-4);
+}
+.wm-sheet-manage-title {
+  margin-bottom: var(--wm-space-2);
+  color: var(--wm-text-muted, inherit);
+}
+
 /* Toolbar on the sheet page: tighter gap on phones so actions fit in <= 3 rows. */
 .wm-sheet-toolbar {
   gap: var(--wm-space-2);
