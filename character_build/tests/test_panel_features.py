@@ -193,7 +193,7 @@ def test_sheet_has_details_and_print_copy(club, hero, fighter, login, player):
     html = render(hero, club, login, player)
     assert 'id="sheet-features"' in html
     assert '<details class="wm-build-row"' in html
-    assert "d-none d-print-block" in html
+    assert "wm-build-print-only" in html
     assert html.count("Heal yourself.") == 2
 
 

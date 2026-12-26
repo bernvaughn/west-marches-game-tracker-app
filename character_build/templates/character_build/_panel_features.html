@@ -33,10 +33,10 @@
               </div>
             </details>
             {% if feature.description %}
-              <div class="d-none d-print-block wm-build-desc">{{ feature.description|linebreaks }}</div>
+              <div class="wm-build-print-only wm-build-desc">{{ feature.description|linebreaks }}</div>
             {% endif %}
             {% if feature.uses_text or feature.level_text or feature.subclass_line %}
-              <div class="d-none d-print-block wm-build-desc">
+              <div class="wm-build-print-only wm-build-desc">
                 {% if feature.uses_text %}<p class="wm-text-sm">{{ feature.uses_text }}</p>{% endif %}
                 {% if feature.level_text %}<p class="wm-text-sm">{{ feature.level_text }}</p>{% endif %}
                 {% if feature.subclass_line %}<p class="wm-text-sm">{{ feature.subclass_line }}</p>{% endif %}

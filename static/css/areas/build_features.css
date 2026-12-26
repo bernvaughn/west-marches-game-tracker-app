@@ -60,7 +60,7 @@
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: nowrap;
 }
 
 .wm-build-trail {
@@ -83,6 +83,10 @@
   outline-offset: 2px;
 }
 
+.wm-build-print-only {
+  display: none;
+}
+
 .wm-build-body {
   padding: 0.25rem 0 0.5rem 2.5rem;
 }
@@ -92,6 +96,10 @@
 }
 
 @media print {
+  .wm-build-print-only {
+    display: block;
+  }
+
   .wm-build-body {
     display: none;
   }
@@ -102,7 +110,7 @@
 
   .wm-build-name,
   .wm-build-quiet {
-    white-space: normal;
+    text-wrap: wrap;
   }
 
   .wm-build-trail {

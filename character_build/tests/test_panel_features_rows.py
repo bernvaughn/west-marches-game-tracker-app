@@ -94,5 +94,5 @@ def test_choose_now_link_is_in_the_body_not_the_summary(rows):
 def test_description_prints_and_row_is_not_hidden_in_print(rows):
     row = _row(rows, "Second Wind")
     assert row.select_one("details.wm-build-row")["class"] == ["wm-build-row"]
-    assert "Heal yourself." in row.select_one(".d-print-block").get_text()
+    assert "Heal yourself." in row.select_one(".wm-build-print-only").get_text()
     assert "no-print" not in " ".join(row.parent.parent.get("class", []))
