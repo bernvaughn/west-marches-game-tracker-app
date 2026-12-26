@@ -5,7 +5,7 @@ from items.models import Item
 from ledger.services import Line, record
 from player_characters.junk import set_junk
 
-pytestmark = [pytest.mark.story("U1760"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1761"), pytest.mark.django_db]
 
 
 def give(character, item, quantity=1):
