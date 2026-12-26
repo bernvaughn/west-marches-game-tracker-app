@@ -576,6 +576,7 @@ EXCLUDED = {
     "spell_admin:grant_add": "POST only.",
     "spell_admin:grant_remove": "POST only.",
     "spells:remove": "POST only.",
+    "spells:text": "A fragment that Details loads when it opens; it has no page.",
     "character_ac:wear_suggested": "POST only; redirects to the sheet.",
     "character_ac:dismiss_unworn": "POST only; redirects to the sheet.",
     "spells:swap": "Needs a spell swap offer; part 3 adds the screenshot.",

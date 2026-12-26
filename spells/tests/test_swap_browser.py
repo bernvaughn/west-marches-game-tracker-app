@@ -38,3 +38,44 @@ def test_swap_from_the_notice(width, transactional_db, live_server, club, player
         finally:
             browser.close()
     assert CharacterSpell.objects.filter(character=hero, spell=spark).exists()
+
+
+@pytest.mark.story("U1558")
+def test_swap_details_shows_the_text_then_swaps(
+    transactional_db,
+    live_server,
+    club,
+    player,
+    login,
+    setup,  # noqa: F811
+):
+    from playwright.sync_api import expect, sync_playwright
+
+    hero, offer, old_cantrip, _s, spark, *_rest = setup
+    spark.description = "Tiny sparks fly out."
+    spark.save()
+    session_id = login(player).cookies["sessionid"].value
+    path = reverse("spells:swap", args=[club.slug, hero.pk, offer.pk])
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            assert page.goto(live_server.url + path).ok
+            page.get_by_label("Cantrip: Fire Bolt").check()
+            row = page.locator("fieldset", has_text="swap in").locator(
+                "details", has_text="of Spark"
+            )
+            row.locator("summary").click()
+            expect(row).to_contain_text("Tiny sparks fly out.")
+            assert page.get_by_label("Cantrip: Fire Bolt").is_checked()
+            assert not page.get_by_label("Cantrip: Spark").is_checked()
+            page.get_by_label("Cantrip: Spark").check()
+            page.get_by_role("button", name="Swap spell").click()
+            page.wait_for_load_state()
+        finally:
+            browser.close()
+    assert CharacterSpell.objects.filter(character=hero, spell=spark).exists()
