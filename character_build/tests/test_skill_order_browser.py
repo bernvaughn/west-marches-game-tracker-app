@@ -49,6 +49,14 @@ def test_phone_skills_trained_first_and_sort_chips(live_server, login, player, c
         score = page.locator(".wm-sheet-ability-scoreline").first
         size = "(el) => parseFloat(getComputedStyle(el).fontSize)"
         assert mod.evaluate(size) > score.evaluate(size)
+        cells = page.locator(".wm-save-cell")
+        cells.evaluate_all(
+            "(els) => els.forEach((e) => e.style.setProperty('overflow-wrap', 'normal'))"
+        )
+        expect(cells).to_have_count(6)
+        for i in range(6):
+            assert cells.nth(i).evaluate("(el) => el.scrollWidth <= el.clientWidth")
+        expect(cells.nth(2)).to_contain_text("CON")
         browser.close()
 
 
