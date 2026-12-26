@@ -1450,6 +1450,7 @@ Next round: 331
 | U1554 | An existing club catches up on the SRD spell grants | [round-318-srd-spell-grants.md](round-318-srd-spell-grants.md) |
 | U1555 | The level-up celebration is tidy and goes away | [round-319-level-up-celebration.md](round-319-level-up-celebration.md) |
 | U1556 | The Spells tab shows my numbers first and one compact row per spell | [round-320-spells-tab-compact.md](round-320-spells-tab-compact.md) |
+| U1557 | No tooltip is left behind after a pop-up closes | [round-319-level-up-celebration.md](round-319-level-up-celebration.md) |
 | U1660 | Inventory rows are stacked on a phone and grouped everywhere | [round-330-inventory-groups.md](round-330-inventory-groups.md) |
 
 ## Files
