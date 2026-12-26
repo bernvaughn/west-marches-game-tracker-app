@@ -225,3 +225,37 @@ def own_number(spell, source, sheet_numbers):
         total = DASH if number is None or number.total is None else number.total
         parts.append(f"DC {total} {_ABILITY_LABELS.get(spell.save_ability, '')} save")
     return ", ".join(parts)
+
+
+def _damage_dice(spell, character_level):
+    """Return the damage dice of a spell. A spell that scales by character level reads its table."""
+    if spell.scaling_by == "character_level":
+        table = spell.scaling_table or {}
+        row = None
+        for candidate in table.get("rows", []):
+            if candidate["level"] <= character_level:
+                row = candidate
+        if row is not None and row.get("values"):
+            return str(row["values"][0]).strip()
+    return spell.damage_dice
+
+
+def own_chips(spell, source, sheet_numbers, character_level):
+    """Return short chips with the character's own numbers, such as "+7 to hit" or "DC 15 Dex".
+
+    A damage chip such as "2d10 fire" follows. A ``source`` of None gives the damage chip only.
+    """
+    chips = []
+    if source is not None and spell.attack:
+        number = sheet_numbers.get(("spell_attack", source.key))
+        chips.append(f"{format_modifier(number.total if number else None)} to hit")
+    if source is not None and spell.save_ability:
+        number = sheet_numbers.get(("spell_dc", source.key))
+        total = DASH if number is None or number.total is None else number.total
+        short = next((s for k, s, _l in rules.ABILITIES if k == spell.save_ability), "")
+        chips.append(f"DC {total} {short.title()}")
+    dice = _damage_dice(spell, character_level)
+    if dice:
+        kind = spell.get_damage_type_display().lower() if spell.damage_type else ""
+        chips.append(f"{dice} {kind}".strip())
+    return chips
