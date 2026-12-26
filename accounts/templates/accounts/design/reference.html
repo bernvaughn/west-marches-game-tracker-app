@@ -493,6 +493,12 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   {% include "components/starter_badge.html" %}
 </section>
 
+<section id="component-filter-chips" class="wm-section">
+  <h3>filter_chips</h3>
+  <p>A row of toggle chips that hide list items in the page. Each item in the target carries <code>data-wm-filter-keys</code>. Pass only the chips that match something.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/filter_chips.html" with chips=chips label="Filter features" target="#sheet-feature-list" %}{% endverbatim %}</pre>
+</section>
+
 <section id="component-dismiss-hint" class="wm-section">
   <h3>dismiss_hint</h3>
   <p>A Dismiss button that hides one dashboard hint for the signed-in member, or for one of their characters. The caller wraps the hint in an element with <code>data-hint</code>. It needs a club, so this page shows the code only.</p>

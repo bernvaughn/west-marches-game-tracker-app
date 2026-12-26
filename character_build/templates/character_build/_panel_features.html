@@ -1,11 +1,14 @@
 <section class="wm-sheet-box wm-sheet-full wm-build-features" aria-labelledby="sheet-features">
   <h2 class="wm-sheet-box-title" id="sheet-features">Features</h2>
+  {% include "components/filter_chips.html" with chips=chips label="Filter features" target="#sheet-feature-list" %}
+  <div class="wm-build-split">
+  <div id="sheet-feature-list" class="wm-build-listcol">
   {% for group in groups %}
-    <section class="wm-build-group" aria-labelledby="features-group-{{ group.key }}">
-      <h3 class="wm-build-group-title" id="features-group-{{ group.key }}">{{ group.title }} ({{ group.count }})</h3>
+    <section class="wm-build-group" data-wm-filter-group aria-labelledby="features-group-{{ group.key }}">
+      <h3 class="wm-build-group-title" id="features-group-{{ group.key }}">{{ group.title }} <span data-wm-group-count>({{ group.count }})</span></h3>
       <ul class="wm-build-feature-list wm-build-feature-rows">
         {% for feature in group.features %}
-          <li class="wm-build-feature">
+          <li class="wm-build-feature" data-wm-filter-keys="{{ feature.filter_keys }}"{% if forloop.parentloop.first and forloop.first %} aria-current="true"{% endif %}>
             <details class="wm-build-row">
               <summary class="wm-build-summary">
                 {% include "components/level_badge.html" with level=feature.level label=feature.level_label %}
@@ -47,6 +50,18 @@
       </ul>
     </section>
   {% endfor %}
+  </div>
+  {% with first=groups.0.features.0 %}
+  <aside class="wm-feature-pane no-print" aria-live="polite" aria-label="Selected feature">
+    <h3 class="wm-feature-pane-title">{{ first.name }}</h3>
+    <div data-wm-pane-body>
+      <p class="wm-sheet-note">{{ first.level_label }} · {{ first.source_label }}</p>
+      {% if first.description %}{{ first.description|linebreaks }}{% endif %}
+      {% if first.uses_text %}<p class="wm-text-sm">{{ first.uses_text }}</p>{% endif %}
+    </div>
+  </aside>
+  {% endwith %}
+  </div>
   {% if show_srd_credit %}
     {% for credit in srd_credits %}
       <p class="wm-sheet-note wm-build-credit text-break">{{ credit.text|urlize }}</p>
