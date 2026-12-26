@@ -64,7 +64,7 @@ def _row(sheet, name):
 
 
 def test_groups_come_first_with_counts(rows):
-    titles = [h.get_text(strip=True) for h in rows.select("h3.wm-build-group-title")]
+    titles = [h.get_text(" ", strip=True) for h in rows.select("h3.wm-build-group-title")]
     assert titles == ["Use at the table (2)", "Your choices (1)"]
 
 
