@@ -96,9 +96,9 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 844})
+        context = pw.chromium.new_context(viewport={"width": width, "height": 844})
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        page = pw.chromium.new_page()
         try:
             page.goto(url)
             page.wait_for_load_state("networkidle")
@@ -124,16 +124,19 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
         ac_preview = page.query_selector(row["name"]).closest('tr').query_selector('.wm-ac-preview--up, .wm-ac-preview--down')
         if ac_preview:
             # Ensure no overlap between actions cell and AC preview
-            actions_cell_rect = page.evaluate("() => {
-                const cell = document.querySelector('.wm-row-actions-cell');
-                return cell.getBoundingClientRect();
-            }")
-            ac_preview_rect = page.evaluate("() => {
-                const ac = document.querySelector('.wm-ac-preview--up, .wm-ac-preview--down');
-                return ac ? ac.getBoundingClientRect() : null;
-            }")
+            actions_cell_rect = page.evaluate("""
+                () => {
+                    const cell = document.querySelector('.wm-row-actions-cell');
+                    return cell.getBoundingClientRect();
+                }
+            """)
+            ac_preview_rect = page.evaluate("""
+                () => {
+                    const ac = document.querySelector('.wm-ac-preview--up, .wm-ac-preview--down');
+                    return ac ? ac.getBoundingClientRect() : null;
+                }
+            """)
             if ac_preview_rect:
-                # Check that the rectangles do not overlap
                 no_overlap = True
                 for a in actions_cell_rect:
                     for b in ac_preview_rect:
@@ -147,14 +150,18 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
         # Check that the actions cell does not intersect the visible value line
         value_line = page.query_selector(row["name"]).closest('tr').query_selector('.wm-inv-summary.wm-inv-phone-only')
         if value_line:
-            actions_cell_rect = page.evaluate("() => {
-                const cell = document.querySelector('.wm-row-actions-cell');
-                return cell.getBoundingClientRect();
-            }")
-            value_line_rect = page.evaluate("() => {
-                const val = document.querySelector('.wm-inv-summary.wm-inv-phone-only');
-                return val ? val.getBoundingClientRect() : null;
-            }")
+            actions_cell_rect = page.evaluate("""
+                () => {
+                    const cell = document.querySelector('.wm-row-actions-cell');
+                    return cell.getBoundingClientRect();
+                }
+            """)
+            value_line_rect = page.evaluate("""
+                () => {
+                    const val = document.querySelector('.wm-inv-summary.wm-inv-phone-only');
+                    return val ? val.getBoundingClientRect() : null;
+                }
+            """)
             if value_line_rect:
                 no_overlap = True
                 for a in actions_cell_rect:
@@ -169,14 +176,18 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
         # Check that the actions cell does not intersect the "more" toggle
         more_toggle = page.query_selector(row["name"]).closest('tr').query_selector('.wm-row-menu-toggle')
         if more_toggle:
-            actions_cell_rect = page.evaluate("() => {
-                const cell = document.querySelector('.wm-row-actions-cell');
-                return cell.getBoundingClientRect();
-            }")
-            more_rect = page.evaluate("() => {
-                const more = document.querySelector('.wm-row-menu-toggle');
-                return more ? more.getBoundingClientRect() : null;
-            }")
+            actions_cell_rect = page.evaluate("""
+                () => {
+                    const cell = document.querySelector('.wm-row-actions-cell');
+                    return cell.getBoundingClientRect();
+                }
+            """)
+            more_rect = page.evaluate("""
+                () => {
+                    const more = document.querySelector('.wm-row-menu-toggle');
+                    return more ? more.getBoundingClientRect() : null;
+                }
+            """)
             if more_rect:
                 no_overlap = True
                 for a in actions_cell_rect:
