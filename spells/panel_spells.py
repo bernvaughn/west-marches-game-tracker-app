@@ -40,6 +40,29 @@ def _granted_rows(always, key, source, shown, level):
     return sorted(rows, key=lambda r: (r["spell"].level, r["spell"].name))
 
 
+_FILTER_MIN = 6
+
+
+def _level_chip_label(level):
+    if level == 0:
+        return "Cantrips"
+    return _ORDINALS.get(level, f"{level}th")
+
+
+def _filters(items):
+    """Return the filter chips for the rows, or None when there are too few rows to filter."""
+    if len(items) < _FILTER_MIN:
+        return None
+    spells = [i["spell"] for i in items]
+    return {
+        "levels": [
+            {"value": v, "label": _level_chip_label(v)} for v in sorted({s.level for s in spells})
+        ],
+        "concentration": any(s.concentration for s in spells),
+        "ritual": any(s.ritual for s in spells),
+    }
+
+
 def context(request, character):
     """Return the context of _panel_spells.html, or None for a character that casts no spells."""
     build = load_build(character)
@@ -119,6 +142,11 @@ def context(request, character):
     orphans = [
         _item(p.spell, None, shown, character.level) for p in picked if p.source_key not in known
     ]
+    items = list(orphans)
+    for block in blocks:
+        items += block["granted"]
+        for row in block["rows"]:
+            items += row["picks"]
     result = casting.slots(character, build=build)
     slot_rows = []
     for key, number in shown.items():
@@ -146,6 +174,7 @@ def context(request, character):
         "character": character,
         "blocks": blocks,
         "orphans": orphans,
+        "spell_filters": _filters(items),
         "slot_rows": slot_rows,
         "pact": pact,
         "slot_working": result.working,

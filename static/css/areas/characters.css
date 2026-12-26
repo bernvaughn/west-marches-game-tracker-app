@@ -679,3 +679,14 @@
   .wm-sheet-spell-summary { display: block; min-height: 0; }
   .wm-sheet-spell-summary::-webkit-details-marker, .wm-spell-number > summary::-webkit-details-marker { display: none; }
 }
+
+/* Spells tab filter chips. The off class hides on screen only, so print shows every spell. */
+.wm-spell-chips .btn { min-height: var(--wm-size-touch); }
+.wm-spell-chips .btn[aria-pressed="true"] {
+  background: var(--bs-secondary);
+  border-color: var(--bs-secondary);
+  color: var(--bs-white);
+}
+@media screen {
+  .wm-spell-off { display: none !important; }
+}
