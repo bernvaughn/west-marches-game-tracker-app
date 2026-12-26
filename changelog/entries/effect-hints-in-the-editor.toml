@@ -1,0 +1,3 @@
+summary = "When a feature or feat text states a rule such as a base AC, the editor now shows a hint. You can add the matching effect with one tap, or dismiss the hint."
+audience = "gm"
+stories = ["U1750", "U1751", "U1752", "U1753", "U1754"]

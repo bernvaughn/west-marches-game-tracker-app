@@ -9,8 +9,8 @@ import re
 from django import forms
 from django.forms import formset_factory
 
+from character_options import effect_hints, rules
 from character_options import effects as effect_rules
-from character_options import rules
 
 _TEXT = {"class": "form-select"}
 _NUMBER = {"class": "form-control", "inputmode": "numeric"}
@@ -112,6 +112,15 @@ def _is_blank(data):
     return all(data.get(key) in _EMPTY for key in keys) and not data.get("with_save")
 
 
+HINT_APPLY = "effect_hint_apply"
+HINT_DISMISS = "effect_hint_dismiss"
+
+
+def is_hint_action(post):
+    """Return True when the post came from the Add this effect or Dismiss button."""
+    return HINT_APPLY in post or HINT_DISMISS in post
+
+
 def _fresh_id(taken):
     n = 1
     while f"e{n}" in taken:
@@ -130,12 +139,13 @@ class BaseEffectFormSet(forms.BaseFormSet):
             initial=effect_rows(self.saved) if rows is None else rows,
             prefix=prefix,
         )
+        self.hints = []
+        self.can_dismiss = False
+        self.notice = ""
+        self._hint_args = None
 
-    def as_unbound(self):
-        """Return an unbound set that shows the posted rows, without errors.
-
-        Blank rows and rows ticked Remove are left out.
-        """
+    def _row_values(self):
+        """Return the values of each row that is not blank and not ticked Remove."""
         rows = []
         for form in self.forms:
             if form["DELETE"].value():
@@ -143,7 +153,54 @@ class BaseEffectFormSet(forms.BaseFormSet):
             values = {name: form[name].value() for name in form.fields if name != "DELETE"}
             if not _is_blank(values):
                 rows.append(values)
-        return type(self)(effects=self.saved, prefix=self.prefix, rows=rows)
+        return rows
+
+    def set_hints(self, description, *, source_kind, dismissed, can_dismiss):
+        """Find the rules in the text that no row carries. Reads the rows as they show now."""
+        self._hint_args = (description, source_kind, list(dismissed or []), can_dismiss)
+        self._refresh_hints()
+
+    def _refresh_hints(self):
+        description, source_kind, dismissed, can_dismiss = self._hint_args
+        self.can_dismiss = can_dismiss
+        shown = [
+            {"target": row["target"] or "", "key": row["key"] or ""} for row in self._row_values()
+        ]
+        self.hints = effect_hints.find_hints(
+            description, shown, source_kind=source_kind, dismissed=dismissed
+        )
+
+    def hint(self, key):
+        """Return the hint with this key, or None. A key the text does not give is ignored."""
+        return next((h for h in self.hints if h.key == key), None)
+
+    def as_unbound(self, *, preset=None, dismissed=None):
+        """Return an unbound set that shows the posted rows, without errors.
+
+        Blank rows and rows ticked Remove are left out. ``preset`` is a hint. Its effect
+        fills the first blank row. Nothing saves.
+        """
+        rows = self._row_values()
+        notice = ""
+        if preset is not None:
+            if len(rows) >= effect_rules.EFFECTS_MAX:
+                notice = (
+                    f"All {effect_rules.EFFECTS_MAX} effect rows are in use. "
+                    "Remove one, then add this effect."
+                )
+            else:
+                rows.append(effect_rows([{**preset.effect, "id": ""}])[0])
+        fresh = type(self)(effects=self.saved, prefix=self.prefix, rows=rows)
+        fresh.notice = notice
+        if self._hint_args is not None:
+            description, source_kind, old, can_dismiss = self._hint_args
+            fresh.set_hints(
+                description,
+                source_kind=source_kind,
+                dismissed=old if dismissed is None else dismissed,
+                can_dismiss=can_dismiss,
+            )
+        return fresh
 
     def add_fields(self, form, index):
         super().add_fields(form, index)
@@ -233,3 +290,21 @@ EffectFormSet = formset_factory(
     max_num=effect_rules.EFFECTS_MAX + 2,
     absolute_max=effect_rules.EFFECTS_MAX + 2,
 )
+
+
+def apply_hint_action(formset, post, instance):
+    """Return an unbound set after Add this effect or Dismiss. Only the dismissal saves.
+
+    The key must be one the posted text gives. Any other key changes nothing.
+    """
+    dismiss_key = post.get(HINT_DISMISS)
+    if dismiss_key:
+        if instance is not None and instance.pk and formset.hint(dismiss_key):
+            saved = list(instance.effect_hints_dismissed or [])
+            if dismiss_key not in saved:
+                saved.append(dismiss_key)
+                instance.effect_hints_dismissed = saved
+                instance.save(update_fields=["effect_hints_dismissed"])
+        dismissed = instance.effect_hints_dismissed if instance is not None else None
+        return formset.as_unbound(dismissed=dismissed)
+    return formset.as_unbound(preset=formset.hint(post.get(HINT_APPLY)))

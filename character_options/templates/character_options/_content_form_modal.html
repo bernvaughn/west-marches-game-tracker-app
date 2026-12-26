@@ -2,6 +2,7 @@
 {% block content %}
 <form method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#app-modal .modal-content" hx-swap="outerHTML">
   {% csrf_token %}
+  <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
   {{ block.super }}
 </form>
 {% endblock %}
