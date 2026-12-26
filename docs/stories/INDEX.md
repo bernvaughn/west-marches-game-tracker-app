@@ -1472,6 +1472,10 @@ Next round: 345
 | U1661 | A feature can record armor and shield training | [round-342-armor-training.md](round-342-armor-training.md) |
 | U1662 | The site knows which armor a character is not trained in | [round-342-armor-training.md](round-342-armor-training.md) |
 | U1663 | I see my load, my gear value and filter chips at the top of the Inventory tab | [round-343-inventory-filters.md](round-343-inventory-filters.md) |
+| U1664 | Species and lineages give their damage resistance | [round-344-srd-permanent-rules.md](round-344-srd-permanent-rules.md) |
+| U1665 | Speed features change the sheet speed | [round-344-srd-permanent-rules.md](round-344-srd-permanent-rules.md) |
+| U1666 | Skilled lets me pick three skills | [round-344-srd-permanent-rules.md](round-344-srd-permanent-rules.md) |
+| U1667 | A test flags a permanent rule with no effect | [round-344-srd-permanent-rules.md](round-344-srd-permanent-rules.md) |
 | U1750 | The editor shows a hint for a rule in the text | [round-344-effect-hints-editor.md](round-344-effect-hints-editor.md) |
 | U1751 | One tap adds the effect | [round-344-effect-hints-editor.md](round-344-effect-hints-editor.md) |
 | U1752 | A matching effect hides the hint | [round-344-effect-hints-editor.md](round-344-effect-hints-editor.md) |
@@ -1814,5 +1818,6 @@ Next round: 345
 - [round-342-armor-training.md](round-342-armor-training.md): Round 342: Armor and shield training (2026-12-26)
 - [round-343-inventory-filters.md](round-343-inventory-filters.md): Round 343: Inventory carrying bar, gear value and filters (2026-12-26)
 - [round-344-effect-hints-editor.md](round-344-effect-hints-editor.md): Round 344: The editors show the effect hint (2026-12-26)
+- [round-344-srd-permanent-rules.md](round-344-srd-permanent-rules.md): Round 344: SRD rows with a permanent rule get the effect (2026-12-26)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
