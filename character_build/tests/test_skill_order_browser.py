@@ -17,7 +17,7 @@ def _open(pw, client, url, width):
 
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.story("U1558")
+@pytest.mark.story("U1559")
 def test_phone_skills_trained_first_and_sort_chips(live_server, login, player, club, character):
     for key in ("athletics", "stealth", "arcana", "history"):
         ProficiencyMark.objects.create(character=character, kind="skill", key=key)
@@ -62,7 +62,7 @@ def test_phone_skills_trained_first_and_sort_chips(live_server, login, player, c
 
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.story("U1558")
+@pytest.mark.story("U1559")
 def test_desktop_columns_and_print_show_everything(live_server, login, player, club, character):
     client = login(player)
     url = live_server.url + reverse("characters:detail", args=[club.slug, character.pk])

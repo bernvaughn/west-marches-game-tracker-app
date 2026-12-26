@@ -137,7 +137,7 @@ def test_who_can_edit(hero, club, player, other_player, game_master, club_admin)
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U1558")
+@pytest.mark.story("U1559")
 def test_context_splits_trained_groups_and_passives(hero, club, player):
     for key in ("athletics", "stealth", "arcana", "history"):
         ProficiencyMark.objects.create(character=hero, kind="skill", key=key, level="proficient")
@@ -160,7 +160,7 @@ def test_context_splits_trained_groups_and_passives(hero, club, player):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U1558")
+@pytest.mark.story("U1559")
 def test_blank_score_gives_dash_passives(club, character, player):
     character.wisdom = None
     character.save()
@@ -170,7 +170,7 @@ def test_blank_score_gives_dash_passives(club, character, player):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U1558")
+@pytest.mark.story("U1559")
 def test_sheet_puts_saves_between_abilities_and_skills(hero, club, player, login):
     for key in ("athletics", "stealth", "arcana", "history"):
         ProficiencyMark.objects.create(character=hero, kind="skill", key=key, level="proficient")

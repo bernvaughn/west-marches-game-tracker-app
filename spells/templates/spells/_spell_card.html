@@ -6,8 +6,9 @@
   <p class="wm-spell-card-meta small text-muted">
     {% if o.spell.is_srd %}{% if o.spell.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% if o.spell.school or o.own_number %} · {% endif %}{% endif %}{% if o.spell.school %}{{ o.spell.get_school_display }}{% endif %}{% if o.own_number %}{% if o.spell.school %} · {% endif %}{{ o.own_number }}{% endif %}{% if o.spell.concentration %} · Concentration{% endif %}{% if o.spell.ritual %} · Ritual{% endif %}{% if o.from %} · from {{ o.from }}{% endif %}
   </p>
-  <details class="wm-spell-details small">
+  <details class="wm-spell-details small" hx-get="{% url 'spells:text' club.slug o.spell.pk %}" hx-trigger="toggle once" hx-target="find [data-spell-text]" hx-swap="innerHTML">
     <summary>Details<span class="visually-hidden"> of {{ o.spell.name }}</span></summary>
     {% include "spells/_spell_summary.html" with spell=o.spell own_number=o.own_number hide_srd=True %}
+    {% include "spells/_spell_more.html" with spell=o.spell %}
   </details>
 </li>
