@@ -163,10 +163,10 @@ def _effects_rule() -> str:
         "value 0 and adds no number. A condition other than always gives none. "
         'A player choice has key "choice" and a `choose` of {count, from, same_max}: '
         f"count is 1 to {effect_rules.CHOOSE_COUNT_MAX}, and `from` is empty for any. "
-        "A player choice is not allowed on a feature with a choice_kind. "
+        "A choice is not allowed on a feature with a choice_kind. "
         "A condition other than always waits for worn armor. "
-        "Left out on an update, effects stay; send [] to clear them. "
-        "A feature option update without `effects` keeps its effects. "
+        "On update, left out keeps effects; send [] to clear. "
+        "A feature option update without `effects` keeps them. "
         "with_save true gives proficiency in the chosen ability's save. Only on an ability "
         "choice with amount fixed, count 1 and condition always. Example, Resilient: "
         '{"target":"ability","key":"choice","choose":{"count":1,"from":[],"same_max":1},'
