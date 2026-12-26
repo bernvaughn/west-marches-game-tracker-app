@@ -151,7 +151,8 @@ def _effects_rule() -> str:
         f"cap is {effect_rules.CAP_MIN} to {effect_rules.CAP_MAX}, only on an ability. "
         f"condition is one of: {conditions}. "
         "An id fills in when left out. proficient and expertise grant a proficiency: "
-        "proficient works on a skill, a save or weapon_training, expertise on a skill only. "
+        "proficient works on a skill, a save, weapon_training or armor_training, "
+        "expertise on a skill only. "
         'Skill key "all" and amount proficient give all skills: '
         '{"target":"skill","key":"all","amount":"proficient"}. '
         "proficient_or_expertise (skill only, value 0, no while_on or key all) gives "
@@ -197,6 +198,9 @@ def _effects_rule() -> str:
         "always. When the starting class has one, only the listed weapons get the proficiency "
         'bonus on an attack row. Example: {"target":"weapon_training","key":"martial",'
         '"amount":"proficient","value":0}. '
+        "The target armor_training takes the key light, medium, heavy or shield, the amount "
+        "proficient and condition always. Example: "
+        '{"target":"armor_training","key":"medium","amount":"proficient","value":0}. '
         "get_character build.sheet_numbers shows the worked numbers, and "
         "build.pending_parts lists choices still to make. "
         "Passive Perception is 10 + the worked Perception skill, so a Perception skill "

@@ -28,6 +28,7 @@ _KEY_CHOICES = [
     ("Damage type", rules.DAMAGE_TYPES),
     ("Weapon attack", list(effect_rules.TARGETS["attack"].key_labels.items())),
     ("Weapon proficiency", list(effect_rules.TARGETS["weapon_training"].key_labels.items())),
+    ("Armor training", list(effect_rules.TARGETS["armor_training"].key_labels.items())),
 ]
 
 
