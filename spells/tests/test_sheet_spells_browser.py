@@ -7,7 +7,7 @@ from accounts.models import Membership
 from spells.models import CharacterSpell
 from spells.tests import factories
 
-pytestmark = [pytest.mark.browser, pytest.mark.django_db, pytest.mark.story("U1556")]
+pytestmark = [pytest.mark.browser, pytest.mark.django_db, pytest.mark.story("U1558")]
 
 
 @pytest.fixture

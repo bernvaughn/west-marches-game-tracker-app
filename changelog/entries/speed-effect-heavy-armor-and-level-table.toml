@@ -1,4 +1,4 @@
 summary = "A feature's speed effect can now need no heavy armor and can take its feet from the feature's level table."
 audience = "admin"
-stories = ["U1558"]
+stories = ["U1559"]
 agent_tools = ["propose_option_feature", "propose_feat"]
