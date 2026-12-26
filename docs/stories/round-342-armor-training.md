@@ -1,4 +1,4 @@
-## Round 341: Armor and shield training (2026-12-26)
+## Round 342: Armor and shield training (2026-12-26)
 
 A club can record armor and shield training as an effect, and the sheet can tell which armor a character is not trained in.
 
