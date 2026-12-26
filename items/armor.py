@@ -37,6 +37,15 @@ def armor_errors(base_ac, dex, bonus):
     return errors
 
 
+def category(item):
+    """Return light, medium, heavy or shield for an armor item, else an empty string."""
+    if item.armor_base_ac is not None:
+        return {"full": "light", "max2": "medium", "none": "heavy"}.get(item.armor_dex or "", "")
+    if item.ac_bonus is not None and "shield" in item.name.lower():
+        return "shield"
+    return ""
+
+
 def parse_dex(text):
     """Return the Dexterity rule key for a key or label, any case. Blank gives "".
 

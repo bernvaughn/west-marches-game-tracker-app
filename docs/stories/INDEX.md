@@ -1469,6 +1469,8 @@ Next round: 344
 | U1651 | Feature rows show uses as pips and choices as chips | [round-335-features-tab.md](round-335-features-tab.md) |
 | U1652 | The Features tab has filters and a desktop pane | [round-335-features-tab.md](round-335-features-tab.md) |
 | U1660 | Inventory rows are stacked on a phone and grouped everywhere | [round-330-inventory-groups.md](round-330-inventory-groups.md) |
+| U1661 | A feature can record armor and shield training | [round-342-armor-training.md](round-342-armor-training.md) |
+| U1662 | The site knows which armor a character is not trained in | [round-342-armor-training.md](round-342-armor-training.md) |
 | U1750 | The editor shows a hint for a rule in the text | [round-343-effect-hints-editor.md](round-343-effect-hints-editor.md) |
 | U1751 | One tap adds the effect | [round-343-effect-hints-editor.md](round-343-effect-hints-editor.md) |
 | U1752 | A matching effect hides the hint | [round-343-effect-hints-editor.md](round-343-effect-hints-editor.md) |
@@ -1808,6 +1810,7 @@ Next round: 344
 - [round-335-features-tab.md](round-335-features-tab.md): Round 335: The Features tab is grouped (2026-12-26)
 - [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md): Round 340: AC can be a base number plus an ability (2026-12-26)
 - [round-341-effect-hints.md](round-341-effect-hints.md): Round 341: Feature text that states a rule gets a hint (2026-12-26)
+- [round-342-armor-training.md](round-342-armor-training.md): Round 342: Armor and shield training (2026-12-26)
 - [round-343-effect-hints-editor.md](round-343-effect-hints-editor.md): Round 343: The editors show the effect hint (2026-12-26)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

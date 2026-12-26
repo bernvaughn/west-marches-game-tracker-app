@@ -209,3 +209,61 @@ def test_feat_create_modal_hides_dismiss(club, club_admin, login):
     assert r.status_code == 200
     assert "effect_hint_dismiss" not in html
     assert not Feat.objects.exists()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1754")
+def test_feat_modal_saves_after_add_this_effect(
+    transactional_db, live_server, club, club_admin, login, feat
+):
+    from playwright.sync_api import expect, sync_playwright
+
+    session_id = login(club_admin).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": 1280, "height": 900})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            assert page.goto(
+                live_server.url + reverse("character_options:feat_list", args=[club.slug])
+            ).ok
+            page.locator(f'[hx-get="{feat_url("edit", club, feat.pk)}"]').first.click()
+            modal = page.locator("#app-modal .modal-content")
+            modal.get_by_role("button", name="Add this effect").click()
+            expect(modal.get_by_role("button", name="Add this effect")).to_have_count(0)
+            modal.get_by_role("button", name="Save").click()
+            expect(page.locator("#app-modal .modal-content form")).to_have_count(0)
+        finally:
+            browser.close()
+    feat.refresh_from_db()
+    assert feat.effects[0]["target"] == "ac_base"
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1751")
+def test_enter_in_name_saves_the_feature(
+    transactional_db, live_server, club, club_admin, login, source, feature
+):
+    from playwright.sync_api import sync_playwright
+
+    session_id = login(club_admin).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": 1280, "height": 900})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            assert page.goto(live_server.url + feature_url("edit", club, source, feature.pk)).ok
+            page.locator("form.wm-form #id_name").fill("Renamed")
+            page.locator("form.wm-form #id_name").press("Enter")
+            page.wait_for_load_state()
+        finally:
+            browser.close()
+    feature.refresh_from_db()
+    assert feature.name == "Renamed"
+    assert feature.effects == []

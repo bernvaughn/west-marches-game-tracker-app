@@ -1,0 +1,4 @@
+summary = "Club admins can give a feat, feature or option armor or shield training, with the keys light, medium, heavy and shield."
+audience = "admin"
+stories = ["U1661"]
+agent_tools = ["propose_feat", "propose_feat_update", "propose_option_feature", "propose_option_feature_update"]
