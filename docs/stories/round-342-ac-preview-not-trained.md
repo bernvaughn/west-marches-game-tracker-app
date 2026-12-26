@@ -1,4 +1,4 @@
-## Round 341: AC preview on unworn armor, and a Not trained tag (2026-12-26)
+## Round 342: AC preview on unworn armor, and a Not trained tag (2026-12-26)
 
 The Inventory tab shows what unworn armor would do, and marks weapons the character is not trained in.
 

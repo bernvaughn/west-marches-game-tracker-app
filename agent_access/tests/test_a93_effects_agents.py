@@ -315,4 +315,5 @@ def test_propose_feat_accepts_a_speed_effect(club, conn):
 def test_effects_rule_describes_speed(call, secret):
     err, res = call(secret, "describe_mcp", topic="character_build")
     assert not err
-    assert '{"target":"speed","amount":"fixed","value":10}' in str(res).replace("\\", "")
+    text = str(res).replace("\\", "")
+    assert '{"target":"speed","amount":"level_table","condition":"no_armor_no_shield"}' in text
