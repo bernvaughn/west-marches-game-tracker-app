@@ -720,3 +720,18 @@
 @media screen {
   .wm-spell-off { display: none !important; }
 }
+
+/* Inventory tab: summary strip, carrying bar and filter chips. */
+.wm-inv-summary-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-2) var(--wm-space-3); }
+.wm-inv-summary-strip > p { margin: 0; }
+.wm-carry-bar { inline-size: min(12rem, 100%); height: 0.75rem; }
+.wm-inv-chips { margin-block: var(--wm-space-2); }
+.wm-inv-chips .btn { min-height: var(--wm-size-touch); }
+.wm-inv-chips .btn[aria-pressed="true"] {
+  background: var(--wm-accent);
+  border-color: var(--wm-accent);
+  color: var(--wm-on-accent);
+}
+@media screen {
+  .wm-inv-off { display: none !important; }
+}
