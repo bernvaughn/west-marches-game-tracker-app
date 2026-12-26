@@ -1454,6 +1454,7 @@ Next round: 342
 | U1558 | Read the spell's text before picking it | [round-321-spell-text-in-details.md](round-321-spell-text-in-details.md) |
 | U1559 | The Abilities tab is quick to read on a phone | [round-322-abilities-tab.md](round-322-abilities-tab.md) |
 | U1560 | I can filter my spells by level, Concentration or Ritual | [round-323-spells-tab-filters.md](round-323-spells-tab-filters.md) |
+| U1561 | A speed effect can need no heavy armor and read the level table | [round-324-speed-effect-heavy-armor-and-level-table.md](round-324-speed-effect-heavy-armor-and-level-table.md) |
 | U1640 | A feature can give base AC plus an ability modifier | [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md) |
 | U1641 | The effect works in light or no armor with no shield | [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md) |
 | U1642 | The effect is not used in medium or heavy armor or with a shield | [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md) |
@@ -1794,6 +1795,7 @@ Next round: 342
 - [round-321-spell-text-in-details.md](round-321-spell-text-in-details.md): Round 321: Read the spell's text before picking it (2026-12-26)
 - [round-322-abilities-tab.md](round-322-abilities-tab.md): Round 322: The Abilities tab shows modifiers first (2026-12-26)
 - [round-323-spells-tab-filters.md](round-323-spells-tab-filters.md): Round 323: Filter the Spells tab (2026-12-26)
+- [round-324-speed-effect-heavy-armor-and-level-table.md](round-324-speed-effect-heavy-armor-and-level-table.md): Round 324: Speed effects know heavy armor and the level table (2026-12-26)
 - [round-330-inventory-groups.md](round-330-inventory-groups.md): Round 330: The Inventory tab groups items and reads well on a phone (2026-12-26)
 - [round-335-features-tab.md](round-335-features-tab.md): Round 335: The Features tab is grouped (2026-12-26)
 - [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md): Round 340: AC can be a base number plus an ability (2026-12-26)
