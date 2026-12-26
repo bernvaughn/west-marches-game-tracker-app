@@ -31,12 +31,19 @@ def stocked(club, player, character):
     mail = Item.objects.create(
         club=club, name="Chain Mail", armor_base_ac=16, armor_dex="none", value_cp=7500
     )
+    parchment = Item.objects.create(club=club, name="Parchment", value_cp=5)
     record(
         character,
         "award",
-        [Line(item=sword, quantity=1), Line(item=junk, quantity=1), Line(item=mail, quantity=1)],
+        [
+            Line(item=sword, quantity=1),
+            Line(item=junk, quantity=1),
+            Line(item=mail, quantity=1),
+            Line(item=parchment, quantity=25),
+        ],
     )
     set_junk(character, junk, 1, player)
+    set_junk(character, parchment, 5, player)
     return character
 
 
@@ -90,5 +97,27 @@ def test_print_lists_junk_with_qty_value_weight(
             assert row.locator("td.wm-col-qty").is_visible()
             assert row.locator("td.wm-col-value").is_visible()
             assert row.locator("td.wm-col-weight").is_visible()
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("width", [320, 375, 414])
+def test_junk_fold_and_chip_fit_the_phone(
+    transactional_db, live_server, club, player, stocked, width
+):
+    from playwright.sync_api import sync_playwright
+
+    url = reverse("characters:detail", args=[club.slug, stocked.pk]) + "?tab=inventory"
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, session_id, url, width)
+        try:
+            page.locator("[data-wm-inv-fold]").click()
+            assert page.locator("#inventory-junk-body tr:visible").count() == 2
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            page.locator('[data-inv-filter="junk"]').click()
+            assert page.locator("#inventory-junk-body tr:visible").count() == 2
+            assert page.locator("tr[data-inv-group=pack]:visible").count() == 0
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()

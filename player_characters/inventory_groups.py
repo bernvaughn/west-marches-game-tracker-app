@@ -11,6 +11,7 @@ from character_build.armor_training import character_edition, untrained_ids, unt
 from items import armor
 from items.rarity import MAGIC
 from ledger.coins import format_coins
+from player_characters.junk import units_value
 
 GROUPS = (
     ("worn", "Worn"),
@@ -67,7 +68,8 @@ def decorate(character, row_dicts, *, user, is_owner, attacks, junk, listed_ids,
         r["ac_preview"] = previews.get(item.pk) if r["not_worn"] else None
         r["for_sale"] = item.pk in listed_ids
         r["is_magic"] = _is_magic(item)
-        r["is_junk"] = junk.get(item.pk, 0) >= r["owned"] > 0
+        r["junk_qty"] = min(junk.get(item.pk, 0), r["owned"])
+        r["is_junk"] = r["junk_qty"] >= r["owned"] > 0
         action = ""
         if r["not_worn"] and can_wear and armor.roles_for(item):
             action = "wear"
@@ -77,15 +79,23 @@ def decorate(character, row_dicts, *, user, is_owner, attacks, junk, listed_ids,
 
 
 def group_rows(row_dicts):
-    """Return ``(groups, junk_fold)``. Precedence: Worn, Junk, Favorites, Pack."""
+    """Return ``(groups, junk_fold)``. Precedence: Worn, Junk, Favorites, Pack.
+
+    The fold lists every junk item. A fully junk row that is not worn lives only in the
+    fold. Any other junk row stays in its group and gets a compact entry in the fold.
+    """
     buckets = {"worn": [], "favorites": [], "pack": []}
-    junk_rows = []
+    fold_rows = []
+    units = value = 0
     for r in row_dicts:
+        qty = r["junk_qty"]
         if r["worn"]:
             group = "worn"
         elif r["is_junk"]:
             r["group"] = "junk"
-            junk_rows.append(r)
+            fold_rows.append(r)
+            units += qty
+            value += units_value(r["item"], qty)
             continue
         elif r["is_favorite"]:
             group = "favorites"
@@ -93,9 +103,23 @@ def group_rows(row_dicts):
             group = "pack"
         r["group"] = group
         buckets[group].append(r)
+        if qty > 0:
+            part_value = units_value(r["item"], qty)
+            fold_rows.append(
+                {
+                    "compact": True,
+                    "group": "junk",
+                    "item": r["item"],
+                    "junk_qty": qty,
+                    "owned": r["owned"],
+                    "value_cp": part_value,
+                    "value_text": format_coins(part_value),
+                }
+            )
+            units += qty
+            value += part_value
     groups = [{"key": key, "label": label, "rows": buckets[key]} for key, label in GROUPS]
-    total = sum(r["value_cp"] or 0 for r in junk_rows)
-    fold = JunkFold(len(junk_rows), total, format_coins(total), junk_rows) if junk_rows else None
+    fold = JunkFold(units, value, format_coins(value), fold_rows) if fold_rows else None
     return groups, fold
 
 
@@ -115,7 +139,7 @@ def filter_chips(row_dicts, player_entry_count):
         ("favorites", "Favorites", sum(r["group"] == "favorites" for r in row_dicts)),
         ("magic", "Magic", sum(bool(r["is_magic"]) for r in row_dicts)),
         ("for_sale", "For sale", sum(bool(r["for_sale"]) for r in row_dicts)),
-        ("junk", "Junk", sum(r["group"] == "junk" for r in row_dicts)),
+        ("junk", "Junk", sum(r["junk_qty"] > 0 for r in row_dicts)),
     ]
     chips = [{"key": k, "label": label, "count": n} for k, label, n in counts if n]
     return chips if len(chips) > 1 else []

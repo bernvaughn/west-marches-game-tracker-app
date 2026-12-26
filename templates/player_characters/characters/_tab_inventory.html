@@ -70,7 +70,7 @@
         </tr>
       </tbody>
       <tbody class="wm-inv-group wm-inv-junk-body" id="inventory-junk-body" data-inv-group-body="junk">
-        {% for r in junk_fold.rows %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endfor %}
+        {% for r in junk_fold.rows %}{% if r.compact %}{% include "player_characters/characters/_inventory_junk_row.html" %}{% else %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endif %}{% endfor %}
       </tbody>
       {% endif %}
     </table></div>
