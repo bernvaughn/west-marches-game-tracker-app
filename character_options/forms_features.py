@@ -597,6 +597,20 @@ class FeatureOptionForm(forms.ModelForm):
         self.effects_formset = None
         if self.instance.pk:
             self.effects_formset = option_effects_formset(self.instance, self.data or None)
+            self.effects_formset.set_hints(
+                (self.data.get("description") if self.is_bound else self.instance.description)
+                or "",
+                source_kind="option",
+                dismissed=self.instance.effect_hints_dismissed,
+                can_dismiss=True,
+            )
+            self.carry_values = False
+
+    def with_hint_action(self, post):
+        """Keep the posted values and swap in the set after Add this effect or Dismiss."""
+        self.effects_formset = apply_hint_action(self.effects_formset, post, self.instance)
+        self.carry_values = True
+        return self
 
     def clean(self):
         data = super().clean()
