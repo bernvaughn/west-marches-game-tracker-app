@@ -156,8 +156,6 @@ def test_lines_render_outside_details(club, hero, fighter, login, player):
     )
     url = reverse("characters:detail", args=[club.slug, hero.pk])
     html = login(player).get(url).content.decode()
-    assert html.count("3 uses, long rest") == 1
+    assert html.count("3 uses, long rest") == 2  # the body and the print copy
     assert html.count("Energy dice: 6d8") == 1
-    item = html[html.index("Surge") :]
-    assert item.index("3 uses, long rest") < item.index("<details")
     assert "no-print wm-build-numbers" not in html

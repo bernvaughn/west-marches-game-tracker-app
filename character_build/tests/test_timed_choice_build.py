@@ -78,6 +78,7 @@ def test_timed_option_line_fits_sheet(character, player, login, timed_feature, l
             [{"name": "sessionid", "value": session_id, "url": live_server.url}]
         )
         assert page.goto(url + "?tab=features").ok
+        page.locator(".wm-build-summary").first.click()
         line = page.get_by_text("Chosen at each use: Radiant Soul, Heavenly Wings.", exact=True)
         assert line.is_visible()
         assert line.evaluate(

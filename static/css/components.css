@@ -906,3 +906,13 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
 .wm-pips { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: middle; }
 .wm-pip { width: .6rem; height: .6rem; border-radius: 50%; background: var(--wm-text); border: 1px solid var(--wm-text); }
 @media print { .wm-pip { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* Level badge: a small round number. */
+.wm-level-badge {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 2rem; height: 2rem; border-radius: 50%; font-weight: 700; font-size: var(--wm-text-sm);
+  border: 1px solid var(--wm-border); background: var(--wm-surface-raised); color: var(--wm-text);
+}
+/* Uses pips: dots plus the recharge words. */
+.wm-uses-pips { display: inline-flex; align-items: center; gap: var(--wm-space-1); }
+.wm-uses-recharge { font-size: var(--wm-text-xs); color: var(--wm-text-muted); white-space: nowrap; }
