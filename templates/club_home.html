@@ -12,7 +12,7 @@
 {% include "components/section_open.html" with title="Recent" icon="clock-history" id="home-recent" %}
 <ol class="list-unstyled">
   {% for link in recent %}
-  <li>
+  <li class="d-flex flex-wrap align-items-center gap-2 py-1">
     <a class="wm-tool-link" href="{{ link.url }}">
       {% if link.icon %}{% include "components/icon.html" with name=link.icon %}{% endif %}
       {{ link.label }}
