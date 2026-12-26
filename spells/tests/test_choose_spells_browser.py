@@ -83,7 +83,7 @@ def test_cards_filters_and_tally(width, transactional_db, live_server, club, pla
             browser.close()
 
 
-@pytest.mark.story("U1557")
+@pytest.mark.story("U1558")
 def test_details_shows_the_text_and_keeps_the_ticks(
     transactional_db, live_server, club, player, login
 ):

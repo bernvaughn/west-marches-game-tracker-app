@@ -177,7 +177,7 @@ def test_query_pin_and_render(club_x, owner_m, player, other_player, django_asse
         request_memo._store.reset(token)
 
 
-@pytest.mark.story("U1557")
+@pytest.mark.story("U1558")
 def test_own_chips_and_rows(club_x, owner_m, player):
     wizard, character = _wizard5(club_x, owner_m, intelligence=18)
     key = f"class-{wizard.pk}"
@@ -199,7 +199,7 @@ def test_own_chips_and_rows(club_x, owner_m, player):
     assert "Fire Bolt" in html and "Spell attack" in html
 
 
-@pytest.mark.story("U1557")
+@pytest.mark.story("U1558")
 def test_own_chips_damage_and_no_source(club_x):
     ball = factories.fireball(club_x)
     assert casting.own_chips(ball, None, {}, 5) == [f"{ball.damage_dice} {ball.damage_type}"]
