@@ -348,3 +348,12 @@ def test_added_class_key_counts_once_class_trains(club, hero):
     give(hero, longsword(club))
     (row,) = attack_rows(hero)
     assert row.working == "Strength +3, proficiency +2"
+
+
+def test_rows_say_whether_the_character_is_trained(club, hero):
+    _trainer(club, hero, [{"target": "weapon_training", "key": "simple", "amount": "proficient"}])
+    give(hero, longsword(club))
+    give(hero, _weapon(club, "Club", "simple_melee"))
+    rows = {row.name: row for row in attack_rows(hero)}
+    assert rows["Longsword"].trained is False
+    assert rows["Club"].trained is True

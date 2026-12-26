@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from accounts.dashboard_providers import is_consumable
+from character_ac.preview import ac_previews
 from character_ac.unworn import is_shield
 from character_ac.worn import worn_state
 from character_build import adjustments
@@ -33,6 +34,16 @@ def _is_magic(item):
     )
 
 
+def _unworn(row, state):
+    item = row["item"]
+    marked = any(m.item_id == item.pk for m in state.marks)
+    return (
+        state.is_held(item.pk)
+        and not marked
+        and (item.armor_base_ac is not None or is_shield(item))
+    )
+
+
 def decorate(character, row_dicts, *, user, is_owner, attacks, junk, listed_ids):
     """Add ``weapon``, ``worn``, ``not_worn``, ``for_sale``, ``is_magic``, ``main_action``."""
     state = worn_state(character)
@@ -40,16 +51,13 @@ def decorate(character, row_dicts, *, user, is_owner, attacks, junk, listed_ids)
         m.item_id for m in state.marks if m.role in ("armor", "shield") and state.is_held(m.item_id)
     }
     can_wear = adjustments.can_adjust(user, character)
+    previews = ac_previews(character, [r["item"] for r in row_dicts if _unworn(r, state)])
     for r in row_dicts:
         item = r["item"]
         r["weapon"] = attacks.get(item.pk)
         r["worn"] = item.pk in worn_ids
-        marked = any(m.item_id == item.pk for m in state.marks)
-        r["not_worn"] = (
-            state.is_held(item.pk)
-            and not marked
-            and (item.armor_base_ac is not None or is_shield(item))
-        )
+        r["not_worn"] = _unworn(r, state)
+        r["ac_preview"] = previews.get(item.pk) if r["not_worn"] else None
         r["for_sale"] = item.pk in listed_ids
         r["is_magic"] = _is_magic(item)
         r["is_junk"] = junk.get(item.pk, 0) >= r["owned"] > 0

@@ -7,6 +7,7 @@
         <span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}{% if r.is_favorite %}<span class="wm-fav-mark">{% include "components/icon.html" with name="star-fill" label="Favorite" %}</span>{% endif %}</span>
         {% if r.item.retired %}{% include "components/badge.html" with text="Retired" %}{% endif %}
         {% if r.worn %}{% include "components/badge.html" with text="Worn" status="success" %}{% elif ac.badge %}{% include "components/badge.html" with text=ac.badge status="info" %}{% endif %}
+        {% if r.weapon and not r.weapon.trained %}{% include "components/badge.html" with text="Not trained" %}{% endif %}
         {% if r.not_worn %}{% include "components/badge.html" with text="Not worn" status="warning" %}{% endif %}
         {% if r.for_sale %}{% include "components/badge.html" with text="For sale" status="info" %}{% endif %}
         {% for pk, qty in junk.items %}{% if pk == r.item.pk %}{% if qty < r.owned %}<span class="wm-badge wm-badge--neutral">Junk &times;{{ qty }}</span>{% else %}{% include "components/badge.html" with text="Junk" %}{% endif %}{% endif %}{% endfor %}
@@ -24,6 +25,7 @@
       </div>
 
     </div>
+    {% with p=r.ac_preview %}{% if p %}<div class="wm-inv-summary wm-ac-preview"{% if p.working %} data-wm-tooltip title="{% if p.hand %}{{ p.hand_note }} {% endif %}{{ p.working }}"{% endif %}>AC {{ p.value }}{% if p.direction %} <span class="wm-ac-preview--{{ p.direction }}"><span aria-hidden="true">{% if p.direction == "up" %}&#9650;{% else %}&#9660;{% endif %} {{ p.delta_text }}</span></span>{% endif %}<span class="visually-hidden">, {{ p.sr_text }}</span>{% if p.hand %}<span class="wm-sheet-note"> (worked out; sheet AC is by hand)</span><span class="visually-hidden">. {{ p.hand_note }}</span>{% endif %}</div>{% endif %}{% endwith %}
     {% if r.weapon %}<div class="wm-inv-summary wm-inv-weapon">{{ r.weapon.bonus_text|default:"&mdash;" }} to hit &middot; {{ r.weapon.damage|default:"no damage" }}{% if r.weapon.versatile_damage %} &middot; {{ r.weapon.versatile_damage }} with two hands{% endif %}</div>{% else %}<div class="wm-inv-summary wm-inv-phone-only">{{ r.value_text }} &middot; {{ r.weight_text }}</div>{% endif %}
     <div class="wm-inv-tags">{% with tags=r.item.sorted_tags %}{% tag_pills tags %}{% endwith %}</div>
     {% with notes|get_item:r.item.pk as note %}{% if note %}<span class="wm-note-print wm-sheet-note">{{ note.text|linebreaksbr }}</span>{% endif %}{% endwith %}

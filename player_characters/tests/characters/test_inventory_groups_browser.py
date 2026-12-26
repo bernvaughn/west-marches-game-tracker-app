@@ -28,7 +28,14 @@ def stocked(club, player, character):
         damage_type="slashing",
     )
     junk = Item.objects.create(club=club, name="Old Boots", value_cp=40)
-    record(character, "award", [Line(item=sword, quantity=1), Line(item=junk, quantity=1)])
+    mail = Item.objects.create(
+        club=club, name="Chain Mail", armor_base_ac=16, armor_dex="none", value_cp=7500
+    )
+    record(
+        character,
+        "award",
+        [Line(item=sword, quantity=1), Line(item=junk, quantity=1), Line(item=mail, quantity=1)],
+    )
     set_junk(character, junk, 1, player)
     return character
 
