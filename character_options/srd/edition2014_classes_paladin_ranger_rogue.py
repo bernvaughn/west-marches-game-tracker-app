@@ -15,7 +15,7 @@ There is no Epic Boon in these rules: level 19 is an Ability Score Improvement.
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 from character_options.srd.edition2014_classes_druid_fighter_monk import FIGHTING_STYLE_TEXT
-from character_options.srd.edition2014_multiclass_traits import _train
+from character_options.srd.edition2014_multiclass_traits import _armor, _train
 
 EDITION = "2014"
 
@@ -138,7 +138,7 @@ PALADIN = SrdClass(
             ("athletics", "insight", "intimidation", "medicine", "persuasion", "religion"),
             "Hit die d10. Proficient with all armor, shields, and Simple and Martial weapons. "
             "No tool proficiencies.",
-            effects=_train("simple", "martial"),
+            effects=_train("simple", "martial") + _armor("light", "medium", "heavy", "shield"),
         ),
         F(
             "Divine Sense",
@@ -330,7 +330,7 @@ RANGER = SrdClass(
             ),
             "Hit die d10. Proficient with light and medium armor, shields, and Simple and "
             "Martial weapons. No tool proficiencies.",
-            effects=_train("simple", "martial"),
+            effects=_train("simple", "martial") + _armor("light", "medium", "shield"),
         ),
         _enemy(
             "Favored Enemy",
@@ -574,7 +574,8 @@ ROGUE = SrdClass(
             ),
             "Hit die d8. Proficient with light armor, Simple weapons, hand crossbows, "
             "longswords, rapiers and shortswords, and thieves' tools.",
-            effects=_train("simple", "hand_crossbow", "longsword", "rapier", "shortsword"),
+            effects=_train("simple", "hand_crossbow", "longsword", "rapier", "shortsword")
+            + _armor("light"),
         ),
         F(
             "Expertise",

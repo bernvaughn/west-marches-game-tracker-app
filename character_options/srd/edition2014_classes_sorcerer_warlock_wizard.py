@@ -16,7 +16,7 @@ from character_options.srd import (
     SrdSubclass,
     max_hp_per_class_level,
 )
-from character_options.srd.edition2014_multiclass_traits import _train
+from character_options.srd.edition2014_multiclass_traits import _armor, _train
 
 EDITION = "2014"
 
@@ -444,7 +444,7 @@ WARLOCK = SrdClass(
             "simple weapons",
             "light armor",
             # Not modelled: the Pact of the Blade pact weapon.
-            effects=_train("simple"),
+            effects=_train("simple") + _armor("light"),
         ),
         SrdFeature(
             "Otherworldly Patron",

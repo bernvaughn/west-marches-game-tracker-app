@@ -20,7 +20,7 @@ training stay as text. Use counts, rests and class-table columns sit in the numb
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdSubclass, raise_score
-from character_options.srd.edition2014_multiclass_traits import _train
+from character_options.srd.edition2014_multiclass_traits import _armor, _train
 
 EDITION = "2014"
 
@@ -81,7 +81,7 @@ BARBARIAN = SrdClass(
             BARBARIAN_SKILLS,
             "Hit Die d12. Proficient with light armor, medium armor, shields, simple weapons "
             "and martial weapons. No tool proficiencies.",
-            effects=_train("simple", "martial"),
+            effects=_train("simple", "martial") + _armor("light", "medium", "shield"),
         ),
         F(
             "Rage",
@@ -239,7 +239,8 @@ BARD = SrdClass(
             (),
             "Hit Die d8. Proficient with light armor, simple weapons, hand crossbows, "
             "longswords, rapiers and shortswords. Pick three musical instruments.",
-            effects=_train("simple", "hand_crossbow", "longsword", "rapier", "shortsword"),
+            effects=_train("simple", "hand_crossbow", "longsword", "rapier", "shortsword")
+            + _armor("light"),
         ),
         F(
             "Spellcasting",
@@ -405,7 +406,7 @@ CLERIC = SrdClass(
             ("history", "insight", "medicine", "persuasion", "religion"),
             "Hit Die d8. Proficient with light armor, medium armor, shields and simple "
             "weapons. No tool proficiencies.",
-            effects=_train("simple"),
+            effects=_train("simple") + _armor("light", "medium", "shield"),
         ),
         F(
             "Spellcasting",
@@ -492,6 +493,7 @@ CLERIC = SrdClass(
                     "Bonus Proficiency",
                     1,
                     "You gain proficiency with heavy armor.",
+                    effects=_armor("heavy"),
                 ),
                 F(
                     "Disciple of Life",
