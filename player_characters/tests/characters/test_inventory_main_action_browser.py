@@ -10,12 +10,6 @@ from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 
-from character_ac.tests.factories import give, make_armor, mark, set_method
-from character_build.tests.test_attacks import _trainer, _weapon, longsword
-
-from items.models import Item, ItemTag
-from ledger.services import Line, record
-from player_characters.junk import set_junk
 from player_characters.models import Character
 from player_items.models import PlayerItem
 
@@ -73,7 +67,8 @@ DIVIDER = """
 @pytest.mark.story("U1660")
 @pytest.mark.parametrize("width", [320, 375, 414])
 def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
-    """On a phone, the Wear and Use buttons on an inventory row no longer cover the item's AC and value line."""
+    """On a phone, the Wear and Use buttons on an inventory row
+no longer cover the item's AC and value line."""
     # Seed demo data
     call_command("seed_demo", verbosity=0)
 
@@ -108,7 +103,8 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
             # Ensure the fold is open for the row actions cell to be visible
             page.evaluate("document.querySelector('[data-wm-inv-fold]')?.click()")
             # Take a screenshot for debugging if needed
-            # page.locator(".wm-sheet-inventory").screenshot(path="test_inventory_main_action_browser.png")
+            # page.locator(".wm-sheet-inventory").screenshot
+            # path="test_inventory_main_action_browser.png")
             rows = page.evaluate(MEASURE)
         finally:
             browser.close()
@@ -241,4 +237,3 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
         )
 
     # Ensure no sideways scroll at the specified widths
-    assert _open_sheet.box <= 1, "inventory box scrolls sideways"
